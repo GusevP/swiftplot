@@ -30747,6 +30747,38 @@ test("loupe() writes a time axis' x as a date as its ticks do, with the time whe
       }
 });
 
+test("loupe()'s time caption reads a bounded number of a long series' rows, and still writes the time where the rows have one", () => {
+  const start = Date.UTC(2026, 0, 1);
+  const n = 512 * 400;
+  const date = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/;
+  const timed = /^[A-Z][a-z]{2} \d{1,2}, \d{4} \d\d:\d\d$/;
+  const cases = [
+    [864e5, date],
+    [36e5, timed],
+    // Every other row at noon, or on the half minute: a stride of an even number of rows sees none of them.
+    [432e5, timed],
+    [3e4, /^[A-Z][a-z]{2} \d{1,2}, \d{4} \d\d:\d\d:\d\d$/],
+  ] as const;
+  for (const [step, want] of cases) {
+    const el = host();
+    let chart!: Internals;
+    const x = Float64Array.from({ length: n }, (_, i) => start + i * step);
+    plot(el, {
+      ...frame,
+      x: time({ label: '' }),
+      marks: [line({ x, y: Float64Array.from(x, (_, i) => i % 7), color: RED })],
+      use: [loupe({ parts: ['caption'] }), grab(c => (chart = c))],
+    });
+    const read = vi.spyOn(Date.prototype, 'getUTCMilliseconds');
+    hover(el, chart.xPx(x[1]!) + 0.01, chart.yPx(1));
+    const calls = read.mock.calls.length;
+    read.mockRestore();
+    expect(shownText(loupeBits(el).caption)).toMatch(want);
+    expect(calls).toBeLessThan(5000);
+    el.remove();
+  }
+});
+
 /** The loupe's outline on the chart, and the plot it is cut to, each as [left, top, right, bottom] from the chart's corner. */
 const outlineOf = (el: HTMLElement) => {
   const plotted = [...el.querySelectorAll('div')].find(d => d.style.overflow === 'hidden' && !d.style.zIndex);

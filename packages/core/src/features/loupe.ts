@@ -72,6 +72,7 @@ const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.k
 
 /** How much nearer the pointer another line must be before the focus leaves the one it holds. */
 const NEARER_PX = 6;
+const LOOKS = 512;
 const held = new WeakMap<Internals, Mark>();
 
 /**
@@ -331,9 +332,17 @@ export function loupeOf(
       if (key !== 'x' || zoneOfAxis(axis) === undefined) return numberText(chart.locale());
       const [marks, locale] = [chart.marks(), chart.locale()];
       if (dated?.marks === marks && dated.axis === axis && dated.locale === locale) return dated.write;
-      const xs = marks.flatMap(k =>
-        (k.places ?? k.channels.x.filter(c => c.length === k.points)).flatMap(c => Array.from(c)),
-      );
+      const columns = marks.flatMap(k => k.places ?? k.channels.x.filter(c => c.length === k.points));
+      // ponytail: the first LOOKS rows and LOOKS spread over the rest stand for all, so a lone timed row in a long
+      // daily series may go unseen; scan in place with an early stop if that matters.
+      const step = Math.max(1, Math.ceil(columns.reduce((n, c) => n + c.length, 0) / LOOKS));
+      const xs: number[] = [];
+      let i = 0;
+      let base = 0;
+      for (const c of columns) {
+        for (; i - base < c.length; i += i < LOOKS ? 1 : step) xs.push(c[i - base]!);
+        base += c.length;
+      }
       const write = dates(axis as TimeAxis, xs, locale);
       dated = { marks, axis: axis!, locale, write };
       return write;
