@@ -33,9 +33,11 @@ type Snaps = { snap?: (x: number) => number };
 type Reaches = { reach?: () => number | undefined };
 /** What a reader is shown: the point the keys chose, the user's own pointer or a pin, the app's `pointer`, or a link's. */
 export type Source = 'keys' | 'own' | 'pointer' | 'link';
+/** The user's own pointer in the page as last moved, [clientX, clientY, …]: a reread, a resize or a pin keeps it. */
+export type Page = readonly number[] | null;
 type Shown<P> = {
   /** Quiet while the pointer is on another feature's layer, such as a legend, whose focus must be left alone. */
-  show(at: P, quiet: boolean, from: Source): void;
+  show(at: P, quiet: boolean, from: Source, page: Page): void;
   hide(quiet: boolean): void;
   /** False for a reader that draws nothing, such as linked(): what it alone is shown is not pinned by a click or a tap. */
   pins?: false;
@@ -290,16 +292,16 @@ function pointing(chart: Internals): Pointing {
     const shows = readers.map(r => {
       if (r.mode === 'nearest') {
         const p = near(r.reach?.());
-        return p && (() => r.show(p, quiet, from));
+        return p && (() => r.show(p, quiet, from, at));
       }
-      if (r.mode === 'plot') return here.inPlot() && (() => r.show(px, quiet, from));
+      if (r.mode === 'plot') return here.inPlot() && (() => r.show(px, quiet, from, at));
       const p = here.along(r.from);
       const reach = r.reach?.();
       // A keyboard step shows its row wherever it is.
       const far =
         !key && reach !== undefined && p && p.x !== here.free && Math.abs(chart.xPx(p.x) - px) > reach;
       if (p && !far && r.hits?.(p)) p.hit();
-      return p && !far && (() => r.show(p, quiet, from));
+      return p && !far && (() => r.show(p, quiet, from, at));
     });
     shown = shows.some((show, i) => show && readers[i]!.pins !== false);
     if (chart.linked) chart.linked.shown = from === 'link' ? px : null;

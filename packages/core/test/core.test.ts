@@ -31325,6 +31325,29 @@ test.each(
   },
 );
 
+test('a slow loupe under a still mouse is not blanked when an update shifts the chart on the page, and is by the mouse moving', async () => {
+  const el = host();
+  const { painted, mark } = slowed({ at: 30 });
+  const chart = plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] })] });
+  hover(el, 30, 50);
+  await nextFrame();
+  const root = hover(el, 40, 50);
+  const { left, top } = root.getBoundingClientRect();
+  await vi.waitFor(() => expect(painted.length).toBe(2));
+  for (let i = 1; i <= 5; i++) {
+    await rest(50);
+    el.style.marginLeft = `${(i % 2) * 5}px`;
+    chart.update(slid(i));
+    expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+    await nextFrame();
+    expect(painted.length).toBe(2 + i);
+  }
+  root.dispatchEvent(
+    new PointerEvent('pointermove', { pointerType: 'mouse', clientX: left + 45, clientY: top + 50 }),
+  );
+  expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(false);
+});
+
 test('a slow loupe pinned to a point is not blanked by the pointer moving over the chart', async () => {
   const el = host();
   const { painted, mark } = slowed({ at: 30 });

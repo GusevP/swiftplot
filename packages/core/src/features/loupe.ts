@@ -23,6 +23,7 @@ import {
   type Along,
   type ByX,
   type Near,
+  type Page,
   type Source,
 } from './pointing.js';
 import { before, GAP } from '../place.js';
@@ -291,6 +292,7 @@ export function loupeOf(
     let outline: HTMLDivElement | undefined;
     let at: Along | Near | undefined;
     let source: Source | undefined;
+    let page: Page = null;
     /** The ends of the window shown, in the marks' space. */
     let span: { a: number; b: number } | undefined;
     /** The point read, in the marks' space, which the dot is put on: of a row, where the loupe paints it. */
@@ -555,7 +557,7 @@ export function loupeOf(
           : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
       });
     };
-    const show = (p: Along | Near, _: boolean, from: Source) => {
+    const show = (p: Along | Near, _: boolean, from: Source, now: Page) => {
       if (chart.frame() !== 'axes' || !chart.laid()) return hide();
       const hit: (Hit & { mark: Mark }) | undefined = nearest ? (p as Near).hit : undefined;
       const along = hit ? undefined : (p as Along);
@@ -568,9 +570,10 @@ export function loupeOf(
       const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
       if (!(a !== b && finite(a) && finite(b))) return hide();
       // Only the user's mouse blanks a slow redraw: the keys, a link and the app draw each show, as an update does.
-      const moved = source === 'own' && from === 'own' && (at!.px !== p.px || at!.py !== p.py);
+      const moved = source === 'own' && from === 'own' && (page![0] !== now![0] || page![1] !== now![1]);
       at = p;
       source = from;
+      page = now;
       span = { a, b };
       const theme = chart.theme();
       if (!box) {
