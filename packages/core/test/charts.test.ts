@@ -25376,6 +25376,46 @@ test("a loupe over lying bars shows all of x and whole category groups up y, mov
   expect(await seen(easy, points)).toEqual([short, long, next]);
 });
 
+test("a loupe over a lying stack writes every member's value where short members end on one row, each on a row of its own", async () => {
+  for (const [values, domain] of [
+    [
+      [1, 2, 97],
+      [0, 100],
+    ],
+    [
+      [1, 1, 1, 97],
+      [0, 100],
+    ],
+    [
+      [-1, -2, -97],
+      [-100, 0],
+    ],
+  ] as [number[], [number, number]][]) {
+    const el = host();
+    let chart!: Internals;
+    const spec = barChart.spec({
+      data: ['a', 'b'].flatMap(c => values.map((v, j) => ({ c, s: `s${j}`, v: c === 'a' ? v : 50 }))),
+      x: 'c',
+      y: 'v',
+      series: 's',
+      stack: true,
+      horizontal: true,
+      width: 400,
+      height: 300,
+      xAxis: { domain, format: (v: number) => `${v} kg` },
+    });
+    plot(el, {
+      ...spec,
+      use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(values.reduce((a, b) => a + b) / 2), chart.yPx(0));
+    await nextFrame();
+    const labels = [...loupeBox(el)!.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+    expect(labels.map(d => d.textContent).sort(), String(values)).toEqual(values.map(v => `${v} kg`).sort());
+    el.remove();
+  }
+});
+
 test('a loupe over a lying bar below zero writes its value beyond its end, on the left, as its badge does', async () => {
   const el = host();
   let chart!: Internals;

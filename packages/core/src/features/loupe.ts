@@ -6,7 +6,7 @@ import { extentIn } from '../marks/common.js';
 import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
-import { numberText } from '../text.js';
+import { numberText, type Font } from '../text.js';
 import type { Axis, Feature, Hit, Internals, Label, Mark, Prepared, Sample, View } from '../types.js';
 import {
   categoriesOf,
@@ -42,6 +42,31 @@ import {
 import { along, before, GAP } from '../place.js';
 import { beside, nearTexts, pairs, type Grouped, type Pair } from './tooltip.js';
 import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
+
+/**
+ * Moves each label that would cover one the writer keeps before it a row up or down at a time, the nearest first,
+ * within the box's height h, with a leader to where it stood: a stack's short members all end on one row.
+ * A label inside its bar, inked for its fill, stays.
+ */
+const apart = (labels: Label[], font: Font, dpr: number, h: number) => {
+  const row = (16 * font.size) / 12;
+  const kept: [number, number, number][] = [];
+  const free = (l: number, r: number, t: number) =>
+    t >= 0 && t + row <= h && !kept.some(([kl, kr, kt]) => l < kr && kl < r && t < kt + row && kt < t + row);
+  for (const label of [...labels].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
+    const [x, y, w] = [label.x / dpr, label.y / dpr, font.width(label.text)];
+    const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
+    let t = y - row / 2;
+    for (let n = 1; !free(l, l + w, t) && !('color' in label) && n <= 2 * Math.ceil(h / row); n++) {
+      const moved = y - row / 2 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * row;
+      if (!free(l, l + w, moved)) continue;
+      t = moved;
+      label.y = (t + row / 2) * dpr;
+      label.leader = [label.x, y * dpr, label.x, (t > y ? t : t + row) * dpr];
+    }
+    kept.push([l, l + w, t]);
+  }
+};
 
 export type LoupeOptions = {
   /**
@@ -392,6 +417,7 @@ export function loupeOf(
     /** The ends of the window shown, in the marks' space, and the categories of the bars lying on them it shows. */
     let span: { a: number; b: number; bands?: readonly string[] } | undefined;
     let notes: ReturnType<typeof annotate> | undefined;
+    let written: HTMLElement | undefined;
     /** The point read, in the marks' space, which the dot is put on: of a row, where the loupe paints it. */
     let point: { mark: Mark; x: number; y: number; row?: number } | undefined;
     let cancel: (() => void) | undefined;
@@ -622,7 +648,9 @@ export function loupeOf(
         const made = bar({ ...(k.options as BarOptions), text }).prepare(views[chart.yAxis(k)] ?? views.y);
         labels.push(...(made.labels ?? []));
       }
-      const layer = ((tag: 'div', css = '') => part(`position:absolute;${css}`)) as Internals['layer'];
+      apart(labels, views.y.font, dpr, h);
+      const layer = ((tag: 'div', css = '') =>
+        (written = part(`position:absolute;${css}`))) as Internals['layer'];
       notes = (
         labels.length
           ? (notes ??
@@ -634,6 +662,7 @@ export function loupeOf(
             ))
           : notes
       )?.write(labels, [], views.y, w, h);
+      if (written) written.style.display = '';
     };
     const hide = () => {
       at = undefined;
@@ -833,6 +862,7 @@ export function loupeOf(
         stop();
         context(canvas!)?.clearRect(0, 0, canvas!.width, canvas!.height);
         if (plotted) plotted.style.display = 'none';
+        if (written) written.style.display = 'none';
         const timer = chart.win.setTimeout(paint, REST);
         cancel = () => chart.win.clearTimeout(timer);
         resting = true;

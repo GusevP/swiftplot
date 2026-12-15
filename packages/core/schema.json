@@ -1356,7 +1356,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -1381,7 +1381,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -3486,7 +3486,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -3511,7 +3511,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -5537,7 +5537,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -5562,7 +5562,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -7636,7 +7636,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -7661,7 +7661,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -10146,7 +10146,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -10171,7 +10171,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -10842,7 +10842,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -10867,7 +10867,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -11467,7 +11467,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -11492,7 +11492,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -12762,7 +12762,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -12787,7 +12787,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -14264,7 +14264,7 @@
               "type": "object",
               "properties": {
                 "zoom": {
-                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more.",
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
                   "type": "number"
                 },
                 "size": {
@@ -14289,7 +14289,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },

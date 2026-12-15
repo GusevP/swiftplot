@@ -31704,6 +31704,46 @@ test('a loupe redraw over a frame blanks the canvas while the pointer moves, kee
   expect(painted.length).toBe(4);
 });
 
+test("a slow loupe over lying bars blanks the group's values with the canvas while the pointer moves to another group, and writes the new group's once it rests", async () => {
+  const el = host();
+  const ms = { at: 30 };
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', v: 11 },
+      { c: 'b', v: 22 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+  });
+  // An empty line the loupe prepares slowly makes each of its redraws slow.
+  const { painted, mark } = slowed(ms, line({ x: [], y: [], color: RED }));
+  plot(el, {
+    ...spec,
+    marks: [...spec.marks, mark],
+    use: [...spec.use!, loupe({ mode: 'nearest' }), grab(c => (chart = c))],
+  });
+  const shown = () =>
+    [...loupeOf(el)!.querySelectorAll('div')]
+      .filter(d => d.style.textAlign === 'center' && d.checkVisibility())
+      .map(d => d.textContent);
+  hover(el, chart.xPx(5), chart.yPx(0));
+  await nextFrame();
+  expect(shown()).toEqual(['11']);
+  for (const x of [5, 6, 7]) {
+    hover(el, chart.xPx(x), chart.yPx(1));
+    expect(shown()).toEqual([]);
+    await rest(30);
+  }
+  await vi.waitFor(() => expect(painted.length).toBe(2));
+  expect(shown()).toEqual(['22']);
+  el.remove();
+});
+
 test('a slow loupe keeps its deadline while updates reread a pointer at rest, then draws each update without blanking', async () => {
   const el = host();
   const { painted, mark } = slowed({ at: 30 });
