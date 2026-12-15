@@ -31265,7 +31265,7 @@ test.each(
     ] as const
   ).flatMap(how => (['x', 'nearest'] as const).map(mode => [how, mode] as const)),
 )(
-  'a slow loupe on %s in mode %s is blanked only by a move the user makes, never by an update that slides the view under it',
+  'a slow loupe on %s in mode %s is blanked only by the mouse moving on the chart, never by the keys, a link, the app or an update',
   async (how, mode) => {
     const el = host();
     // A row at every 10 px, for the nearest to find; the keys step a mark with a label.
@@ -31290,6 +31290,7 @@ test.each(
       ],
     });
     const red = () => reddish(pixel(el, 40, 20, loupeNth(el)));
+    const mouse = how === 'the mouse at rest' || how === 'a pinned point';
     // Rows off the plot's edges, where the window would stop off centre.
     const steps = ['{Home}{ArrowRight}', '{ArrowRight}', '{ArrowRight}'];
     const move = async (x: number) => {
@@ -31299,11 +31300,14 @@ test.each(
     };
     if (how === 'a point the keys chose') groupOf(el).focus();
     await move(30);
-    await vi.waitFor(() => expect(painted.length).toBe(1));
+    // The keys draw Home and the step after it.
+    await vi.waitFor(() => expect(painted.length).toBeGreaterThan(0));
+    await nextFrame();
+    const n = painted.length;
     await move(40);
-    expect(red()).toBe(false);
+    expect(red()).toBe(!mouse);
     if (how === 'a pinned point') click(el, 40, 50);
-    await vi.waitFor(() => expect(painted.length).toBe(2));
+    await vi.waitFor(() => expect(painted.length).toBe(n + 1));
     for (let i = 1; i <= 5; i++) {
       await rest(50);
       // An update of the view lets a pin go.
@@ -31311,12 +31315,12 @@ test.each(
       expect(red()).toBe(true);
     }
     await nextFrame();
-    expect(painted.length).toBe(7);
+    expect(painted.length).toBe(n + 6);
     expect(outlineOf(el)!.plotted.style.display).toBe('');
     if (how === 'a pinned point') return;
     await move(60);
-    expect(red()).toBe(false);
-    await vi.waitFor(() => expect(painted.length).toBe(8));
+    expect(red()).toBe(!mouse);
+    await vi.waitFor(() => expect(painted.length).toBe(n + 7));
     expect(red()).toBe(true);
   },
 );
@@ -31360,10 +31364,105 @@ test('a loupe redraw within a frame never blanks the canvas, and a slow one put 
   expect(shows(loupeOf(el))).toBe(false);
   await rest(150);
   expect(painted.length).toBe(4);
+  // Shown again, the mouse's first point draws in its frame; its next move waits, and destroy() drops that.
   hover(el, 40, 50);
+  await nextFrame();
+  expect(painted.length).toBe(5);
+  expect(reddish(pixel(el, 40, 20, nth()))).toBe(true);
+  hover(el, 50, 50);
+  expect(reddish(pixel(el, 40, 20, nth()))).toBe(false);
   chart.destroy();
   await rest(150);
-  expect(painted.length).toBe(4);
+  expect(painted.length).toBe(5);
+});
+
+const rows = Array.from({ length: 11 }, (_, i) => i);
+/** Slow marks made fresh for each update, and how many times the loupe painted any of them. */
+const fresh = (make: (i: number) => Mark) => {
+  const painted: number[][] = [];
+  return {
+    made: (i: number) => {
+      const s = slowed({ at: 30 }, make(i));
+      painted.push(s.painted);
+      return s.mark;
+    },
+    count: () => painted.reduce((n, p) => n + p.length, 0),
+  };
+};
+
+test('a slow loupe on the app pointer in mode nearest draws each update that replaces its unkeyed dots, never blanking', async () => {
+  const el = host();
+  const { made, count } = fresh(i =>
+    dots({ x: rows, y: rows.map(x => (x === 8 ? i / 10 : 0.5)), r: rows.map(() => 3), color: RED }),
+  );
+  const chart = plot(el, {
+    ...roomy(frame),
+    marks: [made(0)],
+    pointer: { x: 5, y: 0.5 },
+    use: [loupe({ size: [80, 40], mode: 'nearest' })],
+  });
+  await vi.waitFor(() => expect(count()).toBe(1));
+  for (let i = 1; i <= 5; i++) {
+    await rest(50);
+    chart.update({ marks: [made(i)] });
+    expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+    await nextFrame();
+    expect(count()).toBe(i + 1);
+  }
+  expect(outlineOf(el)!.plotted.style.display).toBe('');
+});
+
+test('a slow loupe on a keyed row the keys chose draws each update that moves the row in x, never blanking', async () => {
+  const el = host();
+  const { made, count } = fresh(i =>
+    line({
+      key: 'k',
+      x: rows.map(x => x + i / 10),
+      y: rows.map(() => 0.5),
+      color: RED,
+      width: 4,
+      label: 'S',
+    }),
+  );
+  const chart = plot(el, {
+    ...roomy(frame),
+    marks: [made(0)],
+    use: [loupe({ size: [80, 40] }), a11y(X_TIP)],
+  });
+  groupOf(el).focus();
+  await keys('{Home}{ArrowRight}{ArrowRight}{ArrowRight}');
+  await vi.waitFor(() => expect(count()).toBeGreaterThan(0));
+  await nextFrame();
+  const n = count();
+  for (let i = 1; i <= 5; i++) {
+    await rest(50);
+    chart.update({ marks: [made(i)] });
+    expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+    await nextFrame();
+    expect(count()).toBe(n + i);
+  }
+  expect(outlineOf(el)!.plotted.style.display).toBe('');
+});
+
+test('a slow loupe waiting for the mouse to rest draws in the next frame once the keys take over', async () => {
+  const el = host();
+  const { painted, mark } = slowed(
+    { at: 30 },
+    line({ x: rows, y: rows.map(() => 0.5), color: RED, width: 4, label: 'S' }),
+  );
+  plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] }), a11y(X_TIP)] });
+  hover(el, 30, 50);
+  await nextFrame();
+  hover(el, 40, 50);
+  const last = performance.now();
+  expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(false);
+  groupOf(el).focus();
+  await keys('{Home}{ArrowRight}{ArrowRight}{ArrowRight}');
+  await nextFrame();
+  expect(painted.length).toBeGreaterThan(1);
+  expect(painted[1]! - last).toBeLessThan(100);
+  expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+  expect(outlineOf(el)!.plotted.style.display).toBe('');
 });
 
 test('the keys and a linked chart move the tooltip and the loupe together', async () => {

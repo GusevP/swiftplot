@@ -296,9 +296,9 @@ export function loupeOf(
     /** The point read, in the marks' space, which the dot is put on: of a row, where the loupe paints it. */
     let point: { mark: Mark; x: number; y: number; row?: number } | undefined;
     let cancel: (() => void) | undefined;
-    /** The last redraw took longer than a frame: while the pointer moves the canvas is blank, drawn once it rests. */
+    /** The last redraw took longer than a frame: while the user's mouse moves the canvas is blank, drawn once it rests. */
     let slow = false;
-    /** A slow redraw is put off until the pointer rests; a reread of the same place keeps its deadline. */
+    /** A slow redraw is put off until the mouse rests; a reread of the same place keeps its deadline. */
     let resting = false;
     const stop = () => {
       cancel?.();
@@ -500,6 +500,7 @@ export function loupeOf(
     };
     const hide = () => {
       at = undefined;
+      source = undefined;
       stop();
       if (plotted) plotted.style.display = 'none';
     };
@@ -554,25 +555,6 @@ export function loupeOf(
           : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
       });
     };
-    /**
-     * Whether the user moved the read point: their pointer on the chart, else the keys', a link's or the app's row or x,
-     * which an update, a resize or a link reread can move on screen without anyone moving it.
-     */
-    const moves = (p: Along | Near, from: Source) => {
-      if (!at || from !== source) return true;
-      if (from === 'own') return at.px !== p.px || at.py !== p.py;
-      const [was, now] = nearest
-        ? [(at as Near).hit, (p as Near).hit]
-        : [(at as Along).key, (p as Along).key];
-      const id = (k: typeof was) => k && (k.mark.key ?? k.mark);
-      const xs = nearest ? [(at as Near).hit.x, (p as Near).hit.x] : [(at as Along).x, (p as Along).x];
-      // An x found again from pixels can be an ulp off the one read before.
-      return (
-        id(was) !== id(now) ||
-        was?.row !== now?.row ||
-        !(Math.abs(chart.xPx(xs[0]!) - chart.xPx(xs[1]!)) < 0.5)
-      );
-    };
     const show = (p: Along | Near, _: boolean, from: Source) => {
       if (chart.frame() !== 'axes' || !chart.laid()) return hide();
       const hit: (Hit & { mark: Mark }) | undefined = nearest ? (p as Near).hit : undefined;
@@ -585,7 +567,8 @@ export function loupeOf(
       const c = Math.min(Math.max(chart.xPx(x), l + half), r - half);
       const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
       if (!(a !== b && finite(a) && finite(b))) return hide();
-      const moved = moves(p, from);
+      // Only the user's mouse blanks a slow redraw: the keys, a link and the app draw each show, as an update does.
+      const moved = source === 'own' && from === 'own' && (at!.px !== p.px || at!.py !== p.py);
       at = p;
       source = from;
       span = { a, b };
@@ -683,7 +666,7 @@ export function loupeOf(
         const timer = chart.win.setTimeout(paint, REST);
         cancel = () => chart.win.clearTimeout(timer);
         resting = true;
-      } else if (!resting) {
+      } else if (!resting || from !== 'own') {
         stop();
         cancel = nextFrame(chart.win, paint);
       }
@@ -726,7 +709,7 @@ export function loupeOf(
         if (loupes.get(chart) === focus) loupes.delete(chart);
         if (pairs.get(chart) === pair) pairs.delete(chart);
         following.destroy();
-        stop();
+        hide();
         fade?.settle();
         wrap?.remove();
         plotted?.remove();
