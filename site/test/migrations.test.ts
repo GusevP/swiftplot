@@ -319,6 +319,23 @@ describe('what a literal port must be told', () => {
       "`{ ...point, series: dataset.label }` for every point of every dataset with `series: 'series'`",
     );
     expect(note).toContain('leaves a gap');
+
+    const same = datasets.map(d => ({ ...d, label: 'Sales' }));
+    const byLabel = same.flatMap(d => d.data.map(point => ({ ...point, series: d.label })));
+    expect(assign(source(byLabel), { x: 'x', y: 'y', series: 'series' }, 'xy', 'lineChart').ys).toHaveLength(
+      1,
+    );
+    const unlabelled = [datasets[0], { data: datasets[1].data }].flatMap(d =>
+      d.data.map(point => ({ ...point, series: (d as { label?: string }).label })),
+    );
+    expect(
+      assign(source(unlabelled), { x: 'x', y: 'y', series: 'series' }, 'xy', 'lineChart').ys.map(s => s.name),
+    ).toEqual(['a']);
+    const byIndex = same.flatMap((d, i) => d.data.map(point => ({ ...point, series: String(i) })));
+    expect(
+      assign(source(byIndex), { x: 'x', y: 'y', series: 'series' }, 'xy', 'lineChart').ys.map(s => s.name),
+    ).toEqual(['0', '1']);
+    expect(note).toContain('name each dataset by its index, `String(i)`');
   });
 
   test('a dash per series maps to dashes, and margin warns that it holds the labels', () => {
