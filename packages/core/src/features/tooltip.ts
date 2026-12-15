@@ -271,6 +271,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
           flex: 'none',
           maxWidth: `${width}px`,
           maxHeight: `${height}px`,
+          display: 'grid',
         });
         pair.at = [x, y];
       } else {

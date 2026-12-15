@@ -30855,6 +30855,25 @@ test.each(['ltr', 'rtl'] as const)(
   },
 );
 
+test('beside a loupe two tooltips on one chart both show', async () => {
+  const el = host();
+  plot(el, {
+    ...wide,
+    marks: [lineA()],
+    use: [tooltip(X_TIP), tooltip({ ...X_TIP, title: x => `at ${x.toFixed(0)}` }), loupe()],
+  });
+  for (const [px, py] of [
+    [300, 200],
+    [120, 100],
+  ] as const) {
+    hover(el, px, py);
+    await nextFrame();
+    const tips = tipBoxesOf(el);
+    expect(tips.map(shows), `at ${px}, ${py}`).toEqual([true, true]);
+    expect(shows(loupeOf(el))).toBe(true);
+  }
+});
+
 test.each(['ltr', 'rtl'] as const)(
   'in %s a column lines both boxes up on the side of the point',
   async dir => {
