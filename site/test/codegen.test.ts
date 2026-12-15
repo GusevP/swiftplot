@@ -86,10 +86,12 @@ test("a loupe prints import 'swiftplot/loupe' after the chart's own import in ea
     expect(show(fw), fw).not.toContain('swiftplot/loupe');
   }
   expect(
-    text(code('js', loupe, { 'loupe.place': 'top-right', 'loupe.parts': 'no grid' }, lineDefaults)),
+    text(code('js', loupe, { 'loupe.place': 'top-right', grid: false, badge: false }, lineDefaults)),
   ).toContain(
-    "loupe: { size: [240, 200], place: 'top-right', parts: ['line', 'dot', 'caption', 'badge', 'window'] },",
+    "loupe: { size: [240, 200], place: 'top-right', parts: ['line', 'dot', 'caption', 'window'] },",
   );
+  const none = Object.fromEntries(['line', 'dot', 'grid', 'caption', 'badge', 'window'].map(p => [p, false]));
+  expect(text(code('js', loupe, none, lineDefaults))).toContain('loupe: { size: [240, 200], parts: [] },');
 });
 
 test("the site colours are the light theme's --c1, --c2 and --c3", () => {

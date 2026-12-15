@@ -17,7 +17,7 @@ const x = ticked({ domain: [0, 1439], label: 'Time', format: clock }, { step: 18
 const y = { domain: 'nice', label: 'Requests served' } as const;
 const marks = [line({ x: minutes, y: served, label: 'served', color: '#0891b2' })];
 const use = [
-  tooltip({ mode: 'x', title: clock, value: v => `${v.toLocaleString('en')} so far` }),
+  tooltip({ mode: 'x', title: clock, snap: Math.round, value: v => `${v.toLocaleString('en')} so far` }),
   loupe({ size: [240, 160], badge: ({ x: m }) => `${perMinute[Math.round(m)]} a minute` }),
 ];
 

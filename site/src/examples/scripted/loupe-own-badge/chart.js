@@ -23,6 +23,7 @@ export function mount(el) {
       tooltip({
         mode: 'x',
         title: clock,
+        snap: Math.round,
         value: v => `${v.toLocaleString('en')} so far`,
       }),
       loupe({ size: [240, 160], badge: ({ x: m }) => `${perMinute[Math.round(m)]} a minute` }),

@@ -483,7 +483,12 @@ export function setIn(
   const [key, ...more] = path as [string, ...string[]];
   const copy: Record<string, unknown> = { ...at };
   const absent = put === omit && copy[key] === undefined;
-  const next = more.length && !absent ? setIn(copy[key], more, put, target) : put;
+  const next =
+    more.length && !absent
+      ? setIn(copy[key], more, put, target)
+      : typeof put === 'function'
+        ? (put as (was: unknown) => unknown)(copy[key])
+        : put;
   if (next === omit) delete copy[key];
   else copy[key] = next;
   return copy;

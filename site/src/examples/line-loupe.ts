@@ -3,6 +3,11 @@ import { example } from './define';
 import { omit } from './tree';
 
 const PARTS = ['line', 'dot', 'grid', 'caption', 'badge', 'window'] as const;
+type Part = (typeof PARTS)[number];
+const drop =
+  (part: Part) =>
+  (was: readonly Part[] = PARTS) =>
+    was.filter(p => p !== part);
 
 export default example({
   id: 'line-loupe',
@@ -29,17 +34,13 @@ export default example({
         'bottom-right': 'bottom-right',
       },
     },
-    {
-      prop: 'loupe.parts',
-      label: 'Parts',
-      kind: 'choice',
-      values: ['all', ...PARTS.map(p => `no ${p}`)],
-      value: 'all',
-      puts: {
-        all: omit,
-        ...Object.fromEntries(PARTS.map(p => [`no ${p}`, PARTS.filter(q => q !== p)])),
-      },
-    },
+    ...PARTS.map(part => ({
+      id: part,
+      label: part[0]!.toUpperCase() + part.slice(1),
+      kind: 'boolean' as const,
+      value: true,
+      sets: { on: [], off: [{ prop: 'loupe.parts', value: drop(part) }] },
+    })),
     { prop: 'tooltip', label: 'Tooltip', kind: 'boolean', value: true },
   ],
   notes: [

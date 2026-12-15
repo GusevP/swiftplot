@@ -59,7 +59,7 @@ test('each switch on /examples/line-zoom changes what it should, and the code wi
   expect(errors).toEqual([]);
 });
 
-test('/examples/line-loupe shows a loupe beyond the tooltip, its import in the code, and its switches put it in a corner and leave a part out', async ({
+test('/examples/line-loupe shows a loupe beyond the tooltip, its import in the code, and its switches put it in a corner and leave two parts out', async ({
   page,
 }) => {
   const errors = watch(page);
@@ -85,8 +85,10 @@ test('/examples/line-loupe shows a loupe beyond the tooltip, its import in the c
   expect(corner.y).toBeLessThan(c.y + c.height / 2);
 
   await page.mouse.move(0, 0);
-  await page.getByLabel('Parts').selectOption('no badge');
-  expect(await shownCode(page)).toContain("parts: ['line', 'dot', 'grid', 'caption', 'window']");
+  await page.getByLabel('Badge', { exact: true }).uncheck();
+  await page.getByLabel('Grid', { exact: true }).uncheck();
+  expect(await shownCode(page)).toContain("parts: ['line', 'dot', 'caption', 'window']");
+  await plot(page).scrollIntoViewIfNeeded();
   await hover(page, plot(page));
   await expect(lens).toBeVisible();
   expect(errors).toEqual([]);

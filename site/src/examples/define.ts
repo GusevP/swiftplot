@@ -51,7 +51,7 @@ type OneTarget =
   | { kind: 'boolean'; value: boolean; puts?: { on: unknown; off: unknown } }
   | { kind: 'choice'; values: readonly string[]; value: string; puts?: Readonly<Record<string, unknown>> };
 
-/** What an easy switch gives its prop for each UI value: a literal, a node or `omit`; the UI value itself when left out. Or, with `sets` in place of a prop, the puts each UI value makes. */
+/** What an easy switch gives its prop for each UI value: a literal, a node, `omit` or a function of the value already there; the UI value itself when left out. Or, with `sets` in place of a prop, the puts each UI value makes. */
 export type Switch =
   | ({ prop: string; label: string; sets?: never } & OneTarget)
   | ({ id: string; label: string; prop?: never } & Several<{ prop: string; value: unknown }>);
