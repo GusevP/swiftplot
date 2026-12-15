@@ -45,15 +45,17 @@ import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 
 /**
  * Moves each label that would cover one on its own row a row up or down at a time, the nearest first, within the box's
- * height h, with a leader from its bar's end: a stack's short members all end on one row. The farthest end keeps its
- * row; a label inside its bar, inked for its fill, stays; any other overlap is left to the writer.
+ * height h, with a leader from its bar's end: a stack's short members all end on one row. A label inside its bar, inked
+ * for its fill, stays and keeps its row first, then the farthest end; any other overlap is left to the writer.
  */
 const apart = (labels: Label[], font: Font, dpr: number, h: number) => {
   const row = (16 * font.size) / 12;
   const kept: [l: number, r: number, t: number, y: number][] = [];
   const over = (l: number, r: number, t: number) =>
     kept.filter(([kl, kr, kt]) => l < kr && kl < r && t < kt + row && kt < t + row);
-  for (const label of [...labels].sort((a, b) => Math.abs(b.priority ?? 0) - Math.abs(a.priority ?? 0))) {
+  for (const label of [...labels].sort(
+    (a, b) => +('color' in b) - +('color' in a) || Math.abs(b.priority ?? 0) - Math.abs(a.priority ?? 0),
+  )) {
     const [x, y, w] = [label.x / dpr, label.y / dpr, font.width(label.text)];
     const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
     let t = y - row / 2;

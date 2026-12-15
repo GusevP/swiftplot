@@ -25394,6 +25394,14 @@ test("a loupe over a lying stack writes every member's value where short members
       [0, 1, 2, 97],
       [0, 100],
     ],
+    [
+      [97, 1, 2],
+      [0, 100],
+    ],
+    [
+      [-97, -1, -2],
+      [-100, 0],
+    ],
   ];
   for (const [values, domain, dpr] of stacks.flatMap(([v, d]) => [1, 2].map(p => [v, d, p] as const))) {
     Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
@@ -25443,6 +25451,39 @@ test("a loupe over a lying stack writes every member's value where short members
     el.remove();
     Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
   }
+});
+
+test('a loupe over lying bars writes their values again after the pointer passes over a whisker, which has none', async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: spans,
+    x: 'dose',
+    y: 'mean',
+    horizontal: true,
+    errorBars: SPREAD,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 10] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  const shown = () =>
+    [...loupeBox(el)!.querySelectorAll('div')]
+      .filter(d => d.style.textAlign === 'center' && d.isConnected)
+      .map(d => d.textContent);
+  hover(el, chart.xPx(3), chart.yPx(1));
+  await nextFrame();
+  expect(shown()).toContain('7');
+  hover(el, chart.xPx(8), chart.yPx(1));
+  await nextFrame();
+  expect(shown()).toEqual([]);
+  hover(el, chart.xPx(3), chart.yPx(1));
+  await nextFrame();
+  expect(shown()).toContain('7');
+  el.remove();
 });
 
 test('a loupe over a dense lying dodge leaves labels that cover one another on other rows to the writer, with no leaders', async () => {
