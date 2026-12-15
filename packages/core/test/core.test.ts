@@ -31166,6 +31166,99 @@ test('an unpinned pointer at rest over new data shows the new line in the loupe,
   expect([shows(tipBoxOf(el)), shows(loupeOf(el))]).toEqual([true, true]);
 });
 
+/** A flat red line the loupe prepares ms.at slower, and when the loupe painted it. */
+const slowed = (ms: { at: number }) => {
+  const k = line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 4 });
+  const painted: number[] = [];
+  const mark = {
+    ...k,
+    prepare: (v: View, p?: Mark) => {
+      if (!v.aside) return k.prepare(v, p);
+      for (const end = performance.now() + ms.at; performance.now() < end;);
+      const r = k.prepare(v, p);
+      return {
+        ...r,
+        paint: ((...a: Parameters<Prepared['paint']>) => (
+          painted.push(performance.now()),
+          r.paint(...a)
+        )) as Prepared['paint'],
+      };
+    },
+  } as Mark;
+  return { painted, mark };
+};
+const rest = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+test('a loupe redraw over a frame blanks the canvas while the pointer moves, keeping the box, and draws 100 ms after the last move', async () => {
+  const el = host();
+  const ms = { at: 30 };
+  const { painted, mark } = slowed(ms);
+  plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] })] });
+  hover(el, 30, 50);
+  await nextFrame();
+  // The first redraw is in its frame: nothing has been measured yet.
+  expect(painted.length).toBe(1);
+  expect(outlineOf(el)!.plotted.style.display).toBe('');
+  const nth = loupeNth(el);
+  const canvas = loupeOf(el)!.querySelector('canvas')!;
+  const size = [canvas.width, canvas.height];
+  const caption = loupeOf(el)!.textContent;
+  expect(reddish(pixel(el, 40, 20, nth))).toBe(true);
+  let last = 0;
+  for (const x of [40, 50, 60]) {
+    hover(el, x, 50);
+    last = performance.now();
+    expect(reddish(pixel(el, 40, 20, nth))).toBe(false);
+    await rest(30);
+  }
+  expect(painted.length).toBe(1);
+  expect([shows(loupeOf(el)), canvas.width, canvas.height]).toEqual([true, ...size]);
+  expect(loupeOf(el)!.textContent).not.toBe(caption);
+  // The outline on the chart goes with the marks: it would show the window last drawn.
+  const { plotted } = outlineOf(el)!;
+  expect(plotted.style.display).toBe('none');
+  await vi.waitFor(() => expect(painted.length).toBe(2));
+  expect(plotted.style.display).toBe('');
+  expect(painted[1]! - last).toBeGreaterThanOrEqual(100);
+  expect(reddish(pixel(el, 40, 20, nth))).toBe(true);
+  // That redraw was slow too; once one is fast, the next move draws in its frame again.
+  ms.at = 0;
+  hover(el, 50, 50);
+  await vi.waitFor(() => expect(painted.length).toBe(3));
+  hover(el, 40, 50);
+  expect(reddish(pixel(el, 40, 20, nth))).toBe(true);
+  await nextFrame();
+  expect(painted.length).toBe(4);
+});
+
+test('a loupe redraw within a frame never blanks the canvas, and a slow one put off is dropped when the loupe hides', async () => {
+  const el = host();
+  const ms = { at: 0 };
+  const { painted, mark } = slowed(ms);
+  const chart = plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] })] });
+  const nth = () => loupeNth(el);
+  for (const x of [30, 40, 50]) {
+    hover(el, x, 50);
+    if (x > 30) expect(reddish(pixel(el, 40, 20, nth()))).toBe(true);
+    await nextFrame();
+  }
+  expect(painted.length).toBe(3);
+  ms.at = 30;
+  hover(el, 60, 50);
+  await nextFrame();
+  expect(painted.length).toBe(4);
+  hover(el, 40, 50);
+  expect(reddish(pixel(el, 40, 20, nth()))).toBe(false);
+  hover(el, 300, 50);
+  expect(shows(loupeOf(el))).toBe(false);
+  await rest(150);
+  expect(painted.length).toBe(4);
+  hover(el, 40, 50);
+  chart.destroy();
+  await rest(150);
+  expect(painted.length).toBe(4);
+});
+
 test('the keys and a linked chart move the tooltip and the loupe together', async () => {
   const el = host();
   plot(el, { ...wide, marks: [lineA()], use: [tooltip(X_TIP), loupe(), a11y(X_TIP)] });

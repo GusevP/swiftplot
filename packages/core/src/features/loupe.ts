@@ -57,6 +57,9 @@ const PARTS = ['line', 'dot', 'grid', 'caption', 'badge', 'window'] as const;
 const PLACES = ['beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
 /** Marks whose hit has no single value for the badge. */
 const UNVALUED = new Set(['candlestick', 'box', 'heatmap']);
+/** A redraw longer than FRAME ms is put off until the pointer has rested REST ms. */
+const FRAME = 16;
+const REST = 100;
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 /** Where a sample stands in y: its value, or a band's top. */
@@ -291,6 +294,8 @@ export function loupeOf(
     /** The point read, in the marks' space, which the dot is put on: of a row, where the loupe paints it. */
     let point: { mark: Mark; x: number; y: number; row?: number } | undefined;
     let cancel: (() => void) | undefined;
+    /** The last redraw took longer than a frame: while the pointer moves the canvas is blank, drawn once it rests. */
+    let slow = false;
     const stop = () => {
       cancel?.();
       cancel = undefined;
@@ -375,6 +380,11 @@ export function loupeOf(
       ctx.stroke();
     };
     const paint = () => {
+      const t0 = performance.now();
+      draw();
+      slow = performance.now() - t0 > FRAME;
+    };
+    const draw = () => {
       cancel = undefined;
       if (!at || !canvas || !span || !chart.laid()) return;
       const ctx = context(canvas);
@@ -640,7 +650,12 @@ export function loupeOf(
       Object.assign(box.style, { color: theme.text, background: theme.surface, borderColor: theme.border });
       anchor = hit ? [chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark))] : [p.px, chart.margin().top];
       stop();
-      cancel = nextFrame(chart.win, paint);
+      if (slow) {
+        context(canvas!)?.clearRect(0, 0, canvas!.width, canvas!.height);
+        if (plotted) plotted.style.display = 'none';
+        const timer = chart.win.setTimeout(paint, REST);
+        cancel = () => chart.win.clearTimeout(timer);
+      } else cancel = nextFrame(chart.win, paint);
     };
     const following = follows(
       chart,
