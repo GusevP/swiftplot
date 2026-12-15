@@ -25256,9 +25256,13 @@ test.each(Object.entries(LOUPED))(
   async (_, [chart, props]) => {
     const el = host();
     const c = (chart as unknown as Loose)(el, { ...props, ...ROOMY, loupe: true });
-    c.update({ loupe: CORNER });
     groupOf(el).focus();
     await keys('{Home}');
+    expect(boxShows(loupeBox(el))).toBe(true);
+    expect(loupeBox(el)!.querySelector('canvas')!.style.width).toBe('200px');
+    c.update({ loupe: CORNER });
+    groupOf(el).focus();
+    await keys('{End}');
     expect(boxShows(loupeBox(el))).toBe(true);
     expect(loupeBox(el)!.querySelector('canvas')!.style.width).toBe('60px');
     c.update({ loupe: false });
@@ -25331,7 +25335,7 @@ test('a lineChart with tooltip: false and loupe: true writes the caption and bad
     { x: 'a', v: 2 },
     { x: 'b', v: 8 },
   ];
-  lineChart(el, { data, x: 'x', y: 'v', ...ROOMY, tooltip: false, loupe: CORNER });
+  lineChart(el, { data, x: 'x', y: 'v', ...ROOMY, tooltip: false, loupe: true });
   groupOf(el).focus();
   await keys('{End}');
   expect(tipBoxOf(el)).toBeUndefined();
@@ -25339,9 +25343,92 @@ test('a lineChart with tooltip: false and loupe: true writes the caption and bad
   expect(loupeTexts(el)).toEqual(['b', '8']);
 });
 
+test.each([
+  [
+    'lineChart',
+    (el: HTMLElement, loupe: unknown) =>
+      lineChart(el, { ...REACH_KINDS.LineChart, ...ROOMY, loupe } as never),
+  ],
+  [
+    'mount',
+    (el: HTMLElement, loupe: unknown) =>
+      mount(el, { ...explicit(), width: 400, height: 300, loupe } as never),
+  ],
+] as const)('%s refuses loupe: null at build and at update(), and keeps its loupe', async (name, make) => {
+  const message = `${name}: loupe takes true, false or an object`;
+  expect(() => make(host(), null)).toThrow(message);
+  const el = host();
+  const c = make(el, true);
+  expect(() => c.update({ loupe: null } as never)).toThrow(message);
+  hover(el, 200, 150);
+  expect(boxShows(loupeBox(el))).toBe(true);
+});
+
+test('a barChart checks loupe before its own props: a string loupe is told before group without stack', () => {
+  expect(() =>
+    barChart(host(), { ...REACH_KINDS.BarChart, ...ROOMY, group: 'g', loupe: 'x' } as never),
+  ).toThrow('barChart: loupe takes true, false or an object');
+});
+
+test.each([
+  [
+    'lineChart',
+    (el: HTMLElement, loupe: unknown) =>
+      lineChart(el, { ...REACH_KINDS.LineChart, ...ROOMY, loupe } as never),
+  ],
+  [
+    'mount',
+    (el: HTMLElement, loupe: unknown) =>
+      mount(el, { ...explicit(), width: 400, height: 300, loupe } as never),
+  ],
+] as const)(
+  '%s reads a new caption and badge from update() in the same loupe box, and its own value once the badge goes',
+  async (_, make) => {
+    const el = host();
+    const c = make(el, { badge: () => 'b1', caption: () => 'c1' });
+    hover(el, 200, 150);
+    const box = loupeBox(el);
+    expect(loupeTexts(el)).toEqual(['c1', 'b1']);
+    c.update({ loupe: { badge: () => 'b2', caption: () => 'c2' } } as never);
+    hover(el, 201, 150);
+    expect(loupeBox(el)).toBe(box);
+    expect(loupeTexts(el)).toEqual(['c2', 'b2']);
+    c.update({ loupe: { caption: () => 'c3' } } as never);
+    hover(el, 200, 150);
+    expect(loupeTexts(el)[0]).toBe('c3');
+    expect(loupeTexts(el)[1]).not.toBe('b2');
+  },
+);
+
+test("mount() with loupe: true and loupe() in use shows the use's loupe alone", () => {
+  const el = host();
+  mount(el, { ...explicit(), width: 400, height: 300, loupe: true, use: [loupe(CORNER)] } as never);
+  hover(el, 200, 150);
+  const boxes = [...el.querySelectorAll('div')].filter(
+    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
+  );
+  expect(boxes).toHaveLength(1);
+  expect(boxShows(boxes[0])).toBe(true);
+  expect(boxes[0]!.querySelector('canvas')!.style.width).toBe('60px');
+});
+
+test('mount() refuses a loupe on a frame without axes at build and at update(), with its old props kept', () => {
+  const message = "mount: loupe: needs frame 'axes'";
+  for (const frame of ['polar', 'blank'] as const)
+    expect(() =>
+      mount(host(), { ...explicit(), width: 400, height: 300, frame, loupe: true } as never),
+    ).toThrow(message);
+  const el = host();
+  const c = mount(el, { ...explicit(), width: 400, height: 300, loupe: true } as never);
+  expect(() => c.update({ frame: 'polar' } as never)).toThrow(message);
+  hover(el, 200, 150);
+  expect(boxShows(loupeBox(el))).toBe(true);
+  mount(host(), { ...explicit(), width: 400, height: 300, frame: 'polar', loupe: false } as never);
+});
+
 test('mount() with defaults: false, tooltip: false and loupe shows the loupe alone; mountBare() takes loupe() in use', async () => {
   for (const [door, options] of [
-    [mount, { defaults: false, tooltip: false, loupe: CORNER }],
+    [mount, { defaults: false, tooltip: false, loupe: true }],
     [mountBare, { use: [loupe(CORNER)] }],
   ] as const) {
     const el = host();

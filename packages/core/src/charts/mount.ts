@@ -7,7 +7,7 @@ import type { ClickReport, HoverReport, PointerReport } from '../features/onHove
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import { dimOf, featuresOf, hovers, live, loupeGiven } from './build.js';
+import { dimOf, featuresOf, hovers, live, loupeGiven, loupeLive, unloaded } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
 import type { Base, Loupe } from './types.js';
@@ -133,6 +133,7 @@ type Added = {
   /** Under the app's own, as a chart has one painter: the last to ask for it. */
   first?: () => Feature[];
   install(tip: Grouped | undefined, said: Grouped | undefined): Feature[];
+  adopt?: () => void;
 };
 
 /** plot() behind the easy charts' controller: an update sends the core only the options that changed. */
@@ -166,6 +167,7 @@ function open(
       const added = { ...add(props, context, held), shown: listed && grouping(listed.tip) };
       const hold = () => {
         held = added;
+        added.adopt?.();
       };
       return {
         options: { ...(rest as Built['options']), ...added.options, theme: context.theme },
@@ -230,7 +232,10 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     return { destroy() {} };
   };
   return open('mount', el, options, (props, context, held) => {
-    loupeGiven('mount', props.loupe, context, brought);
+    const louped = loupeGiven('mount', props.loupe);
+    if (louped && (props.frame ?? 'axes') !== 'axes') throw new Error("mount: loupe: needs frame 'axes'");
+    if (louped && !brought) unloaded('mount', context);
+    const [loupe, keep] = loupeLive(props.loupe, context);
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
     const given = listed ?? textIn(props.tooltip);
@@ -245,7 +250,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
         dim: on ? props.dim : (props.dim ?? false),
         hoverColor: props.marks.some(recolours) ? '' : undefined,
         crosshair: props.crosshair ?? (on || tooltip),
-        loupe: props.loupe,
+        loupe,
         a11y: wants(props.a11y),
         animate: props.animate ?? on,
       },
@@ -259,6 +264,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       rowKey: given ? snapOf(tip) : own.rowKey,
       features: f,
       mode: own.mode,
+      adopt: keep,
       first: () => (f.animate && !animated ? [animate(f.animate)] : []),
       install: (shows, says) => {
         const made = [...hovers(f, shows!), ...(f.a11y ? [accessible(says!)] : [])];

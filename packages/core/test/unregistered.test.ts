@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { lineChart, mount } from '../src/charts/index.js';
+import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { line, loupe, time } from '../src/index.js';
 import { host, hover, shows, tipBoxOf } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
@@ -58,6 +58,25 @@ test("without swiftplot/loupe the prop's own checks still throw", () => {
   expect(() => mount(host(), { ...props, marks: [], loupe: 1 } as never)).toThrow(
     'mount: loupe takes true, false or an object',
   );
+  expect(() => lineChart(host(), { ...props, loupe: null } as never)).toThrow(
+    'lineChart: loupe takes true, false or an object',
+  );
+  const c = lineChart(host(), { ...props, loupe: true } as never);
+  expect(() => c.update({ loupe: null } as never)).toThrow('lineChart: loupe takes true, false or an object');
+});
+
+test('without swiftplot/loupe a loupe the chart refuses throws its own error and tells nothing', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  expect(() => pieChart(host(), { data, label: 'x', value: 'v', ...ROOMY, loupe: true } as never)).toThrow(
+    'pieChart: loupe does not apply, as there are no axes',
+  );
+  expect(() =>
+    barChart(host(), { data, x: 'x', y: 'v', ...ROOMY, horizontal: true, loupe: true } as never),
+  ).toThrow('barChart: loupe does not apply to horizontal bars');
+  expect(() => mount(host(), { ...explicit(), frame: 'polar', loupe: true } as never)).toThrow(
+    "mount: loupe: needs frame 'axes'",
+  );
+  expect(told(error)).toBe(0);
 });
 
 const explicit = () => ({

@@ -55,6 +55,7 @@ import type {
   HoverColor,
   Input,
   Loupe,
+  LoupeProps,
   LineProps,
   NearestTooltipProps,
   PieProps,
@@ -186,27 +187,53 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
 
 /**
  * An easy chart's `loupe`, its options through loupe()'s own checks where `swiftplot/loupe` is imported; its mode is
- * the tooltip's. Without that import, a loupe asked for is told once a chart, unless `brought` by the app's `use`.
+ * the tooltip's. True where a loupe is asked for.
  */
-export const loupeGiven = (name: string, loupe: unknown, context: Pick<Context, 'memo'>, brought = false) => {
-  if (loupe == null || loupe === false) return;
-  if (loupe !== true && (typeof loupe !== 'object' || Array.isArray(loupe)))
+export const loupeGiven = (name: string, loupe: unknown) => {
+  if (loupe === undefined || loupe === false) return false;
+  if (loupe !== true && (!loupe || typeof loupe !== 'object' || Array.isArray(loupe)))
     throw new TypeError(`${name}: loupe takes true, false or an object`);
   if ((loupe as { mode?: unknown }).mode !== undefined)
     throw new Error(`${name}: loupe: mode does not apply, as the tooltip's text gives it`);
-  if (!registry.loupe) {
-    if (!brought)
-      context.memo('loupe.missing', [], () =>
-        console.error(
-          `${name}: loupe needs import 'swiftplot/loupe' in the app (two copies of swiftplot also cause this); drawn without it`,
-        ),
-      );
-  } else if (loupe !== true)
+  if (registry.loupe && loupe !== true)
     try {
       registry.loupe(loupe);
     } catch (e) {
       throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
     }
+  return true;
+};
+
+/** Tells once a chart that a loupe was asked for without `import 'swiftplot/loupe'`. */
+export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
+  if (!registry.loupe)
+    context.memo('loupe.missing', [], () =>
+      console.error(
+        `${name}: loupe needs import 'swiftplot/loupe' in the app (two copies of swiftplot also cause this); drawn without it`,
+      ),
+    );
+};
+
+/**
+ * `loupe` with its `caption` and `badge` read from the build last adopted, through `keep()`, so that a new function
+ * rebuilds nothing.
+ */
+export const loupeLive = <L>(loupe: L, context: Pick<Context, 'memo'>): [loupe: L, keep: () => void] => {
+  const l = loupe as LoupeProps;
+  const ref = context.memo('loupe.given', [], () => ({ current: l }));
+  const read = <K extends 'caption' | 'badge'>(k: K) =>
+    l[k] &&
+    context.memo(
+      `loupe.${k}`,
+      [],
+      () => ((v: never) => (ref.current![k] as (v: never) => unknown)(v)) as LoupeProps[K],
+    );
+  return [
+    typeof l === 'object' && l && (l.caption || l.badge)
+      ? ({ ...l, caption: read('caption'), badge: read('badge') } as L)
+      : loupe,
+    () => (ref.current = l),
+  ];
 };
 
 export const live = (get: () => unknown) => ({ get, enumerable: true });
@@ -259,8 +286,11 @@ const laidOn = new WeakMap<Grouped, [tip: Grouped, box: Grouped]>();
 const withTip =
   <P extends ControllerProps>(name: string, build: Build<P>): Build<P> =>
   (p, context) => {
-    const b = build(p, context);
-    loupeGiven(name, (p as Loupe).loupe, context);
+    const asked = (p as Loupe).loupe;
+    const wanted = loupeGiven(name, asked);
+    const [loupe, keep] = loupeLive(asked, context);
+    const b = build(loupe === asked ? p : { ...p, loupe }, context);
+    if (wanted) unloaded(name, context);
     const own = b.text;
     if (!own) return b;
     const given = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
@@ -278,6 +308,7 @@ const withTip =
     const { rowKey } = b;
     const adopt = () => {
       ref.current = given;
+      keep();
       b.adopt?.();
     };
     return {
