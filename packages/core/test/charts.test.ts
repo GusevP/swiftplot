@@ -25158,7 +25158,7 @@ test("the loupe's caption of a scatter's dot on a time axis is the dot's date, a
   expect(badge).toBe('3');
 });
 
-test("the loupe by the nearest point writes a scatter's y category and its yAxis.valueFormat, and a histogram's bin range and count as its tooltip does", () => {
+test("the loupe by the nearest point writes a scatter's y category, a scatter's and a nearest bar's yAxis.valueFormat, and a histogram's bin range and count as its tooltip does", () => {
   const read = (spec: Options, at: (chart: Internals) => [number, number]) => {
     const el = host();
     let chart!: Internals;
@@ -25186,6 +25186,25 @@ test("the loupe by the nearest point writes a scatter's y category and its yAxis
     c => [c.xPx(3), c.yPx(3)],
   );
   expect(unit).toBe('3 kg');
+  // A stacked bar: its own value, not its stack's top.
+  const [, bar, barTip] = read(
+    barChart.spec({
+      data: [
+        { c: 'a', v: 4, s: 'p' },
+        { c: 'a', v: 7, s: 'q' },
+      ],
+      x: 'c',
+      y: 'v',
+      series: 's',
+      stack: true,
+      tooltip: { mode: 'nearest' },
+      yAxis: { valueFormat: v => `${v} kg` },
+      ...BOX,
+    }),
+    c => [c.xPx(0), c.yPx(9)],
+  );
+  expect(bar).toBe('7 kg');
+  expect(barTip).toContain('7 kg');
   for (const [cumulative, count] of [
     [undefined, '3 pages'],
     ['share', '71.43%'],
@@ -25205,6 +25224,34 @@ test("the loupe by the nearest point writes a scatter's y category and its yAxis
     expect(text).toContain(said);
   }
 });
+
+test.each([
+  ['a sum off by an ulp', { label: '', domain: [0, 1] }, [0.1 + 0.2, 1 / 3], '0.3'],
+  [
+    'a time y axis',
+    time({ label: '', domain: [Date.UTC(2025, 11, 31), Date.UTC(2026, 0, 3)] }),
+    [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)],
+    '2026-01-01',
+  ],
+] as const)(
+  "mount's loupe by the nearest point writes its badge as the axes' own tooltip text does: %s",
+  (_, y, ys, said) => {
+    const el = host();
+    let chart!: Internals;
+    mount(el, {
+      width: 400,
+      height: 300,
+      x: { label: '', domain: [0, 3] },
+      y: y as Axis,
+      marks: [dots({ label: 'a', x: [1, 2], y: [...ys], r: [4], color: RED })],
+      loupe: true,
+      use: [c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(1), chart.yPx(ys[0]));
+    expect(loupeTexts(el)).toEqual(['1', said]);
+    expect(tipBoxOf(el)!.textContent).toBe(`1 · a: ${said}`);
+  },
+);
 
 test("the loupe on a barChart reads the focus' bar from a key step and with the pointer above a short bar", async () => {
   const el = host();

@@ -265,6 +265,8 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       const pair = pairs.get(chart);
       if (pair) {
         if (pair.tip !== tip) {
+          // The box held before is left showing only while its own tooltip still does, which holds the anchor.
+          if (!pair.at && pair.tip) pair.tip.style.display = 'none';
           pair.wrap().prepend(tip);
           pair.tip = tip;
         }
@@ -283,8 +285,9 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     };
     const hide = () => {
       const pair = pairs.get(chart);
-      if (pair) pair.at = undefined;
-      else fade.conceal();
+      if (!pair) fade.conceal();
+      else if (pair.tip === tip) pair.at = undefined;
+      else style.display = 'none';
     };
     const reach = () => from.reach;
     if (t.mode === 'nearest') {

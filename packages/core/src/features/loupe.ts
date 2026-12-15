@@ -73,7 +73,7 @@ const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.k
 /** How much nearer the pointer another line must be before the focus leaves the one it holds. */
 const NEARER_PX = 6;
 const LOOKS = 512;
-const held = new WeakMap<Internals, { type: string; id: string | number }>();
+const held = new WeakMap<Internals, Mark>();
 
 /**
  * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else the
@@ -102,10 +102,16 @@ function focusAt(chart: Internals, at: Along): Mark | null {
     const of = marks.filter(k => k.group === group);
     return of.length ? nearest(of) : undefined;
   };
-  const now = chart.marks();
   const h = held.get(chart);
-  // A mark replaced by an update is a new object: the held one is found again as the chart matches marks.
-  const was = h && now.find((k, i) => k.type === h.type && (k.key ?? i) === h.id);
+  // The hold names a series, by its key, else its group: an update that replaces, reorders, hides or shows marks
+  // without keys moves its place among them, and the chart's own match by place would name another series.
+  const was =
+    h &&
+    (marks.includes(h)
+      ? h
+      : marks.find(
+          k => k.type === h.type && k.key === h.key && (h.key !== undefined || k.group === h.group),
+        ));
   const pick = () => {
     if (at.key && samples.has(at.key.mark)) return at.key.mark;
     const lit = focusers.get(chart);
@@ -121,7 +127,7 @@ function focusAt(chart: Internals, at: Along): Mark | null {
     return named(groupAt(chart, { ...at, samples }, 0, false));
   };
   const focus = pick() ?? null;
-  if (focus) held.set(chart, { type: focus.type, id: focus.key ?? now.indexOf(focus) });
+  if (focus) held.set(chart, focus);
   else held.delete(chart);
   return (at.focus = focus);
 }

@@ -1247,6 +1247,7 @@ export function xy(
       : kind === 'bar' && !column
         ? {
             mode: 'nearest',
+            yText: (v, _axis, row, id) => own(id, valueAt(id, row, v), row),
             text: (label, _x, v, row, id) => {
               const { span, at, header, value, added } = barParts(label, v, row, id);
               return `${at.value} · ${header}: ${withEnds(value, span, ref.current!.interval)}${added}`;

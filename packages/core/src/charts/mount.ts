@@ -115,6 +115,7 @@ const current = (read: () => Grouped | undefined): Grouped => {
     reach: live(() => read()?.reach),
     missing: live(() => read()?.missing),
     after: live(() => (read() as Mode<'x'> | undefined)?.after),
+    yText: live(() => (read() as Mode<'nearest'> | undefined)?.yText),
   });
 };
 

@@ -29244,12 +29244,13 @@ test('without hoverFocus the focus is held until another line is 6 px nearer: 2 
   expect([at(30), at(52), at(54), at(48), at(46), at(30)]).toEqual(['A', 'A', 'B', 'B', 'A', 'A']);
 });
 
-test('the focus held is kept when an update replaces its line with a new one: matched by its key, else its place', () => {
+test('the focus held names one series across updates: a line replaced or reordered, keyed or not, and one before it hidden or shown', () => {
   const lines = (keys?: string[]) =>
     [0.7, 0.3].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'AB'[i], key: keys?.[i] }));
   for (const [first, next] of [
     [lines(), () => lines()],
     [lines(['a', 'b']), () => lines(['a', 'b']).reverse()],
+    [lines(), () => lines().reverse()],
   ] as const) {
     const el = host();
     const chart = plot(el, { ...frame, marks: first, use: [loupe(), tooltip(X_TIP)] });
@@ -29258,6 +29259,27 @@ test('the focus held is kept when an update replaces its line with a new one: ma
     chart.update({ marks: next() });
     // B is 4 px nearer, under the 6 the focus asks for.
     expect([at(52), at(54)]).toEqual(['A', 'B']);
+    el.remove();
+  }
+  // Z, 10 px down, comes before the held A, 30 px down; B is 70 px down.
+  const three = [0.9, 0.7, 0.3].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'ZAB'[i] }));
+  for (const [before, after] of [
+    [[], ['Z']],
+    [['Z'], []],
+  ] as [string[], string[]][]) {
+    const el = host();
+    const chart = plot(el, { ...frame, marks: three, hidden: before, use: [loupe(), tooltip(X_TIP)] });
+    const at = (py: number) => (hover(el, 50, py), boldRows(el)[0]);
+    expect([at(30), at(52)]).toEqual(['A', 'A']);
+    chart.update({ hidden: after });
+    expect([at(52), at(54)], `hidden ${before.join()} → ${after.join()}`).toEqual(['A', 'B']);
+    // With no pointer y the focus is the one held, whatever is hidden before it.
+    at(30);
+    leave(el);
+    chart.update({ pointer: { x: 5 } });
+    expect(boldRows(el)).toEqual(['A']);
+    chart.update({ hidden: before, pointer: { x: 5 } });
+    expect(boldRows(el), `no y, hidden ${after.join()} → ${before.join()}`).toEqual(['A']);
     el.remove();
   }
 });
@@ -31050,6 +31072,36 @@ test('beside a loupe two tooltips on one chart both show', async () => {
     const tips = tipBoxesOf(el);
     expect(tips.map(shows), `at ${px}, ${py}`).toEqual([true, true]);
     expect(shows(loupeOf(el))).toBe(true);
+  }
+});
+
+test('beside a loupe each tooltip that loses its hit hides its own box, whichever of two held the anchor last', async () => {
+  for (const [a, b] of [
+    [0, 20],
+    [20, 0],
+  ]) {
+    const el = host();
+    const texts = [a, b].map((reach, i) => grouping({ mode: 'nearest', reach, text: () => 'ab'[i]! }));
+    plot(el, {
+      ...wide,
+      marks: [dots({ x: [5], y: [0.5], r: [2], color: RED, label: 'A' })],
+      use: [...texts.map(t => groupedTip(t)), loupe({ mode: 'nearest' })],
+    });
+    const shown = async (px: number) => {
+      hover(el, px, 200);
+      await nextFrame();
+      return tipBoxesOf(el)
+        .filter(shows)
+        .map(t => t.textContent)
+        .sort();
+    };
+    expect(await shown(300)).toEqual(['a', 'b']);
+    // 10 px off the dot only the tooltip of reach 20 has a hit.
+    expect(await shown(310)).toEqual([a ? 'a' : 'b']);
+    // In one move the tooltip that held the anchor loses its hit and the other gains one.
+    [texts[0]!.reach, texts[1]!.reach] = [b, a];
+    expect(await shown(311)).toEqual([a ? 'b' : 'a']);
+    el.remove();
   }
 });
 

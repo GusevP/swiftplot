@@ -280,6 +280,7 @@ export function defaultTip(
   return {
     mode: 'nearest',
     xTitle: v => x(v),
+    yText: (v, axis) => (axis === 'y2' ? y2 : y)(v),
     lying: () => {
       const bars = shown().filter(isBar);
       return bars.length > 0 && bars.every(down);
