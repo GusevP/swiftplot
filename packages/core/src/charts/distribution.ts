@@ -114,6 +114,8 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
   };
   const said: Grouped = {
     mode: 'nearest',
+    xTitle: (_x, row) => parts('', 0, row!)[0]!,
+    yText: v => (ref.current!.share ? ref.current!.percent : ref.current!.y)(v),
     text: (label, _x, v, row) => {
       const [range, name, count, share] = parts(label, v, row!);
       return `${range} · ${name}: ${count}${share === undefined ? '' : `, ${share}`}`;

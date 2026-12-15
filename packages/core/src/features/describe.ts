@@ -1,7 +1,7 @@
 import { upTo } from '../marks/common.js';
 import type { BandAxis } from '../scales/band.js';
 import { spacing } from '../transforms.js';
-import type { Hit, Internals, Mark, Sample } from '../types.js';
+import type { Axis, Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped, TooltipSeries, TooltipText } from './tooltip.js';
 
 type Mode<M> = Extract<Grouped, { mode: M }>;
@@ -88,10 +88,13 @@ export const categoryAt = (categories: readonly string[], x: number): [index: nu
   return [i, categories[i]!];
 };
 
+/** A band axis' categories; none for another axis. */
+export const categoriesOf = (a: Axis | undefined) =>
+  a && 'categories' in a ? (a as BandAxis).categories : undefined;
+
 /** What mode 'x''s title is called with at x: on a band axis its column's index and category, else x in real units. */
 export const titleArgs = (chart: Internals, x: number): [x: number, category?: string] => {
-  const a = xAxisOf(chart);
-  const c = a && 'categories' in a ? (a as BandAxis).categories : undefined;
+  const c = categoriesOf(xAxisOf(chart));
   return c?.length ? categoryAt(c, x) : [chart.real('x', x)];
 };
 

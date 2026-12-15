@@ -29244,6 +29244,24 @@ test('without hoverFocus the focus is held until another line is 6 px nearer: 2 
   expect([at(30), at(52), at(54), at(48), at(46), at(30)]).toEqual(['A', 'A', 'B', 'B', 'A', 'A']);
 });
 
+test('the focus held is kept when an update replaces its line with a new one: matched by its key, else its place', () => {
+  const lines = (keys?: string[]) =>
+    [0.7, 0.3].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'AB'[i], key: keys?.[i] }));
+  for (const [first, next] of [
+    [lines(), () => lines()],
+    [lines(['a', 'b']), () => lines(['a', 'b']).reverse()],
+  ] as const) {
+    const el = host();
+    const chart = plot(el, { ...frame, marks: first, use: [loupe(), tooltip(X_TIP)] });
+    const at = (py: number) => (hover(el, 50, py), boldRows(el)[0]);
+    expect([at(30), at(52)]).toEqual(['A', 'A']);
+    chart.update({ marks: next() });
+    // B is 4 px nearer, under the 6 the focus asks for.
+    expect([at(52), at(54)]).toEqual(['A', 'B']);
+    el.remove();
+  }
+});
+
 test('a held series hidden from the legend is let go, and a pinned set is all the focus may be', () => {
   const el = host();
   const marks = [0.7, 0.3, 0.1].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'ABC'[i] }));
@@ -30383,6 +30401,34 @@ test("loupe() by the nearest point writes no badge on a candle, a box and a heat
   expect(await read([dots({ x: [5], y: [0.5], r: [4], color: RED })])).toEqual(['5', '0.5']);
 });
 
+test("loupe() by the nearest point names a band y's category in its badge, and magnifies a tick on both axes as a dot", async () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    y: band({ label: '', categories: ['lo', 'mid', 'hi'] }) as Axis,
+    marks: [dots({ x: [5], y: [1], r: [4], color: RED })],
+    use: [loupe({ mode: 'nearest' })],
+  });
+  hover(el, 50, 50);
+  expect(shownText(loupeBits(el).badge)).toBe('mid');
+  for (const mark of [
+    dots({ x: [5], y: [0.5], r: [2], color: RED }),
+    ticks({ x: [5], y: [0.5], size: 2, color: RED }),
+  ]) {
+    const near = host();
+    let n!: Internals;
+    plot(near, {
+      ...margined,
+      marks: [mark],
+      use: [loupe({ mode: 'nearest', size: [80, 80] }), grab(c => (n = c))],
+    });
+    hover(near, 70, 60);
+    await nextFrame();
+    edgesNear(outlineOf(near)!.window, [n.xPx(4.5), n.yPx(0.55), n.xPx(5.5), n.yPx(0.45)]);
+    near.remove();
+  }
+});
+
 test("loupe() reads the keys' own row where two rows of a line share an x: its badge, the badge function's y and the fit", async () => {
   for (const custom of [false, true]) {
     const el = host();
@@ -30777,6 +30823,44 @@ test("loupe()'s time caption reads a bounded number of a long series' rows, and 
     expect(calls).toBeLessThan(5000);
     el.remove();
   }
+});
+
+test("loupe()'s time caption reads every column on its own: a short timed mark after a long daily one, and a change of cadence in one column", () => {
+  const start = Date.UTC(2026, 0, 1);
+  const timed = /^[A-Z][a-z]{2} \d{1,2}, \d{4} \d\d:\d\d$/;
+  const days = (n: number) => Float64Array.from({ length: n }, (_, i) => start + i * 864e5);
+  const caption = (marks: Mark[]) => {
+    const el = host();
+    let chart!: Internals;
+    plot(el, {
+      ...frame,
+      x: time({ label: '' }),
+      marks,
+      use: [loupe({ parts: ['caption'] }), grab(c => (chart = c))],
+    });
+    hover(el, chart.xPx(start) + 0.01, chart.yPx(1));
+    const said = shownText(loupeBits(el).caption);
+    el.remove();
+    return said;
+  };
+  const daily = (n: number) => line({ x: days(n), y: new Float64Array(n), color: RED });
+  // Events at 14:30, and hourly rows: one stride over all rows jumped past each short column.
+  const events = Float64Array.from({ length: 20 }, (_, i) => start + i * 864e5 + 522e5);
+  const hourly = Float64Array.from({ length: 10 }, (_, i) => start + i * 36e5);
+  for (const [n, x] of [
+    [512 * 400, events],
+    [10_240, hourly],
+  ] as const)
+    expect(caption([daily(n), dots({ x, y: new Float64Array(x.length), r: [2], color: BLUE })])).toMatch(
+      timed,
+    );
+  // 512 daily rows, then half days from midnight: a stride of 4 reads midnights alone, an adjacent pair the noon.
+  const cadence = Float64Array.from({ length: 2048 }, (_, i) =>
+    i < 512 ? start + i * 864e5 : start + 512 * 864e5 + (i - 512) * 432e5,
+  );
+  expect(caption([line({ x: cadence, y: new Float64Array(2048), color: RED })])).toMatch(timed);
+  // Shorter than LOOKS, LOOKS and one past it, and an empty mark beside them: all read, none past its end.
+  for (const n of [1, 511, 512, 513]) expect(caption([daily(0), daily(n)])).toMatch(/^Jan 1, 2026$/);
 });
 
 /** The loupe's outline on the chart, and the plot it is cut to, each as [left, top, right, bottom] from the chart's corner. */

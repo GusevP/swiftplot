@@ -7,7 +7,7 @@ import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
 import type { Axis, Feature, Hit, Internals, Mark, Prepared, Sample, View } from '../types.js';
-import { heldRow, kept, reading, sampleOf, titleArgs } from './describe.js';
+import { categoriesOf, categoryAt, heldRow, kept, reading, sampleOf, titleArgs } from './describe.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
@@ -73,7 +73,7 @@ const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.k
 /** How much nearer the pointer another line must be before the focus leaves the one it holds. */
 const NEARER_PX = 6;
 const LOOKS = 512;
-const held = new WeakMap<Internals, Mark>();
+const held = new WeakMap<Internals, { type: string; id: string | number }>();
 
 /**
  * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else the
@@ -102,7 +102,10 @@ function focusAt(chart: Internals, at: Along): Mark | null {
     const of = marks.filter(k => k.group === group);
     return of.length ? nearest(of) : undefined;
   };
-  const was = held.get(chart);
+  const now = chart.marks();
+  const h = held.get(chart);
+  // A mark replaced by an update is a new object: the held one is found again as the chart matches marks.
+  const was = h && now.find((k, i) => k.type === h.type && (k.key ?? i) === h.id);
   const pick = () => {
     if (at.key && samples.has(at.key.mark)) return at.key.mark;
     const lit = focusers.get(chart);
@@ -118,14 +121,14 @@ function focusAt(chart: Internals, at: Along): Mark | null {
     return named(groupAt(chart, { ...at, samples }, 0, false));
   };
   const focus = pick() ?? null;
-  if (focus) held.set(chart, focus);
+  if (focus) held.set(chart, { type: focus.type, id: focus.key ?? now.indexOf(focus) });
   else held.delete(chart);
   return (at.focus = focus);
 }
 
 const LINES = new Set(['line', 'area']);
 /** Marks read by the nearest point, which the loupe magnifies on both axes round the one hit. */
-const POINTS = new Set(['dots', 'heatmap']);
+const POINTS = new Set(['dots', 'ticks', 'heatmap']);
 
 /**
  * The least and greatest y the marks draw between a and b on x, in a view of this x origin and scale: a row counts only
@@ -329,23 +332,29 @@ export function loupeOf(
       const laid = chart.laid();
       const axis = laid ? laid.axes.find(a => a[0] === key)?.[1] : undefined;
       if (axis?.format) return axis.format;
+      const categories = categoriesOf(axis);
+      if (categories?.length) return (v: number) => categoryAt(categories, v)[1];
       if (key !== 'x' || zoneOfAxis(axis) === undefined) return numberText(chart.locale());
       const [marks, locale] = [chart.marks(), chart.locale()];
       if (dated?.marks === marks && dated.axis === axis && dated.locale === locale) return dated.write;
       const columns = marks.flatMap(k => k.places ?? k.channels.x.filter(c => c.length === k.points));
-      // ponytail: the first LOOKS rows and LOOKS spread over the rest stand for all, so a lone timed row in a long
-      // daily series may go unseen; scan in place with an early stop if that matters.
-      const step = Math.max(1, Math.ceil(columns.reduce((n, c) => n + c.length, 0) / LOOKS));
+      // ponytail: each column stands for itself by its first LOOKS rows and about LOOKS adjacent pairs spread over the
+      // rest, so a lone timed row in a long daily series may go unseen; scan in place with an early stop if that matters.
       const xs: number[] = [];
-      let i = 0;
-      let base = 0;
       for (const c of columns) {
-        for (; i - base < c.length; i += i < LOOKS ? 1 : step) xs.push(c[i - base]!);
-        base += c.length;
+        const step = Math.ceil(c.length / LOOKS);
+        for (let i = 0; i < c.length; i += i < LOOKS ? 1 : step) {
+          xs.push(c[i]!);
+          if (i >= LOOKS && i + 1 < c.length) xs.push(c[i + 1]!);
+        }
       }
       const write = dates(axis as TimeAxis, xs, locale);
       dated = { marks, axis: axis!, locale, write };
       return write;
+    };
+    const nearText = () => {
+      const near = nearest ? (t ?? nearTexts.get(chart)) : undefined;
+      return near?.mode === 'nearest' ? near : undefined;
     };
     /**
      * x in the marks' space as a caption with no title writes it: its category, else what the text in mode 'nearest'
@@ -353,8 +362,7 @@ export function loupeOf(
      */
     const named = (x: number, row?: number) => {
       const [v, category] = titleArgs(chart, x);
-      const near = nearest ? (t ?? nearTexts.get(chart)) : undefined;
-      return category ?? (near?.mode === 'nearest' ? near.xTitle?.(v, row) : undefined) ?? axisText('x')(v);
+      return category ?? nearText()?.xTitle?.(v, row) ?? axisText('x')(v);
     };
     const grid = (
       ctx: CanvasRenderingContext2D,
@@ -652,7 +660,8 @@ export function loupeOf(
               ? badgeOf({ x: chart.real('x', x), y: value!, label: mark!.label })
               : read
                 ? (read.rows.find(r => r.mark === mark && r.row === bar?.row)?.value ?? null)
-                : axisText(axis!)(value!);
+                : (nearText()?.yText?.(value!, axis!, hit?.row, mark!.group ?? mark!.label ?? '') ??
+                  axisText(axis!)(value!));
         write(badge, said);
         Object.assign(badge.style, {
           background: theme.surface,

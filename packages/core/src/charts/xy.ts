@@ -1227,6 +1227,7 @@ export function xy(
       ? {
           mode: 'nearest',
           xTitle: x => ref.current!.x(x),
+          yText: (y, _axis, row, id) => own(id, y, row),
           text: (label, x, y, row, id) => {
             const { span, at, of } = dotParts(label, x, y, row, id);
             const { alongX: along, interval } = ref.current!;
