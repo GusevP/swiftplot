@@ -296,9 +296,12 @@ export function loupeOf(
     let cancel: (() => void) | undefined;
     /** The last redraw took longer than a frame: while the pointer moves the canvas is blank, drawn once it rests. */
     let slow = false;
+    /** A slow redraw is put off until the pointer rests; a reread of the same place keeps its deadline. */
+    let resting = false;
     const stop = () => {
       cancel?.();
       cancel = undefined;
+      resting = false;
     };
     const part = (css: string) => {
       const e = box!.appendChild(doc.createElement('div'));
@@ -380,6 +383,7 @@ export function loupeOf(
       ctx.stroke();
     };
     const paint = () => {
+      resting = false;
       const t0 = performance.now();
       draw();
       slow = performance.now() - t0 > FRAME;
@@ -560,6 +564,7 @@ export function loupeOf(
       const c = Math.min(Math.max(chart.xPx(x), l + half), r - half);
       const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
       if (!(a !== b && finite(a) && finite(b))) return hide();
+      const moved = !at || at.px !== p.px || at.py !== p.py;
       at = p;
       span = { a, b };
       const theme = chart.theme();
@@ -649,13 +654,17 @@ export function loupeOf(
       }
       Object.assign(box.style, { color: theme.text, background: theme.surface, borderColor: theme.border });
       anchor = hit ? [chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark))] : [p.px, chart.margin().top];
-      stop();
-      if (slow) {
+      if (slow && moved) {
+        stop();
         context(canvas!)?.clearRect(0, 0, canvas!.width, canvas!.height);
         if (plotted) plotted.style.display = 'none';
         const timer = chart.win.setTimeout(paint, REST);
         cancel = () => chart.win.clearTimeout(timer);
-      } else cancel = nextFrame(chart.win, paint);
+        resting = true;
+      } else if (!resting) {
+        stop();
+        cancel = nextFrame(chart.win, paint);
+      }
     };
     const following = follows(
       chart,

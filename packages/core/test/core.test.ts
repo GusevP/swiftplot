@@ -31231,6 +31231,43 @@ test('a loupe redraw over a frame blanks the canvas while the pointer moves, kee
   expect(painted.length).toBe(4);
 });
 
+test('a slow loupe keeps its deadline while updates reread a pointer at rest, then draws each update without blanking', async () => {
+  const el = host();
+  const { painted, mark } = slowed({ at: 30 });
+  const chart = plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] })] });
+  hover(el, 30, 50);
+  await nextFrame();
+  hover(el, 40, 50);
+  const last = performance.now();
+  for (let i = 0; i < 5; i++) {
+    await rest(50);
+    chart.update({ marks: [mark] });
+    if (painted.length > 1) expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+  }
+  expect(painted[1]! - last).toBeGreaterThanOrEqual(100);
+  expect(painted.length).toBeGreaterThan(2);
+  await nextFrame();
+  expect(outlineOf(el)!.plotted.style.display).toBe('');
+  expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+});
+
+test('a slow loupe pinned to a point is not blanked by the pointer moving over the chart', async () => {
+  const el = host();
+  const { painted, mark } = slowed({ at: 30 });
+  plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] })] });
+  hover(el, 30, 50);
+  await nextFrame();
+  hover(el, 40, 50);
+  click(el, 40, 50);
+  await vi.waitFor(() => expect(painted.length).toBe(2));
+  for (const x of [50, 60, 70]) {
+    hover(el, x, 50);
+    expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
+    await nextFrame();
+  }
+  expect(outlineOf(el)!.plotted.style.display).toBe('');
+});
+
 test('a loupe redraw within a frame never blanks the canvas, and a slow one put off is dropped when the loupe hides', async () => {
   const el = host();
   const ms = { at: 0 };
