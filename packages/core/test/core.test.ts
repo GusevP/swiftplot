@@ -30437,6 +30437,44 @@ test("loupe()'s badge function along a joined line gets no row where the row at 
   }
 });
 
+test("loupe()'s badge function along a joined area or band gets no row where the row at the x read lacks a value", () => {
+  for (const [name, mark] of [
+    ['area', area({ x: [2, 4, 8], y: [0.2, NaN, 0.5], join: true, color: RED, label: 'A', group: 'A' })],
+    [
+      'band',
+      area({
+        x: [2, 4, 8],
+        y1: [0.1, NaN, 0.2],
+        y2: [0.2, 0.3, 0.5],
+        join: true,
+        color: RED,
+        label: 'A',
+        group: 'A',
+      }),
+    ],
+  ] as const) {
+    const seen: Record<string, unknown>[] = [];
+    const el = host();
+    let chart!: Internals;
+    plot(el, {
+      ...roomy(frame),
+      x: { domain: [0, 10], label: '' },
+      marks: [mark],
+      use: [
+        loupe({ size: [80, 100], badge: p => (seen.push(p), 'b') }),
+        tooltip(X_TIP),
+        c => ((chart = c), { destroy() {} }),
+      ],
+    });
+    hover(el, chart.xPx(4), chart.yPx(0.25));
+    expect(seen.at(-1), name).toMatchObject({ x: 4, mark });
+    expect(seen.at(-1), name).not.toHaveProperty('row');
+    hover(el, chart.xPx(8), chart.yPx(0.4));
+    expect(seen.at(-1), name).toMatchObject({ x: 8, row: 2 });
+    el.remove();
+  }
+});
+
 test("a nearest tooltip's text gets a lying bar's place on y, stacked or not, and its hit the value on x", () => {
   const text = vi.fn((label: string) => label);
   const el = host();

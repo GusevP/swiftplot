@@ -87,7 +87,9 @@ const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.
  */
 const rowOf = (chart: Internals, p: Along, k: Mark) => {
   const i = p.key?.mark === k ? p.key.row : rowAt(chart, k, p.x);
-  return i < 0 || kept(sampleOf(k, i)) === undefined ? undefined : { row: k.rows?.row?.(i) ?? i };
+  const s = i < 0 ? undefined : sampleOf(k, i);
+  const has = typeof s === 'number' ? finite(s) : !!s && finite(s.y1) && finite(s.y2);
+  return has ? { row: k.rows?.row?.(i) ?? i } : undefined;
 };
 /** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
 const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.key.row) : p.samples.get(k));
