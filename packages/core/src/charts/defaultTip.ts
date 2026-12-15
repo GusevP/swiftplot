@@ -3,7 +3,7 @@ import { middle, nearest, worth } from '../marks/common.js';
 import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
 import { totalsUnder, upward, type TreeColumns } from '../marks/tree.js';
-import { MISSING, readable, xsOf } from '../features/describe.js';
+import { MISSING, readable, valueOf, xsOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
@@ -277,13 +277,16 @@ export function defaultTip(
   let writer: ReturnType<typeof numberText> | undefined;
   const written = (v: number | Decimal) => (writer ??= numberText(o.locale))(v);
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
-  /** A hit's own value as written: along x for a lying bar, else on its y axis. */
-  const valued = (atY: number, axis: 'y' | 'y2' | undefined, hit?: Hit & { mark: Mark }) =>
-    hit && down(hit.mark) ? x(real('x', hit.value ?? hit.x)) : (axis === 'y2' ? y2 : y)(atY);
+  const write = (v: number, axis?: 'x' | 'y' | 'y2') => (axis === 'x' ? x : axis === 'y2' ? y2 : y)(v);
+  /** A hit's own value as written: on x where it declares x, else at atY on its y axis. */
+  const valued = (atY: number, axis: 'y' | 'y2' | undefined, hit?: Hit & { mark: Mark }) => {
+    const along = hit && valueOf(hit, axis ?? 'y');
+    return along?.[1] === 'x' ? x(real('x', along[0])) : write(atY, axis);
+  };
   return {
     mode: 'nearest',
     xTitle: v => x(v),
-    yText: (v, axis, _row, _group, hit) => valued(v, axis, hit),
+    valueText: write,
     lying: () => {
       const bars = shown().filter(isBar);
       return bars.length > 0 && bars.every(down);

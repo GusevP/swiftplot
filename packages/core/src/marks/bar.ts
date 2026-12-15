@@ -545,7 +545,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const y1i = y1 ? y1[i]! : 0;
     const extra = { ...(value && { value: value[i]! }), ...(colors && { color: colors[i]! }) };
     return flat
-      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...extra }
+      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, valueAxis: 'x' as const, ...extra }
       : { x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2, y: y2[i]!, distance, row: i, ...extra };
   };
   const answers = (

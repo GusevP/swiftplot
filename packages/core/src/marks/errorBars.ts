@@ -79,7 +79,9 @@ export function standing(
       const value = Number.isFinite(seen) ? seen! : middle(from[row]!, to[row]!);
       const tint = typeof hitColor === 'string' ? hitColor : hitColor?.[row];
       return {
-        ...(upright ? { x: at[row]! + moved, y: value } : { x: value, y: at[row]! + moved }),
+        ...(upright
+          ? { x: at[row]! + moved, y: value }
+          : { x: value, y: at[row]! + moved, valueAxis: 'x' as const }),
         distance: Math.max(0, best - width / 2),
         row,
         ...(tint !== undefined && { color: tint }),

@@ -347,7 +347,6 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'by is an option of sync(), not of the sync prop': () => ({ sync: { key: 'a', by: (k: number) => k } }),
   'loupe takes true, false or an object': () => ({ loupe: 'x' }),
   "loupe: mode does not apply, as the tooltip's text gives it": () => ({ loupe: { mode: 'x' } }),
-  'loupe does not apply to horizontal bars': () => ({ horizontal: true, loupe: true }),
   "loupe needs import 'swiftplot/loupe'": () => ({ loupe: true }),
 };
 

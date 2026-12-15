@@ -287,9 +287,11 @@ slope is never steeper than on the chart.
   the top of the line, as the tooltip writes that row, unit included;
 - `'window'`, an outline on the chart of what the loupe shows.
 
-`caption` and `badge` take a function in JavaScript, given the x, or the point `{ x, y, label }`, in the data's own
-units, that returns the text or `null` for none. [A loupe with a badge of your own](/examples/loupe-own-badge) writes
-the rate of the minute read.
+`caption` and `badge` take a function in JavaScript that returns the text or `null` for none. `caption` is given the x
+read; `badge` what is read, in the data's own units: the hit, or along x the focused row, with `x` the x read, `y`,
+`value` the value read on the axis `valueAxis` names (x for a lying bar, else the mark's y axis), none where the
+mark has no single value, `row`, the `mark` and its `label`, so a dot can show both its coordinates.
+[A loupe with a badge of your own](/examples/loupe-own-badge) writes the rate of the minute read.
 
 `place` is `'beside'` by default: the tooltip stays next to the pointer and the loupe goes beyond it, the two side by
 side, or one under the other where the chart is too narrow for both. With no tooltip it stands where the tooltip
@@ -303,13 +305,14 @@ The loupe reads as the chart's tooltip reads, and what it does along y follows t
 | -------------------------------------- | --------------------- | -------------------------------------------------------------------- | ----------------------- |
 | `lineChart`, `areaChart`, `comboChart` | the x                 | the focused series round its value; a stack whole, with its baseline | the focused row's value |
 | `barChart`, upright                    | the x, or the bar hit | the group or stack whole, with the baseline                          | the bar's value         |
+| `barChart`, `horizontal`               | the bar hit           | every category                                                       | the bar's value, on x   |
 | `histogramChart`                       | the bar hit           | with the baseline                                                    | the bar's value         |
 | `candlestickChart`, `boxPlotChart`     | the candle or box hit | the window's low and high                                            | none                    |
 | `scatterChart`                         | the dot hit           | `zoom` times on y too, round the dot                                 | the dot's y             |
 | `heatmapChart`                         | the cell hit          | `zoom` times on y too, round the cell                                | none                    |
 
 Read by the nearest point there is no focus: every mark is at full strength, and the loupe shows while the tooltip has
-a hit. Bars with `horizontal`, pies, radars, radial bars, treemaps, sunbursts, sankeys and funnels refuse `loupe`, and
+a hit. Pies, radars, radial bars, treemaps, sunbursts, sankeys and funnels refuse `loupe`, and
 `loupe()` throws in a `plot()` whose frame is not `'axes'`.
 
 The loupe draws only the marks: value labels, rule lines and anything else a mark writes as text are not in it. It

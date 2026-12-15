@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
+import { lineChart, mount, pieChart } from '../src/charts/index.js';
 import { line, loupe, time } from '../src/index.js';
 import { host, hover, loupeBox, shows, tipBoxOf } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
@@ -66,9 +66,6 @@ test('without swiftplot/loupe a loupe the chart refuses throws its own error and
   expect(() => pieChart(host(), { data, label: 'x', value: 'v', ...ROOMY, loupe: true } as never)).toThrow(
     'pieChart: loupe does not apply, as there are no axes',
   );
-  expect(() =>
-    barChart(host(), { data, x: 'x', y: 'v', ...ROOMY, horizontal: true, loupe: true } as never),
-  ).toThrow('barChart: loupe does not apply to horizontal bars');
   expect(() => mount(host(), { ...explicit(), frame: 'polar', loupe: true } as never)).toThrow(
     "mount: loupe: needs frame 'axes'",
   );

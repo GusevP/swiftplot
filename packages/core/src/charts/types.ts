@@ -470,7 +470,7 @@ type Dashed = {
 /** loupe()'s options on an easy chart, whose tooltip's text gives the mode. */
 export type LoupeProps = Omit<LoupeOptions, 'mode'>;
 export type Loupe = {
-  /** A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app. @default false */
+  /** A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app. @default false */
   loupe?: boolean | LoupeProps;
 };
 export type Crosshair = {

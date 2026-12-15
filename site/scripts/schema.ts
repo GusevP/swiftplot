@@ -26,17 +26,6 @@ const data: Record<string, Schema> = {
   pairs: { type: ['array', 'null'], items: { type: 'array', minItems: 2, maxItems: 2 } },
 };
 
-/** Props whose types go together but which the chart refuses together, as JSON Schema says it. */
-const refused: Record<string, Schema> = {
-  bar: {
-    not: {
-      type: 'object',
-      properties: { horizontal: { const: true }, loupe: { not: { const: false } } },
-      required: ['horizontal', 'loupe'],
-    },
-  },
-};
-
 const src = fileURLToPath(new URL('../../packages/core/src/', import.meta.url));
 export const out = fileURLToPath(new URL('../../packages/core/schema.json', import.meta.url));
 export const allowlist = fileURLToPath(new URL('./schema-props.txt', import.meta.url));
@@ -233,7 +222,6 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
       ...(Object.keys(defs).length && { $defs: defs }),
       type: 'object',
       properties: common,
-      ...refused[kind],
       ...(own.some(b => Object.keys(b).length)
         ? { anyOf: own.map(properties => ({ type: 'object', properties })), unevaluatedProperties: false }
         : { additionalProperties: false }),

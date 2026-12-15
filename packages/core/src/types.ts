@@ -33,8 +33,13 @@ export type Hit = {
   x: number;
   y: number;
   distance: number;
-  /** The row's own value where y is not it, such as a stacked bar's, which y places at its top. */
+  /** The row's own value where its place is not it, such as a stacked bar's, which y places at its top. */
   value?: number;
+  /**
+   * The axis that carries the hit's value, `value` where given, else its place on that axis: absent, the mark's y axis;
+   * 'x', as a lying bar's; null where the hit has no single value, as a heatmap cell, a box or a candle.
+   */
+  valueAxis?: 'x' | null;
   /** Which row of the mark was hit, when it draws one shape per row. */
   row?: number;
   /**

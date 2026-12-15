@@ -30401,7 +30401,7 @@ test("loupe()'s functions replace the caption and the badge, and null from eithe
     // App text is a text node.
     expect(caption!.children).toHaveLength(0);
   }
-  expect(seen.slice(0, 2)).toEqual([5, { x: 5, y: 0.5, label: 'A' }]);
+  expect(seen.slice(0, 2)).toEqual([5, { x: 5, y: 0.5, value: 0.5, mark: marks[0], label: 'A' }]);
 });
 
 test("loupe() puts its dot on the read sample of a dense line, on the rule, which stops off the middle at the plot's edge", async () => {

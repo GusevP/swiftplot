@@ -117,7 +117,7 @@ export const scripted: readonly ScriptedExample[] = [
       'A made-up day of requests served, counted up every minute: the tooltip gives the total so far, and a loupe beside it the rate of that minute.',
     notes: [
       'plot() takes the loupe as loupe() in use, beside tooltip(): it reads the x the tooltip reads, and needs no import of its own.',
-      'badge replaces the value the loupe writes at the top of its line. It is given the point read, { x, y, label }, in the data’s own units; here the app finds that minute’s row and writes its rate, which the chart does not compute.',
+      'badge replaces the value the loupe writes at the top of its line. It is given what is read in the data’s own units, the x read, the value and the series’ label among them; here the app finds that minute’s row and writes its rate, which the chart does not compute.',
       'caption does the same for the x under the box; either may return null to show none.',
     ],
   },

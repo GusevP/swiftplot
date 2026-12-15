@@ -49,6 +49,27 @@ export function reading(chart: Internals, k: Mark, s: number | Sample | undefine
     : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
 }
 
+/** A hit's value in the marks' space and the axis carrying it, as its `valueAxis` declares; none where it declares none. */
+export const valueOf = (hit: Hit, on: 'y' | 'y2'): [value: number, axis: 'x' | 'y' | 'y2'] | undefined =>
+  hit.valueAxis === null
+    ? undefined
+    : hit.valueAxis === 'x'
+      ? [hit.value ?? hit.x, 'x']
+      : [hit.value ?? hit.y, on];
+
+/** A hit in real units, its value on the axis it declares, with the mark the app gave. */
+export const realHit = <H extends Hit & { mark: Mark }>(chart: Internals, hit: H) => {
+  const on = chart.yAxis(hit.mark);
+  const axis = hit.valueAxis === undefined ? on : hit.valueAxis;
+  return {
+    ...hit,
+    mark: chart.origin(hit.mark),
+    x: chart.real('x', hit.x),
+    y: chart.real(on, hit.y),
+    ...(hit.value !== undefined && { value: axis ? chart.real(axis, hit.value) : hit.value }),
+  };
+};
+
 const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
 /** Whether a mark's rows can be read: it gives `rows`, or has one x and one y. */
 export const readable = (k: Mark) => !!k.rows || one(k);

@@ -7,7 +7,17 @@ import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
 import type { Axis, Feature, Hit, Internals, Mark, Prepared, Sample, View } from '../types.js';
-import { categoriesOf, categoryAt, heldRow, kept, reading, sampleOf, titleArgs } from './describe.js';
+import {
+  categoriesOf,
+  categoryAt,
+  heldRow,
+  kept,
+  reading,
+  realHit,
+  sampleOf,
+  titleArgs,
+  valueOf,
+} from './describe.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
@@ -45,8 +55,12 @@ export type LoupeOptions = {
   parts?: readonly ('line' | 'dot' | 'grid' | 'caption' | 'badge' | 'window')[];
   /** The caption's text for the x read, in real units, in place of the tooltip's title; `null` shows none. */
   caption?: (x: number) => string | null;
-  /** The badge's text for the point read, in real units, in place of the tooltip's value; `null` shows none. */
-  badge?: (point: { x: number; y: number; label: string | undefined }) => string | null;
+  /**
+   * The badge's text in place of the tooltip's value, given what is read in real units: the hit, or along x the focus'
+   * row, with `x` the x read, `value` the value read on the axis `valueAxis` names (the mark's y axis where absent,
+   * none where the mark has no single value), the mark as the app gave it and its label. `null` shows none.
+   */
+  badge?: (read: Omit<Hit, 'distance'> & { mark: Mark; label: string | undefined }) => string | null;
   /**
    * Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is
    * none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.
@@ -57,8 +71,6 @@ export type LoupeOptions = {
 
 const PARTS = ['line', 'dot', 'grid', 'caption', 'badge', 'window'] as const;
 const PLACES = ['beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
-/** Marks whose hit has no single value for the badge. */
-const UNVALUED = new Set(['candlestick', 'box', 'heatmap']);
 /** A redraw longer than FRAME ms is put off until the pointer has rested REST ms. */
 const FRAME = 16;
 const REST = 100;
@@ -650,12 +662,16 @@ export function loupeOf(
       const bar = along && lit?.rows?.holding ? (keyed ?? litAt(chart, along, lit) ?? held()) : undefined;
       const mark = hit?.mark ?? (lit?.rows?.holding ? bar?.mark : (lit ?? undefined));
       const s = along && mark ? sampleAt(along, mark) : undefined;
-      const axis = mark && chart.yAxis(mark);
-      const value = hit ? chart.real(axis!, hit.value ?? hit.y) : mark && reading(chart, mark, s);
       const placed = hit ?? bar;
+      // What is read: a hit's or a bar's value on the axis it declares, none where it declares none; else the sample's.
+      const declared = placed
+        ? valueOf(placed, chart.yAxis(placed.mark))
+        : mark && ([reading(chart, mark, s), chart.yAxis(mark)] as const);
+      const axis = declared && declared[1];
+      const value = declared && (placed ? chart.real(axis!, declared[0]!) : declared[0]);
       const y = placed ? placed.y : yOf(s);
       point =
-        mark && finite(value) && finite(y)
+        mark && finite(y) && (placed || finite(value))
           ? { mark, x: placed ? placed.x : x, y, row: placed?.row }
           : undefined;
       if (dot) {
@@ -675,15 +691,21 @@ export function loupeOf(
       if (caption)
         write(caption, captionOf ? captionOf(chart.real('x', x)) : read ? read.title : named(x, hit?.row));
       if (badge) {
-        const said =
-          !point || (hit && UNVALUED.has(hit.mark.type))
-            ? null
-            : badgeOf
-              ? badgeOf({ x: chart.real('x', x), y: value!, label: mark!.label })
-              : read
-                ? (read.rows.find(r => r.mark === mark && r.row === bar?.row)?.value ?? null)
-                : (nearText()?.yText?.(value!, axis!, hit?.row, mark!.group ?? mark!.label ?? '', hit) ??
-                  axisText(axis!)(value!));
+        const said = !point
+          ? null
+          : badgeOf
+            ? badgeOf({
+                ...(placed ? realHit(chart, placed) : { y: value!, mark: chart.origin(mark!) }),
+                x: chart.real('x', x),
+                value: finite(value) ? value : undefined,
+                label: mark!.label,
+              })
+            : read
+              ? (read.rows.find(r => r.mark === mark && r.row === bar?.row)?.value ?? null)
+              : finite(value)
+                ? (nearText()?.valueText?.(value, axis!, hit?.row, mark!.group ?? mark!.label ?? '', hit) ??
+                  axisText(axis!)(value))
+                : null;
         write(badge, said);
         Object.assign(badge.style, {
           background: theme.surface,

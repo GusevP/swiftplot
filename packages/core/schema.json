@@ -1347,7 +1347,7 @@
           "type": "boolean"
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -3477,7 +3477,7 @@
           "type": "boolean"
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -5528,7 +5528,7 @@
           ]
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -5684,20 +5684,6 @@
           "description": "Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, or from the bottom with `yAxis.reverse`, and up and down arrows step the categories the way they point. Not with `y2`.",
           "type": "boolean"
         }
-      },
-      "not": {
-        "type": "object",
-        "properties": {
-          "horizontal": {
-            "const": true
-          },
-          "loupe": {
-            "not": {
-              "const": false
-            }
-          }
-        },
-        "required": ["horizontal", "loupe"]
       },
       "anyOf": [
         {
@@ -7641,7 +7627,7 @@
           ]
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -10151,7 +10137,7 @@
           ]
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -10847,7 +10833,7 @@
           ]
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -11472,7 +11458,7 @@
           ]
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -12767,7 +12753,7 @@
           ]
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"
@@ -14269,7 +14255,7 @@
           "type": "boolean"
         },
         "loupe": {
-          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `swiftplot/loupe` imported once in the app.",
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
           "anyOf": [
             {
               "type": "boolean"

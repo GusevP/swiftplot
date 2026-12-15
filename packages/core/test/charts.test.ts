@@ -76,12 +76,14 @@ import {
   dots,
   fiveNumbers,
   gradient,
+  heatmap,
   hover as hoverOf,
   legend,
   line,
   linked,
   type Link,
   monotoneX,
+  nearestOnLine,
   onClick as onClickOf,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
@@ -91,6 +93,7 @@ import {
   sync,
   table as tableOf,
   ticked,
+  ticks,
   time,
   toBlob,
   tooltip,
@@ -100,7 +103,7 @@ import {
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
 import type { TooltipSeries } from '../src/features/tooltip.js';
-import type { BarOptions } from '../src/marks/bar.js';
+import { lying as lies, type BarOptions } from '../src/marks/bar.js';
 import { dashed } from '../src/marks/dashed.js';
 import { totalsUnder } from '../src/marks/tree.js';
 import type { ColorScale } from '../src/scales/color.js';
@@ -14014,7 +14017,15 @@ test.each<[string, (x: Col) => Mark[]]>([
   const read = (x: Col, axis: Axis) => {
     const list = marks(x);
     const tip = defaultTip({ marks: list, x: axis }, () => list, { memo });
-    const hit = { x: x[1]!, y: 2, distance: 0, row: 1, mark: list[0]! };
+    // As the mark reports it: a lying bar declares its value on x.
+    const hit = {
+      x: x[1]!,
+      y: 2,
+      distance: 0,
+      row: 1,
+      mark: list[0]!,
+      ...(lies(list[0]!) && { valueAxis: 'x' }),
+    };
     return tip.mode === 'x' ? tip.title(x[1]!) : tip.text('', x[1]!, 2, undefined, '', 'y', hit as never);
   };
   const axis = time({ label: '' });
@@ -25290,6 +25301,232 @@ test("mount's loupe writes a lying bar's badge on x as its tooltip does, and an 
     el.remove();
   }
 });
+const KG = { label: '', domain: [0, 10] as [number, number], format: (v: number) => `${v} kg` };
+const METRES = { label: '', domain: [0, 10] as [number, number], format: (v: number) => `${v} m` };
+test.each<[string, () => Mark[], [number, number], string | null]>([
+  ['an upright bar', () => [bar({ label: 'a', x: [5], y: [7], color: RED })], [5, 6], '7 m'],
+  ['a lying bar', () => [bar({ label: 'a', x: [7], y: [5], horizontal: true, color: RED })], [6, 5], '7 kg'],
+  [
+    'a stacked lying bar',
+    () => [
+      bar({ label: 'a', x: [3], y: [5], horizontal: true, stack: 's', color: RED }),
+      bar({ label: 'b', x: [4], y: [5], horizontal: true, stack: 's', color: RED }),
+    ],
+    [6, 5],
+    '4 kg',
+  ],
+  [
+    'a line',
+    () => [line({ label: 'a', x: [0, 10], y: [5, 5], color: RED, hit: nearestOnLine })],
+    [5, 5],
+    '5 m',
+  ],
+  ['a dot', () => [dots({ label: 'a', x: [5], y: [7], r: [4], color: RED })], [5, 7], '7 m'],
+  ['a tick', () => [ticks({ label: 'a', x: [5], y: [7], size: 4, color: RED })], [5, 7], '7 m'],
+  [
+    'a heatmap cell',
+    () => [heatmap({ label: 'a', values: [1, 2], columns: 2, x: [0, 10], y: [0, 10] })],
+    [7.5, 5],
+    null,
+  ],
+])(
+  "the loupe's badge on %s writes the value its hit declares on that axis: plot() with a tooltip text, without, and mount()",
+  (_, marks, at, said) => {
+    for (const door of ['text', 'none', 'mount'] as const) {
+      const el = host();
+      let chart!: Internals;
+      const grab = (c: Internals) => ((chart = c), { destroy() {} });
+      const base = { width: 400, height: 300, x: KG as Axis, y: METRES as Axis, marks: marks() };
+      if (door === 'mount') mount(el, { ...base, loupe: true, use: [grab] });
+      else
+        plot(el, {
+          ...base,
+          use: [
+            ...(door === 'text' ? [tooltip({ mode: 'nearest', text: (label: string) => label })] : []),
+            loupe({ mode: 'nearest' }),
+            grab,
+          ],
+        });
+      hover(el, chart.xPx(at[0]), chart.yPx(at[1]));
+      expect(boxShows(loupeBox(el)), door).toBe(true);
+      expect(loupeTexts(el)[1], door).toBe(said);
+      if (door === 'mount' && said) expect(tipBoxOf(el)!.textContent).toContain(said);
+      el.remove();
+    }
+  },
+);
+
+test.each<
+  [
+    string,
+    (el: HTMLElement, onLayout: (l: Layout) => void) => unknown,
+    (l: Layout) => [number, number],
+    string | null,
+  ]
+>([
+  [
+    'an upright nearest barChart',
+    (el, onLayout) =>
+      barChart(el, {
+        data: [{ c: 'a', v: 7 }],
+        x: 'c',
+        y: 'v',
+        tooltip: { mode: 'nearest' },
+        yAxis: { valueFormat: (v: number) => `${v} kg` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(0), l.yPx!(6)],
+    '7 kg',
+  ],
+  [
+    'a stacked horizontal barChart',
+    (el, onLayout) =>
+      barChart(el, {
+        data: [
+          { c: 'a', v: 3, s: 'p' },
+          { c: 'a', v: 4, s: 'q' },
+        ],
+        x: 'c',
+        y: 'v',
+        series: 's',
+        stack: true,
+        horizontal: true,
+        xAxis: { valueFormat: (v: number) => `${v} kg` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(6), l.yPx!(0)],
+    '4 kg',
+  ],
+  [
+    'a lineChart',
+    (el, onLayout) =>
+      lineChart(el, {
+        data: [5, 5, 5],
+        yAxis: { valueFormat: (v: number) => `${v} m` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(1), l.yPx!(5)],
+    '5 m',
+  ],
+  [
+    'a scatterChart',
+    (el, onLayout) =>
+      scatterChart(el, {
+        data: [[5, 7]],
+        yAxis: { valueFormat: (v: number) => `${v} m` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(5), l.yPx!(7)],
+    '7 m',
+  ],
+  [
+    "a scatterChart of shape 'tick'",
+    (el, onLayout) =>
+      scatterChart(el, {
+        data: [[5, 7]],
+        shape: 'tick',
+        yAxis: { valueFormat: (v: number) => `${v} m` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(5), l.yPx!(7)],
+    '7 m',
+  ],
+  [
+    "a scatterChart's error bar along x",
+    (el, onLayout) =>
+      scatterChart(el, {
+        data: [{ a: 5, b: 7, lo: 2, hi: 8 }],
+        x: 'a',
+        y: 'b',
+        errorBars: { low: 'lo', high: 'hi', axis: 'x' },
+        xAxis: { valueFormat: (v: number) => `${v} kg` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(3), l.yPx!(7)],
+    '5 kg',
+  ],
+  [
+    'a heatmapChart',
+    (el, onLayout) =>
+      heatmapChart(el, { ...REACH_KINDS.HeatmapChart, ...ROOMY, loupe: true, onLayout } as never),
+    l => [l.xPx!(0), l.yPx!(0)],
+    null,
+  ],
+])("the loupe's badge on %s writes the value as its tooltip does", (_, make, at, said) => {
+  let layout!: Layout;
+  const el = host();
+  make(el, l => (layout = l));
+  hover(el, ...at(layout));
+  expect(boxShows(loupeBox(el))).toBe(true);
+  expect(loupeTexts(el)[1]).toBe(said);
+  if (said) expect(tipBoxOf(el)!.textContent).toContain(said);
+});
+
+test('loupe() hands badge() the full hit in real units, with the value its hit declares and the axis carrying it', () => {
+  const seen: Record<string, unknown>[] = [];
+  let hovered: Hover['hit'] = null;
+  const marks = [
+    bar({ label: 'a', x: [3], y: [5], horizontal: true, stack: 's', color: RED }),
+    bar({ label: 'b', x: [4], y: [5], horizontal: true, stack: 's', color: RED }),
+  ];
+  const el = host();
+  let chart!: Internals;
+  plot(el, {
+    width: 400,
+    height: 300,
+    x: { ...KG, from: (v: number) => v * 10 } as Axis,
+    y: METRES as Axis,
+    marks,
+    use: [
+      loupe({ mode: 'nearest', badge: r => (seen.push(r), `${r.label} ${r.value} ${r.y}`) }),
+      onHoverOf(h => (hovered = h?.hit ?? null)),
+      c => ((chart = c), { destroy() {} }),
+    ],
+  });
+  hover(el, chart.xPx(6), chart.yPx(5));
+  expect(loupeTexts(el)[1]).toBe('b 40 5');
+  expect(seen.at(-1)).toMatchObject({
+    x: 70,
+    y: 5,
+    value: 40,
+    valueAxis: 'x',
+    row: 0,
+    label: 'b',
+    mark: marks[1],
+  });
+  // onHover's hit carries the same value, on x.
+  expect(hovered).toMatchObject({ x: 70, value: 40, valueAxis: 'x' });
+  el.remove();
+  // A heatmap cell declares no value: badge() is still called, with none.
+  const cells = host();
+  plot(cells, {
+    width: 400,
+    height: 300,
+    x: KG as Axis,
+    y: METRES as Axis,
+    marks: [heatmap({ values: [1, 2], columns: 2, x: [0, 10], y: [0, 10] })],
+    use: [
+      loupe({ mode: 'nearest', badge: r => (seen.push(r), `${r.x} ${r.y}`) }),
+      c => ((chart = c), { destroy() {} }),
+    ],
+  });
+  hover(cells, chart.xPx(7.5), chart.yPx(5));
+  expect(loupeTexts(cells)[1]).toBe('7.5 5');
+  expect(seen.at(-1)).toMatchObject({ valueAxis: null, value: undefined, row: 1 });
+});
+
 test("the loupe on a barChart reads the focus' bar from a key step and with the pointer above a short bar", async () => {
   const el = host();
   let chart!: Internals;
@@ -25508,20 +25745,25 @@ test.each(Object.entries(UNLOUPED))(
   },
 );
 
-test('a horizontal barChart refuses loupe at build, at update() and when update() lays bars with a loupe down', () => {
-  const data = REACH_KINDS.BarChart;
-  const message = 'barChart: loupe does not apply to horizontal bars, whose values run along x';
-  expect(() => barChart(host(), { ...data, ...ROOMY, horizontal: true, loupe: true } as never)).toThrow(
-    message,
-  );
-  const lying = barChart(host(), { ...data, ...ROOMY, horizontal: true } as never);
-  expect(() => lying.update({ loupe: CORNER })).toThrow(message);
-  lying.update({ loupe: false });
-  const el = host();
-  const upright = barChart(el, { ...data, ...ROOMY, loupe: true } as never);
-  const before = el.querySelector('canvas')!.toDataURL();
-  expect(() => upright.update({ horizontal: true })).toThrow(message);
-  expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
+test("a horizontal barChart with loupe writes the bar's value in xAxis' valueFormat as its tooltip does, at build and once update() lays bars down", () => {
+  const data = [
+    { c: 'a', v: 3 },
+    { c: 'b', v: 7 },
+  ];
+  const props = { data, x: 'c', y: 'v', xAxis: { valueFormat: (v: number) => `${v} kg` }, ...ROOMY };
+  for (const lay of [false, true]) {
+    let layout!: Layout;
+    const el = host();
+    const onLayout = (l: Layout) => (layout = l);
+    const c = barChart(el, { ...props, horizontal: !lay, loupe: true, onLayout } as never);
+    if (lay) c.update({ ...props, horizontal: true, loupe: true, onLayout } as never);
+    hover(el, layout.xPx!(5), layout.yPx!(1));
+    const [, badge] = loupeTexts(el);
+    expect(badge, String(lay)).toBe('7 kg');
+    expect(tipBoxOf(el)!.textContent).toContain(badge);
+    expect(boxShows(loupeBox(el))).toBe(true);
+    el.remove();
+  }
 });
 
 test.each([

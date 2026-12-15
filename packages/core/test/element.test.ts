@@ -1249,14 +1249,9 @@ test('the spec attribute takes loupe and the options JSON can give, and refuses 
   expect(badge).toBeNull();
   el.setAttribute('spec', JSON.stringify(line({ loupe: { caption: 'x => "at " + x' } })));
   el.setAttribute('spec', JSON.stringify(line({ loupe: { zoom: 0.5 } })));
-  el.setAttribute(
-    'spec',
-    JSON.stringify({ chart: 'bar', props: { ...base, horizontal: true, loupe: true } }),
-  );
   expect(errors).toEqual([
     'lineChart: loupe: caption takes a function',
     'lineChart: loupe: zoom takes a number of 1 or more',
-    'barChart: loupe does not apply to horizontal bars, whose values run along x',
   ]);
   expect(width()).toBe('120px');
   el.spec = line({ loupe: { caption: (x: number) => `at ${x}` } });
@@ -1264,9 +1259,10 @@ test('the spec attribute takes loupe and the options JSON can give, and refuses 
   expect(loupeTexts(el.shadowRoot!)[0]).toMatch(/^at \d/);
   el.setAttribute(
     'spec',
-    JSON.stringify({ chart: 'bar', props: { ...base, horizontal: true, loupe: false } }),
+    JSON.stringify({ chart: 'bar', props: { ...base, horizontal: true, loupe: true } }),
   );
-  expect(errors).toHaveLength(3);
+  expect(errors).toHaveLength(2);
+  expect(shows(box())).toBe(true);
   el.spec = line();
   expect(box()).toBeUndefined();
 });

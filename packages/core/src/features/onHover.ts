@@ -2,6 +2,7 @@ import { captures } from '../chart.js';
 import { copied, keep, sameData } from '../equal.js';
 import { NEAREST_PX, reachIn, same } from '../shared.js';
 import type { Feature, Hit, Hover, Internals, Mark } from '../types.js';
+import { realHit } from './describe.js';
 import { owns, pick, position, reachOf, released, strayed } from './pointer.js';
 import { seriesAt, together, type ByX } from './pointing.js';
 import type { TooltipSeries } from './tooltip.js';
@@ -36,17 +37,6 @@ const valuesAt = (chart: Internals, px: number, py: number): Values => ({
   y: chart.real('y', chart.yValue(py)),
   ...(chart.view().y2 && { y2: chart.real('y2', chart.yValue(py, 'y2')) }),
 });
-
-const shaped = (chart: Internals, hit: Hit & { mark: Mark }) => {
-  const on = chart.yAxis(hit.mark);
-  return {
-    ...hit,
-    mark: chart.origin(hit.mark),
-    x: chart.real('x', hit.x),
-    y: chart.real(on, hit.y),
-    ...(hit.value !== undefined && { value: chart.real(on, hit.value) }),
-  };
-};
 
 const charts = new WeakMap<Internals, Pointing>();
 
@@ -131,7 +121,7 @@ const pointing = (chart: Internals): Pointing => {
           const by = k.rows();
           const at: Clicked = valuesAt(chart, c.px, c.py);
           if (by) at.rows = seriesAt(chart, by === true ? undefined : by, c.px, c.py, null, 'own', true);
-          k.to()?.(c.hit && shaped(chart, c.hit), at);
+          k.to()?.(c.hit && realHit(chart, c.hit), at);
         }
       });
     },
@@ -174,7 +164,7 @@ export const hovers =
       px,
       py,
       hit: hit && {
-        ...shaped(chart, hit),
+        ...realHit(chart, hit),
         px: chart.xPx(hit.x),
         py: chart.yPx(hit.y, chart.yAxis(hit.mark)),
       },

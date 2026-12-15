@@ -579,8 +579,6 @@ export function xy(
     if (kind === 'bar' && p[across] && p[across].ticks !== undefined)
       throw new Error(`${name}: ${across}.ticks does not apply to bars' categories`);
     if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
-    if (lying && p.loupe != null && p.loupe !== false)
-      throw new Error(`${name}: loupe does not apply to horizontal bars, whose values run along x`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
         `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
@@ -1227,7 +1225,7 @@ export function xy(
       ? {
           mode: 'nearest',
           xTitle: x => ref.current!.x(x),
-          yText: (y, _axis, row, id) => own(id, y, row),
+          valueText: (v, axis, row, id) => (axis === 'x' ? ref.current!.x(v) : own(id, v, row)),
           text: (label, x, y, row, id) => {
             const { span, at, of } = dotParts(label, x, y, row, id);
             const { alongX: along, interval } = ref.current!;
@@ -1247,7 +1245,7 @@ export function xy(
       : kind === 'bar' && !column
         ? {
             mode: 'nearest',
-            yText: (v, _axis, row, id) => own(id, valueAt(id, row, v), row),
+            valueText: (v, _axis, row, id) => own(id, valueAt(id, row, v), row),
             text: (label, _x, v, row, id) => {
               const { span, at, header, value, added } = barParts(label, v, row, id);
               return `${at.value} · ${header}: ${withEnds(value, span, ref.current!.interval)}${added}`;

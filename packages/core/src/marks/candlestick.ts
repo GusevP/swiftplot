@@ -66,6 +66,7 @@ export function candlestick(o: CandlestickOptions): Mark {
     y: close[row]!,
     distance,
     row,
+    valueAxis: null,
     color: inks[+falls(row)]!,
   });
   const answers = (

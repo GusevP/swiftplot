@@ -71,7 +71,7 @@ export function box(o: BoxOptions): Mark {
           hx < edges[j + 2]! &&
           hy < Math.max(edges[j + 3]!, edges[j + 1]! + 1)
         ) {
-          return { x: x[i]!, y: median[i]!, distance: reach, row: i };
+          return { x: x[i]!, y: median[i]!, distance: reach, row: i, valueAxis: null };
         }
       }
       return null;
@@ -80,7 +80,7 @@ export function box(o: BoxOptions): Mark {
       const edges = bounded();
       const [l, t, r, b] = edges.subarray(i * 4, i * 4 + 4);
       const at = inside(view, l!, t!, r!, Math.max(b!, t! + 1));
-      return at && { x: x[i]!, y: median[i]!, distance: 0, row: i, ...at };
+      return at && { x: x[i]!, y: median[i]!, distance: 0, row: i, valueAxis: null, ...at };
     },
   });
   return {

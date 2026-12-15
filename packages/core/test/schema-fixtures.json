@@ -1587,6 +1587,16 @@
         "horizontal": true,
         "loupe": false
       }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "horizontal": true,
+        "loupe": {
+          "zoom": 4
+        }
+      }
     }
   ],
   "invalid": {
@@ -2270,24 +2280,6 @@
       "props": {
         "data": [1, 2],
         "loupe": true
-      }
-    },
-    "loupe on lying bars": {
-      "chart": "bar",
-      "props": {
-        "data": [1, 2],
-        "horizontal": true,
-        "loupe": true
-      }
-    },
-    "loupe options on lying bars": {
-      "chart": "bar",
-      "props": {
-        "data": [1, 2],
-        "horizontal": true,
-        "loupe": {
-          "zoom": 4
-        }
       }
     },
     "loupe as null": {
