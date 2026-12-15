@@ -39,7 +39,7 @@ const rows = [
 lineChart(document.getElementById('chart')!, { data: rows });
 ```
 
-A loupe beside the tooltip draws the lines again, eight times wider, round the point read: `loupe: true` on any chart, once `import 'swiftplot/loupe'` is in the app.
+A loupe beside the tooltip draws the lines again, eight times wider, round the point read: `loupe: true` on most charts with axes ([which ones](https://swiftplot.dev/guides/interaction#a-closer-look-the-loupe)), once `import 'swiftplot/loupe'` is in the app.
 
 ```ts
 import 'swiftplot/loupe';

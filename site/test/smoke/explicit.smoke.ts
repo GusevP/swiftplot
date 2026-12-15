@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { checkedStates, exampleHref, switchKey } from '../../src/examples/define';
+import {
+  checkedStates,
+  exampleHref,
+  switchKey,
+  targetsOf,
+  type PlotSwitch,
+  type Switch,
+} from '../../src/examples/define';
 import { examples } from '../../src/examples/index';
 import { countIntervals, expectChartDrawn, settled, timers, watch } from './charts';
 
@@ -15,6 +22,8 @@ const still = (id: string, key: string) =>
   key === 'hoverColor' ||
   (id === 'line-brush' && key === 'axes') ||
   (id === 'bar-time-target' && key === 'zoom');
+const quiet = (id: string, s: Switch | PlotSwitch) =>
+  still(id, switchKey(s)) || (s.sets !== undefined && targetsOf(s).every(t => still(id, t)));
 
 for (const e of examples.values()) {
   const live = e.kind === 'plot' ? e.tree.live : e.live;
@@ -44,7 +53,7 @@ for (const e of examples.values()) {
       if (s.kind === 'boolean') await control.setChecked(!s.value);
       else await control.selectOption(s.values.find(v => v !== s.value)!);
       await expect.poll(() => page.locator(code).textContent(), s.label).not.toEqual(before.code);
-      if (before.chart && !still(e.id, switchKey(s)))
+      if (before.chart && !quiet(e.id, s))
         expect((await settled(page.locator(chart))).equals(before.chart), s.label).toBe(false);
     }
     expect(errors).toEqual([]);
