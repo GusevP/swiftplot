@@ -81,10 +81,13 @@ const finite = (v: unknown): v is number => Number.isFinite(v);
 const ordered = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
 /** Where a sample stands in y: its value, or a band's top. */
 const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
-/** The row read along x, as chart.row() numbers it: the one the keys chose on this mark, else its row at x. */
+/**
+ * The row read along x, as chart.row() numbers it: the one the keys chose on this mark, else its row at x; none where
+ * that row has no value, as where a line joins across it.
+ */
 const rowOf = (chart: Internals, p: Along, k: Mark) => {
   const i = p.key?.mark === k ? p.key.row : rowAt(chart, k, p.x);
-  return i < 0 ? undefined : { row: k.rows?.row?.(i) ?? i };
+  return i < 0 || kept(sampleOf(k, i)) === undefined ? undefined : { row: k.rows?.row?.(i) ?? i };
 };
 /** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
 const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.key.row) : p.samples.get(k));

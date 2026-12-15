@@ -30409,6 +30409,34 @@ test("loupe()'s badge function along x gets where the point read stands as y, a 
   expect(seen.at(-1)).not.toHaveProperty('row');
 });
 
+test("loupe()'s badge function along a joined line gets no row where the row at the x read has no value of its own", async () => {
+  for (const [xs, at] of [
+    [[2, 4, 8], 4],
+    [[2, 2, 8], 2],
+  ] as const) {
+    const mark = line({ x: [...xs], y: [0.2, NaN, 0.5], join: true, color: RED, label: 'A', group: 'A' });
+    const seen: Record<string, unknown>[] = [];
+    const el = host();
+    let chart!: Internals;
+    plot(el, {
+      ...roomy(frame),
+      x: { domain: [0, 10], label: '' },
+      marks: [mark],
+      use: [
+        loupe({ size: [80, 100], badge: p => (seen.push(p), 'b') }),
+        tooltip(X_TIP),
+        c => ((chart = c), { destroy() {} }),
+      ],
+    });
+    hover(el, chart.xPx(at), chart.yPx(0.4));
+    expect(seen.at(-1), String(xs)).toMatchObject({ x: at, mark });
+    expect(seen.at(-1), String(xs)).not.toHaveProperty('row');
+    hover(el, chart.xPx(8), chart.yPx(0.4));
+    expect(seen.at(-1), String(xs)).toMatchObject({ x: 8, value: 0.5, row: 2 });
+    el.remove();
+  }
+});
+
 test("a nearest tooltip's text gets a lying bar's place on y, stacked or not, and its hit the value on x", () => {
   const text = vi.fn((label: string) => label);
   const el = host();

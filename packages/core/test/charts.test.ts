@@ -25264,9 +25264,20 @@ test.each([
     [1, 2],
     '1',
   ],
+  ['dodged bars on a linear x', numeric, [1, 2], '1', numeric, [1, 2], '1', 0.8],
+  [
+    'dodged bars on a time x',
+    newYear,
+    [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)],
+    '2026-01-01',
+    numeric,
+    [1, 2],
+    '1',
+    0.8 * 864e5,
+  ],
 ] as const)(
   "mount's loupe by the nearest point writes its caption and badge as the axes' own tooltip text does: %s",
-  (_, x, xs, title, y, ys, said) => {
+  (_, x, xs, title, y, ys, said, width?: number) => {
     const el = host();
     let chart!: Internals;
     mount(el, {
@@ -25274,11 +25285,16 @@ test.each([
       height: 300,
       x: x as Axis,
       y: y as Axis,
-      marks: [dots({ label: 'a', x: [...xs], y: [...ys], r: [4], color: RED })],
+      marks:
+        width === undefined
+          ? [dots({ label: 'a', x: [...xs], y: [...ys], r: [4], color: RED })]
+          : ['a', 'b'].map(label => bar({ label, x: [...xs], y: [...ys], width, dodge: 'd', color: RED })),
       loupe: true,
       use: [c => ((chart = c), { destroy() {} })],
     });
-    hover(el, chart.xPx(xs[0]), chart.yPx(ys[0]));
+    // A dodged bar's own middle, off its category on the left.
+    if (width === undefined) hover(el, chart.xPx(xs[0]), chart.yPx(ys[0]));
+    else hover(el, chart.xPx(xs[0] - width / 4), chart.yPx(ys[0] / 2));
     expect(loupeTexts(el)).toEqual([title, said]);
     expect(tipBoxOf(el)!.textContent).toBe(`${title} · a: ${said}`);
   },
