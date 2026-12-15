@@ -29,6 +29,7 @@ import {
   light,
   line,
   log,
+  loupe,
   monotoneX,
   palette,
   paletteDark,
@@ -73,7 +74,20 @@ const marks = {
   treemap,
   zone,
 };
-const features = { a11y, animate, brush, crosshair, follow, hover, hoverFocus, legend, table, tooltip, zoom };
+const features = {
+  a11y,
+  animate,
+  brush,
+  crosshair,
+  follow,
+  hover,
+  hoverFocus,
+  legend,
+  loupe,
+  table,
+  tooltip,
+  zoom,
+};
 const scales = { linear: (o: Axis): Axis => o, time, log, band, bare };
 const helpers = { bands, bin, fiveNumbers, fromLinks, fromTree, gradient, sequential, stack };
 const refs = { brand, dark, light, monotoneX, palette, paletteDark };

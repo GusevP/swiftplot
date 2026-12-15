@@ -75,6 +75,23 @@ describe('line-zoom', () => {
   });
 });
 
+test("a loupe prints import 'swiftplot/loupe' after the chart's own import in each framework, and no loupe none", () => {
+  const loupe = examples.get('line-loupe')!;
+  for (const fw of ['js', 'react', 'vue'] as const) {
+    const [head, own] = text(code(fw, loupe, {}, lineDefaults))
+      .split('\n')
+      .filter(l => l.startsWith('import '));
+    expect(head, fw).toMatch(/^import \{ (lineChart|LineChart) \} from /);
+    expect(own, fw).toBe("import 'swiftplot/loupe';");
+    expect(show(fw), fw).not.toContain('swiftplot/loupe');
+  }
+  expect(
+    text(code('js', loupe, { 'loupe.place': 'top-right', 'loupe.parts': 'no grid' }, lineDefaults)),
+  ).toContain(
+    "loupe: { size: [240, 200], place: 'top-right', parts: ['line', 'dot', 'caption', 'badge', 'window'] },",
+  );
+});
+
 test("the site colours are the light theme's --c1, --c2 and --c3", () => {
   const light = /:root \{([^}]*)\}/.exec(tokens)![1]!;
   expect(['--c1', '--c2', '--c3'].map(c => new RegExp(`${c}: (#[0-9a-f]{6});`).exec(light)?.[1])).toEqual(

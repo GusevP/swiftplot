@@ -108,6 +108,20 @@ export const scripted: readonly ScriptedExample[] = [
     ],
   },
   {
+    kind: 'scripted',
+    group: 'Line',
+    tags: ['time'],
+    id: 'loupe-own-badge',
+    title: 'A loupe with a badge of your own',
+    summary:
+      'A made-up day of requests served, counted up every minute: the tooltip gives the total so far, and a loupe beside it the rate of that minute.',
+    notes: [
+      'plot() takes the loupe as loupe() in use, beside tooltip(): it reads the x the tooltip reads, and needs no import of its own.',
+      'badge replaces the value the loupe writes at the top of its line. It is given the point read, { x, y, label }, in the data’s own units; here the app finds that minute’s row and writes its rate, which the chart does not compute.',
+      'caption does the same for the x under the box; either may return null to show none.',
+    ],
+  },
+  {
     ...page,
     id: 'overlay-tooltip',
     title: 'Your own markers and tooltip',

@@ -47,6 +47,7 @@ import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
+import { GAP } from '../src/place.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
 import '../src/loupe.js';
 import { nearTexts } from '../src/features/tooltip.js';
@@ -107,6 +108,7 @@ import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, 
 import { palette, paletteDark, type Gradient } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
+  boldRows,
   click,
   decode,
   doubleClick,
@@ -145,6 +147,7 @@ import {
   SPECIMENS_14,
   SPECIMENS_15,
   SPECIMENS_16,
+  SPECIMENS_17,
   REACH_KINDS,
   answered,
   specOf,
@@ -24868,6 +24871,16 @@ test('acceptance: the specimens of 0.16 give valueFormat to every kind and axis 
   }
 });
 
+test('acceptance: the specimens of 0.17 give loupe to every kind the schema gives it, and each shows its box', () => {
+  expect(SPECIMENS_17.map(([kind]) => kind).sort()).toEqual(takers('loupe').sort());
+  for (const [kind, name, props] of SPECIMENS_17) {
+    const el = host();
+    (CHARTS[kind] as unknown as Loose)(el, props);
+    hover(el, 150, 100);
+    expect(boxShows(loupeBox(el)), name).toBe(true);
+  }
+});
+
 const STRUCTURED = { title: 'T', rows: [{ label: 'L', value: 'V' }] };
 /** Rows of two series, b with a gap at x 1. */
 const HOLED_ROWS = [
@@ -25268,6 +25281,83 @@ test.each(Object.entries(LOUPED))(
     await keys('{Home}');
     expect(loupeBox(el)).toBeUndefined();
     expect(el.querySelectorAll('canvas').length).toBe(canvases);
+  },
+);
+
+/**
+ * Each kind's row of the loupe's table: whether its badge has a value, and whether its tooltip reads by x, so that the
+ * loupe has a focus, its row bold under the pointer. Boxes are named, as a box of bare numbers has no x to caption.
+ */
+const LOUPE_ROWS: Record<keyof typeof LOUPED, { badge: boolean; focus: boolean; props?: object }> = {
+  lineChart: { badge: true, focus: true },
+  areaChart: { badge: true, focus: true },
+  comboChart: { badge: true, focus: true },
+  barChart: { badge: true, focus: true },
+  histogramChart: { badge: true, focus: false },
+  scatterChart: { badge: true, focus: false },
+  boxPlotChart: {
+    badge: false,
+    focus: false,
+    props: { data: [1, 2, 3].map(v => ({ g: 'p', v })), x: 'g', y: 'v' },
+  },
+  candlestickChart: { badge: false, focus: false },
+  heatmapChart: { badge: false, focus: false },
+};
+
+test.each(Object.entries(LOUPED))(
+  'acceptance: %s with loupe: true shows the parts of its row of the table beside the tooltip, and the same in a corner',
+  async (name, [chart, props]) => {
+    const row = LOUPE_ROWS[name as keyof typeof LOUPED];
+    let layout: Layout | undefined;
+    const el = host();
+    const c = (chart as unknown as Loose)(el, {
+      ...props,
+      ...row.props,
+      ...ROOMY,
+      loupe: true,
+      onLayout: (l: Layout) => (layout = l),
+    });
+    for (const place of ['beside', 'bottom-right'] as const) {
+      // By x, the pointer low in the middle of the plot, inside the middle bar; by the nearest point, the keys.
+      if (row.focus) {
+        const { width, margin, y, yPx } = layout!;
+        const [lo, hi] = y!.domain;
+        hover(el, (margin.left + width - margin.right) / 2, yPx!(lo + (hi - lo) / 5));
+      } else {
+        groupOf(el).focus();
+        await keys('{Home}');
+      }
+      await nextFrame();
+      const box = loupeBox(el)!;
+      expect(boxShows(box), place).toBe(true);
+      const [caption, badge] = loupeTexts(el);
+      expect([caption !== null, badge !== null], place).toEqual([true, row.badge]);
+      expect(boldRows(el).length > 0, place).toBe(row.focus);
+      const kids = [...box.children] as HTMLElement[];
+      expect(
+        kids.some(k => k.style.width === '1px'),
+        `${place}: line`,
+      ).toBe(true);
+      expect(
+        kids.some(k => k.style.borderRadius === '50%' && k.style.display !== 'none'),
+        `${place}: dot`,
+      ).toBe(true);
+      const canvas = box.querySelector('canvas')!;
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      expect(
+        data.some((v, i) => i % 4 === 3 && v > 0),
+        `${place}: drawn`,
+      ).toBe(true);
+      if (place === 'beside') {
+        c.update({ loupe: { place: 'bottom-right', size: [100, 60] } });
+        continue;
+      }
+      const o = el.firstElementChild!.getBoundingClientRect();
+      const r = box.getBoundingClientRect();
+      const { width, height, margin } = layout!;
+      expect(width - (r.right - o.left)).toBeCloseTo(margin.right + GAP, 0);
+      expect(height - (r.bottom - o.top)).toBeCloseTo(margin.bottom + GAP, 0);
+    }
   },
 );
 

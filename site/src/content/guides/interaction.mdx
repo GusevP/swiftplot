@@ -249,6 +249,73 @@ chart.update({ marks: newMarks, ...texts(newDays) }); // the same mode: the char
 `use` is still read once: `use: [tooltip(tip)]` keeps the tip it was given, and stands in place of the prop's. The charts from data lay their `tooltip` over a text of their own; this one is the whole tip, or `false`.
 [React and Vue](/guides/react-and-vue#plot) has the same as props of `<Plot>`.
 
+## A closer look: the loupe
+
+On a line of 100,000 points in 800 px each pixel column holds 125 points, and the chart can only draw a band there. The
+loupe is a box beside the tooltip that draws the chart's own marks again from the data, magnified, round the point the
+tooltip reads, so the rows inside one pixel can be told apart. It is off until asked for: `loupe: true` on a chart from
+data, `mount()`, `<Plot>` and in a spec, or `loupe()` in `use`.
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import 'swiftplot/loupe';
+
+lineChart(el, { data: rows, x: 'time', loupe: { size: [240, 200] } });
+```
+
+The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/loupe'` is in the app, so a
+chart without one carries none of its code; without the import a `loupe` given logs that it needs it and the chart
+shows its tooltip alone. `swiftplot/element/all` and the CDN files have it. `loupe()` from `swiftplot`, in the `use`
+of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 4.7 KB gzip to a page with `lineChart`.
+
+<GuideExample id="line-loupe" />
+
+`zoom`, 8 by default, is how many times wider the loupe draws x: it shows `size[0] / zoom` CSS pixels of the plot.
+`size` is its width and height in CSS pixels, `[200, 140]` by default. Near an edge of the plot its window stops there
+and the vertical line moves off the middle.
+
+It follows one series at full strength and draws the others faint and clipped: the series `hoverFocus()` lights,
+else the line nearest the pointer up and down, kept until another is 6 px nearer, its row bold in the tooltip. y is
+centred on the value read and widened to hold that series over the window, and is never magnified more than x, so a
+slope is never steeper than on the chart.
+
+`parts` lists what the box shows besides the marks, all six when left out:
+
+- `'line'`, a vertical line at the x read, and `'dot'`, a dot on the point read;
+- `'grid'`, lines at the ticks of the chart's own axes, finer than the chart's, with no numbers;
+- `'caption'`, the x read under the box, written as the tooltip writes its title, and `'badge'`, the value read at
+  the top of the line, as the tooltip writes that row, unit included;
+- `'window'`, an outline on the chart of what the loupe shows.
+
+`caption` and `badge` take a function in JavaScript, given the x, or the point `{ x, y, label }`, in the data's own
+units, that returns the text or `null` for none. [A loupe with a badge of your own](/examples/loupe-own-badge) writes
+the rate of the minute read.
+
+`place` is `'beside'` by default: the tooltip stays next to the pointer and the loupe goes beyond it, the two side by
+side, or one under the other where the chart is too narrow for both. With no tooltip it stands where the tooltip
+would. `'top-left'`, `'top-right'`, `'bottom-left'` and `'bottom-right'` put it 12 px inside that corner of the plot,
+whatever the pointer does. Where it does not fit, it is not shown. A click pins it with the tooltip, and the keys and
+a linked chart move both.
+
+The loupe reads as the chart's tooltip reads, and what it does along y follows the mark read:
+
+| Chart                                  | Read                  | y                                                                    | Badge                   |
+| -------------------------------------- | --------------------- | -------------------------------------------------------------------- | ----------------------- |
+| `lineChart`, `areaChart`, `comboChart` | the x                 | the focused series round its value; a stack whole, with its baseline | the focused row's value |
+| `barChart`, upright                    | the x, or the bar hit | the group or stack whole, with the baseline                          | the bar's value         |
+| `histogramChart`                       | the bar hit           | with the baseline                                                    | the bar's value         |
+| `candlestickChart`, `boxPlotChart`     | the candle or box hit | the window's low and high                                            | none                    |
+| `scatterChart`                         | the dot hit           | `zoom` times on y too, round the dot                                 | the dot's y             |
+| `heatmapChart`                         | the cell hit          | `zoom` times on y too, round the cell                                | none                    |
+
+Read by the nearest point there is no focus: every mark is at full strength, and the loupe shows while the tooltip has
+a hit. Bars with `horizontal`, pies, radars, radial bars, treemaps, sunbursts, sankeys and funnels refuse `loupe`, and
+`loupe()` throws in a `plot()` whose frame is not `'axes'`.
+
+The loupe draws only the marks: value labels, rule lines and anything else a mark writes as text are not in it. It
+adds nothing to the live region, the table, `toBlob()` or a print. A redraw that takes longer than a frame leaves the
+box blank while the mouse moves and draws once it rests for 100 ms.
+
 ## Numbers in a locale
 
 `locale`, a language tag such as `'de-DE'` or a list of them as `Intl.NumberFormat` takes it, writes a chart's numbers
@@ -503,4 +570,4 @@ The overlay lets the pointer through. A child you give `pointer-events: auto`, s
 - [Updates and animation](/guides/updates-and-animation): changing a chart once it is drawn.
 - The reference for each feature: [`legend()`](/reference/legend), [`tooltip()`](/reference/tooltip),
   [`hoverFocus()`](/reference/hover-focus), [`crosshair()`](/reference/crosshair), [`hover()`](/reference/hover),
-  [`zoom()`](/reference/zoom) and [`brush()`](/reference/brush).
+  [`loupe()`](/reference/loupe), [`zoom()`](/reference/zoom) and [`brush()`](/reference/brush).

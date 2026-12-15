@@ -26,7 +26,8 @@
   "type": "module",
   "sideEffects": [
     "./dist/element/all.js",
-    "./dist/loupe.js"
+    "./dist/loupe.js",
+    "./src/loupe.ts"
   ],
   "jsdelivr": "./dist/cdn/swiftplot.charts.global.js",
   "unpkg": "./dist/cdn/swiftplot.charts.global.js",

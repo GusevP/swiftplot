@@ -5,8 +5,8 @@ import { indented, keyword, number, plain, string, type Token } from './tokens';
 export type Prop = readonly [name: string, value: unknown, code: Token[]];
 export type Live = NonNullable<Tree['live']>;
 export type From = { kind?: Data['kind']; file: string };
-/** The code of an easy chart beside its props: the `swiftplot` imports they need and the timer that steps its rows. */
-export type Extra = { imports?: ReadonlySet<string>; live?: Live; reorder?: Reorder };
+/** The code of an easy chart beside its props: the `swiftplot` imports they need, whether a loupe needs its own, and the timer that steps its rows. */
+export type Extra = { imports?: ReadonlySet<string>; loupe?: boolean; live?: Live; reorder?: Reorder };
 /** App code that orders the rows by the chart's locale, which it is given as `locale`. */
 export type Reorder = { name: string; source: string; locale: string };
 
@@ -44,6 +44,9 @@ export const importOf = (binding: string, from: string): Token[] => [
   string(quote(from)),
   plain(';\n'),
 ];
+
+export const loupeImport = (loupe: boolean | undefined): Token[] =>
+  loupe ? [keyword('import'), plain(' '), string(quote('swiftplot/loupe')), plain(';\n')] : [];
 
 export const fromSwiftplot = (names: Iterable<string> = []): Token[] => {
   const list = [...names].sort();
@@ -111,7 +114,7 @@ export const liveModule = (live: Live, chart: readonly Token[], update: string):
 ];
 
 export function js(chart: string, data: From | undefined, props: readonly Prop[], extra: Extra): Token[] {
-  const { imports, live, reorder } = extra;
+  const { imports, loupe, live, reorder } = extra;
   const given = data && rowsOf(data, extra);
   const call: Token[] = [
     plain(`${chart}(el, {\n`),
@@ -121,6 +124,7 @@ export function js(chart: string, data: From | undefined, props: readonly Prop[]
   ];
   return [
     ...importOf(`{ ${chart} }`, packages.js),
+    ...loupeImport(loupe),
     ...fromSwiftplot(imports),
     ...dataImport(data),
     plain('\n'),

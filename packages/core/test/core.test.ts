@@ -146,6 +146,7 @@ import {
   tipBoxOf,
   tipBoxesOf,
   lineOfRow,
+  boldRows,
   reddish,
   bluish,
   runOf,
@@ -29080,11 +29081,6 @@ const loupePaints = () => {
     }) as Mark;
   return { seen, traced };
 };
-/** The labels of the tooltip's bold rows, the title not among them. */
-const boldRows = (el: ParentNode) =>
-  tipRowsOf(el)
-    .filter(r => r.style.display === 'contents' && r.style.fontWeight === 'bold')
-    .map(r => r.children[0]!.textContent);
 /** Three level lines, A at the top, B in the middle and C at the bottom: 20, 50 and 80 CSS px down. */
 const levels = (traced: (k: Mark) => Mark, labels = ['A', 'B', 'C']) =>
   [0.8, 0.5, 0.2].map((y, i) =>

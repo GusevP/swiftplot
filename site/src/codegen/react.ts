@@ -1,4 +1,14 @@
-import { dataImport, fromSwiftplot, importOf, literal, ordering, packages, rowsOf, step } from './js';
+import {
+  dataImport,
+  fromSwiftplot,
+  importOf,
+  literal,
+  loupeImport,
+  ordering,
+  packages,
+  rowsOf,
+  step,
+} from './js';
 import type { Extra, From, Live, Prop } from './js';
 import { indented, keyword, plain, string, type Token } from './tokens';
 
@@ -29,10 +39,11 @@ export function react(
   props: readonly Prop[],
   extra: Extra,
 ): Token[] {
-  const { imports, live, reorder } = extra;
+  const { imports, loupe, live, reorder } = extra;
   return [
     ...(live ? hooks : []),
     ...importOf(`{ ${component} }`, packages.react),
+    ...loupeImport(loupe),
     ...fromSwiftplot(imports),
     ...dataImport(data),
     plain('\n'),

@@ -234,6 +234,11 @@ export const tipBoxesOf = (el: ParentNode) =>
 export const tipBoxOf = (el: ParentNode) => tipBoxesOf(el)[0];
 /** The tooltip's rows, in order; empty when it has none. */
 export const tipRowsOf = (el: ParentNode) => [...(tipBoxOf(el)?.children ?? [])] as HTMLElement[];
+/** The labels of the tooltip's bold rows, the title not among them. */
+export const boldRows = (el: ParentNode) =>
+  tipRowsOf(el)
+    .filter(r => r.style.display === 'contents' && r.style.fontWeight === 'bold')
+    .map(r => r.children[0]!.textContent);
 /** A tooltip row as one line: "label: value" from its two cells, else its text. */
 export const lineOfRow = (row: HTMLElement) =>
   row.style.display === 'contents'

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { scripted } from '../../src/examples/index';
-import { tooltipOf, watch } from './charts';
+import { hover, loupeOf, tooltipOf, watch } from './charts';
 
 const demo = (page: Page) => page.locator('[data-scripted] .chart');
 
@@ -348,5 +348,16 @@ test('/examples/custom-element draws its lines inside the <swift-plot> element',
   const errors = watch(page);
   await open(page, 'custom-element');
   await expect(demo(page).locator('swift-plot canvas').first()).toBeAttached();
+  expect(errors).toEqual([]);
+});
+
+test('/examples/loupe-own-badge shows a loupe beside the tooltip, its badge the rate the app writes', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'loupe-own-badge');
+  await hover(page, demo(page));
+  await expect(tooltipOf(demo(page))).toContainText('so far');
+  await expect(loupeOf(demo(page))).toContainText(/\d+ a minute/);
   expect(errors).toEqual([]);
 });

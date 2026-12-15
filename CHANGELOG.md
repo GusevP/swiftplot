@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- While a loupe is on the chart, a tooltip in mode `'x'` writes the row of the series the loupe follows in bold, a bar's row only while the pointer is inside that bar, and keeps a hidden bold copy of each series row so the box keeps its width as the followed series changes. Without a loupe the tooltip is as on 0.16.
+- CI holds `plot-line` at 14,211 B, where 0.16.0 held it at 14,214. The easy charts' entries carry what the tooltip and the focus share with the loupe, and grow by 0.4 to 1.2 KB without it: `line-chart` 77.6 → 78.6 KB, `all-charts` 100.3 → 101.5, `react-line-chart` 79.7 → 80.7, `vue-line-chart` 80.4 → 81.4, `element-line` 79.3 → 80.3, `react-plot` 41.3 → 42.0, `vue-plot` 41.9 → 42.7, `react-bare-plot` 36.8 → 37.2, `vue-bare-plot` 37.3 → 37.7; `plot-line-features` is 23.8 → 24.1. `import 'swiftplot/loupe'` adds 4.7 KB to a page with `lineChart`, and `element-all`, which has it, is 102.0 → 107.9. The CDN files are 81.0, 113.3 and 113.4 KB gzipped (`swiftplot.js`, `swiftplot.charts.js`, `swiftplot.charts.global.js`), where they were 75.7, 107.4 and 107.4, and CI's budgets are raised to them.
+
+### Added
+
+- The loupe: a box beside the tooltip that draws the chart's own marks again from the data, `zoom` times wider (8 by default) round the point the tooltip reads, so the rows that share one pixel column can be told apart. `loupe: true` or `loupe: { zoom, size, parts, place, caption, badge }` on `lineChart`, `areaChart`, `comboChart`, `barChart`, `scatterChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` and `heatmapChart`, on `mount()` and `<Plot>`, in a JSON spec, on the element and in React and Vue; `loupe()` in `use` on `plot()`, `mountBare()` and `<BarePlot>`, with `mode: 'x' | 'nearest'` to match the tooltip beside it. Off unless given.
+  - The easy charts, `mount()` and `<Plot>` take the prop once `import 'swiftplot/loupe'` is in the app, so a chart without a loupe carries none of its code; without it a chart logs `loupe needs import 'swiftplot/loupe'` once and shows its tooltip alone. `swiftplot/element/all` and the CDN files have it. `loupe()` needs no import.
+  - It follows one series at full strength, the one `hoverFocus()` lights, else the line nearest the pointer up and down, kept until another is 6 px nearer, and draws the others at 0.3, whatever the chart's `dim`. y is centred on the value read, widened to hold the series over the window and never magnified more than x; a stack or a group of bars is drawn whole with its baseline, a candle or a box fitted to the window's low and high. A chart read by the nearest point, `scatterChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` and `heatmapChart`, has no focus: every mark at full strength round the hit, a dot or a cell magnified on y too.
+  - `parts`, all six by default: `'line'` at the x read, `'dot'` on the point read, `'grid'` at the ticks of the chart's axes, `'caption'` with the x read as the tooltip writes its title, `'badge'` with the value read as the tooltip writes its row, none on box plots, candlesticks and heatmaps, and `'window'`, an outline on the chart of what the loupe shows. `caption(x)` and `badge({ x, y, label })` replace the texts in JavaScript, `null` showing none.
+  - `place`: `'beside'`, the tooltip next to the pointer and the loupe beyond it, side by side or one under the other where the chart is narrow, or where the tooltip would be with `tooltip: false`; or `'top-left'`, `'top-right'`, `'bottom-left'`, `'bottom-right'`, 12 px inside that corner of the plot. Where it does not fit, it is not shown. It is pinned by a click with the tooltip, moved by the keys and a linked chart, and fades with it.
+  - It draws through each mark's 2D painter, never a WebGL context of its own, at most once a frame; a redraw longer than a frame leaves the box blank while the mouse moves and draws once it rests for 100 ms. Value labels and rule lines are not in it, and it adds nothing to the live region, the table, `toBlob()` or a print.
+  - Bars with `horizontal` and the charts without axes refuse the prop, `loupe does not apply to horizontal bars, whose values run along x` and `loupe does not apply, as there are no axes`; `loupe()` throws `loupe: needs frame 'axes'` on another frame, and wrong options throw when it is called: `loupe: zoom takes a number of 1 or more`, `loupe: size takes two positive numbers`, `loupe: mode takes 'x' or 'nearest'`, `loupe: parts takes a list of …`, `loupe: place takes …`, `loupe: caption takes a function` and `loupe: badge takes a function`. The prop throws `loupe takes true, false or an object` and, given a `mode`, `loupe: mode does not apply, as the tooltip's text gives it`. All at build and at `update()`.
+
+### Docs
+
+- Interaction has "A closer look: the loupe": what it is for, `zoom` and `size`, the focus and the y axis, the parts, the place, what each chart shows and the import. The reference has a page for `loupe()`, and each chart's `loupe` prop.
+- Examples: A closer look, a week of three services' usage every ten minutes with switches for the place and the parts, and A loupe with a badge of your own, `plot()` with `tooltip()` and `loupe()` writing a rate the app computes.
+
 ## 0.16.0 - 2026-12-14
 
 ### Behaviour that changes
