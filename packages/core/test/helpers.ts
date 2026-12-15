@@ -257,6 +257,22 @@ export const shows = (box: Element | null | undefined) => {
   return !!box && !hidden(box as HTMLElement) && !(layer?.style.position === 'absolute' && hidden(layer));
 };
 
+/** The loupe's box in el: the box beside the tooltip that holds its canvas. */
+export const loupeBox = (el: ParentNode) =>
+  [...el.querySelectorAll('div')].find(
+    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
+  );
+
+/** The loupe's caption and badge, each null where hidden. */
+export const loupeTexts = (el: ParentNode) => {
+  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+  const said = (f: (s: CSSStyleDeclaration) => boolean) => {
+    const e = ([...box.children] as HTMLElement[]).find(k => f(k.style));
+    return e && e.style.display !== 'none' ? e.textContent : null;
+  };
+  return [said(s => s.padding === '2px 6px'), said(s => s.top === '2px')];
+};
+
 /** Whether the tooltip shows; a box fading out reads as hidden. */
 export const tipOf = (el: ParentNode) => {
   const tip = tipBoxOf(el)!;

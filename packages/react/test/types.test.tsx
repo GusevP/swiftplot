@@ -613,6 +613,26 @@ test('types: BarChart takes horizontal; a combo and a line take none', () => {
   expectTypeOf<BarChartProps<Row[]>['horizontal']>().toEqualTypeOf<boolean | undefined>();
 });
 
+test('types: the charts with axes take loupe, true or its options without mode or with functions; the others take none', () => {
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" loupe />,
+    <BarChart
+      data={[] as Row[]}
+      y="api"
+      loupe={{ zoom: 4, size: [240, 200], place: 'top-left', parts: ['line'] }}
+    />,
+    <HeatmapChart data={[]} loupe={false} />,
+    <LineChart data={[] as Row[]} y="api" loupe={{ caption: x => String(x), badge: p => p.label ?? null }} />,
+    <Plot marks={[]} loupe={{ place: 'bottom-right' }} />,
+    // @ts-expect-error -- the tooltip's text gives the mode
+    <LineChart data={[] as Row[]} y="api" loupe={{ mode: 'nearest' }} />,
+    <PieChart data={[] as Row[]} label="date" value="api" />,
+    // @ts-expect-error -- a pie has no axes
+    <PieChart data={[] as Row[]} label="date" value="api" loupe />,
+  ];
+  expectTypeOf(elements).toBeArray();
+});
+
 test('types: BarChart takes text, true, a function of the value and the source or number format options; a combo and a line take none', () => {
   const elements = [
     <BarChart data={[] as Row[]} y="api" text />,

@@ -115,6 +115,8 @@ import {
   host,
   hover,
   leaderRuns,
+  loupeBox,
+  loupeTexts,
   middleOf,
   nextFrame,
   pixel,
@@ -25055,16 +25057,6 @@ test("the loupe by the nearest point reads a histogram's bar and a candle from a
   expect(low).toBeGreaterThan(68);
 });
 
-/** The loupe's caption and badge, each null where hidden. */
-const loupeTexts = (el: HTMLElement) => {
-  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
-  const said = (f: (s: CSSStyleDeclaration) => boolean) => {
-    const e = ([...box.children] as HTMLElement[]).find(k => f(k.style));
-    return e && e.style.display !== 'none' ? e.textContent : null;
-  };
-  return [said(s => s.padding === '2px 6px'), said(s => s.top === '2px')];
-};
-
 test.each([
   ['hourly', (i: number) => `2024-03-10T${String(i).padStart(2, '0')}:00:00Z`, true],
   ['daily', (i: number) => `2024-03-${String(i + 1).padStart(2, '0')}`, false],
@@ -25223,11 +25215,6 @@ test("the loupe's caption of a heatmapChart's cell by the nearest point is its c
   ]);
 });
 
-/** The loupe's box in el: the box beside the tooltip that holds its canvas. */
-const loupeBox = (el: ParentNode) =>
-  [...el.querySelectorAll('div')].find(
-    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
-  );
 const CORNER = { size: [60, 40], place: 'top-left' } as const;
 const ROOMY = { width: 400, height: 300, animate: false };
 const LOUPED = {

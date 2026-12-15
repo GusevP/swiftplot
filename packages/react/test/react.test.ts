@@ -41,6 +41,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { said } from '../../core/test/keyboard.js';
+import '../../core/src/loupe.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
 import { bind } from '../src/bind.js';
@@ -80,6 +81,7 @@ import {
   fake,
   host,
   hover,
+  loupeBox,
   nextFrame,
   other,
   pixel,
@@ -423,6 +425,35 @@ test('crosshair reaches the chart as a LineChart prop, and tooltip={false} keeps
   expect(line()).toBeUndefined();
   r.rerender(node({}));
   expect(line()).toBeDefined();
+});
+
+test('loupe reaches the chart as a LineChart and a Plot prop, takes new options on a rerender and is gone once left out', () => {
+  const data = rows(x => x / 10);
+  const corner = { size: [60, 40], place: 'top-left' } as const;
+  const easy = (props: object) =>
+    h(LineChart<typeof data>, { data, width: 400, height: 300, animate: false, ...props });
+  const plot = (props: object) =>
+    h(Plot, {
+      width: 400,
+      height: 300,
+      animate: false,
+      marks: [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000' })],
+      ...props,
+    });
+  for (const node of [easy, plot]) {
+    const r = mount(node({ loupe: true }));
+    const width = () => {
+      act(() => void hover(r.el, 60, 150));
+      return loupeBox(r.el)?.querySelector('canvas')!.style.width;
+    };
+    expect(width()).toBe('200px');
+    r.rerender(node({ loupe: corner }));
+    expect(width()).toBe('60px');
+    r.rerender(node({ loupe: { ...corner } }));
+    expect(width()).toBe('60px');
+    r.rerender(node({}));
+    expect(width()).toBeUndefined();
+  }
 });
 
 const group = (el: HTMLElement) => el.querySelector('[role=group]');

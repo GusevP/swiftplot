@@ -100,6 +100,19 @@ const hosts = [
   <ComboChart :data="rows" x="date" lines="api" :crosshair="false" />
   <!-- @vue-expect-error bars take no crosshair -->
   <BarChart :data="rows" x="date" y="api" :crosshair="false" />
+  <LineChart :data="rows" x="date" y="api" loupe />
+  <BarChart
+    :data="rows"
+    x="date"
+    y="api"
+    :loupe="{ zoom: 4, size: [240, 200], place: 'top-left', parts: ['line'] }"
+  />
+  <LineChart :data="rows" x="date" y="api" :loupe="{ caption: (x: number) => String(x) }" />
+  <!-- @vue-expect-error the tooltip's text gives the mode -->
+  <LineChart :data="rows" x="date" y="api" :loupe="{ mode: 'nearest' }" />
+  <PieChart :data="rows" label="date" value="api" />
+  <!-- @vue-expect-error a pie has no axes -->
+  <PieChart :data="rows" label="date" value="api" loupe />
   <LineChart :data="rows" x="date" y="api" :line-width="2" />
   <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
   <ComboChart :data="rows" x="date" lines="api" curve="smooth" join />

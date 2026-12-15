@@ -50,6 +50,7 @@ import {
   spies,
 } from '../../core/test/acceptance.js';
 import { said } from '../../core/test/keyboard.js';
+import '../../core/src/loupe.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
 import { bind, type Declared } from '../src/bind.js';
@@ -79,6 +80,7 @@ import {
   fake,
   host,
   hover,
+  loupeBox,
   middleOf,
   nextFrame,
   other,
@@ -315,6 +317,33 @@ test('crosshair reaches LineChart, AreaChart and ComboChart, absent or bare draw
   await nextTick();
   expect(lines()).toEqual([true, true, true]);
   for (const c of charts) expect(c.el.querySelector('[crosshair]')).toBeNull();
+});
+
+test('loupe reaches LineChart and Plot, bare or as options, takes new options and is gone once left out', async () => {
+  const data = rows(x => x / 10);
+  const given = ref<Record<string, unknown>>({ loupe: '' });
+  const box = { width: 400, height: 300, animate: false };
+  const charts = [
+    mount(LineChart, () => ({ ...box, data, x: 'x', y: 'a', ...given.value })),
+    mount(Plot, () => ({
+      ...box,
+      marks: [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000' })],
+      ...given.value,
+    })),
+  ];
+  const widths = () =>
+    charts.map(c => {
+      hover(c.el, 60, 150);
+      return loupeBox(c.el)?.querySelector('canvas')!.style.width;
+    });
+  expect(widths()).toEqual(['200px', '200px']);
+  for (const c of charts) expect(c.el.querySelector('[loupe]')).toBeNull();
+  given.value = { loupe: { size: [60, 40], place: 'top-left' } };
+  await nextTick();
+  expect(widths()).toEqual(['60px', '60px']);
+  given.value = {};
+  await nextTick();
+  expect(widths()).toEqual([undefined, undefined]);
 });
 
 test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges with no text, and an object adds the dot', () => {

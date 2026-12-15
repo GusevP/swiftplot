@@ -29,6 +29,9 @@ const kinds: Record<keyof Kinds<never>, true> = {
   sunburst: true,
 };
 const NUMBERS = ['line', 'area', 'bar', 'scatter', 'combo'];
+const LOUPED = ['line', 'area', 'bar', 'scatter', 'heatmap', 'histogram', 'boxPlot', 'candlestick', 'combo'];
+/** Refused by the schema, and by the chart as it is made, though the types take them. */
+const TYPED = new Set(['loupe on lying bars', 'loupe options on lying bars']);
 const validate = new Ajv2020({ strict: true }).compile(committed);
 const at = (path: string) => path.split('/').reduce((o, k) => o?.[k], committed);
 
@@ -146,6 +149,12 @@ describe('the fixtures', () => {
     ['crosshair', ['line', 'area', 'combo'], { crosshair: false }],
     ['hoverColor', ['bar', 'combo'], { hoverColor: 'red' }],
     ['reach', Object.keys(kinds), { reach: 40 }],
+    ['loupe', LOUPED, { loupe: true }],
+    [
+      'loupe with every option JSON can give',
+      LOUPED,
+      { loupe: { zoom: 4, size: [240, 200], place: 'top-left', parts: ['line', 'dot', 'caption'] } },
+    ],
     [
       'sync',
       ['line', 'area', 'bar', 'scatter', 'heatmap', 'histogram', 'boxPlot', 'candlestick', 'combo'],
@@ -192,8 +201,12 @@ describe('the fixtures', () => {
         const { chart, props } = f as { chart: string; props: unknown };
         return `chart(${JSON.stringify(chart)})(${JSON.stringify(props)});`;
       });
-    const valid = calls(fixtures.valid);
-    const invalid = calls(Object.values(fixtures.invalid));
+    const typed = Object.entries(fixtures.invalid).filter(([name]) => TYPED.has(name));
+    expect(typed).toHaveLength(TYPED.size);
+    const valid = calls([...fixtures.valid, ...typed.map(([, f]) => f)]);
+    const invalid = calls(
+      Object.entries(fixtures.invalid).flatMap(([name, f]) => (TYPED.has(name) ? [] : [f])),
+    );
     const entry = [
       "import type { Kinds } from './charts/build.js';",
       "import type { Input } from './charts/types.js';",
