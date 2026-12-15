@@ -25420,34 +25420,7 @@ test('a lineChart with tooltip: false and loupe: true writes the caption and bad
   expect(loupeTexts(el)).toEqual(['b', '8']);
 });
 
-test.each([
-  [
-    'lineChart',
-    (el: HTMLElement, loupe: unknown) =>
-      lineChart(el, { ...REACH_KINDS.LineChart, ...ROOMY, loupe } as never),
-  ],
-  [
-    'mount',
-    (el: HTMLElement, loupe: unknown) =>
-      mount(el, { ...explicit(), width: 400, height: 300, loupe } as never),
-  ],
-] as const)('%s refuses loupe: null at build and at update(), and keeps its loupe', async (name, make) => {
-  const message = `${name}: loupe takes true, false or an object`;
-  expect(() => make(host(), null)).toThrow(message);
-  const el = host();
-  const c = make(el, true);
-  expect(() => c.update({ loupe: null } as never)).toThrow(message);
-  hover(el, 200, 150);
-  expect(boxShows(loupeBox(el))).toBe(true);
-});
-
-test('a barChart checks loupe before its own props: a string loupe is told before group without stack', () => {
-  expect(() =>
-    barChart(host(), { ...REACH_KINDS.BarChart, ...ROOMY, group: 'g', loupe: 'x' } as never),
-  ).toThrow('barChart: loupe takes true, false or an object');
-});
-
-test.each([
+const LOUPE_MAKERS = [
   [
     'lineChart',
     (el: HTMLElement, loupe: unknown) =>
@@ -25460,7 +25433,28 @@ test.each([
       mount(el, { ...explicit(), width: 400, height: 300, loupe } as never),
     { frame: 'polar' },
   ],
-] as const)(
+] as const;
+
+test.each(LOUPE_MAKERS)(
+  '%s refuses loupe: null at build and at update(), and keeps its loupe',
+  (name, make) => {
+    const message = `${name}: loupe takes true, false or an object`;
+    expect(() => make(host(), null)).toThrow(message);
+    const el = host();
+    const c = make(el, true);
+    expect(() => c.update({ loupe: null } as never)).toThrow(message);
+    hover(el, 200, 150);
+    expect(boxShows(loupeBox(el))).toBe(true);
+  },
+);
+
+test('a barChart checks loupe before its own props: a string loupe is told before group without stack', () => {
+  expect(() =>
+    barChart(host(), { ...REACH_KINDS.BarChart, ...ROOMY, group: 'g', loupe: 'x' } as never),
+  ).toThrow('barChart: loupe takes true, false or an object');
+});
+
+test.each(LOUPE_MAKERS)(
   '%s shows a new caption and badge from update() in the same loupe box at once, held by pointer or keyboard',
   async (_, make, bad) => {
     for (const held of ['pointer', 'keyboard'] as const) {

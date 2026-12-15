@@ -151,6 +151,9 @@ import {
   bluish,
   runOf,
   other,
+  loupeBox as loupeOf,
+  loupeBits,
+  shownText,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -28763,10 +28766,6 @@ const roomy = <F extends typeof frame>(f: F, w = 400, h = 200): F => ({
   height: f.height + h,
   margin: { ...f.margin, right: f.margin.right + w, bottom: f.margin.bottom + h },
 });
-const loupeOf = (el: ParentNode) =>
-  [...el.querySelectorAll('div')].find(
-    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
-  );
 /** The nth canvas of the chart in el that is the loupe's. */
 const loupeNth = (el: HTMLElement) =>
   [...el.querySelectorAll('canvas')].indexOf(loupeOf(el)!.querySelector('canvas')!);
@@ -30155,19 +30154,6 @@ test.each([
   },
 );
 
-/** The loupe's DOM parts, each undefined where it is not made. */
-const loupeBits = (el: ParentNode) => {
-  const kids = [...loupeOf(el)!.children].slice(1) as HTMLElement[];
-  const find = (f: (s: CSSStyleDeclaration) => boolean) => kids.find(k => f(k.style));
-  return {
-    rule: find(s => s.width === '1px'),
-    dot: find(s => s.borderRadius === '50%'),
-    badge: find(s => s.top === '2px'),
-    caption: find(s => s.padding === '2px 6px'),
-  };
-};
-/** A part's text while it shows, null where it is hidden. */
-const shownText = (e: HTMLElement | undefined) => (e && e.style.display !== 'none' ? e.textContent : null);
 const gridGrey = (p: number[]) => p[3]! > 0 && Math.abs(p[0]! - p[2]!) < 8 && p[0]! > 150 && p[0]! < 245;
 
 test.each(['line', 'dot', 'grid', 'caption', 'badge'] as const)(

@@ -54,45 +54,45 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
      */
     onHover?: HoverReport;
   };
-type PlotBase = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> & Loupe;
 /** The easy charts' defaults, each replaced by what is given here or listed in `use`. */
-export type PlotOptions = PlotBase & {
-  /**
-   * `false` turns off every default below, so that only what is given is on.
-   * @default true
-   */
-  defaults?: boolean;
-  /**
-   * Uncovers the marks when the chart appears, or fades them in with `enter: 'fade'`, and eases them when the data
-   * changes; `false` turns it off. Nothing moves with reduced motion. An `animate()` in `use` stands in place of it.
-   * @default true
-   */
-  animate?: boolean | AnimateOptions;
-  /**
-   * The opacity multiplier of the rest while the pointer or the legend lights a series or a bar; `false` dims nothing.
-   * @default 0.3
-   */
-  dim?: number | false;
-  /**
-   * A tooltip at the pointer, on unless `false`. Left out, its text is the axes' own: in mode `'x'` over lines and areas
-   * alone, with any rules, zones and error bars, a row for each that has a `label`, else `'nearest'`; an update that adds
-   * other marks keeps mode `'x'` while a line or an area is left. A new one of the same mode is read from then on and
-   * keeps the chart. A `tooltip()` or a `hover()` in `use` stands in place of it, as a `hoverFocus()` and a
-   * `crosshair()` do of those beside it.
-   */
-  tooltip?: TooltipOptions | false;
-  /**
-   * The dashed line at the pointer's x, where the tooltip's mode is `'x'`; `false` draws none.
-   * @default true
-   */
-  crosshair?: boolean;
-  /**
-   * Keyboard and screen-reader access, on unless `false`. Left out, it reads the tooltip's text, also where the tooltip
-   * is off; in mode `'x'` the keys step the lines and areas that have a `label`. An `a11y()` in `use` stands in place
-   * of it.
-   */
-  a11y?: TooltipOptions | false;
-};
+export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> &
+  Loupe & {
+    /**
+     * `false` turns off every default below, so that only what is given is on.
+     * @default true
+     */
+    defaults?: boolean;
+    /**
+     * Uncovers the marks when the chart appears, or fades them in with `enter: 'fade'`, and eases them when the data
+     * changes; `false` turns it off. Nothing moves with reduced motion. An `animate()` in `use` stands in place of it.
+     * @default true
+     */
+    animate?: boolean | AnimateOptions;
+    /**
+     * The opacity multiplier of the rest while the pointer or the legend lights a series or a bar; `false` dims nothing.
+     * @default 0.3
+     */
+    dim?: number | false;
+    /**
+     * A tooltip at the pointer, on unless `false`. Left out, its text is the axes' own: in mode `'x'` over lines and areas
+     * alone, with any rules, zones and error bars, a row for each that has a `label`, else `'nearest'`; an update that adds
+     * other marks keeps mode `'x'` while a line or an area is left. A new one of the same mode is read from then on and
+     * keeps the chart. A `tooltip()` or a `hover()` in `use` stands in place of it, as a `hoverFocus()` and a
+     * `crosshair()` do of those beside it.
+     */
+    tooltip?: TooltipOptions | false;
+    /**
+     * The dashed line at the pointer's x, where the tooltip's mode is `'x'`; `false` draws none.
+     * @default true
+     */
+    crosshair?: boolean;
+    /**
+     * Keyboard and screen-reader access, on unless `false`. Left out, it reads the tooltip's text, also where the tooltip
+     * is off; in mode `'x'` the keys step the lines and areas that have a `label`. An `a11y()` in `use` stands in place
+     * of it.
+     */
+    a11y?: TooltipOptions | false;
+  };
 
 type Mode<M> = Extract<Grouped, { mode: M }>;
 /** Text of the mode the tip has now, whose formatters call the tip read when they run. */

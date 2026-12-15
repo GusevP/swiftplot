@@ -63,7 +63,8 @@ const UNVALUED = new Set(['candlestick', 'box', 'heatmap']);
 const FRAME = 16;
 const REST = 100;
 
-const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const finite = (v: unknown): v is number => Number.isFinite(v);
+const ordered = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
 /** Where a sample stands in y: its value, or a band's top. */
 const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
 /** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
@@ -79,7 +80,7 @@ const held = new WeakMap<Internals, Mark>();
  * pointer is in; with no pointer y, the last chosen, else the first. Only shown marks with a group and a value there,
  * within any pinned set, are chosen; null for none.
  */
-export function focusAt(chart: Internals, at: Along): Mark | null {
+function focusAt(chart: Internals, at: Along): Mark | null {
   if (at.focus !== undefined) return at.focus;
   const pinned = pinnedTest(chart);
   const samples = new Map(
@@ -175,8 +176,7 @@ function yFit(
 ): [number, number] | undefined {
   // Besides lines, only marks that say which x they paint: a lying bar or error bar has none, and keeps y.
   const fits = (k: Mark) => !k.backdrop && (LINES.has(k.type) || !!k.drawnX);
-  const shares = (k: Mark) => sharesOf(chart, k);
-  const own = lit && shares(lit);
+  const own = lit && sharesOf(chart, lit);
   if (lit && POINTS.has(lit.type)) {
     if (!own || !finite(read)) return undefined;
     const s = Math.min(h / (2 * zoom * own[2]), 0.5);
@@ -188,7 +188,7 @@ function yFit(
   let pad = 0;
   let room = Infinity;
   for (const k of marks) {
-    const on = (lit ? withFocus(chart, lit, k) : fits(k)) && shares(k);
+    const on = (lit ? withFocus(chart, lit, k) : fits(k)) && sharesOf(chart, k);
     if (!on) continue;
     const [o, d, r] = on;
     room = Math.min(room, r);
@@ -291,7 +291,6 @@ export function loupeOf(
     let plotted: HTMLDivElement | undefined;
     let outline: HTMLDivElement | undefined;
     let at: Along | Near | undefined;
-    let source: Source | undefined;
     let page: Page = null;
     /** The ends of the window shown, in the marks' space. */
     let span: { a: number; b: number } | undefined;
@@ -313,8 +312,7 @@ export function loupeOf(
       return e;
     };
     /** Text in a part, or the part hidden for none. */
-    const write = (e: HTMLElement | undefined, text: string | null | undefined) => {
-      if (!e) return;
+    const write = (e: HTMLElement, text: string | null | undefined) => {
       const none = text == null || text === '';
       e.style.display = none ? 'none' : '';
       e.textContent = none ? '' : String(text);
@@ -366,8 +364,7 @@ export function loupeOf(
       for (const [key, axis] of laid.axes) {
         if (axis.hidden || key === 'y2') continue;
         const along = key === 'x';
-        const ends = along ? [-ox / kx, (W - ox) / kx] : [(oy - H) / ky, oy / ky];
-        const of = ends.sort((p, q) => p - q) as [number, number];
+        const of = along ? ordered(-ox / kx, (W - ox) / kx) : ordered((oy - H) / ky, oy / ky);
         const room = { length: along ? w : h, horizontal: along, font: chart.font() };
         const r = axis.scale
           ? axis.scale({ ...axis, domain: of }, () => of, room, number, chart.locale())
@@ -404,7 +401,7 @@ export function loupeOf(
       const { y, y2 } = chart.view();
       const marks = chart.marks();
       const hit = nearest ? (at as Near).hit : undefined;
-      const lit = hit ? null : focusAt(chart, at as Along);
+      const lit = hit ? null : focus(at as Along);
       const sample = lit ? sampleAt(at as Along, lit) : undefined;
       const read = hit ? hit.y : yOf(sample);
       const [c, s] = yFit(
@@ -429,11 +426,8 @@ export function loupeOf(
         const lens = hit?.mark ?? lit;
         const axis = lens && ys.y2 ? chart.yAxis(lens) : 'y';
         const { oy, ky } = ys[axis]!;
-        const [x0, x1] = [chart.xPx(a), chart.xPx(b)].sort((p, q) => p - q) as [number, number];
-        const [y0, y1] = [oy / ky, (oy - H) / ky].map(v => chart.yPx(v, axis)).sort((p, q) => p - q) as [
-          number,
-          number,
-        ];
+        const [x0, x1] = ordered(chart.xPx(a), chart.xPx(b));
+        const [y0, y1] = ordered(chart.yPx(oy / ky, axis), chart.yPx((oy - H) / ky, axis));
         Object.assign(plotted.style, {
           display: '',
           left: `${m.left}px`,
@@ -482,11 +476,8 @@ export function loupeOf(
       };
       if (has.has('grid')) grid(ctx, { kx, ox, ...ys.y }, W, H, dpr);
       const views = { y: { ...base, ...ys.y }, y2: ys.y2 && { ...base, ...ys.y2 } };
-      const strong = (k: Mark) =>
-        nearest ||
-        !!k.backdrop ||
-        (!!lit && withFocus(chart, lit, k)) ||
-        !marks.some(m => m.group !== undefined);
+      const full = nearest || !marks.some(m => m.group !== undefined);
+      const strong = (k: Mark) => full || !!k.backdrop || (!!lit && withFocus(chart, lit, k));
       let drawn: Prepared | undefined;
       for (const k of [...marks.filter(k => k.backdrop), ...marks.filter(k => !k.backdrop)]) {
         ctx.save();
@@ -502,7 +493,7 @@ export function loupeOf(
     };
     const hide = () => {
       at = undefined;
-      source = undefined;
+      page = null;
       stop();
       if (plotted) plotted.style.display = 'none';
     };
@@ -563,17 +554,17 @@ export function loupeOf(
       const along = hit ? undefined : (p as Along);
       const x = hit ? hit.x : along!.x;
       const { x: view } = chart.view();
-      const [l, r] = [chart.xPx(view[0]), chart.xPx(view[1])].sort((a, b) => a - b) as [number, number];
+      const [l, r] = ordered(chart.xPx(view[0]), chart.xPx(view[1]));
       // The window keeps to the plot: near its edge it stops there, off centre from the x read.
       const half = Math.min(w / zoom, r - l) / 2;
       const c = Math.min(Math.max(chart.xPx(x), l + half), r - half);
       const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
       if (!(a !== b && finite(a) && finite(b))) return hide();
       // Only the user's mouse blanks a slow redraw: the keys, a link and the app draw each show, as an update does.
-      const moved = source === 'own' && from === 'own' && (page![0] !== now![0] || page![1] !== now![1]);
+      const ownPage = from === 'own' ? now : null;
+      const moved = page && ownPage && (page[0] !== ownPage[0] || page[1] !== ownPage[1]);
       at = p;
-      source = from;
-      page = now;
+      page = ownPage;
       span = { a, b };
       const theme = chart.theme();
       if (!box) {

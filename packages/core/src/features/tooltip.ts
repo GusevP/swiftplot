@@ -262,15 +262,16 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       );
       const pair = pairs.get(chart);
       if (pair) {
-        pair.wrap().prepend(tip);
+        if (pair.tip !== tip) {
+          pair.wrap().prepend(tip);
+          pair.tip = tip;
+        }
         Object.assign(style, {
           position: 'static',
           flex: 'none',
           maxWidth: `${width}px`,
           maxHeight: `${height}px`,
-          display: 'grid',
         });
-        pair.tip = tip;
         pair.at = [x, y];
       } else {
         fade.appear();

@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { line, loupe, time } from '../src/index.js';
-import { host, hover, shows, tipBoxOf } from './helpers.js';
+import { host, hover, loupeBox, shows, tipBoxOf } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
 // This file never imports '../src/loupe.js', so the easy charts find no loupe registered.
@@ -11,10 +11,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const loupeBox = (el: ParentNode) =>
-  [...el.querySelectorAll('div')].find(
-    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
-  );
 const CORNER = { size: [60, 40], place: 'top-left' } as const;
 const ROOMY = { width: 400, height: 300, animate: false };
 const data = [

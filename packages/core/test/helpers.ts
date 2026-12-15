@@ -268,14 +268,25 @@ export const loupeBox = (el: ParentNode) =>
     d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
   );
 
+/** The loupe's DOM parts, each undefined where it is not made. */
+export const loupeBits = (el: ParentNode) => {
+  const kids = [...loupeBox(el)!.children].slice(1) as HTMLElement[];
+  const find = (f: (s: CSSStyleDeclaration) => boolean) => kids.find(k => f(k.style));
+  return {
+    rule: find(s => s.width === '1px'),
+    dot: find(s => s.borderRadius === '50%'),
+    badge: find(s => s.top === '2px'),
+    caption: find(s => s.padding === '2px 6px'),
+  };
+};
+/** A part's text while it shows, null where it is hidden. */
+export const shownText = (e: HTMLElement | undefined) =>
+  e && e.style.display !== 'none' ? e.textContent : null;
+
 /** The loupe's caption and badge, each null where hidden. */
 export const loupeTexts = (el: ParentNode) => {
-  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
-  const said = (f: (s: CSSStyleDeclaration) => boolean) => {
-    const e = ([...box.children] as HTMLElement[]).find(k => f(k.style));
-    return e && e.style.display !== 'none' ? e.textContent : null;
-  };
-  return [said(s => s.padding === '2px 6px'), said(s => s.top === '2px')];
+  const { caption, badge } = loupeBits(el);
+  return [shownText(caption), shownText(badge)];
 };
 
 /** Whether the tooltip shows; a box fading out reads as hidden. */

@@ -218,21 +218,24 @@ export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
  * `loupe` with its `caption` and `badge` read from the build last adopted, through `keep()`, so that a new function
  * rebuilds nothing.
  */
-export const loupeLive = <L>(loupe: L, context: Pick<Context, 'memo'>): [loupe: L, keep: () => void] => {
-  const l = loupe as LoupeProps;
-  const ref = context.memo('loupe.given', [], () => ({ current: l }));
-  const read = <K extends 'caption' | 'badge'>(k: K) =>
-    l[k] &&
-    context.memo(
-      `loupe.${k}`,
-      [],
-      () => ((v: never) => (ref.current![k] as (v: never) => unknown)(v)) as LoupeProps[K],
-    );
+export const loupeLive = (
+  loupe: Loupe['loupe'],
+  context: Pick<Context, 'memo'>,
+): [loupe: Loupe['loupe'], keep: () => void] => {
+  const l = typeof loupe === 'object' ? loupe : undefined;
+  const live = context.memo('loupe.given', [], () => {
+    const o: Required<Pick<LoupeProps, 'caption' | 'badge'>> & { current?: LoupeProps } = {
+      current: l,
+      caption: x => o.current!.caption!(x),
+      badge: p => o.current!.badge!(p),
+    };
+    return o;
+  });
   return [
-    typeof l === 'object' && l && (l.caption || l.badge)
-      ? ({ ...l, caption: read('caption'), badge: read('badge') } as L)
+    l && (l.caption || l.badge)
+      ? { ...l, caption: l.caption && live.caption, badge: l.badge && live.badge }
       : loupe,
-    () => (ref.current = l),
+    () => (live.current = l),
   ];
 };
 
