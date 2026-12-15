@@ -275,10 +275,10 @@ test('an option link on an example page lands on its row in the reference', asyn
   }
 });
 
-test('type and error message cells wrap only between whole words, and no table is wider than the page, at 1440, 768 and 390', async ({
+test('type and error message cells wrap only between whole words, and no table is wider than the page, at 1440, 1280, 1101, 768, 700 and 390', async ({
   page,
 }) => {
-  for (const width of [1440, 768, 390]) {
+  for (const width of [1440, 1280, 1101, 768, 700, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const chart of chartNames) {
       await page.goto(referencePath(chart));

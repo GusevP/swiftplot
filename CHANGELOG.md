@@ -196,7 +196,7 @@
 ### Fixed
 
 - A mount no longer reads `document.fonts.ready` when no face is loading, which forced the page's style and layout inside the mount call: 3.5 ms on a first mount of a 100,000-point scatter, 8.7 ms on a page with 3,000 changed nodes. The work moves to the next frame rather than going away, so a mount and its first frame together take the same time. A face that is loading still lays the chart out again once it has loaded.
-- The dots' margins no longer build four hulls over every point. In 0.12.0 the 100,000-point scatter's mount profiles at 51.1 ms of self time, 22 ms of it in the hulls (`hull` 18.1 ms, the loop of `reach` 4.3); `dots()` now hands the margin solver only the dots that can reach an edge, under 5,000 of 100,000 spread at random, reading each dot's place once per axis and keeping no array per dot, and the margins are those of 0.12.0. On that scatter the margins' `edges` now take 1.1 ms for both axes, and the mount profiles at 16.7 ms of self time, against 14.9 on 0.5.1 (+12%; every figure is the mean of three runs).
+- The dots' margins no longer build four hulls over every point. In 0.12.0 the 100,000-point scatter's mount profiles at 51.1 ms of self time, at least 22 ms of it in the hulls (`hull` 18.1 ms, the loop of `reach` 4.3); `dots()` now hands the margin solver only the dots that can reach an edge, under 5,000 of 100,000 spread at random, reading each dot's place once per axis and keeping no array per dot, and the margins are those of 0.12.0. On that scatter the margins' `edges` now take 1.1 ms for both axes, and the mount profiles at 16.7 ms of self time, against 14.9 on 0.5.1 (+12%; every figure is the mean of three runs).
 
 ## 0.12.0 - 2026-12-07
 
