@@ -25377,7 +25377,7 @@ test("a loupe over lying bars shows all of x and whole category groups up y, mov
 });
 
 test("a loupe over a lying stack writes every member's value where short members end on one row, each on a row of its own", async () => {
-  for (const [values, domain] of [
+  const stacks: [number[], [number, number]][] = [
     [
       [1, 2, 97],
       [0, 100],
@@ -25390,7 +25390,13 @@ test("a loupe over a lying stack writes every member's value where short members
       [-1, -2, -97],
       [-100, 0],
     ],
-  ] as [number[], [number, number]][]) {
+    [
+      [0, 1, 2, 97],
+      [0, 100],
+    ],
+  ];
+  for (const [values, domain, dpr] of stacks.flatMap(([v, d]) => [1, 2].map(p => [v, d, p] as const))) {
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
     const el = host();
     let chart!: Internals;
     const spec = barChart.spec({
@@ -25410,10 +25416,60 @@ test("a loupe over a lying stack writes every member's value where short members
     });
     hover(el, chart.xPx(values.reduce((a, b) => a + b) / 2), chart.yPx(0));
     await nextFrame();
-    const labels = [...loupeBox(el)!.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
-    expect(labels.map(d => d.textContent).sort(), String(values)).toEqual(values.map(v => `${v} kg`).sort());
+    const box = loupeBox(el)!;
+    const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+    const where = `${values.join()} at ${dpr}`;
+    expect(labels.map(d => d.textContent).sort(), where).toEqual(
+      values
+        .filter(v => v !== 0)
+        .map(v => `${v} kg`)
+        .sort(),
+    );
+    const rects = labels.map(d => d.getBoundingClientRect());
+    for (const [i, a] of rects.entries())
+      for (const b of rects.slice(i + 1))
+        expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, where).toBe(
+          true,
+        );
+    // Each leader stays clear of every label's text, but for the pixel where it meets its own.
+    for (const line of [...box.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'))) {
+      const r = line.getBoundingClientRect();
+      for (const t of rects)
+        expect(
+          r.right <= t.left + 1 || t.right <= r.left + 1 || r.bottom <= t.top + 1 || t.bottom <= r.top + 1,
+          where,
+        ).toBe(true);
+    }
     el.remove();
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
   }
+});
+
+test('a loupe over a dense lying dodge leaves labels that cover one another on other rows to the writer, with no leaders', async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: Array.from({ length: 12 }, (_, j) => ({ c: 'a', s: `s${j}`, v: 30 })),
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(10), chart.yPx(0));
+  await nextFrame();
+  const box = loupeBox(el)!;
+  const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+  expect(labels.length).toBeGreaterThan(0);
+  expect(labels.length).toBeLessThan(12);
+  expect([...box.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'))).toEqual([]);
+  el.remove();
 });
 
 test('a loupe over a lying bar below zero writes its value beyond its end, on the left, as its badge does', async () => {

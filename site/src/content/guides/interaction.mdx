@@ -275,7 +275,8 @@ of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 5.9
 and the vertical line moves off the middle. On bars lying on categories it shows the whole of x, every baseline in it,
 and magnifies y instead: the whole group of bars at the category hit, with as many groups round it as fit `zoom` times
 higher, moving only when the pointer reaches another category. It writes the value of each bar in that group, as the
-tooltip writes it, inside the bar where it fits, else beyond its end.
+tooltip writes it, inside the bar where it fits, else beyond its end; where those beyond a stack's short members would
+cover one another, each takes a row of its own above or below, with a line to its bar.
 
 It follows one series at full strength and draws the others faint and clipped: the series `hoverFocus()` lights,
 else the line nearest the pointer up and down, kept until another is 6 px nearer, its row bold in the tooltip. y is

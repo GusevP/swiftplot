@@ -44,27 +44,31 @@ import { beside, nearTexts, pairs, type Grouped, type Pair } from './tooltip.js'
 import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 
 /**
- * Moves each label that would cover one the writer keeps before it a row up or down at a time, the nearest first,
- * within the box's height h, with a leader to where it stood: a stack's short members all end on one row.
- * A label inside its bar, inked for its fill, stays.
+ * Moves each label that would cover one on its own row a row up or down at a time, the nearest first, within the box's
+ * height h, with a leader from its bar's end: a stack's short members all end on one row. The farthest end keeps its
+ * row; a label inside its bar, inked for its fill, stays; any other overlap is left to the writer.
  */
 const apart = (labels: Label[], font: Font, dpr: number, h: number) => {
   const row = (16 * font.size) / 12;
-  const kept: [number, number, number][] = [];
-  const free = (l: number, r: number, t: number) =>
-    t >= 0 && t + row <= h && !kept.some(([kl, kr, kt]) => l < kr && kl < r && t < kt + row && kt < t + row);
-  for (const label of [...labels].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
+  const kept: [l: number, r: number, t: number, y: number][] = [];
+  const over = (l: number, r: number, t: number) =>
+    kept.filter(([kl, kr, kt]) => l < kr && kl < r && t < kt + row && kt < t + row);
+  for (const label of [...labels].sort((a, b) => Math.abs(b.priority ?? 0) - Math.abs(a.priority ?? 0))) {
     const [x, y, w] = [label.x / dpr, label.y / dpr, font.width(label.text)];
     const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
     let t = y - row / 2;
-    for (let n = 1; !free(l, l + w, t) && !('color' in label) && n <= 2 * Math.ceil(h / row); n++) {
-      const moved = y - row / 2 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * row;
-      if (!free(l, l + w, moved)) continue;
-      t = moved;
-      label.y = (t + row / 2) * dpr;
-      label.leader = [label.x, y * dpr, label.x, (t > y ? t : t + row) * dpr];
-    }
-    kept.push([l, l + w, t]);
+    const covered = over(l, l + w, t);
+    if (covered.length && !('color' in label) && covered.every(k => k[3] === y))
+      for (let n = 1; n <= 2 * Math.ceil(h / row); n++) {
+        const moved = t + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * row;
+        if (moved < 0 || moved + row > h || over(l, l + w, moved).length) continue;
+        const end = label.x + (label.align === 'end' ? 4 : -4) * (font.size / 12) * dpr;
+        label.leader = [end, label.y, label.x, (moved > t ? moved : moved + row) * dpr];
+        label.y = (moved + row / 2) * dpr;
+        t = moved;
+        break;
+      }
+    kept.push([l, l + w, t, y]);
   }
 };
 
