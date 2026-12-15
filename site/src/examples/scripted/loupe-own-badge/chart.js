@@ -1,4 +1,4 @@
-import { line, loupe, plot, ticked, tooltip } from 'swiftplot';
+import { dark, light, line, loupe, plot, ticked, tooltip } from 'swiftplot';
 
 const minutes = Array.from({ length: 1440 }, (_, m) => m);
 const perMinute = minutes.map(m =>
@@ -18,6 +18,7 @@ export function mount(el) {
   return plot(el, {
     x: ticked({ domain: [0, 1439], label: 'Time', format: clock }, { step: 180 }),
     y: { domain: 'nice', label: 'Requests served' },
+    theme: document.documentElement.dataset.theme === 'dark' ? dark : light,
     marks: [line({ x: minutes, y: served, label: 'served', color: '#0891b2' })],
     use: [
       tooltip({

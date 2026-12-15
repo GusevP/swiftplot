@@ -31222,6 +31222,59 @@ test.each(['ltr', 'rtl'] as const)(
   },
 );
 
+test('beside a tooltip the pair goes to the side of the point where it fits inside the plot, else the other side, else into the chart as before', async () => {
+  const pairAt = async (margin: Partial<Options['margin']>, size: [number, number], px: number) => {
+    const el = host();
+    plot(el, {
+      ...wide,
+      margin: { ...frame.margin, ...margin },
+      marks: [lineA()],
+      use: [tooltip(X_TIP), loupe({ size })],
+    });
+    hover(el, px, 2);
+    const { tip, lens } = await pairOf(el);
+    const [t, l] = [rectIn(el, tip), rectIn(el, lens)];
+    el.remove();
+    return { t, l };
+  };
+  // Past the middle the pair would go left, into the 150 px margin: it goes right of the point instead.
+  const right = await pairAt({ left: 150 }, [100, 60], 310);
+  expect(right.t.left).toBeCloseTo(310 + GAP, 0);
+  expect(right.l.left - right.t.right).toBeCloseTo(GAP, 0);
+  // Without the margin it goes left as before.
+  const left = await pairAt({}, [100, 60], 310);
+  expect(left.t.right).toBeCloseTo(310 - GAP, 0);
+  // Too wide for either side of the plot, it goes left, kept inside the chart over the margin, as before.
+  const neither = await pairAt({ left: 150 }, [300, 60], 330);
+  expect([neither.l.left, neither.t.left - neither.l.right]).toEqual([
+    expect.closeTo(0, 0),
+    expect.closeTo(GAP, 0),
+  ]);
+});
+
+test('beside a tooltip by the nearest point the pair goes above the point where below would run past the plot into its margin', async () => {
+  // The dot stands 150 px down either way: in a plot 200 px high over a 200 px margin, or 400 px high with none.
+  for (const [bottom, y] of [
+    [200, 0.25],
+    [0, 0.625],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      ...wide,
+      margin: { ...frame.margin, bottom },
+      marks: [dots({ x: [5], y: [y], r: [3], color: RED, label: 'A' })],
+      use: [tooltip(NEAR_TIP), loupe({ mode: 'nearest', size: [100, 60] })],
+    });
+    hover(el, 300, 150);
+    const { tip, lens } = await pairOf(el);
+    const [t, l] = [rectIn(el, tip), rectIn(el, lens)];
+    const where = `bottom ${bottom}`;
+    if (bottom) expect(Math.max(t.bottom, l.bottom), where).toBeCloseTo(150 - GAP, 0);
+    else expect(Math.min(t.top, l.top), where).toBeCloseTo(150 + GAP, 0);
+    el.remove();
+  }
+});
+
 test('beside a loupe two tooltips on one chart both show', async () => {
   const el = host();
   plot(el, {

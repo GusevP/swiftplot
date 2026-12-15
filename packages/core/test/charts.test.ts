@@ -25300,6 +25300,151 @@ test.each([
   },
 );
 
+test("a loupe over lying bars shows all of x and whole category groups up y, moving only with the category hit, and writes that group's values as its tooltip does, in plot() and barChart()", async () => {
+  const data = ['Q1', 'Q2', 'Q3', 'Q4'].flatMap((c, i) =>
+    ['p', 'q', 'r'].map((s, j) => ({ c, s, v: [40, 2, 25][j]! + i })),
+  );
+  const props = {
+    data,
+    x: 'c' as const,
+    y: 'v' as const,
+    series: 's' as const,
+    horizontal: true,
+    width: 600,
+    height: 400,
+    xAxis: { domain: [0, 50] as [number, number], format: (v: number) => `${v} kg` },
+  };
+  let chart!: Internals;
+  const seen = async (el: HTMLElement, points: [number, number][]) => {
+    const plotted = () =>
+      [...el.querySelectorAll('div')].find(
+        d => (d.firstElementChild as HTMLElement | null)?.style.outlineOffset === '-1px',
+      )!;
+    const o = el.firstElementChild!.getBoundingClientRect();
+    const out = [];
+    for (const [px, py] of points) {
+      hover(el, px, py);
+      await nextFrame();
+      const r = plotted().firstElementChild!.getBoundingClientRect();
+      const box = loupeBox(el)!;
+      const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+      out.push({
+        window: [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top].map(v => Math.round(v)),
+        labels: labels.map(d => d.textContent).sort(),
+        // Where the short bar's label starts in the loupe; its bar ends 3 / 50 of the loupe's 200 px in.
+        short: labels.find(d => d.textContent === '3 kg')?.getBoundingClientRect().left,
+        from: box.getBoundingClientRect().left,
+        badge: loupeTexts(el)[1],
+        tip: tipBoxOf(el)!.textContent,
+      });
+    }
+    el.remove();
+    return out;
+  };
+  const el = host();
+  const spec = barChart.spec(props);
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  const m = chart.margin();
+  const group = (i: number) =>
+    [
+      m.left,
+      Math.min(chart.yPx(i - 0.5), chart.yPx(i + 0.5)),
+      600 - m.right,
+      Math.max(chart.yPx(i - 0.5), chart.yPx(i + 0.5)),
+    ].map(v => Math.round(v));
+  // Q2's short middle bar, a long bar of Q2, then one of Q3.
+  const points: [number, number][] = [
+    [chart.xPx(1), chart.yPx(1)],
+    [chart.xPx(20), chart.yPx(1.25)],
+    [chart.xPx(20), chart.yPx(2)],
+  ];
+  const [short, long, next] = await seen(el, points);
+  expect([short!.window, long!.window, next!.window]).toEqual([group(1), group(1), group(2)]);
+  expect([short!.labels, long!.labels, next!.labels]).toEqual([
+    ['26 kg', '3 kg', '41 kg'],
+    ['26 kg', '3 kg', '41 kg'],
+    ['27 kg', '4 kg', '42 kg'],
+  ]);
+  expect(short!.badge).toBe('3 kg');
+  expect(short!.tip).toContain('3 kg');
+  expect(short!.short! - short!.from).toBeGreaterThan(12);
+  const easy = host();
+  barChart(easy, { ...props, loupe: true });
+  expect(await seen(easy, points)).toEqual([short, long, next]);
+});
+
+test('a loupe over a lying bar below zero writes its value beyond its end, on the left, as its badge does', async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', v: -3 },
+      { c: 'b', v: 40 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [-50, 50] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(-1), chart.yPx(0));
+  await nextFrame();
+  const box = loupeBox(el)!;
+  const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+  expect(labels.map(d => d.textContent)).toEqual([loupeTexts(el)[1]]);
+  // The bar runs from the middle of the loupe's 200 px to 3 / 100 of them left of it.
+  expect(labels[0]!.getBoundingClientRect().right - box.getBoundingClientRect().left).toBeLessThan(94);
+  el.remove();
+});
+
+test('a loupe over many lying categories adds whole groups round the one hit as many as fit zoom times higher, kept within the categories', async () => {
+  const el = host();
+  let chart!: Internals;
+  const data = Array.from({ length: 20 }, (_, i) => ({ c: `c${i}`, v: 10 + i }));
+  const spec = barChart.spec({
+    data,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest', zoom: 2 }), c => ((chart = c), { destroy() {} })],
+  });
+  const band = Math.abs(chart.yPx(1) - chart.yPx(0));
+  const many = Math.floor(140 / (band * 2));
+  expect(many).toBeGreaterThan(1);
+  const plotted = () =>
+    [...el.querySelectorAll('div')].find(
+      d => (d.firstElementChild as HTMLElement | null)?.style.outlineOffset === '-1px',
+    )!;
+  const spanAt = async (i: number) => {
+    hover(el, chart.xPx(5), chart.yPx(i));
+    await nextFrame();
+    const r = plotted().firstElementChild!.getBoundingClientRect();
+    return Math.round(r.height / band);
+  };
+  for (const i of [0, 10, 19]) expect(await spanAt(i), `at ${i}`).toBe(many);
+  const top =
+    plotted().firstElementChild!.getBoundingClientRect().top -
+    el.firstElementChild!.getBoundingClientRect().top;
+  expect(top).toBeCloseTo(Math.min(chart.yPx(19.5), chart.yPx(19.5 - many)), 0);
+  const labels = [...loupeBox(el)!.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+  expect(labels.map(d => d.textContent)).toEqual(['29']);
+  el.remove();
+});
+
 test("mount's loupe writes a lying bar's badge on x as its tooltip does, and an upright one's on y", () => {
   for (const [mark, at, said] of [
     [bar({ label: 'a', x: [7], y: [0.5], horizontal: true, color: RED }), [7, 0.5], '7 kg'],

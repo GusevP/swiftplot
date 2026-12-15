@@ -1,12 +1,13 @@
 import { context } from '../blank.js';
 import { extend } from '../color.js';
-import { lying } from '../marks/bar.js';
+import { annotate } from '../labels.js';
+import { bar, lying, type BarOptions } from '../marks/bar.js';
 import { extentIn } from '../marks/common.js';
 import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
-import type { Axis, Feature, Hit, Internals, Mark, Prepared, Sample, View } from '../types.js';
+import type { Axis, Feature, Hit, Internals, Label, Mark, Prepared, Sample, View } from '../types.js';
 import {
   categoriesOf,
   categoryAt,
@@ -19,6 +20,7 @@ import {
   titleArgs,
   valueOf,
 } from './describe.js';
+import { rowXs } from './linked.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
@@ -37,12 +39,16 @@ import {
   type Page,
   type Source,
 } from './pointing.js';
-import { before, GAP } from '../place.js';
+import { along, before, GAP } from '../place.js';
 import { beside, nearTexts, pairs, type Grouped, type Pair } from './tooltip.js';
 import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 
 export type LoupeOptions = {
-  /** How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. A number of 1 or more. @default 8 */
+  /**
+   * How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying
+   * on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as
+   * fit `zoom` times higher. A number of 1 or more. @default 8
+   */
   zoom?: number;
   /** The loupe's width and height in CSS pixels, two positive numbers. @default [200, 140] */
   size?: readonly [number, number];
@@ -65,7 +71,8 @@ export type LoupeOptions = {
   badge?: (read: Omit<Hit, 'distance'> & { mark: Mark; label: string | undefined }) => string | null;
   /**
    * Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is
-   * none; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.
+   * none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the
+   * plot, whatever the pointer does. Where it does not fit, it is not shown.
    * @default 'beside'
    */
   place?: 'beside' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
@@ -253,6 +260,51 @@ function yFit(
 }
 
 /**
+ * The categories of y that k, a bar lying on them, stands on; none for another mark. The loupe shows such a bar's whole
+ * group of bars, with the whole of x across.
+ */
+const bandsOf = (chart: Internals, k: Mark) => {
+  const laid = lying(k) && chart.laid();
+  const c = laid ? categoriesOf(laid.axes.find(a => a[0] === 'y')?.[1]) : undefined;
+  return c?.length ? c : undefined;
+};
+
+/**
+ * Where y goes over bars lying on these categories: whole groups round the one at `read`, as many as fit h `zoom` times
+ * higher than the chart's and at least that one, as shares of k's y window, with that category's index.
+ */
+function groupFit(
+  chart: Internals,
+  k: Mark,
+  bands: readonly string[],
+  read: number,
+  zoom: number,
+  h: number,
+): [c: number, s: number, i: number] | undefined {
+  const own = sharesOf(chart, k);
+  if (!own || !finite(read)) return undefined;
+  const [o, d, px] = own;
+  const n = bands.length;
+  const [i] = categoryAt(bands, read);
+  const many = Math.min(Math.max(Math.floor((h * Math.abs(d)) / (px * zoom)), 1), n);
+  const from = Math.min(Math.max(i - Math.floor((many - 1) / 2), 0), n - many);
+  return [(from + (many - 1) / 2 - o) / d, many / (2 * Math.abs(d)), i];
+}
+
+/**
+ * Where a box `size` long starts beside p, and whether before it: on its usual side where it stays between lo and hi,
+ * the plot's edges, else on the other where it does, else on its usual side kept in the room, as place() puts it.
+ */
+const sideOf = (p: number, size: number, lo: number, hi: number, room: number): [number, boolean] => {
+  const usual = before(p, room);
+  for (const b of [usual, !usual]) {
+    const s = b ? p - GAP - size : p + GAP;
+    if (s >= lo && s + size <= hi) return [s, b];
+  }
+  return [along(p, size, room), usual];
+};
+
+/**
  * A box beside the pointer that draws the chart's own marks again, `zoom` times wider, round the x the pointer reads,
  * or in mode 'nearest' round the point hit, a dot or a heatmap's cell `zoom` times higher too.
  * It needs a chart with frame 'axes'; wrong options throw when it is called.
@@ -337,8 +389,9 @@ export function loupeOf(
     let outline: HTMLDivElement | undefined;
     let at: Along | Near | undefined;
     let page: Page = null;
-    /** The ends of the window shown, in the marks' space. */
-    let span: { a: number; b: number } | undefined;
+    /** The ends of the window shown, in the marks' space, and the categories of the bars lying on them it shows. */
+    let span: { a: number; b: number; bands?: readonly string[] } | undefined;
+    let notes: ReturnType<typeof annotate> | undefined;
     /** The point read, in the marks' space, which the dot is put on: of a row, where the loupe paints it. */
     let point: { mark: Mark; x: number; y: number; row?: number } | undefined;
     let cancel: (() => void) | undefined;
@@ -397,6 +450,10 @@ export function loupeOf(
       const near = nearest ? (t ?? nearTexts.get(chart)) : undefined;
       return near?.mode === 'nearest' ? near : undefined;
     };
+    /** A value in real units on an axis as the tooltip by the nearest point writes it, else as the axis does. */
+    const valueText = (value: number, axis: 'x' | 'y' | 'y2', mark: Mark, hit?: Hit & { mark: Mark }) =>
+      nearText()?.valueText?.(value, axis, hit?.row, mark.group ?? mark.label ?? '', hit) ??
+      axisText(axis)(value);
     /**
      * x in the marks' space as a caption with no title writes it: its category, else what the text in mode 'nearest'
      * names the row hit, else the axis' text.
@@ -462,16 +519,18 @@ export function loupeOf(
       const lit = hit ? null : focus(at as Along);
       const sample = lit ? sampleAt(at as Along, lit) : undefined;
       const read = hit ? hit.y : yOf(sample);
-      const [c, s] = yFit(
-        chart,
-        marks,
-        hit?.mark ?? lit,
-        read,
-        [Math.min(a, b), Math.max(a, b)],
-        { kx, ox, dpr },
-        zoom,
-        h,
-      ) ?? [0.5, 0.5];
+      const grouped = span.bands && groupFit(chart, hit!.mark, span.bands, read!, zoom, h);
+      const [c, s] = (grouped ||
+        yFit(
+          chart,
+          marks,
+          hit?.mark ?? lit,
+          read,
+          [Math.min(a, b), Math.max(a, b)],
+          { kx, ox, dpr },
+          zoom,
+          h,
+        )) ?? [0.5, 0.5];
       const across = ([lo, hi]: readonly [number, number]) => {
         const d = hi - lo;
         const ky = H / (2 * s * d);
@@ -548,6 +607,33 @@ export function loupeOf(
         }
       }
       place(point?.row !== undefined && drawn?.row ? drawn.row(point.row) : point);
+      // The values of the group hit, on its bars as a bar's own text is placed: inside where it fits, else beside.
+      const labels: Label[] = [];
+      for (const k of grouped ? marks : []) {
+        const rows = new Set<number>();
+        const places = lying(k) ? rowXs(k, true) : [];
+        for (let j = 0; j < places.length; j++) if (places[j] === grouped![2]) rows.add(j);
+        if (!rows.size) continue;
+        const text = (j: number) => {
+          const p = rows.has(j) ? chart.row(k, j) : null;
+          const v = p && valueOf(p, chart.yAxis(k));
+          return v && finite(v[0]) ? valueText(chart.real(v[1], v[0]), v[1], k, { ...p!, mark: k }) : '';
+        };
+        const made = bar({ ...(k.options as BarOptions), text }).prepare(views[chart.yAxis(k)] ?? views.y);
+        labels.push(...(made.labels ?? []));
+      }
+      const layer = ((tag: 'div', css = '') => part(`position:absolute;${css}`)) as Internals['layer'];
+      notes = (
+        labels.length
+          ? (notes ??
+            annotate(
+              layer,
+              box!,
+              css => (typeof css === 'string' ? chart.color(css) : css),
+              () => ({ cx: 0, cy: 0 }),
+            ))
+          : notes
+      )?.write(labels, [], views.y, w, h);
     };
     const hide = () => {
       at = undefined;
@@ -569,6 +655,8 @@ export function loupeOf(
       const [x, y] = tip ? pair.at! : anchor;
       const m = chart.margin();
       let row = true;
+      /** Both boxes' size where the loupe shows, which picks the sides of the point they fit in the plot on. */
+      let size: readonly [number, number] | undefined;
       if (at) {
         // Every box shown is inside the chart, a corner's inside the plot GAP from its edges, summed from fractional
         // border boxes in the chart's CSS px: offsetWidth rounds each. Without layout every rect is 0.
@@ -587,10 +675,9 @@ export function loupeOf(
         const tips = [...wrap!.children].filter(
           e => e !== box && (e as HTMLElement).style.display !== 'none',
         );
-        if (fits && tips.length) {
-          const [tw, th] = tips
-            .map(e => measure(e as HTMLElement))
-            .reduce(([a, b], [c, d]) => [a + c + GAP, b + d + GAP], [0, 0]);
+        const sizes = fits ? tips.map(e => measure(e as HTMLElement)) : [];
+        if (sizes.length) {
+          const [tw, th] = sizes.reduce(([a, b], [c, d]) => [a + c + GAP, b + d + GAP], [0, 0]);
           row = tw + lw <= width;
           fits = row || th + lh <= height;
         }
@@ -598,16 +685,28 @@ export function loupeOf(
           hide();
           box!.style.display = 'none';
           if (!tip) return fade.conceal();
-        }
+        } else
+          size = sizes.reduce(
+            ([a, b], [c, d]) => (row ? [a + c + GAP, Math.max(b, d)] : [Math.max(a, c), b + d + GAP]),
+            [lw, lh] as readonly [number, number],
+          );
       }
-      const across = before(row ? y : x, row ? height : width);
+      const [left, ahead] = size
+        ? sideOf(x, size[0], m.left, width - m.right, width)
+        : [undefined, before(x, width)];
+      const [top, above] = size
+        ? sideOf(y, size[1], m.top, height - m.bottom, height)
+        : [undefined, before(y, height)];
+      const across = row ? above : ahead;
       // Flex lays the boxes along the inherited direction: in rtl a row and a column's cross axis start at the right.
       const rtl = !!tip && chart.win.getComputedStyle(wrap!).direction === 'rtl';
       Object.assign(wrap!.style, {
-        flexDirection: `${row ? 'row' : 'column'}${before(row ? x : y, row ? width : height) !== (row && rtl) ? '-reverse' : ''}`,
+        flexDirection: `${row ? 'row' : 'column'}${(row ? ahead : above) !== (row && rtl) ? '-reverse' : ''}`,
         alignItems: across !== (!row && rtl) ? 'flex-end' : 'flex-start',
         transform: pair
-          ? beside(x, y, width, height)
+          ? size
+            ? `translate(${left}px, ${top}px)`
+            : beside(x, y, width, height)
           : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
       });
     };
@@ -618,8 +717,9 @@ export function loupeOf(
       const x = hit ? hit.x : along!.x;
       const { x: view } = chart.view();
       const [l, r] = ordered(chart.xPx(view[0]), chart.xPx(view[1]));
+      const bands = hit && bandsOf(chart, hit.mark);
       // The window keeps to the plot: near its edge it stops there, off centre from the x read.
-      const half = Math.min(w / zoom, r - l) / 2;
+      const half = bands ? (r - l) / 2 : Math.min(w / zoom, r - l) / 2;
       const c = Math.min(Math.max(chart.xPx(x), l + half), r - half);
       const [a, b] = [chart.xValue(c - half), chart.xValue(c + half)];
       if (!(a !== b && finite(a) && finite(b))) return hide();
@@ -628,7 +728,7 @@ export function loupeOf(
       const moved = page && ownPage && (page[0] !== ownPage[0] || page[1] !== ownPage[1]);
       at = p;
       page = ownPage;
-      span = { a, b };
+      span = { a, b, bands };
       const theme = chart.theme();
       if (!box) {
         box = wrapOf().appendChild(doc.createElement('div'));
@@ -718,8 +818,7 @@ export function loupeOf(
             : read
               ? (read.rows.find(r => r.mark === mark && r.row === bar?.row)?.value ?? null)
               : finite(value)
-                ? (nearText()?.valueText?.(value, axis!, hit?.row, mark!.group ?? mark!.label ?? '', hit) ??
-                  axisText(axis!)(value))
+                ? valueText(value, axis!, mark!, hit)
                 : null;
         write(badge, said);
         Object.assign(badge.style, {

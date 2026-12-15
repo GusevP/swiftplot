@@ -1,5 +1,5 @@
 import { Plot } from '@swiftplot/react';
-import { line, loupe, ticked, tooltip } from 'swiftplot';
+import { dark, light, line, loupe, ticked, tooltip } from 'swiftplot';
 
 const minutes = Array.from({ length: 1440 }, (_, m) => m);
 const perMinute = minutes.map(m =>
@@ -22,5 +22,6 @@ const use = [
 ];
 
 export function Chart() {
-  return <Plot x={x} y={y} marks={marks} use={use} height={320} />;
+  const theme = document.documentElement.dataset.theme === 'dark' ? dark : light;
+  return <Plot x={x} y={y} theme={theme} marks={marks} use={use} height={320} />;
 }

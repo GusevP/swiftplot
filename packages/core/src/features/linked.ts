@@ -81,7 +81,7 @@ const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (ax
  * The place of each row of a mark that has rows: its `rows`, else its one x, else its first x as long as its rows; on y,
  * the category of each bar lying down, and none for another mark.
  */
-const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
+export const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
   if (onY) {
     if (!lying(k)) return [];
     const [a, b] = k.channels.y;

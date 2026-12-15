@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Plot } from '@swiftplot/vue';
-import { line, loupe, ticked, tooltip } from 'swiftplot';
+import { dark, light, line, loupe, ticked, tooltip } from 'swiftplot';
 
 const minutes = Array.from({ length: 1440 }, (_, m) => m);
 const perMinute = minutes.map(m =>
@@ -21,8 +21,9 @@ const use = [
   tooltip({ mode: 'x', title: clock, snap: Math.round, value: v => `${v.toLocaleString('en')} so far` }),
   loupe({ size: [240, 160], badge: ({ x: m }) => `${perMinute[Math.round(m)]} a minute` }),
 ];
+const theme = document.documentElement.dataset.theme === 'dark' ? dark : light;
 </script>
 
 <template>
-  <Plot :x="x" :y="y" :marks="marks" :use="use" :height="320" />
+  <Plot :x="x" :y="y" :theme="theme" :marks="marks" :use="use" :height="320" />
 </template>
