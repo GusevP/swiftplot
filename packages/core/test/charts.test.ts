@@ -25375,28 +25375,43 @@ test.each([
     'lineChart',
     (el: HTMLElement, loupe: unknown) =>
       lineChart(el, { ...REACH_KINDS.LineChart, ...ROOMY, loupe } as never),
+    { tooltip: 7 },
   ],
   [
     'mount',
     (el: HTMLElement, loupe: unknown) =>
       mount(el, { ...explicit(), width: 400, height: 300, loupe } as never),
+    { frame: 'polar' },
   ],
 ] as const)(
-  '%s reads a new caption and badge from update() in the same loupe box, and its own value once the badge goes',
-  async (_, make) => {
-    const el = host();
-    const c = make(el, { badge: () => 'b1', caption: () => 'c1' });
-    hover(el, 200, 150);
-    const box = loupeBox(el);
-    expect(loupeTexts(el)).toEqual(['c1', 'b1']);
-    c.update({ loupe: { badge: () => 'b2', caption: () => 'c2' } } as never);
-    hover(el, 201, 150);
-    expect(loupeBox(el)).toBe(box);
-    expect(loupeTexts(el)).toEqual(['c2', 'b2']);
-    c.update({ loupe: { caption: () => 'c3' } } as never);
-    hover(el, 200, 150);
-    expect(loupeTexts(el)[0]).toBe('c3');
-    expect(loupeTexts(el)[1]).not.toBe('b2');
+  '%s shows a new caption and badge from update() in the same loupe box at once, held by pointer or keyboard',
+  async (_, make, bad) => {
+    for (const held of ['pointer', 'keyboard'] as const) {
+      const el = host();
+      const c = make(el, { badge: () => 'b1', caption: () => 'c1' });
+      const hold = async () => {
+        if (held === 'pointer') hover(el, 200, 150);
+        else {
+          groupOf(el).focus();
+          await keys('{Home}');
+        }
+      };
+      await hold();
+      const box = loupeBox(el);
+      expect(loupeTexts(el)).toEqual(['c1', 'b1']);
+      c.update({ loupe: { badge: () => 'b2', caption: () => 'c2' } } as never);
+      expect(loupeBox(el)).toBe(box);
+      expect(boxShows(box)).toBe(true);
+      expect(loupeTexts(el)).toEqual(['c2', 'b2']);
+      expect(() =>
+        c.update({ loupe: { badge: () => 'bx', caption: () => 'cx' }, ...bad } as never),
+      ).toThrow();
+      expect(loupeTexts(el)).toEqual(['c2', 'b2']);
+      c.update({ loupe: { caption: () => 'c3' } } as never);
+      await hold();
+      expect(loupeTexts(el)[0]).toBe('c3');
+      expect(loupeTexts(el)[1]).not.toBe('b2');
+    }
   },
 );
 

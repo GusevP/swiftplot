@@ -314,7 +314,12 @@ const withTip =
     return {
       ...b,
       features: [b.features, own.mode],
-      texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip],
+      texts: [
+        b.texts,
+        (p as Pick<Base, 'tooltip'>).tooltip,
+        (asked as LoupeProps)?.caption,
+        (asked as LoupeProps)?.badge,
+      ],
       text: tip,
       ...(rowKey && { rowKey: (x: number) => (read() as XTooltipProps | undefined)?.snap?.(x) ?? rowKey(x) }),
       adopt,

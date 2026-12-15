@@ -10,7 +10,7 @@ import { recolours } from '../marks/hovered.js';
 import { dimOf, featuresOf, hovers, live, loupeGiven, loupeLive, unloaded } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
-import type { Base, Loupe } from './types.js';
+import type { Base, Loupe, LoupeProps } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
 export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
@@ -158,7 +158,7 @@ function open(
         defaults: _d,
         animate: _n,
         crosshair: _c,
-        loupe: _l,
+        loupe: louped,
         dim: _m,
         ...rest
       } = props;
@@ -179,7 +179,7 @@ function open(
           listed ? [listed.tip.mode, listed.label, listed.x] : false,
           added.features,
         ],
-        texts: [tipped, listed && listed.tip],
+        texts: [tipped, listed && listed.tip, (louped as LoupeProps)?.caption, (louped as LoupeProps)?.badge],
         adopt: hold,
         use: () => {
           hold();
