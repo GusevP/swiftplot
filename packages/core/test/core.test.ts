@@ -31167,8 +31167,7 @@ test('an unpinned pointer at rest over new data shows the new line in the loupe,
 });
 
 /** A flat red line the loupe prepares ms.at slower, and when the loupe painted it. */
-const slowed = (ms: { at: number }) => {
-  const k = line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 4 });
+const slowed = (ms: { at: number }, k = line({ x: [0, 10], y: [0.5, 0.5], color: RED, width: 4 })) => {
   const painted: number[] = [];
   const mark = {
     ...k,
@@ -31250,6 +31249,77 @@ test('a slow loupe keeps its deadline while updates reread a pointer at rest, th
   expect(outlineOf(el)!.plotted.style.display).toBe('');
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
 });
+
+const slid = (i: number): Partial<Options> => ({
+  x: { domain: [-i / 50, 10 + i / 50], label: '' },
+  y: { domain: [0, 1 + i / 10], label: '' },
+});
+test.each(
+  (
+    [
+      'the mouse at rest',
+      'a pinned point',
+      'a point the keys chose',
+      'a point a link heard',
+      "the app's pointer",
+    ] as const
+  ).flatMap(how => (['x', 'nearest'] as const).map(mode => [how, mode] as const)),
+)(
+  'a slow loupe on %s in mode %s is blanked only by a move the user makes, never by an update that slides the view under it',
+  async (how, mode) => {
+    const el = host();
+    // A row at every 10 px, for the nearest to find; the keys step a mark with a label.
+    const xs = Array.from({ length: 11 }, (_, i) => i);
+    const ys = xs.map(() => 0.5);
+    const made = () =>
+      mode === 'x'
+        ? line({ x: xs, y: ys, color: RED, width: 4, label: 'S' })
+        : dots({ x: xs, y: ys, r: xs.map(() => 3), color: RED, label: 'S' });
+    const { painted, mark } = slowed({ at: 30 }, made());
+    const link = sync();
+    const sender = host();
+    const heard = how === 'a point a link heard';
+    if (heard) plot(sender, { ...frame, marks: [made()], use: [linked(link, { mode })] });
+    const chart = plot(el, {
+      ...roomy(frame),
+      marks: [mark],
+      use: [
+        loupe({ size: [80, 40], mode }),
+        ...(how === 'a point the keys chose' ? [a11y(mode === 'x' ? X_TIP : NEAR_TIP)] : []),
+        ...(heard ? [linked(link, { mode })] : []),
+      ],
+    });
+    const red = () => reddish(pixel(el, 40, 20, loupeNth(el)));
+    // Rows off the plot's edges, where the window would stop off centre.
+    const steps = ['{Home}{ArrowRight}', '{ArrowRight}', '{ArrowRight}'];
+    const move = async (x: number) => {
+      if (how === 'a point the keys chose') await keys(steps.shift()!);
+      else if (how === "the app's pointer") chart.update({ pointer: { x: x / 10, y: 0.5 } });
+      else hover(heard ? sender : el, x, 50);
+    };
+    if (how === 'a point the keys chose') groupOf(el).focus();
+    await move(30);
+    await vi.waitFor(() => expect(painted.length).toBe(1));
+    await move(40);
+    expect(red()).toBe(false);
+    if (how === 'a pinned point') click(el, 40, 50);
+    await vi.waitFor(() => expect(painted.length).toBe(2));
+    for (let i = 1; i <= 5; i++) {
+      await rest(50);
+      // An update of the view lets a pin go.
+      chart.update(how === 'a pinned point' ? { pointer: undefined } : slid(i));
+      expect(red()).toBe(true);
+    }
+    await nextFrame();
+    expect(painted.length).toBe(7);
+    expect(outlineOf(el)!.plotted.style.display).toBe('');
+    if (how === 'a pinned point') return;
+    await move(60);
+    expect(red()).toBe(false);
+    await vi.waitFor(() => expect(painted.length).toBe(8));
+    expect(red()).toBe(true);
+  },
+);
 
 test('a slow loupe pinned to a point is not blanked by the pointer moving over the chart', async () => {
   const el = host();
