@@ -29069,9 +29069,14 @@ test("over a WebGL layer the loupe draws the mark's 2D painter on its own canvas
   hover(el, 50, 50);
   await nextFrame();
   const lens = loupeOf(el)!.querySelector('canvas')!;
-  expect([...kinds()].some(t => t.startsWith('webgl'))).toBe(true);
+  const layer = el.querySelectorAll('canvas')[1]!;
+  const webgl = asked.mock.calls.findIndex(
+    ([t], i) => t.startsWith('webgl') && asked.mock.contexts[i] === layer,
+  );
+  expect(asked.mock.results[webgl]?.value).toBeTruthy();
+  expect(layer.style.display).not.toBe('none');
   expect([seen.aside, [...kinds(lens)]]).toEqual([1, ['2d']]);
-  expect(pixel(el, 100, 70, loupeNth(el))[3]).toBeGreaterThan(0);
+  expect(reddish(pixel(el, 100, 70, loupeNth(el)))).toBe(true);
 });
 
 test("a mark's labels and rule lines stay on the chart and are not in the loupe", async () => {
@@ -29090,7 +29095,10 @@ test("a mark's labels and rule lines stay on the chart and are not in the loupe"
     labels: [{ x: 50, y: 20, text: 'note' }],
     rules: [{ x: 50, color: BLUE, width: 1, dashed: false }],
   });
+  const outside = (on: HTMLElement, lens: HTMLElement) => rulesOf(on).filter(d => !lens.contains(d));
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['note']);
+  expect([outside(el, lens).length, outside(plain.el, plain.lens).length]).toEqual([1, 0]);
+  expect(lens.querySelector('canvas')!.toDataURL()).toBe(plain.lens.querySelector('canvas')!.toDataURL());
   expect([lens.children.length, lens.textContent]).toEqual([
     plain.lens.children.length,
     plain.lens.textContent,
