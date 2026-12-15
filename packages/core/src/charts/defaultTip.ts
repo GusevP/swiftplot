@@ -8,7 +8,7 @@ import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
-import type { Axis, Col, Mark, Options, Span } from '../types.js';
+import type { Axis, Col, Hit, Mark, Options, Span } from '../types.js';
 import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
 import { bandTitle, timeTitle } from './defaults.js';
@@ -277,10 +277,13 @@ export function defaultTip(
   let writer: ReturnType<typeof numberText> | undefined;
   const written = (v: number | Decimal) => (writer ??= numberText(o.locale))(v);
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
+  /** A hit's own value as written: along x for a lying bar, else on its y axis. */
+  const valued = (atY: number, axis: 'y' | 'y2' | undefined, hit?: Hit & { mark: Mark }) =>
+    hit && down(hit.mark) ? x(real('x', hit.value ?? hit.x)) : (axis === 'y2' ? y2 : y)(atY);
   return {
     mode: 'nearest',
     xTitle: v => x(v),
-    yText: (v, axis) => (axis === 'y2' ? y2 : y)(v),
+    yText: (v, axis, _row, _group, hit) => valued(v, axis, hit),
     lying: () => {
       const bars = shown().filter(isBar);
       return bars.length > 0 && bars.every(down);
@@ -302,10 +305,10 @@ export function defaultTip(
       const place = isBar(mark) ? mark.options.slot?.at[row!] : undefined;
       if (down(mark)) {
         const at = place === undefined ? atY : real(axis ?? 'y', place);
-        return `${onY(at)} · ${of(label, x(value === undefined ? atX : real('x', value)))}`;
+        return `${onY(at)} · ${of(label, valued(atY, axis, hit))}`;
       }
       const at = x(place === undefined ? atX : real('x', place));
-      const said = onY(atY);
+      const said = valued(atY, axis, hit);
       return mark.type === 'heatmap' && held !== undefined
         ? `${at} · ${said} · ${of(label, number(held as number))}`
         : `${at} · ${of(label, said)}`;

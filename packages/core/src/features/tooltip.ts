@@ -116,8 +116,14 @@ export type Grouped =
       lying?: () => boolean;
       /** A hit's x as the text writes it, from its x in real units and its row, which a loupe's caption takes. */
       xTitle?: (x: number, row: number | undefined) => string;
-      /** A hit's value as the text writes it, from its value in real units, its axis, row and group, which a loupe's badge takes. */
-      yText?: (y: number, axis: 'y' | 'y2', row: number | undefined, group: string) => string;
+      /** A hit's value as the text writes it, from its value in real units, its axis, row, group and the hit, which a loupe's badge takes. */
+      yText?: (
+        y: number,
+        axis: 'y' | 'y2',
+        row: number | undefined,
+        group: string,
+        hit?: Hit & { mark: Mark },
+      ) => string;
     });
 
 /**

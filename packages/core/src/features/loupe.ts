@@ -73,7 +73,28 @@ const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.k
 /** How much nearer the pointer another line must be before the focus leaves the one it holds. */
 const NEARER_PX = 6;
 const LOOKS = 512;
-const held = new WeakMap<Internals, Mark>();
+/** The mark the focus holds, with the listed mark it is drawn for and that one's key, else its place among those listed. */
+const held = new WeakMap<Internals, [mark: Mark, of: Mark, id: unknown]>();
+const hold = (chart: Internals, mark: Mark | null | undefined) => {
+  if (!mark) return void held.delete(chart);
+  const of = chart.origin(mark);
+  held.set(chart, [mark, of, of.key ?? chart.listed().indexOf(of)]);
+};
+/**
+ * The held mark among those shown now, as update() pairs marks: the same one, else the one listed of its type at its key,
+ * else at its place. Let go where none is, as when its series is hidden or removed.
+ */
+const holding = (chart: Internals) => {
+  const h = held.get(chart);
+  if (!h) return;
+  const [mark, of, id] = h;
+  const shown = chart.marks();
+  const listed = chart.listed();
+  const now = listed.includes(of) ? of : listed.find((k, i) => k.type === of.type && (k.key ?? i) === id);
+  const found = shown.includes(mark) ? mark : now && shown.find(k => chart.origin(k) === now);
+  hold(chart, found);
+  return found;
+};
 
 /**
  * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else the
@@ -102,16 +123,7 @@ function focusAt(chart: Internals, at: Along): Mark | null {
     const of = marks.filter(k => k.group === group);
     return of.length ? nearest(of) : undefined;
   };
-  const h = held.get(chart);
-  // The hold names a series, by its key, else its group: an update that replaces, reorders, hides or shows marks
-  // without keys moves its place among them, and the chart's own match by place would name another series.
-  const was =
-    h &&
-    (marks.includes(h)
-      ? h
-      : marks.find(
-          k => k.type === h.type && k.key === h.key && (h.key !== undefined || k.group === h.group),
-        ));
+  const was = holding(chart);
   const pick = () => {
     if (at.key && samples.has(at.key.mark)) return at.key.mark;
     const lit = focusers.get(chart);
@@ -127,8 +139,7 @@ function focusAt(chart: Internals, at: Along): Mark | null {
     return named(groupAt(chart, { ...at, samples }, 0, false));
   };
   const focus = pick() ?? null;
-  if (focus) held.set(chart, focus);
-  else held.delete(chart);
+  hold(chart, focus);
   return (at.focus = focus);
 }
 
@@ -549,10 +560,15 @@ export function loupeOf(
         let fits = pair
           ? lw <= width && lh <= height
           : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
-        if (fits && tip) {
-          const [tw, th] = measure(tip);
-          row = tw + GAP + lw <= width;
-          fits = row || th + GAP + lh <= height;
+        const tips = [...wrap!.children].filter(
+          e => e !== box && (e as HTMLElement).style.display !== 'none',
+        );
+        if (fits && tips.length) {
+          const [tw, th] = tips
+            .map(e => measure(e as HTMLElement))
+            .reduce(([a, b], [c, d]) => [a + c + GAP, b + d + GAP], [0, 0]);
+          row = tw + lw <= width;
+          fits = row || th + lh <= height;
         }
         if (!fits) {
           hide();
@@ -666,7 +682,7 @@ export function loupeOf(
               ? badgeOf({ x: chart.real('x', x), y: value!, label: mark!.label })
               : read
                 ? (read.rows.find(r => r.mark === mark && r.row === bar?.row)?.value ?? null)
-                : (nearText()?.yText?.(value!, axis!, hit?.row, mark!.group ?? mark!.label ?? '') ??
+                : (nearText()?.yText?.(value!, axis!, hit?.row, mark!.group ?? mark!.label ?? '', hit) ??
                   axisText(axis!)(value!));
         write(badge, said);
         Object.assign(badge.style, {
@@ -717,6 +733,7 @@ export function loupeOf(
     return {
       ...following,
       update() {
+        holding(chart);
         if (chart.frame() !== 'axes') {
           hide();
           layout();

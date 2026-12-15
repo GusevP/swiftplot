@@ -29244,44 +29244,94 @@ test('without hoverFocus the focus is held until another line is 6 px nearer: 2 
   expect([at(30), at(52), at(54), at(48), at(46), at(30)]).toEqual(['A', 'A', 'B', 'B', 'A', 'A']);
 });
 
-test('the focus held names one series across updates: a line replaced or reordered, keyed or not, and one before it hidden or shown', () => {
-  const lines = (keys?: string[]) =>
-    [0.7, 0.3].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'AB'[i], key: keys?.[i] }));
-  for (const [first, next] of [
-    [lines(), () => lines()],
-    [lines(['a', 'b']), () => lines(['a', 'b']).reverse()],
-    [lines(), () => lines().reverse()],
-  ] as const) {
-    const el = host();
-    const chart = plot(el, { ...frame, marks: first, use: [loupe(), tooltip(X_TIP)] });
-    const at = (py: number) => (hover(el, 50, py), boldRows(el)[0]);
-    expect([at(30), at(52)]).toEqual(['A', 'A']);
-    chart.update({ marks: next() });
-    // B is 4 px nearer, under the 6 the focus asks for.
-    expect([at(52), at(54)]).toEqual(['A', 'B']);
-    el.remove();
-  }
-  // Z, 10 px down, comes before the held A, 30 px down; B is 70 px down.
-  const three = [0.9, 0.7, 0.3].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'ZAB'[i] }));
-  for (const [before, after] of [
-    [[], ['Z']],
-    [['Z'], []],
-  ] as [string[], string[]][]) {
-    const el = host();
-    const chart = plot(el, { ...frame, marks: three, hidden: before, use: [loupe(), tooltip(X_TIP)] });
-    const at = (py: number) => (hover(el, 50, py), boldRows(el)[0]);
-    expect([at(30), at(52)]).toEqual(['A', 'A']);
-    chart.update({ hidden: after });
-    expect([at(52), at(54)], `hidden ${before.join()} → ${after.join()}`).toEqual(['A', 'B']);
-    // With no pointer y the focus is the one held, whatever is hidden before it.
-    at(30);
-    leave(el);
-    chart.update({ pointer: { x: 5 } });
-    expect(boldRows(el)).toEqual(['A']);
-    chart.update({ hidden: before, pointer: { x: 5 } });
-    expect(boldRows(el), `no y, hidden ${after.join()} → ${before.join()}`).toEqual(['A']);
-    el.remove();
-  }
+/** Lines at 0.7 (A, 30 px down) and 0.3 (B, 70 px down), and Z at 0.9 (10 px down) before them when asked. */
+const held = (o: { keys?: string[]; group?: string; z?: boolean; color?: string } = {}) =>
+  [...(o.z ? [['Z', 0.9]] : []), ['A', 0.7], ['B', 0.3]].map(([label, y], i) =>
+    line({
+      x: [0, 10],
+      y: [y as number, y as number],
+      color: label === 'B' ? (o.color ?? RED) : RED,
+      label: label as string,
+      key: o.keys?.[i],
+      group: o.group,
+    }),
+  );
+// Each case: the marks first shown, then steps: a pointer y to hover at, 'leave', or an update; each pointer y and each
+// update with a pointer reads the series the loupe's badge holds.
+test.each<[string, Options['marks'], Options['hidden'], (number | 'leave' | Partial<Options>)[], string[]]>([
+  // An equal line is kept as the same object: B is 4 px nearer, under the 6 the focus asks for.
+  [
+    'an unkeyed line replaced by an equal one',
+    held(),
+    [],
+    [30, 52, { marks: held() }, 52, 54],
+    ['A', 'A', 'A', 'B'],
+  ],
+  [
+    'keyed lines reversed',
+    held({ keys: ['a', 'b'] }),
+    [],
+    [30, 52, { marks: held({ keys: ['a', 'b'] }).reverse() }, 52, 54],
+    ['A', 'A', 'A', 'B'],
+  ],
+  // update() pairs unkeyed marks by place, so the line now first, B, is the one held.
+  ['unkeyed lines reversed', held(), [], [30, 52, { marks: held().reverse() }, 48, 46], ['A', 'A', 'B', 'A']],
+  [
+    'a line before the held one hidden',
+    held({ z: true }),
+    [],
+    [30, 52, { hidden: ['Z'] }, 52, 54],
+    ['A', 'A', 'A', 'B'],
+  ],
+  [
+    'a line before the held one shown',
+    held({ z: true }),
+    ['Z'],
+    [30, 52, { hidden: [] }, 52, 54],
+    ['A', 'A', 'A', 'B'],
+  ],
+  [
+    'no pointer y, whatever is hidden before the held line',
+    held({ z: true }),
+    [],
+    [
+      30,
+      'leave',
+      { pointer: { x: 5 } },
+      { hidden: ['Z'], pointer: { x: 5 } },
+      { hidden: [], pointer: { x: 5 } },
+    ],
+    ['A', 'A', 'A', 'A'],
+  ],
+  [
+    'the held line hidden and shown while the pointer is away, then an app pointer with no y',
+    held(),
+    [],
+    [70, 'leave', { hidden: ['B'] }, { hidden: [] }, { pointer: { x: 5 } }],
+    ['B', 'A'],
+  ],
+  [
+    'of two unkeyed lines in one group, only the held one changed',
+    held({ group: 'g' }),
+    [],
+    [70, 48, { marks: held({ group: 'g', color: BLUE }) }, 48, 46],
+    ['B', 'B', 'B', 'A'],
+  ],
+])('the focus held names the series update() pairs: %s', (_, marks, hidden, steps, expected) => {
+  const el = host();
+  const chart = plot(el, { ...frame, marks, hidden, use: [loupe(), tooltip(X_TIP)] });
+  const named: Record<string, string> = { '0.90': 'Z', '0.70': 'A', '0.30': 'B' };
+  const now = () => named[shownText(loupeBits(el).badge) ?? ''] ?? 'none';
+  const seen: string[] = [];
+  for (const s of steps)
+    if (s === 'leave') leave(el);
+    else if (typeof s === 'number') seen.push((hover(el, 50, s), now()));
+    else {
+      chart.update(s);
+      if (s.pointer) seen.push(now());
+    }
+  expect(seen).toEqual(expected);
+  el.remove();
 });
 
 test('a held series hidden from the legend is let go, and a pinned set is all the focus may be', () => {
@@ -31072,6 +31122,29 @@ test('beside a loupe two tooltips on one chart both show', async () => {
     const tips = tipBoxesOf(el);
     expect(tips.map(shows), `at ${px}, ${py}`).toEqual([true, true]);
     expect(shows(loupeOf(el))).toBe(true);
+  }
+});
+
+test('beside a loupe every tooltip shown counts in whether the boxes fit a row, else a column, else the loupe is left out', async () => {
+  const long = (title: string) => tooltip({ ...X_TIP, title: () => title });
+  for (const [width, height] of [
+    [400, 400],
+    [400, 250],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      ...frame,
+      width,
+      height,
+      marks: [lineA()],
+      use: [long('A title some 130 px wide'), long('Another one as wide too'), loupe()],
+    });
+    hover(el, 200, 100);
+    await nextFrame();
+    const boxes = [...tipBoxesOf(el), loupeOf(el)!].filter(shows);
+    expect(boxes.length, `${width}×${height}`).toBeGreaterThan(1);
+    for (const b of boxes) expect(within(rectIn(el, b), width, height), `${width}×${height}`).toBe(true);
+    el.remove();
   }
 });
 

@@ -25225,34 +25225,71 @@ test("the loupe by the nearest point writes a scatter's y category, a scatter's 
   }
 });
 
+const numeric = { label: '', domain: [0, 3] };
+const newYear = time({ label: '', domain: [Date.UTC(2025, 11, 31), Date.UTC(2026, 0, 3)] });
 test.each([
-  ['a sum off by an ulp', { label: '', domain: [0, 1] }, [0.1 + 0.2, 1 / 3], '0.3'],
+  ['a y sum off by an ulp', numeric, [1, 2], '1', { label: '', domain: [0, 1] }, [0.1 + 0.2, 1 / 3], '0.3'],
   [
     'a time y axis',
-    time({ label: '', domain: [Date.UTC(2025, 11, 31), Date.UTC(2026, 0, 3)] }),
+    numeric,
+    [1, 2],
+    '1',
+    newYear,
     [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)],
     '2026-01-01',
   ],
+  ['an x sum off by an ulp', { label: '', domain: [0, 1] }, [0.1 + 0.2, 1 / 3], '0.3', numeric, [1, 2], '1'],
+  [
+    'a time x axis',
+    newYear,
+    [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)],
+    '2026-01-01',
+    numeric,
+    [1, 2],
+    '1',
+  ],
 ] as const)(
-  "mount's loupe by the nearest point writes its badge as the axes' own tooltip text does: %s",
-  (_, y, ys, said) => {
+  "mount's loupe by the nearest point writes its caption and badge as the axes' own tooltip text does: %s",
+  (_, x, xs, title, y, ys, said) => {
     const el = host();
     let chart!: Internals;
     mount(el, {
       width: 400,
       height: 300,
-      x: { label: '', domain: [0, 3] },
+      x: x as Axis,
       y: y as Axis,
-      marks: [dots({ label: 'a', x: [1, 2], y: [...ys], r: [4], color: RED })],
+      marks: [dots({ label: 'a', x: [...xs], y: [...ys], r: [4], color: RED })],
       loupe: true,
       use: [c => ((chart = c), { destroy() {} })],
     });
-    hover(el, chart.xPx(1), chart.yPx(ys[0]));
-    expect(loupeTexts(el)).toEqual(['1', said]);
-    expect(tipBoxOf(el)!.textContent).toBe(`1 · a: ${said}`);
+    hover(el, chart.xPx(xs[0]), chart.yPx(ys[0]));
+    expect(loupeTexts(el)).toEqual([title, said]);
+    expect(tipBoxOf(el)!.textContent).toBe(`${title} · a: ${said}`);
   },
 );
 
+test("mount's loupe writes a lying bar's badge on x as its tooltip does, and an upright one's on y", () => {
+  for (const [mark, at, said] of [
+    [bar({ label: 'a', x: [7], y: [0.5], horizontal: true, color: RED }), [7, 0.5], '7 kg'],
+    [bar({ label: 'a', x: [0.5], y: [7], color: RED }), [0.5, 7], '7 m'],
+  ] as const) {
+    const el = host();
+    let chart!: Internals;
+    mount(el, {
+      width: 400,
+      height: 300,
+      x: { label: '', domain: [0, 10], format: v => `${v} kg` },
+      y: { label: '', domain: [0, 10], format: v => `${v} m` },
+      marks: [mark],
+      loupe: true,
+      use: [c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(at[0]) - 2, chart.yPx(at[1]));
+    expect(loupeTexts(el)[1]).toBe(said);
+    expect(tipBoxOf(el)!.textContent).toContain(`a: ${said}`);
+    el.remove();
+  }
+});
 test("the loupe on a barChart reads the focus' bar from a key step and with the pointer above a short bar", async () => {
   const el = host();
   let chart!: Internals;
