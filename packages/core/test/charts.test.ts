@@ -25406,6 +25406,21 @@ test.each([
   expect(() => c.update({ loupe } as never)).toThrow(message);
 });
 
+test('with a loupe the live region and the table read as without one', async () => {
+  const read = async (loupe: boolean) => {
+    const el = host();
+    lineChart(el, { data: days(5, i => ({ api: i / 4, web: 0.25 })), ...ROOMY, table: true, loupe });
+    hover(el, 200, 150);
+    expect(boxShows(loupeBox(el))).toBe(loupe);
+    groupOf(el).focus();
+    await keys('{Home}');
+    const spoken = said(el);
+    viewData(el).click();
+    return [spoken, dataOf(el)!.body];
+  };
+  expect(await read(true)).toEqual(await read(false));
+});
+
 test('a lineChart with tooltip: false and loupe: true writes the caption and badge the tooltip would', async () => {
   const el = host();
   const data = [

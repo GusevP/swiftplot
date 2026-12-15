@@ -29042,6 +29042,61 @@ test('a hide and a destroy before the frame leave no frame drawn', async () => {
   expect([seen.aside, loupeOf(el)]).toEqual([0, undefined]);
 });
 
+test('during a morph the loupe draws the marks the chart moves to, not the shape between', async () => {
+  const el = host();
+  const given: [aside: boolean, previous: boolean][] = [];
+  const spied = (k: Mark) =>
+    ({ ...k, prepare: (v: View, p?: Mark) => (given.push([!!v.aside, !!p]), k.prepare(v, p)) }) as Mark;
+  const chart = plot(el, {
+    ...roomy(frame),
+    marks: [line({ x: [0, 10], y: [0.2, 0.2], color: RED, label: 'A' })],
+    use: [loupe(), animate({ duration: 10_000 })],
+  });
+  chart.update({ marks: [spied(line({ x: [0, 10], y: [0.8, 0.8], color: RED, label: 'A' }))] });
+  hover(el, 50, 50);
+  await nextFrame();
+  expect(given.filter(([aside]) => !aside).some(([, previous]) => previous)).toBe(true);
+  expect(given.filter(([aside]) => aside)).toEqual([[true, false]]);
+});
+
+test("over a WebGL layer the loupe draws the mark's 2D painter on its own canvas and opens no WebGL context", async () => {
+  const asked = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+  const kinds = (of?: HTMLCanvasElement) =>
+    new Set(asked.mock.calls.filter((_, i) => !of || asked.mock.contexts[i] === of).map(([t]) => t));
+  const el = host();
+  const { seen, mark } = asideCounted(pile(30_000));
+  plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ mode: 'nearest' })] });
+  hover(el, 50, 50);
+  await nextFrame();
+  const lens = loupeOf(el)!.querySelector('canvas')!;
+  expect([...kinds()].some(t => t.startsWith('webgl'))).toBe(true);
+  expect([seen.aside, [...kinds(lens)]]).toEqual([1, ['2d']]);
+  expect(pixel(el, 100, 70, loupeNth(el))[3]).toBeGreaterThan(0);
+});
+
+test("a mark's labels and rule lines stay on the chart and are not in the loupe", async () => {
+  const box = async (extra: Partial<Prepared>) => {
+    const el = host();
+    const k = line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'A' });
+    const written = { ...k, prepare: (v: View, p?: Mark) => ({ ...k.prepare(v, p), ...extra }) } as Mark;
+    plot(el, { ...roomy(frame), marks: [written], use: [loupe()] });
+    hover(el, 50, 50);
+    await nextFrame();
+    return { el, lens: loupeOf(el)! };
+  };
+  const plain = await box({});
+  const { el, lens } = await box({
+    annotate,
+    labels: [{ x: 50, y: 20, text: 'note' }],
+    rules: [{ x: 50, color: BLUE, width: 1, dashed: false }],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['note']);
+  expect([lens.children.length, lens.textContent]).toEqual([
+    plain.lens.children.length,
+    plain.lens.textContent,
+  ]);
+});
+
 test('a chart with no size shows no loupe, and shows one once it has a size', async () => {
   const el = host();
   const { seen, mark } = asideCounted(flat(0.5));
