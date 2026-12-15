@@ -37,6 +37,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
+import { registry } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
@@ -53,6 +54,7 @@ import type {
   HistogramProps,
   HoverColor,
   Input,
+  Loupe,
   LineProps,
   NearestTooltipProps,
   PieProps,
@@ -94,6 +96,7 @@ export const featuresOf = (
     > &
     Following &
     Crosshair &
+    Loupe &
     HoverColor,
   listed: number,
 ) => ({
@@ -101,6 +104,7 @@ export const featuresOf = (
   // Even where nothing is dimmed, a tooltip's focus clears the rows `selected` while it shows.
   focus: p.tooltip !== false || dimOf(p) < 1 || p.hoverColor !== undefined,
   crosshair: p.crosshair !== false,
+  loupe: registry.loupe ? on(p.loupe) : false,
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
@@ -130,7 +134,8 @@ const listedIn = (feature: Feature, order?: () => readonly string[] | undefined)
 
 /** The features that show what the pointer is over, all reading one text; `box` is that text with the box's own reach. */
 export const hovers = (
-  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'> & { columns?: boolean },
+  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'> &
+    Partial<Pick<ReturnType<typeof featuresOf>, 'loupe'>> & { columns?: boolean },
   tip: Grouped,
   box = tip,
 ): Feature[] =>
@@ -139,6 +144,7 @@ export const hovers = (
     f.tooltip && grouped(box, tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
     f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
+    f.loupe && registry.loupe?.(f.loupe, box, tip),
   ].filter(x => !!x);
 
 type Tip = XTooltipProps | NearestTooltipProps;
@@ -176,6 +182,31 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
   for (const k of mode === 'x' ? ['text'] : BY_X)
     if (t[k] !== undefined) throw new Error(`${name}: tooltip: ${k} ${reads}`);
   return t as Tip;
+};
+
+/**
+ * An easy chart's `loupe`, its options through loupe()'s own checks where `swiftplot/loupe` is imported; its mode is
+ * the tooltip's. Without that import, a loupe asked for is told once a chart, unless `brought` by the app's `use`.
+ */
+export const loupeGiven = (name: string, loupe: unknown, context: Pick<Context, 'memo'>, brought = false) => {
+  if (loupe == null || loupe === false) return;
+  if (loupe !== true && (typeof loupe !== 'object' || Array.isArray(loupe)))
+    throw new TypeError(`${name}: loupe takes true, false or an object`);
+  if ((loupe as { mode?: unknown }).mode !== undefined)
+    throw new Error(`${name}: loupe: mode does not apply, as the tooltip's text gives it`);
+  if (!registry.loupe) {
+    if (!brought)
+      context.memo('loupe.missing', [], () =>
+        console.error(
+          `${name}: loupe needs import 'swiftplot/loupe' in the app (two copies of swiftplot also cause this); drawn without it`,
+        ),
+      );
+  } else if (loupe !== true)
+    try {
+      registry.loupe(loupe);
+    } catch (e) {
+      throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
+    }
 };
 
 export const live = (get: () => unknown) => ({ get, enumerable: true });
@@ -229,6 +260,7 @@ const withTip =
   <P extends ControllerProps>(name: string, build: Build<P>): Build<P> =>
   (p, context) => {
     const b = build(p, context);
+    loupeGiven(name, (p as Loupe).loupe, context);
     const own = b.text;
     if (!own) return b;
     const given = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
@@ -470,7 +502,7 @@ export const unfocused = (name: string) =>
   `${name}: focused does not apply, as its ids are the parts of one mark`;
 
 export function noAxes(p: object, name: string) {
-  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'follow'])
+  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'follow', 'loupe'])
     if (given(p, k)) throw new Error(`${name}: ${k} does not apply, as there are no axes`);
 }
 

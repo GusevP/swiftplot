@@ -48,6 +48,7 @@ import { xy } from '../src/charts/xy.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
+import '../src/loupe.js';
 import { nearTexts } from '../src/features/tooltip.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
@@ -123,6 +124,7 @@ import {
   reddish,
   bluish,
   runOf,
+  shows as boxShows,
   snapshot,
   tipOf,
   tipBoxOf,
@@ -141,6 +143,7 @@ import {
   SPECIMENS_14,
   SPECIMENS_15,
   SPECIMENS_16,
+  REACH_KINDS,
   answered,
   specOf,
 } from './acceptance.js';
@@ -25218,4 +25221,133 @@ test("the loupe's caption of a heatmapChart's cell by the nearest point is its c
     expect.closeTo(40, 0),
     expect.closeTo(30, 0),
   ]);
+});
+
+/** The loupe's box in el: the box beside the tooltip that holds its canvas. */
+const loupeBox = (el: ParentNode) =>
+  [...el.querySelectorAll('div')].find(
+    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
+  );
+const CORNER = { size: [60, 40], place: 'top-left' } as const;
+const ROOMY = { width: 400, height: 300, animate: false };
+const LOUPED = {
+  lineChart: [lineChart, REACH_KINDS.LineChart],
+  areaChart: [areaChart, REACH_KINDS.AreaChart],
+  barChart: [barChart, REACH_KINDS.BarChart],
+  scatterChart: [scatterChart, REACH_KINDS.ScatterChart],
+  comboChart: [comboChart, REACH_KINDS.ComboChart],
+  histogramChart: [histogramChart, REACH_KINDS.HistogramChart],
+  boxPlotChart: [boxPlotChart, REACH_KINDS.BoxPlotChart],
+  candlestickChart: [candlestickChart, REACH_KINDS.CandlestickChart],
+  heatmapChart: [heatmapChart, REACH_KINDS.HeatmapChart],
+} as const;
+const UNLOUPED = {
+  pieChart: [pieChart, REACH_KINDS.PieChart],
+  funnelChart: [funnelChart, REACH_KINDS.FunnelChart],
+  radialBarChart: [radialBarChart, REACH_KINDS.RadialBarChart],
+  radarChart: [radarChart, REACH_KINDS.RadarChart],
+  sankeyChart: [sankeyChart, REACH_KINDS.SankeyChart],
+  treemapChart: [treemapChart, REACH_KINDS.TreemapChart],
+  sunburstChart: [sunburstChart, REACH_KINDS.SunburstChart],
+} as const;
+
+test.each(Object.entries(LOUPED))(
+  '%s shows a loupe from loupe: true with the keys, takes new options and none after loupe: false',
+  async (_, [chart, props]) => {
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...props, ...ROOMY, loupe: true });
+    c.update({ loupe: CORNER });
+    groupOf(el).focus();
+    await keys('{Home}');
+    expect(boxShows(loupeBox(el))).toBe(true);
+    expect(loupeBox(el)!.querySelector('canvas')!.style.width).toBe('60px');
+    c.update({ loupe: false });
+    await keys('{End}');
+    expect(loupeBox(el)).toBeUndefined();
+  },
+);
+
+test.each(Object.entries(LOUPED))(
+  '%s without loupe makes no loupe box and no canvas of its own',
+  async (_, [chart, props]) => {
+    const el = host();
+    (chart as unknown as Loose)(el, { ...props, ...ROOMY });
+    const canvases = el.querySelectorAll('canvas').length;
+    groupOf(el).focus();
+    await keys('{Home}');
+    expect(loupeBox(el)).toBeUndefined();
+    expect(el.querySelectorAll('canvas').length).toBe(canvases);
+  },
+);
+
+test.each(Object.entries(UNLOUPED))(
+  '%s refuses loupe at build and at update(), and draws on with its old props',
+  (name, [chart, props]) => {
+    const message = `${name}: loupe does not apply, as there are no axes`;
+    expect(() => (chart as unknown as Loose)(host(), { ...props, ...ROOMY, loupe: true })).toThrow(message);
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...props, ...ROOMY });
+    const before = el.querySelector('canvas')!.toDataURL();
+    expect(() => c.update({ loupe: {} })).toThrow(message);
+    expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
+    // loupe: false is no loupe, refused all the same, as zoom: false is.
+    expect(() => c.update({ loupe: false })).toThrow(message);
+  },
+);
+
+test('a horizontal barChart refuses loupe at build, at update() and when update() lays bars with a loupe down', () => {
+  const data = REACH_KINDS.BarChart;
+  const message = 'barChart: loupe does not apply to horizontal bars, whose values run along x';
+  expect(() => barChart(host(), { ...data, ...ROOMY, horizontal: true, loupe: true } as never)).toThrow(
+    message,
+  );
+  const lying = barChart(host(), { ...data, ...ROOMY, horizontal: true } as never);
+  expect(() => lying.update({ loupe: CORNER })).toThrow(message);
+  lying.update({ loupe: false });
+  const el = host();
+  const upright = barChart(el, { ...data, ...ROOMY, loupe: true } as never);
+  const before = el.querySelector('canvas')!.toDataURL();
+  expect(() => upright.update({ horizontal: true })).toThrow(message);
+  expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
+});
+
+test.each([
+  ['a string', 'x', 'lineChart: loupe takes true, false or an object'],
+  ['a list', [], 'lineChart: loupe takes true, false or an object'],
+  ['a mode', { mode: 'nearest' }, "lineChart: loupe: mode does not apply, as the tooltip's text gives it"],
+  ['a zoom below 1', { zoom: 0.5 }, 'lineChart: loupe: zoom takes a number of 1 or more'],
+  ['a size of zero', { size: [0, 40] }, 'lineChart: loupe: size takes two positive numbers'],
+  ['a place', { place: 'left' }, "lineChart: loupe: place takes 'beside'"],
+])('a lineChart refuses a loupe of %s at build and at update()', (_, loupe, message) => {
+  const props = { ...REACH_KINDS.LineChart, ...ROOMY };
+  expect(() => lineChart(host(), { ...props, loupe } as never)).toThrow(message);
+  const c = lineChart(host(), { ...props, loupe: CORNER } as never);
+  expect(() => c.update({ loupe } as never)).toThrow(message);
+});
+
+test('a lineChart with tooltip: false and loupe: true writes the caption and badge the tooltip would', async () => {
+  const el = host();
+  const data = [
+    { x: 'a', v: 2 },
+    { x: 'b', v: 8 },
+  ];
+  lineChart(el, { data, x: 'x', y: 'v', ...ROOMY, tooltip: false, loupe: CORNER });
+  groupOf(el).focus();
+  await keys('{End}');
+  expect(tipBoxOf(el)).toBeUndefined();
+  expect(boxShows(loupeBox(el))).toBe(true);
+  expect(loupeTexts(el)).toEqual(['b', '8']);
+});
+
+test('mount() with defaults: false, tooltip: false and loupe shows the loupe alone; mountBare() takes loupe() in use', async () => {
+  for (const [door, options] of [
+    [mount, { defaults: false, tooltip: false, loupe: CORNER }],
+    [mountBare, { use: [loupe(CORNER)] }],
+  ] as const) {
+    const el = host();
+    door(el, { ...explicit(), width: 400, height: 300, ...options } as never);
+    hover(el, 200, 150);
+    expect(boxShows(loupeBox(el))).toBe(true);
+    expect(boxShows(tipBoxOf(el))).toBe(false);
+  }
 });

@@ -3,6 +3,7 @@ import type { BrushOptions } from '../features/brush.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
+import type { LoupeOptions } from '../features/loupe.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
@@ -466,6 +467,12 @@ type Dashed = {
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
 };
+/** loupe()'s options on an easy chart, whose tooltip's text gives the mode. */
+export type LoupeProps = Omit<LoupeOptions, 'mode'>;
+export type Loupe = {
+  /** A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options; not on horizontal bars. Needs `import 'swiftplot/loupe'` once in the app. @default false */
+  loupe?: boolean | LoupeProps;
+};
 export type Crosshair = {
   /** A dashed line down the plot at the pointer's x, with the tooltip or without it. @default true */
   crosshair?: boolean;
@@ -523,6 +530,7 @@ export type LineProps<D> = {
   ScaledAxes &
   Overlays &
   Crosshair &
+  Loupe &
   Curve &
   Dashed &
   LineHit &
@@ -548,6 +556,7 @@ export type AreaProps<D> = {
   Following &
   Overlays &
   Crosshair &
+  Loupe &
   Curve &
   Points &
   Sparkline & {
@@ -586,6 +595,7 @@ type Untipped<D> = { data?: D | null } & (0 extends 1 & D
 export type BarProps<D> = Untipped<D> &
   BarTip &
   Overlays &
+  Loupe &
   HoverColor &
   MaxBarWidth & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
@@ -630,7 +640,8 @@ export type ScatterProps<D> = {
 } & Omit<Props<D>, 'y' | 'tooltip'> &
   Following &
   ScaledAxes &
-  Overlays & {
+  Overlays &
+  Loupe & {
     /** The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options. @default true */
     tooltip?: boolean | NearestTooltipIntervalProps;
     /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`. */
@@ -773,7 +784,8 @@ export type RadarProps<D> = { data?: D | null } & (0 extends 1 & D
     fill?: number;
   };
 
-export type HeatmapRowProps<R> = Uncoloured & {
+type HeatmapBase = Uncoloured & Loupe;
+export type HeatmapRowProps<R> = HeatmapBase & {
   /** Row objects, one cell each, a later row for the same cell winning; a grid over 10,000,000 cells throws; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
   /** The field whose distinct values are the columns, text in order of first appearance, numbers and dates ascending, by name or as an accessor `(row, index) => value`; the first field of text or dates left when left out. */
@@ -783,7 +795,7 @@ export type HeatmapRowProps<R> = Uncoloured & {
   /** The field of numbers the cells are coloured by, by name or accessor; the only number field left when left out. */
   value?: YField<R>;
 };
-export type HeatmapColumnProps<C> = Uncoloured & {
+export type HeatmapColumnProps<C> = HeatmapBase & {
   /** An object of columns, arrays or typed arrays of one length, a cell per index, a later one for the same cell winning; a grid over 10,000,000 cells throws; missing, null or empty draws an empty frame. */
   data?: C | null;
   /** The column whose distinct values are the columns of the grid, text in order of first appearance, numbers and dates ascending; the first column of text or dates left when left out. */
@@ -793,7 +805,7 @@ export type HeatmapColumnProps<C> = Uncoloured & {
   /** The column of numbers the cells are coloured by; the only number column left when left out. */
   value?: NumberColumn<C>;
 };
-type LooseHeatmapProps = Uncoloured & {
+type LooseHeatmapProps = HeatmapBase & {
   data?: readonly never[] | null;
   x?: string;
   y?: string;
@@ -823,7 +835,8 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
   };
 
 type HistogramBase = Omit<Axes, 'xAxis'> &
-  Uncoloured & {
+  Uncoloured &
+  Loupe & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | Omit<XAxisProps, 'utc' | 'timeZone' | 'unit' | 'every'>;
   };
@@ -869,7 +882,8 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
   };
 
 type BoxPlotBase = Uncoloured &
-  Gridded & {
+  Gridded &
+  Loupe & {
     /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
     fill?: Paint;
     /** The boxes' colour, as the first of a list. */
@@ -922,7 +936,8 @@ export type BoxPlotProps<D> = { data?: D | null } & (0 extends 1 & D
 
 type CandlestickBase = Axes &
   Following &
-  Uncoloured & {
+  Uncoloured &
+  Loupe & {
     /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
     up?: string;
     /** The colour of a candle whose close is below its open; the first of `colors` when left out. */
@@ -986,6 +1001,7 @@ type ComboBase = Axes &
   Omit<Base, 'tooltip'> &
   ByX &
   Crosshair &
+  Loupe &
   Curve &
   Dashed &
   HoverColor &

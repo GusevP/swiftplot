@@ -119,6 +119,7 @@ type XyProps = Axes &
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
+    loupe?: LineProps<undefined>['loupe'];
     /** On a combo, which fields of y and then of y2 are bars. */
     barred?: readonly boolean[];
   };
@@ -578,6 +579,8 @@ export function xy(
     if (kind === 'bar' && p[across] && p[across].ticks !== undefined)
       throw new Error(`${name}: ${across}.ticks does not apply to bars' categories`);
     if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
+    if (lying && p.loupe != null && p.loupe !== false)
+      throw new Error(`${name}: loupe does not apply to horizontal bars, whose values run along x`);
     if (lying && (list(p.y2).length || p.y2Axis !== undefined))
       throw new Error(
         `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,

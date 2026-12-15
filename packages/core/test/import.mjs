@@ -176,6 +176,24 @@ deepStrictEqual(
   'charts exports',
 );
 strictEqual(await import('swiftplot/charts'), charts, 'swiftplot/charts');
+const loupeSpec = (chart = charts.lineChart) => {
+  const logged = [];
+  const error = console.error;
+  console.error = m => logged.push(m);
+  try {
+    chart.spec({ data: [1, 2], loupe: true });
+  } finally {
+    console.error = error;
+  }
+  return logged;
+};
+deepStrictEqual(
+  loupeSpec().map(m => m.includes("import 'swiftplot/loupe'")),
+  [true],
+  'loupe: true without swiftplot/loupe',
+);
+deepStrictEqual(Object.keys(await import('swiftplot/loupe')), [], 'swiftplot/loupe exports');
+deepStrictEqual(loupeSpec(), [], 'loupe: true with swiftplot/loupe, in the registry the charts read');
 const element = await import('../dist/element/index.js');
 deepStrictEqual(Object.keys(element), ['define'], 'element exports');
 strictEqual(await import('swiftplot/element'), element, 'swiftplot/element');
@@ -272,6 +290,7 @@ deepStrictEqual(
 const small = await import('../dist/cdn/swiftplot.js');
 deepStrictEqual(Object.keys(small).sort(), Object.keys(lib).sort(), 'cdn/swiftplot.js exports');
 const full = await import('../dist/cdn/swiftplot.charts.js');
+deepStrictEqual(loupeSpec(full.lineChart), [], 'cdn/swiftplot.charts.js registers the loupe');
 deepStrictEqual(
   Object.keys(full).sort(),
   [...Object.keys(lib), ...Object.keys(charts), 'define'].sort(),
@@ -292,4 +311,11 @@ deepStrictEqual(
   [...reached].filter(href => href.startsWith(chartsDir)),
   [],
   'core entry imports no charts',
+);
+reached.clear();
+walk(new URL('../dist/charts/index.js', import.meta.url));
+strictEqual(
+  reached.has(new URL('../dist/features/loupe.js', import.meta.url).href),
+  false,
+  'charts entry imports no loupe',
 );

@@ -7,10 +7,10 @@ import type { ClickReport, HoverReport, PointerReport } from '../features/onHove
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import { dimOf, featuresOf, hovers, live } from './build.js';
+import { dimOf, featuresOf, hovers, live, loupeGiven } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
-import type { Base } from './types.js';
+import type { Base, Loupe } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
 export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
@@ -54,8 +54,9 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
      */
     onHover?: HoverReport;
   };
+type PlotBase = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> & Loupe;
 /** The easy charts' defaults, each replaced by what is given here or listed in `use`. */
-export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> & {
+export type PlotOptions = PlotBase & {
   /**
    * `false` turns off every default below, so that only what is given is on.
    * @default true
@@ -156,6 +157,7 @@ function open(
         defaults: _d,
         animate: _n,
         crosshair: _c,
+        loupe: _l,
         dim: _m,
         ...rest
       } = props;
@@ -221,12 +223,14 @@ const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object'
 export const mount: Mount<PlotOptions> = (el, options) => {
   const listed = listedIn(options.use);
   const animated = options.use?.some(u => kindsOf(u).includes('animate'));
+  const brought = options.use?.some(u => kindsOf(u).includes('loupe'));
   let chart: Internals | undefined;
   const reached: Feature = c => {
     chart = c;
     return { destroy() {} };
   };
   return open('mount', el, options, (props, context, held) => {
+    loupeGiven('mount', props.loupe, context, brought);
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
     const given = listed ?? textIn(props.tooltip);
@@ -241,6 +245,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
         dim: on ? props.dim : (props.dim ?? false),
         hoverColor: props.marks.some(recolours) ? '' : undefined,
         crosshair: props.crosshair ?? (on || tooltip),
+        loupe: props.loupe,
         a11y: wants(props.a11y),
         animate: props.animate ?? on,
       },
@@ -248,7 +253,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     );
     return {
       ...((on || props.dim !== undefined) && { options: { dim: dimOf(props) } }),
-      ...((f.focus || f.tooltip || f.crosshair) && { tip }),
+      ...((f.focus || f.tooltip || f.crosshair || f.loupe) && { tip }),
       ...(f.a11y && { said }),
       text: tip,
       rowKey: given ? snapOf(tip) : own.rowKey,

@@ -411,6 +411,7 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'defaults'
       | 'animate'
       | 'crosshair'
+      | 'loupe'
       | 'dim'
       | 'theme'
       | 'tooltip'

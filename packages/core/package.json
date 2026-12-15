@@ -25,7 +25,8 @@
   },
   "type": "module",
   "sideEffects": [
-    "./dist/element/all.js"
+    "./dist/element/all.js",
+    "./dist/loupe.js"
   ],
   "jsdelivr": "./dist/cdn/swiftplot.charts.global.js",
   "unpkg": "./dist/cdn/swiftplot.charts.global.js",
@@ -45,6 +46,10 @@
     "./element/all": {
       "types": "./dist/element/all.d.ts",
       "default": "./dist/element/all.js"
+    },
+    "./loupe": {
+      "types": "./dist/loupe.d.ts",
+      "default": "./dist/loupe.js"
     },
     "./schema.json": "./dist/schema.json"
   },
