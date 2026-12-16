@@ -296,11 +296,11 @@
 .options td {
   overflow-wrap: break-word;
 }
-.doc:has(.options) {
+.doc:has(.stack) {
   container-type: inline-size;
 }
-@container (max-width: 38rem) {
-  .options thead {
+@container (max-width: 45rem) {
+  .stack thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -308,20 +308,20 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .options td[data-label]::before {
+  .stack td[data-label]::before {
     content: attr(data-label) ': ';
     font-size: var(--step-small);
     color: var(--muted);
   }
-  .options tr,
-  .options td {
+  .stack tr,
+  .stack td {
     display: block;
   }
-  .options td {
+  .stack td {
     border: 0;
     padding: 0.2rem 0;
   }
-  .options tr {
+  .stack tr {
     padding: 0.6rem 0;
     border-bottom: 1px solid var(--tone);
   }
@@ -359,31 +359,6 @@
   }
 }
 @media (max-width: 640px) {
-  .stack thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .stack td[data-label]::before {
-    content: attr(data-label) ': ';
-    font-size: var(--step-small);
-    color: var(--muted);
-  }
-  .stack tr,
-  .stack td {
-    display: block;
-  }
-  .stack td {
-    border: 0;
-    padding: 0.2rem 0;
-  }
-  .stack tr {
-    padding: 0.6rem 0;
-    border-bottom: 1px solid var(--tone);
-  }
   .demo .chart {
     height: 300px;
   }

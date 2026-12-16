@@ -52,6 +52,7 @@ import lineCompare from './line-compare';
 import lineFromRows from './line-from-rows';
 import lineLive from './line-live';
 import lineLog from './line-log';
+import lineLoupe from './line-loupe';
 import lineLongData from './line-long-data';
 import lineZoom from './line-zoom';
 import migrateArea from './migrate-area';
@@ -89,6 +90,7 @@ export const examples = registry([
   lineLive,
   runningTotal,
   lineCompare,
+  lineLoupe,
   sparkline,
   timeZone,
   twoYAxes,

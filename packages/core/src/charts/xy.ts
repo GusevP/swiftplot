@@ -119,6 +119,7 @@ type XyProps = Axes &
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
     horizontal?: boolean;
+    loupe?: LineProps<undefined>['loupe'];
     /** On a combo, which fields of y and then of y2 are bars. */
     barred?: readonly boolean[];
   };
@@ -415,7 +416,8 @@ const dodged = (o: Spread): Mark => {
           const [from, to] = bands(at, slot);
           const mid = from.map((v, j) => (v + to[j]!) / 2);
           // On the middle of its bar as drawn, which a cap moves towards the category's.
-          const place = ({ kx, ky, dpr }: View) => slid(own.maxWidth, lying ? ky : kx, dpr, slot);
+          const place = ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
+            slid(own.maxWidth, lying ? ky! : kx, dpr, slot);
           return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
         }),
       arranger,
@@ -1222,6 +1224,8 @@ export function xy(
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
+          xTitle: x => ref.current!.x(x),
+          valueText: (v, axis, row, id) => (axis === 'x' ? ref.current!.x(v) : own(id, v, row)),
           text: (label, x, y, row, id) => {
             const { span, at, of } = dotParts(label, x, y, row, id);
             const { alongX: along, interval } = ref.current!;
@@ -1241,6 +1245,8 @@ export function xy(
       : kind === 'bar' && !column
         ? {
             mode: 'nearest',
+            xTitle: (_x, row) => ref.current!.title(row!),
+            valueText: (v, _axis, row, id) => own(id, valueAt(id, row, v), row),
             text: (label, _x, v, row, id) => {
               const { span, at, header, value, added } = barParts(label, v, row, id);
               return `${at.value} · ${header}: ${withEnds(value, span, ref.current!.interval)}${added}`;

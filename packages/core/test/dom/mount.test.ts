@@ -17,6 +17,7 @@ import {
   light,
   line,
   linked,
+  loupe,
   sync,
   monotoneX,
   nearestOnLine,
@@ -57,7 +58,7 @@ import {
 import { timeTitle } from '../../src/charts/defaults.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { contextMock, errors } from './errors.js';
-import { swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
+import { shows, swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
@@ -1907,3 +1908,82 @@ test('an upright bar chart steps its columns with the keys and is hovered withou
     el.firstElementChild!.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: 50 }));
   expect(seen).toEqual([]);
 });
+
+test.each([
+  ['no canvas', () => {}],
+  [
+    'a 2D context from a canvas mock',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, a loupe is made after a pointermove, updated, hidden and destroyed',
+  async (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    const marks = [
+      line({ x: [0, 10], y: [0, 1], color: 'red', label: 'a', group: 'a' }),
+      bar({ x: [2, 4], y: [1, 2], color: 'blue' }),
+    ];
+    const c = plot(el, {
+      ...SIZE,
+      x: { domain: [0, 10], label: '', format: v => `x ${v.toFixed(1)}` },
+      y: { domain: [0, 2], label: '', format: v => `${v.toFixed(2)} u` },
+      marks,
+      use: [loupe({ size: [80, 60] })],
+    });
+    const root = el.firstElementChild as HTMLElement;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    await new Promise(r => setTimeout(r, 50));
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    expect([shows(box), box.querySelector('canvas')!.style.width]).toEqual([true, '80px']);
+    // Caption and badge are written without a 2D context, as text.
+    const texts = ([...box.children] as HTMLElement[])
+      .filter(e => e.style.display !== 'none' && e.textContent)
+      .map(e => e.textContent);
+    expect(texts).toEqual([expect.stringMatching(/^\d\.\d\d u$/), expect.stringMatching(/^x \d\.\d$/)]);
+    // The window on the chart is placed with no canvas too: 80 / 8 CSS px wide, round the x read.
+    const plotted = [...el.querySelectorAll('div')].find(
+      d => d.style.overflow === 'hidden' && !d.style.zIndex,
+    )!;
+    const outline = plotted.firstElementChild as HTMLElement;
+    expect([plotted.style.display, parseFloat(outline.style.width)]).toEqual(['', 10]);
+    c.update({ marks: [marks[0]!] });
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    expect([shows(box), plotted.style.display]).toEqual([false, 'none']);
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['beside the tooltip', undefined],
+  ['in a corner', 'top-right'],
+] as const)(
+  'with no layout a loupe %s shows with the tooltip after a pointermove, and hides with it',
+  (_, place) => {
+    const el = host();
+    const c = plot(el, {
+      ...SIZE,
+      x: { domain: [0, 10], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [line({ x: [0, 10], y: [0, 1], color: 'red', label: 'a' })],
+      use: [tooltip({ mode: 'x', title: String, value: String }), loupe({ size: [80, 60], place })],
+    });
+    const root = el.firstElementChild as HTMLElement;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const tip = tipBoxOf(el)!;
+    expect([shows(tip), shows(box), tip.parentElement === box.parentElement]).toEqual([true, true, !place]);
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    expect([shows(tip), shows(box)]).toEqual([false, false]);
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+  },
+);

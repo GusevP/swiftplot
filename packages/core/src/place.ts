@@ -4,7 +4,7 @@ export const GAP = 12;
 /** Whether a box goes before a point at p, as past the middle of the room. */
 export const before = (p: number, room: number) => p > room / 2;
 
-const along = (p: number, size: number, room: number) =>
+export const along = (p: number, size: number, room: number) =>
   Math.max(0, Math.min(before(p, room) ? p - GAP - size : p + GAP, room - size));
 
 /**

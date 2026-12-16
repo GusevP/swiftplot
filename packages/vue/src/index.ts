@@ -117,6 +117,7 @@ const overlays = { rules: null, zones: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>, () => ({
+  loupe: flag,
   ...xy,
   follow: bool,
   crosshair: bool,
@@ -135,6 +136,7 @@ export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown
   compare: null,
 })) as unknown as <D = undefined>(props: LineChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown>>, () => ({
+  loupe: flag,
   ...xy,
   follow: bool,
   crosshair: bool,
@@ -146,6 +148,7 @@ export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown
   sparkline: flag,
 })) as unknown as <D = undefined>(props: AreaChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>, () => ({
+  loupe: flag,
   ...xy,
   stack: bool,
   group: null,
@@ -158,6 +161,7 @@ export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>,
   hoverColor: null,
 })) as unknown as <D = undefined>(props: BarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
+  loupe: flag,
   ...xy,
   follow: bool,
   r: null,
@@ -202,6 +206,7 @@ export const RadarChart = /*#__PURE__*/ bind(radarChart as Mount<RadarProps<unkn
   fill: null,
 })) as unknown as <D = undefined>(props: RadarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProps<unknown>>, () => ({
+  loupe: flag,
   ...oneMark,
   x: null,
   y: null,
@@ -212,6 +217,7 @@ export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProp
   grid: choice,
 })) as unknown as <D = undefined>(props: HeatmapChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<HistogramProps<unknown>>, () => ({
+  loupe: flag,
   ...oneMark,
   ...axes,
   x: null,
@@ -219,6 +225,7 @@ export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<Histogr
   cumulative: choice,
 })) as unknown as <D = undefined>(props: HistogramChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProps<unknown>>, () => ({
+  loupe: flag,
   ...oneMark,
   x: null,
   y: null,
@@ -230,6 +237,7 @@ export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProp
 export const CandlestickChart = /*#__PURE__*/ bind(
   candlestickChart as Mount<CandlestickProps<unknown>>,
   () => ({
+    loupe: flag,
     ...oneMark,
     ...axes,
     follow: bool,
@@ -243,6 +251,7 @@ export const CandlestickChart = /*#__PURE__*/ bind(
   }),
 ) as unknown as <D = undefined>(props: CandlestickChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unknown>>, () => ({
+  loupe: flag,
   ...base,
   ...axes,
   ...overlays,
@@ -289,6 +298,7 @@ export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstP
   shade: null,
 })) as unknown as (props: SunburstChartProps & HostProps, ctx?: Context) => VNode;
 export const Plot = /*#__PURE__*/ bind(mount, () => ({
+  loupe: flag,
   ...plotProps(),
   defaults: bool,
   animate: flag,

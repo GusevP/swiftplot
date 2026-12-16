@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { examples } from '../../src/examples/index';
-import { days, hover, seriesPixels, tooltipOf, watch, xTicks, yTicks, zoomIn } from './charts';
+import { days, hover, loupeOf, seriesPixels, tooltipOf, watch, xTicks, yTicks, zoomIn } from './charts';
 
 const chart = '[data-example] .chart';
 const plot = (page: Page) => page.locator(chart);
@@ -56,6 +56,41 @@ test('each switch on /examples/line-zoom changes what it should, and the code wi
   expect(linear).not.toContain('curve');
   expect(await shownCode(page)).toContain("curve: 'step'");
 
+  expect(errors).toEqual([]);
+});
+
+test('/examples/line-loupe shows a loupe beyond the tooltip, its import in the code, and its switches put it in a corner and leave two parts out', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await page.goto('/examples/line-loupe');
+  expect(await shownCode(page)).toContain("import 'swiftplot/loupe';");
+  await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
+  const tip = tooltipOf(plot(page));
+  const lens = loupeOf(plot(page));
+  await hover(page, plot(page));
+  await expect(tip).toBeVisible();
+  await expect(lens).toBeVisible();
+  const [t, l] = [(await tip.boundingBox())!, (await lens.boundingBox())!];
+  const apart = [l.x >= t.x + t.width, l.x + l.width <= t.x, l.y >= t.y + t.height, l.y + l.height <= t.y];
+  expect(apart).toContain(true);
+
+  await page.mouse.move(0, 0);
+  await page.getByLabel('Place').selectOption('top-right');
+  expect(await shownCode(page)).toContain("place: 'top-right'");
+  await hover(page, plot(page));
+  await expect(lens).toBeVisible();
+  const [c, corner] = [(await plot(page).boundingBox())!, (await lens.boundingBox())!];
+  expect(corner.x + corner.width).toBeGreaterThan(c.x + c.width / 2);
+  expect(corner.y).toBeLessThan(c.y + c.height / 2);
+
+  await page.mouse.move(0, 0);
+  await page.getByLabel('Badge', { exact: true }).uncheck();
+  await page.getByLabel('Grid', { exact: true }).uncheck();
+  expect(await shownCode(page)).toContain("parts: ['line', 'dot', 'caption', 'window']");
+  await plot(page).scrollIntoViewIfNeeded();
+  await hover(page, plot(page));
+  await expect(lens).toBeVisible();
   expect(errors).toEqual([]);
 });
 

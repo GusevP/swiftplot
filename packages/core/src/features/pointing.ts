@@ -21,6 +21,10 @@ export type Along = {
   hit: () => (Hit & { mark: Mark }) | null;
   /** The series the box listed here, which onHover's rows take at the same x and keyed row. */
   series?: TooltipSeries[];
+  /** The series a loupe follows here, null for none, once it is chosen. */
+  focus?: Mark | null;
+  /** The text read here, made by the first of the tooltip and the loupe to ask, with the text it was read by. */
+  read?: readonly [text: XText, reading: ReturnType<typeof atX>];
 };
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
@@ -29,9 +33,11 @@ type Snaps = { snap?: (x: number) => number };
 type Reaches = { reach?: () => number | undefined };
 /** What a reader is shown: the point the keys chose, the user's own pointer or a pin, the app's `pointer`, or a link's. */
 export type Source = 'keys' | 'own' | 'pointer' | 'link';
+/** The user's own pointer in the page as last moved, [clientX, clientY, …]: a reread, a resize or a pin keeps it. */
+export type Page = readonly number[] | null;
 type Shown<P> = {
   /** Quiet while the pointer is on another feature's layer, such as a legend, whose focus must be left alone. */
-  show(at: P, quiet: boolean, from: Source): void;
+  show(at: P, quiet: boolean, from: Source, page: Page): void;
   hide(quiet: boolean): void;
   /** False for a reader that draws nothing, such as linked(): what it alone is shown is not pinned by a click or a tap. */
   pins?: false;
@@ -63,8 +69,41 @@ export const xText = (t: Grouped | undefined): ByX | undefined =>
   t?.mode === 'x' ? { text: t, from: t } : undefined;
 /** Each chart's tooltip text in mode 'x', which onHover's rows read where it is given none. */
 export const xTexts = new WeakMap<Internals, ByX>();
+/** Per chart with a loupe, the series it follows at a place, which the tooltip writes in bold. */
+export const loupes = new WeakMap<Internals, (at: Along) => Mark | null>();
+/** Whether k is drawn with a loupe's focus: itself, of its group, or of its stack or dodge, which is one focus. */
+export const withFocus = (chart: Internals, focus: Mark, k: Mark) => {
+  const key = chart.origin(focus).arrange?.key;
+  return (
+    k === focus ||
+    (focus.group !== undefined && k.group === focus.group) ||
+    (key !== undefined && chart.origin(k).arrange?.key === key)
+  );
+};
+
+/** Whether a row of the box can be bold: one of a bar read by its interval. */
+export const bolds = ({ samples }: Along) => {
+  for (const k of samples.keys()) if (k.rows?.holding) return true;
+  return false;
+};
+/** The bar the pointer is in at a place, where its row is bold: of the loupe's focus, if one is given. */
+export const litAt = (chart: Internals, at: Along, focus: Mark | null | undefined) => {
+  const h = bolds(at) ? at.hit() : null;
+  return h?.mark.rows?.holding && (focus === undefined || (!!focus && withFocus(chart, focus, h.mark)))
+    ? h
+    : undefined;
+};
+
+/** The text at a place, read once for all who ask by the same text; with a loupe, every line holds its mark. */
+export const readAt = (chart: Internals, text: XText, at: Along) => {
+  if (at.read?.[0] !== text)
+    at.read = [text, atX(chart, text, at.x, at.samples, at.key ?? undefined, loupes.has(chart))];
+  return at.read[1];
+};
 
 const charts = new WeakMap<Internals, Pointing>();
+/** Reads the chart's pointer again where it is, as when the chart updates. */
+export const reread = (chart: Internals) => charts.get(chart)?.update();
 /** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
 export let reading: Internals | undefined;
 
@@ -253,16 +292,16 @@ function pointing(chart: Internals): Pointing {
     const shows = readers.map(r => {
       if (r.mode === 'nearest') {
         const p = near(r.reach?.());
-        return p && (() => r.show(p, quiet, from));
+        return p && (() => r.show(p, quiet, from, at));
       }
-      if (r.mode === 'plot') return here.inPlot() && (() => r.show(px, quiet, from));
+      if (r.mode === 'plot') return here.inPlot() && (() => r.show(px, quiet, from, at));
       const p = here.along(r.from);
       const reach = r.reach?.();
       // A keyboard step shows its row wherever it is.
       const far =
         !key && reach !== undefined && p && p.x !== here.free && Math.abs(chart.xPx(p.x) - px) > reach;
       if (p && !far && r.hits?.(p)) p.hit();
-      return p && !far && (() => r.show(p, quiet, from));
+      return p && !far && (() => r.show(p, quiet, from, at));
     });
     shown = shows.some((show, i) => show && readers[i]!.pins !== false);
     if (chart.linked) chart.linked.shown = from === 'link' ? px : null;

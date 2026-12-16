@@ -86,7 +86,9 @@ export function code(framework: Framework, definition: Example, state: State, de
   const component = componentOf(chart);
   const locale = shown.find(([name]) => name === 'locale')?.[1];
   const reorder = order && { name: order.name, source: order.by.source, locale: String(locale) };
-  if (framework === 'react') return react(component, from, printed, { imports, live, reorder });
-  if (framework === 'vue') return vue(component, from, printed, { imports, live, reorder });
-  return js(chart, from, printed, { imports, live, reorder });
+  const loupe = shown.some(([name, value]) => name === 'loupe' && value !== false);
+  const extra = { imports, loupe, live, reorder };
+  if (framework === 'react') return react(component, from, printed, extra);
+  if (framework === 'vue') return vue(component, from, printed, extra);
+  return js(chart, from, printed, extra);
 }

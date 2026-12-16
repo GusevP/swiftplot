@@ -3,7 +3,7 @@ import { painter, stops, type Paint } from '../paint.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
-import { focused, gpuRows, type Part } from './rects.js';
+import { columns, focused, gpuRows, type Part } from './rects.js';
 import { Path } from '../blank.js';
 
 /**
@@ -45,7 +45,7 @@ export function box(o: BoxOptions): Mark {
   const [first, last] = ends(x);
   const rows = gpuRows(new WeakMap(), [x], [min, q1, median, q3, max]);
   // Each box's left, top, right and bottom in device pixels; a row with a number missing has none.
-  const bounds = ({ ox, kx, oy, ky }: View) => {
+  const bounds = ({ ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>) => {
     const edges = new Float64Array(n * 4).fill(NaN);
     for (let i = 0; i < n; i++) {
       if (![x, min, q1, median, q3, max].every(c => Number.isFinite(c[i]))) continue;
@@ -71,7 +71,7 @@ export function box(o: BoxOptions): Mark {
           hx < edges[j + 2]! &&
           hy < Math.max(edges[j + 3]!, edges[j + 1]! + 1)
         ) {
-          return { x: x[i]!, y: median[i]!, distance: reach, row: i };
+          return { x: x[i]!, y: median[i]!, distance: reach, row: i, valueAxis: null };
         }
       }
       return null;
@@ -80,11 +80,23 @@ export function box(o: BoxOptions): Mark {
       const edges = bounded();
       const [l, t, r, b] = edges.subarray(i * 4, i * 4 + 4);
       const at = inside(view, l!, t!, r!, Math.max(b!, t! + 1));
-      return at && { x: x[i]!, y: median[i]!, distance: 0, row: i, ...at };
+      return at && { x: x[i]!, y: median[i]!, distance: 0, row: i, valueAxis: null, ...at };
     },
   });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max], [x]),
+    // The outline and the whisker are stroked half a line past the box's edges and the unrounded centre.
+    drawnX(view) {
+      const edges = bounds({ ...view, oy: 0, ky: 0 });
+      const pen = 0.75 * view.dpr;
+      const ink = new Float64Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const c = view.ox + x[i]! * view.kx;
+        ink[i * 2] = Math.floor(Math.min(edges[i * 4]!, c) - pen);
+        ink[i * 2 + 1] = Math.ceil(Math.max(edges[i * 4 + 2]!, c) + pen);
+      }
+      return columns(ink, 2, 1, view);
+    },
     overhang: 0.75,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;

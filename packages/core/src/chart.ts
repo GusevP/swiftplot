@@ -1,7 +1,7 @@
 import { blank, context } from './blank.js';
 import { extend, resolver, windowOf } from './color.js';
 import { owns, presses } from './features/pointer.js';
-import { circleIn, turnAt, upTo } from './marks/common.js';
+import { circleIn, extentIn, turnAt } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
 import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
@@ -355,73 +355,16 @@ export function plot(el: HTMLElement, options: Options): Chart {
     y: { fitted: false },
     y2: { fitted: false },
   };
-  // The extent on one y axis of its shown marks between a and b on x, if any shows there. A connected mark's x
-  // is ascending, so its rows are found by binary search, and its values at the two edges count too.
-  // A row counts only where every value of it is a number, as a mark draws nothing of it otherwise.
+  // The extent on one y axis of its shown marks between a and b on x, if any shows there.
   const scan = (which: YKey, a: number, b: number): Span | undefined => {
     let lo = Infinity;
     let hi = -Infinity;
-    let seen = false;
-    const add = (v: number) => {
-      if (!Number.isFinite(v)) return;
-      seen = true;
-      if (v < lo) lo = v;
-      if (v > hi) hi = v;
-    };
-    for (const k of visible) {
-      if (onAxis(k) !== which) continue;
-      const n = k.points;
-      const { x: X, y: Y } = k.channels;
-      const rows = Y.filter(c => c.length === n);
-      // A mark with no y per row, such as a heatmap, is given by its bounds and shows whole where it reaches into the window.
-      if (!rows.length) {
-        const [p, q] = X.length ? extent(X) : [a, b];
-        if (p <= b && q >= a) for (const c of Y) for (let i = 0; i < c.length; i++) add(c[i]!);
-        continue;
-      }
-      const [only] = rows;
-      const take =
-        rows.length === 1
-          ? (i: number) => add(only![i]!)
-          : (i: number) => {
-              for (const c of rows) if (!Number.isFinite(c[i]!)) return;
-              for (const c of rows) add(c[i]!);
-            };
-      seen = false;
-      if (!X.some(c => c.length === n)) {
-        for (let i = 0; i < n; i++) take(i);
-      } else if (k.sampleAtX && X.length === 1) {
-        const x = X[0]!;
-        let from = upTo(x, a);
-        while (from > 0 && x[from - 1] === a) from--;
-        for (let i = from, to = upTo(x, b); i < to; i++) take(i);
-        for (const v of [a, b]) {
-          if (!(v <= x[n - 1]!)) continue;
-          // Which of the two a smooth curve draws depends on the pixel columns, so both count.
-          for (const s of [k.sampleAtX(v), k.sampleAtX(v, true)]) {
-            if (typeof s === 'number') add(s);
-            else if (s) {
-              add(s.y1);
-              add(s.y2);
-            }
-          }
-        }
-      } else {
-        const across = X.filter(c => c.length === n || c.length === 1);
-        for (let i = 0; i < n; i++) {
-          let p = Infinity;
-          let q = -Infinity;
-          for (const c of across) {
-            const v = c[c.length === 1 ? 0 : i]!;
-            p = Math.min(p, v);
-            q = Math.max(q, v);
-          }
-          if (p <= b && q >= a) take(i);
-        }
-      }
-      // A column shorter than the rows, such as a bar's zero baseline, counts whole once the mark shows.
-      if (seen) for (const c of Y) if (c.length !== n) for (let i = 0; i < c.length; i++) add(c[i]!);
-    }
+    for (const k of visible)
+      if (onAxis(k) === which)
+        extentIn(k, k.channels.x, k.channels.y, a, b, v => {
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        });
     return lo <= hi ? [lo, hi] : undefined;
   };
   const sorted = ([a, b]: Span): Span => [Math.min(a, b), Math.max(a, b)];

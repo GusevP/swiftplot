@@ -19,6 +19,7 @@ import {
   sunburstChart,
   treemapChart,
 } from '../src/charts/index.js';
+import '../src/loupe.js';
 import { dark, light } from '../src/theme.js';
 import { host, nextFrame } from './helpers.js';
 import fixtures from './schema-fixtures.json';

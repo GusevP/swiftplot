@@ -59,7 +59,7 @@ export const chartjs: Migration = {
         {
           theirs: 'parsing',
           ours: ['x', 'y'],
-          note: "Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. A nested key such as `'metrics.sales'` is a function, as a string names one field of the row: in `y`, `{ field: (row) => row.metrics?.sales, label: 'Sales' }` with the dataset's label; in `x`, the function alone. `?.` leaves a row without `metrics` a gap, as Chart.js does. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws.",
+          note: "Data given as objects, `[{ x, y }]` or with `parsing.xAxisKey` and `yAxisKey`, is rows already: pass it as `data` and name the fields in `x` and `y`. That holds for one dataset: several datasets, each with its own `[{ x, y }]`, are joined into long rows with a series field, `{ ...point, series: dataset.label }` for every point of every dataset with `series: 'series'`, or merged on x into one row per x with a field per dataset, where a dataset with no point at that x leaves a gap. Equal labels share one series and a missing one drops its points: where a label is missing or repeated, name each dataset by its index, `String(i)`. A nested key such as `'metrics.sales'` is a function, as a string names one field of the row: in `y`, `{ field: (row) => row.metrics?.sales, label: 'Sales' }` with the dataset's label; in `x`, the function alone. `?.` leaves a row without `metrics` a gap, as Chart.js does. A text field the chart does not name has to be left out of the rows: swiftplot reads it as the series of long data and throws.",
         },
         {
           theirs: 'datasets[].borderColor',
@@ -121,7 +121,7 @@ export const chartjs: Migration = {
         {
           theirs: "scales.x.type: 'time'",
           ours: false,
-          note: "Dates in `x` make a time axis: ISO strings such as `'2026-01-05'`, as in the area above, or `Date`s.",
+          note: "Dates in `x` make a time axis: ISO strings such as `'2026-01-05'`, as in the area above, or `Date`s. A millisecond timestamp, which a Chart.js time axis takes as it is, is a number here and makes a number axis: turn each into a `Date`, `new Date(ms)`, or an ISO string.",
         },
         {
           theirs: 'chartjs-adapter-luxon',

@@ -1,4 +1,14 @@
-import { dataImport, fromSwiftplot, importOf, literal, ordering, packages, rowsOf, step } from './js';
+import {
+  dataImport,
+  fromSwiftplot,
+  importOf,
+  literal,
+  loupeImport,
+  ordering,
+  packages,
+  rowsOf,
+  step,
+} from './js';
 import type { Extra, From, Live, Prop } from './js';
 import { indented, keyword, plain, string, type Token } from './tokens';
 
@@ -38,10 +48,11 @@ export function vue(
   props: readonly Prop[],
   extra: Extra = {},
 ): Token[] {
-  const { imports, live, reorder } = extra;
+  const { imports, loupe, live, reorder } = extra;
   return [
     ...setup,
     ...importOf(`{ ${component} }`, packages.vue),
+    ...loupeImport(loupe),
     ...fromSwiftplot(imports),
     ...(live ? importOf('{ onMounted, onUnmounted, shallowRef }', 'vue') : []),
     ...dataImport(data),

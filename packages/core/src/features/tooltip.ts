@@ -1,12 +1,12 @@
 import { before, GAP } from '../place.js';
 import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
-import { atX, nearest, type Cell, type Interval, type Words } from './describe.js';
+import { nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { follows, xTexts, type Along, type ByX } from './pointing.js';
-import { EASE, eases, unprinted, WAIT } from './unprinted.js';
+import { bolds, follows, litAt, loupes, readAt, xTexts, type ByX } from './pointing.js';
+import { fader, unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
 export type TooltipOptions =
@@ -33,7 +33,10 @@ export type TooltipOptions =
          */
         after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
       }
-    /** x and y are where the mark says it was hit, y being the row's own value where it has one; row is its row there. */
+    /**
+     * x and y are where the mark says it was hit, y being the row's own value where it has one on y; a hit whose value
+     * is on x, as a lying bar's or a level error bar's is, gives its place on y. row is its row there.
+     */
     | {
         /** Shows what is nearest the pointer, within `reach` (20 CSS pixels by default), or a dot the pointer is inside. */
         mode: 'nearest';
@@ -114,6 +117,16 @@ export type Grouped =
       key?: (x: number, row: number | undefined) => number | undefined;
       /** Whether the rows run down the chart, as lying bars' categories do: up and down arrows step them. */
       lying?: () => boolean;
+      /** A hit's x as the text writes it, from its x in real units, its row and the hit, which a loupe's caption takes. */
+      xTitle?: (x: number, row: number | undefined, hit?: Hit & { mark: Mark }) => string;
+      /** A hit's value as the text writes it, from its value in real units on the axis its `valueAxis` declares, that axis, its row, group and the hit, which a loupe's badge takes. */
+      valueText?: (
+        value: number,
+        axis: 'x' | 'y' | 'y2',
+        row: number | undefined,
+        group: string,
+        hit?: Hit & { mark: Mark },
+      ) => string;
     });
 
 /**
@@ -161,13 +174,25 @@ export const grouping = (t: TooltipOptions): Grouped => {
 
 /** The reach of the focus beside each chart's tooltip in mode 'nearest', which linked() reads in that mode. */
 export const tipReach = new WeakMap<Internals, () => number | undefined>();
+/** Each chart's tooltip text in mode 'nearest', whose reach a loupe by the nearest point reads. */
+export const nearTexts = new WeakMap<Internals, Grouped>();
+
+/**
+ * A loupe's boxes beside a chart's tooltip: the wrapper, made at its first call, which holds, places and fades both,
+ * and while the tooltip shows, its box and the point it is beside.
+ */
+export type Pair = { wrap: () => HTMLElement; tip?: HTMLElement; at?: readonly [number, number] };
+/** Per chart with a loupe beside its tooltip, the pair the tooltip's box goes into. */
+export const pairs = new WeakMap<Internals, Pair>();
+
+/** place()'s rule as a CSS transform of a box beside x, y, which needs no measuring of the box. */
+export const beside = (x: number, y: number, width: number, height: number) => {
+  const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
+  const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
+  return `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
+};
 
 const given = new WeakMap<Feature, TooltipOptions>();
-/** Whether a row of the box can be bold: one of a bar read by its interval. */
-const bolds = ({ samples }: Along) => {
-  for (const k of samples.keys()) if (k.rows?.holding) return true;
-  return false;
-};
 /** The feature, which `tipOf` then gives this text for. */
 export const tipped = (feature: Feature, t: TooltipOptions): Feature => {
   given.set(feature, t);
@@ -194,54 +219,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     };
     restyle();
     const { style } = tip;
-    // The dim's ease, out(t) = 1 - (1 - t)³, as a curve CSS takes.
-    const FADE = `opacity ${EASE}ms cubic-bezier(0.33, 1, 0.68, 1)`;
-    let frame = 0;
-    let timer = 0;
-    const settle = () => {
-      if (frame) chart.win.cancelAnimationFrame(frame);
-      chart.win.clearTimeout(timer);
-      frame = 0;
-      timer = 0;
-    };
-    const fades = () => {
-      const motion = eases.get(chart);
-      return !!motion && !motion.matches;
-    };
-    const at = (opacity: string, transition = '', visibility = '') =>
-      Object.assign(style, { opacity, transition, visibility });
-    const gone = () => {
-      settle();
-      at('');
-      style.display = 'none';
-    };
-    // Hiding is marked by visibility at once; its delay keeps the box seen through the wait and the ease.
-    const conceal = () => {
-      if (!fades() || style.display === 'none' || frame) return gone();
-      if (style.visibility === 'hidden') return;
-      at('0', `${FADE} ${WAIT}ms, visibility 0s ${WAIT + EASE}ms`, 'hidden');
-      timer = chart.win.setTimeout(gone, WAIT + EASE);
-    };
-    const appear = () => {
-      if (!fades()) {
-        settle();
-        at('');
-      } else if (style.display === 'none') {
-        at('0');
-        // Input is handled in the frame's own turn before its callbacks, so one frame would set 1 before 0 is drawn.
-        // Not nextFrame(): whenSettled() of any chart in the window flushes its queue, which would skip the fade.
-        frame = chart.win.requestAnimationFrame(() => {
-          frame = chart.win.requestAnimationFrame(() => {
-            frame = 0;
-            at('1', FADE);
-          });
-        });
-      } else if (style.visibility === 'hidden') {
-        settle();
-        at('1', FADE);
-      }
-      style.display = 'grid';
-    };
+    const fade = fader(chart, tip, 'grid');
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
       const { border } = chart.theme();
@@ -293,14 +271,38 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
           return e;
         }),
       );
-      appear();
-      // place()'s rule in CSS, which needs no measuring of the box.
-      const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
-      const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
-      tip.style.transform = `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
+      const pair = pairs.get(chart);
+      if (pair) {
+        if (pair.tip !== tip) {
+          // The box held before is left showing only while its own tooltip still does, which holds the anchor.
+          if (!pair.at && pair.tip) pair.tip.style.display = 'none';
+          pair.wrap().prepend(tip);
+          pair.tip = tip;
+        }
+        Object.assign(style, {
+          position: 'static',
+          flex: 'none',
+          maxWidth: `${width}px`,
+          maxHeight: `${height}px`,
+          display: 'grid',
+        });
+        pair.at = [x, y];
+      } else {
+        fade.appear();
+        style.transform = beside(x, y, width, height);
+      }
+    };
+    const hide = () => {
+      const pair = pairs.get(chart);
+      if (!pair) fade.conceal();
+      else if (pair.tip === tip) pair.at = undefined;
+      else style.display = 'none';
     };
     const reach = () => from.reach;
-    if (t.mode === 'nearest') tipReach.set(chart, reach);
+    if (t.mode === 'nearest') {
+      tipReach.set(chart, reach);
+      nearTexts.set(chart, t);
+    }
     const by: ByX | undefined = t.mode === 'x' ? { text: t, from } : undefined;
     if (by) xTexts.set(chart, by);
     const following = follows(
@@ -322,7 +324,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
                   : [{ text, color }],
               );
             },
-            hide: conceal,
+            hide,
           }
         : {
             mode: 'x',
@@ -331,19 +333,25 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             // The bar under the pointer, whose row is bold, is picked before any reader moves the focus.
             hits: bolds,
             show(at) {
-              const { px, x, key, samples, hit } = at;
-              const { title, rows, series } = atX(chart, t, x, samples, key ?? undefined);
+              const { title, rows, series } = readAt(chart, t, at);
               at.series = series;
-              const h = bolds(at) ? hit() : null;
-              const on = h?.mark.rows?.holding ? h : undefined;
-              show(px, chart.margin().top, [
+              const focus = loupes.get(chart)?.(at);
+              const on = litAt(chart, at, focus);
+              show(at.px, chart.margin().top, [
                 { title },
+                // A bar's row is bold for the bar the pointer is in, if of any loupe's focus; a series' for the focus.
                 ...rows.map(({ mark, row, ...r }) =>
-                  mark ? { ...r, twin: true, bold: mark === on?.mark && row === on.row } : r,
+                  mark
+                    ? {
+                        ...r,
+                        twin: true,
+                        bold: row === undefined ? mark === focus : mark === on?.mark && row === on.row,
+                      }
+                    : r,
                 ),
               ]);
             },
-            hide: conceal,
+            hide,
           },
     );
     return {
@@ -354,9 +362,10 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       },
       destroy() {
         if (tipReach.get(chart) === reach) tipReach.delete(chart);
+        if (nearTexts.get(chart) === t) nearTexts.delete(chart);
         if (by && xTexts.get(chart) === by) xTexts.delete(chart);
         following.destroy();
-        settle();
+        fade.settle();
         tip.remove();
       },
     };

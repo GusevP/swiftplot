@@ -1,7 +1,7 @@
 import { upTo } from '../marks/common.js';
 import type { BandAxis } from '../scales/band.js';
 import { spacing } from '../transforms.js';
-import type { Hit, Internals, Mark, Sample } from '../types.js';
+import type { Axis, Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped, TooltipSeries, TooltipText } from './tooltip.js';
 
 type Mode<M> = Extract<Grouped, { mode: M }>;
@@ -49,6 +49,27 @@ export function reading(chart: Internals, k: Mark, s: number | Sample | undefine
     : s && (s.band ? chart.real(on, s.y2) - chart.real(on, s.y1) : chart.real(on, s.value ?? s.y2));
 }
 
+/** A hit's value in the marks' space and the axis carrying it, as its `valueAxis` declares; none where it declares none. */
+export const valueOf = (hit: Hit, on: 'y' | 'y2'): [value: number, axis: 'x' | 'y' | 'y2'] | undefined =>
+  hit.valueAxis === null
+    ? undefined
+    : hit.valueAxis === 'x'
+      ? [hit.value ?? hit.x, 'x']
+      : [hit.value ?? hit.y, on];
+
+/** A hit in real units, its value on the axis it declares, with the mark the app gave. */
+export const realHit = <H extends Hit & { mark: Mark }>(chart: Internals, hit: H) => {
+  const on = chart.yAxis(hit.mark);
+  const axis = hit.valueAxis === undefined ? on : hit.valueAxis;
+  return {
+    ...hit,
+    mark: chart.origin(hit.mark),
+    x: chart.real('x', hit.x),
+    y: chart.real(on, hit.y),
+    ...(hit.value !== undefined && { value: axis ? chart.real(axis, hit.value) : hit.value }),
+  };
+};
+
 const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
 /** Whether a mark's rows can be read: it gives `rows`, or has one x and one y. */
 export const readable = (k: Mark) => !!k.rows || one(k);
@@ -88,10 +109,13 @@ export const categoryAt = (categories: readonly string[], x: number): [index: nu
   return [i, categories[i]!];
 };
 
+/** A band axis' categories; none for another axis. */
+export const categoriesOf = (a: Axis | undefined) =>
+  a && 'categories' in a ? (a as BandAxis).categories : undefined;
+
 /** What mode 'x''s title is called with at x: on a band axis its column's index and category, else x in real units. */
 export const titleArgs = (chart: Internals, x: number): [x: number, category?: string] => {
-  const a = xAxisOf(chart);
-  const c = a && 'categories' in a ? (a as BandAxis).categories : undefined;
+  const c = categoriesOf(xAxisOf(chart));
   return c?.length ? categoryAt(c, x) : [chart.real('x', x)];
 };
 
@@ -110,7 +134,7 @@ export function inOrder(k: Mark, row: number) {
   return of[row] ?? -1;
 }
 /** Of a mark that reads at x, its row there in x order: the one whose interval holds x, else the last at x; -1 for none. */
-function rowAt(chart: Internals, k: Mark, x: number) {
+export function rowAt(chart: Internals, k: Mark, x: number) {
   if (k.rows?.holding) return holding(chart, k, x);
   const xs = xsOf(k);
   const i = upTo(xs, x) - 1;
@@ -184,7 +208,7 @@ export const written = (t: Mode<'x'>, l: ReturnType<typeof lineOf>) =>
  * and no line where it has none or that row has no value; nor does a bar, read by its intervals, where none holds x.
  * A line whose value is null, or a gap where `missing` is null, is left out; `after`'s rows follow. `series` is what
  * `after` is given: each mark read, its row shown or not. A row of x with an error bar has its ends after its value,
- * and one with none has a line where its bar is drawn.
+ * and one with none has a line where its bar is drawn. With `marked` every line holds its mark, not only a bar's.
  */
 export function atX(
   chart: Internals,
@@ -192,6 +216,7 @@ export function atX(
   x: number,
   samples: Samples = sampled(chart, x),
   own?: { mark: Mark; row: number },
+  marked = false,
 ): { title: string; rows: Line[]; series: TooltipSeries[] } {
   // First: a title may note the x that the values after it read.
   const args = titleArgs(chart, x);
@@ -199,8 +224,9 @@ export function atX(
   const rows: Line[] = [];
   const series: TooltipSeries[] = [];
   const words = t.interval?.();
-  const add = (l: ReturnType<typeof lineOf>, span?: Interval) => {
-    const { label, color, y, axis, mark, row } = l;
+  const add = (k: Mark, l: ReturnType<typeof lineOf>, span?: Interval) => {
+    const { label, color, y, axis, row } = l;
+    const mark = l.mark ?? (marked ? k : undefined);
     const ended = span && (y === undefined ? span.at !== undefined : l.value !== null);
     const value = ended ? withEnds(l.value ?? '', span, words) : l.value;
     series.push({ label, y: y ?? null, axis, visible: value !== null });
@@ -217,12 +243,12 @@ export function atX(
     const alone = span?.at !== undefined;
     if (s === undefined && !mine && !alone && (k.atRows || k.rows?.holding)) continue;
     const held = k.rows?.holding && (i < 0 ? -1 : (k.rows.row?.(i) ?? i));
-    if (mine) add(lineOf(chart, t, k, s, own.row, undefined, undefined, held), span);
-    else if (k.atRows) add(lineOf(chart, t, k, s, i, paired), span);
+    if (mine) add(k, lineOf(chart, t, k, s, own.row, undefined, undefined, held), span);
+    else if (k.atRows) add(k, lineOf(chart, t, k, s, i, paired), span);
     else {
       const j = k.rows && typeof s === 'object' && s.band ? upTo(k.rows.x, x) - 1 : -1;
       const near = j < 0 ? undefined : k.rows!.at(j);
-      add(lineOf(chart, t, k, s, undefined, undefined, near, held), span);
+      add(k, lineOf(chart, t, k, s, undefined, undefined, near, held), span);
     }
   }
   // A copy, so what the app does to it reaches no report of the rows.
@@ -243,10 +269,11 @@ export function nearest(chart: Internals, t: Mode<'nearest'>, hit: Hit & { mark:
   const part = hit.row === undefined ? undefined : hit.mark.entries?.[hit.row];
   const { label = '', color } = part ?? hit.mark;
   const on = chart.yAxis(hit.mark);
+  const value = valueOf(hit, on);
   const args = [
     label,
     chart.real('x', hit.x),
-    chart.real(on, hit.value ?? hit.y),
+    chart.real(on, value?.[1] === on ? value[0] : hit.y),
     hit.row,
     hit.mark.group ?? label,
   ] as const;

@@ -282,6 +282,62 @@ describe('what a literal port must be told', () => {
     expect(row('chartjs', 'lineChart', 'parsing').note).toContain('has to be left out of the rows');
   });
 
+  test('Chart.js: a millisecond timestamp needs a Date for a time axis, and datasets with their own x are reshaped', () => {
+    const ms = Date.UTC(2026, 0, 5);
+    expect(assign(source([{ t: ms, v: 1 }]), { x: 't', y: 'v' }, 'xy', 'lineChart').x.kind).toBe('number');
+    expect(assign(source([{ t: new Date(ms), v: 1 }]), { x: 't', y: 'v' }, 'xy', 'lineChart').x.kind).toBe(
+      'time',
+    );
+    expect(row('chartjs', 'lineChart', "scales.x.type: 'time'").note).toContain('turn each into a `Date`');
+
+    const datasets = [
+      {
+        label: 'a',
+        data: [
+          { x: 1, y: 3 },
+          { x: 2, y: 4 },
+        ],
+      },
+      { label: 'b', data: [{ x: 1.5, y: 5 }] },
+    ];
+    const long = datasets.flatMap(d => d.data.map(point => ({ ...point, series: d.label })));
+    const joined = assign(source(long), { x: 'x', y: 'y', series: 'series' }, 'xy', 'lineChart');
+    expect(joined.ys.map(s => s.name)).toEqual(['a', 'b']);
+    const merged = assign(
+      source([
+        { x: 1, a: 3 },
+        { x: 1.5, b: 5 },
+        { x: 2, a: 4 },
+      ]),
+      { x: 'x', y: ['a', 'b'] },
+      'xy',
+      'lineChart',
+    );
+    expect(merged.ys.map(s => s.name)).toEqual(['a', 'b']);
+    const note = row('chartjs', 'lineChart', 'parsing').note;
+    expect(note).toContain(
+      "`{ ...point, series: dataset.label }` for every point of every dataset with `series: 'series'`",
+    );
+    expect(note).toContain('leaves a gap');
+
+    const same = datasets.map(d => ({ ...d, label: 'Sales' }));
+    const byLabel = same.flatMap(d => d.data.map(point => ({ ...point, series: d.label })));
+    expect(assign(source(byLabel), { x: 'x', y: 'y', series: 'series' }, 'xy', 'lineChart').ys).toHaveLength(
+      1,
+    );
+    const unlabelled = [datasets[0], { data: datasets[1].data }].flatMap(d =>
+      d.data.map(point => ({ ...point, series: (d as { label?: string }).label })),
+    );
+    expect(
+      assign(source(unlabelled), { x: 'x', y: 'y', series: 'series' }, 'xy', 'lineChart').ys.map(s => s.name),
+    ).toEqual(['a']);
+    const byIndex = same.flatMap((d, i) => d.data.map(point => ({ ...point, series: String(i) })));
+    expect(
+      assign(source(byIndex), { x: 'x', y: 'y', series: 'series' }, 'xy', 'lineChart').ys.map(s => s.name),
+    ).toEqual(['0', '1']);
+    expect(note).toContain('name each dataset by its index, `String(i)`');
+  });
+
   test('a dash per series maps to dashes, and margin warns that it holds the labels', () => {
     expect(row('recharts', 'lineChart', '<Line strokeDasharray>').ours).toEqual(['dash', 'dashes']);
     expect(row('chartjs', 'lineChart', 'datasets[].borderDash').ours).toEqual(['dash', 'dashes']);

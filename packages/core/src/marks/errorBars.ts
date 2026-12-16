@@ -39,7 +39,10 @@ export function errorBars(o: ErrorBarsOptions): Mark {
 }
 
 /** Error bars moved, in each view, as many units along as `place` says, such as onto bars that shrink under a cap. */
-export function standing(o: ErrorBarsOptions, place?: (view: View) => number): Mark {
+export function standing(
+  o: ErrorBarsOptions,
+  place?: (view: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) => number,
+): Mark {
   const { color, alpha = 1, width = 1, cap = 4, point, hitColor } = o;
   const upright = 'x' in o;
   // `at` is the position the bar stands on; `from` and `to` are its ends along the other axis.
@@ -76,7 +79,9 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
       const value = Number.isFinite(seen) ? seen! : middle(from[row]!, to[row]!);
       const tint = typeof hitColor === 'string' ? hitColor : hitColor?.[row];
       return {
-        ...(upright ? { x: at[row]! + moved, y: value } : { x: value, y: at[row]! + moved }),
+        ...(upright
+          ? { x: at[row]! + moved, y: value }
+          : { x: value, y: at[row]! + moved, valueAxis: 'x' as const }),
         distance: Math.max(0, best - width / 2),
         row,
         ...(tint !== undefined && { color: tint }),
@@ -107,12 +112,24 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
     get places() {
       return upright ? wholeRows().places : [];
     },
+    ...(upright && {
+      drawnX({ kx, dpr }: Pick<View, 'ox' | 'kx' | 'dpr'>) {
+        const [shift, reach] = [place?.({ kx, dpr }) ?? 0, (Math.max(cap, width / 2) * dpr) / kx];
+        const [lo, hi] = [new Float64Array(at.length), new Float64Array(at.length)];
+        for (let i = 0; i < at.length; i++) {
+          const s = isWhole(i) ? at[i]! + shift : NaN;
+          [lo[i], hi[i]] = [s - reach, s + reach];
+        }
+        return [lo, hi];
+      },
+    }),
     oneShape: true,
     overhang: Math.max(cap, width / 2),
     stand: i => at[i]! + moved,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
-      moved = place?.(view) ?? 0;
+      const shift = place?.(view) ?? 0;
+      if (!view.aside) moved = shift;
       const c = cap * dpr;
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
@@ -120,7 +137,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
         if (!isWhole(i)) continue;
         // A stem between the two ends, and a cap across each end.
         if (upright) {
-          const px = ox + (at[i]! + moved) * kx;
+          const px = ox + (at[i]! + shift) * kx;
           const [a, b] = [oy - from[i]! * ky, oy - to[i]! * ky];
           path.moveTo(px, a);
           path.lineTo(px, b);
@@ -129,7 +146,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
           path.moveTo(px - c, b);
           path.lineTo(px + c, b);
         } else {
-          const py = oy - (at[i]! + moved) * ky;
+          const py = oy - (at[i]! + shift) * ky;
           const [a, b] = [ox + from[i]! * kx, ox + to[i]! * kx];
           path.moveTo(a, py);
           path.lineTo(b, py);
@@ -146,7 +163,7 @@ export function standing(o: ErrorBarsOptions, place?: (view: View) => number): M
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        ...answers(view, moved),
+        ...answers(view, shift),
       };
     },
     gl: {

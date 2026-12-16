@@ -19,6 +19,7 @@ import {
   treemapChart,
   type EasyChart,
 } from 'swiftplot/charts';
+import 'swiftplot/loupe';
 import { siteColors } from '../codegen/index';
 import {
   resolve,

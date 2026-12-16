@@ -165,9 +165,11 @@ export async function zoomIn(page: Page, chart: Locator) {
   await page.keyboard.up('Control');
 }
 
-/** The tooltip's box; one fading out is left out. */
-export const tooltipOf = (chart: Locator) =>
-  chart.locator('div[style*="z-index: 100"]:not([style*="visibility: hidden"])');
+const shown = ':not([style*="visibility: hidden"]):not([style*="visibility: hidden"] > div)';
+/** The tooltip's box; one fading out, or in a loupe's layer fading out, is left out. */
+export const tooltipOf = (chart: Locator) => chart.locator(`div[style*="z-index: 100"]${shown}`);
+/** A loupe's box, left out as the tooltip's. */
+export const loupeOf = (chart: Locator) => chart.locator(`div[style*="z-index: 99"]${shown}`);
 
 export async function hover(page: Page, chart: Locator) {
   const box = (await chart.boundingBox())!;

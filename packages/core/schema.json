@@ -1346,6 +1346,49 @@
           "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
           "type": "boolean"
         },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",
           "enum": ["linear", "step", "smooth"]
@@ -3433,6 +3476,49 @@
           "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
           "type": "boolean"
         },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",
           "enum": ["linear", "step", "smooth"]
@@ -5435,6 +5521,49 @@
                 "axes": {
                   "description": "The axes a drag marks out a range on.",
                   "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
               "additionalProperties": false
@@ -7497,6 +7626,49 @@
             }
           ]
         },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
@@ -7559,7 +7731,7 @@
         },
         "shape": {
           "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
-          "enum": ["circle", "square", "triangle", "star", "dot", "tick"]
+          "enum": ["dot", "circle", "square", "triangle", "star", "tick"]
         },
         "tickWidth": {
           "description": "The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half.",
@@ -9964,6 +10136,49 @@
             }
           ]
         },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "grid": {
           "description": "Which grid lines to draw: 'x' the vertical ones at the x ticks, 'y' the horizontal ones at the y ticks, 'both' both, `true` those of the value axis, y or on horizontal bars x; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it; another string throws.",
           "anyOf": [
@@ -10617,6 +10832,49 @@
             }
           ]
         },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "xAxis": {
           "description": "Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
           "anyOf": [
@@ -11196,6 +11454,49 @@
             },
             {
               "type": "boolean"
+            }
+          ]
+        },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
+              "additionalProperties": false
             }
           ]
         },
@@ -12447,6 +12748,49 @@
                 }
               },
               "required": ["key"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
               "additionalProperties": false
             }
           ]
@@ -13909,6 +14253,49 @@
         "crosshair": {
           "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
           "type": "boolean"
+        },
+        "loupe": {
+          "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "zoom": {
+                  "description": "How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying on categories it shows the whole of x and magnifies y: the whole group of bars hit, with as many groups round it as fit `zoom` times higher. A number of 1 or more.",
+                  "type": "number"
+                },
+                "size": {
+                  "description": "The loupe's width and height in CSS pixels, two positive numbers.",
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "minItems": 2,
+                  "items": false
+                },
+                "parts": {
+                  "description": "What the box shows besides the marks: `'line'`, a vertical line at the x read; `'dot'`, the point read; `'grid'`, lines at the ticks of the chart's axes; `'caption'`, the x read, under the box; `'badge'`, the value read, at the top of the line; `'window'`, an outline on the chart of what the loupe shows.",
+                  "type": "array",
+                  "items": {
+                    "enum": ["grid", "window", "caption", "badge", "line", "dot"]
+                  }
+                },
+                "place": {
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
         },
         "curve": {
           "description": "How the points are joined: straight, stepped or smooth.",

@@ -29,6 +29,7 @@ const kinds: Record<keyof Kinds<never>, true> = {
   sunburst: true,
 };
 const NUMBERS = ['line', 'area', 'bar', 'scatter', 'combo'];
+const LOUPED = ['line', 'area', 'bar', 'scatter', 'heatmap', 'histogram', 'boxPlot', 'candlestick', 'combo'];
 const validate = new Ajv2020({ strict: true }).compile(committed);
 const at = (path: string) => path.split('/').reduce((o, k) => o?.[k], committed);
 
@@ -146,6 +147,12 @@ describe('the fixtures', () => {
     ['crosshair', ['line', 'area', 'combo'], { crosshair: false }],
     ['hoverColor', ['bar', 'combo'], { hoverColor: 'red' }],
     ['reach', Object.keys(kinds), { reach: 40 }],
+    ['loupe', LOUPED, { loupe: true }],
+    [
+      'loupe with every option JSON can give',
+      LOUPED,
+      { loupe: { zoom: 4, size: [240, 200], place: 'top-left', parts: ['line', 'dot', 'caption'] } },
+    ],
     [
       'sync',
       ['line', 'area', 'bar', 'scatter', 'heatmap', 'histogram', 'boxPlot', 'candlestick', 'combo'],

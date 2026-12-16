@@ -19,7 +19,20 @@ import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
 import type { TooltipSeries } from '../src/features/tooltip.js';
-import { at, decode, entriesOf, middleOf, other, tipBoxOf, tipOf, wheel } from './helpers.js';
+import '../src/loupe.js';
+import {
+  at,
+  decode,
+  entriesOf,
+  loupeBox,
+  loupeTexts,
+  middleOf,
+  other,
+  shows,
+  tipBoxOf,
+  tipOf,
+  wheel,
+} from './helpers.js';
 import { ALL_SPECIMENS, CHARTS, answered, answers, spies } from './acceptance.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
@@ -1213,6 +1226,45 @@ test('the spec attribute takes the tooltip options JSON can say and refuses a fu
   expect(errors).toEqual(['lineChart: tooltip: value takes a function']);
   el.spec = line({ tooltip: { ...tooltip, value: (y: number) => `${y} u` } });
   expect(rowsAt().slice(1)).toEqual(expect.arrayContaining([expect.stringMatching(/ u$/)]));
+});
+
+test('the spec attribute takes loupe and the options JSON can give, refuses a function as text, takes lying bars; the spec property takes functions', () => {
+  define({ line: lineChart, bar: barChart });
+  const el = element();
+  const errors = errorsOf(el);
+  const box = () => {
+    sendUnder(el, 'pointermove', 60, 140);
+    return loupeBox(el.shadowRoot!);
+  };
+  const width = () => box()?.querySelector('canvas')!.style.width;
+  el.setAttribute('spec', JSON.stringify(line({ loupe: true })));
+  expect(shows(box())).toBe(true);
+  expect(width()).toBe('200px');
+  const options = { zoom: 4, size: [120, 90], place: 'top-left', parts: ['line', 'caption'] };
+  el.setAttribute('spec', JSON.stringify(line({ loupe: options })));
+  expect(shows(box())).toBe(true);
+  expect(width()).toBe('120px');
+  const [caption, badge] = loupeTexts(el.shadowRoot!);
+  expect(caption).not.toBeNull();
+  expect(badge).toBeNull();
+  el.setAttribute('spec', JSON.stringify(line({ loupe: { caption: 'x => "at " + x' } })));
+  el.setAttribute('spec', JSON.stringify(line({ loupe: { zoom: 0.5 } })));
+  expect(errors).toEqual([
+    'lineChart: loupe: caption takes a function',
+    'lineChart: loupe: zoom takes a number of 1 or more',
+  ]);
+  expect(width()).toBe('120px');
+  el.spec = line({ loupe: { caption: (x: number) => `at ${x}` } });
+  box();
+  expect(loupeTexts(el.shadowRoot!)[0]).toMatch(/^at \d/);
+  el.setAttribute(
+    'spec',
+    JSON.stringify({ chart: 'bar', props: { ...base, horizontal: true, loupe: true } }),
+  );
+  expect(errors).toHaveLength(2);
+  expect(shows(box())).toBe(true);
+  el.spec = line();
+  expect(box()).toBeUndefined();
 });
 
 test('the element eases the dim of a focus, as the chart function does', () => {

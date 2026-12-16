@@ -234,6 +234,11 @@ export const tipBoxesOf = (el: ParentNode) =>
 export const tipBoxOf = (el: ParentNode) => tipBoxesOf(el)[0];
 /** The tooltip's rows, in order; empty when it has none. */
 export const tipRowsOf = (el: ParentNode) => [...(tipBoxOf(el)?.children ?? [])] as HTMLElement[];
+/** The labels of the tooltip's bold rows, the title not among them. */
+export const boldRows = (el: ParentNode) =>
+  tipRowsOf(el)
+    .filter(r => r.style.display === 'contents' && r.style.fontWeight === 'bold')
+    .map(r => r.children[0]!.textContent);
 /** A tooltip row as one line: "label: value" from its two cells, else its text. */
 export const lineOfRow = (row: HTMLElement) =>
   row.style.display === 'contents'
@@ -247,10 +252,47 @@ export const tipRow = (el: ParentNode, text: string) => tipRowsOf(el).find(r => 
 export const swatchOf = (row: Element | undefined) =>
   row?.querySelector<HTMLElement>(':scope > span, :scope > div > span') ?? undefined;
 
+const hidden = (e: HTMLElement) => e.style.display === 'none' || e.style.visibility === 'hidden';
+/**
+ * Whether a box that follows the pointer, the tooltip's or a loupe's, shows: neither it nor the loupe's layer it is laid
+ * out in is hidden or fading out. None shows no box.
+ */
+export const shows = (box: Element | null | undefined) => {
+  const layer = box?.parentElement;
+  return !!box && !hidden(box as HTMLElement) && !(layer?.style.position === 'absolute' && hidden(layer));
+};
+
+/** The loupe's box in el: the box beside the tooltip that holds its canvas. */
+export const loupeBox = (el: ParentNode) =>
+  [...el.querySelectorAll('div')].find(
+    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
+  );
+
+/** The loupe's DOM parts, each undefined where it is not made. */
+export const loupeBits = (el: ParentNode) => {
+  const kids = [...loupeBox(el)!.children].slice(1) as HTMLElement[];
+  const find = (f: (s: CSSStyleDeclaration) => boolean) => kids.find(k => f(k.style));
+  return {
+    rule: find(s => s.width === '1px'),
+    dot: find(s => s.borderRadius === '50%'),
+    badge: find(s => s.top === '2px'),
+    caption: find(s => s.padding === '2px 6px'),
+  };
+};
+/** A part's text while it shows, null where it is hidden. */
+export const shownText = (e: HTMLElement | undefined) =>
+  e && e.style.display !== 'none' ? e.textContent : null;
+
+/** The loupe's caption and badge, each null where hidden. */
+export const loupeTexts = (el: ParentNode) => {
+  const { caption, badge } = loupeBits(el);
+  return [shownText(caption), shownText(badge)];
+};
+
 /** Whether the tooltip shows; a box fading out reads as hidden. */
 export const tipOf = (el: ParentNode) => {
   const tip = tipBoxOf(el)!;
-  return () => tip.style.display !== 'none' && tip.style.visibility !== 'hidden';
+  return () => shows(tip);
 };
 
 /** A fake whose update throws for every partial that sets label to 'B'. */

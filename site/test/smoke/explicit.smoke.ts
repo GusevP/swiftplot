@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { checkedStates, exampleHref, switchKey } from '../../src/examples/define';
+import {
+  checkedStates,
+  exampleHref,
+  switchKey,
+  targetsOf,
+  type PlotSwitch,
+  type Switch,
+} from '../../src/examples/define';
 import { examples } from '../../src/examples/index';
 import { countIntervals, expectChartDrawn, settled, timers, watch } from './charts';
 
@@ -7,13 +14,16 @@ const chart = '[data-example] .chart';
 const code = '[data-scope] code[data-live]:visible';
 // The brushed axes show only once a drag is made, which the brush tests in plot.smoke.ts do.
 // A live chart never settles; its own test in plot.smoke.ts checks that it moves.
-// A tooltip and hoverColor show only on hover, and zoom on bars changes nothing until a gesture is made.
+// A tooltip, a loupe and hoverColor show only on hover, and zoom on bars changes nothing until a gesture is made.
 const still = (id: string, key: string) =>
   key === 'tooltip' ||
   key.startsWith('tooltip.') ||
+  key.startsWith('loupe.') ||
   key === 'hoverColor' ||
   (id === 'line-brush' && key === 'axes') ||
   (id === 'bar-time-target' && key === 'zoom');
+const quiet = (id: string, s: Switch | PlotSwitch) =>
+  still(id, switchKey(s)) || (s.sets !== undefined && targetsOf(s).every(t => still(id, t)));
 
 for (const e of examples.values()) {
   const live = e.kind === 'plot' ? e.tree.live : e.live;
@@ -43,7 +53,7 @@ for (const e of examples.values()) {
       if (s.kind === 'boolean') await control.setChecked(!s.value);
       else await control.selectOption(s.values.find(v => v !== s.value)!);
       await expect.poll(() => page.locator(code).textContent(), s.label).not.toEqual(before.code);
-      if (before.chart && !still(e.id, switchKey(s)))
+      if (before.chart && !quiet(e.id, s))
         expect((await settled(page.locator(chart))).equals(before.chart), s.label).toBe(false);
     }
     expect(errors).toEqual([]);

@@ -7,7 +7,7 @@ import {
   type SyncMessage,
   type SyncView,
 } from '../sync.js';
-import { lies, type Laid } from '../marks/bar.js';
+import { lying } from '../marks/bar.js';
 import { originals } from '../scales/log.js';
 import type { Feature, Internals, Mark, Span } from '../types.js';
 import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
@@ -77,12 +77,11 @@ const keysOf = (band: Band) => {
   return keys;
 };
 const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (axis as Band) : undefined);
-const lying = (k: Mark) => k.type === 'bar' && lies(k.options as Laid);
 /**
  * The place of each row of a mark that has rows: its `rows`, else its one x, else its first x as long as its rows; on y,
  * the category of each bar lying down, and none for another mark.
  */
-const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
+export const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
   if (onY) {
     if (!lying(k)) return [];
     const [a, b] = k.channels.y;

@@ -37,6 +37,7 @@ export function heatmap(o: HeatmapOptions): Mark {
     y: y0 + ((Math.floor(row / columns) + 0.5) / rows) * (y1 - y0),
     distance,
     row,
+    valueAxis: null,
   });
 
   return {

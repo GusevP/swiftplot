@@ -24,6 +24,8 @@ export type View = {
   size: readonly [number, number];
   /** With frame 'polar', whether the mark is the only one drawn, and so may move its circle to make room beside it. */
   alone?: boolean;
+  /** A second drawing of the chart's marks, as loupe()'s: a mark keeps nothing of it outside the view. */
+  aside?: boolean;
 };
 
 /** A data point and its distance from the pointer in CSS pixels. */
@@ -31,8 +33,13 @@ export type Hit = {
   x: number;
   y: number;
   distance: number;
-  /** The row's own value where y is not it, such as a stacked bar's, which y places at its top. */
+  /** The row's own value where its place is not it, such as a stacked bar's, which y places at its top. */
   value?: number;
+  /**
+   * The axis that carries the hit's value, `value` where given, else its place on that axis: absent, the mark's y axis;
+   * 'x', as a lying bar's; null where the hit has no single value, as a heatmap cell, a box or a candle.
+   */
+  valueAxis?: 'x' | null;
   /** Which row of the mark was hit, when it draws one shape per row. */
   row?: number;
   /**
@@ -223,6 +230,11 @@ export type Mark = {
   places?: Col[];
   /** Where row i stands along its axis as last drawn, in the marks' space, which a slot or a cap can move off its data. */
   stand?(i: number): number;
+  /**
+   * Where each row is drawn along x in a view of this x origin and scale, from and to in the marks' space, NaN where a
+   * row draws nothing: what a loupe fits y over, as `channels.x` can reach past it. `channels.x` when left out.
+   */
+  drawnX?(view: Pick<View, 'ox' | 'kx' | 'dpr'>): Col[];
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.

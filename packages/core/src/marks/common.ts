@@ -1,3 +1,4 @@
+import { extent as bounds } from '../scale.js';
 import type { Col, DotShape, Edge, Mark, View } from '../types.js';
 
 export type Common = {
@@ -317,6 +318,70 @@ export function upTo(x: Col, v: number) {
     else b = mid;
   }
   return a;
+}
+
+/**
+ * Adds the extent of one mark between a and b on x, given its x and y channels; true if it added a finite value.
+ * A connected mark's x is ascending, so its rows are found by binary search, and its values at the two edges count too.
+ * A row counts only where every value of it is a number, as a mark draws nothing of it otherwise.
+ */
+export function extentIn(k: Mark, X: Col[], Y: Col[], a: number, b: number, add: (v: number) => void) {
+  let seen = false;
+  const put = (v: number) => {
+    if (!Number.isFinite(v)) return;
+    seen = true;
+    add(v);
+  };
+  const n = k.points;
+  const rows = Y.filter(c => c.length === n);
+  // A mark with no y per row, such as a heatmap, is given by its bounds and shows whole where it reaches into the window.
+  if (!rows.length) {
+    const [p, q] = X.length ? bounds(X) : [a, b];
+    if (p <= b && q >= a) for (const c of Y) for (let i = 0; i < c.length; i++) put(c[i]!);
+    return seen;
+  }
+  const [only] = rows;
+  const take =
+    rows.length === 1
+      ? (i: number) => put(only![i]!)
+      : (i: number) => {
+          for (const c of rows) if (!Number.isFinite(c[i]!)) return;
+          for (const c of rows) put(c[i]!);
+        };
+  if (!X.some(c => c.length === n)) {
+    for (let i = 0; i < n; i++) take(i);
+  } else if (k.sampleAtX && X.length === 1) {
+    const x = X[0]!;
+    let from = upTo(x, a);
+    while (from > 0 && x[from - 1] === a) from--;
+    for (let i = from, to = upTo(x, b); i < to; i++) take(i);
+    for (const v of [a, b]) {
+      if (!(v <= x[n - 1]!)) continue;
+      // Which of the two a smooth curve draws depends on the pixel columns, so both count.
+      for (const s of [k.sampleAtX(v), k.sampleAtX(v, true)]) {
+        if (typeof s === 'number') put(s);
+        else if (s) {
+          put(s.y1);
+          put(s.y2);
+        }
+      }
+    }
+  } else {
+    const across = X.filter(c => c.length === n || c.length === 1);
+    for (let i = 0; i < n; i++) {
+      let p = Infinity;
+      let q = -Infinity;
+      for (const c of across) {
+        const v = c[c.length === 1 ? 0 : i]!;
+        p = Math.min(p, v);
+        q = Math.max(q, v);
+      }
+      if (p <= b && q >= a) take(i);
+    }
+  }
+  // A column shorter than the rows, such as a bar's zero baseline, counts whole once the mark shows.
+  if (seen) for (const c of Y) if (c.length !== n) for (let i = 0; i < c.length; i++) put(c[i]!);
+  return seen;
 }
 
 /** The row whose x is nearest, the last of equal ones; -1 where there is none. x ascends. */

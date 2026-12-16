@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { build, type Rolldown } from 'vite';
-import { expectChartDrawn, hover, tooltipOf, watch } from './charts';
+import { expectChartDrawn, hover, loupeOf, tooltipOf, watch } from './charts';
 
 const host = new URL('../host/csp/', import.meta.url);
 const STRICT = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:";
@@ -67,6 +67,11 @@ for (const [name, policy] of [
       await hover(page, chart);
       await expect(tooltipOf(chart)).toBeVisible();
     }
+    const lens = page.locator('#loupe');
+    await expectChartDrawn(page, lens);
+    await hover(page, lens);
+    await expect(tooltipOf(lens)).toBeVisible();
+    await expect(loupeOf(lens)).toBeVisible();
     expect(await page.evaluate(() => (globalThis as { violations?: string[] }).violations)).toEqual([]);
     expect(errors).toEqual([]);
   });

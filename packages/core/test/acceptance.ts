@@ -225,7 +225,22 @@ export const SPECIMENS_16: readonly Specimen[] = [
     ];
   }),
 ];
-export const ALL_SPECIMENS = [...SPECIMENS, ...SPECIMENS_14, ...SPECIMENS_15, ...SPECIMENS_16];
+/** loupe on each kind the schema gives it, small enough for the specimens' charts, beside the same chart without. */
+export const SPECIMENS_17: readonly Specimen[] = (
+  ['line', 'area', 'bar', 'scatter', 'combo', 'histogram', 'boxPlot', 'candlestick', 'heatmap'] as const
+).map((kind): Specimen => [
+  kind,
+  `${kind} loupe`,
+  { ...BASES[kind], loupe: { size: [60, 40], place: kind === 'line' ? 'beside' : 'top-left' } },
+  BASES[kind],
+]);
+export const ALL_SPECIMENS = [
+  ...SPECIMENS,
+  ...SPECIMENS_14,
+  ...SPECIMENS_15,
+  ...SPECIMENS_16,
+  ...SPECIMENS_17,
+];
 
 /** The chart function of each specimen's kind. */
 export const CHARTS = {

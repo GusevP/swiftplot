@@ -7,7 +7,7 @@ import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
-import { across, capped, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
+import { across, capped, columns, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
 import { Path } from '../blank.js';
 
 /**
@@ -133,10 +133,13 @@ type Strength = (row: number) => number;
 /** The strength each member of a stack last drew its rows at, by its laid options, for a total written on another member. */
 const strengths = new WeakMap<BarOptions | Arranged, Strength>();
 
-/** The strength paint() and select() last drew each row at, the chart's dim included. */
-const drawing = (o: BarOptions, n: number) => {
+/** The strength paint() and select() last drew each row at, the chart's dim included; kept for the totals unless aside. */
+const drawing = (o: BarOptions, n: number, aside?: boolean) => {
   let at: Strength = () => 1;
-  const set = (s: Strength) => void strengths.set(o, (at = s));
+  const set = (s: Strength) => {
+    at = s;
+    if (!aside) strengths.set(o, s);
+  };
   return {
     at: (i: number) => at(i),
     paint: (k: number, row?: number, rest = 1) =>
@@ -237,15 +240,20 @@ const bounds = (o: BarOptions): Bounds => ({
 
 // The gap and the cap come off a bar's thickness: its width, or its height when it lies down.
 export const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
+export const lying = (k: Mark) => k.type === 'bar' && lies(k.options as Laid);
 
-/** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. */
-const cut = (o: BarOptions, own: Bounds, { kx, ky, dpr }: View): Bounds => {
+/** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. A lying bar needs `ky`. */
+const cut = (
+  o: BarOptions,
+  own: Bounds,
+  { kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>,
+): Bounds => {
   const flat = lies(o);
   const [a, b] = capped(
     flat ? own.y1 : own.x1,
     flat ? own.y2 : own.x2,
     o.maxWidth,
-    flat ? ky : kx,
+    flat ? ky! : kx,
     dpr,
     (o as Laid).slot,
   );
@@ -258,7 +266,11 @@ const MORPH_MAX = 2000;
 
 // Edges are snapped to device pixels so neighbours meet without a seam. Holds l, t, r, b per bar,
 // as doubles: a bar far outside the domain must not wrap round into view as a 32-bit integer would.
-function boxes({ x1, x2, y1, y2 }: Bounds, { ox, kx, oy, ky }: View, [gapX, gapY] = [0, 0]) {
+function boxes(
+  { x1, x2, y1, y2 }: Bounds,
+  { ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>,
+  [gapX, gapY] = [0, 0],
+) {
   const box = new Float64Array(x2.length * 4);
   for (let i = 0, j = 0; j < box.length; i++, j += 4) {
     const xa = x1 ? x1[i]! : 0;
@@ -418,8 +430,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   let fit: [k: number, dpr: number, Bounds] | undefined;
   const fitted = (view: View) => {
     const k = flat ? view.ky : view.kx;
-    if (fit?.[0] !== k || fit[1] !== view.dpr) fit = [k, view.dpr, cut(o, own, view)];
-    return fit[2];
+    if (fit?.[0] === k && fit[1] === view.dpr) return fit[2];
+    const made = cut(o, own, view);
+    if (!view.aside) fit = [k, view.dpr, made];
+    return made;
   };
   const said: Said | undefined =
     stacked ??
@@ -531,7 +545,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const y1i = y1 ? y1[i]! : 0;
     const extra = { ...(value && { value: value[i]! }), ...(colors && { color: colors[i]! }) };
     return flat
-      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, ...extra }
+      ? { x: x2[i]!, y: (y1i + y2[i]!) / 2, distance, row: i, valueAxis: 'x' as const, ...extra }
       : { x: ((x1 ? x1[i]! : 0) + x2[i]!) / 2, y: y2[i]!, distance, row: i, ...extra };
   };
   const answers = (
@@ -570,7 +584,11 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   };
   return {
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
-    ...(!flat && byX(() => spansOf(o, own, value))),
+    ...(!flat && {
+      ...byX(() => spansOf(o, own, value)),
+      drawnX: (view: Pick<View, 'ox' | 'kx' | 'dpr'>) =>
+        columns(boxes(cut(o, own, view), { ...view, oy: 0, ky: 0 }, gaps(view.dpr)), 4, 2, view),
+    }),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
       const { ctx } = view;
@@ -579,7 +597,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const full = shaped(box, view);
       const inks = new Map([...hues].map(c => [c, painter(ctx, o.fill, c)]));
       const ink = (i: number) => inks.get(shade(i))!;
-      const drawn = drawing(o, n);
+      const drawn = drawing(o, n, view.aside);
       const fill = (made: [string, Path2D][]) => {
         for (const [c, path] of made) {
           ctx.fillStyle = inks.get(c)!([]);

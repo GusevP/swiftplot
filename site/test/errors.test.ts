@@ -5,6 +5,7 @@ import {
   dots,
   line,
   linked,
+  loupe,
   onClick,
   onHover,
   plot,
@@ -15,7 +16,7 @@ import {
   tooltip,
 } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import guide from '../../llms-full.txt?raw';
 import { assign, type Family, type FieldProps } from '../../packages/core/src/charts/fields';
 import { source, type Data } from '../../packages/core/src/charts/source';
@@ -344,9 +345,14 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'sync does not apply, as there is no x axis': () => ({ sync: 'a' }),
   'sync takes a string, a link from sync() or { key, view }': () => ({ sync: { key: 1 } }),
   'by is an option of sync(), not of the sync prop': () => ({ sync: { key: 'a', by: (k: number) => k } }),
+  'loupe takes true, false or an object': () => ({ loupe: 'x' }),
+  "loupe: mode does not apply, as the tooltip's text gives it": () => ({ loupe: { mode: 'x' } }),
+  "loupe needs import 'swiftplot/loupe'": () => ({ loupe: true }),
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
+// Told on the console, not thrown, as the chart still draws.
+const logged = new Set(["loupe needs import 'swiftplot/loupe'"]);
 
 // A mark's own error, which no chart's props can reach.
 const marks: Record<string, () => unknown> = {
@@ -405,6 +411,23 @@ const marks: Record<string, () => unknown> = {
     } as never),
   'linked: takes a string or a link from sync()': () => linked(1 as never),
   'linked: by is an option of sync(), not of linked()': () => linked('a', { by: (k: number) => k } as never),
+  'loupe: zoom takes a number of 1 or more': () => loupe({ zoom: 0.5 }),
+  'loupe: size takes two positive numbers': () => loupe({ size: [200, 0] }),
+  "loupe: mode takes 'x' or 'nearest'": () => loupe({ mode: 'y' as never }),
+  "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'": () =>
+    loupe({ place: 'left' as never }),
+  "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'": () =>
+    loupe({ parts: 'line' as never }),
+  'loupe: caption takes a function': () => loupe({ caption: 'x' as never }),
+  'loupe: badge takes a function': () => loupe({ badge: 'y' as never }),
+  "loupe: needs frame 'axes'": () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      frame: 'polar',
+      marks: [],
+      use: [loupe()],
+    }),
   'tooltip: missing takes a string or null': () =>
     tooltip({ mode: 'x', title: String, value: String, missing: 0 as never }),
   'tooltip: after takes a function': () =>
@@ -517,6 +540,13 @@ describe('the errors of each chart', () => {
     const data = ['treemapChart', 'sunburstChart'].includes(chart) ? root : [row];
     const props = { data, ...fine[chart].props, ...faults[message]?.(chart) };
     const { spec } = charts[chart] as unknown as { spec: (p: Given) => unknown };
+    if (logged.has(message)) {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(() => spec(props)).not.toThrow();
+      expect(error).toHaveBeenCalledWith(expect.stringContaining(message));
+      error.mockRestore();
+      return;
+    }
     const made =
       marks[message] ??
       (() => (drawn.has(message) ? plot({} as HTMLElement, spec(props) as never) : spec(props)));

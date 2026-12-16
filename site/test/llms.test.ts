@@ -178,6 +178,20 @@ test('llms-full.txt has the tooltip of 0.16: valueFormat, a title and rows, afte
   expect(full).not.toContain("swiftplot's names the bar nearest the pointer");
 });
 
+test('llms-full.txt has the loupe of 0.17: the prop, its import and loupe() in use', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
+  const row = props.split('\n').find(line => line.startsWith('| `loupe` |'))!;
+  for (const text of [
+    "import 'swiftplot/loupe'",
+    'swiftplot/element/all',
+    '{ zoom, size, parts, place, caption, badge }',
+  ])
+    expect(row).toContain(text);
+  const explicit = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))!;
+  expect(explicit).toContain('loupe({ zoom, size, mode, parts, place, caption, badge })');
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(

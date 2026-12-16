@@ -15,6 +15,7 @@ import { onLayout } from '../features/onLayout.js';
 import { reading, xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
+import { DIM } from '../features/unprinted.js';
 import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
@@ -36,6 +37,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
+import { registry } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
@@ -52,6 +54,8 @@ import type {
   HistogramProps,
   HoverColor,
   Input,
+  Loupe,
+  LoupeProps,
   LineProps,
   NearestTooltipProps,
   PieProps,
@@ -74,7 +78,7 @@ export const defined = <T extends object>(o: T) =>
 export const on = <T extends object>(v: boolean | T | undefined): T | false =>
   v === true ? ({} as T) : v || false;
 
-export const dimOf = (p: Pick<Base, 'dim'>) => (p.dim === false ? 1 : (p.dim ?? 0.3));
+export const dimOf = (p: Pick<Base, 'dim'>) => (p.dim === false ? 1 : (p.dim ?? DIM));
 
 export const sizeOf = (p: Omit<Base, 'tooltip'>) =>
   defined({
@@ -93,6 +97,7 @@ export const featuresOf = (
     > &
     Following &
     Crosshair &
+    Loupe &
     HoverColor,
   listed: number,
 ) => ({
@@ -100,6 +105,7 @@ export const featuresOf = (
   // Even where nothing is dimmed, a tooltip's focus clears the rows `selected` while it shows.
   focus: p.tooltip !== false || dimOf(p) < 1 || p.hoverColor !== undefined,
   crosshair: p.crosshair !== false,
+  loupe: registry.loupe ? on(p.loupe) : false,
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
@@ -129,7 +135,8 @@ const listedIn = (feature: Feature, order?: () => readonly string[] | undefined)
 
 /** The features that show what the pointer is over, all reading one text; `box` is that text with the box's own reach. */
 export const hovers = (
-  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'> & { columns?: boolean },
+  f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'> &
+    Partial<Pick<ReturnType<typeof featuresOf>, 'loupe'>> & { columns?: boolean },
   tip: Grouped,
   box = tip,
 ): Feature[] =>
@@ -138,6 +145,7 @@ export const hovers = (
     f.tooltip && grouped(box, tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
     f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
+    f.loupe && registry.loupe?.(f.loupe, box, tip),
   ].filter(x => !!x);
 
 type Tip = XTooltipProps | NearestTooltipProps;
@@ -175,6 +183,60 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
   for (const k of mode === 'x' ? ['text'] : BY_X)
     if (t[k] !== undefined) throw new Error(`${name}: tooltip: ${k} ${reads}`);
   return t as Tip;
+};
+
+/**
+ * An easy chart's `loupe`, its options through loupe()'s own checks where `swiftplot/loupe` is imported; its mode is
+ * the tooltip's. True where a loupe is asked for.
+ */
+export const loupeGiven = (name: string, loupe: unknown) => {
+  if (loupe === undefined || loupe === false) return false;
+  if (loupe !== true && (!loupe || typeof loupe !== 'object' || Array.isArray(loupe)))
+    throw new TypeError(`${name}: loupe takes true, false or an object`);
+  if ((loupe as { mode?: unknown }).mode !== undefined)
+    throw new Error(`${name}: loupe: mode does not apply, as the tooltip's text gives it`);
+  if (registry.loupe && loupe !== true)
+    try {
+      registry.loupe(loupe);
+    } catch (e) {
+      throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
+    }
+  return true;
+};
+
+/** Tells once a chart that a loupe was asked for without `import 'swiftplot/loupe'`. */
+export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
+  if (!registry.loupe)
+    context.memo('loupe.missing', [], () =>
+      console.error(
+        `${name}: loupe needs import 'swiftplot/loupe' in the app (two copies of swiftplot also cause this); drawn without it`,
+      ),
+    );
+};
+
+/**
+ * `loupe` with its `caption` and `badge` read from the build last adopted, through `keep()`, so that a new function
+ * rebuilds nothing.
+ */
+export const loupeLive = (
+  loupe: Loupe['loupe'],
+  context: Pick<Context, 'memo'>,
+): [loupe: Loupe['loupe'], keep: () => void] => {
+  const l = typeof loupe === 'object' ? loupe : undefined;
+  const live = context.memo('loupe.given', [], () => {
+    const o: Required<Pick<LoupeProps, 'caption' | 'badge'>> & { current?: LoupeProps } = {
+      current: l,
+      caption: x => o.current!.caption!(x),
+      badge: p => o.current!.badge!(p),
+    };
+    return o;
+  });
+  return [
+    l && (l.caption || l.badge)
+      ? { ...l, caption: l.caption && live.caption, badge: l.badge && live.badge }
+      : loupe,
+    () => (live.current = l),
+  ];
 };
 
 export const live = (get: () => unknown) => ({ get, enumerable: true });
@@ -227,7 +289,11 @@ const laidOn = new WeakMap<Grouped, [tip: Grouped, box: Grouped]>();
 const withTip =
   <P extends ControllerProps>(name: string, build: Build<P>): Build<P> =>
   (p, context) => {
-    const b = build(p, context);
+    const asked = (p as Loupe).loupe;
+    const wanted = loupeGiven(name, asked);
+    const [loupe, keep] = loupeLive(asked, context);
+    const b = build(loupe === asked ? p : { ...p, loupe }, context);
+    if (wanted) unloaded(name, context);
     const own = b.text;
     if (!own) return b;
     const given = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
@@ -245,12 +311,18 @@ const withTip =
     const { rowKey } = b;
     const adopt = () => {
       ref.current = given;
+      keep();
       b.adopt?.();
     };
     return {
       ...b,
       features: [b.features, own.mode],
-      texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip],
+      texts: [
+        b.texts,
+        (p as Pick<Base, 'tooltip'>).tooltip,
+        (asked as LoupeProps)?.caption,
+        (asked as LoupeProps)?.badge,
+      ],
       text: tip,
       ...(rowKey && { rowKey: (x: number) => (read() as XTooltipProps | undefined)?.snap?.(x) ?? rowKey(x) }),
       adopt,
@@ -469,7 +541,7 @@ export const unfocused = (name: string) =>
   `${name}: focused does not apply, as its ids are the parts of one mark`;
 
 export function noAxes(p: object, name: string) {
-  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'follow'])
+  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'follow', 'loupe'])
     if (given(p, k)) throw new Error(`${name}: ${k} does not apply, as there are no axes`);
 }
 

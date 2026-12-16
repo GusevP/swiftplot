@@ -3,12 +3,12 @@ import { middle, nearest, worth } from '../marks/common.js';
 import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
 import { totalsUnder, upward, type TreeColumns } from '../marks/tree.js';
-import { MISSING, readable, xsOf } from '../features/describe.js';
+import { MISSING, readable, valueOf, xsOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
-import type { Axis, Col, Mark, Options, Span } from '../types.js';
+import type { Axis, Col, Hit, Mark, Options, Span } from '../types.js';
 import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
 import { bandTitle, timeTitle } from './defaults.js';
@@ -277,8 +277,22 @@ export function defaultTip(
   let writer: ReturnType<typeof numberText> | undefined;
   const written = (v: number | Decimal) => (writer ??= numberText(o.locale))(v);
   const real = (k: 'x' | 'y' | 'y2', v: number) => o[k]?.from?.(v, o[k]) ?? v;
+  const write = (v: number, axis?: 'x' | 'y' | 'y2') => (axis === 'x' ? x : axis === 'y2' ? y2 : y)(v);
+  /** A dodged bar's category, off which its own slot stands, in the marks' space. */
+  const slotOf = (mark: Mark, row: number | undefined) =>
+    isBar(mark) ? mark.options.slot?.at[row!] : undefined;
+  /** Where a hit whose value is on x stands on its y axis, written: a dodged bar's own place, else its y. */
+  const placeOn = (hit: Hit & { mark: Mark }, axis: 'y' | 'y2') =>
+    (axis === 'y2' ? y2 : y)(real(axis, slotOf(hit.mark, hit.row) ?? hit.y));
   return {
     mode: 'nearest',
+    xTitle: (v, _row, hit) => {
+      const axis = hit?.mark.yAxis === 'y2' && o.y2 ? 'y2' : 'y';
+      if (hit && valueOf(hit, axis)?.[1] === 'x') return placeOn(hit, axis);
+      const place = hit && slotOf(hit.mark, hit.row);
+      return x(place === undefined ? v : real('x', place));
+    },
+    valueText: write,
     lying: () => {
       const bars = shown().filter(isBar);
       return bars.length > 0 && bars.every(down);
@@ -296,14 +310,11 @@ export function defaultTip(
             held === undefined ? '' : added && value === undefined ? written(held) : number(held as number),
           ) || MISSING
         );
-      const onY = axis === 'y2' ? y2 : y;
-      const place = isBar(mark) ? mark.options.slot?.at[row!] : undefined;
-      if (down(mark)) {
-        const at = place === undefined ? atY : real(axis ?? 'y', place);
-        return `${onY(at)} · ${of(label, x(value === undefined ? atX : real('x', value)))}`;
-      }
+      const along = valueOf(hit!, axis ?? 'y');
+      if (along?.[1] === 'x') return `${placeOn(hit!, axis ?? 'y')} · ${of(label, x(real('x', along[0])))}`;
+      const place = slotOf(mark, row);
       const at = x(place === undefined ? atX : real('x', place));
-      const said = onY(atY);
+      const said = write(atY, axis);
       return mark.type === 'heatmap' && held !== undefined
         ? `${at} · ${said} · ${of(label, number(held as number))}`
         : `${at} · ${of(label, said)}`;

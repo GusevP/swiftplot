@@ -47,6 +47,10 @@ import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
+import { GAP } from '../src/place.js';
+import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
+import '../src/loupe.js';
+import { nearTexts } from '../src/features/tooltip.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
@@ -72,12 +76,14 @@ import {
   dots,
   fiveNumbers,
   gradient,
+  heatmap,
   hover as hoverOf,
   legend,
   line,
   linked,
   type Link,
   monotoneX,
+  nearestOnLine,
   onClick as onClickOf,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
@@ -87,6 +93,7 @@ import {
   sync,
   table as tableOf,
   ticked,
+  ticks,
   time,
   toBlob,
   tooltip,
@@ -96,7 +103,7 @@ import {
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
 import type { TooltipSeries } from '../src/features/tooltip.js';
-import type { BarOptions } from '../src/marks/bar.js';
+import { lying as lies, type BarOptions } from '../src/marks/bar.js';
 import { dashed } from '../src/marks/dashed.js';
 import { totalsUnder } from '../src/marks/tree.js';
 import type { ColorScale } from '../src/scales/color.js';
@@ -104,6 +111,7 @@ import type { Axis, Col, Feature, Hit, Hover, Internals, Layout, Mark, Options, 
 import { palette, paletteDark, type Gradient } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
+  boldRows,
   click,
   decode,
   doubleClick,
@@ -112,6 +120,8 @@ import {
   host,
   hover,
   leaderRuns,
+  loupeBox,
+  loupeTexts,
   middleOf,
   nextFrame,
   pixel,
@@ -121,6 +131,7 @@ import {
   reddish,
   bluish,
   runOf,
+  shows as boxShows,
   snapshot,
   tipOf,
   tipBoxOf,
@@ -139,6 +150,8 @@ import {
   SPECIMENS_14,
   SPECIMENS_15,
   SPECIMENS_16,
+  SPECIMENS_17,
+  REACH_KINDS,
   answered,
   specOf,
 } from './acceptance.js';
@@ -14004,7 +14017,15 @@ test.each<[string, (x: Col) => Mark[]]>([
   const read = (x: Col, axis: Axis) => {
     const list = marks(x);
     const tip = defaultTip({ marks: list, x: axis }, () => list, { memo });
-    const hit = { x: x[1]!, y: 2, distance: 0, row: 1, mark: list[0]! };
+    // As the mark reports it: a lying bar declares its value on x.
+    const hit = {
+      x: x[1]!,
+      y: 2,
+      distance: 0,
+      row: 1,
+      mark: list[0]!,
+      ...(lies(list[0]!) && { valueAxis: 'x' }),
+    };
     return tip.mode === 'x' ? tip.title(x[1]!) : tip.text('', x[1]!, 2, undefined, '', 'y', hit as never);
   };
   const axis = time({ label: '' });
@@ -14049,7 +14070,7 @@ test('the default title of a heatmap and of level error bars has the time where 
     x2: [t + 12 * H, t + 16 * H],
     color: RED,
   });
-  expect(pointed(100, 50, { x, marks: [level] })![0]).toMatch(/^2026-01-01 12:30/);
+  expect(pointed(100, 50, { x, marks: [level] })![0]).toBe('2 kg · 2026-01-01 12:30');
 });
 
 const HOUR = 36e5;
@@ -14156,7 +14177,7 @@ test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?
   ['a heatmap over a clock change', 'y', () => [grid(1, 100, { y: FOLD, x: [0, 10] })], 'fold'],
 ])(
   'the default titles over %s on %s are those of the times its hits report, no two alike',
-  (name, on, marks, at) => {
+  (_name, on, marks, at) => {
     const t = Date.UTC(2026, 0, 1);
     const domain = (
       at === 'minutes'
@@ -14177,16 +14198,21 @@ test.each<[string, 'x' | 'y', (c: (...days: number[]) => Col) => Mark[], string?
         onHover,
       }),
     );
-    const titles = new Map<number, string[]>();
+    const titles = new Map<number, string>();
     for (let px = 3; px < 200; px += 10)
       for (let py = 2; py < 100; py += 5) {
         hover(el, px, py);
         const hit = lastHit(onHover);
-        if (hit) titles.set(hit[on], tipRows(el)![0]!.split(' · '));
+        // A hit whose value is on x writes its place on y first.
+        if (hit)
+          titles.set(
+            hit[on],
+            tipRows(el)![0]!.split(' · ')[(on === 'x') === (hit.valueAxis === 'x') ? 1 : 0]!,
+          );
       }
     expect(titles.size).toBeGreaterThan(1);
     const times = [...titles.keys()];
-    const read = times.map(v => titles.get(v)![(on === 'x') === name.startsWith('lying') ? 1 : 0]!);
+    const read = times.map(v => titles.get(v)!);
     expect(new Set(read).size).toBe(times.length);
     expect(read).toEqual(times.map(timeTitle([times], zone, true)));
   },
@@ -24861,6 +24887,16 @@ test('acceptance: the specimens of 0.16 give valueFormat to every kind and axis 
   }
 });
 
+test('acceptance: the specimens of 0.17 give loupe to every kind the schema gives it, and each shows its box', () => {
+  expect(SPECIMENS_17.map(([kind]) => kind).sort()).toEqual(takers('loupe').sort());
+  for (const [kind, name, props] of SPECIMENS_17) {
+    const el = host();
+    (CHARTS[kind] as unknown as Loose)(el, props);
+    hover(el, 150, 100);
+    expect(boxShows(loupeBox(el)), name).toBe(true);
+  }
+});
+
 const STRUCTURED = { title: 'T', rows: [{ label: 'L', value: 'V' }] };
 /** Rows of two series, b with a gap at x 1. */
 const HOLED_ROWS = [
@@ -24995,4 +25031,1231 @@ test('acceptance: reach given in tooltip reaches the box on every kind whose box
   expect(moved.sort()).toEqual(['comboChart', 'histogramChart', 'radarChart', 'scatterChart']);
   for (const [none, given, far] of Object.values(counts))
     expect(none! <= given! && given! <= far!).toBe(true);
+});
+
+test("the loupe's extent over an easy chart's laid marks: a stack whole with its baseline, a candle past its centre", () => {
+  const laid = (o: Options) => {
+    let chart!: Internals;
+    plot(host(), { ...o, use: [c => ((chart = c), { destroy() {} })] });
+    return chart.marks();
+  };
+  const over = (marks: readonly Mark[], [a, b]: [number, number]) =>
+    extentOver(marks, [a, b], { ox: -a * 100, kx: 100, dpr: 1 });
+  const data = [
+    { c: 'a', v: 4, s: 'p' },
+    { c: 'a', v: 7, s: 'q' },
+  ];
+  const stack = laid(barChart.spec({ data, x: 'c', y: 'v', series: 's', stack: true, ...BOX }));
+  expect(stack).toHaveLength(2);
+  expect(over(stack, [-0.1, 0.1])).toEqual([0, 11]);
+  const one = { ...candles()[0]!, n: 5 };
+  const candle = laid(candlestickChart.spec({ data: [one], x: 'n', ...BOX }));
+  // The body runs 4.7 to 5.3.
+  expect(over(candle, [5.1, 5.2])).toEqual([10, 90]);
+  expect(over(candle, [5.4, 5.5])).toBeUndefined();
+});
+
+test("the loupe by the nearest point reads a histogram's bar and a candle from a hit, y fitted to what its window draws", async () => {
+  const shown = async (o: Options, at: (chart: Internals) => [number, number]) => {
+    const el = host();
+    let chart!: Internals;
+    plot(el, {
+      ...o,
+      // Room for the loupe's box beside the 100 px plot, whatever the caption's font takes.
+      width: 500,
+      height: 300,
+      margin: { ...ZERO, right: 400, bottom: 200 },
+      use: [loupe({ mode: 'nearest', size: [80, 80] }), c => ((chart = c), { destroy() {} })],
+    });
+    const [px, py] = at(chart);
+    hover(el, px, py);
+    await nextFrame();
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const nth = [...el.querySelectorAll('canvas')].indexOf(box.querySelector('canvas')!);
+    return runOf(el, 40, nth, p => p[3]! > 0, true, 80);
+  };
+  // One bin of 9 in the middle, 10 CSS px of it in the loupe: from its top to the baseline.
+  const [top, bottom] = await shown(histogramChart.spec({ data: [1, 3, 5, 5, 5, 7, 9], ...BOX }), c => [
+    50,
+    c.yPx(1),
+  ]);
+  expect([top, bottom]).toEqual([expect.toBeOneOf([0, 1, 2, 3, 4, 5, 6, 7, 8]), expect.toBeOneOf([79, 80])]);
+  // The middle candle runs from 15 to 85: its wick spans the loupe.
+  const data = candles().map((c, i) => ({ ...c, n: [2, 8, 5][i]! }));
+  const [high, low] = await shown(candlestickChart.spec({ data, x: 'n', ...BOX }), c => [
+    c.xPx(5),
+    c.yPx(50),
+  ]);
+  expect(high).toBeLessThan(12);
+  expect(low).toBeGreaterThan(68);
+});
+
+test.each([
+  ['hourly', (i: number) => `2024-03-10T${String(i).padStart(2, '0')}:00:00Z`, true],
+  ['daily', (i: number) => `2024-03-${String(i + 1).padStart(2, '0')}`, false],
+] as const)(
+  "the loupe's caption is the tooltip's title and its badge the focus' row, unit, locale and zone included (%s)",
+  async (_, at, timed) => {
+    const el = host();
+    let chart!: Internals;
+    const data = Array.from({ length: 10 }, (_, i) => ({ t: at(i), v: i * 1000.5, w: 20000 - i }));
+    const spec = lineChart.spec({
+      data,
+      x: 't',
+      y: ['v', 'w'],
+      locale: 'de-DE',
+      xAxis: { timeZone: 'Asia/Kolkata' },
+      yAxis: { valueFormat: v => `${v} / day` },
+      ...BOX,
+    });
+    plot(el, { ...spec, use: [...spec.use!, loupe(), c => ((chart = c), { destroy() {} })] });
+    const x = chart.marks()[0]!.channels.x[0]![4]!;
+    hover(el, chart.xPx(x), chart.yPx(4 * 1000.5));
+    const tip = tipBoxOf(el)!;
+    const bold = [...tip.children].find(
+      r => (r as HTMLElement).style.display === 'contents' && (r as HTMLElement).style.fontWeight === 'bold',
+    )!;
+    const [caption, badge] = loupeTexts(el);
+    expect(caption).toBe(tip.children[0]!.textContent);
+    expect(badge).toBe(bold.children[1]!.textContent);
+    expect(badge).toBe('4002 / day');
+    expect(caption!.includes(':')).toBe(timed);
+  },
+);
+
+test("the loupe by the nearest point writes a stacked bar's own value, not its stack's top", () => {
+  const el = host();
+  let chart!: Internals;
+  const data = [
+    { c: 'a', v: 4, s: 'p' },
+    { c: 'a', v: 7, s: 'q' },
+  ];
+  const spec = barChart.spec({ data, x: 'c', y: 'v', series: 's', stack: true, ...BOX });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(0), chart.yPx(9));
+  expect(loupeTexts(el)).toEqual(['a', '7']);
+});
+
+test("the loupe's caption of a time candle is the row's date, the tooltip's text on or off", () => {
+  const data = candles();
+  const spec = candlestickChart.spec({ data, x: 'date', ...BOX });
+  const shown = (use: Options['use']) => {
+    const el = host();
+    let chart!: Internals;
+    plot(el, { ...spec, use: [...use!, c => ((chart = c), { destroy() {} })] });
+    const x = Date.UTC(2026, 10, 5);
+    hover(el, chart.xPx(x), chart.yPx(40));
+    return { el, chart, said: loupeTexts(el) };
+  };
+  const on = shown([...spec.use!, loupe({ mode: 'nearest' })]);
+  const [caption, badge] = on.said;
+  expect(caption).toMatch(/2026/);
+  expect(tipBoxOf(on.el)!.textContent!.startsWith(caption!)).toBe(true);
+  expect(badge).toBeNull();
+  const t = nearTexts.get(on.chart)!;
+  expect(shown([loupeWith({ mode: 'nearest' }, t)]).said).toEqual([caption, null]);
+});
+
+test("the loupe's caption of a scatter's dot on a time axis is the dot's date, as its tooltip writes it", () => {
+  const el = host();
+  let chart!: Internals;
+  const data = [
+    { d: '2026-11-03', v: 1 },
+    { d: '2026-11-05', v: 3 },
+  ];
+  const spec = scatterChart.spec({ data, x: 'd', y: 'v', ...BOX });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(Date.UTC(2026, 10, 5)), chart.yPx(3));
+  const [caption, badge] = loupeTexts(el);
+  expect(caption).toMatch(/2026/);
+  expect(tipBoxOf(el)!.textContent).toContain(caption);
+  expect(badge).toBe('3');
+});
+
+test("the loupe by the nearest point writes a scatter's y category, a scatter's and a nearest bar's yAxis.valueFormat, and a histogram's bin range and count as its tooltip does", () => {
+  const read = (spec: Options, at: (chart: Internals) => [number, number]) => {
+    const el = host();
+    let chart!: Internals;
+    plot(el, {
+      ...spec,
+      use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, ...at(chart));
+    const said = [...loupeTexts(el), tipBoxOf(el)!.textContent];
+    el.remove();
+    return said;
+  };
+  const named = [
+    { v: 1, c: 'p' },
+    { v: 3, c: 'q' },
+  ];
+  const [, category, tip] = read(scatterChart.spec({ data: named, x: 'v', y: 'c', ...BOX }), c => [
+    c.xPx(3),
+    c.yPx(1),
+  ]);
+  expect(category).toBe('q');
+  expect(tip).toContain('q');
+  const [, unit] = read(
+    scatterChart.spec({ data: named, x: 'v', y: 'v', yAxis: { valueFormat: v => `${v} kg` }, ...BOX }),
+    c => [c.xPx(3), c.yPx(3)],
+  );
+  expect(unit).toBe('3 kg');
+  // A stacked bar: its own value, not its stack's top.
+  const [, bar, barTip] = read(
+    barChart.spec({
+      data: [
+        { c: 'a', v: 4, s: 'p' },
+        { c: 'a', v: 7, s: 'q' },
+      ],
+      x: 'c',
+      y: 'v',
+      series: 's',
+      stack: true,
+      tooltip: { mode: 'nearest' },
+      yAxis: { valueFormat: v => `${v} kg` },
+      ...BOX,
+    }),
+    c => [c.xPx(0), c.yPx(9)],
+  );
+  expect(bar).toBe('7 kg');
+  expect(barTip).toContain('7 kg');
+  for (const [cumulative, count] of [
+    [undefined, '3 pages'],
+    ['share', '71.43%'],
+  ] as const) {
+    const [range, said, text] = read(
+      histogramChart.spec({
+        data: [1, 3, 5, 5, 5, 7, 9],
+        cumulative,
+        yAxis: cumulative ? undefined : { valueFormat: v => `${v} pages` },
+        ...BOX,
+      }),
+      c => [50, c.yPx(cumulative ? 0.5 : 1)],
+    );
+    expect(said).toBe(count);
+    expect(range).toMatch(/[–≤<]/);
+    expect(text!.startsWith(range!)).toBe(true);
+    expect(text).toContain(said);
+  }
+});
+
+const numeric = { label: '', domain: [0, 3] };
+const newYear = time({ label: '', domain: [Date.UTC(2025, 11, 31), Date.UTC(2026, 0, 3)] });
+test.each([
+  ['a y sum off by an ulp', numeric, [1, 2], '1', { label: '', domain: [0, 1] }, [0.1 + 0.2, 1 / 3], '0.3'],
+  [
+    'a time y axis',
+    numeric,
+    [1, 2],
+    '1',
+    newYear,
+    [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)],
+    '2026-01-01',
+  ],
+  ['an x sum off by an ulp', { label: '', domain: [0, 1] }, [0.1 + 0.2, 1 / 3], '0.3', numeric, [1, 2], '1'],
+  [
+    'a time x axis',
+    newYear,
+    [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)],
+    '2026-01-01',
+    numeric,
+    [1, 2],
+    '1',
+  ],
+  ['dodged bars on a linear x', numeric, [1, 2], '1', numeric, [1, 2], '1', 0.8],
+  [
+    'dodged bars on a time x',
+    newYear,
+    [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)],
+    '2026-01-01',
+    numeric,
+    [1, 2],
+    '1',
+    0.8 * 864e5,
+  ],
+] as const)(
+  "mount's loupe by the nearest point writes its caption and badge as the axes' own tooltip text does: %s",
+  (_, x, xs, title, y, ys, said, width?: number) => {
+    const el = host();
+    let chart!: Internals;
+    mount(el, {
+      width: 400,
+      height: 300,
+      x: x as Axis,
+      y: y as Axis,
+      marks:
+        width === undefined
+          ? [dots({ label: 'a', x: [...xs], y: [...ys], r: [4], color: RED })]
+          : ['a', 'b'].map(label => bar({ label, x: [...xs], y: [...ys], width, dodge: 'd', color: RED })),
+      loupe: true,
+      use: [c => ((chart = c), { destroy() {} })],
+    });
+    // A dodged bar's own middle, off its category on the left.
+    if (width === undefined) hover(el, chart.xPx(xs[0]), chart.yPx(ys[0]));
+    else hover(el, chart.xPx(xs[0] - width / 4), chart.yPx(ys[0] / 2));
+    expect(loupeTexts(el)).toEqual([title, said]);
+    expect(tipBoxOf(el)!.textContent).toBe(`${title} · a: ${said}`);
+  },
+);
+
+test("a loupe over lying bars shows all of x and whole category groups up y, moving only with the category hit, and writes that group's values as its tooltip does, in plot() and barChart()", async () => {
+  const data = ['Q1', 'Q2', 'Q3', 'Q4'].flatMap((c, i) =>
+    ['p', 'q', 'r'].map((s, j) => ({ c, s, v: [40, 2, 25][j]! + i })),
+  );
+  const props = {
+    data,
+    x: 'c' as const,
+    y: 'v' as const,
+    series: 's' as const,
+    horizontal: true,
+    width: 600,
+    height: 400,
+    xAxis: { domain: [0, 50] as [number, number], format: (v: number) => `${v} kg` },
+  };
+  let chart!: Internals;
+  const seen = async (el: HTMLElement, points: [number, number][]) => {
+    const plotted = () =>
+      [...el.querySelectorAll('div')].find(
+        d => (d.firstElementChild as HTMLElement | null)?.style.outlineOffset === '-1px',
+      )!;
+    const o = el.firstElementChild!.getBoundingClientRect();
+    const out = [];
+    for (const [px, py] of points) {
+      hover(el, px, py);
+      await nextFrame();
+      const r = plotted().firstElementChild!.getBoundingClientRect();
+      const box = loupeBox(el)!;
+      const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+      out.push({
+        window: [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top].map(v => Math.round(v)),
+        labels: labels.map(d => d.textContent).sort(),
+        // Where the short bar's label starts in the loupe; its bar ends 3 / 50 of the loupe's 200 px in.
+        short: labels.find(d => d.textContent === '3 kg')?.getBoundingClientRect().left,
+        from: box.getBoundingClientRect().left,
+        badge: loupeTexts(el)[1],
+        tip: tipBoxOf(el)!.textContent,
+      });
+    }
+    el.remove();
+    return out;
+  };
+  const el = host();
+  const spec = barChart.spec(props);
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  const m = chart.margin();
+  const group = (i: number) =>
+    [
+      m.left,
+      Math.min(chart.yPx(i - 0.5), chart.yPx(i + 0.5)),
+      600 - m.right,
+      Math.max(chart.yPx(i - 0.5), chart.yPx(i + 0.5)),
+    ].map(v => Math.round(v));
+  // Q2's short middle bar, a long bar of Q2, then one of Q3.
+  const points: [number, number][] = [
+    [chart.xPx(1), chart.yPx(1)],
+    [chart.xPx(20), chart.yPx(1.25)],
+    [chart.xPx(20), chart.yPx(2)],
+  ];
+  const [short, long, next] = await seen(el, points);
+  expect([short!.window, long!.window, next!.window]).toEqual([group(1), group(1), group(2)]);
+  expect([short!.labels, long!.labels, next!.labels]).toEqual([
+    ['26 kg', '3 kg', '41 kg'],
+    ['26 kg', '3 kg', '41 kg'],
+    ['27 kg', '4 kg', '42 kg'],
+  ]);
+  expect(short!.badge).toBe('3 kg');
+  expect(short!.tip).toContain('3 kg');
+  expect(short!.short! - short!.from).toBeGreaterThan(12);
+  const easy = host();
+  barChart(easy, { ...props, loupe: true });
+  expect(await seen(easy, points)).toEqual([short, long, next]);
+});
+
+test("a loupe over a lying stack writes every member's value where short members end on one row, each on a row of its own", async () => {
+  const stacks: [number[], [number, number]][] = [
+    [
+      [1, 2, 97],
+      [0, 100],
+    ],
+    [
+      [1, 1, 1, 97],
+      [0, 100],
+    ],
+    [
+      [-1, -2, -97],
+      [-100, 0],
+    ],
+    [
+      [0, 1, 2, 97],
+      [0, 100],
+    ],
+    [
+      [97, 1, 2],
+      [0, 100],
+    ],
+    [
+      [-97, -1, -2],
+      [-100, 0],
+    ],
+  ];
+  for (const [values, domain, dpr] of stacks.flatMap(([v, d]) => [1, 2].map(p => [v, d, p] as const))) {
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    const el = host();
+    let chart!: Internals;
+    const spec = barChart.spec({
+      data: ['a', 'b'].flatMap(c => values.map((v, j) => ({ c, s: `s${j}`, v: c === 'a' ? v : 50 }))),
+      x: 'c',
+      y: 'v',
+      series: 's',
+      stack: true,
+      horizontal: true,
+      width: 400,
+      height: 300,
+      xAxis: { domain, format: (v: number) => `${v} kg` },
+    });
+    plot(el, {
+      ...spec,
+      use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(values.reduce((a, b) => a + b) / 2), chart.yPx(0));
+    await nextFrame();
+    const box = loupeBox(el)!;
+    const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+    const where = `${values.join()} at ${dpr}`;
+    expect(labels.map(d => d.textContent).sort(), where).toEqual(
+      values
+        .filter(v => v !== 0)
+        .map(v => `${v} kg`)
+        .sort(),
+    );
+    const rects = labels.map(d => d.getBoundingClientRect());
+    for (const [i, a] of rects.entries())
+      for (const b of rects.slice(i + 1))
+        expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, where).toBe(
+          true,
+        );
+    // Each leader stays clear of every label's text, but for the pixel where it meets its own.
+    for (const line of [...box.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'))) {
+      const r = line.getBoundingClientRect();
+      for (const t of rects)
+        expect(
+          r.right <= t.left + 1 || t.right <= r.left + 1 || r.bottom <= t.top + 1 || t.bottom <= r.top + 1,
+          where,
+        ).toBe(true);
+    }
+    el.remove();
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
+  }
+});
+
+test('a loupe over lying bars writes their values again after the pointer passes over a whisker, which has none', async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: spans,
+    x: 'dose',
+    y: 'mean',
+    horizontal: true,
+    errorBars: SPREAD,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 10] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  const shown = () =>
+    [...loupeBox(el)!.querySelectorAll('div')]
+      .filter(d => d.style.textAlign === 'center' && d.isConnected)
+      .map(d => d.textContent);
+  hover(el, chart.xPx(3), chart.yPx(1));
+  await nextFrame();
+  expect(shown()).toContain('7');
+  hover(el, chart.xPx(8), chart.yPx(1));
+  await nextFrame();
+  expect(shown()).toEqual([]);
+  hover(el, chart.xPx(3), chart.yPx(1));
+  await nextFrame();
+  expect(shown()).toContain('7');
+  el.remove();
+});
+
+test('a loupe over a dense lying dodge leaves labels that cover one another on other rows to the writer, with no leaders', async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: Array.from({ length: 12 }, (_, j) => ({ c: 'a', s: `s${j}`, v: 30 })),
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(10), chart.yPx(0));
+  await nextFrame();
+  const box = loupeBox(el)!;
+  const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+  expect(labels.length).toBeGreaterThan(0);
+  expect(labels.length).toBeLessThan(12);
+  expect([...box.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'))).toEqual([]);
+  el.remove();
+});
+
+test('a loupe over a lying bar below zero writes its value beyond its end, on the left, as its badge does', async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', v: -3 },
+      { c: 'b', v: 40 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [-50, 50] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  hover(el, chart.xPx(-1), chart.yPx(0));
+  await nextFrame();
+  const box = loupeBox(el)!;
+  const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+  expect(labels.map(d => d.textContent)).toEqual([loupeTexts(el)[1]]);
+  // The bar runs from the middle of the loupe's 200 px to 3 / 100 of them left of it.
+  expect(labels[0]!.getBoundingClientRect().right - box.getBoundingClientRect().left).toBeLessThan(94);
+  el.remove();
+});
+
+test('a loupe over many lying categories adds whole groups round the one hit as many as fit zoom times higher, kept within the categories', async () => {
+  const el = host();
+  let chart!: Internals;
+  const data = Array.from({ length: 20 }, (_, i) => ({ c: `c${i}`, v: 10 + i }));
+  const spec = barChart.spec({
+    data,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest', zoom: 2 }), c => ((chart = c), { destroy() {} })],
+  });
+  const band = Math.abs(chart.yPx(1) - chart.yPx(0));
+  const many = Math.floor(140 / (band * 2));
+  expect(many).toBeGreaterThan(1);
+  const plotted = () =>
+    [...el.querySelectorAll('div')].find(
+      d => (d.firstElementChild as HTMLElement | null)?.style.outlineOffset === '-1px',
+    )!;
+  const spanAt = async (i: number) => {
+    hover(el, chart.xPx(5), chart.yPx(i));
+    await nextFrame();
+    const r = plotted().firstElementChild!.getBoundingClientRect();
+    return Math.round(r.height / band);
+  };
+  for (const i of [0, 10, 19]) expect(await spanAt(i), `at ${i}`).toBe(many);
+  const top =
+    plotted().firstElementChild!.getBoundingClientRect().top -
+    el.firstElementChild!.getBoundingClientRect().top;
+  expect(top).toBeCloseTo(Math.min(chart.yPx(19.5), chart.yPx(19.5 - many)), 0);
+  const labels = [...loupeBox(el)!.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+  expect(labels.map(d => d.textContent)).toEqual(['29']);
+  el.remove();
+});
+
+test("mount's loupe writes a lying bar's badge on x as its tooltip does, and an upright one's on y", () => {
+  for (const [mark, at, said] of [
+    [bar({ label: 'a', x: [7], y: [0.5], horizontal: true, color: RED }), [7, 0.5], '7 kg'],
+    [bar({ label: 'a', x: [0.5], y: [7], color: RED }), [0.5, 7], '7 m'],
+  ] as const) {
+    const el = host();
+    let chart!: Internals;
+    mount(el, {
+      width: 400,
+      height: 300,
+      x: { label: '', domain: [0, 10], format: v => `${v} kg` },
+      y: { label: '', domain: [0, 10], format: v => `${v} m` },
+      marks: [mark],
+      loupe: true,
+      use: [c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(at[0]) - 2, chart.yPx(at[1]));
+    expect(loupeTexts(el)[1]).toBe(said);
+    expect(tipBoxOf(el)!.textContent).toContain(`a: ${said}`);
+    el.remove();
+  }
+});
+test("mount's nearest tooltip and loupe over a level error bar or a stacked lying bar write its place on y, then its value on x", () => {
+  for (const [marks, at, title, said] of [
+    [
+      [
+        dots({ x: [5], y: [7], r: [3], color: RED }),
+        errorBars({ label: 'a', y: [7], x1: [2], x2: [8], point: [5], color: RED }),
+      ],
+      [7.5, 7],
+      '7 m',
+      'a: 5 kg',
+    ],
+    [
+      [
+        bar({ label: 'a', x: [3], y: [5], horizontal: true, stack: 's', color: RED }),
+        bar({ label: 'b', x: [4], y: [5], horizontal: true, stack: 's', color: RED }),
+      ],
+      [6, 5],
+      '5 m',
+      'b: 4 kg',
+    ],
+  ] as const) {
+    const el = host();
+    let chart!: Internals;
+    mount(el, {
+      width: 400,
+      height: 300,
+      x: { label: '', domain: [0, 10], format: v => `${v} kg` },
+      y: { label: '', domain: [0, 10], format: v => `${v} m` },
+      marks: [...marks],
+      loupe: true,
+      use: [c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(at[0]), chart.yPx(at[1]));
+    expect(tipRows(el)).toEqual([`${title} · ${said}`]);
+    expect(loupeTexts(el)).toEqual([title, said.slice(3)]);
+    el.remove();
+  }
+});
+const KG = { label: '', domain: [0, 10] as [number, number], format: (v: number) => `${v} kg` };
+const METRES = { label: '', domain: [0, 10] as [number, number], format: (v: number) => `${v} m` };
+test.each<[string, () => Mark[], [number, number], string | null]>([
+  ['an upright bar', () => [bar({ label: 'a', x: [5], y: [7], color: RED })], [5, 6], '7 m'],
+  ['a lying bar', () => [bar({ label: 'a', x: [7], y: [5], horizontal: true, color: RED })], [6, 5], '7 kg'],
+  [
+    'a stacked lying bar',
+    () => [
+      bar({ label: 'a', x: [3], y: [5], horizontal: true, stack: 's', color: RED }),
+      bar({ label: 'b', x: [4], y: [5], horizontal: true, stack: 's', color: RED }),
+    ],
+    [6, 5],
+    '4 kg',
+  ],
+  [
+    'a line',
+    () => [line({ label: 'a', x: [0, 10], y: [5, 5], color: RED, hit: nearestOnLine })],
+    [5, 5],
+    '5 m',
+  ],
+  ['a dot', () => [dots({ label: 'a', x: [5], y: [7], r: [4], color: RED })], [5, 7], '7 m'],
+  ['a tick', () => [ticks({ label: 'a', x: [5], y: [7], size: 4, color: RED })], [5, 7], '7 m'],
+  [
+    'a heatmap cell',
+    () => [heatmap({ label: 'a', values: [1, 2], columns: 2, x: [0, 10], y: [0, 10] })],
+    [7.5, 5],
+    null,
+  ],
+])(
+  "the loupe's badge on %s writes the value its hit declares on that axis: plot() with a tooltip text, without, and mount()",
+  (_, marks, at, said) => {
+    for (const door of ['text', 'none', 'mount'] as const) {
+      const el = host();
+      let chart!: Internals;
+      const grab = (c: Internals) => ((chart = c), { destroy() {} });
+      const base = { width: 400, height: 300, x: KG as Axis, y: METRES as Axis, marks: marks() };
+      if (door === 'mount') mount(el, { ...base, loupe: true, use: [grab] });
+      else
+        plot(el, {
+          ...base,
+          use: [
+            ...(door === 'text' ? [tooltip({ mode: 'nearest', text: (label: string) => label })] : []),
+            loupe({ mode: 'nearest' }),
+            grab,
+          ],
+        });
+      hover(el, chart.xPx(at[0]), chart.yPx(at[1]));
+      expect(boxShows(loupeBox(el)), door).toBe(true);
+      expect(loupeTexts(el)[1], door).toBe(said);
+      if (door === 'mount' && said) expect(tipBoxOf(el)!.textContent).toContain(said);
+      el.remove();
+    }
+  },
+);
+
+test.each<
+  [
+    string,
+    (el: HTMLElement, onLayout: (l: Layout) => void) => unknown,
+    (l: Layout) => [number, number],
+    string | null,
+  ]
+>([
+  [
+    'an upright nearest barChart',
+    (el, onLayout) =>
+      barChart(el, {
+        data: [{ c: 'a', v: 7 }],
+        x: 'c',
+        y: 'v',
+        tooltip: { mode: 'nearest' },
+        yAxis: { valueFormat: (v: number) => `${v} kg` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(0), l.yPx!(6)],
+    '7 kg',
+  ],
+  [
+    'a stacked horizontal barChart',
+    (el, onLayout) =>
+      barChart(el, {
+        data: [
+          { c: 'a', v: 3, s: 'p' },
+          { c: 'a', v: 4, s: 'q' },
+        ],
+        x: 'c',
+        y: 'v',
+        series: 's',
+        stack: true,
+        horizontal: true,
+        xAxis: { valueFormat: (v: number) => `${v} kg` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(6), l.yPx!(0)],
+    '4 kg',
+  ],
+  [
+    'a lineChart',
+    (el, onLayout) =>
+      lineChart(el, {
+        data: [5, 5, 5],
+        yAxis: { valueFormat: (v: number) => `${v} m` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(1), l.yPx!(5)],
+    '5 m',
+  ],
+  [
+    'a scatterChart',
+    (el, onLayout) =>
+      scatterChart(el, {
+        data: [[5, 7]],
+        yAxis: { valueFormat: (v: number) => `${v} m` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(5), l.yPx!(7)],
+    '7 m',
+  ],
+  [
+    "a scatterChart of shape 'tick'",
+    (el, onLayout) =>
+      scatterChart(el, {
+        data: [[5, 7]],
+        shape: 'tick',
+        yAxis: { valueFormat: (v: number) => `${v} m` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(5), l.yPx!(7)],
+    '7 m',
+  ],
+  [
+    "a scatterChart's error bar along x",
+    (el, onLayout) =>
+      scatterChart(el, {
+        data: [{ a: 5, b: 7, lo: 2, hi: 8 }],
+        x: 'a',
+        y: 'b',
+        errorBars: { low: 'lo', high: 'hi', axis: 'x' },
+        xAxis: { valueFormat: (v: number) => `${v} kg` },
+        ...ROOMY,
+        loupe: true,
+        onLayout,
+      } as never),
+    l => [l.xPx!(3), l.yPx!(7)],
+    '5 kg',
+  ],
+  [
+    'a heatmapChart',
+    (el, onLayout) =>
+      heatmapChart(el, { ...REACH_KINDS.HeatmapChart, ...ROOMY, loupe: true, onLayout } as never),
+    l => [l.xPx!(0), l.yPx!(0)],
+    null,
+  ],
+])("the loupe's badge on %s writes the value as its tooltip does", (_, make, at, said) => {
+  let layout!: Layout;
+  const el = host();
+  make(el, l => (layout = l));
+  hover(el, ...at(layout));
+  expect(boxShows(loupeBox(el))).toBe(true);
+  expect(loupeTexts(el)[1]).toBe(said);
+  if (said) expect(tipBoxOf(el)!.textContent).toContain(said);
+});
+
+test('loupe() hands badge() the full hit in real units, with the value its hit declares and the axis carrying it', () => {
+  const seen: Record<string, unknown>[] = [];
+  let hovered: Hover['hit'] = null;
+  const marks = [
+    bar({ label: 'a', x: [3], y: [5], horizontal: true, stack: 's', color: RED }),
+    bar({ label: 'b', x: [4], y: [5], horizontal: true, stack: 's', color: RED }),
+  ];
+  const el = host();
+  let chart!: Internals;
+  plot(el, {
+    width: 400,
+    height: 300,
+    x: { ...KG, from: (v: number) => v * 10 } as Axis,
+    y: METRES as Axis,
+    marks,
+    use: [
+      loupe({ mode: 'nearest', badge: r => (seen.push(r), `${r.label} ${r.value} ${r.y}`) }),
+      onHoverOf(h => (hovered = h?.hit ?? null)),
+      c => ((chart = c), { destroy() {} }),
+    ],
+  });
+  hover(el, chart.xPx(6), chart.yPx(5));
+  expect(loupeTexts(el)[1]).toBe('b 40 5');
+  expect(seen.at(-1)).toMatchObject({
+    x: 70,
+    y: 5,
+    value: 40,
+    valueAxis: 'x',
+    row: 0,
+    label: 'b',
+    mark: marks[1],
+  });
+  // onHover's hit carries the same value, on x.
+  expect(hovered).toMatchObject({ x: 70, value: 40, valueAxis: 'x' });
+  el.remove();
+  // A heatmap cell declares no value: badge() is still called, with none.
+  const cells = host();
+  plot(cells, {
+    width: 400,
+    height: 300,
+    x: KG as Axis,
+    y: METRES as Axis,
+    marks: [heatmap({ values: [1, 2], columns: 2, x: [0, 10], y: [0, 10] })],
+    use: [
+      loupe({ mode: 'nearest', badge: r => (seen.push(r), `${r.x} ${r.y}`) }),
+      c => ((chart = c), { destroy() {} }),
+    ],
+  });
+  hover(cells, chart.xPx(7.5), chart.yPx(5));
+  expect(loupeTexts(cells)[1]).toBe('7.5 5');
+  expect(seen.at(-1)).toMatchObject({ valueAxis: null, value: undefined, row: 1 });
+});
+
+test("the loupe on a barChart reads the focus' bar from a key step and with the pointer above a short bar", async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', v: 2 },
+      { c: 'b', v: 8 },
+    ],
+    x: 'c',
+    y: 'v',
+    ...BOX,
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ size: [80, 60], place: 'top-left' }), c => ((chart = c), { destroy() {} })],
+  });
+  const dotShown = async () => {
+    await nextFrame();
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const dot = ([...box.children] as HTMLElement[]).find(k => k.style.borderRadius === '50%')!;
+    return dot.style.display !== 'none';
+  };
+  hover(el, chart.xPx(0), chart.yPx(6));
+  expect(loupeTexts(el)).toEqual(['a', '2']);
+  expect(await dotShown()).toBe(true);
+  groupOf(el).focus();
+  await keys('{End}');
+  expect(loupeTexts(el)).toEqual(['b', '8']);
+  expect(await dotShown()).toBe(true);
+  const stacked = host();
+  const rows = [
+    { c: 'a', v: 4, s: 'p' },
+    { c: 'a', v: 7, s: 'q' },
+  ];
+  const two = barChart.spec({ data: rows, x: 'c', y: 'v', series: 's', stack: true, ...BOX });
+  plot(stacked, { ...two, use: [...two.use!, loupe()] });
+  groupOf(stacked).focus();
+  await keys('{Home}');
+  // The key names p's bar of the stack, which no pointer is in.
+  expect(loupeTexts(stacked)).toEqual(['a', '4']);
+});
+
+test("the loupe's caption of a heatmapChart's cell by the nearest point is its column's name, as its tooltip writes it", async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = heatmapChart.spec({ data: loads(), x: 'hour', y: 'day', ...BOX, height: 200 });
+  plot(el, {
+    ...spec,
+    use: [
+      ...spec.use!,
+      loupe({ mode: 'nearest', size: [80, 60], place: 'top-left' }),
+      c => ((chart = c), { destroy() {} }),
+    ],
+  });
+  hover(el, chart.xPx(1), chart.yPx(1));
+  const [caption, badge] = loupeTexts(el);
+  expect(caption).toBe('01');
+  expect(tipBoxOf(el)!.textContent).toContain('01');
+  expect(badge).toBeNull();
+  await nextFrame();
+  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+  const dot = ([...box.children] as HTMLElement[]).find(k => k.style.borderRadius === '50%')!;
+  // On the cell hit, which the box centres.
+  expect(dot.style.display).toBe('');
+  expect([parseFloat(dot.style.left), parseFloat(dot.style.top)]).toEqual([
+    expect.closeTo(40, 0),
+    expect.closeTo(30, 0),
+  ]);
+});
+
+const CORNER = { size: [60, 40], place: 'top-left' } as const;
+const ROOMY = { width: 400, height: 300, animate: false };
+const LOUPED = {
+  lineChart: [lineChart, REACH_KINDS.LineChart],
+  areaChart: [areaChart, REACH_KINDS.AreaChart],
+  barChart: [barChart, REACH_KINDS.BarChart],
+  scatterChart: [scatterChart, REACH_KINDS.ScatterChart],
+  comboChart: [comboChart, REACH_KINDS.ComboChart],
+  histogramChart: [histogramChart, REACH_KINDS.HistogramChart],
+  boxPlotChart: [boxPlotChart, REACH_KINDS.BoxPlotChart],
+  candlestickChart: [candlestickChart, REACH_KINDS.CandlestickChart],
+  heatmapChart: [heatmapChart, REACH_KINDS.HeatmapChart],
+} as const;
+const UNLOUPED = {
+  pieChart: [pieChart, REACH_KINDS.PieChart],
+  funnelChart: [funnelChart, REACH_KINDS.FunnelChart],
+  radialBarChart: [radialBarChart, REACH_KINDS.RadialBarChart],
+  radarChart: [radarChart, REACH_KINDS.RadarChart],
+  sankeyChart: [sankeyChart, REACH_KINDS.SankeyChart],
+  treemapChart: [treemapChart, REACH_KINDS.TreemapChart],
+  sunburstChart: [sunburstChart, REACH_KINDS.SunburstChart],
+} as const;
+
+test.each(Object.entries(LOUPED))(
+  '%s shows a loupe from loupe: true with the keys, takes new options and none after loupe: false',
+  async (_, [chart, props]) => {
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...props, ...ROOMY, loupe: true });
+    groupOf(el).focus();
+    await keys('{Home}');
+    expect(boxShows(loupeBox(el))).toBe(true);
+    expect(loupeBox(el)!.querySelector('canvas')!.style.width).toBe('200px');
+    c.update({ loupe: CORNER });
+    groupOf(el).focus();
+    await keys('{End}');
+    expect(boxShows(loupeBox(el))).toBe(true);
+    expect(loupeBox(el)!.querySelector('canvas')!.style.width).toBe('60px');
+    c.update({ loupe: false });
+    await keys('{End}');
+    expect(loupeBox(el)).toBeUndefined();
+  },
+);
+
+test.each(Object.entries(LOUPED))(
+  '%s without loupe makes no loupe box and no canvas of its own',
+  async (_, [chart, props]) => {
+    const el = host();
+    (chart as unknown as Loose)(el, { ...props, ...ROOMY });
+    const canvases = el.querySelectorAll('canvas').length;
+    groupOf(el).focus();
+    await keys('{Home}');
+    expect(loupeBox(el)).toBeUndefined();
+    expect(el.querySelectorAll('canvas').length).toBe(canvases);
+  },
+);
+
+/**
+ * Each kind's row of the loupe's table: whether its badge has a value, and whether its tooltip reads by x, so that the
+ * loupe has a focus, its row bold under the pointer. Boxes are named, as a box of bare numbers has no x to caption.
+ */
+const LOUPE_ROWS: Record<keyof typeof LOUPED, { badge: boolean; focus: boolean; props?: object }> = {
+  lineChart: { badge: true, focus: true },
+  areaChart: { badge: true, focus: true },
+  comboChart: { badge: true, focus: true },
+  barChart: { badge: true, focus: true },
+  histogramChart: { badge: true, focus: false },
+  scatterChart: { badge: true, focus: false },
+  boxPlotChart: {
+    badge: false,
+    focus: false,
+    props: { data: [1, 2, 3].map(v => ({ g: 'p', v })), x: 'g', y: 'v' },
+  },
+  candlestickChart: { badge: false, focus: false },
+  heatmapChart: { badge: false, focus: false },
+};
+
+test.each(Object.entries(LOUPED))(
+  'acceptance: %s with loupe: true shows the parts of its row of the table beside the tooltip, and the same in a corner',
+  async (name, [chart, props]) => {
+    const row = LOUPE_ROWS[name as keyof typeof LOUPED];
+    let layout: Layout | undefined;
+    const el = host();
+    const c = (chart as unknown as Loose)(el, {
+      ...props,
+      ...row.props,
+      ...ROOMY,
+      loupe: true,
+      onLayout: (l: Layout) => (layout = l),
+    });
+    for (const place of ['beside', 'bottom-right'] as const) {
+      // By x, the pointer low in the middle of the plot, inside the middle bar; by the nearest point, the keys.
+      if (row.focus) {
+        const { width, margin, y, yPx } = layout!;
+        const [lo, hi] = y!.domain;
+        hover(el, (margin.left + width - margin.right) / 2, yPx!(lo + (hi - lo) / 5));
+      } else {
+        groupOf(el).focus();
+        await keys('{Home}');
+      }
+      await nextFrame();
+      const box = loupeBox(el)!;
+      expect(boxShows(box), place).toBe(true);
+      const [caption, badge] = loupeTexts(el);
+      expect([caption !== null, badge !== null], place).toEqual([true, row.badge]);
+      expect(boldRows(el).length > 0, place).toBe(row.focus);
+      const kids = [...box.children] as HTMLElement[];
+      expect(
+        kids.some(k => k.style.width === '1px'),
+        `${place}: line`,
+      ).toBe(true);
+      expect(
+        kids.some(k => k.style.borderRadius === '50%' && k.style.display !== 'none'),
+        `${place}: dot`,
+      ).toBe(true);
+      const canvas = box.querySelector('canvas')!;
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+      expect(
+        data.some((v, i) => i % 4 === 3 && v > 0),
+        `${place}: drawn`,
+      ).toBe(true);
+      if (place === 'beside') {
+        c.update({ loupe: { place: 'bottom-right', size: [100, 60] } });
+        continue;
+      }
+      const o = el.firstElementChild!.getBoundingClientRect();
+      const r = box.getBoundingClientRect();
+      const { width, height, margin } = layout!;
+      expect(width - (r.right - o.left)).toBeCloseTo(margin.right + GAP, 0);
+      expect(height - (r.bottom - o.top)).toBeCloseTo(margin.bottom + GAP, 0);
+    }
+  },
+);
+
+test.each(Object.entries(UNLOUPED))(
+  '%s refuses loupe at build and at update(), and draws on with its old props',
+  (name, [chart, props]) => {
+    const message = `${name}: loupe does not apply, as there are no axes`;
+    expect(() => (chart as unknown as Loose)(host(), { ...props, ...ROOMY, loupe: true })).toThrow(message);
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...props, ...ROOMY });
+    const before = el.querySelector('canvas')!.toDataURL();
+    expect(() => c.update({ loupe: {} })).toThrow(message);
+    expect(el.querySelector('canvas')!.toDataURL()).toBe(before);
+    // loupe: false is no loupe, refused all the same, as zoom: false is.
+    expect(() => c.update({ loupe: false })).toThrow(message);
+  },
+);
+
+test("a horizontal barChart with loupe writes the bar's value in xAxis' valueFormat as its tooltip does, at build and once update() lays bars down", () => {
+  const data = [
+    { c: 'a', v: 3 },
+    { c: 'b', v: 7 },
+  ];
+  const props = { data, x: 'c', y: 'v', xAxis: { valueFormat: (v: number) => `${v} kg` }, ...ROOMY };
+  for (const lay of [false, true]) {
+    let layout!: Layout;
+    const el = host();
+    const onLayout = (l: Layout) => (layout = l);
+    const c = barChart(el, { ...props, horizontal: !lay, loupe: true, onLayout } as never);
+    if (lay) c.update({ ...props, horizontal: true, loupe: true, onLayout } as never);
+    hover(el, layout.xPx!(5), layout.yPx!(1));
+    const [caption, badge] = loupeTexts(el);
+    expect(caption, String(lay)).toBe('b');
+    expect(badge, String(lay)).toBe('7 kg');
+    expect(tipBoxOf(el)!.textContent).toContain(badge);
+    expect(boxShows(loupeBox(el))).toBe(true);
+    el.remove();
+  }
+});
+
+test.each([
+  ['a string', 'x', 'lineChart: loupe takes true, false or an object'],
+  ['a list', [], 'lineChart: loupe takes true, false or an object'],
+  ['a mode', { mode: 'nearest' }, "lineChart: loupe: mode does not apply, as the tooltip's text gives it"],
+  ['a zoom below 1', { zoom: 0.5 }, 'lineChart: loupe: zoom takes a number of 1 or more'],
+  ['a size of zero', { size: [0, 40] }, 'lineChart: loupe: size takes two positive numbers'],
+  ['a place', { place: 'left' }, "lineChart: loupe: place takes 'beside'"],
+])('a lineChart refuses a loupe of %s at build and at update()', (_, loupe, message) => {
+  const props = { ...REACH_KINDS.LineChart, ...ROOMY };
+  expect(() => lineChart(host(), { ...props, loupe } as never)).toThrow(message);
+  const c = lineChart(host(), { ...props, loupe: CORNER } as never);
+  expect(() => c.update({ loupe } as never)).toThrow(message);
+});
+
+test('with a loupe the live region and the table read as without one', async () => {
+  const read = async (loupe: boolean) => {
+    const el = host();
+    lineChart(el, { data: days(5, i => ({ api: i / 4, web: 0.25 })), ...ROOMY, table: true, loupe });
+    hover(el, 200, 150);
+    expect(boxShows(loupeBox(el))).toBe(loupe);
+    groupOf(el).focus();
+    await keys('{Home}');
+    const spoken = said(el);
+    viewData(el).click();
+    return [spoken, dataOf(el)!.body];
+  };
+  expect(await read(true)).toEqual(await read(false));
+});
+
+test('a lineChart with tooltip: false and loupe: true writes the caption and badge the tooltip would', async () => {
+  const el = host();
+  const data = [
+    { x: 'a', v: 2 },
+    { x: 'b', v: 8 },
+  ];
+  lineChart(el, { data, x: 'x', y: 'v', ...ROOMY, tooltip: false, loupe: true });
+  groupOf(el).focus();
+  await keys('{End}');
+  expect(tipBoxOf(el)).toBeUndefined();
+  expect(boxShows(loupeBox(el))).toBe(true);
+  expect(loupeTexts(el)).toEqual(['b', '8']);
+});
+
+const LOUPE_MAKERS = [
+  [
+    'lineChart',
+    (el: HTMLElement, loupe: unknown) =>
+      lineChart(el, { ...REACH_KINDS.LineChart, ...ROOMY, loupe } as never),
+    { tooltip: 7 },
+  ],
+  [
+    'mount',
+    (el: HTMLElement, loupe: unknown) =>
+      mount(el, { ...explicit(), width: 400, height: 300, loupe } as never),
+    { frame: 'polar' },
+  ],
+] as const;
+
+test.each(LOUPE_MAKERS)(
+  '%s refuses loupe: null at build and at update(), and keeps its loupe',
+  (name, make) => {
+    const message = `${name}: loupe takes true, false or an object`;
+    expect(() => make(host(), null)).toThrow(message);
+    const el = host();
+    const c = make(el, true);
+    expect(() => c.update({ loupe: null } as never)).toThrow(message);
+    hover(el, 200, 150);
+    expect(boxShows(loupeBox(el))).toBe(true);
+  },
+);
+
+test('a barChart checks loupe before its own props: a string loupe is told before group without stack', () => {
+  expect(() =>
+    barChart(host(), { ...REACH_KINDS.BarChart, ...ROOMY, group: 'g', loupe: 'x' } as never),
+  ).toThrow('barChart: loupe takes true, false or an object');
+});
+
+test.each(LOUPE_MAKERS)(
+  '%s shows a new caption and badge from update() in the same loupe box at once, held by pointer or keyboard',
+  async (_, make, bad) => {
+    for (const held of ['pointer', 'keyboard'] as const) {
+      const el = host();
+      const c = make(el, { badge: () => 'b1', caption: () => 'c1' });
+      const hold = async () => {
+        if (held === 'pointer') hover(el, 200, 150);
+        else {
+          groupOf(el).focus();
+          await keys('{Home}');
+        }
+      };
+      await hold();
+      const box = loupeBox(el);
+      expect(loupeTexts(el)).toEqual(['c1', 'b1']);
+      c.update({ loupe: { badge: () => 'b2', caption: () => 'c2' } } as never);
+      expect(loupeBox(el)).toBe(box);
+      expect(boxShows(box)).toBe(true);
+      expect(loupeTexts(el)).toEqual(['c2', 'b2']);
+      expect(() =>
+        c.update({ loupe: { badge: () => 'bx', caption: () => 'cx' }, ...bad } as never),
+      ).toThrow();
+      expect(loupeTexts(el)).toEqual(['c2', 'b2']);
+      c.update({ loupe: { caption: () => 'c3' } } as never);
+      await hold();
+      expect(loupeTexts(el)[0]).toBe('c3');
+      expect(loupeTexts(el)[1]).not.toBe('b2');
+    }
+  },
+);
+
+test("mount() with loupe: true and loupe() in use shows the use's loupe alone", () => {
+  const el = host();
+  mount(el, { ...explicit(), width: 400, height: 300, loupe: true, use: [loupe(CORNER)] } as never);
+  hover(el, 200, 150);
+  const boxes = [...el.querySelectorAll('div')].filter(
+    d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
+  );
+  expect(boxes).toHaveLength(1);
+  expect(boxShows(boxes[0])).toBe(true);
+  expect(boxes[0]!.querySelector('canvas')!.style.width).toBe('60px');
+});
+
+test('mount() refuses a loupe on a frame without axes at build and at update(), with its old props kept', () => {
+  const message = "mount: loupe: needs frame 'axes'";
+  for (const frame of ['polar', 'blank'] as const)
+    expect(() =>
+      mount(host(), { ...explicit(), width: 400, height: 300, frame, loupe: true } as never),
+    ).toThrow(message);
+  const el = host();
+  const c = mount(el, { ...explicit(), width: 400, height: 300, loupe: true } as never);
+  expect(() => c.update({ frame: 'polar' } as never)).toThrow(message);
+  hover(el, 200, 150);
+  expect(boxShows(loupeBox(el))).toBe(true);
+  mount(host(), { ...explicit(), width: 400, height: 300, frame: 'polar', loupe: false } as never);
+});
+
+test('mount() with defaults: false, tooltip: false and loupe shows the loupe alone; mountBare() takes loupe() in use', async () => {
+  for (const [door, options] of [
+    [mount, { defaults: false, tooltip: false, loupe: true }],
+    [mountBare, { use: [loupe(CORNER)] }],
+  ] as const) {
+    const el = host();
+    door(el, { ...explicit(), width: 400, height: 300, ...options } as never);
+    hover(el, 200, 150);
+    expect(boxShows(loupeBox(el))).toBe(true);
+    expect(boxShows(tipBoxOf(el))).toBe(false);
+  }
 });

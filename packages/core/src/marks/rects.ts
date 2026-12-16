@@ -94,6 +94,27 @@ export function capped(
   return lo ? [lo, hi!] : [a, b];
 }
 
+/**
+ * The x of the first and last device pixel column each row fills, from its left at `edges[i * stride]` and its right,
+ * past the last column, `r` after it; NaN where it fills none.
+ */
+export function columns(
+  edges: Float64Array,
+  stride: number,
+  r: number,
+  { ox, kx }: Pick<View, 'ox' | 'kx'>,
+): Col[] {
+  const n = edges.length / stride;
+  const [lo, hi] = [new Float64Array(n), new Float64Array(n)];
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [edges[i * stride]!, edges[i * stride + r]!];
+    const fills = q > p;
+    lo[i] = fills ? (p + 0.5 - ox) / kx : NaN;
+    hi[i] = fills ? (q - 0.5 - ox) / kx : NaN;
+  }
+  return [lo, hi];
+}
+
 /** Which columns give a rectangle its two x and two y, and how it is moved and grown in device pixels. */
 export type Part = {
   xa: number;

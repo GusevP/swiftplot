@@ -160,6 +160,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
   const adopt = () => void (ref.current = text);
   const said: Grouped = {
     mode: 'nearest',
+    xTitle: (_x, row) => ref.current!.name(row!),
     text: (_label, _x, _y, row) => {
       const { picked: shown, value, name } = ref.current!;
       const numbers = PRICES.map(k => `${k} ${value(shown!.prices[k][row!]!)}`);

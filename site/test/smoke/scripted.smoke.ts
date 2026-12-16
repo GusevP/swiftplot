@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { scripted } from '../../src/examples/index';
-import { tooltipOf, watch } from './charts';
+import { hover, loupeOf, tooltipOf, watch } from './charts';
 
 const demo = (page: Page) => page.locator('[data-scripted] .chart');
 
@@ -348,5 +348,39 @@ test('/examples/custom-element draws its lines inside the <swift-plot> element',
   const errors = watch(page);
   await open(page, 'custom-element');
   await expect(demo(page).locator('swift-plot canvas').first()).toBeAttached();
+  expect(errors).toEqual([]);
+});
+
+test('/examples/loupe-own-badge shows a loupe beside the tooltip, its badge the rate the app writes', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'loupe-own-badge');
+  await hover(page, demo(page));
+  await expect(tooltipOf(demo(page))).toContainText('so far');
+  await expect(loupeOf(demo(page))).toContainText(/\d+ a minute/);
+
+  const perMinute = Array.from({ length: 1440 }, (_, m) =>
+    Math.round(30 + 50 * Math.sin((Math.PI * m) / 1440) ** 2 + ((m * 7919) % 17)),
+  );
+  const box = (await demo(page).boundingBox())!;
+  // Some 1440 rows over a few hundred pixels: these points fall between rows, where the line is interpolated.
+  for (const at of [0.31, 0.5, 0.77]) {
+    await page.mouse.move(box.x + box.width * at, box.y + box.height / 3);
+    await expect
+      .poll(async () => {
+        const [tip, lens] = await Promise.all(
+          [tooltipOf(demo(page)), loupeOf(demo(page))].map(b => b.textContent()),
+        );
+        const [, hh, mm] = /(\d\d):(\d\d)/.exec(tip ?? '') ?? [];
+        const m = Number(hh) * 60 + Number(mm);
+        const served = perMinute.slice(0, m + 1).reduce((a, b) => a + b, 0);
+        return [
+          tip?.includes(`${served.toLocaleString('en')} so far`),
+          lens?.includes(`${perMinute[m]} a minute`),
+        ];
+      })
+      .toEqual([true, true]);
+  }
   expect(errors).toEqual([]);
 });
