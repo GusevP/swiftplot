@@ -26,7 +26,13 @@ const { Content, headings } = await render(guide);
 const page = (g?: Guide) => g && { href: `/guides/${g.id}`, title: g.data.title };
 const sidebar = [
   { label: 'Guides', links: guides.map(g => ({ href: `/guides/${g.id}`, label: g.data.title })) },
-  { label: 'Also', links: [{ href: '/examples', label: 'Examples' }] },
+  {
+    label: 'Also',
+    links: [
+      { href: '/examples', label: 'Examples' },
+      { href: '/stories', label: 'Stories' },
+    ],
+  },
 ];
 const sections = headings.filter(h => h.depth === 2).map(h => ({ id: h.slug, label: h.text }));
 ---

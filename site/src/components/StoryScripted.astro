@@ -1,0 +1,54 @@
+---
+import { frameworks } from '../codegen/index';
+import { tokenize } from '../codegen/tokens';
+import { exampleHref } from '../examples/define';
+import { listed } from '../examples/index';
+import type { Framework } from '../scripts/preferences';
+import { storyChart, storyScripted } from '../stories/index';
+import Code from './Code.astro';
+import DataDownload from './DataDownload.astro';
+
+interface Props {
+  id: string;
+}
+
+const { feature } = storyChart(Astro.props.id);
+const scripted = storyScripted.find(s => s.chart.id === Astro.props.id);
+if (!scripted) throw new Error(`story chart "${Astro.props.id}" is not hand-written`);
+const { chart, code, files } = scripted;
+const shows = listed.find(e => e.id === feature)!;
+---
+
+<figure class="story-chart" data-scope>
+  <div class="demo" data-story-scripted={chart.id}>
+    <div class="chart"></div>
+  </div>
+  <details>
+    <summary>The code</summary>
+    {
+      (Object.keys(frameworks) as Framework[]).map(fw => (
+        <Code label={frameworks[fw].file} tokens={tokenize(code[fw])} for={fw} />
+      ))
+    }
+    {
+      files.length > 0 && (
+        <p>
+          {files.map(({ file }, i) => (<>{i > 0 && ', '}<DataDownload file={file} /></>))}, the data the code imports.
+        </p>
+      )
+    }
+    {
+      chart.fetched?.map(path => (
+        <p>
+          <a download href={path}>Download {path.split('/').at(-1)}</a>, which the code fetches from <code>{path}</code> on
+          its own site.
+        </p>
+      ))
+    }
+  </details>
+  <figcaption>The feature on its own: <a href={exampleHref(feature)}>{shows.title}</a>.</figcaption>
+</figure>
+
+<script>
+  import '../scripts/story';
+</script>

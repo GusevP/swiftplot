@@ -1,0 +1,14 @@
+{
+  "id": "cities-era5-v1",
+  "periods": [
+    [1961, 1990],
+    [1991, 2020]
+  ],
+  "cities": [
+    { "city": "Tokyo", "threshold": 31, "hot": [932, 1245], "above": [547, 848] },
+    { "city": "Phoenix", "threshold": 42.4, "hot": [5413, 5662], "above": [523, 751] },
+    { "city": "Sydney", "threshold": 31.4, "hot": [805, 977], "above": [540, 658] },
+    { "city": "New York", "threshold": 29.8, "hot": [520, 642], "above": [540, 667] },
+    { "city": "London", "threshold": 22.92, "hot": [15, 34], "above": [548, 870] }
+  ]
+}

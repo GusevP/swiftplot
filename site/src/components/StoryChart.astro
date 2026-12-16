@@ -1,0 +1,30 @@
+---
+import { defaults } from '../codegen/index';
+import { exampleHref } from '../examples/define';
+import { listed } from '../examples/index';
+import { reference } from '../reference/index';
+import { storyChart } from '../stories/index';
+import DataDownload from './DataDownload.astro';
+import Example from './Example.astro';
+import ExampleCode from './ExampleCode.astro';
+
+interface Props {
+  id: string;
+}
+
+const { chart: definition, feature } = storyChart(Astro.props.id);
+if (definition.kind === 'scripted') throw new Error(`story chart "${definition.id}" is scripted`);
+const chartDefaults = definition.kind === 'plot' ? {} : defaults(reference[definition.chart]);
+const { file } = definition.data;
+const shows = listed.find(e => e.id === feature)!;
+---
+
+<figure class="story-chart" data-scope>
+  <Example definition={definition} defaults={chartDefaults} />
+  <details>
+    <summary>The code</summary>
+    <ExampleCode definition={definition} defaults={chartDefaults} live />
+    <p><DataDownload file={file} />, the {definition.data.kind === 'json' ? 'data' : 'rows'} the code imports.</p>
+  </details>
+  <figcaption>The feature on its own: <a href={exampleHref(feature)}>{shows.title}</a>.</figcaption>
+</figure>

@@ -6,6 +6,8 @@ const kinds = [
   '/guides/getting-started',
   '/examples',
   '/examples/area-stacked',
+  '/stories',
+  '/stories/weather',
   '/reference',
   '/reference/area-chart',
   '/reference/area',
@@ -34,10 +36,10 @@ for (const path of kinds)
     expect(response.headers()['content-type']).toMatch(/^image\//);
   });
 
-test('a guide and an example are described by their own summary', async ({ page }) => {
+test('a guide, an example and a story are described by their own summary', async ({ page }) => {
   await page.goto('/');
   const landing = await content(page, 'meta[name="description"]');
-  for (const path of ['/guides/getting-started', '/examples/area-stacked']) {
+  for (const path of ['/guides/getting-started', '/examples/area-stacked', '/stories', '/stories/weather']) {
     await page.goto(path);
     const description = await content(page, 'meta[name="description"]');
     expect(description, path).toBe(await page.locator('p.intro').textContent());

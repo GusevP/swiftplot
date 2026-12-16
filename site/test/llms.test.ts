@@ -7,17 +7,20 @@ import { featureNames, markNames } from '../src/examples/tree';
 import { type Guide, llms } from '../src/llms';
 import { GET } from '../src/pages/llms-full.txt';
 
-const frontmatter = import.meta.glob<Omit<Guide, 'id'>>('../src/content/guides/*.mdx', {
-  eager: true,
-  import: 'frontmatter',
-});
-const guides = Object.entries(frontmatter).map(([file, data]) => ({
-  id: file.split('/').pop()!.replace('.mdx', ''),
-  ...data,
-}));
+const entries = (frontmatter: Record<string, Omit<Guide, 'id'>>) =>
+  Object.entries(frontmatter).map(([file, data]) => ({
+    id: file.split('/').pop()!.replace('.mdx', ''),
+    ...data,
+  }));
+const guides = entries(
+  import.meta.glob<Omit<Guide, 'id'>>('../src/content/guides/*.mdx', { eager: true, import: 'frontmatter' }),
+);
+const stories = entries(
+  import.meta.glob<Omit<Guide, 'id'>>('../src/content/stories/*.mdx', { eager: true, import: 'frontmatter' }),
+);
 
 const site = new URL('https://swiftplot.dev');
-const text = llms(site, guides);
+const text = llms(site, guides, stories);
 const links = [...text.matchAll(/^- \[[^\]]+\]\(([^)]+)\): \S/gm)].map(m => m[1]);
 
 describe('llms()', () => {
@@ -26,6 +29,7 @@ describe('llms()', () => {
     expect(head).toMatch(/^# swiftplot\n\n> \S/);
     expect(sections.map(s => s.split('\n')[0])).toEqual([
       '## Docs',
+      '## Stories',
       '## Reference',
       '## Examples',
       '## Optional',
@@ -62,6 +66,24 @@ describe('llms()', () => {
     }
     expect(text).not.toMatch(/top bar/i);
   });
+
+  test('links each story under Stories, by its llms note or else its summary', () => {
+    const section = text.split(/^(?=## )/m).find(s => s.startsWith('## Stories\n'))!;
+    expect(stories.map(s => s.id)).toContain('weather');
+    for (const s of stories)
+      expect(section).toContain(
+        `- [${s.title}](https://swiftplot.dev/stories/${s.id}): ${s.llms ?? s.summary}\n`,
+      );
+    const plain = { id: 'plain', title: 'Plain', summary: 'Its summary.', llms: undefined };
+    expect(llms(site, guides, [plain])).toContain(
+      '- [Plain](https://swiftplot.dev/stories/plain): Its summary.\n',
+    );
+  });
+});
+
+test('llms-full.txt points to the weather story before its first section', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  expect(full.split('\n## ')[0]).toContain('https://swiftplot.dev/stories/weather');
 });
 
 test('llms-full.txt gives the explicit API the overlay, its callbacks and the axis rule of onLayout', () => {

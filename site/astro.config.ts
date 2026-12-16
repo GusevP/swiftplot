@@ -5,6 +5,7 @@ import { join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import type { AstroIntegration } from 'astro';
+import type { Plugin } from 'vite';
 import { theme } from './src/code-theme';
 
 const source = (path: string) => fileURLToPath(new URL(`../packages/${path}`, import.meta.url));
@@ -42,6 +43,21 @@ const devSearch: AstroIntegration = {
   },
 };
 
+/** A story's hand-written chart imports its data as `./<name>.json`, as its printed code does: the value its story's `scripted/files.ts` derives, never a copy on disk. */
+const storyFiles: Plugin = {
+  name: 'story-files',
+  resolveId(source, importer) {
+    const story = importer && /^(.*\/src\/stories\/[^/]+\/scripted)\/[^/]+\/chart\.js$/.exec(importer)?.[1];
+    const name = story && /^\.\/([^/]+)\.json$/.exec(source)?.[1];
+    return name ? `${story}/files.ts?story-file=${name}` : undefined;
+  },
+  load(id) {
+    const [files, name] = id.split('?story-file=');
+    if (!name) return undefined;
+    return `import { files } from ${JSON.stringify(files)};\nexport default files[${JSON.stringify(`${name}.json`)}]();\n`;
+  },
+};
+
 export default defineConfig({
   site: 'https://swiftplot.dev',
   trailingSlash: 'never',
@@ -53,6 +69,7 @@ export default defineConfig({
     },
   },
   vite: {
+    plugins: [storyFiles],
     resolve: {
       alias: [
         { find: /^swiftplot$/, replacement: source('core/src/index.ts') },

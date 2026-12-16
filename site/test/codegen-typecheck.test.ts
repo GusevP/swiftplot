@@ -17,6 +17,7 @@ import { examples, scripted, unlisted } from '../src/examples/index';
 import { scriptedCode } from '../src/examples/scripted/code';
 import { contents } from '../src/examples/tree';
 import { reference } from '../src/reference/index';
+import { storyExamples, storyScripted } from '../src/stories/index';
 import type { Framework } from '../src/scripts/preferences';
 import { definitions } from './plot-definitions';
 
@@ -52,6 +53,18 @@ function write(definition: Example, name: string, state: State): string[] {
   });
 }
 
+/** Writes a hand-written story chart's three files into a directory of their own with only the files it names, so a file it imports without naming does not resolve. */
+function stage(
+  id: string,
+  files: readonly { file: string; value: unknown }[],
+  code: Record<Framework, string>,
+) {
+  mkdirSync(`${root}story--${id}`);
+  for (const { file, value } of files) put(`story--${id}/${file}`, JSON.stringify(value));
+  for (const [fw, extension] of Object.entries(extensions) as [Framework, string][])
+    put(`story--${id}/chart${extension}`, code[fw]);
+}
+
 function check(script: string, project: string) {
   const run = spawnSync(process.execPath, [bin.resolve(script), '-p', project, '--pretty', 'false'], {
     cwd: root,
@@ -68,16 +81,37 @@ function check(script: string, project: string) {
 }
 
 test(
-  'every example snippet typechecks in every checked state, and a wrong prop is reported at that prop',
+  'every example and story chart snippet typechecks in every checked state, and a wrong prop, or a story file imported but not named, is reported where it is',
   { timeout: 120_000 },
   () => {
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root);
-    for (const e of [...examples.values(), ...unlisted, ...definitions])
+    for (const e of [...examples.values(), ...unlisted, ...definitions, ...storyExamples])
       checkedStates(e.switches).forEach((state, i) => write(e, `${e.id}--${i}`, state));
     for (const s of scripted)
       for (const [fw, extension] of Object.entries(extensions) as [Framework, string][])
         put(`scripted--${s.id}${extension}`, scriptedCode[s.id]![fw]);
+    for (const { chart, files, code } of storyScripted) stage(chart.id, files, code);
+    const importing = (imports: string) => ({
+      js: `${imports}\nexport const all = [...named, ...rows];\n`,
+      react: `${imports}\nexport const Chart = () => <p>{[...named, ...rows].length}</p>;\n`,
+      vue: `<script setup lang="ts">\n${imports}</script>\n\n<template>{{ [...named, ...rows] }}</template>\n`,
+    });
+    stage(
+      'control-other',
+      [{ file: 'other-story.json', value: [2] }],
+      importing("import named from './other-story.json';\nconst rows = named;\n"),
+    );
+    stage(
+      'control',
+      [{ file: 'control-story.json', value: [1] }],
+      importing('import named from \'./control-story.json\';\nimport rows from "./other-story.json";\n'),
+    );
+    const unnamedAt = (fw: Framework) => {
+      const lines = written.get(`story--control/chart${extensions[fw]}`)!.split('\n');
+      const line = lines.findIndex(l => l.includes('other-story'));
+      return `story--control/chart${extensions[fw]}:${line + 1},${lines[line]!.indexOf('"./other-story') + 1}`;
+    };
     for (const chart of [...chartNames, 'plot'] as const)
       put(`signature--${chart}.vue`, text(signature('vue', chart)));
     put('rows.json', JSON.stringify([{ name: 'a', day: '2026-11-01', value: 1 }]));
@@ -102,14 +136,22 @@ test(
       JSON.stringify({
         ...base,
         compilerOptions: { ...base.compilerOptions, allowJs: true, checkJs: true, jsx: 'react-jsx' },
-        include: ['*.js', '*.tsx'],
+        include: ['*.js', '*.tsx', 'story--*/*.js', 'story--*/*.tsx'],
       }),
     );
-    writeFileSync(`${root}tsconfig.vue.json`, JSON.stringify({ ...base, include: ['*.vue'] }));
+    writeFileSync(
+      `${root}tsconfig.vue.json`,
+      JSON.stringify({ ...base, include: ['*.vue', 'story--*/*.vue'] }),
+    );
 
     const scripts = check('typescript/bin/tsc', 'tsconfig.json');
-    expect(scripts.at, scripts.output).toEqual([`control.js:${js}`, `control.react.tsx:${react}`]);
+    expect(scripts.at, scripts.output).toEqual([
+      `control.js:${js}`,
+      `control.react.tsx:${react}`,
+      unnamedAt('js'),
+      unnamedAt('react'),
+    ]);
     const templates = check('vue-tsc/bin/vue-tsc.js', 'tsconfig.vue.json');
-    expect(templates.at, templates.output).toEqual([`control.vue:${vue}`]);
+    expect(templates.at, templates.output).toEqual([`control.vue:${vue}`, unnamedAt('vue')]);
   },
 );

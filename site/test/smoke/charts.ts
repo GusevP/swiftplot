@@ -1,6 +1,22 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
-export const watch = (page: Page) => {
+/** The errors of a page: a console error, an uncaught one, a failed request, and any request to another origin. */
+export const watch = (page: Page) => watching(page, []);
+
+/** A request to another origin the test answers itself, matched on the whole URL. */
+export type Answer = { url: RegExp; answer: (route: Route) => Promise<void> };
+
+/** `watch`, with each answer routed from before the page opens: a request it matches is not an error, unless it fails, and any other request to another origin still is. */
+export async function watchAnswering(page: Page, answers: readonly Answer[]) {
+  if (page.url() !== 'about:blank') throw new Error('answers are declared before the page opens');
+  for (const { url, answer } of answers) await page.route(url, answer);
+  return watching(
+    page,
+    answers.map(a => a.url),
+  );
+}
+
+const watching = (page: Page, answered: readonly RegExp[]) => {
   const errors: string[] = [];
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text());
@@ -10,7 +26,8 @@ export const watch = (page: Page) => {
   const origin = new URL(test.info().project.use.baseURL!).origin;
   page.on('request', request => {
     const url = new URL(request.url());
-    if (url.protocol.startsWith('http') && url.origin !== origin) errors.push(`another origin: ${url}`);
+    if (url.protocol.startsWith('http') && url.origin !== origin && !answered.some(a => a.test(url.href)))
+      errors.push(`another origin: ${url}`);
   });
   return errors;
 };
@@ -156,6 +173,15 @@ export const seriesPixels = (chart: Locator) =>
       if (data[i + 3] === 255 && want.every((v, c) => Math.abs(data[i + c]! - v) <= 8)) at.push(i / 4);
     return at.join();
   });
+
+/** A press at `from` and a release at `to`, each a fraction of the element's width and height. */
+export async function drag(page: Page, plot: Locator, from: [number, number], to: [number, number]) {
+  const box = (await plot.boundingBox())!;
+  await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 });
+  await page.mouse.up();
+}
 
 export async function zoomIn(page: Page, chart: Locator) {
   const box = (await chart.boundingBox())!;

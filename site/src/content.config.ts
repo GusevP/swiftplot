@@ -12,4 +12,15 @@ const guides = defineCollection({
   }),
 });
 
-export const collections = { guides };
+const stories = defineCollection({
+  loader: glob({ pattern: '*.mdx', base: './src/content/stories' }),
+  schema: z.object({
+    title: z.string(),
+    summary: z.string(),
+    llms: z.string().optional(),
+    order: z.number(),
+    credit: z.string(),
+  }),
+});
+
+export const collections = { guides, stories };

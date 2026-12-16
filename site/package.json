@@ -10,6 +10,7 @@
     "test:smoke": "playwright test",
     "size": "node scripts/size.mjs",
     "schema": "node scripts/schema.ts && cd ../packages/core && oxfmt schema.json",
+    "weather": "node scripts/weather.ts && oxfmt src/stories/weather/data/daily.json src/stories/weather/data/cities.json",
     "migrations:llms": "MIGRATIONS_WRITE=1 vitest run test/migrations-llms.test.ts"
   },
   "dependencies": {

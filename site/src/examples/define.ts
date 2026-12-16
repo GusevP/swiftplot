@@ -252,8 +252,8 @@ export function example(input: Example): Example {
   return input;
 }
 
-export function registry(examples: readonly Example[]): ReadonlyMap<string, Example> {
-  const byId = new Map<string, Example>();
+export function registry<T extends { id: string }>(examples: readonly T[]): ReadonlyMap<string, T> {
+  const byId = new Map<string, T>();
   for (const e of examples) {
     if (byId.has(e.id)) throw new Error(`duplicate example id "${e.id}"`);
     byId.set(e.id, e);

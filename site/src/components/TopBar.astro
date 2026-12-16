@@ -13,6 +13,7 @@ const { onStage } = Astro.props;
 const sections = [
   { href: '/examples', section: '/examples', label: 'Examples' },
   { href: '/guides/getting-started', section: '/guides', label: 'Guides' },
+  { href: '/stories', section: '/stories', label: 'Stories' },
   { href: '/reference', section: '/reference', label: 'Reference' },
   { href: '/changelog', section: '/changelog', label: 'Changelog' },
 ];
@@ -65,7 +66,8 @@ const path = pagePath(Astro.url);
   }
   nav {
     display: flex;
-    gap: 1.25rem;
+    flex-wrap: wrap;
+    gap: 4px 1.25rem;
     margin-right: auto;
   }
   a:hover,
@@ -75,8 +77,18 @@ const path = pagePath(Astro.url);
   .brand:hover {
     color: inherit;
   }
-  @media (max-width: 860px) {
+  /* Sticky only while the bar is one row: headings leave 84px for it (docs.css scroll-margin-top). */
+  @media (min-width: 1101px) and (max-width: 1240px) {
     .bar {
+      gap: 8px 1rem;
+    }
+    nav {
+      gap: 4px 0.75rem;
+    }
+  }
+  @media (max-width: 940px) {
+    .bar {
+      position: relative;
       gap: 8px 1rem;
     }
     .brand {

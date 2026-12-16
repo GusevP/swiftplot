@@ -6,7 +6,7 @@ import { api, intros, scalesIntro } from './reference/index';
 
 export type Guide = { id: string; title: string; summary: string; llms?: string };
 
-export function llms(site: URL, guides: readonly Guide[]): string {
+export function llms(site: URL, guides: readonly Guide[], stories: readonly Guide[]): string {
   const link = (label: string, path: string, line: string) => `- [${label}](${new URL(path, site)}): ${line}`;
   const section = (title: string, lines: string[]) => `## ${title}\n\n${lines.join('\n')}\n`;
   return [
@@ -19,6 +19,10 @@ export function llms(site: URL, guides: readonly Guide[]): string {
       ),
       ...guides.map(g => link(g.title, `/guides/${g.id}`, g.llms ?? g.summary)),
     ]),
+    section(
+      'Stories',
+      stories.map(s => link(s.title, `/stories/${s.id}`, s.llms ?? s.summary)),
+    ),
     section('Reference', [
       ...chartNames.map(c => link(c, referencePath(c), intros[c])),
       link('plot', referencePath('plot'), api.plot!.intro),

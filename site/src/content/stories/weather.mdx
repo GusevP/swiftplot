@@ -1,0 +1,157 @@
+---
+title: 85 years of Tokyo's weather
+summary: How Tokyo's hot days and warm nights changed between 1961-1990 and 1991-2020, told in twelve charts of data since 1940.
+llms: Tokyo's weather since 1940 in twelve charts of real data, each with its code; a worked example of many chart kinds and features on one dataset.
+order: 1
+credit: 'Data: [Open-Meteo](https://open-meteo.com/), from the ERA5 reanalysis of the [Copernicus Climate Change Service](https://climate.copernicus.eu/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The daily values were averaged and counted here from the hourly ones: the [daily file](https://github.com/GusevP/swiftplot/blob/main/site/src/stories/weather/data/daily.json) and the [code that counts](https://github.com/GusevP/swiftplot/blob/main/site/src/stories/weather/derive.ts) are on GitHub.'
+---
+
+import StoryChart from '../../components/StoryChart.astro';
+import StoryScripted from '../../components/StoryScripted.astro';
+import { periods } from '../../stories/weather/charts/long-view';
+
+Climate is compared over standard periods of 30 years. Set two in a row, 1961-1990 and 1991-2020, side by side for
+Tokyo, and summer has grown. In the earlier period a year had 31.1 days that reached 30 C; in the later one, 41.5. Nights
+that stayed at 25 C or above went from 13.3 a year to 26.8, about twice as many. Days of heavy rain, 25 mm or more,
+barely moved: 13.1 and 14.2. Of the [five cities](#five-cities) compared further down, Tokyo gained the most hot days.
+
+The numbers come from a weather model, ERA5, which describes the whole globe on a grid about 25 km across, hour by hour
+since 1940. A grid point is not a weather station: it smooths the peaks and misses part of the heat a city keeps at
+night. What the charts below show is how the spread of days moved, not records.
+
+## Warm nights, year by year
+
+A night counts as warm here when the day's lowest hour stayed at 25 C or above. From 1941 to 1960 Tokyo had 6.9 such
+nights a year. In 1961-1990 it had 13.3, and in 1991-2020, 26.8. No year before 2023 had more than 51; 2023, 2024 and
+2025 had 65, 68 and 61. The count still swings from one summer to the next, and as late as 1993 a year had none.
+
+<StoryChart id="weather-warm-nights" />
+
+## The long view
+
+Each line is a year's mean: of its daily highs, and of its daily lows. The dashed rules mark the means of the two
+periods. From 1941 to 1960 the highs averaged 18.5 C, and in 1961-1990 hardly more, 18.6; in 1991-2020 they averaged
+19.5. The lows rose further and from earlier: 11.1, 11.6 and 12.5 C. The three years with the warmest highs are the last
+three, 2023, 2024 and 2025, at 21.6, 21.4 and 21.1 C.
+
+<p class="rule-key">
+  {periods.map(p => (
+    <span style={`--rule: ${p.color}`}>
+      {p.from}-{p.to}: highs {p.high.toFixed(1)} C, lows {p.low.toFixed(1)} C
+    </span>
+  ))}
+</p>
+
+<StoryChart id="weather-long-view" />
+
+## Every month since 1940
+
+Each cell is one month, coloured by how far its mean temperature stood from the same month's mean over 1961-1990: blue
+cooler, red warmer, pale the same. The grid starts in 1941, as the data's first day is 2 January 1940. Within 1961-1990
+169 of the 360 months were warmer than their mean; in 1991-2020, 296 of 360; of the 120 months from 2016 to 2025, 114.
+The warmest month against its mean was March 2023, 4.9 C above; the coldest, February 1984, 4.6 C below.
+
+<StoryChart id="weather-months" />
+
+## Every day
+
+Here is each of the 31,654 days from 2 January 1940 to 31 August 2026, a band from the day's low to its high. At full
+width a pixel holds about a month, so what shows is the yearly swing and little else. Hold Ctrl or Cmd and scroll
+over the chart, or pinch, to zoom in on a stretch, and drag to move along it; a double-click shows every day again. The
+hottest day in the data is 23 July 2018, which reached 39.2 C.
+
+<StoryChart id="weather-every-day" />
+
+## Two periods, one distribution
+
+The lower chart sorts a period's days by their high, one step for each whole degree, and gives the share of the days
+that fell on it. Set 1991-2020 against 1961-1990 and the whole spread slides warmer: highs under 10 C went from 18.3% of
+days to 14.9%, and highs of 33 C or more from 1.3%, 137 days in thirty years, to 3.2%, 354 days. The buttons set another
+thirty years against 1961-1990, and the two year fields any ten years or more. So does a drag with a mouse or pen across
+the upper chart, the mean of each year's highs; the period in use is shaded there.
+
+<StoryScripted id="weather-periods" />
+
+## One heat wave, hour by hour
+
+A day's high is one hour of its twenty-four. This chart holds every hour of the data, 759,696 of them, in a file of 1.5 MB
+that loads as the chart comes near. A heat wave here is the seven days in a row whose highs have the warmest mean, the
+later run where two tie, and the rule picks 18 to 24 August 2025, shaded: its highs averaged 36.6 C. In those 168 hours
+the air never fell below 26.7 C, and 96 of them were at 30 C or more. The chart opens on the seven months round that
+week. Point at it and a loupe beside the tooltip draws the hours again, eight times wider; hold Ctrl or Cmd and scroll,
+or pinch, to zoom, drag to move along, and double-click or press Show every hour to see every hour since 1940; the
+button then goes back to the heat wave. The hottest single hour is not in that week: 39.2 C at 14:00 on 23 July 2018.
+Times are Tokyo's, nine hours ahead of UTC.
+
+<StoryScripted id="weather-heat-wave" />
+
+## The year by decade
+
+Each box holds the highs of every July and August day of a decade, 620 of them in a whole one: the box spans the
+middle half, the line across it is the median, and the whiskers reach the coolest and the hottest day. The first and
+last boxes are part decades, 1941-1949 and 2020-2025, as the charts by year count whole years only. Up to the 1980s the
+median high stayed between 28.9 and 29.7 C. It was 30.1 C in the 1990s, 30.9 in the 2010s and 32.2 in 2020-2025, when
+three summer days in four reached 29.7 C, the warmest median of any decade before 1990. No decade before 2020 had more
+than 24 days of 35 C or more; the six summers since have had 68.
+
+<StoryChart id="weather-decades" />
+
+## Hot months, wet months
+
+The lines are the mean temperature of each month of the year, the bars its rain, both averaged over the 30 years of a
+period. Every month was warmer in 1991-2020 than in 1961-1990, by 0.6 C in April and August up to 1.3 C in February and
+March; August stayed the hottest, at 26.6 and then 27.2 C. Rain shifted between months but hardly in sum: 1,424 mm a
+year in the earlier period and 1,440 in the later. September was the wettest month of 1961-1990, at 189 mm; in 1991-2020
+it was October, at 208, while August fell from 131 to 110 mm.
+
+<StoryChart id="weather-climate" />
+
+## How often it pours
+
+For each amount of rain, a line gives the share of a period's days that brought at least that much, so it starts at
+every day, dry ones too, and falls as the amount grows. The axis is a log one, on which each step up multiplies, so the
+rare days stay in sight. Days of 25 mm or more were 392 in 1961-1990 and 425 in 1991-2020, 13.1 and 14.2 a year; of
+50 mm, 79 and 101; of 100 mm, 9 and 12. Days with any rain to speak of, 1 mm or more, went the other way, from 4,101 to
+3,897. The wettest day was 169.7 mm on 28 June 1966 in the earlier period and 172.2 mm on 27 August 1993 in the later.
+Where a line is dashed fewer than ten days remain, too few to say much: thirty years is a short time for the rarest
+downpours.
+
+<StoryChart id="weather-downpours" />
+
+## The newest 365 days against the 365 before
+
+The solid line is the mean temperature of each of the data's newest 365 days, 1 September 2025 to 31 August 2026.
+Under it, dashed, are the 365 days before, each moved forward onto the day 365 later. The move counts days, not
+dates: across a 29 February a day would sit over the day after its date a year before, though these two years hold
+none. The newest 365 days averaged 16.6 C, 0.6 C cooler than the 17.2 C of the 365 before; 154 of them were warmer than
+the day they sit over, 206 cooler and 5 the same. The warmest of them averaged 31.5 C, against 32.6 C in the 365
+before. Pointing at a day also gives the change from the day under it in per cent, which means nothing for degrees
+Celsius, where 0 C is no absence of heat: subtract the two temperatures instead. On 23 February 2026, 16.2 C against
+3.9 C is 12.3 C warmer, not the +315% shown. Two single years say little about climate, which is why the chapters above
+compare periods of thirty.
+
+<StoryChart id="weather-year-on-year" />
+
+## Five cities
+
+Four more cities, from the same ERA5 hours, each cut into days on its own standard clock all year round: each has a
+pair of dots, the days a year whose high reached 30 C in 1961-1990 and in 1991-2020, and the cities are sorted by the
+change, written beside each name. Tokyo gained the most, 10.4 days a year, then Phoenix with 8.3, where 180 days a year
+already reached 30 C. Sydney gained 5.7, New York 4.1 and London 0.6, from 0.5 days a year to 1.1, as 30 C is rare
+there. A fixed line favours a hot city, so the second button counts instead the days whose high was above the city's
+own 95th percentile of 1961-1990: 22.9 C in London, 42.4 C in Phoenix. By that measure each city had 17.4 to 18.3 such
+days a year in 1961-1990, about one day in twenty, and London gained the most, 10.7, to 29.0 a year; Tokyo gained 10.0,
+Phoenix 7.6, New York 4.2 and Sydney 3.9.
+
+<StoryScripted id="weather-cities" />
+
+## The newest days
+
+The line is the mean temperature of each of the data's last 60 days, 3 July to 31 August 2026. The band behind it runs,
+for each date, from the coolest to the warmest mean that date has had since 1940. One of the 60 was the warmest its date
+has had: 1 August, at 31.3 C; none was the coolest. The data ends with the newest month at least three months old, as
+the reanalysis revises its newest days for a while. The button asks Open-Meteo's archive for every whole Tokyo day since,
+from ERA5 alone, and draws them dashed, as provisional. It is the one thing on this page that calls another site, and
+only when pressed. ERA5 runs about six days behind the present, so the days stop short of today.
+
+<StoryScripted id="weather-newest" />

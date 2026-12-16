@@ -72,8 +72,22 @@ const modules = import.meta.glob<{ default: Example }>([
   '!../examples/{define,fixtures,index,tree}.ts',
 ]);
 
+/** A story's charts by id, `<story>-<name>`, so a page loads only its own story's data. */
+const byStory = <T>(modules: Record<string, T>, path: RegExp) =>
+  new Map(
+    Object.entries(modules).map(([at, module]) => {
+      const [, story, name] = path.exec(at)!;
+      return [`${story}-${name}`, module];
+    }),
+  );
+
+const stories = byStory(
+  import.meta.glob<{ default: Example }>('../stories/*/charts/*.ts'),
+  /^\.\.\/stories\/([^/]+)\/charts\/([^/]+)\.ts$/,
+);
+
 export async function load(id: string): Promise<Example> {
-  const module = modules[`../examples/${id}.ts`];
+  const module = modules[`../examples/${id}.ts`] ?? stories.get(id);
   if (module) return (await module()).default;
   const fixture = fixtures.find(d => d.id === id);
   if (fixture) return fixture;
@@ -216,12 +230,19 @@ function mountEasy(el: HTMLElement, definition: EasyExample, state: State, legen
   };
 }
 
-const scripts = import.meta.glob<{ mount(el: HTMLElement): { destroy(): void } }>(
-  '../examples/scripted/*/chart.js',
+type Script = { mount: (el: HTMLElement) => { destroy(): void } };
+const scripts = import.meta.glob<Script>('../examples/scripted/*/chart.js');
+const storyScripts = byStory(
+  import.meta.glob<Script>('../stories/*/scripted/*/chart.js'),
+  /^\.\.\/stories\/([^/]+)\/scripted\/([^/]+)\/chart\.js$/,
 );
 
-/** A hand-written example: the mount of its chart.js, made again when the theme changes unless its charts follow the page's by themselves. */
+/** A hand-written example or story chart: the mount of its chart.js, made again when the theme changes unless its charts follow the page's by themselves, as every story's do. */
 export async function loadScripted(id: string): Promise<(el: HTMLElement) => { destroy(): void }> {
+  const story = storyScripts.get(id);
+  if (story) {
+    return (await story()).mount;
+  }
   const script = await scripts[`../examples/scripted/${id}/chart.js`]!();
   if (scripted.find(s => s.id === id)?.followsTheme) return el => script.mount(el);
   return el => {

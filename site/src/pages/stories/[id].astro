@@ -1,0 +1,20 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Table from '../../components/Table.astro';
+import Story from '../../layouts/Story.astro';
+
+export async function getStaticPaths() {
+  return (await getCollection('stories')).map(story => ({ params: { id: story.id }, props: { story } }));
+}
+
+interface Props {
+  story: CollectionEntry<'stories'>;
+}
+
+const { story } = Astro.props;
+const { Content } = await render(story);
+---
+
+<Story title={story.data.title} summary={story.data.summary} credit={story.data.credit}>
+  <Content components={{ table: Table }} />
+</Story>

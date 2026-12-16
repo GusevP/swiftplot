@@ -1,0 +1,19 @@
+---
+import { getCollection } from 'astro:content';
+import Story from '../../layouts/Story.astro';
+
+const stories = (await getCollection('stories')).toSorted((a, b) => a.data.order - b.data.order);
+---
+
+<Story title="Stories" summary="Articles on real data, each told in many kinds of chart.">
+  <ul class="stories">
+    {
+      stories.map(s => (
+        <li>
+          <a href={`/stories/${s.id}`}>{s.data.title}</a>
+          <p>{s.data.summary}</p>
+        </li>
+      ))
+    }
+  </ul>
+</Story>

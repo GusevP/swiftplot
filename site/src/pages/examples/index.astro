@@ -11,7 +11,13 @@ const groups = Array.from(Map.groupBy(all, e => e.group), ([label, cards]) => ({
 const tags = [...new Set(all.flatMap(e => e.tags))];
 const sidebar = [
   { label: 'Chart type', links: groups.map(g => ({ href: `#${g.id}`, label: g.label })) },
-  { label: 'Also', links: [{ href: '/guides/getting-started', label: 'Getting started' }] },
+  {
+    label: 'Also',
+    links: [
+      { href: '/guides/getting-started', label: 'Getting started' },
+      { href: '/stories', label: 'Stories' },
+    ],
+  },
 ];
 ---
 

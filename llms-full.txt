@@ -11,6 +11,9 @@ Packages: `swiftplot` (the core, with the entry `swiftplot/charts`), `@swiftplot
 This file ships inside the `swiftplot` package: in a project that has it installed, read
 `node_modules/swiftplot/llms-full.txt`, the guide for the version installed, with no network.
 
+For many charts on one set of real data, see the site's stories: https://swiftplot.dev/stories/weather
+follows Tokyo's weather since 1940 in twelve charts, each with its code.
+
 ## 1. Pick the API
 
 | The user wants | Use |

@@ -4,6 +4,7 @@ import {
   codeOf,
   countIntervals,
   days,
+  drag,
   drawing,
   expectChartDrawn,
   seriesPixels,
@@ -216,14 +217,6 @@ test('the candlesticks tooltip shows the text its function gives', async ({ page
   await expect(tip).toHaveText(/^2026-10-\d\d: closed at \d+\.\d\d$/);
   expect(errors).toEqual([]);
 });
-
-async function drag(page: Page, plot: Locator, from: [number, number], to: [number, number]) {
-  const box = (await plot.boundingBox())!;
-  await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * to[0], box.y + box.height * to[1], { steps: 8 });
-  await page.mouse.up();
-}
 
 for (const id of ['test-brush', 'line-brush'])
   test(`a drag across /examples/${id} zooms the axes it brushes and leaves the others, and a double-click shows them whole`, async ({

@@ -13,5 +13,11 @@
     }
   },
   "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", ".codegen-check", ".recipes-check", "src/examples/scripted/**/*.vue"]
+  "exclude": [
+    "dist",
+    ".codegen-check",
+    ".recipes-check",
+    "src/examples/scripted/**/*.vue",
+    "src/stories/*/scripted/*/Chart.*"
+  ]
 }

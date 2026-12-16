@@ -1,0 +1,30 @@
+---
+import Base from './Base.astro';
+import '../styles/docs.css';
+import '../styles/story.css';
+
+interface Props {
+  title: string;
+  summary: string;
+  /** Markdown links, `[label](href)`, are the only markup it takes. */
+  credit?: string;
+}
+
+const { title, summary, credit } = Astro.props;
+const parts = credit?.split(/\[([^\]]+)\]\(([^)]+)\)/) ?? [];
+---
+
+<Base title={`${title} · swiftplot`} description={summary}>
+  <main class="doc story" data-pagefind-body>
+    <h1>{title}</h1>
+    <p class="intro">{summary}</p>
+    <slot />
+    {
+      credit && (
+        <p class="credit">
+          {parts.map((part, i) => (i % 3 === 1 ? <a href={parts[i + 1]}>{part}</a> : i % 3 === 0 && part))}
+        </p>
+      )
+    }
+  </main>
+</Base>
