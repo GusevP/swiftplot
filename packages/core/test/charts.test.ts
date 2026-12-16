@@ -25061,6 +25061,10 @@ test("the loupe by the nearest point reads a histogram's bar and a candle from a
     let chart!: Internals;
     plot(el, {
       ...o,
+      // Room for the loupe's box beside the 100 px plot, whatever the caption's font takes.
+      width: 500,
+      height: 300,
+      margin: { ...ZERO, right: 400, bottom: 200 },
       use: [loupe({ mode: 'nearest', size: [80, 80] }), c => ((chart = c), { destroy() {} })],
     });
     const [px, py] = at(chart);

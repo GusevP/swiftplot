@@ -30111,7 +30111,7 @@ test('loupe() by the nearest point magnifies a scatter zoom times on both axes r
     traced(dots({ x: [5], y: [0.5], r: [2], color: RED, label: 'A' })),
     traced(dots({ x: [5.25], y: [0.525], r: [2], color: BLUE, label: 'B' })),
   ];
-  plot(el, { ...frame, marks, use: [loupe({ mode: 'nearest', size: [80, 80] })] });
+  plot(el, { ...roomy(frame), marks, use: [loupe({ mode: 'nearest', size: [80, 80] })] });
   hover(el, 50, 50);
   await nextFrame();
   const nth = loupeNth(el);
@@ -31109,7 +31109,7 @@ test("loupe()'s window on a focus on y2 is placed by y2, and by the nearest poin
     line({ x: [0, 10], y: [0.53, 0.53], color: BLUE, width: 2, label: 'F' }),
   ];
   plot(el, {
-    ...margined,
+    ...roomy(margined),
     y2: { domain: [-100, 300], label: '' },
     marks,
     use: [loupe({ size: [80, 100] }), grab(c => (chart = c))],
@@ -31137,7 +31137,7 @@ test("loupe()'s window on a focus on y2 is placed by y2, and by the nearest poin
   const fine = host();
   let f!: Internals;
   plot(fine, {
-    ...margined,
+    ...roomy(margined),
     marks: [dots({ x: [5], y: [0.5], r: [2], color: RED })],
     use: [loupe({ mode: 'nearest', size: [80, 100], zoom: 160 }), grab(c => (f = c))],
   });
@@ -31827,6 +31827,8 @@ test.each(
       // An update of the view lets a pin go.
       chart.update(how === 'a pinned point' ? { pointer: undefined } : slid(i));
       expect(red()).toBe(true);
+      // Not by the clock: another file's tests can stall this page's frames past the next update.
+      await vi.waitFor(() => expect(painted.length).toBe(n + 1 + i));
     }
     await nextFrame();
     expect(painted.length).toBe(n + 6);
@@ -31841,6 +31843,8 @@ test.each(
 
 test('a slow loupe under a still mouse is not blanked when an update shifts the chart on the page, and is by the mouse moving', async () => {
   const el = host();
+  // Clear of the page's corner: Chromium on Linux sends the real mouse, resting there, a leave when the chart shifts from under it.
+  el.style.marginLeft = '10px';
   const { painted, mark } = slowed({ at: 30 });
   const chart = plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] })] });
   hover(el, 30, 50);
@@ -31850,7 +31854,7 @@ test('a slow loupe under a still mouse is not blanked when an update shifts the 
   await vi.waitFor(() => expect(painted.length).toBe(2));
   for (let i = 1; i <= 5; i++) {
     await rest(50);
-    el.style.marginLeft = `${(i % 2) * 5}px`;
+    el.style.marginLeft = `${10 + (i % 2) * 5}px`;
     chart.update(slid(i));
     expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
     await nextFrame();
