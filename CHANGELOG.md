@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-16
+
 ### Behaviour that changes
 
 - While a loupe is on the chart, a tooltip in mode `'x'` writes the row of the series the loupe follows in bold, a bar's row only while the pointer is inside that bar, and keeps a hidden bold copy of each series row so the box keeps its width as the followed series changes. Without a loupe the tooltip is as on 0.16.
