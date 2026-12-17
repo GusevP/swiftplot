@@ -9,6 +9,7 @@ import type { Calendar } from './zone.js';
  * a style and a weight as they open a CSS `font`, each followed by a space (`'italic 700 '`).
  */
 export type Font = {
+  family: string;
   size: number;
   css: string;
   exact: boolean;
@@ -105,11 +106,13 @@ export function fontAt(el: Element) {
   return fontFrom(style);
 }
 
+/** A length in px as a font variable gives it. */
+export const PX = /^\+?(\d*\.)?\d+(e[+-]?\d+)?px$/i;
 const warned = new Set<string>();
 /** The family a chart's element has, and the size `--swiftplot-font-size` gives it: 12px unless a length in px. */
 export function fontFrom(style: CSSStyleDeclaration) {
   const token = style.getPropertyValue('--swiftplot-font-size').trim();
-  const px = /^\+?(\d*\.)?\d+(e[+-]?\d+)?px$/i.test(token) ? parseFloat(token) : NaN;
+  const px = PX.test(token) ? parseFloat(token) : NaN;
   const ok = px > 0 && px < Infinity;
   if (token && !ok && !warned.has(token)) {
     warned.add(token);

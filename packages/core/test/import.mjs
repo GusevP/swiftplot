@@ -31,6 +31,7 @@ deepStrictEqual(
     'fiveNumbers',
     'focusing',
     'follow',
+    'fonts',
     'fromLinks',
     'fromTree',
     'funnel',

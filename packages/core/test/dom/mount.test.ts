@@ -10,6 +10,7 @@ import {
   dashed,
   dots,
   focusing,
+  fonts,
   gradient,
   crosshair,
   hoverFocus,
@@ -222,6 +223,38 @@ test('plot() is made, updated and destroyed without a canvas', () => {
   c.update({ marks: [line({ x: [0, 1, 2], y: [0, 1, 2], color: 'red' })] });
   c.destroy();
   expect(seen).toEqual([]);
+});
+
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)('with %s, fonts() is made, read again, set and destroyed with its chart', (name, given) => {
+  given();
+  const seen = errors();
+  const f = fonts({ weight: 700, size: 14, tick: { style: 'italic' }, axisTitle: { size: 18 } });
+  const el = host();
+  el.style.setProperty('--swiftplot-tick-font-weight', '300');
+  const c = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 1], label: 'across' },
+    y: { domain: [0, 1], label: 'up' },
+    marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })],
+    use: [f],
+  });
+  expect(el.textContent).toContain('across');
+  c.update({ theme: { ...light } });
+  f.set({ tick: { weight: 'bold' } });
+  c.update({ width: 0, height: 0 });
+  f.set({});
+  c.destroy();
+  f.set({ size: 20 });
+  expect(el.childElementCount).toBe(0);
+  if (name === 'no canvas') expect(seen).toEqual([]);
 });
 
 test('a dashed line and one dashed from an x are made and updated without a canvas', () => {

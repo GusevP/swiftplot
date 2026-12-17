@@ -3,6 +3,7 @@ import {
   area,
   bar,
   dots,
+  fonts,
   line,
   linked,
   loupe,
@@ -418,6 +419,11 @@ const marks: Record<string, () => unknown> = {
     loupe({ place: 'left' as never }),
   "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'": () =>
     loupe({ parts: 'line' as never }),
+  "fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'": () => fonts({ weight: 0 }),
+  'fonts: <name> takes a positive number of px': () => fonts({ size: -1 }),
+  "fonts: <name> takes 'normal' or 'italic'": () => fonts({ style: 'oblique' as never }),
+  'fonts: <name> takes an object of weight, size and style': () => fonts({ tick: 'bold' as never }),
+  'fonts: <name> is not an option': () => fonts({ family: 'serif' } as never),
   'loupe: caption takes a function': () => loupe({ caption: 'x' as never }),
   'loupe: badge takes a function': () => loupe({ badge: 'y' as never }),
   "loupe: needs frame 'axes'": () =>
@@ -482,6 +488,11 @@ const marks: Record<string, () => unknown> = {
 };
 
 const names: Record<string, string> = {
+  "fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'": 'weight',
+  'fonts: <name> takes a positive number of px': 'size',
+  "fonts: <name> takes 'normal' or 'italic'": 'style',
+  'fonts: <name> takes an object of weight, size and style': 'tick',
+  'fonts: <name> is not an option': 'family',
   'no value of "<name>" repeats, so every box would hold one row': 't',
   'there is no field "<name>"': 'lost',
   '"<name>" is text, not numbers': 'lost',

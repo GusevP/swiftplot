@@ -27,6 +27,7 @@ import {
   fiveNumbers,
   focusing,
   follow,
+  fonts,
   fromLinks,
   fromTree,
   funnel,
@@ -78,6 +79,8 @@ import type {
   ChartRef,
   Col,
   Feature,
+  Font,
+  FontOptions,
   Gradient,
   Hover,
   Internals,
@@ -32075,4 +32078,365 @@ test("without a loupe the tooltip's box sits in the chart as on 0.16.0, placed b
     'absolute',
   ]);
   expect([...el.querySelectorAll('div')].some(d => d.style.zIndex === '98')).toBe(false);
+});
+
+const inFace = (face: string, s: string, size = 12) => {
+  const pen = document.createElement('canvas').getContext('2d')!;
+  pen.font = `${face}${size}px ${UI}`;
+  return pen.measureText(s).width;
+};
+/** The tick labels left of the plot, right of it, and below it. */
+const sidesOf = (el: HTMLElement, { margin, width, height }: Layout) => {
+  const at = el.firstElementChild!.getBoundingClientRect();
+  const leaves = textLeaves(el).filter(
+    e => !e.style.transform.includes('rotate(-90') && !e.style.transform.includes('rotate(90'),
+  );
+  return {
+    left: leaves.filter(e => e.getBoundingClientRect().right <= at.left + margin.left),
+    right: leaves.filter(e => e.getBoundingClientRect().left >= at.left + width - margin.right),
+    below: leaves.filter(e => e.getBoundingClientRect().top >= at.top + height - margin.bottom),
+  };
+};
+const lastLaid = (onLayout: ReturnType<typeof vi.fn>) => onLayout.mock.lastCall![0] as Layout;
+const NUMBERS = { width: 400, height: 240, x: { domain: [0, 1] as Span, label: '' }, marks: [] };
+
+test('fonts(): bold twelve-digit y ticks are measured in bold, written in bold, and fit their margin', () => {
+  const measure = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText');
+  onTestFinished(() => measure.mockRestore());
+  const el = inFamily(UI);
+  const onLayout = vi.fn();
+  plot(el, {
+    ...NUMBERS,
+    y: { domain: [0, 200_000_000_000], label: '' },
+    use: [fonts({ tick: { weight: 'bold' } }), onLayoutOf(onLayout)],
+  });
+  const { left } = sidesOf(el, lastLaid(onLayout));
+  const labels = left.map(e => e.textContent!);
+  expect(labels).toContain('200000000000');
+  for (const e of left) expect(getComputedStyle(e).fontWeight).toBe('700');
+  expect(measure.mock.calls.some(([s]) => s === '200000000000')).toBe(true);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...labels.map(s => inFace('700 ', s)))));
+});
+
+test('fonts(): a larger tick size grows the bottom margin and the room each x tick takes', () => {
+  const laid = (tick?: { size: number }) => {
+    const el = inFamily(UI);
+    const onLayout = vi.fn();
+    plot(el, {
+      ...NUMBERS,
+      x: { domain: [0, 1000], label: '' },
+      y: { domain: [0, 1], label: '' },
+      use: [fonts(tick && { tick }), onLayoutOf(onLayout)],
+    });
+    const layout = lastLaid(onLayout);
+    const { below } = sidesOf(el, layout);
+    return { bottom: layout.margin.bottom, ticks: below.length, size: getComputedStyle(below[0]!).fontSize };
+  };
+  const plain = laid();
+  const big = laid({ size: 30 });
+  expect(plain).toMatchObject({ bottom: 26, size: '12px' });
+  expect(big).toMatchObject({ bottom: 10 + Math.ceil((16 * 30) / 12), size: '30px' });
+  expect(big.ticks).toBeLessThan(plain.ticks);
+});
+
+test('fonts(): an axis title at 500 italic has that style, and its size moves the margins it takes', () => {
+  const laid = (axisTitle?: object) => {
+    const el = inFamily(UI);
+    const onLayout = vi.fn();
+    plot(el, {
+      ...NUMBERS,
+      x: { domain: [0, 1], label: 'across' },
+      y: { domain: [0, 1], label: 'up' },
+      use: [fonts(axisTitle && { axisTitle }), onLayoutOf(onLayout)],
+    });
+    const title = textLeaves(el).find(e => e.textContent === 'up')!;
+    const { fontWeight, fontStyle, fontSize } = getComputedStyle(title);
+    return { margin: lastLaid(onLayout).margin, style: [fontWeight, fontStyle, fontSize] };
+  };
+  const plain = laid();
+  const titled = laid({ weight: 500, style: 'italic', size: 18 });
+  expect(plain.style).toEqual(['400', 'normal', '12px']);
+  expect(titled.style).toEqual(['500', 'italic', '18px']);
+  const grown = (16 * 18) / 12 - 16;
+  expect(titled.margin.left).toBeCloseTo(plain.margin.left + grown, 6);
+  expect(titled.margin.bottom).toBeCloseTo(plain.margin.bottom + grown, 6);
+});
+
+test('fonts(): a web font that loads late measures the tick font again', async () => {
+  const value = 'eight chars';
+  const { name, face } = await wideCentre(value);
+  const el = inFamily(`${name}, monospace`);
+  const onLayout = vi.fn();
+  plot(el, {
+    ...NUMBERS,
+    y: band({ label: '', categories: [value] }),
+    use: [fonts({ tick: { weight: 700 } }), onLayoutOf(onLayout)],
+  });
+  const before = leftOf(onLayout);
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+});
+
+test('fonts(): the variables alone style the chart, and an option wins over them', () => {
+  const css =
+    '--swiftplot-tick-font-weight: 700; --swiftplot-axis-title-font-style: italic; --swiftplot-font-weight: 300';
+  const styled = (options?: FontOptions) => {
+    const el = inFamily(UI, css);
+    plot(el, { ...NUMBERS, y: { domain: [0, 1], label: 'up' }, use: [fonts(options)] });
+    const tick = getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!);
+    const title = getComputedStyle(textLeaves(el).find(e => e.textContent === 'up')!);
+    return [
+      tick.fontWeight,
+      title.fontWeight,
+      title.fontStyle,
+      getComputedStyle(el.firstElementChild!).fontWeight,
+    ];
+  };
+  expect(styled()).toEqual(['700', '300', 'italic', '300']);
+  expect(styled({ weight: 600, tick: { weight: 500 }, axisTitle: { style: 'normal' } })).toEqual([
+    '500',
+    '600',
+    'normal',
+    '600',
+  ]);
+});
+
+test('without fonts() the font variables but --swiftplot-font-size do nothing on plot()', () => {
+  const el = inFamily(
+    UI,
+    '--swiftplot-font-weight: 700; --swiftplot-font-style: italic; --swiftplot-tick-font-weight: 700; --swiftplot-tick-font-size: 20px; --swiftplot-font-size: 14px',
+  );
+  plot(el, { ...NUMBERS, y: { domain: [0, 1], label: '' } });
+  const tick = getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!);
+  expect([tick.fontWeight, tick.fontStyle, tick.fontSize]).toEqual(['400', 'normal', '14px']);
+});
+
+test('fonts(): a font variable that is not a value its option takes warns once and is ignored', () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  const css =
+    '--swiftplot-tick-font-size: 1.5em; --swiftplot-tick-font-weight: heavy; --swiftplot-tick-font-style: oblique; --swiftplot-font-weight: 0';
+  const tick = () => {
+    const el = inFamily(UI, css);
+    plot(el, { ...NUMBERS, y: { domain: [0, 1], label: '' }, use: [fonts()] });
+    const s = getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!);
+    return [s.fontSize, s.fontWeight, s.fontStyle];
+  };
+  expect(tick()).toEqual(['12px', '400', 'normal']);
+  expect(tick()).toEqual(['12px', '400', 'normal']);
+  expect(warn).toHaveBeenCalledTimes(4);
+  expect(warn.mock.calls.map(c => String(c[0]).split('"')[0])).toEqual([
+    'swiftplot: --swiftplot-font-weight ',
+    'swiftplot: --swiftplot-tick-font-weight ',
+    'swiftplot: --swiftplot-tick-font-size ',
+    'swiftplot: --swiftplot-tick-font-style ',
+  ]);
+});
+
+test('fonts(): an equal theme lays out nothing; a role variable alone changed is read again on update({ theme })', () => {
+  let prepares = 0;
+  const counted: Mark = {
+    type: 'counted',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => (prepares++, { paint() {} }),
+  };
+  const el = inFamily(UI);
+  const chart = plot(el, {
+    ...NUMBERS,
+    y: { domain: [0, 1], label: '' },
+    marks: [counted],
+    use: [fonts({ size: 14 })],
+  });
+  expect(prepares).toBe(1);
+  chart.update({ theme: { ...light } });
+  expect(prepares).toBe(1);
+  const tick = () => getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!).fontWeight;
+  expect(tick()).toBe('400');
+  el.style.setProperty('--swiftplot-tick-font-weight', '700');
+  chart.update({ theme: { ...light } });
+  expect(prepares).toBe(2);
+  expect(tick()).toBe('700');
+});
+
+test('fonts(): a role that resets the chart-wide font is drawn and measured at its own, and takes the base again when set() drops it', () => {
+  const el = inFamily(UI);
+  const onLayout = vi.fn();
+  const f = fonts({ weight: 700, size: 16, tick: { weight: 400, size: 12 } });
+  plot(el, { ...NUMBERS, y: { domain: [0, 1000], label: 'up' }, use: [f, onLayoutOf(onLayout)] });
+  const styleOf = (t: string) => {
+    const s = getComputedStyle(textLeaves(el).find(e => e.textContent === t)!);
+    return [s.fontWeight, s.fontSize];
+  };
+  expect(styleOf('1000')).toEqual(['400', '12px']);
+  expect(styleOf('up')).toEqual(['700', '16px']);
+  const s = 16 / 12;
+  expect(leftOf(onLayout)).toBeCloseTo(14 * s + Math.ceil(4 * 7) + 16 * s + 4 * s, 6);
+  f.set({ weight: 700, size: 16 });
+  expect(styleOf('1000')).toEqual(['700', '16px']);
+  expect(leftOf(onLayout)).toBeCloseTo(14 * s + Math.ceil(inFace('700 ', '1000', 16)) + 16 * s + 4 * s, 6);
+});
+
+test("fonts(): 'bold' ticks under a chart-wide 700 leave the tick slot empty and are measured in the bold base", () => {
+  let internals!: Internals;
+  const el = inFamily(UI);
+  const onLayout = vi.fn();
+  plot(el, {
+    ...NUMBERS,
+    y: { domain: [0, 200_000_000_000], label: '' },
+    use: [fonts({ weight: 700, tick: { weight: 'bold' } }), onLayoutOf(onLayout), grab(c => (internals = c))],
+  });
+  expect(internals.font('tick')).toBe(internals.font());
+  expect(internals.font().exact).toBe(true);
+  const labels = sidesOf(el, lastLaid(onLayout)).left.map(e => e.textContent!);
+  expect(leftOf(onLayout)).toBe(14 + Math.ceil(Math.max(...labels.map(s => inFace('700 ', s)))));
+});
+
+test.each([
+  ['weight 400', { weight: 400 }],
+  ["'normal' on the chart and the ticks", { weight: 'normal', style: 'normal', tick: { weight: 'normal' } }],
+  ['a tick size alone', { tick: { size: 10 } }],
+  ['a chart-wide size alone', { size: 14 }],
+] as const)('fonts() with %s keeps the estimate: plain numbers measure nothing', (_, options) => {
+  const measure = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText');
+  onTestFinished(() => measure.mockRestore());
+  plot(inFamily(UI), {
+    ...NUMBERS,
+    y: { domain: [0, 1000], label: '' },
+    use: [fonts(options as FontOptions)],
+  });
+  expect(measure).not.toHaveBeenCalled();
+});
+
+test('fonts(): a time axis with no format measures in a tick font that says so, and bold month names do not overlap', () => {
+  const axis = time({ label: '', domain: [Date.UTC(2024, 0, 1), Date.UTC(2024, 11, 1)] });
+  const wide = (exact: boolean): Font => ({
+    family: UI,
+    size: 12,
+    css: '',
+    exact,
+    width: () => 290,
+    in: () => wide(exact),
+  });
+  const ticks = (exact: boolean) =>
+    axis.scale!(axis, () => [0, 1], { length: 600, horizontal: true, font: wide(exact) }).ticks.length;
+  expect(ticks(true)).toBeLessThan(ticks(false));
+
+  const el = inFamily(UI);
+  const onLayout = vi.fn();
+  plot(el, {
+    ...NUMBERS,
+    width: 360,
+    x: axis,
+    y: { domain: [0, 1], label: '' },
+    use: [fonts({ tick: { weight: 900, size: 16 } }), onLayoutOf(onLayout)],
+  });
+  const below = sidesOf(el, lastLaid(onLayout)).below;
+  expect(below.length).toBeGreaterThan(1);
+  expect(below.map(e => getComputedStyle(e).fontWeight)).toEqual(below.map(() => '900'));
+  expect(below.map(e => e.textContent)).toContain('Apr');
+  const boxes = below.map(e => e.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.left).toBeGreaterThanOrEqual(boxes[i - 1]!.right);
+});
+
+test('fonts(): a rotated x tick in a bold font takes the room its bold width needs and stays inside the chart', () => {
+  const el = inFamily(UI);
+  const onLayout = vi.fn();
+  const categories = ['a long category', 'b'];
+  plot(el, {
+    ...NUMBERS,
+    x: { ...band({ label: '', categories }), rotate: 45 },
+    y: { domain: [0, 1], label: '' },
+    use: [fonts({ tick: { weight: 700, size: 16 } }), onLayoutOf(onLayout)],
+  });
+  const { margin } = lastLaid(onLayout);
+  const line = (16 * 16) / 12;
+  const wide = Math.max(...categories.map(c => inFace('700 ', c, 16)));
+  expect(margin.bottom).toBeCloseTo(
+    10 + Math.max(line, Math.ceil(wide * Math.SQRT1_2 + line * Math.SQRT1_2)),
+    6,
+  );
+  const at = el.firstElementChild!.getBoundingClientRect();
+  const label = textLeaves(el).find(e => e.textContent === categories[0])!;
+  expect(getComputedStyle(label).fontWeight).toBe('700');
+  expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(at.bottom + 0.5);
+});
+
+test.each([
+  ['a log y', { y: log({ domain: [1, 1_000_000], label: '' }) }, 'left'],
+  ['a band y', { y: band({ label: '', categories: ['apple crumble', 'pear'] }) }, 'left'],
+  ['a y2', { y: { domain: [0, 1], label: '' }, y2: { domain: [0, 200_000_000_000], label: '' } }, 'right'],
+] as const)('fonts(): bold ticks on %s are written and measured in bold', (_, axes, side) => {
+  const el = inFamily(UI);
+  const onLayout = vi.fn();
+  plot(el, { ...NUMBERS, ...axes, use: [fonts({ tick: { weight: 700 } }), onLayoutOf(onLayout)] } as Options);
+  const layout = lastLaid(onLayout);
+  const ticks = sidesOf(el, layout)[side];
+  expect(ticks.length).toBeGreaterThan(1);
+  for (const e of ticks) expect(getComputedStyle(e).fontWeight).toBe('700');
+  expect(layout.margin[side]).toBe(
+    14 + Math.ceil(Math.max(...ticks.map(e => inFace('700 ', e.textContent!)))),
+  );
+});
+
+test('fonts(): a chart of no size takes its fonts, an update of its theme and set() without throwing', () => {
+  const f = fonts({ tick: { weight: 700 } });
+  const el = inFamily(UI);
+  const chart = plot(el, { ...NUMBERS, width: 0, height: 0, y: { domain: [0, 1], label: '' }, use: [f] });
+  expect(() => {
+    chart.update({ theme: { ...light } });
+    f.set({ weight: 600, axisTitle: { size: 20 } });
+    chart.update({ width: 300, height: 200 });
+  }).not.toThrow();
+  expect(getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!).fontWeight).toBe('600');
+});
+
+test('fonts() checks its options when called and in set(), which keeps the fonts it had when it throws', () => {
+  const wrong: [FontOptions, string][] = [
+    [{ weight: 0 }, "fonts: weight takes a number from 1 to 1000, 'normal' or 'bold'"],
+    [{ weight: 1001 }, "fonts: weight takes a number from 1 to 1000, 'normal' or 'bold'"],
+    [{ weight: NaN }, "fonts: weight takes a number from 1 to 1000, 'normal' or 'bold'"],
+    [{ weight: 'bolder' as never }, "fonts: weight takes a number from 1 to 1000, 'normal' or 'bold'"],
+    [{ size: 0 }, 'fonts: size takes a positive number of px'],
+    [{ size: Infinity }, 'fonts: size takes a positive number of px'],
+    [{ size: '12px' as never }, 'fonts: size takes a positive number of px'],
+    [{ style: 'oblique' as never }, "fonts: style takes 'normal' or 'italic'"],
+    [{ tick: { size: -1 } }, 'fonts: tick.size takes a positive number of px'],
+    [{ legend: 'bold' as never }, 'fonts: legend takes an object of weight, size and style'],
+    [{ annotation: null as never }, 'fonts: annotation takes an object of weight, size and style'],
+    [{ family: 'serif' } as never, 'fonts: family is not an option'],
+    [{ dataLabel: { family: 'serif' } } as never, 'fonts: dataLabel.family is not an option'],
+    [{ tick: { tick: {} } } as never, 'fonts: tick.tick is not an option'],
+  ];
+  for (const [options, message] of wrong) expect(() => fonts(options)).toThrow(message);
+  expect(() => fonts({ weight: 1, size: 0.5, style: 'italic', tick: { weight: 1000 } })).not.toThrow();
+
+  const f = fonts({ tick: { weight: 700 } });
+  const el = inFamily(UI);
+  plot(el, { ...NUMBERS, y: { domain: [0, 1], label: '' }, use: [f] });
+  expect(() => f.set({ tick: { style: 'oblique' as never } })).toThrow(
+    "fonts: tick.style takes 'normal' or 'italic'",
+  );
+  const tick = getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!);
+  expect(tick.fontWeight).toBe('700');
+});
+
+test('fonts(): one feature in two charts is set in both, and set() after one is destroyed reaches the other', () => {
+  const f = fonts();
+  const [a, b] = [inFamily(UI), inFamily(UI)];
+  const options: Options = { ...NUMBERS, y: { domain: [0, 1], label: '' }, use: [f] };
+  const first = plot(a, options);
+  plot(b, options);
+  const weight = (el: HTMLElement) =>
+    getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!).fontWeight;
+  f.set({ tick: { weight: 700 } });
+  expect([weight(a), weight(b)]).toEqual(['700', '700']);
+  first.destroy();
+  f.set({ tick: { weight: 300 } });
+  expect(weight(b)).toBe('300');
 });
