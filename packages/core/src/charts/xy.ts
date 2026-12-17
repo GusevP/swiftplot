@@ -547,11 +547,11 @@ const NUMBER_KEY =
   /^(style|currency\w*|unit\w*|(min|max)imum\w+|notation|compactDisplay|signDisplay|useGrouping|rounding\w+|trailingZeroDisplay|localeMatcher|numberingSystem)$/;
 
 function barText(t: BarText) {
-  for (const k in t)
-    if (!BAR_TEXT.includes(k))
-      throw new Error(
-        NUMBER_KEY.test(k) ? 'text takes number-format options under format' : `text.${k} is not an option`,
-      );
+  // Intl.NumberFormat reads inherited and non-enumerable keys too; names only, so no getter runs.
+  for (let o: object | null = t; o; o = Object.getPrototypeOf(o))
+    if (Object.getOwnPropertyNames(o).some(k => NUMBER_KEY.test(k)))
+      throw new Error('text takes number-format options under format');
+  for (const k in t) if (!BAR_TEXT.includes(k)) throw new Error(`text.${k} is not an option`);
   const { format, at, rotate, overlap } = t;
   if (!(format === undefined || typeof format === 'function' || numberOptions(format)))
     throw new TypeError('text.format takes a function or number-format options');
@@ -619,7 +619,8 @@ export function xy(
     hoverColorOf(name, hoverColor);
     const barSaid: unknown = kind === 'bar' ? p.text : undefined;
     const shaped = numberOptions(barSaid) && !Array.isArray(barSaid) ? (barSaid as BarText) : undefined;
-    if (barSaid != null && typeof barSaid !== 'boolean' && typeof barSaid !== 'function' && !shaped)
+    // Each value 0.17 took draws as it did there, falsy ones none, or throws saying what to write now.
+    if (barSaid && barSaid !== true && typeof barSaid !== 'function' && !shaped)
       throw new Error(`${name}: text takes true, false, a function or { format, at, rotate, overlap }`);
     if (shaped) asChart(name, () => barText(shaped));
     const pts =

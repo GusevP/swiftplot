@@ -1039,7 +1039,7 @@ test('text reaches the chart as a BarChart prop: a bare attribute is true, a fun
   text.value = (v: number) => `n=${v}`;
   await nextTick();
   expect(r.el.textContent).toContain('n=3');
-  text.value = { style: 'currency', currency: 'USD' };
+  text.value = { format: { style: 'currency', currency: 'USD' } };
   await nextTick();
   expect(r.el.textContent).toContain('$3.00');
   text.value = undefined;

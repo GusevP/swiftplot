@@ -12118,6 +12118,23 @@ test('barChart text throws at build with rows and without, and on update, for a 
     [{ maximumFractionDigits: 1 }, 'text takes number-format options under format'],
     [{ style: 'percent', at: 'cap' }, 'text takes number-format options under format'],
     [Object.create({ notation: 'compact' }), 'text takes number-format options under format'],
+    [
+      Object.defineProperty({}, 'style', { value: 'percent' }),
+      'text takes number-format options under format',
+    ],
+    [
+      Object.create(Object.defineProperty({}, 'notation', { value: 'compact' })),
+      'text takes number-format options under format',
+    ],
+    [
+      Object.defineProperty({}, 'currency', {
+        enumerable: true,
+        get: () => {
+          throw new Error('read');
+        },
+      }),
+      'text takes number-format options under format',
+    ],
     [{ colour: 1 }, 'text.colour is not an option'],
     [{ format: 'percent' }, 'text.format takes a function or number-format options'],
     [{ format: 2 }, 'text.format takes a function or number-format options'],
@@ -12128,7 +12145,7 @@ test('barChart text throws at build with rows and without, and on update, for a 
     ),
     [{ overlap: 'hide' }, "text.overlap takes 'drop'"],
     [{ overlap: false }, "text.overlap takes 'drop'"],
-    ...['bad', '', 1, 0, [], [{ format: { style: 'percent' } }]].map(
+    ...['bad', 1, -1, [], [{ format: { style: 'percent' } }], Symbol('s')].map(
       text => [text, 'text takes true, false, a function or { format, at, rotate, overlap }'] as const,
     ),
   ] as const) {
@@ -12145,6 +12162,24 @@ test('barChart text throws at build with rows and without, and on update, for a 
   }
   for (const text of [{}, { at: 'end' }, { at: 'cap' }, { rotate: -90 }, { rotate: 90 }, { overlap: 'drop' }])
     expect(() => spec({ ...props, text })).not.toThrow();
+});
+
+test('barChart text that is falsy draws no labels at build and on update, as 0.17 did', () => {
+  for (const text of ['', 0, -0, NaN, 0n, false, null, undefined]) {
+    const el = host();
+    const c = (barChart as unknown as Loose)(el, {
+      ...TEXT_BOX,
+      data: [{ c: 'a', v: 3 }],
+      x: 'c',
+      y: 'v',
+      text,
+    });
+    expect(barTexts(el), String(text)).toEqual([]);
+    c.update({ text: true });
+    expect(barTexts(el).map(l => l.text)).toEqual(['3']);
+    c.update({ text });
+    expect(barTexts(el), String(text)).toEqual([]);
+  }
 });
 
 test('barChart text: an object writes as true does, its format a function of the value alone or number-format options', () => {

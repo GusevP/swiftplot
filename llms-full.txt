@@ -425,7 +425,7 @@ the fields with their kinds and says which prop to pass.
 | line, combo | `lineWidth takes 0 or more` | a negative or infinite `lineWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `maxBarWidth takes 0 or more` | a negative or infinite `maxBarWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `hoverColor takes a colour` | a `hoverColor` that is not a string, with rows or without | pass a CSS colour, or leave it out |
-| bar | `text takes true, false, a function or { format, at, rotate, overlap }` | a `text` that is a string, a number, a list or another value, with rows or without | pass one of those, or leave it out |
+| bar | `text takes true, false, a function or { format, at, rotate, overlap }` | a `text` that is a non-empty string, a number other than 0 or `NaN`, a list or another value, with rows or without; `''`, 0 and `NaN` write no labels | pass one of those, or leave it out |
 | bar | `text takes number-format options under format` | a number-format option, such as `maximumFractionDigits`, given in `text` itself, as 0.17 took it, with rows or without | move it under `format`: `text: { format: { maximumFractionDigits: 0 } }` |
 | bar | `text.<name> is not an option` | a key of `text` other than `format`, `at`, `rotate` and `overlap`, with rows or without | leave it out, or pass `format`, `at`, `rotate` or `overlap` |
 | bar | `text.format takes a function or number-format options` | a `text.format` that is a string, a number or another value, with rows or without | pass a function of the value, or number-format options |
