@@ -45,6 +45,24 @@ const share = (max: number, k: number, dpr: number, { of, width = 0.8 }: Slot) =
   return f < 1 ? f : 1;
 };
 
+/** The least distance between two categories of `at`, in units; infinite where there are fewer than two. */
+export const spacing = (at: Col) => {
+  const c = Float64Array.from(at).filter(Number.isFinite).sort();
+  let d = Infinity;
+  for (let i = 1; i < c.length; i++) if (c[i]! > c[i - 1]!) d = Math.min(d, c[i]! - c[i - 1]!);
+  return d;
+};
+
+/**
+ * The device pixels between the middles of neighbouring slots as `capped` lays them, and no more than `step` units, the
+ * distance between neighbouring categories, which alone holds for a slot alone.
+ */
+export const pitch = (max: number | undefined, k: number, dpr: number, slot: Slot, step: number) => {
+  const { of, width = 0.8 } = slot;
+  const across = of === 1 ? Infinity : (width / of) * (max === undefined ? 1 : share(max, k, dpr, slot));
+  return Math.abs(k) * Math.min(step, across);
+};
+
 /** How far, in units, `capped` moves the middle of a slot towards its category's. */
 export function slid(max: number | undefined, k: number, dpr: number, slot: Slot) {
   if (max === undefined) return 0;

@@ -318,6 +318,40 @@ test.each([
   },
 );
 
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, crowded bar labels take one step, the same on each draw, and a chart of no size throws nothing',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    const data = Array.from({ length: 12 }, (_, i) => ({ c: `c${i}`, v: 1234 }));
+    const c = barChart(el, { ...SIZE, data, x: 'c', y: 'v', text: true, animate: false });
+    const forms = () =>
+      [...el.querySelectorAll<HTMLElement>('div')]
+        .filter(d => !d.children.length && d.textContent === '1,234')
+        .map(d => d.style.transform || 'level');
+    // Twelve "1,234", 35 px estimated, on a step under 25 px.
+    const first = forms();
+    expect(first).toEqual(Array.from({ length: 12 }, () => 'rotate(-90deg)'));
+    c.refresh();
+    expect(forms()).toEqual(first);
+    c.update({ width: 0, height: 0 });
+    c.update({ width: 0, height: SIZE.height });
+    c.update(SIZE);
+    expect(forms()).toEqual(first);
+    c.destroy();
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
 test('a dashed line and one dashed from an x are made and updated without a canvas', () => {
   const seen = errors();
   const el = host();

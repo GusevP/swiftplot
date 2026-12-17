@@ -6,6 +6,15 @@ import type { Annotate, Label } from './types.js';
 export const OWN = Symbol('font');
 export type Owned = Label & { [OWN]?: Font };
 
+/**
+ * A bar's label, off the public `Label`, that `annotate` writes with every other bar label of the chart or with none:
+ * its slot and the width of its axis' wider end in CSS pixels, whether it lies, whether the app fixed its angle, and
+ * the form it takes turned -90.
+ */
+export const CROWD = Symbol('crowd');
+export type Crowd = { slot: number; ends: number; lying: boolean; fixed: boolean; turned?: Label };
+type Crowded = Label & { [CROWD]?: Crowd };
+
 type Corner = [number, number];
 type Rect = { l: number; t: number; r: number; b: number };
 type Box = Rect & {
@@ -109,11 +118,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       }
       const { dpr, font, fontFor, theme } = view;
       if (notes) notes.style.color = theme.text;
-      const kept: Box[] = [];
-      const frames: Rect[] = [];
-      const faces: Font[] = [];
-      const from: Label[] = [];
-      for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
+      const measure = (label: Label) => {
         const { text, scale = 1, role } = label;
         let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
         if (label.font) f = f.in(label.font);
@@ -121,7 +126,42 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         const half = (8 * f.size * scale) / 12;
         const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
         const deg = +label.rotate! || 0;
-        const [on, frame] = turned(x, y, l, w, half, deg);
+        return { f, x, y, w, half, l, deg, turn: turned(x, y, l, w, half, deg) };
+      };
+      // The bar labels, all level, all turned or none: never one left out for a neighbour among them.
+      const set = labels.filter(l => (l as Crowded)[CROWD]);
+      const crowd = new Set<Label>();
+      if (set.length) {
+        const sized = set.map(measure);
+        const crowds = set.map(l => (l as Crowded)[CROWD]!);
+        let chosen: Label[] = [];
+        if (crowds.some(c => c.fixed)) {
+          // ponytail: every pair is tested, O(n²); a sweep along the frame's x if charts with thousands of labels need it.
+          const meet = sized.some((p, i) =>
+            sized.some(
+              (q, j) =>
+                j > i && (p.deg === q.deg ? meets(p.turn[1], q.turn[1]) : meets(p.turn[0], q.turn[0])),
+            ),
+          );
+          if (!meet) chosen = set;
+        } else {
+          const widest = sized.reduce((m, k, i) => Math.max(m, k.w, crowds[i]!.ends), 0);
+          const fits = (turn: boolean) =>
+            crowds.every((c, i) => (c.lying || turn ? 2 * sized[i]!.half : widest) <= c.slot);
+          if (fits(false)) chosen = set;
+          else if (fits(true)) chosen = set.map((l, i) => crowds[i]!.turned ?? l);
+        }
+        labels = [...labels.filter(l => !(l as Crowded)[CROWD]), ...chosen];
+        for (const l of chosen) crowd.add(l);
+      }
+      const kept: Box[] = [];
+      const frames: Rect[] = [];
+      const faces: Font[] = [];
+      const from: Label[] = [];
+      for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
+        const { text, scale = 1 } = label;
+        const { f, x, y, w, half, l, deg, turn } = measure(label);
+        const [on, frame] = turn;
         const box = {
           l,
           t: y - half,
@@ -135,7 +175,13 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           ...(deg && { rotate: deg, origin: x - l, on }),
         };
         if (on.l < 0 || on.t < 0 || on.r > W || on.b > H) continue;
-        if (kept.some((k, i) => (k.rotate === box.rotate ? meets(frames[i]!, frame) : meets(k.on ?? k, on))))
+        if (
+          kept.some(
+            (k, i) =>
+              !(crowd.has(label) && crowd.has(from[i]!)) &&
+              (k.rotate === box.rotate ? meets(frames[i]!, frame) : meets(k.on ?? k, on)),
+          )
+        )
           continue;
         kept.push(box);
         frames.push(frame);

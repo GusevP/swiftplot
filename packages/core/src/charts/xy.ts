@@ -841,6 +841,15 @@ export function xy(
     const labels: boolean | ((v: number, source?: number) => string) | undefined = shaped
       ? ((numberOptions(format) ? formatter(`${name}: text.format`, format, p.locale, memo) : format) ?? true)
       : (written as Exclude<typeof written, BarText>);
+    // The format a label is written in where it is the library's, which the step may call with the value axis' ends.
+    const builtIn = (axis: 'y' | 'y2' | undefined) =>
+      labels === true
+        ? formatOn(axis) === number
+          ? number
+          : undefined
+        : shaped && numberOptions(format)
+          ? (labels as (v: number) => string)
+          : undefined;
     const ids = ys.map(r => r.name);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
@@ -968,6 +977,7 @@ export function xy(
               )
             : r;
           const tint = tints[i];
+          const textFormat = labels && builtIn(r.yAxis);
           const drawn = bar({
             key: `series:${r.name}`,
             label: r.label ?? r.name,
@@ -991,7 +1001,8 @@ export function xy(
                 const src = r.rows[row]!;
                 return labels(v, stacked || !Number.isFinite(src) ? undefined : src);
               },
-              ...(rotate && { textRotate: rotate }),
+              ...(rotate !== undefined && { textRotate: rotate }),
+              ...(textFormat && { textFormat }),
               ...(overlap && { textOverlap: overlap }),
               // The end of the error bar farther from zero; a row with either end missing has none.
               ...(textAt === 'cap' &&

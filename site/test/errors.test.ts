@@ -511,6 +511,7 @@ const marks: Record<string, () => unknown> = {
     }),
   'bar: textRotate takes -90 to 90': () => bar({ x: [0], y: [1], color: 'red', textRotate: -91 }),
   "bar: textOverlap takes 'drop'": () => bar({ x: [0], y: [1], color: 'red', textOverlap: 'hide' as never }),
+  'bar: textFormat takes a function': () => bar({ x: [0], y: [1], color: 'red', textFormat: 'en' as never }),
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,

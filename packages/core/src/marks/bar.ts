@@ -1,5 +1,5 @@
 import { arranger } from '../arrange.js';
-import { annotate, turned } from '../labels.js';
+import { annotate, CROWD, turned, type Crowd } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, stack } from '../transforms.js';
@@ -7,7 +7,18 @@ import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
-import { across, capped, columns, focused, gpuRows, type Blend, type Part, type Slot } from './rects.js';
+import {
+  across,
+  capped,
+  columns,
+  focused,
+  gpuRows,
+  pitch,
+  spacing,
+  type Blend,
+  type Part,
+  type Slot,
+} from './rects.js';
 import { Path } from '../blank.js';
 
 /**
@@ -34,8 +45,17 @@ export type BarOptions = Common & {
    * place is missing or not beyond its bar's end, and a stack of more than one bar, writes at the bar's end.
    */
   textAt?: Col;
-  /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Anything else throws. */
+  /**
+   * `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, the labels of every bar of the chart
+   * laid in a stack or a dodge are all level, all turned -90 or none, as their slots allow; with `textRotate`, at that
+   * angle or none. Anything else throws.
+   */
   textOverlap?: 'drop';
+  /**
+   * The value alone as `text` writes it, which the labels' layout may call with the value axis' ends to find the widest
+   * label; without it, only the labels written are measured. Anything but a function throws.
+   */
+  textFormat?: (value: number) => string;
   /** Lays the bars down: x holds the values, and with `stack` or `dodge`, y holds the categories. @default false */
   horizontal?: boolean;
   /** A CSS colour per row, in place of `color`; a list of another length throws. A `fill` colour still wins over it. */
@@ -101,6 +121,7 @@ type Arranged = Common & {
   textRotate?: number;
   textAt?: Col;
   textOverlap?: 'drop';
+  textFormat?: (value: number) => string;
   horizontal?: boolean;
   colors?: BarOptions['colors'];
   hoverColor?: string;
@@ -119,6 +140,8 @@ type Said = {
   on?: { k: Uint32Array; members: BarOptions[] };
   rotate?: number;
   cap?: Col;
+  drop?: 'drop';
+  format?: (value: number) => string;
 };
 
 /** Throws unless a label's angle is a number from -90 to 90 and its overlap `'drop'`, each where given. */
@@ -252,6 +275,8 @@ const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth
       value,
       on: { k, members: shaped },
       rotate: lead.textRotate,
+      drop: lead.textOverlap,
+      format: lead.textFormat,
       ...(members.length === 1 && { cap: lead.textAt }),
     };
   }
@@ -417,6 +442,8 @@ export function bar(o: BarOptions): Mark {
   if (o.maxWidth !== undefined) widthOf('maxWidth', o.maxWidth);
   hoverColorOf('bar', o.hoverColor);
   labelling(o.textRotate, o.textOverlap, 'bar: textRotate', 'bar: textOverlap');
+  if (o.textFormat !== undefined && typeof o.textFormat !== 'function')
+    throw new TypeError('bar: textFormat takes a function');
   if (o.stack === undefined && o.dodge === undefined) return make(o);
   const a = o as Arranged;
   return {
@@ -461,6 +488,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
   // Kept while the view's scale across the bars is, so a pan does not cut them again.
   let fit: [k: number, dpr: number, Bounds] | undefined;
+  // The distance between neighbouring categories, in units, once a label asks for it.
+  let step: number | undefined;
   const fitted = (view: View) => {
     const k = flat ? view.ky : view.kx;
     if (fit?.[0] === k && fit[1] === view.dpr) return fit[2];
@@ -474,6 +503,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       text: o.text,
       rotate: o.textRotate,
       cap: o.textAt,
+      drop: o.textOverlap,
+      format: o.textFormat,
       ...(flat ? { at: x2, value: x2, from: x1 } : { at: y2, value: y2, from: own.y1 }),
     });
   // Upright: above the value end, or inside it where the chart or the plot's bottom has no room.
@@ -507,8 +538,25 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const clamp = flat
       ? Math.round
       : (e: number) => Math.min(Math.max(Math.round(e), Math.ceil(top)), Math.floor(top + height));
-    const deg = said?.rotate || 0;
-    const gap = (flat || deg ? 4 : 0) * s * dpr;
+    const fixed = said?.rotate;
+    const slot = (o as Laid).slot;
+    // A view aside, as the loupe's, and `'drop'` take no part in the chart's step.
+    const crowd: Crowd | undefined =
+      said && slot && !said.drop && !view.aside
+        ? {
+            slot: pitch(o.maxWidth, flat ? view.ky : view.kx, dpr, slot, (step ??= spacing(slot.at))) / dpr,
+            ends: said.format
+              ? Math.max(
+                  ...(flat
+                    ? [left, left + width].map(e => (e - view.ox) / view.kx)
+                    : [top, top + height].map(e => (view.oy - e) / view.ky)
+                  ).map(e => font.width(said.format!(e))),
+                )
+              : 0,
+            lying: flat,
+            fixed: fixed !== undefined,
+          }
+        : undefined;
     const theirs = said?.on?.members.map(m =>
       m === o ? box : boxes(cut(m, bounds(m), view), view, gaps(view.dpr, m.gap ?? 0)),
     );
@@ -533,47 +581,51 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const cap = said.cap?.[i] as number;
       const capped = (cap - at) * (at >= from ? 1 : -1) > 0;
       const w = font.width(text) * dpr;
-      // The box starts the gap beyond e, the way `way` points on the screen, anchored by the end of the text nearer
-      // the bar so that it runs away from it, or by its middle where it stands across the bar.
-      const put = (e: number, way: number) => {
-        const d = way * Math.sign(flat ? 90 - Math.abs(deg) : deg);
-        const [on] = turned(0, 0, d > 0 ? 0 : d < 0 ? -w : -w / 2, w, half, deg);
-        const along = e + way * gap - (way > 0 ? (flat ? on.l : on.t) : flat ? on.r : on.b);
-        const [x, y] = flat ? [along, across] : [across, along];
-        const align: Label['align'] = d > 0 ? 'start' : d < 0 ? 'end' : undefined;
-        return { x, y, align, l: x + on.l, t: y + on.t, r: x + on.r, b: y + on.b };
-      };
       const way = (flat ? 1 : -1) * (at >= from === (flat ? view.kx : view.ky) >= 0 ? 1 : -1);
-      let p = put(clamp(pos(capped ? cap : at)), way);
-      const off =
-        (capped && beyond(pos(cap), lo, size)) ||
-        (flat ? p.l < left || p.r > left + width : p.t < 0 || p.b > top + height);
-      const q = put(clamp(pos(at)), -way);
-      const [gx, gy] = flat ? [gap - 1e-6, -1e-6] : [-1e-6, gap - 1e-6];
-      const room =
-        q.l >= b[j]! + gx && q.r <= b[j + 2]! - gx && q.t >= b[j + 1]! + gy && q.b <= b[j + 3]! - gy;
-      // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
-      const inner = off || (flat && room && !stacked && !capped);
-      if (inner) p = q;
-      const label: Label = {
-        x: p.x,
-        y: p.y,
-        text,
-        ...(p.align && { align: p.align }),
-        ...(deg && { rotate: deg }),
-        priority: v,
-        role: 'dataLabel',
-      };
-      labels.push(
-        inner && room
+      const form = (deg: number) => {
+        const gap = (flat || deg ? 4 : 0) * s * dpr;
+        // The box starts the gap beyond e, the way `way` points on the screen, anchored by the end of the text nearer
+        // the bar so that it runs away from it, or by its middle where it stands across the bar.
+        const put = (e: number, way: number) => {
+          const d = way * Math.sign(flat ? 90 - Math.abs(deg) : deg);
+          const [on] = turned(0, 0, d > 0 ? 0 : d < 0 ? -w : -w / 2, w, half, deg);
+          const along = e + way * gap - (way > 0 ? (flat ? on.l : on.t) : flat ? on.r : on.b);
+          const [x, y] = flat ? [along, across] : [across, along];
+          const align: Label['align'] = d > 0 ? 'start' : d < 0 ? 'end' : undefined;
+          return { x, y, align, l: x + on.l, t: y + on.t, r: x + on.r, b: y + on.b };
+        };
+        let p = put(clamp(pos(capped ? cap : at)), way);
+        const off =
+          (capped && beyond(pos(cap), lo, size)) ||
+          (flat ? p.l < left || p.r > left + width : p.t < 0 || p.b > top + height);
+        const q = put(clamp(pos(at)), -way);
+        const [gx, gy] = flat ? [gap - 1e-6, -1e-6] : [-1e-6, gap - 1e-6];
+        const room =
+          q.l >= b[j]! + gx && q.r <= b[j + 2]! - gx && q.t >= b[j + 1]! + gy && q.b <= b[j + 3]! - gy;
+        // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
+        const inner = off || (flat && room && !stacked && !capped);
+        if (inner) p = q;
+        const label: Label = {
+          x: p.x,
+          y: p.y,
+          text,
+          ...(p.align && { align: p.align }),
+          ...(deg && { rotate: deg }),
+          priority: v,
+          role: 'dataLabel',
+        };
+        return inner && room
           ? tinted(
               m,
               i,
               ground(m, i, view, [...b.subarray(j, j + 4)], (p.l + p.r) / 2, (p.t + p.b) / 2),
               label,
             )
-          : label,
-      );
+          : label;
+      };
+      const label: Label & { [CROWD]?: Crowd } = form(fixed || 0);
+      if (crowd) label[CROWD] = { ...crowd, ...(!flat && fixed === undefined && { turned: form(-90) }) };
+      labels.push(label);
     }
     return labels;
   };

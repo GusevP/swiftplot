@@ -144,7 +144,9 @@ import {
   tipRowsOf,
   twoFrames,
   wheel,
+  uiHost,
 } from './helpers.js';
+import { textWidth } from '../src/text.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 import schema from '../schema.json';
 import {
@@ -12207,6 +12209,162 @@ test('barChart text: an object writes as true does, its format a function of the
   ]);
   expect(seen).toEqual([[1234.5], [0.25]]);
   expect(texts({ format: { maximumFractionDigits: 0 } })).toEqual(['1,235', '0']);
+});
+
+/** A bar chart whose plot fills it, with its labels each 'level' or the turn it is written at. */
+const NO_MARGIN = { top: 0, right: 0, bottom: 0, left: 0 };
+const stepIn = (el: HTMLElement) => labelsIn(el).map(d => d.style.transform || 'level');
+const crowdBars = (props: object) => {
+  const el = uiHost();
+  const c = (barChart as unknown as Loose)(el, {
+    ...TEXT_BOX,
+    margin: NO_MARGIN,
+    x: 'c',
+    y: 'v',
+    text: true,
+    ...props,
+  });
+  return { el, c, step: () => stepIn(el) };
+};
+const fourOf = (v: number | number[]) =>
+  ['a', 'b', 'c', 'd'].map((c, i) => ({ c, v: Array.isArray(v) ? v[i]! : v }));
+const each = (n: number, form: string) => Array.from({ length: n }, () => form);
+
+test('barChart labels have no memory: resized down and up through level, turned and none, each as a chart mounted at that size', () => {
+  // "1,234" and the end "2,000" are 35 px: level on a 50 px step, turned on 25, none on 10.
+  const props = { data: fourOf(1234), yAxis: { domain: [0, 2000] } };
+  const fresh = (width: number) => crowdBars({ ...props, width }).step();
+  const steps = { 200: each(4, 'level'), 100: each(4, 'rotate(-90deg)'), 40: [] };
+  for (const [width, step] of Object.entries(steps)) expect(fresh(+width), width).toEqual(step);
+  const { c, step } = crowdBars({ ...props, width: 200 });
+  for (const width of [100, 40, 100, 200]) {
+    c.update({ width });
+    expect(step(), String(width)).toEqual(fresh(width));
+  }
+});
+
+test("barChart labels in a built-in format are measured with the value axis' ends: a value within them keeps the step, the domain moves it", () => {
+  // A step of 40 px: "5,000" (35 px) fits, the end "10,000" (42 px) does not.
+  const { c, step } = crowdBars({ width: 160, data: fourOf(5000), yAxis: { domain: [0, 10000] } });
+  expect(step()).toEqual(each(4, 'rotate(-90deg)'));
+  c.update({ data: fourOf([5000, 9999, 5000, 5000]) });
+  expect(step()).toEqual(each(4, 'rotate(-90deg)'));
+  c.update({ yAxis: { domain: [0, 9999] } });
+  expect(step()).toEqual(each(4, 'level'));
+  // With a function only the labels written are measured.
+  const own = crowdBars({
+    width: 160,
+    data: fourOf(5000),
+    yAxis: { domain: [0, 10000] },
+    text: { format: String },
+  });
+  expect(own.step()).toEqual(each(4, 'level'));
+});
+
+test('barChart labels in a compact format turn together once one written inside the domain is wider than the end, none dropped', () => {
+  const [end, inner] = [textWidth('10K'), textWidth('9.99K')];
+  expect(end).toBeLessThan(inner);
+  const width = 4 * ((end + inner) / 2);
+  const { c, step } = crowdBars({
+    width,
+    data: fourOf(5000),
+    yAxis: { domain: [0, 10000] },
+    text: { format: { notation: 'compact', maximumFractionDigits: 2 } },
+  });
+  expect(step()).toEqual(each(4, 'level'));
+  c.update({ data: fourOf([5000, 9990, 5000, 5000]) });
+  expect(step()).toEqual(each(4, 'rotate(-90deg)'));
+});
+
+test('barChart labels below zero are measured with the wider end of the domain, "-1,000"', () => {
+  const props = { width: 120, data: fourOf(-5), yAxis: { domain: [-1000, 0] } };
+  expect(crowdBars(props).step()).toEqual(each(4, 'rotate(-90deg)'));
+  expect(crowdBars({ ...props, text: { format: String } }).step()).toEqual(each(4, 'level'));
+});
+
+test("barChart text: true through the axis' formatter: the labels' layout calls it with no value no bar has", () => {
+  const seen = (overlap?: 'drop') => {
+    const values: number[] = [];
+    crowdBars({
+      width: 120,
+      data: fourOf([1, 2, 3, 4]),
+      yAxis: { domain: [0, 7.5], format: (v: number) => (values.push(v), `${v} units`) },
+      text: overlap ? { overlap } : true,
+    });
+    return new Set(values);
+  };
+  expect(seen()).toEqual(seen('drop'));
+  expect(seen().has(7.5)).toBe(false);
+});
+
+test('barChart bars on y and on y2 take one step: the wide labels of y2 turn those of y too', () => {
+  const { step } = crowdBars({
+    width: 240,
+    data: ['a', 'b', 'c', 'd'].map(c => ({ c, v: 5, w: 50000 })),
+    y: 'v',
+    y2: 'w',
+    yAxis: { domain: [0, 10] },
+    y2Axis: { domain: [0, 100000] },
+  });
+  expect(step()).toEqual(each(8, 'rotate(-90deg)'));
+});
+
+test('barChart text.rotate 0 fixes the angle: crowded level labels are none, not turned', () => {
+  const props = { width: 100, data: fourOf(1234), yAxis: { domain: [0, 2000] } };
+  expect(crowdBars(props).step()).toEqual(each(4, 'rotate(-90deg)'));
+  expect(crowdBars({ ...props, text: { rotate: 0 } }).step()).toEqual([]);
+});
+
+test('barChart update() to fewer bars goes back to level', () => {
+  const data = Array.from({ length: 8 }, (_, i) => ({ c: `c${i}`, v: 1234 }));
+  const { c, step } = crowdBars({ width: 200, data, yAxis: { domain: [0, 2000] } });
+  expect(step()).toEqual(each(8, 'rotate(-90deg)'));
+  c.update({ data: data.slice(0, 2) });
+  expect(step()).toEqual(each(2, 'level'));
+});
+
+test("barChart labels that would leave the chart's top are written inside their bars, level and turned", () => {
+  for (const [width, form] of [
+    [400, 'level'],
+    [100, 'rotate(-90deg)'],
+  ] as const) {
+    const { el, step } = crowdBars({ width, data: fourOf(2000), yAxis: { domain: [0, 2000] } });
+    expect(step()).toEqual(each(4, form));
+    const root = el.firstElementChild!.getBoundingClientRect();
+    for (const d of labelsIn(el)) {
+      const r = d.getBoundingClientRect();
+      expect(r.top - root.top, form).toBeGreaterThanOrEqual(0);
+      expect(r.bottom - root.top, form).toBeLessThanOrEqual(300);
+    }
+  }
+});
+
+test("the loupe's values on a lying group take no part in the chart's step: the chart writes none, the loupe its own", async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: Array.from({ length: 12 }, (_, j) => ({ c: 'a', s: `s${j}`, v: 30 })),
+    x: 'c',
+    y: 'v',
+    series: 's',
+    horizontal: true,
+    text: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  expect(labelsIn(el)).toEqual([]);
+  hover(el, chart.xPx(10), chart.yPx(0));
+  await nextFrame();
+  const box = loupeBox(el)!;
+  expect([...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center').length).toBeGreaterThan(
+    0,
+  );
+  el.remove();
 });
 
 /** A bar chart drawn from its spec, with the chart's internals to read its scales by. */

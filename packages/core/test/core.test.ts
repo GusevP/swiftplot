@@ -15098,7 +15098,8 @@ test('in a dodge, stacks on y and on y2 take separate slots, and a plain dodged 
 
   const text = (_: number, v: number) => `v${v}`;
   const beside = (a: object, b: object) => {
-    const p = grouped('P', [2, -1], GREEN, { dodge: 'd' }, { text });
+    // A slot of 13 px holds no line, so the set would be left out; 'drop' keeps 0.17's labels.
+    const p = grouped('P', [2, -1], GREEN, { dodge: 'd' }, { text, textOverlap: 'drop' });
     const onClick = vi.fn();
     const { el } = windowed({
       ...GROUPED,
@@ -23309,6 +23310,187 @@ test("bar() textRotate takes a number from -90 to 90 and textOverlap 'drop', eac
     { textOverlap: 'drop' as const },
   ])
     expect(made(o)).not.toThrow();
+});
+
+/** Bars in four categories across a plot as wide as the chart, `width` / 4 px apart; y runs 1 px a unit from 0 at the bottom. */
+const BANDS = {
+  height: 200,
+  margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  x: { domain: [-0.5, 3.5], label: '' },
+  y: { domain: [0, 200], label: '' },
+} satisfies Partial<Options>;
+const X4 = [0, 1, 2, 3];
+/** Each label the marks write: 'level', or the turn it is written at. */
+const stepOf = (marks: Mark[], width: number, extra: Partial<Options> = {}) => {
+  const el = uiHost();
+  plot(el, { ...BANDS, width, ...extra, marks });
+  return labelsOf(el).map(d => d.style.transform || 'level');
+};
+const TEXT = 'abcdef';
+const dodged = (n: number, o: Partial<BarOptions> = {}) =>
+  Array.from({ length: n }, (_, k) =>
+    bar({
+      x: X4,
+      y: [100, 100, 100, 100],
+      dodge: 'd',
+      color: RED,
+      text: () => TEXT,
+      ...o,
+      label: `s${k}`,
+    } as BarOptions),
+  );
+const all = (n: number, form: string) => Array.from({ length: n }, () => form);
+
+test('the labels of an uncapped dodge of three are all level, all turned -90 or none, by the slot between bar middles', () => {
+  const w = textWidth(TEXT);
+  // A slot, 0.8 of the step over three, narrower than the label and at least its line high: turned, none dropped.
+  const between = 4 * (3 * w + 6);
+  expect(0.8 * (between / 4 / 3)).toBeLessThan(w);
+  expect(0.8 * (between / 4 / 3)).toBeGreaterThanOrEqual(16);
+  expect(stepOf(dodged(3), between)).toEqual(all(12, 'rotate(-90deg)'));
+  expect(stepOf(dodged(3, { textOverlap: 'drop' }), between).length).toBeLessThan(12);
+  expect(stepOf(dodged(3), 4 * ((3 * w) / 0.8 + 3))).toEqual(all(12, 'level'));
+  // Under 16 px a slot holds no line: none written, though a step of 50 px would hold one turned.
+  expect(stepOf(dodged(3), 200)).toEqual([]);
+});
+
+test('one series with maxWidth writes labels wider than the cap and narrower than the step level', () => {
+  const w = textWidth(TEXT);
+  expect(w).toBeGreaterThan(10);
+  expect(w).toBeLessThan(50);
+  expect(stepOf(dodged(1, { maxWidth: 10 }), 200)).toEqual(all(4, 'level'));
+});
+
+test('a dodge of three with maxWidth tests its labels against the cap: wider ones all turn', () => {
+  const w = textWidth(TEXT);
+  // Uncapped, a slot of 0.8 × 200 / 3 holds the label level; capped at 20 px it does not, and holds its line.
+  expect((0.8 * 200) / 3).toBeGreaterThan(w);
+  expect(stepOf(dodged(3), 800)).toEqual(all(12, 'level'));
+  expect(stepOf(dodged(3, { maxWidth: 20 }), 800)).toEqual(all(12, 'rotate(-90deg)'));
+  expect(stepOf(dodged(3, { maxWidth: 12 }), 800)).toEqual([]);
+});
+
+test('a lying dodge of three whose bars are closer than a line, on a step wider than one, writes no label and drops none for another', () => {
+  const lying = (o: Partial<BarOptions> = {}) =>
+    Array.from({ length: 3 }, (_, k) =>
+      bar({
+        x: [100, 100, 100, 100],
+        y: X4,
+        horizontal: true,
+        dodge: 'd',
+        color: RED,
+        text: () => 'ab',
+        ...o,
+        label: `s${k}`,
+      } as BarOptions),
+    );
+  const frame = {
+    ...BANDS,
+    height: 160,
+    x: { domain: [0, 200], label: '' },
+    y: { domain: [-0.5, 3.5], label: '' },
+  } satisfies Partial<Options>;
+  // A step of 40 px holds a line; 0.8 × 40 / 3 does not.
+  expect(stepOf(lying(), 400, frame)).toEqual([]);
+  expect(stepOf(lying({ textOverlap: 'drop' }), 400, frame).length).toBeGreaterThan(0);
+  expect(stepOf(lying(), 400, { ...frame, height: 400 })).toEqual(all(12, 'level'));
+});
+
+test('grouped stacks whose totals fit the band but not their own slot turn together, none dropped for a neighbour', () => {
+  const w = textWidth(TEXT);
+  const stacks = ['g1', 'g2'].flatMap(stack => [
+    bar({ x: X4, y: [50, 50, 50, 50], stack, dodge: 'd', color: RED, text: () => TEXT, label: `${stack}a` }),
+    bar({ x: X4, y: [50, 50, 50, 50], stack, dodge: 'd', color: BLUE, label: `${stack}b` }),
+  ]);
+  // A step twice the label: it fits the band, not a group's slot of 0.4 of it, which holds its line.
+  const width = 8 * w;
+  expect(0.4 * (width / 4)).toBeLessThan(w);
+  expect(0.4 * (width / 4)).toBeGreaterThanOrEqual(16);
+  expect(stepOf(stacks, width)).toEqual(all(8, 'rotate(-90deg)'));
+});
+
+test("an app's own textRotate, 0 included, fixes the angle: the set is written at it or not at all", () => {
+  const w = textWidth(TEXT);
+  // Where the automatic step turns them, level labels meet: none is written.
+  expect(stepOf(dodged(3), 4 * (3 * w + 6))).toEqual(all(12, 'rotate(-90deg)'));
+  expect(stepOf(dodged(3, { textRotate: 0 }), 4 * (3 * w + 6))).toEqual([]);
+  // A lying pair with room, a quarter turn either way.
+  for (const textRotate of [-90, 90]) {
+    const pair = bar({
+      x: [100, 100],
+      y: [0, 1],
+      horizontal: true,
+      dodge: 'd',
+      color: RED,
+      text: () => TEXT,
+      textRotate,
+    });
+    expect(
+      stepOf([pair], 200, { x: { domain: [0, 200], label: '' }, y: { domain: [-0.5, 1.5], label: '' } }),
+    ).toEqual(all(2, `rotate(${textRotate}deg)`));
+  }
+});
+
+test('45° labels on a 25 px slot are all written when their ends are level and none when staggered ends make two meet', () => {
+  const long = 'abcdefgh';
+  expect(textWidth(long)).toBeGreaterThan(40);
+  const at = (y: number[]) =>
+    stepOf([bar({ x: X4, y, dodge: 'd', color: RED, text: () => long, textRotate: -45 })], 160, {
+      height: 300,
+      // The plot 100 px wide, with room on the right for the last label's slant.
+      margin: { ...BANDS.margin, right: 60 },
+      y: { domain: [0, 300], label: '' },
+    });
+  expect(at([150, 150, 150, 150])).toEqual(all(4, 'rotate(-45deg)'));
+  // Each end 25 px above the last: two neighbours lie on one line of the turned frame, 35 px apart along it.
+  expect(at([100, 125, 150, 175])).toEqual([]);
+});
+
+test("bar() textFormat measures the value axis' wider end: the labels turn where that end is wider than the slot", () => {
+  const seen: number[] = [];
+  const marks = (textFormat?: (v: number) => string) => [
+    bar({
+      x: X4,
+      y: [5, 5, 5, 5],
+      dodge: 'd',
+      color: RED,
+      text: () => '5',
+      ...(textFormat && { textFormat }),
+    }),
+  ];
+  const tall = { y: { domain: [0, 100000], label: '' } } satisfies Partial<Options>;
+  expect(stepOf(marks(), 160, tall)).toEqual(all(4, 'level'));
+  // "100000" is 42 px against a slot of 40.
+  expect(
+    stepOf(
+      marks(v => (seen.push(v), String(v))),
+      160,
+      tall,
+    ),
+  ).toEqual(all(4, 'rotate(-90deg)'));
+  expect(new Set(seen)).toEqual(new Set([0, 100000]));
+  for (const textFormat of ['en', 1, null, {}])
+    expect(() => bar({ x: [0], y: [1], color: RED, textFormat: textFormat as never })).toThrow(
+      /^bar: textFormat takes a function$/,
+    );
+});
+
+test('a reveal shows only the labels of the step, each once its box is uncovered', () => {
+  fakeClock();
+  const el = uiHost();
+  let chart!: Internals;
+  const w = textWidth(TEXT);
+  plot(el, {
+    ...BANDS,
+    width: 4 * (3 * w + 6),
+    marks: dodged(3),
+    use: [animate({ duration: 600 }), c => ((chart = c), { destroy() {} })],
+  });
+  const labels = labelsOf(el);
+  expect(labels.map(d => d.style.transform)).toEqual(all(12, 'rotate(-90deg)'));
+  expect(labels.map(d => d.style.visibility)).toEqual(all(12, 'hidden'));
+  chart.reveal(1);
+  expect(labels.map(d => d.style.visibility)).toEqual(all(12, ''));
 });
 
 test('a level bar label carries no angle, as before', () => {
