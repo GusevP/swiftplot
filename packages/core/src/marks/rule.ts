@@ -40,7 +40,8 @@ export function rule(o: RuleOptions): Mark {
     places: [],
     // It paints nothing on a canvas: as a backdrop it holds no mark off the WebGL layer and fits no domain.
     backdrop: true,
-    prepare({ dpr, ox, kx, oy, ky, left, top, width: w, height: h, font }) {
+    prepare({ dpr, ox, kx, oy, ky, left, top, width: w, height: h, fontFor }) {
+      const font = fontFor('annotation');
       const at = 'x' in o ? o.x : o.y;
       const rules: NonNullable<Prepared['rules']> = [];
       const k = (font.size / 12) * dpr;
@@ -53,7 +54,7 @@ export function rule(o: RuleOptions): Mark {
       const labels: Label[] = [];
       const place = (...tries: Label[]) => {
         const fit = tries.find(inPlot);
-        if (fit) labels.push(fit);
+        if (fit) labels.push({ ...fit, role: 'annotation' });
       };
       for (const v of typeof at === 'number' ? [at] : Array.from(at)) {
         if ('x' in o) {
@@ -120,7 +121,7 @@ export function zone(o: ZoneOptions): Mark {
     channels: { x: [], y: [] },
     places: [],
     backdrop: true,
-    prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width, height, font }) {
+    prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width, height, fontFor }) {
       const edges = (a: number, b: number, lo: number, hi: number) => {
         const [p, q] = a < b ? [a, b] : [b, a];
         return [Math.max(Math.round(p), lo), Math.min(Math.round(q), hi)] as const;
@@ -130,10 +131,10 @@ export function zone(o: ZoneOptions): Mark {
       const [t, b] =
         'y1' in o ? edges(oy - o.y1 * ky, oy - o.y2 * ky, top, top + height) : [top, top + height];
       if (!(l < r && t < b)) return { paint() {} };
-      const k = (font.size / 12) * dpr;
+      const k = (fontFor('annotation').size / 12) * dpr;
       const [x, y] = [l + 4 * k, t + 10 * k];
       const fits = x < left + width && y < top + height;
-      const labels: Label[] = text && fits ? [{ x, y, text, align: 'start' }] : [];
+      const labels: Label[] = text && fits ? [{ x, y, text, align: 'start', role: 'annotation' }] : [];
       return {
         labels,
         annotate,

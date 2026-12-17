@@ -459,7 +459,8 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       });
     };
     const { dpr, left, top, width, height } = view;
-    const s = view.font.size / 12;
+    const font = view.fontFor('dataLabel');
+    const s = font.size / 12;
     const half = 8 * s * dpr;
     // A value at a domain end can land a float error past the plot's edge.
     const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v > from + size + 1e-6;
@@ -488,13 +489,20 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const y = (b[j + 1]! + b[j + 3]!) / 2;
         if (beyond(exact, left, width) || y < top || y > top + height) continue;
         const end = Math.round(exact);
-        const w = view.font.width(text);
+        const w = font.width(text);
         const beside = end + out * (w + 4 * s) * dpr;
         const room = fits(w + 8 * s);
         // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
         const inner = (room && !stacked) || beside < left || beside > left + width;
         const x = end + (inner ? -out : out) * 4 * s * dpr;
-        const label: Label = { x, y, text, align: inner === out > 0 ? 'end' : 'start', priority: v };
+        const label: Label = {
+          x,
+          y,
+          text,
+          align: inner === out > 0 ? 'end' : 'start',
+          priority: v,
+          role: 'dataLabel',
+        };
         labels.push(
           inner && room
             ? tinted(m, i, ground(m, i, view, [...b.subarray(j, j + 4)], x - (out * w * dpr) / 2, y), label)
@@ -508,9 +516,9 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
         const end = Math.min(Math.max(Math.round(exact), Math.ceil(top)), Math.floor(top + height));
         const y = end - out * half;
         const off = y - half < 0 || y + half > top + height;
-        const room = fits(view.font.width(text));
+        const room = fits(font.width(text));
         const level = off ? end + out * half : y;
-        const label: Label = { x, y: level, text, priority: v };
+        const label: Label = { x, y: level, text, priority: v, role: 'dataLabel' };
         labels.push(
           off && room ? tinted(m, i, ground(m, i, view, [...b.subarray(j, j + 4)], x, level), label) : label,
         );

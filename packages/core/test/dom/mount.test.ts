@@ -236,17 +236,34 @@ test.each([
 ] as const)('with %s, fonts() is made, read again, set and destroyed with its chart', (name, given) => {
   given();
   const seen = errors();
-  const f = fonts({ weight: 700, size: 14, tick: { style: 'italic' }, axisTitle: { size: 18 } });
+  const f = fonts({
+    weight: 700,
+    size: 14,
+    tick: { style: 'italic' },
+    axisTitle: { size: 18 },
+    dataLabel: { weight: 300 },
+    legend: { size: 16 },
+    annotation: { style: 'italic' },
+  });
   const el = host();
   el.style.setProperty('--swiftplot-tick-font-weight', '300');
   const c = plot(el, {
     ...SIZE,
     x: { domain: [0, 1], label: 'across' },
     y: { domain: [0, 1], label: 'up' },
-    marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })],
-    use: [f],
+    marks: [
+      line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a' }),
+      bar({ x1: [0.4], x2: [0.6], y: [0.5], color: 'blue', text: () => 'value' }),
+      rule({ y: 0.25, color: 'red', text: 'goal' }),
+    ],
+    use: [f, legend()],
   });
   expect(el.textContent).toContain('across');
+  const styleOf = (text: string) =>
+    [...el.querySelectorAll<HTMLElement>('div')].find(d => !d.children.length && d.textContent === text)
+      ?.style.font;
+  expect(styleOf('value')).toMatch(/^300 /);
+  expect(styleOf('goal')).toMatch(/^italic 700 /);
   c.update({ theme: { ...light } });
   f.set({ tick: { weight: 'bold' } });
   c.update({ width: 0, height: 0 });

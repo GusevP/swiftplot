@@ -18,10 +18,10 @@ export type View = {
   ctx: CanvasRenderingContext2D;
   theme: Theme;
   locale?: Options['locale'];
-  /** The chart's font, which labels are measured in. */
+  /** The chart's font, which a label with no role is measured in. */
   font: Font;
   /** The font of a kind of text, or of the donut's centre: the chart's font unless `fonts()` gives that one its own. */
-  fontFor(role: FontKey): Font;
+  fontFor: (role: FontKey) => Font;
   /** The whole chart's width and height, which labels are kept within. */
   size: readonly [number, number];
   /** With frame 'polar', whether the mark is the only one drawn, and so may move its circle to make room beside it. */
@@ -62,10 +62,12 @@ export type Label = {
   x: number;
   y: number;
   text: string;
-  /** The font size as a multiple of the chart's; 1 by default. */
+  /** The font size as a multiple of its font's, its role's or else the chart's; 1 by default. */
   scale?: number;
   /** A CSS font-family in place of the chart's, which the label is measured in too. */
   font?: string;
+  /** The kind of text it is, whose font `fonts()` gives it; the chart's font when left out. */
+  role?: 'dataLabel' | 'annotation' | 'tick';
   /** Which edge of the text sits at x; 'center' by default. */
   align?: 'start' | 'center' | 'end';
   color?: string;
@@ -380,8 +382,11 @@ export type Align = {
 
 /** A kind of text with a font of its own, through `fonts()`. */
 export type FontRole = 'tick' | 'axisTitle' | 'dataLabel' | 'legend' | 'annotation';
-/** A role, or the donut's centre, whose font is resolved beside the roles'. */
-export type FontKey = FontRole | 'center';
+/**
+ * A role, or the donut's centre, whose font is resolved beside the roles'; `centerSize` is a font other than the chart's
+ * only where the centre has a size of its own, which is then its size.
+ */
+export type FontKey = FontRole | 'center' | 'centerSize';
 /** The fonts a feature hands the chart: `font` in place of the base, and each key's own; a key left out takes the base. */
 export type Fonts = Partial<Record<FontKey | 'font', Font>>;
 

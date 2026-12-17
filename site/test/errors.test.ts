@@ -131,6 +131,21 @@ const flow = (...ends: string[]) => ({
 const spread = { low: 'low', high: 'high' };
 
 const faults: Record<string, (chart: ChartName) => Given> = {
+  "arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'": () => ({
+    center: { value: '1', font: { weight: 0 } },
+  }),
+  'arcs: center.font.size takes a positive number of px': () => ({
+    center: { value: '1', font: { size: 0 } },
+  }),
+  "arcs: center.font.style takes 'normal' or 'italic'": () => ({
+    center: { value: '1', font: { style: 'oblique' } },
+  }),
+  'arcs: center.font takes a CSS font-family or { family, weight, size, style }': () => ({
+    center: { value: '1', font: 7 },
+  }),
+  'arcs: center.font.<name> is not an option': () => ({
+    center: { value: '1', font: { variant: 'small-caps' } },
+  }),
   'series and y2 do not go together': () => ({ series: 's', y2: 'open' }),
   'errorBars and y2 do not go together': () => ({ series: undefined, y2: 'close', errorBars: spread }),
   'with errorBars there is one y': () => ({
@@ -493,6 +508,7 @@ const names: Record<string, string> = {
   "fonts: <name> takes 'normal' or 'italic'": 'style',
   'fonts: <name> takes an object of weight, size and style': 'tick',
   'fonts: <name> is not an option': 'family',
+  'arcs: center.font.<name> is not an option': 'variant',
   'no value of "<name>" repeats, so every box would hold one row': 't',
   'there is no field "<name>"': 'lost',
   '"<name>" is text, not numbers': 'lost',

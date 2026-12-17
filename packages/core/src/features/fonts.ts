@@ -1,4 +1,4 @@
-import { PX, type Font } from '../text.js';
+import { checkFace as checkProps, faceOf, PX, sizeOf, weightOf, type Font } from '../text.js';
 import type { Feature, FontKey, FontRole, Fonts, Internals } from '../types.js';
 
 /** A font's weight, size and style. */
@@ -21,7 +21,7 @@ type Resolved = { weight: number; size: number; style: string };
 
 const ROLES: readonly FontRole[] = ['tick', 'axisTitle', 'dataLabel', 'legend', 'annotation'];
 const PROPS = ['weight', 'size', 'style'];
-const VARIABLE: Record<FontKey, string> = {
+const VARIABLE: Record<Exclude<FontKey, 'centerSize'>, string> = {
   tick: 'tick-',
   axisTitle: 'axis-title-',
   dataLabel: 'data-label-',
@@ -30,21 +30,11 @@ const VARIABLE: Record<FontKey, string> = {
   center: 'pie-center-',
 };
 
-const sizeOf = (s: unknown) => (typeof s === 'number' && s > 0 && s < Infinity ? s : undefined);
-const weightOf = (w: unknown) =>
-  w === 'normal' ? 400 : w === 'bold' ? 700 : typeof w === 'number' && w >= 1 && w <= 1000 ? w : undefined;
-
 function checkFace(face: Record<string, unknown>, at: string) {
   for (const k of Object.keys(face))
     if (!PROPS.includes(k) && (at || !ROLES.includes(k as FontRole)))
       throw new Error(`fonts: ${at}${k} is not an option`);
-  const { weight, size, style } = face;
-  if (weight !== undefined && weightOf(weight) === undefined)
-    throw new Error(`fonts: ${at}weight takes a number from 1 to 1000, 'normal' or 'bold'`);
-  if (size !== undefined && sizeOf(size) === undefined)
-    throw new Error(`fonts: ${at}size takes a positive number of px`);
-  if (style !== undefined && style !== 'normal' && style !== 'italic')
-    throw new Error(`fonts: ${at}style takes 'normal' or 'italic'`);
+  checkProps(face, `fonts: ${at}`);
 }
 
 function check(options: FontOptions) {
@@ -60,7 +50,7 @@ function check(options: FontOptions) {
 
 const warned = new Set<string>();
 /** A font variable's value as the option of the same name takes it, or undefined, with a warning once, when it is not one. */
-function variable(style: CSSStyleDeclaration, key: FontKey | '', prop: string) {
+function variable(style: CSSStyleDeclaration, key: keyof typeof VARIABLE | '', prop: string) {
   const name = `--swiftplot-${key && VARIABLE[key]}font-${prop}`;
   const token = style.getPropertyValue(name).trim();
   if (!token) return undefined;
@@ -93,7 +83,11 @@ export function fonts(options: FontOptions = {}): FontsFeature {
     let key: string | undefined;
     let was: Font | undefined;
     const set = (style: CSSStyleDeclaration, given: Font): Fonts | undefined => {
-      const pick = (face: FontFace | undefined, k: FontKey | '', under: Resolved): Resolved => ({
+      const pick = (
+        face: FontFace | undefined,
+        k: keyof typeof VARIABLE | '',
+        under: Resolved,
+      ): Resolved => ({
         weight:
           weightOf(face?.weight) ?? (variable(style, k, 'weight') as number | undefined) ?? under.weight,
         size:
@@ -101,22 +95,25 @@ export function fonts(options: FontOptions = {}): FontsFeature {
         style: face?.style ?? (variable(style, k, 'style') as string | undefined) ?? under.style,
       });
       const base = pick(current, '', { weight: 400, size: given.size, style: 'normal' });
-      const resolved = { font: base } as Record<FontKey | 'font', Resolved>;
-      for (const k of [...ROLES, 'center' as const])
-        resolved[k] = pick(k === 'center' ? undefined : current?.[k], k, base);
-      const next = JSON.stringify(resolved);
+      const resolved = { font: base } as Record<keyof typeof VARIABLE | 'font', Resolved>;
+      for (const k of ROLES) resolved[k] = pick(current?.[k], k, base);
+      // The centre's own size is its value's, where without one a captioned value is half as large again as the base.
+      const sized = variable(style, 'center', 'size') as number | undefined;
+      resolved.center = pick({ size: sized ?? base.size }, 'center', base);
+      const next = JSON.stringify([resolved, sized]);
       if (next === key && given === was) return undefined;
       [key, was] = [next, given];
       chart.root.style.fontWeight = String(base.weight);
       chart.root.style.fontStyle = base.style;
       const toFont = ({ weight, size, style: s }: Resolved) => {
-        const face = (s === 'italic' ? 'italic ' : '') + (weight === 400 ? '' : `${weight} `);
+        const face = faceOf(weight, s);
         return face || size !== given.size ? given.in(given.family, size, face, !!face) : given;
       };
       const out: Fonts = { font: toFont(base) };
-      // The other roles' text is not drawn in a font of its own yet, so their slots stay empty.
-      for (const k of ['tick', 'axisTitle'] as const)
+      for (const k of [...ROLES, 'center' as const])
         if (JSON.stringify(resolved[k]) !== JSON.stringify(base)) out[k] = toFont(resolved[k]);
+      // Exact numbers keep it apart from the base font, which the centre tells "no size of its own" by.
+      if (sized !== undefined) out.centerSize = given.in(given.family, sized, '', true);
       return out;
     };
     const typeset = () => chart.typeset(set);

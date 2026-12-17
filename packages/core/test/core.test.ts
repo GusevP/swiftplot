@@ -32500,3 +32500,404 @@ test('fonts(): one feature in two charts is set in both, and set() after one is 
   f.set({ tick: { weight: 300 } });
   expect(weight(b)).toBe('300');
 });
+
+/** The element written with this text, and its computed font. */
+const written = (el: HTMLElement, text: string) => textLeaves(el).find(e => e.textContent === text)!;
+const faceOfText = (el: HTMLElement, text: string) => {
+  const s = getComputedStyle(written(el, text));
+  return [s.fontWeight, s.fontSize, s.fontStyle];
+};
+
+test('fonts(): a bold 11 px value label is measured in its font, centred on its bar and inside the chart', () => {
+  const el = inFamily(UI);
+  plot(el, {
+    ...frame,
+    marks: [bar({ x1: [3], x2: [7], y: [0.5], color: RED, text: () => 'Wide label' })],
+    use: [fonts({ dataLabel: { weight: 'bold', size: 11 } })],
+  });
+  expect(faceOfText(el, 'Wide label')).toEqual(['700', '11px', 'normal']);
+  const [label] = barLabels(el);
+  expect(label!.mid).toBe(50);
+  const d = written(el, 'Wide label');
+  expect(parseFloat(d.style.width)).toBeCloseTo(inFace('700 ', 'Wide label', 11), 3);
+  expect(parseFloat(d.style.lineHeight)).toBeCloseTo((16 * 11) / 12, 3);
+  const [box, at] = [d, el].map(e => e.getBoundingClientRect());
+  expect(box!.left).toBeGreaterThanOrEqual(at!.left);
+  expect(box!.right).toBeLessThanOrEqual(at!.right);
+});
+
+test("fonts(): a stack's total is written in the data label font", () => {
+  const el = inFamily(UI);
+  const member = (label: string, y: number) =>
+    bar({ x: [5], y: [y], width: 4, stack: 's', color: RED, label, text: () => 'total' });
+  plot(el, {
+    ...frame,
+    marks: [member('A', 0.3), member('B', 0.3)],
+    use: [fonts({ dataLabel: { weight: 800 } })],
+  });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['total']);
+  expect(faceOfText(el, 'total')).toEqual(['800', '12px', 'normal']);
+});
+
+test('fonts(): rule and zone text is in the annotation font, measured in it', () => {
+  const el = inFamily(UI);
+  plot(el, {
+    ...frame,
+    width: 300,
+    marks: [rule({ y: 0.5, color: RED, text: 'goal' }), zone({ x1: 1, x2: 4, color: BLUE, text: 'band' })],
+    use: [fonts({ annotation: { style: 'italic', size: 14 } })],
+  });
+  for (const t of ['goal', 'band']) {
+    expect(faceOfText(el, t)).toEqual(['400', '14px', 'italic']);
+    expect(parseFloat(written(el, t).style.width)).toBeCloseTo(inFace('italic ', t, 14), 3);
+  }
+});
+
+test('fonts(): the legend at 14 px is written in it and wraps where its measured width says', () => {
+  const names = ['alpha one', 'beta two', 'gamma three'];
+  const total = (size: number) =>
+    names.reduce((sum, n) => sum + 16 + inFace('', n, size), 0) + 14 * (names.length - 1);
+  const width = Math.round((total(12) + total(14)) / 2);
+  expect(total(14) - total(12)).toBeGreaterThan(4);
+  const rows = (options?: FontOptions) => {
+    const el = inFamily(UI);
+    plot(el, {
+      ...frame,
+      width,
+      height: 200,
+      margin: { left: 0, right: 0, bottom: 0 } as Options['margin'],
+      marks: names.map((label, i) => line({ x: [0, 10], y: [i / 4, i / 4], color: RED, label })),
+      use: [legend(), fonts(options)],
+    });
+    const items = names.map(n => written(el, n));
+    return [
+      new Set(items.map(e => e.getBoundingClientRect().top)).size,
+      getComputedStyle(items[0]!).fontSize,
+    ];
+  };
+  expect(rows()).toEqual([1, '12px']);
+  expect(rows({ legend: { size: 14 } })).toEqual([2, '14px']);
+});
+
+test('fonts(): slices, treemap nodes, radar names and ring values are written in their roles', () => {
+  const use = [fonts({ dataLabel: { weight: 700 }, tick: { style: 'italic' } })];
+  const pieEl = inFamily(UI);
+  plot(pieEl, { ...pie, marks: [arcs({ values: [1, 1], colors: [RED, BLUE], text: true })], use });
+  expect(faceOfText(pieEl, '50%')).toEqual(['700', '12px', 'normal']);
+  const treeEl = inFamily(UI);
+  plot(treeEl, {
+    ...pie,
+    frame: 'blank',
+    width: 200,
+    height: 200,
+    marks: [treemap({ ...twigs, colors: [RED, BLUE] })],
+    use,
+  });
+  expect(faceOfText(treeEl, 'B')).toEqual(['700', '12px', 'normal']);
+  const radarEl = inFamily(UI);
+  plot(radarEl, {
+    ...pie,
+    width: 200,
+    height: 200,
+    marks: radar({ axes: ['A', 'B', 'C', 'D'], max: 1, series: [{ values: [1, 1, 1, 1], color: RED }] }),
+    use,
+  });
+  expect(faceOfText(radarEl, 'A')).toEqual(['400', '12px', 'italic']);
+  expect(faceOfText(radarEl, '1')).toEqual(['400', '12px', 'italic']);
+});
+
+const centred = (center: ArcsOptions['center'], css = '', use?: Options['use']) => {
+  const el = inFamily(UI, css);
+  plot(el, {
+    ...pie,
+    width: 300,
+    height: 300,
+    marks: [arcs({ values: [1, 1], colors: [RED, BLUE], inner: 0.6, center })],
+    use,
+  });
+  return labelsOf(el).map(d => {
+    const s = getComputedStyle(d);
+    return [d.textContent, s.fontWeight, s.fontSize, s.fontStyle];
+  });
+};
+
+test("a donut centre with no size of its own is 18 px over 12, an explicit size is the value's and two thirds of it the caption's", () => {
+  const caption = { value: '7', caption: 'users' };
+  expect(centred(caption)).toEqual([
+    ['7', '400', '18px', 'normal'],
+    ['users', '400', '12px', 'normal'],
+  ]);
+  expect(centred({ value: '7' })).toEqual([['7', '400', '12px', 'normal']]);
+  expect(centred({ ...caption, font: { size: 30 } })).toEqual([
+    ['7', '400', '30px', 'normal'],
+    ['users', '400', '20px', 'normal'],
+  ]);
+  expect(centred({ value: '7', font: { size: 30 } })).toEqual([['7', '400', '30px', 'normal']]);
+  const sized = '--swiftplot-pie-center-font-size: 12px';
+  expect(centred(caption, sized, [fonts()])).toEqual([
+    ['7', '400', '12px', 'normal'],
+    ['users', '400', '8px', 'normal'],
+  ]);
+  expect(centred(caption, sized)).toEqual(centred(caption));
+  expect(centred(caption, '', [fonts({ size: 16 })])).toEqual([
+    ['7', '400', '24px', 'normal'],
+    ['users', '400', '16px', 'normal'],
+  ]);
+});
+
+test("a donut centre's weight and style are its option's, then its variable's with fonts(), then the chart's, prop by prop", () => {
+  const caption = { value: '7', caption: 'users' };
+  const italic = '--swiftplot-pie-center-font-style: italic; --swiftplot-pie-center-font-weight: 300';
+  expect(centred({ ...caption, font: { weight: 'bold' } }, italic, [fonts()])).toEqual([
+    ['7', '700', '18px', 'italic'],
+    ['users', '700', '12px', 'italic'],
+  ]);
+  expect(centred({ ...caption, font: { weight: 'bold' } }, italic)).toEqual([
+    ['7', '700', '18px', 'normal'],
+    ['users', '700', '12px', 'normal'],
+  ]);
+  expect(centred(caption, italic)).toEqual(centred(caption));
+  expect(centred(caption, '', [fonts({ weight: 600, style: 'italic' })])).toEqual([
+    ['7', '600', '18px', 'italic'],
+    ['users', '600', '12px', 'italic'],
+  ]);
+  const families = centred({ ...caption, font: { family: 'serif', size: 24 } }).map(([t, , s]) => [t, s]);
+  expect(families).toEqual([
+    ['7', '24px'],
+    ['users', '16px'],
+  ]);
+});
+
+test('a donut centre at 32 px is not changed by the annotation font, nor rule text by the centre variable', () => {
+  expect(centred({ value: '7', font: { size: 32 } }, '', [fonts({ annotation: { size: 10 } })])).toEqual([
+    ['7', '400', '32px', 'normal'],
+  ]);
+  const el = inFamily(UI, '--swiftplot-pie-center-font-size: 40px; --swiftplot-pie-center-font-weight: 700');
+  plot(el, {
+    ...frame,
+    width: 300,
+    marks: [rule({ y: 0.5, color: RED, text: 'goal' })],
+    use: [fonts({ annotation: { size: 10 } })],
+  });
+  expect(faceOfText(el, 'goal')).toEqual(['400', '10px', 'normal']);
+});
+
+test("a donut centre's font is checked when the mark is made, and when a centre function returns it", () => {
+  const ring = (center: ArcsOptions['center']) => arcs({ values: [1], colors: [RED], inner: 0.6, center });
+  expect(() => ring({ value: '1', font: { weight: 0 } })).toThrow(
+    "arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'",
+  );
+  expect(() => ring({ value: '1', font: { family: 'serif', variant: 'x' } as never })).toThrow(
+    'arcs: center.font.variant is not an option',
+  );
+  expect(() => ring({ value: '1', font: { family: 1 } as never })).toThrow(
+    'arcs: center.font takes a CSS font-family or { family, weight, size, style }',
+  );
+  expect(() =>
+    ring({ value: '1', font: { family: 'serif', weight: 'bold', size: 0.5, style: 'italic' } }),
+  ).not.toThrow();
+  const later = ring(() => ({ value: '1', font: { size: -1 } }));
+  expect(() => plot(host(), { ...pie, marks: [later] })).toThrow(
+    'arcs: center.font.size takes a positive number of px',
+  );
+});
+
+test('fonts(): a label kept apart at 400 collides at a bold 16 px, and one left out at 400 is still left out', () => {
+  const shown = (x1: number[], options?: FontOptions) => {
+    const el = inFamily(UI);
+    plot(el, {
+      ...frame,
+      width: 200,
+      marks: [bar({ x1, x2: x1.map(x => x + 0.8), y: [0.5, 0.5], color: RED, text: () => '888888' })],
+      use: [fonts(options)],
+    });
+    return labelsOf(el).length;
+  };
+  const bold = { dataLabel: { weight: 700, size: 16 } };
+  expect(inFace('700 ', '888888', 16)).toBeGreaterThan(48);
+  expect([shown([3.4, 5.8]), shown([3.4, 5.8], bold)]).toEqual([2, 1]);
+  expect([shown([4.1, 5.1]), shown([4.1, 5.1], bold)]).toEqual([1, 1]);
+});
+
+test("fonts(): a label's scale multiplies its role's size, and its family replaces the family alone", () => {
+  const noted = (font?: string): Mark => ({
+    type: 'noted',
+    color: RED,
+    options: { font },
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: v => ({
+      labels: [
+        { x: v.left + v.width / 2, y: v.top + v.height / 2, text: 'note', scale: 2, role: 'dataLabel', font },
+      ],
+      annotate,
+      paint() {},
+    }),
+  });
+  const el = inFamily(UI);
+  const f = fonts({ dataLabel: { size: 10, weight: 700 } });
+  const chart = plot(el, { ...frame, width: 300, marks: [noted()], use: [f] });
+  expect(faceOfText(el, 'note')).toEqual(['700', '20px', 'normal']);
+  expect(parseFloat(written(el, 'note').style.width)).toBeCloseTo(inFace('700 ', 'note', 10) * 2, 3);
+  chart.update({ marks: [noted('serif')] });
+  const s = getComputedStyle(written(el, 'note'));
+  expect([s.fontFamily, s.fontWeight, s.fontSize]).toEqual(['serif', '700', '20px']);
+});
+
+test('fonts(): a role with only a style takes the chart-wide weight and size', () => {
+  const el = inFamily(UI);
+  plot(el, {
+    ...frame,
+    marks: [bar({ x1: [3], x2: [7], y: [0.5], color: RED, text: () => 'v' })],
+    use: [fonts({ weight: 700, size: 14, dataLabel: { style: 'italic' } })],
+  });
+  expect(faceOfText(el, 'v')).toEqual(['700', '14px', 'italic']);
+});
+
+test('fonts(): set() to a new data label font moves and restyles the labels, a style alone too', () => {
+  const el = inFamily(UI);
+  const f = fonts();
+  plot(el, {
+    ...frame,
+    marks: [bar({ x1: [3], x2: [7], y: [0.5], color: RED, text: () => 'value' })],
+    use: [f],
+  });
+  const top = () => written(el, 'value').getBoundingClientRect().top;
+  const before = top();
+  f.set({ dataLabel: { size: 24 } });
+  expect(faceOfText(el, 'value')).toEqual(['400', '24px', 'normal']);
+  expect(top()).toBeLessThan(before - 5);
+  f.set({ dataLabel: { size: 24, style: 'italic' } });
+  expect(faceOfText(el, 'value')).toEqual(['400', '24px', 'italic']);
+});
+
+test('fonts(): the room above an upright bar grows with its data label size and not with the ticks', () => {
+  const top = (options: FontOptions, text?: () => string) => {
+    const onLayout = vi.fn();
+    plot(inFamily(UI), {
+      ...NUMBERS,
+      x: frame.x,
+      y: { domain: [0, 1], label: '' },
+      marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text })],
+      use: [fonts(options), onLayoutOf(onLayout)],
+    });
+    return lastLaid(onLayout).margin.top;
+  };
+  for (const size of [12, 24]) {
+    const options = { dataLabel: { size } };
+    expect(top(options, () => '10') - top(options)).toBe((16 * size) / 12);
+  }
+  expect(top({ tick: { size: 36 }, dataLabel: { size: 12 } }, () => '10') - top({ tick: { size: 36 } })).toBe(
+    16,
+  );
+});
+
+test("toBlob draws each role's label in that role's font with no change of its own", async () => {
+  const el = inFamily(UI);
+  const chart = plot(el, {
+    ...frame,
+    width: 300,
+    height: 200,
+    margin: undefined,
+    marks: [
+      bar({ x1: [1], x2: [3], y: [0.5], color: RED, label: 'series', text: () => 'datum' }),
+      rule({ y: 0.8, color: BLUE, text: 'goal' }),
+    ],
+    x: { domain: [0, 10], label: 'across' },
+    use: [
+      fonts({
+        tick: { weight: 300 },
+        axisTitle: { weight: 800 },
+        dataLabel: { weight: 600, size: 13 },
+        legend: { size: 15 },
+        annotation: { style: 'italic' },
+      }),
+      legend(),
+    ],
+  });
+  const drawn = new Map<string, string>();
+  const spy = vi.spyOn(CanvasRenderingContext2D.prototype, 'fillText').mockImplementation(function (
+    this: CanvasRenderingContext2D,
+    s: string,
+  ) {
+    drawn.set(s, this.font);
+  });
+  await toBlob(chart, { scale: 1 });
+  spy.mockRestore();
+  expect(drawn.get('datum')).toMatch(/^600 13px /);
+  expect(drawn.get('goal')).toMatch(/^italic 12px /);
+  expect(drawn.get('10')).toMatch(/^300 12px /);
+  expect(drawn.get('across')).toMatch(/^800 12px /);
+  expect(drawn.get('series')).toMatch(/^15px /);
+});
+
+test("fonts(): the loupe writes a group's values in the data label font", async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', v: 11 },
+      { c: 'b', v: 22 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+  });
+  plot(el, {
+    ...spec,
+    use: [
+      ...spec.use!,
+      fonts({ dataLabel: { weight: 700 } }),
+      loupe({ mode: 'nearest' }),
+      grab(c => (chart = c)),
+    ],
+  });
+  hover(el, chart.xPx(5), chart.yPx(0));
+  await nextFrame();
+  const values = [...loupeOf(el)!.querySelectorAll('div')].filter(
+    d => d.style.textAlign === 'center' && d.checkVisibility(),
+  );
+  expect(values.map(d => [d.textContent, getComputedStyle(d).fontWeight])).toEqual([['11', '700']]);
+  el.remove();
+});
+
+test('a donut centre function whose font is wrong throws from update(), which then changes nothing', () => {
+  const el = host();
+  const ring = (center: ArcsOptions['center']) => arcs({ values: [1], colors: [RED], inner: 0.6, center });
+  const chart = plot(el, { ...pie, marks: [ring({ value: '1' })] });
+  const before = el.innerHTML;
+  expect(() => chart.update({ marks: [ring(() => ({ value: '1', font: { size: -1 } }))] })).toThrow(
+    'arcs: center.font.size takes a positive number of px',
+  );
+  expect(el.innerHTML).toBe(before);
+});
+
+test.each([
+  ['data label', '--swiftplot-data-label-font', 'value'],
+  ['legend', '--swiftplot-legend-font', 'series'],
+  ['annotation', '--swiftplot-annotation-font', 'goal'],
+] as const)(
+  'fonts(): the %s variables style their text, and are read again on update({ theme })',
+  (_, name, text) => {
+    const el = inFamily(UI, `${name}-weight: 700; ${name}-size: 14px; ${name}-style: italic`);
+    const chart = plot(el, {
+      ...frame,
+      width: 300,
+      height: 200,
+      margin: undefined,
+      marks: [
+        bar({ x1: [1], x2: [3], y: [0.5], color: RED, label: 'series', text: () => 'value' }),
+        rule({ y: 0.8, color: BLUE, text: 'goal' }),
+      ],
+      use: [fonts(), legend()],
+    });
+    expect(faceOfText(el, text)).toEqual(['700', '14px', 'italic']);
+    el.style.setProperty(`${name}-weight`, '300');
+    chart.update({ theme: { ...light } });
+    expect(faceOfText(el, text)).toEqual(['300', '14px', 'italic']);
+  },
+);

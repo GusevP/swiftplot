@@ -1,5 +1,10 @@
 import { turnAt } from './marks/common.js';
+import type { Font } from './text.js';
 import type { Annotate, Label } from './types.js';
+
+/** A label's font where it is neither its role's nor the chart's, as the donut centre's: off the public `Label`. */
+export const OWN = Symbol('font');
+export type Owned = Label & { [OWN]?: Font };
 
 type Corner = [number, number];
 type Box = {
@@ -10,7 +15,9 @@ type Box = {
   text: string;
   scale: number;
   color?: string;
-  font?: string;
+  /** The CSS font and its size, where the label's font is not the chart's. */
+  css?: string;
+  px?: number;
   leader?: number[];
   muted?: string;
 };
@@ -70,18 +77,16 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         lines?.remove();
         return;
       }
-      const { dpr, font, theme } = view;
+      const { dpr, font, fontFor, theme } = view;
       if (notes) notes.style.color = theme.text;
       const kept: Box[] = [];
       const from: Label[] = [];
       for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-        const { text, scale = 1 } = label;
-        const [x, y, w] = [
-          label.x / dpr,
-          label.y / dpr,
-          (label.font ? font.in(label.font) : font).width(text) * scale,
-        ];
-        const half = (8 * font.size * scale) / 12;
+        const { text, scale = 1, role } = label;
+        let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
+        if (label.font) f = f.in(label.font);
+        const [x, y, w] = [label.x / dpr, label.y / dpr, f.width(text) * scale];
+        const half = (8 * f.size * scale) / 12;
         const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
         const box = {
           l,
@@ -91,7 +96,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           text,
           scale,
           color: color(label.color),
-          font: label.font,
+          ...(f !== font && { css: f.css, px: f.size * scale }),
           ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme.muted) }),
         };
         if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
@@ -106,9 +111,8 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         boxes = kept.map(k => {
           const el = doc.createElement('div');
           el.textContent = k.text;
-          el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+          el.style.cssText = `position:absolute;white-space:nowrap;${k.css ? `font:${k.css};font-size:${k.px}px` : `font-size:${k.scale}em`};line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
           if (k.color) el.style.color = k.color;
-          if (k.font) el.style.fontFamily = k.font;
           if (!k.leader) return { ...k, el };
           const lines = [];
           for (let j = 2; j < k.leader.length; j += 2) {

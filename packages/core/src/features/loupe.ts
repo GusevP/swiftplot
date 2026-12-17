@@ -512,7 +512,7 @@ export function loupeOf(
         if (axis.hidden || key === 'y2') continue;
         const along = key === 'x';
         const of = along ? ordered(-ox / kx, (W - ox) / kx) : ordered((oy - H) / ky, oy / ky);
-        const room = { length: along ? w : h, horizontal: along, font: chart.font() };
+        const room = { length: along ? w : h, horizontal: along, font: chart.font('tick') };
         const r = axis.scale
           ? axis.scale({ ...axis, domain: of }, () => of, room, number, chart.locale())
           : scale(of, of, room, axis.format ?? number);
@@ -655,7 +655,7 @@ export function loupeOf(
         const made = bar({ ...(k.options as BarOptions), text }).prepare(views[chart.yAxis(k)] ?? views.y);
         labels.push(...(made.labels ?? []));
       }
-      apart(labels, views.y.font, dpr, h);
+      apart(labels, views.y.fontFor('dataLabel'), dpr, h);
       const layer = ((tag: 'div', css = '') =>
         (written = part(`position:absolute;${css}`))) as Internals['layer'];
       notes = (

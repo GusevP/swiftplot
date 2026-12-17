@@ -6481,6 +6481,11 @@ test('pieChart sends nothing when its centre is replaced by an equal one', () =>
   expect(spy).not.toHaveBeenCalled();
   c.update({ center: { value: '3', caption: 'all told' } });
   expect(keysOf(spy)).toEqual([['marks']]);
+  const font = () => ({ value: '3', font: { family: 'serif', weight: 'bold' as const } });
+  c.update({ center: font() });
+  spy.mockClear();
+  c.update({ center: font() });
+  expect(spy).not.toHaveBeenCalled();
 });
 
 test('pieChart, funnelChart and radialBarChart pass their own props to the mark', () => {
@@ -10555,6 +10560,45 @@ test("pieChart's centre caption takes --swiftplot-muted or the theme's muted, an
     'rgb(0, 255, 0)',
     '',
   ]);
+});
+
+test("pieChart's centre takes a font of its own for both lines, its size the value's, checked at build and in update()", () => {
+  const el = host();
+  const props = {
+    ...BOX,
+    width: 300,
+    height: 300,
+    data: visits(),
+    value: 'visits',
+    inner: 0.6,
+    text: false,
+  } as const;
+  const c = pieChart(el, {
+    ...props,
+    center: { value: '7', caption: 'users', font: { weight: 'bold', size: 30, style: 'italic' } },
+  });
+  const centre = () =>
+    [...el.querySelectorAll<HTMLElement>('div')]
+      .filter(d => !d.children.length && (d.textContent === '7' || d.textContent === 'users'))
+      .map(d => {
+        const s = getComputedStyle(d);
+        return [d.textContent, s.fontWeight, s.fontSize, s.fontStyle];
+      });
+  expect(centre()).toEqual([
+    ['7', '700', '30px', 'italic'],
+    ['users', '700', '20px', 'italic'],
+  ]);
+  c.update({ center: { value: '7', caption: 'users', font: { weight: 300 } } });
+  expect(centre()).toEqual([
+    ['7', '300', '18px', 'normal'],
+    ['users', '300', '12px', 'normal'],
+  ]);
+  expect(() => c.update({ center: { value: '7', font: { size: 0 } } })).toThrow(
+    'arcs: center.font.size takes a positive number of px',
+  );
+  expect(() =>
+    pieChart(host(), { ...props, center: { value: '7', font: { style: 'oblique' as never } } }),
+  ).toThrow("arcs: center.font.style takes 'normal' or 'italic'");
 });
 
 test("the tooltip's box takes --swiftplot-text, -surface and -border", () => {

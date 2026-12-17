@@ -106,6 +106,29 @@ export function fontAt(el: Element) {
   return fontFrom(style);
 }
 
+/** A size in px the font options take, or undefined. */
+export const sizeOf = (s: unknown) => (typeof s === 'number' && s > 0 && s < Infinity ? s : undefined);
+/** A weight the font options take, as a number, or undefined. */
+export const weightOf = (w: unknown) =>
+  w === 'normal' ? 400 : w === 'bold' ? 700 : typeof w === 'number' && w >= 1 && w <= 1000 ? w : undefined;
+/** The face of a `Font`: a style and a weight as they open its CSS `font`, each followed by a space. */
+export const faceOf = (weight: number, style: string) =>
+  (style === 'italic' ? 'italic ' : '') + (weight === 400 ? '' : `${weight} `);
+/** The weight and style a font's CSS opens with, as `faceOf` writes them. */
+export const faceIn = ({ css }: Font) => {
+  const [, italic, weight] = /^(italic )?(?:([\d.]+) )?/.exec(css)!;
+  return { weight: weight ? Number(weight) : 400, style: italic ? 'italic' : 'normal' };
+};
+/** Throws `${at}weight`, `size` or `style` with what it takes, for the first of them a face gives that the font options do not take. */
+export function checkFace({ weight, size, style }: Record<string, unknown>, at: string) {
+  if (weight !== undefined && weightOf(weight) === undefined)
+    throw new Error(`${at}weight takes a number from 1 to 1000, 'normal' or 'bold'`);
+  if (size !== undefined && sizeOf(size) === undefined)
+    throw new Error(`${at}size takes a positive number of px`);
+  if (style !== undefined && style !== 'normal' && style !== 'italic')
+    throw new Error(`${at}style takes 'normal' or 'italic'`);
+}
+
 /** A length in px as a font variable gives it. */
 export const PX = /^\+?(\d*\.)?\d+(e[+-]?\d+)?px$/i;
 const warned = new Set<string>();

@@ -8836,8 +8836,37 @@
                   "type": "string"
                 },
                 "font": {
-                  "description": "A CSS font-family for the value, which it is measured in too; the chart's when left out.",
-                  "type": "string"
+                  "description": "A CSS font-family for the value, or that with a weight, size and style for both lines, which they are measured in too. A size is the value's, the caption's two thirds of it; without one the value is half as large again as the chart's font when captioned. What is left out is `--swiftplot-pie-center-font-{weight,size,style}` with `fonts()`, then the chart's.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "family": {
+                          "type": "string"
+                        },
+                        "weight": {
+                          "anyOf": [
+                            {
+                              "enum": ["normal", "bold"]
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        "size": {
+                          "type": "number"
+                        },
+                        "style": {
+                          "enum": ["normal", "italic"]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
                 }
               },
               "required": ["value"],
