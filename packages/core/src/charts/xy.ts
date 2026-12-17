@@ -12,7 +12,7 @@ import {
 } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
-import { bar, byX } from '../marks/bar.js';
+import { bar, byX, labelling } from '../marks/bar.js';
 import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
@@ -76,6 +76,7 @@ import type {
   Overlays,
   ScaledAxes,
   BarProps,
+  BarText,
   ErrorBarsOn,
   NearestTooltipProps,
   ScatterProps,
@@ -541,6 +542,23 @@ function sampled(
   };
 }
 
+const BAR_TEXT = ['format', 'at', 'rotate', 'overlap'];
+const NUMBER_KEY =
+  /^(style|currency\w*|unit\w*|(min|max)imum\w+|notation|compactDisplay|signDisplay|useGrouping|rounding\w+|trailingZeroDisplay|localeMatcher|numberingSystem)$/;
+
+function barText(t: BarText) {
+  for (const k in t)
+    if (!BAR_TEXT.includes(k))
+      throw new Error(
+        NUMBER_KEY.test(k) ? 'text takes number-format options under format' : `text.${k} is not an option`,
+      );
+  const { format, at, rotate, overlap } = t;
+  if (!(format === undefined || typeof format === 'function' || numberOptions(format)))
+    throw new TypeError('text.format takes a function or number-format options');
+  if (at !== undefined && at !== 'end' && at !== 'cap') throw new RangeError("text.at takes 'end' or 'cap'");
+  labelling(rotate, overlap, 'text.rotate', 'text.overlap');
+}
+
 export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
@@ -599,6 +617,8 @@ export function xy(
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
     const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
     hoverColorOf(name, hoverColor);
+    const shaped = kind === 'bar' && numberOptions(p.text) ? (p.text as BarText) : undefined;
+    if (shaped) asChart(name, () => barText(shaped));
     const pts =
       (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
         ? asChart(name, () => {
@@ -813,7 +833,10 @@ export function xy(
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
     const written = kind === 'bar' ? p.text : undefined;
-    const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
+    const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
+    const labels: boolean | ((v: number, source?: number) => string) | undefined = shaped
+      ? ((numberOptions(format) ? formatter(`${name}: text.format`, format, p.locale, memo) : format) ?? true)
+      : (written as Exclude<typeof written, BarText>);
     const ids = ys.map(r => r.name);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
@@ -885,7 +908,7 @@ export function xy(
       room?.width,
       labels,
       lying,
-      ...(labels ? [valued.format, p.y2Axis?.format, p.locale] : []),
+      ...(labels ? [valued.format, p.y2Axis?.format, p.locale, !shaped, textAt, rotate, overlap] : []),
       ...colors,
       ...ys.map((_, i) => barred(i)),
     ];
@@ -960,9 +983,20 @@ export function xy(
             ...(labels && {
               text: (row: number, v: number) => {
                 if (labels === true) return formatOn(r.yAxis)(v);
+                if (shaped) return labels(v);
                 const src = r.rows[row]!;
                 return labels(v, stacked || !Number.isFinite(src) ? undefined : src);
               },
+              ...(rotate && { textRotate: rotate }),
+              ...(overlap && { textOverlap: overlap }),
+              // The end of the error bar farther from zero; a row with either end missing has none.
+              ...(textAt === 'cap' &&
+                r.low &&
+                r.high && {
+                  textAt: Float64Array.from(r.y, (v, k) =>
+                    (v < 0 ? Math.min : Math.max)(r.low![k]!, r.high![k]!),
+                  ),
+                }),
             }),
           });
           if (!combo) {

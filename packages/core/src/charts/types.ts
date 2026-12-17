@@ -114,6 +114,17 @@ export type ScaledAxes = {
 
 /** A date, as a Date, in ms or as an ISO string, a number, or a category: whichever the x axis shows. */
 export type XValue = number | string | Date;
+/** How `barChart` writes each bar's value. */
+export type BarText = {
+  /** The text of a value, as an axis's `format`: a function of the value alone, or number-format options written in the `locale`, else in en-US; the axis's `format` when left out. */
+  format?: ((value: number) => string) | Intl.NumberFormatOptions;
+  /** `'cap'` writes each label beyond the end of its bar's error bar farther from zero; a row without both ends, or a chart without `errorBars`, writes at the bar's end. @default 'end' */
+  at?: 'end' | 'cap';
+  /** Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. @default 0 */
+  rotate?: number;
+  /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. */
+  overlap?: 'drop';
+};
 type Rule = {
   /** Written beside the line, where it fits. */
   text?: string;
@@ -610,8 +621,8 @@ export type BarProps<D> = Untipped<D> &
     stack?: boolean;
     /** Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour. */
     group?: GroupField<D>;
-    /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; number format options write the value in the `locale`, else in en-US. @default false */
-    text?: boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions;
+    /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none. An object writes the label as `true` does, with what it gives; any other key throws, number-format options among them, which go under `format`. @default false */
+    text?: boolean | ((value: number, source: number | undefined) => string) | BarText;
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own. */

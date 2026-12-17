@@ -200,6 +200,12 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'lineWidth takes 0 or more': () => ({ lineWidth: -1 }),
   'maxBarWidth takes 0 or more': () => ({ maxBarWidth: -1 }),
   'hoverColor takes a colour': () => ({ hoverColor: 1 }),
+  'text takes number-format options under format': () => ({ text: { maximumFractionDigits: 1 } }),
+  'text.<name> is not an option': () => ({ text: { colour: 1 } }),
+  'text.format takes a function or number-format options': () => ({ text: { format: 'percent' } }),
+  "text.at takes 'end' or 'cap'": () => ({ text: { at: 'top' } }),
+  'text.rotate takes -90 to 90': () => ({ text: { rotate: 91 } }),
+  "text.overlap takes 'drop'": () => ({ text: { overlap: 'hide' } }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
   "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),
@@ -502,6 +508,8 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       y2: { ...ticked({ domain: 'nice', label: '' }, [1]), align: sharedZero },
     }),
+  'bar: textRotate takes -90 to 90': () => bar({ x: [0], y: [1], color: 'red', textRotate: -91 }),
+  "bar: textOverlap takes 'drop'": () => bar({ x: [0], y: [1], color: 'red', textOverlap: 'hide' as never }),
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,
@@ -533,6 +541,7 @@ const names: Record<string, string> = {
   'are all called <name>, so it cannot be guessed': 'close',
   'there is no field of text left for <name>': 'target',
   'is named twice in <name>': 'lines',
+  'text.<name> is not an option': 'colour',
 };
 
 const first: readonly ChartName[] = ['lineChart', 'areaChart', 'barChart', 'scatterChart'];

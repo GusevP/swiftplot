@@ -11,7 +11,7 @@ export default example({
   tags: ['compare', 'time'],
   chart: 'barChart',
   data: { file: 'harvest.json', rows: harvest },
-  props: { text: { maximumFractionDigits: 0 } },
+  props: { text: { format: { maximumFractionDigits: 0 } } },
   switches: [
     {
       prop: 'locale',

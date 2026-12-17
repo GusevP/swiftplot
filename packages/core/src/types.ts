@@ -70,6 +70,8 @@ export type Label = {
   role?: 'dataLabel' | 'annotation' | 'tick';
   /** Which edge of the text sits at x; 'center' by default. */
   align?: 'start' | 'center' | 'end';
+  /** Turns the label so many degrees clockwise about (x, y), from -90 to 90; level when 0 or left out. */
+  rotate?: number;
   color?: string;
   /** The higher wins a collision; ties go to the earlier label. */
   priority?: number;

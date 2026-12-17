@@ -1,6 +1,6 @@
 import { context } from '../blank.js';
 import { extend } from '../color.js';
-import { annotate } from '../labels.js';
+import { annotate, turned } from '../labels.js';
 import { bar, lying, type BarOptions } from '../marks/bar.js';
 import { extentIn } from '../marks/common.js';
 import { scale } from '../scale.js';
@@ -50,27 +50,28 @@ import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
  */
 const apart = (labels: Label[], font: Font, dpr: number, h: number) => {
   const row = (16 * font.size) / 12;
-  const kept: [l: number, r: number, t: number, y: number][] = [];
-  const over = (l: number, r: number, t: number) =>
-    kept.filter(([kl, kr, kt]) => l < kr && kl < r && t < kt + row && kt < t + row);
+  const kept: [l: number, r: number, t: number, b: number, y: number][] = [];
+  const over = (l: number, r: number, t: number, b: number) =>
+    kept.filter(([kl, kr, kt, kb]) => l < kr && kl < r && t < kb && kt < b);
   for (const label of [...labels].sort(
     (a, b) => +('color' in b) - +('color' in a) || Math.abs(b.priority ?? 0) - Math.abs(a.priority ?? 0),
   )) {
     const [x, y, w] = [label.x / dpr, label.y / dpr, font.width(label.text)];
     const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
-    let t = y - row / 2;
-    const covered = over(l, l + w, t);
-    if (covered.length && !('color' in label) && covered.every(k => k[3] === y))
+    const [{ l: left, t, r, b }] = turned(x, y, l, w, row / 2, label.rotate);
+    let shift = 0;
+    const covered = over(left, r, t, b);
+    if (covered.length && !('color' in label) && covered.every(k => k[4] === y))
       for (let n = 1; n <= 2 * Math.ceil(h / row); n++) {
-        const moved = t + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * row;
-        if (moved < 0 || moved + row > h || over(l, l + w, moved).length) continue;
+        const d = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * row;
+        if (t + d < 0 || b + d > h || over(left, r, t + d, b + d).length) continue;
         const end = label.x + (label.align === 'end' ? 4 : -4) * (font.size / 12) * dpr;
-        label.leader = [end, label.y, label.x, (moved > t ? moved : moved + row) * dpr];
-        label.y = (moved + row / 2) * dpr;
-        t = moved;
+        label.leader = [end, label.y, label.x, ((d > 0 ? t : b) + d) * dpr];
+        label.y = (y + d) * dpr;
+        shift = d;
         break;
       }
-    kept.push([l, l + w, t, y]);
+    kept.push([left, r, t + shift, b + shift, y]);
   }
 };
 

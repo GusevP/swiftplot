@@ -7,11 +7,8 @@ export const OWN = Symbol('font');
 export type Owned = Label & { [OWN]?: Font };
 
 type Corner = [number, number];
-type Box = {
-  l: number;
-  t: number;
-  r: number;
-  b: number;
+type Rect = { l: number; t: number; r: number; b: number };
+type Box = Rect & {
   text: string;
   scale: number;
   color?: string;
@@ -20,7 +17,40 @@ type Box = {
   px?: number;
   leader?: number[];
   muted?: string;
+  /** A turned label's angle, the anchor's distance from its left edge, and the box it covers on the screen. */
+  rotate?: number;
+  origin?: number;
+  on?: Rect;
 };
+
+/**
+ * The box from left edge l, width w and half height `half` about the anchor (x, y), turned `deg` degrees clockwise
+ * about the anchor: the box it covers on the screen, and the box in the turned frame, where two labels of one angle
+ * are tested.
+ */
+export const turned = (
+  x: number,
+  y: number,
+  l: number,
+  w: number,
+  half: number,
+  deg = 0,
+): [on: Rect, frame: Rect] => {
+  const box = { l, t: y - half, r: l + w, b: y + half };
+  if (!deg) return [box, box];
+  const a = (deg * Math.PI) / 180;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  // The middle of the text, turned about the anchor, and half the turned box's width and height.
+  const m = l + w / 2 - x;
+  const [mx, my] = [x + m * c, y + m * s];
+  const [ex, ey] = [(w / 2) * Math.abs(c) + half * Math.abs(s), (w / 2) * Math.abs(s) + half * Math.abs(c)];
+  const [fx, fy] = [x * c + y * s - x, y * c - x * s - y];
+  return [
+    { l: mx - ex, t: my - ey, r: mx + ex, b: my + ey },
+    { l: box.l + fx, t: box.t + fy, r: box.r + fx, b: box.b + fy },
+  ];
+};
+const meets = (p: Rect, q: Rect) => p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b;
 
 const inside = (shape: Corner[], x: number, y: number) => {
   let within = false;
@@ -38,7 +68,7 @@ const cross = (a: number[], b: number[], c: number[], d: number[]) => {
 // The whole of a box is uncovered when its corners are and no edge of the outline cuts through
 // it; the corners alone miss a wedge still to come that passes between them. The box is taken a
 // little smaller, so that one touching the edge of the plot counts as inside it.
-const uncovered = (shape: Corner[], k: Box) => {
+const uncovered = (shape: Corner[], k: Rect) => {
   const [l, t, r, b] = [k.l + 0.5, k.t + 0.5, k.r - 0.5, k.b - 0.5];
   const corners = [
     [l, t],
@@ -80,6 +110,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       const { dpr, font, fontFor, theme } = view;
       if (notes) notes.style.color = theme.text;
       const kept: Box[] = [];
+      const frames: Rect[] = [];
       const faces: Font[] = [];
       const from: Label[] = [];
       for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
@@ -89,6 +120,8 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         const [x, y, w] = [label.x / dpr, label.y / dpr, f.width(text) * scale];
         const half = (8 * f.size * scale) / 12;
         const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
+        const deg = +label.rotate! || 0;
+        const [on, frame] = turned(x, y, l, w, half, deg);
         const box = {
           l,
           t: y - half,
@@ -99,10 +132,13 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           color: color(label.color),
           ...(f !== font && { css: f.css, px: f.size * scale }),
           ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme.muted) }),
+          ...(deg && { rotate: deg, origin: x - l, on }),
         };
-        if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
-        if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
+        if (on.l < 0 || on.t < 0 || on.r > W || on.b > H) continue;
+        if (kept.some((k, i) => (k.rotate === box.rotate ? meets(frames[i]!, frame) : meets(k.on ?? k, on))))
+          continue;
         kept.push(box);
+        frames.push(frame);
         faces.push(f);
         from.push(label);
       }
@@ -114,6 +150,10 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           const el = doc.createElement('div');
           el.textContent = k.text;
           el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+          if (k.rotate) {
+            el.style.transformOrigin = `${k.origin}px`;
+            el.style.transform = `rotate(${k.rotate}deg)`;
+          }
           if (k.css) fontInto(el.style, faces[i], k.px);
           if (k.color) el.style.color = k.color;
           if (!k.leader) return { ...k, el };
@@ -176,7 +216,9 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         for (const k of boxes) {
           const [x = cx, y = cy] = k.leader ?? [];
           k.el.style.visibility =
-            !shape || (uncovered(shape, k) && (!k.leader || turnAt(x - cx, y - cy) < reveal)) ? '' : 'hidden';
+            !shape || (uncovered(shape, k.on ?? k) && (!k.leader || turnAt(x - cx, y - cy) < reveal))
+              ? ''
+              : 'hidden';
           for (const line of k.lines ?? []) line.style.visibility = k.el.style.visibility;
         }
       }

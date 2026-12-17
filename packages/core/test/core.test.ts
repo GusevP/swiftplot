@@ -23084,6 +23084,218 @@ test('bar labels that collide keep the larger value', () => {
   expect(barLabels(el).map(l => l.text)).toEqual(['value 0.6']);
 });
 
+const TURN = {
+  width: 200,
+  height: 200,
+  margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  x: { domain: [-10, 10], label: '' },
+  y: { domain: [-4, 4], label: '' },
+} satisfies Partial<Options>;
+/** A turned bar label's box on the screen, in CSS pixels from the chart's corner, and its middle. */
+const turnedLabel = (o: Partial<BarOptions>, extra: Partial<Options> = {}) => {
+  const el = uiHost();
+  plot(el, { ...TURN, ...extra, marks: [bar({ color: RED, text: () => 'abcdef', ...o } as BarOptions)] });
+  const d = labelsOf(el)[0];
+  if (!d) return undefined;
+  const r = boxIn(el, d);
+  return { ...r, x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, color: d.style.color, el };
+};
+const UP = { x1: [-1], x2: [1], y: [1] };
+const DOWN = { x1: [-1], x2: [1], y: [-1] };
+const RIGHT = { x: [2], y1: [-0.5], y2: [0.5] };
+const LEFT = { x: [-2], y1: [-0.5], y2: [0.5] };
+
+test.each([
+  // An upright bar ends at 75 px going up and 125 px going down, a lying one at 120 px going right and 80 px going left.
+  ['upright up', UP, -45, 'bottom', 71, 'right'],
+  ['upright up', UP, 45, 'bottom', 71, 'left'],
+  ['upright down', DOWN, 45, 'top', 129, 'right'],
+  ['upright down', DOWN, -45, 'top', 129, 'left'],
+  ['lying right', RIGHT, 45, 'left', 124, 'below'],
+  ['lying right', RIGHT, -45, 'left', 124, 'above'],
+  ['lying left', LEFT, 45, 'right', 76, 'above'],
+  ['lying left', LEFT, -45, 'right', 76, 'below'],
+] as const)(
+  'a %s bar labelled at %i° starts its box 4 px beyond its end and runs away from it, to the %s side of its middle %s',
+  (_, at, textRotate, edge, px, side) => {
+    const r = turnedLabel({ ...at, textRotate })!;
+    expect(r[edge]).toBeCloseTo(px, 0);
+    const lying = side === 'above' || side === 'below';
+    const off = lying ? r.y - 100 : r.x - 100;
+    expect(side === 'right' || side === 'below' ? off : -off).toBeGreaterThan(5);
+    // The end of the text nearer the bar is the anchor, on the bar's middle line: the box reaches just past it.
+    const across = lying ? [r.top, r.bottom] : [r.left, r.right];
+    expect(Math.min(...across.map(v => Math.abs(v - 100)))).toBeLessThan(8);
+  },
+);
+
+test.each([
+  ['upright up', UP, 'bottom', 71],
+  ['upright down', DOWN, 'top', 129],
+  ['lying right', RIGHT, 'left', 124],
+  ['lying left', LEFT, 'right', 76],
+] as const)(
+  'a %s bar labelled at a quarter turn stands centred on its middle, 4 px beyond its end',
+  (_, at, edge, px) => {
+    for (const textRotate of [-90, 90]) {
+      const r = turnedLabel({ ...at, textRotate })!;
+      expect(r[edge]).toBeCloseTo(px, 0);
+      expect(Math.abs(('x1' in at ? r.x : r.y) - 100)).toBeLessThan(1);
+      expect([r.bottom - r.top, r.right - r.left]).toEqual([
+        expect.closeTo(textWidth('abcdef'), 0),
+        expect.closeTo(16, 0),
+      ]);
+    }
+  },
+);
+
+test('a turned label whose box would leave the top of the chart is written inside its bar, in the ink of the fill', () => {
+  const r = turnedLabel({ x1: [-1], x2: [1], y: [4], textRotate: -90 })!;
+  expect(r.top).toBeCloseTo(4, 0);
+  expect(r.x).toBeCloseTo(100, 0);
+  expect(r.color).toBe(WHITE_TEXT);
+});
+
+test("a turned label at a place given by textAt sits 4 px beyond it, and at the bar's end where the place is missing or not beyond", () => {
+  expect(turnedLabel({ ...UP, textAt: [2], textRotate: -90 })!.bottom).toBeCloseTo(46, 0);
+  expect(turnedLabel({ ...DOWN, textAt: [-2], textRotate: -90 })!.top).toBeCloseTo(154, 0);
+  expect(turnedLabel({ ...RIGHT, textAt: [3], textRotate: 45 })!.left).toBeCloseTo(134, 0);
+  expect(turnedLabel({ ...LEFT, textAt: [-3], textRotate: 45 })!.right).toBeCloseTo(66, 0);
+  for (const textAt of [[NaN], [0.5], [-1]])
+    expect(turnedLabel({ ...UP, textAt, textRotate: -90 })!.bottom).toBeCloseTo(71, 0);
+  // Level, the label's box sits on the place as it sits on the bar's end.
+  expect(turnedLabel({ ...UP, textAt: [2] })!.bottom).toBeCloseTo(50, 0);
+});
+
+test("a -90 label at a place past the chart's top, or whose box would leave it, is written inside its bar's own end", () => {
+  expect(turnedLabel({ x1: [-1], x2: [1], y: [3.6], textAt: [4.5], textRotate: -90 })!.top).toBeCloseTo(
+    14,
+    0,
+  );
+  const r = turnedLabel({ x1: [-1], x2: [1], y: [3], textAt: [3.8], textRotate: -90 })!;
+  expect(r.top).toBeCloseTo(29, 0);
+  expect(r.color).toBe(WHITE_TEXT);
+});
+
+test('two 45° labels whose boxes meet but whose text does not are both kept; level, the lower is left out', () => {
+  const labels = (textRotate?: number) => {
+    const el = uiHost();
+    plot(el, {
+      ...TURN,
+      marks: [
+        bar({
+          x1: [-3, 0],
+          x2: [0, 3],
+          y: [1, 1.01],
+          color: RED,
+          text: () => 'abcdefgh',
+          ...(textRotate && { textRotate }),
+        }),
+      ],
+    });
+    return labelsOf(el).map(d => boxIn(el, d));
+  };
+  const [a, b] = labels(-45);
+  expect(a!.right > b!.left && b!.top < a!.bottom).toBe(true);
+  expect(labels()).toHaveLength(1);
+});
+
+test('a turned bar label that fits inside its dimmed bar is inked for the dimmed fill, upright and lying', () => {
+  const PALE = '#fde68a';
+  for (const lying of [false, true]) {
+    const el = uiHost();
+    const said = { color: PALE, label: 'A', text: () => 'in', textRotate: -90 };
+    const a = lying
+      ? bar({ ...said, x: [10], y1: [0.3], y2: [0.7] })
+      : bar({ ...said, x1: [3], x2: [7], y: [1] });
+    const b = bar({ x1: [0], x2: [0.1], y: [0], color: BLUE, label: 'B' });
+    const chart = plot(el, { ...frame, theme: dark, dim: 0.3, marks: [a, b] });
+    const ink = () => labelsOf(el)[0]!.style.color;
+    const full = ink();
+    expect(full, String(lying)).not.toBe(WHITE_TEXT);
+    chart.update({ focused: 'B' });
+    expect(ink(), String(lying)).toBe(WHITE_TEXT);
+    chart.update({ focused: null });
+    expect(ink()).toBe(full);
+  }
+});
+
+test('a turned bar label appears once the reveal has uncovered the whole of its turned box', () => {
+  fakeClock();
+  const el = uiHost();
+  const chart = plot(el, {
+    ...TURN,
+    marks: [bar({ ...UP, color: RED, text: () => 'abcdef', textRotate: -45 })],
+    use: [animate({ duration: 600 })],
+  });
+  const label = labelsOf(el)[0]!;
+  expect(label.style.visibility).toBe('hidden');
+  chart.update({});
+  vi.advanceTimersByTime(600);
+  expect(label.style.visibility).toBe('');
+});
+
+test('toBlob draws a turned bar label where the DOM shows it, turned the same way', async () => {
+  const el = uiHost();
+  const chart = plot(el, {
+    ...TURN,
+    grid: false,
+    marks: [bar({ ...UP, color: RED, text: () => 'abcdefghijklmn', textRotate: -45 })],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const r = boxIn(el, labelsOf(el)[0]!);
+  const [w, h] = [r.right - r.left, r.bottom - r.top];
+  const inkIn = (x0: number, y0: number, x1: number, y1: number) =>
+    inBox(png, {
+      left: r.left + w * x0,
+      top: r.top + h * y0,
+      right: r.left + w * x1,
+      bottom: r.top + h * y1,
+    }).filter(inky).length;
+  // Text rising to the right fills the box's bottom-left and top-right corners and leaves the other two empty.
+  expect(inkIn(0, 0.75, 0.25, 1)).toBeGreaterThan(0);
+  expect(inkIn(0.75, 0, 1, 0.25)).toBeGreaterThan(0);
+  expect(inkIn(0, 0, 0.25, 0.25)).toBe(0);
+  expect(inkIn(0.75, 0.75, 1, 1)).toBe(0);
+});
+
+test("bar() textRotate takes a number from -90 to 90 and textOverlap 'drop', each left out or given", () => {
+  const made = (o: Partial<BarOptions>) => () =>
+    bar({ x1: [0], x2: [1], y: [1], color: RED, ...o } as BarOptions);
+  for (const textRotate of [91, -91, NaN, Infinity, '45', null])
+    expect(made({ textRotate: textRotate as never })).toThrow(/^bar: textRotate takes -90 to 90$/);
+  for (const textOverlap of ['hide', false, null])
+    expect(made({ textOverlap: textOverlap as never })).toThrow(/^bar: textOverlap takes 'drop'$/);
+  for (const o of [
+    { textRotate: -90 },
+    { textRotate: 90 },
+    { textRotate: 0 },
+    { textOverlap: 'drop' as const },
+  ])
+    expect(made(o)).not.toThrow();
+});
+
+test('a level bar label carries no angle, as before', () => {
+  let seen: { rotate?: number }[] = [];
+  const kept = bar({ ...UP, color: RED, text: () => 'abc' });
+  plot(host(), {
+    ...TURN,
+    marks: [
+      {
+        ...kept,
+        prepare: v => {
+          const p = kept.prepare(v);
+          seen = p.labels ?? [];
+          return p;
+        },
+      } as Mark,
+    ],
+  });
+  expect(seen).toHaveLength(1);
+  expect(seen[0]).not.toHaveProperty('rotate');
+  expect(seen[0]).not.toHaveProperty('align');
+});
+
 test('a stack gets one label, the net sum of its shown members, at the end its sign points to', () => {
   const calls: number[] = [];
   const stacked = (hidden: string[]) => {

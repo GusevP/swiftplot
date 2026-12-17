@@ -12098,7 +12098,7 @@ test('barChart text takes Intl options, in the locale, else in en-US', () => {
   const usd = { style: 'currency', currency: 'USD' } as const;
   const texts = (props: object) => {
     const el = host();
-    barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p', text: usd, ...props });
+    barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p', text: { format: usd }, ...props });
     return barTexts(el).map(l => l.text);
   };
   expect(texts({})).toEqual(['$1,234.50', '-$3.00']);
@@ -12106,9 +12106,196 @@ test('barChart text takes Intl options, in the locale, else in en-US', () => {
   const de = (v: number) => inDe.format(v);
   expect(texts({ locale: 'de-DE' })).toEqual([de(1234.5), de(-3)]);
   expect(texts({ yAxis: { format: (v: number) => `${v}%` } })).toEqual(['$1,234.50', '-$3.00']);
-  expect(() => barChart.spec({ data, x: 'c', y: 'p', text: { style: 'currency' } })).toThrow(
-    'barChart: text takes options Intl.NumberFormat accepts',
+  expect(() => barChart.spec({ data, x: 'c', y: 'p', text: { format: { style: 'currency' } } })).toThrow(
+    'barChart: text.format takes options Intl.NumberFormat accepts',
   );
+});
+
+test('barChart text throws at build with rows and without, and on update, for a number-format key, another key and each wrong value, the chart left as it was', () => {
+  const { spec } = barChart as unknown as { spec: (p: object) => unknown };
+  const props = { ...TEXT_BOX, data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', text: true };
+  for (const [text, message] of [
+    [{ maximumFractionDigits: 1 }, 'text takes number-format options under format'],
+    [{ style: 'percent', at: 'cap' }, 'text takes number-format options under format'],
+    [Object.create({ notation: 'compact' }), 'text takes number-format options under format'],
+    [{ colour: 1 }, 'text.colour is not an option'],
+    [{ format: 'percent' }, 'text.format takes a function or number-format options'],
+    [{ format: 2 }, 'text.format takes a function or number-format options'],
+    [{ at: 'top' }, "text.at takes 'end' or 'cap'"],
+    [{ at: null }, "text.at takes 'end' or 'cap'"],
+    ...[91, -90.5, NaN, Infinity, '45', null].map(
+      rotate => [{ rotate }, 'text.rotate takes -90 to 90'] as const,
+    ),
+    [{ overlap: 'hide' }, "text.overlap takes 'drop'"],
+    [{ overlap: false }, "text.overlap takes 'drop'"],
+  ] as const) {
+    const wrong = new RegExp(`^barChart: ${message.replace(/[.()]/g, '\\$&')}$`);
+    expect(() => spec({ ...props, text }), message).toThrow(wrong);
+    expect(() => spec({ text }), message).toThrow(wrong);
+    for (const data of [props.data, []]) {
+      const el = host();
+      const c = (barChart as unknown as Loose)(el, { ...props, data });
+      const [before, chart] = [el.innerHTML, c.chart];
+      expect(() => c.update({ text }), message).toThrow(wrong);
+      expect([el.innerHTML, c.chart]).toEqual([before, chart]);
+    }
+  }
+  for (const text of [{}, { at: 'end' }, { at: 'cap' }, { rotate: -90 }, { rotate: 90 }, { overlap: 'drop' }])
+    expect(() => spec({ ...props, text })).not.toThrow();
+});
+
+test('barChart text: an object writes as true does, its format a function of the value alone or number-format options', () => {
+  const data = [
+    { c: 'a', p: 1234.5 },
+    { c: 'b', p: 0.25 },
+  ];
+  const texts = (text: object) => {
+    const el = host();
+    barChart(el, {
+      ...TEXT_BOX,
+      data,
+      x: 'c',
+      y: 'p',
+      yAxis: { format: (v: number) => `y${v}` },
+      text,
+    } as never);
+    return barTexts(el).map(l => l.text);
+  };
+  expect(texts({})).toEqual(['y1234.5', 'y0.25']);
+  const seen: unknown[][] = [];
+  expect(texts({ format: (...a: unknown[]) => (seen.push(a), `f${String(a[0])}`) })).toEqual([
+    'f1234.5',
+    'f0.25',
+  ]);
+  expect(seen).toEqual([[1234.5], [0.25]]);
+  expect(texts({ format: { maximumFractionDigits: 0 } })).toEqual(['1,235', '0']);
+});
+
+/** A bar chart drawn from its spec, with the chart's internals to read its scales by. */
+const capChart = (props: object) => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    ...TEXT_BOX,
+    x: 'c',
+    y: 'v',
+    errorBars: { low: 'lo', high: 'hi' },
+    ...props,
+  } as never);
+  plot(el, { ...spec, use: [...spec.use!, c => ((chart = c), { destroy() {} })] });
+  const [label] = labelsIn(el);
+  return { chart, label: label! };
+};
+const labelsIn = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(
+    d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute',
+  );
+const boxOf = (d: HTMLElement) => {
+  const [l, t, w] = [d.style.left, d.style.top, d.style.width].map(parseFloat) as [number, number, number];
+  return { l, t, r: l + w, b: t + 16 };
+};
+
+test("barChart text at 'cap' writes the label beyond the error bar's end farther from zero, upright and lying, either sign", () => {
+  const cap = { at: 'cap' } as const;
+  const up = capChart({ data: [{ c: 'a', v: 5, lo: 3, hi: 8 }], yAxis: { domain: [0, 10] }, text: cap });
+  expect(boxOf(up.label).b).toBeCloseTo(Math.round(up.chart.yPx(8)), 5);
+  const down = capChart({
+    data: [{ c: 'a', v: -5, lo: -8, hi: -3 }],
+    yAxis: { domain: [-10, 0] },
+    text: cap,
+  });
+  expect(boxOf(down.label).t).toBeCloseTo(Math.round(down.chart.yPx(-8)), 5);
+  const right = capChart({
+    data: [{ c: 'a', v: 5, lo: 3, hi: 8 }],
+    horizontal: true,
+    xAxis: { domain: [0, 10] },
+    text: cap,
+  });
+  expect([right.label.style.textAlign, boxOf(right.label).l]).toEqual([
+    'center',
+    Math.round(right.chart.xPx(8)) + 4,
+  ]);
+  const left = capChart({
+    data: [{ c: 'a', v: -5, lo: -8, hi: -3 }],
+    horizontal: true,
+    xAxis: { domain: [-10, 0] },
+    text: cap,
+  });
+  expect(boxOf(left.label).r).toBeCloseTo(Math.round(left.chart.xPx(-8)) - 4, 5);
+});
+
+test("barChart text at 'cap' writes at the bar's end for a row without both ends, and a chart without errorBars", () => {
+  const cap = { at: 'cap' } as const;
+  const end = (props: object, v: number) => {
+    const { chart, label } = capChart({ yAxis: { domain: [-10, 10] }, text: cap, ...props });
+    return v < 0 ? boxOf(label).t - Math.round(chart.yPx(v)) : Math.round(chart.yPx(v)) - boxOf(label).b;
+  };
+  expect(end({ data: [{ c: 'a', v: 5, lo: null, hi: 8 }] }, 5)).toBeCloseTo(0, 5);
+  expect(end({ data: [{ c: 'a', v: -5, lo: -8, hi: null }] }, -5)).toBeCloseTo(0, 5);
+  expect(end({ data: [{ c: 'a', v: 5 }], errorBars: undefined }, 5)).toBeCloseTo(0, 5);
+  // An error bar that ends short of its bar has no end beyond it.
+  expect(end({ data: [{ c: 'a', v: 5, lo: 1, hi: 4 }] }, 5)).toBeCloseTo(0, 5);
+});
+
+test("barChart text at 'cap' fills each dodged series' bar mark with its rows' far ends, a row missing an end with none", () => {
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', s: 'p', v: 5, lo: 3, hi: 8 },
+      { c: 'b', s: 'p', v: -5, lo: -8, hi: -3 },
+      { c: 'a', s: 'q', v: 0, lo: -1, hi: 2 },
+      { c: 'b', s: 'q', v: 4, lo: null, hi: 6 },
+    ],
+    x: 'c',
+    y: 'v',
+    series: 's',
+    errorBars: { low: 'lo', high: 'hi' },
+    text: { at: 'cap', rotate: -45 },
+  });
+  const bars = spec.marks.filter(m => m.type === 'bar').map(m => m.options as BarOptions);
+  expect(bars.map(o => [...(o.textAt as Float64Array)])).toEqual([
+    [8, -8],
+    [2, NaN],
+  ]);
+  expect(bars.map(o => o.textRotate)).toEqual([-45, -45]);
+  const plain = barChart.spec({
+    data: [{ c: 'a', v: 1, lo: 0, hi: 2 }],
+    x: 'c',
+    y: 'v',
+    errorBars: { low: 'lo', high: 'hi' },
+    text: true,
+  });
+  expect(
+    plain.marks.filter(m => m.type === 'bar').map(m => 'textAt' in m.options || 'textRotate' in m.options),
+  ).toEqual([false]);
+});
+
+test("barChart text.rotate turns a lying bar's labels, and the loupe writes them turned too", async () => {
+  const el = host();
+  let chart!: Internals;
+  const spec = barChart.spec({
+    data: [
+      { c: 'a', v: 10 },
+      { c: 'b', v: 20 },
+    ],
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    width: 400,
+    height: 300,
+    xAxis: { domain: [0, 40] },
+    text: { rotate: -90 },
+  });
+  plot(el, {
+    ...spec,
+    use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+  });
+  expect(labelsIn(el).map(d => d.style.transform)).toEqual(['rotate(-90deg)', 'rotate(-90deg)']);
+  hover(el, chart.xPx(5), chart.yPx(0));
+  await nextFrame();
+  const inLoupe = [...loupeBox(el)!.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
+  expect(inLoupe.length).toBeGreaterThan(0);
+  for (const d of inLoupe) expect(d.style.transform).toBe('rotate(-90deg)');
+  el.remove();
 });
 
 test('format options: an equal copy sends nothing, and other options or another locale write the axis again', () => {
@@ -12118,7 +12305,7 @@ test('format options: an equal copy sends nothing, and other options or another 
       x: 'n',
       y: 'v',
       yAxis: { format: { style: 'currency', currency: 'EUR' } },
-      text: { style: 'percent' },
+      text: { format: { style: 'percent' } },
     }) as const;
   const c = barChart(host(), { ...BOX, ...props() });
   const update = vi.spyOn(c.chart, 'update');
@@ -12126,7 +12313,7 @@ test('format options: an equal copy sends nothing, and other options or another 
   expect(update).not.toHaveBeenCalled();
   for (const change of [
     { yAxis: { format: { style: 'currency', currency: 'USD' } } },
-    { text: { style: 'percent', minimumFractionDigits: 1 } },
+    { text: { format: { style: 'percent', minimumFractionDigits: 1 } } },
     { locale: 'de-DE' },
   ] as const) {
     c.update(change);
@@ -12140,9 +12327,9 @@ test('format options Intl reads through the prototype or a non-enumerable key co
   const hidden = Object.defineProperty({}, 'style', { value: 'percent' });
   for (const percent of [Object.create({ style: 'percent' }), hidden]) {
     const el = host();
-    const c = barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p', text: percent });
+    const c = barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p', text: { format: percent } });
     expect(barTexts(el).map(l => l.text)).toEqual(['50%']);
-    c.update({ text: {} });
+    c.update({ text: { format: {} } });
     expect(barTexts(el).map(l => l.text)).toEqual(['0.5']);
   }
 });
@@ -12155,7 +12342,7 @@ test('format options with an unrelated throwing getter still write the label', (
       throw new Error('read');
     },
   } as Intl.NumberFormatOptions;
-  barChart(el, { ...TEXT_BOX, data: [{ c: 'a', p: 0.5 }], x: 'c', y: 'p', text });
+  barChart(el, { ...TEXT_BOX, data: [{ c: 'a', p: 0.5 }], x: 'c', y: 'p', text: { format: text } });
   expect(barTexts(el).map(l => l.text)).toEqual(['50%']);
 });
 
@@ -12208,7 +12395,7 @@ test('a bad locale with format options throws as it does without them', () => {
   const plain = thrown(() => lineChart(host(), props));
   expect(plain).toMatch(/^RangeError: /);
   expect(thrown(() => lineChart(host(), { ...props, yAxis: { format: { style: 'percent' } } }))).toBe(plain);
-  expect(thrown(() => barChart(host(), { ...props, text: { style: 'percent' } }))).toBe(plain);
+  expect(thrown(() => barChart(host(), { ...props, text: { format: { style: 'percent' } } }))).toBe(plain);
   expect(thrown(() => histogramChart.spec({ data: [1, 2], ...bad }))).toBe(plain);
   for (const chart of [histogramChart, candlestickChart] as const) {
     const spec = chart.spec as (p: object) => unknown;

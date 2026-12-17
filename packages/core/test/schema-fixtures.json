@@ -1187,7 +1187,12 @@
         "x": "c",
         "y": "v",
         "text": {
-          "style": "percent"
+          "at": "cap",
+          "rotate": -45,
+          "format": {
+            "style": "percent",
+            "maximumFractionDigits": 1
+          }
         },
         "yAxis": {
           "format": {
@@ -1624,6 +1629,14 @@
     }
   ],
   "invalid": {
+    "bar text with number-format options outside format": {
+      "chart": "bar",
+      "props": { "data": [{ "c": "a", "v": 1 }], "x": "c", "y": "v", "text": { "maximumFractionDigits": 1 } }
+    },
+    "bar text at a place it does not have": {
+      "chart": "bar",
+      "props": { "data": [{ "c": "a", "v": 1 }], "x": "c", "y": "v", "text": { "at": "top" } }
+    },
     "a font with a role it does not have": {
       "chart": "bar",
       "props": { "data": [{ "c": "a", "v": 1 }], "x": "c", "y": "v", "font": { "title": { "weight": 700 } } }

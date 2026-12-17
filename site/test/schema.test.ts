@@ -136,6 +136,7 @@ describe('schema.json', () => {
     expect(() => generate(files, `${list}onClick line\n`)).toThrow('schema: line.onClick has no JSON form');
     expect(at('$defs/line/anyOf/0/properties/x')).toMatchObject({ type: 'string' });
     expect(at('$defs/line/properties/yAxis/anyOf/1/properties/format')).toMatchObject({ type: 'object' });
+    expect(at('$defs/bar/properties/text/anyOf/1/properties/format')).toMatchObject({ type: 'object' });
     expect(at('$defs/line/properties/zones/items/anyOf/0/properties/x/prefixItems/0')).toEqual({
       anyOf: [{ type: 'string' }, { type: 'number' }],
     });
