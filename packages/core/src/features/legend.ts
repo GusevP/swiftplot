@@ -1,5 +1,5 @@
 import { corners } from '../marks/common.js';
-import { numberText } from '../text.js';
+import { fontInto, numberText } from '../text.js';
 import type { Feature, Swatch } from '../types.js';
 
 const ROW = 20;
@@ -141,7 +141,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       box.style.left = `${left}px`;
       box.style.top = '4px';
       box.style.width = `${width}px`;
-      box.style.font = font === chart.font() ? '' : font.css;
+      fontInto(box.style, font === chart.font() ? undefined : font);
       const key = JSON.stringify([rows, unlisted, strips, high]);
       if (key !== built) {
         built = key;

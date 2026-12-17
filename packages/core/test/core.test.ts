@@ -100,7 +100,7 @@ import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
-import { fontFrom, textWidth } from '../src/text.js';
+import { estimated, fontFrom, textWidth } from '../src/text.js';
 import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { extentOver, loupeOf as loupeWith } from '../src/features/loupe.js';
@@ -32696,13 +32696,48 @@ test("a donut centre's font is checked when the mark is made, and when a centre 
   expect(() =>
     ring({ value: '1', font: { family: 'serif', weight: 'bold', size: 0.5, style: 'italic' } }),
   ).not.toThrow();
-  const later = ring(() => ({ value: '1', font: { size: -1 } }));
-  expect(() => plot(host(), { ...pie, marks: [later] })).toThrow(
+  expect(() => ring(() => ({ value: '1', font: { size: -1 } }))).toThrow(
     'arcs: center.font.size takes a positive number of px',
   );
 });
 
-test('fonts(): a label kept apart at 400 collides at a bold 16 px, and one left out at 400 is still left out', () => {
+test("a donut centre's or a label's family cannot add declarations to its text", () => {
+  const el = host();
+  const noted: Mark = {
+    type: 'noted',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: v => ({
+      labels: [{ x: v.left + 20, y: v.top + 10, text: 'note', font: 'serif;display:none' }],
+      annotate,
+      paint() {},
+    }),
+  };
+  plot(el, {
+    ...pie,
+    marks: [
+      arcs({
+        values: [1],
+        colors: [RED],
+        inner: 0.6,
+        center: { value: '7', font: { family: 'serif;background:url(data:,x);display:none' } },
+      }),
+      noted,
+    ],
+  });
+  const texts = labelsOf(el).filter(d => d.textContent === '7' || d.textContent === 'note');
+  expect(
+    texts.map(d => [d.textContent, d.style.display, d.style.backgroundImage, d.checkVisibility()]),
+  ).toEqual([
+    ['7', '', '', true],
+    ['note', '', '', true],
+  ]);
+});
+
+test('fonts(): a label kept apart at 400 collides at 700 of the same size, and one left out at 400 is still left out', () => {
   const shown = (x1: number[], options?: FontOptions) => {
     const el = inFamily(UI);
     plot(el, {
@@ -32713,8 +32748,9 @@ test('fonts(): a label kept apart at 400 collides at a bold 16 px, and one left 
     });
     return labelsOf(el).length;
   };
-  const bold = { dataLabel: { weight: 700, size: 16 } };
-  expect(inFace('700 ', '888888', 16)).toBeGreaterThan(48);
+  const bold = { dataLabel: { weight: 700 } };
+  expect(estimated('888888')).toBeLessThan(48);
+  expect(inFace('700 ', '888888')).toBeGreaterThan(48);
   expect([shown([3.4, 5.8]), shown([3.4, 5.8], bold)]).toEqual([2, 1]);
   expect([shown([4.1, 5.1]), shown([4.1, 5.1], bold)]).toEqual([1, 1]);
 });
@@ -32874,6 +32910,27 @@ test('a donut centre function whose font is wrong throws from update(), which th
     'arcs: center.font.size takes a positive number of px',
   );
   expect(el.innerHTML).toBe(before);
+  chart.update({ width: 350 });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['1']);
+});
+
+test('fonts(): a role label and the legend keep a font-variant-numeric the page gives the chart', () => {
+  const el = inFamily(UI);
+  plot(el, {
+    ...frame,
+    width: 300,
+    marks: [bar({ x1: [1], x2: [3], y: [0.5], color: RED, label: 'series', text: () => '12' })],
+    use: [fonts({ dataLabel: { weight: 700 }, legend: { size: 14 } }), legend()],
+  });
+  (el.firstElementChild as HTMLElement).style.fontVariantNumeric = 'tabular-nums';
+  const style = (text: string) => {
+    const s = getComputedStyle(written(el, text));
+    return [s.fontVariantNumeric, s.fontWeight, s.fontSize];
+  };
+  expect([style('12'), style('series')]).toEqual([
+    ['tabular-nums', '700', '12px'],
+    ['tabular-nums', '400', '14px'],
+  ]);
 });
 
 test.each([

@@ -261,9 +261,9 @@ test.each([
   expect(el.textContent).toContain('across');
   const styleOf = (text: string) =>
     [...el.querySelectorAll<HTMLElement>('div')].find(d => !d.children.length && d.textContent === text)
-      ?.style.font;
-  expect(styleOf('value')).toMatch(/^300 /);
-  expect(styleOf('goal')).toMatch(/^italic 700 /);
+      ?.style;
+  expect([styleOf('value')?.fontStyle, styleOf('value')?.fontWeight]).toEqual(['normal', '300']);
+  expect([styleOf('goal')?.fontStyle, styleOf('goal')?.fontWeight]).toEqual(['italic', '700']);
   c.update({ theme: { ...light } });
   f.set({ tick: { weight: 'bold' } });
   c.update({ width: 0, height: 0 });

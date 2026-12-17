@@ -119,6 +119,14 @@ export const faceIn = ({ css }: Font) => {
   const [, italic, weight] = /^(italic )?(?:([\d.]+) )?/.exec(css)!;
   return { weight: weight ? Number(weight) : 400, style: italic ? 'italic' : 'normal' };
 };
+/** Writes f on s as longhands, or clears them without f: a family is one property, so it can add no other declaration. */
+export const fontInto = (s: CSSStyleDeclaration, f?: Font, px = f?.size) => {
+  const face = f && faceIn(f);
+  s.fontFamily = f?.family ?? '';
+  s.fontSize = f ? `${px}px` : '';
+  s.fontWeight = face ? String(face.weight) : '';
+  s.fontStyle = face?.style ?? '';
+};
 /** Throws `${at}weight`, `size` or `style` with what it takes, for the first of them a face gives that the font options do not take. */
 export function checkFace({ weight, size, style }: Record<string, unknown>, at: string) {
   if (weight !== undefined && weightOf(weight) === undefined)

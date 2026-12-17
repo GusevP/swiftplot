@@ -105,11 +105,12 @@ const worth = (v: number | undefined) => (v! > 0 && Number.isFinite(v) ? v! : 0)
 
 export function arcs(o: ArcsOptions): Mark {
   const { values, colors, inner = 0, alpha = 1 } = o;
-  if (typeof o.center !== 'function') checkCenter(o.center);
   const n = values.length;
   const ends = sliceEnds(values);
   let sum = 0;
   for (let i = 0; i < n; i++) sum += worth(values[i]);
+  const center = typeof o.center === 'function' ? o.center(sum) : o.center;
+  checkCenter(center);
   let wide = 0;
   for (let i = 0; i < n; i++) wide += +(ends[i]! > (ends[i - 1] ?? 0));
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
@@ -238,8 +239,7 @@ export function arcs(o: ArcsOptions): Mark {
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };
       };
       const anchor = (i: number) => anchorOn(i, cx, cy, outer);
-      const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
-      if (typeof o.center === 'function') checkCenter(given);
+      const given = outer ? center : '';
       const {
         value: middle,
         caption,

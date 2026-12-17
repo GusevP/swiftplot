@@ -1,5 +1,5 @@
 import { turnAt } from './marks/common.js';
-import type { Font } from './text.js';
+import { fontInto, type Font } from './text.js';
 import type { Annotate, Label } from './types.js';
 
 /** A label's font where it is neither its role's nor the chart's, as the donut centre's: off the public `Label`. */
@@ -80,6 +80,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       const { dpr, font, fontFor, theme } = view;
       if (notes) notes.style.color = theme.text;
       const kept: Box[] = [];
+      const faces: Font[] = [];
       const from: Label[] = [];
       for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
         const { text, scale = 1, role } = label;
@@ -102,16 +103,18 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
         if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
         kept.push(box);
+        faces.push(f);
         from.push(label);
       }
       inks = from;
       const key = JSON.stringify(kept);
       if (key !== noted) {
         noted = key;
-        boxes = kept.map(k => {
+        boxes = kept.map((k, i) => {
           const el = doc.createElement('div');
           el.textContent = k.text;
-          el.style.cssText = `position:absolute;white-space:nowrap;${k.css ? `font:${k.css};font-size:${k.px}px` : `font-size:${k.scale}em`};line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+          el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+          if (k.css) fontInto(el.style, faces[i], k.px);
           if (k.color) el.style.color = k.color;
           if (!k.leader) return { ...k, el };
           const lines = [];
