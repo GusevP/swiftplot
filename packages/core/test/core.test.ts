@@ -572,8 +572,11 @@ test('a chart with no room for its tick labels is hidden and draws nothing, and 
 
 // A mark whose reach() counts its calls and whose prepare() keeps the numbers of the view it was last given.
 const watched = (k: Mark) => {
-  const seen = { reach: 0, view: undefined as Omit<View, 'ctx' | 'theme' | 'font'> | undefined };
-  const keep = ({ ctx: _c, theme: _t, font: _f, ...v }: View) => void (seen.view = v);
+  const seen = { reach: 0, view: undefined as Omit<View, 'ctx' | 'theme' | 'font' | 'fontFor'> | undefined };
+  const keep = ({ ctx: _c, theme: _t, font: _f, ...v }: View) => {
+    delete (v as Partial<View>).fontFor;
+    seen.view = v;
+  };
   const mark: Mark = {
     ...k,
     reach: (x, y) => (seen.reach++, k.reach!(x, y)),
@@ -32267,19 +32270,27 @@ test('fonts(): an equal theme lays out nothing; a role variable alone changed is
 test('fonts(): a role that resets the chart-wide font is drawn and measured at its own, and takes the base again when set() drops it', () => {
   const el = inFamily(UI);
   const onLayout = vi.fn();
-  const f = fonts({ weight: 700, size: 16, tick: { weight: 400, size: 12 } });
+  const f = fonts({
+    weight: 700,
+    size: 16,
+    style: 'italic',
+    tick: { weight: 400, size: 12, style: 'normal' },
+  });
   plot(el, { ...NUMBERS, y: { domain: [0, 1000], label: 'up' }, use: [f, onLayoutOf(onLayout)] });
   const styleOf = (t: string) => {
     const s = getComputedStyle(textLeaves(el).find(e => e.textContent === t)!);
-    return [s.fontWeight, s.fontSize];
+    return [s.fontWeight, s.fontSize, s.fontStyle];
   };
-  expect(styleOf('1000')).toEqual(['400', '12px']);
-  expect(styleOf('up')).toEqual(['700', '16px']);
+  expect(styleOf('1000')).toEqual(['400', '12px', 'normal']);
+  expect(styleOf('up')).toEqual(['700', '16px', 'italic']);
   const s = 16 / 12;
   expect(leftOf(onLayout)).toBeCloseTo(14 * s + Math.ceil(4 * 7) + 16 * s + 4 * s, 6);
-  f.set({ weight: 700, size: 16 });
-  expect(styleOf('1000')).toEqual(['700', '16px']);
-  expect(leftOf(onLayout)).toBeCloseTo(14 * s + Math.ceil(inFace('700 ', '1000', 16)) + 16 * s + 4 * s, 6);
+  f.set({ weight: 700, size: 16, style: 'italic' });
+  expect(styleOf('1000')).toEqual(['700', '16px', 'italic']);
+  expect(leftOf(onLayout)).toBeCloseTo(
+    14 * s + Math.ceil(inFace('italic 700 ', '1000', 16)) + 16 * s + 4 * s,
+    6,
+  );
 });
 
 test("fonts(): 'bold' ticks under a chart-wide 700 leave the tick slot empty and are measured in the bold base", () => {
@@ -32348,11 +32359,12 @@ test('fonts(): a rotated x tick in a bold font takes the room its bold width nee
   const el = inFamily(UI);
   const onLayout = vi.fn();
   const categories = ['a long category', 'b'];
+  let internals!: Internals;
   plot(el, {
     ...NUMBERS,
     x: { ...band({ label: '', categories }), rotate: 45 },
     y: { domain: [0, 1], label: '' },
-    use: [fonts({ tick: { weight: 700, size: 16 } }), onLayoutOf(onLayout)],
+    use: [fonts({ tick: { weight: 700, size: 16 } }), onLayoutOf(onLayout), grab(c => (internals = c))],
   });
   const { margin } = lastLaid(onLayout);
   const line = (16 * 16) / 12;
@@ -32365,6 +32377,48 @@ test('fonts(): a rotated x tick in a bold font takes the room its bold width nee
   const label = textLeaves(el).find(e => e.textContent === categories[0])!;
   expect(getComputedStyle(label).fontWeight).toBe('700');
   expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(at.bottom + 0.5);
+  const { offsetLeft, offsetWidth: w } = label;
+  const start = new DOMMatrix(getComputedStyle(label).transform).transformPoint({ x: -w / 2, y: 0 });
+  const anchor = label.offsetParent!.getBoundingClientRect().left + offsetLeft + w / 2 + start.x;
+  expect(anchor - at.left).toBeCloseTo(internals.xPx(0), 0);
+});
+
+test('fonts(): the top margin keeps a large upper y tick inside the chart, and an explicit one is kept', () => {
+  const laid = (options: Partial<Options>) => {
+    const el = inFamily(UI);
+    const onLayout = vi.fn();
+    plot(el, {
+      ...NUMBERS,
+      y: { domain: [0, 1], label: '' },
+      ...options,
+      use: [fonts({ tick: { size: 36 } }), onLayoutOf(onLayout)],
+    });
+    const at = el.firstElementChild!.getBoundingClientRect();
+    const one = textLeaves(el).find(e => e.textContent === '1');
+    return { top: lastLaid(onLayout).margin.top, room: one && one.getBoundingClientRect().top - at.top };
+  };
+  const shown = laid({});
+  expect(shown.top).toBe(24);
+  expect(shown.room).toBeGreaterThanOrEqual(-0.5);
+  expect(laid({ margin: { top: 5 } as Options['margin'] }).top).toBe(5);
+  expect(laid({ y: { domain: [0, 1], label: '' }, y2: { domain: [0, 1], label: '' } }).top).toBe(24);
+});
+
+test('fonts(): the room an upright bar label takes above the plot follows its own size, not the ticks', () => {
+  const top = (size: number, text?: () => string) => {
+    const onLayout = vi.fn();
+    plot(inFamily(UI), {
+      ...NUMBERS,
+      x: frame.x,
+      y: { domain: [0, 1], label: '' },
+      marks: [bar({ x1: [4], x2: [6], y: [1], color: RED, text })],
+      use: [fonts({ tick: { size } }), onLayoutOf(onLayout)],
+    });
+    return lastLaid(onLayout).margin.top;
+  };
+  for (const size of [12, 36]) expect(top(size, () => '10') - top(size)).toBe(16);
+  expect(top(12)).toBe(12);
+  expect(top(36)).toBe(24);
 });
 
 test.each([
@@ -32424,6 +32478,12 @@ test('fonts() checks its options when called and in set(), which keeps the fonts
   );
   const tick = getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!);
   expect(tick.fontWeight).toBe('700');
+  for (const none of [null, undefined]) {
+    f.set({ tick: { weight: 700 } });
+    f.set(none as never);
+    expect(getComputedStyle(textLeaves(el).find(e => e.textContent === '1')!).fontWeight).toBe('400');
+  }
+  expect(() => fonts(null as never)).not.toThrow();
 });
 
 test('fonts(): one feature in two charts is set in both, and set() after one is destroyed reaches the other', () => {

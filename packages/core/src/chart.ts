@@ -506,7 +506,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const wx = wholes.x;
     const y2Label = ys2 ? titleOf(o, 'y2') : '';
     const given = o.margin ?? {};
-    const [tick, title] = [face('tick'), face('axisTitle')];
+    const tick = face('tick');
+    const title = face('axisTitle');
     const wideX = deg
       ? widestOf(
           [...xs.ticks, ...wx.ticks].map(t => t.label),
@@ -525,7 +526,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     m = bare(o)
       ? { top: given.top ?? 8, right: given.right ?? 8, bottom: given.bottom ?? 8, left: given.left ?? 8 }
       : {
-          top: given.top ?? 12 * s,
+          top: given.top ?? Math.max(12 * s, line / 2),
           right: given.right ?? (ys2 ? 14 * s + Math.ceil(widest2) + (y2Label ? titled + 4 * s : 0) : 16),
           bottom:
             given.bottom ??
@@ -673,16 +674,21 @@ export function plot(el: HTMLElement, options: Options): Chart {
         text(t.label, m.left - 8 * s, yPx(t.value), 'translate(-100%,-50%)', fonts.tick);
       for (const t of ys2?.ticks ?? [])
         text(t.label, W - m.right + 8 * s, yPx(t.value, 'y2'), 'translate(0,-50%)', fonts.tick);
-      const a = fonts.axisTitle;
-      text(xLabel, m.left + width / dpr / 2, H - 2 * s, 'translate(-50%,-100%)', a);
-      text(yLabel, titled / 2 + 2 * s, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(-90deg)', a);
+      text(xLabel, m.left + width / dpr / 2, H - 2 * s, 'translate(-50%,-100%)', fonts.axisTitle);
+      text(
+        yLabel,
+        titled / 2 + 2 * s,
+        m.top + height / dpr / 2,
+        'translate(-50%,-50%) rotate(-90deg)',
+        fonts.axisTitle,
+      );
       if (y2Label)
         text(
           y2Label,
           W - titled / 2 - 2 * s,
           m.top + height / dpr / 2,
           'translate(-50%,-50%) rotate(90deg)',
-          a,
+          fonts.axisTitle,
         );
       axes.replaceChildren(labels);
     }

@@ -41,9 +41,9 @@ function checkFace(face: Record<string, unknown>, at: string) {
 }
 
 function check(options: FontOptions) {
-  checkFace(options, '');
+  checkFace(options ?? {}, '');
   for (const role of ROLES) {
-    const face = options[role];
+    const face = options?.[role];
     if (face === undefined) continue;
     if (!face || typeof face !== 'object' || Array.isArray(face))
       throw new Error(`fonts: ${role} takes an object of weight, size and style`);
@@ -96,7 +96,7 @@ export function fonts(options: FontOptions = {}): FontsFeature {
       const base = pick(current, '', { weight: 400, size: given.size, style: 'normal' });
       const resolved = { font: base } as Record<FontKey | 'font', Resolved>;
       for (const k of [...ROLES, 'center' as const])
-        resolved[k] = pick(k === 'center' ? undefined : current[k], k, base);
+        resolved[k] = pick(k === 'center' ? undefined : current?.[k], k, base);
       const next = JSON.stringify(resolved);
       if (next === key && given === was) return undefined;
       [key, was] = [next, given];
