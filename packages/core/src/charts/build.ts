@@ -371,7 +371,8 @@ const blank = (text: string, backdrop: boolean): Built => ({
 
 /**
  * A door's one fonts(): the one listed in `use`, else its own, put first. `font`, checked at every build, replaces
- * the options of the one in use whole as the build is adopted; left out, the listed one has its own again.
+ * the options of the one in use whole, for this chart alone, as the build is adopted; left out, the listed one has its
+ * own again.
  */
 export const fontsFor = (
   name: string,
@@ -391,14 +392,21 @@ export const fontsFor = (
   const given = (font ?? undefined) as FontOptions | undefined;
   const listed = use.find(u => kindsOf(u).includes('fonts'));
   const own = listed ? undefined : context.memo('fonts', [], () => fonts(given));
-  const last = context.memo('fonts.last', [], () => ({ font: own && given }));
+  const last = context.memo('fonts.last', [], () => ({
+    font: own && given,
+    chart: undefined as Internals | undefined,
+  }));
+  const door: Feature = chart => {
+    layFont((last.chart = chart), last.font);
+    return { destroy() {} };
+  };
   return {
-    use: own ? [own] : [],
+    use: [own ?? door],
     adopt() {
       if (equal(last.font, given)) return;
       last.font = given;
       if (own) own.set(given ?? {});
-      else layFont(listed!, given);
+      else if (last.chart) layFont(last.chart, given);
     },
   };
 };

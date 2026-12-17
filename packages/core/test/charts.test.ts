@@ -155,6 +155,7 @@ import {
   SPECIMENS_15,
   SPECIMENS_16,
   SPECIMENS_17,
+  SPECIMENS_18,
   REACH_KINDS,
   answered,
   specOf,
@@ -24979,6 +24980,15 @@ test('acceptance: the specimens of 0.17 give loupe to every kind the schema give
   }
 });
 
+test('acceptance: the specimens of 0.18 give font to every kind the schema gives it, and each shows it on the roles its kind has, none cut', () => {
+  expect(SPECIMENS_18.map(([kind]) => kind).sort()).toEqual(takers('font').sort());
+  for (const [kind, , props] of SPECIMENS_18) {
+    const el = host();
+    (CHARTS[kind] as unknown as Loose)(el, props);
+    fontedAs(el, `${kind}Chart`);
+  }
+});
+
 const STRUCTURED = { title: 'T', rows: [{ label: 'L', value: 'V' }] };
 /** Rows of two series, b with a gap at x 1. */
 const HOLED_ROWS = [
@@ -26490,6 +26500,43 @@ test("an easy chart's spec carries its font as one fonts() in use, which mount()
   expect(() => mountBare(host(), { ...spec, use: [...spec.use!, fonts()] })).toThrow('fonts: one per chart');
 });
 
+test("mount()'s font over a spec's fonts() is that chart's alone: a chart beside it, one made again and ones after it is destroyed keep the spec's", () => {
+  const props = {
+    ...fontKinds.find(([n]) => n === 'barChart')![2],
+    font: { weight: 700 },
+  } as BarChartProps<never>;
+  const spec = barChart.spec(props);
+  const faces = (el: HTMLElement) => new Set(typeset(el).map(t => t.face));
+  const own = new Set(['700 12px normal']);
+  const fonted = host();
+  const c = mount(fonted, { ...spec, animate: false, font: { size: 14 } });
+  const beside = host();
+  const b = mount(beside, { ...spec, animate: false });
+  const bare = host();
+  mountBare(bare, spec);
+  expect(faces(fonted)).toEqual(new Set(['400 14px normal']));
+  expect(faces(beside)).toEqual(own);
+  expect(faces(bare)).toEqual(own);
+  const chart = c.chart;
+  c.update({ tooltip: false, font: { size: 16 } });
+  expect(c.chart).not.toBe(chart);
+  expect(faces(fonted)).toEqual(new Set(['400 16px normal']));
+  b.update({ font: { style: 'italic' } });
+  expect(faces(beside)).toEqual(new Set(['400 12px italic']));
+  expect(faces(fonted)).toEqual(new Set(['400 16px normal']));
+  expect(faces(bare)).toEqual(own);
+  b.update({ font: undefined });
+  expect(faces(beside)).toEqual(own);
+  c.destroy();
+  expect(faces(beside)).toEqual(own);
+  const after = host();
+  mount(after, { ...spec, animate: false });
+  expect(faces(after)).toEqual(own);
+  const plotted = host();
+  plot(plotted, spec);
+  expect(faces(plotted)).toEqual(own);
+});
+
 test("font: { weight: 700 } makes the empty text, the tooltip's rows, the loupe's caption and the table bold, and the empty text is measured bold", () => {
   const el = host();
   lineChart(el, { data: [], width: 300, height: 200, empty: 'Nothing here', font: { weight: 700 } });
@@ -26523,8 +26570,9 @@ test("font: { weight: 700 } makes the empty text, the tooltip's rows, the loupe'
   const caption = loupeBits(shown).caption!;
   expect(caption.textContent).toBe('near');
   expect(getComputedStyle(caption).fontWeight).toBe('700');
+  viewData(shown).click();
+  expect(shown.querySelectorAll('td').length).toBeGreaterThan(0);
   const cells = [...shown.querySelectorAll('td, th, button')];
-  expect(cells.length).toBeGreaterThan(0);
   for (const cell of cells) expect(Number(getComputedStyle(cell).fontWeight)).toBeGreaterThanOrEqual(700);
 });
 

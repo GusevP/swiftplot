@@ -60,14 +60,18 @@ import {
   BoxPlotChart,
   CandlestickChart,
   ComboChart,
+  FunnelChart,
   HeatmapChart,
   HistogramChart,
   LineChart,
   PieChart,
   Plot,
   RadarChart,
+  RadialBarChart,
   SankeyChart,
   ScatterChart,
+  SunburstChart,
+  TreemapChart,
   place,
 } from '../src/index.js';
 import {
@@ -3625,6 +3629,12 @@ const SPECIMEN_COMPONENTS = {
   candlestick: CandlestickChart,
   heatmap: HeatmapChart,
   radar: RadarChart,
+  pie: PieChart,
+  funnel: FunnelChart,
+  radialBar: RadialBarChart,
+  sankey: SankeyChart,
+  treemap: TreemapChart,
+  sunburst: SunburstChart,
 } as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
@@ -3778,7 +3788,8 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
   const onError = vi.fn();
   const want = facesOf(mount(components.BarChart as Component, () => ({ ...props })).el);
   expect(want).toEqual(new Set(['700 12px normal']));
-  expect(facesOf(mount(BarePlot as Component, () => ({ ...spec, onError })).el)).toEqual(want);
+  const bare = mount(BarePlot as Component, () => ({ ...spec, onError })).el;
+  expect(facesOf(bare)).toEqual(want);
   const font = ref<object | undefined>();
   const r = mount(components.Plot as Component, () => ({
     ...spec,
@@ -3795,7 +3806,12 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
     font.value = next;
     await settle();
     expect(facesOf(r.el)).toEqual(new Set(faces));
+    expect(facesOf(bare)).toEqual(want);
   }
+  font.value = { size: 14 };
+  await settle();
+  r.unmount();
+  expect(facesOf(mount(components.Plot as Component, () => ({ ...spec, animate: false })).el)).toEqual(want);
   expect(onError).not.toHaveBeenCalled();
   expect(Object.keys((BarePlot as unknown as { props: object }).props)).not.toContain('font');
   for (const C of [components.Plot, components.BarChart, components.PieChart])

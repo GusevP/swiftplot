@@ -62,13 +62,18 @@ import {
   BoxPlotChart,
   CandlestickChart,
   ComboChart,
+  FunnelChart,
   HeatmapChart,
   HistogramChart,
   LineChart,
   PieChart,
   Plot,
   RadarChart,
+  RadialBarChart,
+  SankeyChart,
   ScatterChart,
+  SunburstChart,
+  TreemapChart,
   place,
   type PlotProps,
 } from '../src/index.js';
@@ -2623,6 +2628,12 @@ const SPECIMEN_COMPONENTS = {
   candlestick: CandlestickChart,
   heatmap: HeatmapChart,
   radar: RadarChart,
+  pie: PieChart,
+  funnel: FunnelChart,
+  radialBar: RadialBarChart,
+  sankey: SankeyChart,
+  treemap: TreemapChart,
+  sunburst: SunburstChart,
 } as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
@@ -2795,16 +2806,21 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
   const onError = vi.fn();
   const want = facesOf(render(h(components.BarChart, props as never)).el);
   expect(want).toEqual(new Set(['700 12px normal']));
-  expect(facesOf(render(h(BarePlot, { ...spec, onError })).el)).toEqual(want);
+  const bare = render(h(BarePlot, { ...spec, onError })).el;
+  expect(facesOf(bare)).toEqual(want);
   const plotted = (font?: object) =>
     h(components.Plot, { ...spec, animate: false, onError, ...(font && { font }) });
   const r = render(plotted());
   expect(facesOf(r.el)).toEqual(want);
   r.rerender(plotted({ size: 14 }));
   expect(facesOf(r.el)).toEqual(new Set(['400 14px normal']));
+  expect(facesOf(bare)).toEqual(want);
   r.rerender(plotted({ size: 16 }));
   expect(facesOf(r.el)).toEqual(new Set(['400 16px normal']));
   r.rerender(plotted());
   expect(facesOf(r.el)).toEqual(want);
+  r.rerender(plotted({ size: 14 }));
+  r.unmount();
+  expect(facesOf(render(plotted()).el)).toEqual(want);
   expect(onError).not.toHaveBeenCalled();
 });

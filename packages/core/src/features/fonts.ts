@@ -49,9 +49,13 @@ export function check(options: FontOptions) {
   }
 }
 
-const doors = new WeakMap<Feature, (options: FontOptions | undefined) => void>();
-/** Lays a door's `font` over a fonts()'s own options, or takes it off with none; its set() still replaces its own. */
-export const layFont = (f: Feature, options: FontOptions | undefined) => doors.get(f)?.(options);
+const overs = new WeakMap<Internals, FontOptions | undefined>();
+const retypes = new WeakMap<Internals, () => void>();
+/** Lays a door's `font` over the options of this chart's fonts(), for it alone, or takes it off with none. */
+export const layFont = (chart: Internals, options: FontOptions | undefined) => {
+  overs.set(chart, options);
+  retypes.get(chart)?.();
+};
 
 const warned = new Set<string>();
 /** A font variable's value as the option of the same name takes it, or undefined, with a warning once, when it is not one. */
@@ -83,7 +87,6 @@ function variable(style: CSSStyleDeclaration, key: keyof typeof VARIABLE | '', p
 export function fonts(options: FontOptions = {}): FontsFeature {
   check(options);
   let own = options;
-  let over: FontOptions | undefined;
   const live = new Set<() => void>();
   const retype = () => {
     for (const typeset of live) typeset();
@@ -92,7 +95,7 @@ export function fonts(options: FontOptions = {}): FontsFeature {
     let key: string | undefined;
     let was: Font | undefined;
     const set = (style: CSSStyleDeclaration, given: Font): Fonts | undefined => {
-      const current = over ?? own;
+      const current = overs.get(chart) ?? own;
       const pick = (
         face: FontFace | undefined,
         k: keyof typeof VARIABLE | '',
@@ -129,11 +132,13 @@ export function fonts(options: FontOptions = {}): FontsFeature {
     const typeset = () => chart.typeset(set);
     typeset();
     live.add(typeset);
-    return { destroy: () => void live.delete(typeset) };
-  });
-  doors.set(feature, options => {
-    over = options;
-    retype();
+    retypes.set(chart, typeset);
+    return {
+      destroy() {
+        live.delete(typeset);
+        retypes.delete(chart);
+      },
+    };
   });
   return Object.assign(feature, {
     set(options: FontOptions) {

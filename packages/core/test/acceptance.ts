@@ -6,11 +6,17 @@ import {
   boxPlotChart,
   candlestickChart,
   comboChart,
+  funnelChart,
   heatmapChart,
   histogramChart,
   lineChart,
+  pieChart,
   radarChart,
+  radialBarChart,
+  sankeyChart,
   scatterChart,
+  sunburstChart,
+  treemapChart,
 } from '../src/charts/index.js';
 import { named } from '../src/sync.js';
 import { host } from './helpers.js';
@@ -234,16 +240,35 @@ export const SPECIMENS_17: readonly Specimen[] = (
   { ...BASES[kind], loupe: { size: [60, 40], place: kind === 'line' ? 'beside' : 'top-left' } },
   BASES[kind],
 ]);
+const parts = { ...shown, data: bars, label: 'c', value: 'a' };
+const tree = { ...shown, data: { name: 'root', children: bars.map(r => ({ name: r.c, value: r.a })) } };
+/** The kinds BASES leaves out, which take font too. */
+const ROUND = {
+  pie: parts,
+  funnel: parts,
+  radialBar: parts,
+  sankey: {
+    ...shown,
+    data: [
+      { source: 'p', target: 'q', value: 3 },
+      { source: 'p', target: 'r', value: 2 },
+    ],
+  },
+  treemap: tree,
+  sunburst: tree,
+} as const;
 /** font on each kind, bold with smaller ticks and italic data labels, beside the same chart without. */
-export const SPECIMENS_18: readonly Specimen[] = Object.entries(BASES).map(([kind, base]): Specimen => {
-  const p = kind === 'bar' ? { ...base, text: true } : base;
-  return [
-    kind as keyof typeof CHARTS,
-    `${kind} font`,
-    { ...p, font: { weight: 700, tick: { size: 10 }, dataLabel: { style: 'italic' } } },
-    p,
-  ];
-});
+export const SPECIMENS_18: readonly Specimen[] = Object.entries({ ...BASES, ...ROUND }).map(
+  ([kind, base]): Specimen => {
+    const p = kind === 'bar' ? { ...base, text: true } : base;
+    return [
+      kind as keyof typeof CHARTS,
+      `${kind} font`,
+      { ...p, font: { weight: 700, tick: { size: 10 }, dataLabel: { style: 'italic' } } },
+      p,
+    ];
+  },
+);
 export const ALL_SPECIMENS = [
   ...SPECIMENS,
   ...SPECIMENS_14,
@@ -265,6 +290,12 @@ export const CHARTS = {
   candlestick: candlestickChart,
   heatmap: heatmapChart,
   radar: radarChart,
+  pie: pieChart,
+  funnel: funnelChart,
+  radialBar: radialBarChart,
+  sankey: sankeyChart,
+  treemap: treemapChart,
+  sunburst: sunburstChart,
 } as const;
 
 /** A specimen's options for plot() and mount(), whose own crosshair a spec without one does not turn off. */
