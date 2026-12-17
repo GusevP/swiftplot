@@ -3,8 +3,18 @@ import { windowOf } from './color.js';
 import type { Room } from './types.js';
 import type { Calendar } from './zone.js';
 
-/** A chart's font: its size in CSS pixels, the width of a string written in it, and the same size in another family. */
-export type Font = { size: number; width: (s: string) => number; in(family: string): Font };
+/**
+ * A chart's font: its size in CSS pixels, its CSS `font`, whether plain numbers are measured (`exact`) or estimated,
+ * the width of a string written in it, and the same font in another family, or with another size, or another `face`:
+ * a style and a weight as they open a CSS `font`, each followed by a space (`'italic 700 '`).
+ */
+export type Font = {
+  size: number;
+  css: string;
+  exact: boolean;
+  width: (s: string) => number;
+  in(family: string, size?: number, face?: string, exact?: boolean): Font;
+};
 
 const PLAIN = /^[\d\s.,:%+−-]*$/;
 const pens = new WeakMap<Document, CanvasRenderingContext2D | null>();
@@ -22,8 +32,9 @@ export function fontOf(
   size = 12,
   exact = false,
   added?: () => void,
+  face = '',
 ) {
-  const css = `${size}px ${family}`;
+  const css = `${face}${size}px ${family}`;
   const widths = new Map<string, number>();
   const others = new Map<string, ReturnType<typeof fontOf>>();
   const measure = (s: string) => {
@@ -37,6 +48,8 @@ export function fontOf(
   return {
     family,
     size,
+    css,
+    exact,
     width: (s: string) => {
       if (!exact && PLAIN.test(s)) return estimated(s, size);
       let w = widths.get(s);
@@ -49,10 +62,11 @@ export function fontOf(
       }
       return w;
     },
-    /** Another family at this size, as a label in a font of its own; its numbers are measured too, as no estimate is in it. */
-    in(f: string) {
-      let other = others.get(f);
-      if (!other) others.set(f, (other = fontOf(doc, f, size, true, added)));
+    /** Another family, by default at this size and face and with its numbers measured, as a label in a font of its own; kept, and measured again with this one. */
+    in(f: string, s = size, w = face, e = true) {
+      const key = w + s + f + e;
+      let other = others.get(key);
+      if (!other) others.set(key, (other = fontOf(doc, f, s, e, added, w)));
       return other;
     },
     /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */
@@ -101,7 +115,7 @@ export function fontFrom(style: CSSStyleDeclaration) {
     warned.add(token);
     console.warn(`swiftplot: --swiftplot-font-size "${token}" is not a length in px; 12px is used`);
   }
-  return { family: style.fontFamily || 'sans-serif', size: ok ? px : 12 };
+  return { family: style.fontFamily || 'sans-serif', size: ok ? px : 12, style };
 }
 
 export type Locale = string | readonly string[] | undefined;

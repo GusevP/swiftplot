@@ -620,6 +620,7 @@ export function loupeOf(
         theme: chart.theme(),
         locale: chart.locale(),
         font: chart.font(),
+        fontFor: k => chart.font(k),
         size: [W, H],
         aside: true,
       };

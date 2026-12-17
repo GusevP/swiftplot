@@ -28952,6 +28952,7 @@ test("a loupe frame leaves the strength a stack's total is inked at, which every
     ctx: document.createElement('canvas').getContext('2d')!,
     theme: dark,
     font: internals.font(),
+    fontFor: k => internals.font(k),
     size: [w, h],
   };
   // The inks the members' labels would be written in now, each read from the strength the others last drew at.

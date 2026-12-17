@@ -4,7 +4,7 @@ import { owns, presses } from './features/pointer.js';
 import { circleIn, extentIn, turnAt } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { fontAt, fontOf, numberText, widest as widestOf } from './text.js';
+import { fontAt, fontOf, numberText, widest as widestOf, type Font } from './text.js';
 import { clamp, same } from './shared.js';
 import { light, type Theme } from './theme.js';
 import type {
@@ -15,6 +15,8 @@ import type {
   Chart,
   Edge,
   Feature,
+  FontKey,
+  Fonts,
   Hit,
   Hold,
   Internals,
@@ -140,14 +142,27 @@ export function plot(el: HTMLElement, options: Options): Chart {
       reloaded();
     });
   };
-  let font = fontOf(doc, '', 12, false, added);
+  let given = fontOf(doc, '', 12, false, added);
+  // `given` is what --swiftplot-font-size gives, which a feature's fonts are made from; `font` the base the chart uses.
+  let font: Font = given;
+  let fonts: Fonts = {};
+  let read: CSSStyleDeclaration;
+  let typeset: Parameters<Internals['typeset']>[0] | undefined;
+  const face = (k?: FontKey) => fonts[k!] ?? font;
+  const retype = () => {
+    const next = typeset?.(read, given);
+    if (next) fonts = next;
+    font = fonts.font ?? given;
+    root.style.fontSize = `${font.size}px`;
+    return next;
+  };
   // The family is inherited; only the size is the chart's, so a page's 16px body leaves the chart at 12.
   const refont = () => {
-    const { family, size } = fontAt(el);
-    if (family === font.family && size === font.size) return false;
-    font = fontOf(doc, family, size, false, added);
-    root.style.fontSize = `${size}px`;
-    return true;
+    const was = given;
+    const { family, size, style } = fontAt(el);
+    read = style;
+    if (family !== given.family || size !== given.size) given = fontOf(doc, family, size, false, added);
+    return !!retype() || given !== was;
   };
   let overlay: HTMLElement | undefined;
   const layer = <K extends keyof HTMLElementTagNameMap>(tag: K, css = '') => {
@@ -429,12 +444,13 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const rescale = (laidOut: boolean) => {
     const g = o.margin ?? {};
     const bottom = g.bottom ?? (titleOf(o, 'x') ? 44 : 26);
-    const k = font.size / 12;
+    const tick = face('tick');
+    const k = tick.size / 12;
     const [w, h] = laidOut
       ? [W - m.left - m.right, H - m.top - m.bottom]
       : [W - (g.left ?? 44) - (g.right ?? (has2() ? 44 : 16)), H - (g.top ?? 12) - bottom];
-    xs = fitted('x', { length: w, horizontal: true, slot: (22 * k) / turn()[1], font });
-    const room = { length: h, horizontal: false, font };
+    xs = fitted('x', { length: w, horizontal: true, slot: (22 * k) / turn()[1], font: tick });
+    const room = { length: h, horizontal: false, font: tick };
     if (!has2() || !o.y2!.align) {
       ys = fitted('y', room);
       ys2 = has2() ? fitted('y2', room) : undefined;
@@ -490,29 +506,31 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const wx = wholes.x;
     const y2Label = ys2 ? titleOf(o, 'y2') : '';
     const given = o.margin ?? {};
+    const [tick, title] = [face('tick'), face('axisTitle')];
     const wideX = deg
       ? widestOf(
           [...xs.ticks, ...wx.ticks].map(t => t.label),
-          font.width,
+          tick.width,
         )
       : 0;
     const s = font.size / 12;
-    const line = 16 * s;
+    const line = (16 * tick.size) / 12;
+    const titled = (16 * title.size) / 12;
     let widest = 0;
     if (given.left === undefined)
-      for (const t of [...ys.ticks, ...wholes.y.ticks]) widest = Math.max(widest, font.width(t.label));
+      for (const t of [...ys.ticks, ...wholes.y.ticks]) widest = Math.max(widest, tick.width(t.label));
     let widest2 = 0;
     if (ys2 && given.right === undefined)
-      for (const t of [...ys2.ticks, ...wholes.y2!.ticks]) widest2 = Math.max(widest2, font.width(t.label));
+      for (const t of [...ys2.ticks, ...wholes.y2!.ticks]) widest2 = Math.max(widest2, tick.width(t.label));
     m = bare(o)
       ? { top: given.top ?? 8, right: given.right ?? 8, bottom: given.bottom ?? 8, left: given.left ?? 8 }
       : {
           top: given.top ?? 12 * s,
-          right: given.right ?? (ys2 ? 14 * s + Math.ceil(widest2) + (y2Label ? line + 4 * s : 0) : 16),
+          right: given.right ?? (ys2 ? 14 * s + Math.ceil(widest2) + (y2Label ? titled + 4 * s : 0) : 16),
           bottom:
             given.bottom ??
-            (xLabel ? 12 * s + line : 10 * s) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
-          left: given.left ?? 14 * s + Math.ceil(widest) + (yLabel ? line + 4 * s : 0),
+            (xLabel ? 12 * s + titled : 10 * s) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
+          left: given.left ?? 14 * s + Math.ceil(widest) + (yLabel ? titled + 4 * s : 0),
         };
     // Compact sides without labels keep only what the marks overhang; a y axis' end labels reach half a line past the plot.
     if (o.compact && !bare(o)) {
@@ -536,8 +554,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ts.map(t => ({
         u: (t.value - wx.lo) / span,
         half: deg
-          ? (deg * side > 0 ? font.width(t.label) * cos : 0) + line / 2
-          : font.width(t.label) / 2 + 4 * s,
+          ? (deg * side > 0 ? tick.width(t.label) * cos : 0) + line / 2
+          : tick.width(t.label) / 2 + 4 * s,
       }));
     const leftOf = (c: Edge, right: number, w = W) =>
       c.u < 1 ? (c.half - c.u * (w - right)) / (1 - c.u) : 0;
@@ -577,7 +595,8 @@ export function plot(el: HTMLElement, options: Options): Chart {
     const solve = reach[0]?.solve;
     const lx = hold(W, [m.left, m.right], free, ls, rs);
     [m.left, m.right] = solve ? solve(hold, reach, 0, W, lx, free, ls, rs) : hold(W, lx, free, ls, rs);
-    if (given.top === undefined) m.top += visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0) * s;
+    if (given.top === undefined)
+      m.top += (visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0) * face('dataLabel').size) / 12;
     m.top += above?.(m.left, W - m.left - m.right) ?? 0;
     if (solve)
       [m.bottom, m.top] = solve(
@@ -608,6 +627,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       theme: theme(),
       locale: o.locale,
       font,
+      fontFor: face,
       size: [W * dpr, H * dpr],
       alone: o.frame === 'polar' && new Set(visible).size < 2,
     };
@@ -616,35 +636,22 @@ export function plot(el: HTMLElement, options: Options): Chart {
     axes.style.color = theme().text;
     uncover();
 
-    const key = JSON.stringify([
-      W,
-      H,
-      m,
-      xs,
-      ys,
-      ys2,
-      xLabel,
-      yLabel,
-      y2Label,
-      xs !== wx,
-      deg,
-      font.family,
-      font.size,
-    ]);
+    const key = JSON.stringify([W, H, m, xs, ys, ys2, xLabel, yLabel, y2Label, xs !== wx, deg, font, fonts]);
     if (key !== axesKey) {
       axesKey = key;
       // Axis text is DOM, not fillText: the first text drawn on a canvas cost ~20 ms at 4x CPU slowdown.
       const labels = doc.createDocumentFragment();
-      const text = (s: string, x: number, y: number, transform: string) => {
+      const text = (s: string, x: number, y: number, transform: string, f?: Font) => {
         const e = doc.createElement('div');
         e.textContent = s;
         e.style.cssText = `position:absolute;white-space:nowrap;left:${x}px;top:${y}px;transform:${transform}`;
+        if (f) e.style.font = f.css;
         labels.appendChild(e);
       };
       for (const t of xs.ticks) {
         const x = xPx(t.value);
         if (xs !== wx) {
-          const w = font.width(t.label);
+          const w = tick.width(t.label);
           const [l, r] = deg
             ? deg < 0
               ? [w * cos + line / 2, line / 2]
@@ -659,15 +666,24 @@ export function plot(el: HTMLElement, options: Options): Chart {
           deg
             ? `translate(-50%,-50%) rotate(${deg}deg) translate(${deg < 0 ? -50 : 50}%,0)`
             : 'translate(-50%,0)',
+          fonts.tick,
         );
       }
-      for (const t of ys.ticks) text(t.label, m.left - 8 * s, yPx(t.value), 'translate(-100%,-50%)');
+      for (const t of ys.ticks)
+        text(t.label, m.left - 8 * s, yPx(t.value), 'translate(-100%,-50%)', fonts.tick);
       for (const t of ys2?.ticks ?? [])
-        text(t.label, W - m.right + 8 * s, yPx(t.value, 'y2'), 'translate(0,-50%)');
-      text(xLabel, m.left + width / dpr / 2, H - 2 * s, 'translate(-50%,-100%)');
-      text(yLabel, line / 2 + 2 * s, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(-90deg)');
+        text(t.label, W - m.right + 8 * s, yPx(t.value, 'y2'), 'translate(0,-50%)', fonts.tick);
+      const a = fonts.axisTitle;
+      text(xLabel, m.left + width / dpr / 2, H - 2 * s, 'translate(-50%,-100%)', a);
+      text(yLabel, titled / 2 + 2 * s, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(-90deg)', a);
       if (y2Label)
-        text(y2Label, W - line / 2 - 2 * s, m.top + height / dpr / 2, 'translate(-50%,-50%) rotate(90deg)');
+        text(
+          y2Label,
+          W - titled / 2 - 2 * s,
+          m.top + height / dpr / 2,
+          'translate(-50%,-50%) rotate(90deg)',
+          a,
+        );
       axes.replaceChildren(labels);
     }
 
@@ -1047,7 +1063,11 @@ export function plot(el: HTMLElement, options: Options): Chart {
     size: () => ({ width: W, height: H }),
     margin: () => m,
     theme,
-    font: () => font,
+    font: face,
+    typeset(f) {
+      typeset = f;
+      if (retype() && view) reflow();
+    },
     locale: () => o.locale,
     color,
     xPx,
@@ -1240,16 +1260,19 @@ export function plot(el: HTMLElement, options: Options): Chart {
     density?.addEventListener('change', redensify, { once: true });
   };
   // A web font still loading is measured as its fallback until then. ready is read only while a face loads, as its getter lays the page out.
+  const reflow = () => {
+    axesKey = '';
+    letGo();
+    if (refresh(false, 'size', true)) sync();
+    report();
+  };
+  // Every font of the chart is made from `given`, so measuring it again measures them all.
   const reloaded = () => {
-    const was = font;
-    const fonts = doc.fonts as FontFaceSet | undefined;
-    if (fonts?.status === 'loading')
-      void fonts.ready.then(() => {
-        if (destroyed || font !== was || !font.remeasure()) return;
-        axesKey = '';
-        letGo();
-        if (refresh(false, 'size', true)) sync();
-        report();
+    const was = given;
+    const faces = doc.fonts as FontFaceSet | undefined;
+    if (faces?.status === 'loading')
+      void faces.ready.then(() => {
+        if (!destroyed && given === was && given.remeasure()) reflow();
       });
   };
   const teardown = () => {

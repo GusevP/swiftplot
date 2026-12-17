@@ -20,6 +20,8 @@ export type View = {
   locale?: Options['locale'];
   /** The chart's font, which labels are measured in. */
   font: Font;
+  /** The font of a kind of text, or of the donut's centre: the chart's font unless `fonts()` gives that one its own. */
+  fontFor(role: FontKey): Font;
   /** The whole chart's width and height, which labels are kept within. */
   size: readonly [number, number];
   /** With frame 'polar', whether the mark is the only one drawn, and so may move its circle to make room beside it. */
@@ -376,6 +378,13 @@ export type Align = {
   fit(c: Aligning, y: FitSide, y2: FitSide): { y: Span; y2: Span };
 };
 
+/** A kind of text with a font of its own, through `fonts()`. */
+export type FontRole = 'tick' | 'axisTitle' | 'dataLabel' | 'legend' | 'annotation';
+/** A role, or the donut's centre, whose font is resolved beside the roles'. */
+export type FontKey = FontRole | 'center';
+/** The fonts a feature hands the chart: `font` in place of the base, and each key's own; a key left out takes the base. */
+export type Fonts = Partial<Record<FontKey | 'font', Font>>;
+
 /** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), at most how many pixels along it one label takes, as a rotated one needs fewer, and the font its labels are measured in: 12px system-ui when left out. */
 export type Room = { length: number; horizontal: boolean; slot?: number; font?: Font };
 
@@ -703,8 +712,14 @@ export type Internals = {
   size(): { width: number; height: number };
   margin(): Margin;
   theme(): Theme;
-  /** The font the chart's text is in, as read from where the chart stands. */
-  font(): Font;
+  /** The font the chart's text is in, as read from where the chart stands, or that of a role or the donut's centre. */
+  font(role?: FontKey): Font;
+  /**
+   * Sets what gives the chart its fonts, and asks it now: `set` is given the computed style the chart read and the font
+   * `--swiftplot-font-size` gives, again on each re-read of the theme, before the layout, and returns the fonts, or
+   * undefined when they did not change. The chart lays out again when they changed.
+   */
+  typeset(set: (style: CSSStyleDeclaration, font: Font) => Fonts | undefined): void;
   locale(): Options['locale'];
   /** A CSS colour with its variables resolved, as the canvas draws it. */
   color(css: string): string;
