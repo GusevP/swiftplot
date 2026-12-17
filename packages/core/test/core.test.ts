@@ -32394,7 +32394,7 @@ test('fonts(): the top margin keeps a large upper y tick inside the chart, and a
       use: [fonts({ tick: { size: 36 } }), onLayoutOf(onLayout)],
     });
     const at = el.firstElementChild!.getBoundingClientRect();
-    const one = textLeaves(el).find(e => e.textContent === '1');
+    const one = sidesOf(el, lastLaid(onLayout)).left.find(e => e.textContent === '1');
     return { top: lastLaid(onLayout).margin.top, room: one && one.getBoundingClientRect().top - at.top };
   };
   const shown = laid({});

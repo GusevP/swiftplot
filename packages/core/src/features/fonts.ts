@@ -1,8 +1,15 @@
 import { PX, type Font } from '../text.js';
 import type { Feature, FontKey, FontRole, Fonts, Internals } from '../types.js';
 
-/** A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700); a size in CSS px; a style. */
-export type FontFace = { weight?: number | 'normal' | 'bold'; size?: number; style?: 'normal' | 'italic' };
+/** A font's weight, size and style. */
+export type FontFace = {
+  /** A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700). */
+  weight?: number | 'normal' | 'bold';
+  /** A size in CSS px. */
+  size?: number;
+  /** Upright or italic. */
+  style?: 'normal' | 'italic';
+};
 /** The chart-wide font, and each kind of text's own, which wins over it. */
 export type FontOptions = FontFace & { [K in FontRole]?: FontFace };
 export type FontsFeature = Feature & {
