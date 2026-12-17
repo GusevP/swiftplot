@@ -131,7 +131,7 @@ export type Grouped =
 
 /**
  * A line of the box: a title or a text across both columns, else a label and its value in a column each; `twin` keeps
- * room for the row in bold.
+ * room for the row in its other weight.
  */
 type Row = {
   label?: string;
@@ -225,9 +225,6 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
       const { border } = chart.theme();
       // A twin shares its row's cells, so every cell of the box is placed where a twin is.
       const placed = rows.some(r => r.twin);
-      // A twin is the heavier of bold and the box's weight, so the box keeps its width whichever row is bold.
-      const weight = placed ? chart.win.getComputedStyle(tip).fontWeight : '';
-      const heavy = +weight > 700 ? weight : '700';
       const swatched = (e: HTMLElement, color: string | undefined) => {
         if (!color) return;
         // A flex row, as the line may break after an inline swatch and leave it alone above the text.
@@ -248,7 +245,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
           };
           if (r.label !== undefined) {
             e.style.display = 'contents';
-            const cells = () => {
+            const cells = (bold: boolean) => {
               const first = doc.createElement('div');
               swatched(first, r.color);
               first.append(String(r.label));
@@ -256,13 +253,15 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               // break-word keeps a number whole; a length, not a percentage, caps its column 3em short of the box's content.
               value.style.cssText = `text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:calc(${width - 18}px - 3em)`;
               value.append(String(r.value ?? ''));
+              if (bold) first.style.fontWeight = value.style.fontWeight = 'bold';
               return [at(first, '1'), at(value, '2')];
             };
-            e.append(...cells());
+            e.append(...cells(!!r.bold));
+            // The twin is bold where the row is not, so the grid keeps room for the row at either weight.
             if (r.twin)
-              for (const c of cells()) {
+              for (const c of cells(!r.bold)) {
                 c.setAttribute('aria-hidden', 'true');
-                Object.assign(c.style, { visibility: 'hidden', fontWeight: heavy });
+                c.style.visibility = 'hidden';
                 e.append(c);
               }
           } else {
@@ -276,7 +275,6 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               fontSize: 'var(--swiftplot-tooltip-title-font-size)',
               fontStyle: 'var(--swiftplot-tooltip-title-font-style)',
             });
-          else if (r.bold) e.style.fontWeight = 'bold';
           return e;
         }),
       );

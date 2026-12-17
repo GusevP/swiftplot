@@ -672,24 +672,34 @@ test('a tooltip row is made with its hidden, empty swatch of its colour without 
   expect(seen).toEqual([]);
 });
 
-test("a bar's row in an x tooltip has its hidden bold twin without layout or a canvas", () => {
-  const seen = errors();
-  const el = host();
-  plot(el, {
-    ...SIZE,
-    x: { domain: [0, 10], label: '' },
-    y: { domain: [0, 1], label: '' },
-    marks: [bar({ x1: [4], x2: [6], y: [0.5], color: 'red', label: 'b' })],
-    pointer: { x: 5, y: 0.25 },
-    use: [tooltip({ mode: 'x', title: x => `at ${x}`, value: String })],
-  });
-  const twins = [...tipRowsOf(el)[1]!.children].slice(2) as HTMLElement[];
-  expect(twins.map(t => [t.style.visibility, t.style.fontWeight])).toEqual([
-    ['hidden', '700'],
-    ['hidden', '700'],
-  ]);
-  expect(seen).toEqual([]);
-});
+test.each([
+  [0.25, 'bold', ''],
+  [0.75, '', 'bold'],
+])(
+  "a bar's row in an x tooltip at y %s has its hidden twin bold where the row is not, without layout or a canvas",
+  (y, row, twin) => {
+    const seen = errors();
+    const el = host();
+    plot(el, {
+      ...SIZE,
+      x: { domain: [0, 10], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [bar({ x1: [4], x2: [6], y: [0.5], color: 'red', label: 'b' })],
+      pointer: { x: 5, y },
+      use: [tooltip({ mode: 'x', title: x => `at ${x}`, value: String })],
+    });
+    const [wrap] = tipRowsOf(el).slice(1);
+    const cells = [...wrap!.children] as HTMLElement[];
+    expect([wrap!.style.fontWeight, ...cells.map(c => [c.style.visibility, c.style.fontWeight])]).toEqual([
+      '',
+      ['', row],
+      ['', row],
+      ['hidden', twin],
+      ['hidden', twin],
+    ]);
+    expect(seen).toEqual([]);
+  },
+);
 
 test('an x tooltip is made with its bold title and a label and a value cell per row without layout or a canvas', () => {
   const seen = errors();

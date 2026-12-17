@@ -151,6 +151,7 @@ import {
   tipBoxesOf,
   lineOfRow,
   boldRows,
+  isBold,
   reddish,
   bluish,
   runOf,
@@ -29387,7 +29388,7 @@ test('of two series with one label, only the one followed is bold', () => {
   plot(el, { ...frame, marks, use: [loupe(), tooltip(X_TIP)] });
   hover(el, 50, 68);
   const rows = tipRowsOf(el).slice(1);
-  expect(rows.map(r => r.style.fontWeight)).toEqual(['', 'bold']);
+  expect(rows.map(isBold)).toEqual([false, true]);
 });
 
 test('an unlabelled line is faint and never the focus, and where no mark has a group all are strong', async () => {

@@ -114,14 +114,14 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | line-chart                     | `lineChart` from `swiftplot/charts`                                      |  79.3 |
 | all-charts                     | every chart of `swiftplot/charts`                                        | 102.9 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  81.4 |
-| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  37.7 |
-| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  42.6 |
+| react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  37.6 |
+| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  42.5 |
 | vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  82.1 |
-| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  38.2 |
-| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.3 |
+| vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  38.1 |
+| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.2 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  81.0 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 110.5 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 204.8 before gzip                |  84.2 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 204.7 before gzip                |  84.2 |
 | cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 290.1 before gzip | 116.8 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 290.1 before gzip                        | 116.8 |
 

@@ -112,6 +112,7 @@ import { palette, paletteDark, type Gradient } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
   boldRows,
+  isBold,
   click,
   decode,
   doubleClick,
@@ -24268,7 +24269,7 @@ test('acceptance: the specimens of 0.15 give sync and a focused list to each kin
 });
 
 const shownRows = (el: HTMLElement) => tipRowsOf(el).filter(r => r.style.display === 'contents');
-const boldOf = (el: HTMLElement) => shownRows(el).map(r => r.style.fontWeight === 'bold');
+const boldOf = (el: HTMLElement) => shownRows(el).map(isBold);
 const COLUMN = [
   { c: 'a', p: 0, q: -2 },
   { c: 'b', p: 3, q: null },
@@ -24338,10 +24339,10 @@ test('an upright barChart writes the bar under the pointer in bold, with no row 
     e => e.tagName === 'DIV',
   );
   expect(twins.map(t => [t.style.visibility, t.style.fontWeight, t.style.gridRow])).toEqual([
-    ['hidden', '700', '2'],
-    ['hidden', '700', '2'],
-    ['hidden', '700', '3'],
-    ['hidden', '700', '3'],
+    ['hidden', 'bold', '2'],
+    ['hidden', 'bold', '2'],
+    ['hidden', 'bold', '3'],
+    ['hidden', 'bold', '3'],
   ]);
   const line = host();
   lineChart(line, { ...BOX, data: [1, 2] });
@@ -24842,9 +24843,7 @@ test.each([
 
 test('a tooltip that reads by x writes in bold the bar the shared hit is, past a line across it, and none under a dot over it', () => {
   const bolded = (el: HTMLElement) =>
-    Object.fromEntries(
-      shownRows(el).map(r => [r.firstElementChild!.textContent, r.style.fontWeight === 'bold']),
-    );
+    Object.fromEntries(shownRows(el).map(r => [r.firstElementChild!.textContent, isBold(r)]));
   const el = host();
   plot(el, {
     width: 100,
@@ -25192,7 +25191,7 @@ test.each([
     hover(el, chart.xPx(x), chart.yPx(4 * 1000.5));
     const tip = tipBoxOf(el)!;
     const bold = [...tip.children].find(
-      r => (r as HTMLElement).style.display === 'contents' && (r as HTMLElement).style.fontWeight === 'bold',
+      r => (r as HTMLElement).style.display === 'contents' && isBold(r as HTMLElement),
     )!;
     const [caption, badge] = loupeTexts(el);
     expect(caption).toBe(tip.children[0]!.textContent);
