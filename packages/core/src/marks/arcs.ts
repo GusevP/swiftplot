@@ -22,7 +22,7 @@ export type Center = {
     | { family?: string; weight?: number | 'normal' | 'bold'; size?: number; style?: 'normal' | 'italic' };
 };
 
-const checkCenter = (center: unknown) => {
+export const checkCenter = (center: unknown) => {
   const font = center && typeof center === 'object' ? (center as Center).font : undefined;
   if (font === undefined || typeof font === 'string') return;
   if (

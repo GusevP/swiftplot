@@ -10599,6 +10599,14 @@ test("pieChart's centre takes a font of its own for both lines, its size the val
   expect(() =>
     pieChart(host(), { ...props, center: { value: '7', font: { style: 'oblique' as never } } }),
   ).toThrow("arcs: center.font.style takes 'normal' or 'italic'");
+  const wrong = { value: '7', font: { size: 0 } };
+  expect(() => pieChart(host(), { data: [], center: wrong })).toThrow(
+    'arcs: center.font.size takes a positive number of px',
+  );
+  const empty = pieChart(host(), { data: [], center: { value: '7' } });
+  expect(() => empty.update({ center: wrong })).toThrow(
+    'arcs: center.font.size takes a positive number of px',
+  );
 });
 
 test("the tooltip's box takes --swiftplot-text, -surface and -border", () => {

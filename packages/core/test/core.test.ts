@@ -114,6 +114,7 @@ import {
   histogramChart,
   lineChart,
   mount,
+  pieChart,
   scatterChart,
   type PlotOptions,
 } from '../src/charts/index.js';
@@ -32750,6 +32751,7 @@ test('fonts(): a label kept apart at 400 collides at 700 of the same size, and o
   };
   const bold = { dataLabel: { weight: 700 } };
   expect(estimated('888888')).toBeLessThan(48);
+  expect(inFace('', '888888')).toBeLessThan(48);
   expect(inFace('700 ', '888888')).toBeGreaterThan(48);
   expect([shown([3.4, 5.8]), shown([3.4, 5.8], bold)]).toEqual([2, 1]);
   expect([shown([4.1, 5.1]), shown([4.1, 5.1], bold)]).toEqual([1, 1]);
@@ -32903,10 +32905,17 @@ test("fonts(): the loupe writes a group's values in the data label font", async 
 
 test('a donut centre function whose font is wrong throws from update(), which then changes nothing', () => {
   const el = host();
-  const ring = (center: ArcsOptions['center']) => arcs({ values: [1], colors: [RED], inner: 0.6, center });
-  const chart = plot(el, { ...pie, marks: [ring({ value: '1' })] });
+  const chart = pieChart(el, {
+    data: [1, 2],
+    text: false,
+    inner: 0.6,
+    center: { value: '1' },
+    width: 300,
+    height: 200,
+    animate: false,
+  });
   const before = el.innerHTML;
-  expect(() => chart.update({ marks: [ring(() => ({ value: '1', font: { size: -1 } }))] })).toThrow(
+  expect(() => chart.update({ center: () => ({ value: '2', font: { size: -1 } }) })).toThrow(
     'arcs: center.font.size takes a positive number of px',
   );
   expect(el.innerHTML).toBe(before);

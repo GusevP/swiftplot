@@ -1,4 +1,4 @@
-import { arcs, sliceEnds } from '../marks/arcs.js';
+import { arcs, checkCenter, sliceEnds } from '../marks/arcs.js';
 import { firstShares, funnel } from '../marks/funnel.js';
 import { widthOf } from '../marks/common.js';
 import { radialBars } from '../marks/radialBars.js';
@@ -145,6 +145,7 @@ const pieParts = parts(
 );
 export const pieBuild: typeof pieParts = (p, c) => {
   widthOf('strokeWidth', p.strokeWidth);
+  if (!c.source.length && typeof p.center !== 'function') checkCenter(p.center);
   if (typeof p.text === 'string' && p.text !== 'outside')
     throw new Error(
       `pieChart: text takes true, false or 'outside', not "${String(p.text)}". Pass one of those.`,
