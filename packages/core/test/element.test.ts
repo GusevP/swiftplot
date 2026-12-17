@@ -1391,6 +1391,32 @@ test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON sp
   expect(labels()).not.toContain('0.25');
 });
 
+test('a spec attribute with font styles the chart, and the next spec without it is back to the default font', () => {
+  define(CHARTS);
+  const el = element();
+  const props = {
+    data: [
+      { x: 0, y: 1 },
+      { x: 1, y: 2 },
+    ],
+    x: 'x',
+    y: 'y',
+    width: 300,
+    height: 200,
+    animate: false,
+  };
+  const weights = () =>
+    new Set(
+      [...inner(el).querySelectorAll('div')]
+        .filter(d => !d.children.length && d.textContent)
+        .map(d => getComputedStyle(d).fontWeight),
+    );
+  el.setAttribute('spec', JSON.stringify({ chart: 'line', props: { ...props, font: { weight: 700 } } }));
+  expect(weights()).toEqual(new Set(['700']));
+  el.setAttribute('spec', JSON.stringify({ chart: 'line', props }));
+  expect(weights()).toEqual(new Set(['400']));
+});
+
 test('acceptance: each specimen draws as the chart function from a spec attribute and answers as it from spec', () => {
   define(CHARTS);
   for (const [kind, name, props] of ALL_SPECIMENS) {
@@ -1399,10 +1425,11 @@ test('acceptance: each specimen draws as the chart function from a spec attribut
     );
     const attributed = element();
     attributed.setAttribute('spec', JSON.stringify({ chart: kind, props }));
-    const { canvases, text, lit } = answers(inner(attributed), spies());
-    expect({ canvases, text, lit }, name).toEqual({
+    const { canvases, text, fonts, lit } = answers(inner(attributed), spies());
+    expect({ canvases, text, fonts, lit }, name).toEqual({
       canvases: expected.canvases,
       text: expected.text,
+      fonts: expected.fonts,
       lit: expected.lit,
     });
     const given = element();

@@ -105,6 +105,7 @@ const oneMark = {
   description: null,
   locale: null,
   empty: null,
+  font: null,
   hidden: null,
   selected: null,
   pointer: null,
@@ -300,6 +301,7 @@ export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstP
 export const Plot = /*#__PURE__*/ bind(mount, () => ({
   loupe: flag,
   ...plotProps(),
+  font: null,
   defaults: bool,
   animate: flag,
   crosshair: bool,

@@ -991,6 +991,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -3148,6 +3299,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -5127,6 +5429,157 @@
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
+        },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
@@ -7346,6 +7799,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -7731,7 +8335,7 @@
         },
         "shape": {
           "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
-          "enum": ["dot", "circle", "square", "triangle", "star", "tick"]
+          "enum": ["tick", "dot", "circle", "square", "triangle", "star"]
         },
         "tickWidth": {
           "description": "The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half.",
@@ -8786,6 +9390,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -9149,6 +9904,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -9462,6 +10368,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -9751,6 +10808,157 @@
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
+        },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
@@ -10132,6 +11340,157 @@
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
+        },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
@@ -10829,6 +12188,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -11442,6 +12952,157 @@
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
+        },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
@@ -12748,6 +14409,157 @@
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
+        },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
@@ -14170,6 +15982,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -15013,6 +16976,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -15327,6 +17441,157 @@
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
         },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",
           "type": "array",
@@ -15585,6 +17850,157 @@
         "empty": {
           "description": "Text written in the middle of the frame while there is no data to draw, such as 'No data'.",
           "type": "string"
+        },
+        "font": {
+          "description": "The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`, `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`. A role the chart has no text of is ignored.",
+          "type": "object",
+          "properties": {
+            "weight": {
+              "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+              "anyOf": [
+                {
+                  "enum": ["normal", "bold"]
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "size": {
+              "description": "A size in CSS px.",
+              "type": "number"
+            },
+            "style": {
+              "description": "Upright or italic.",
+              "enum": ["normal", "italic"]
+            },
+            "legend": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "tick": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "axisTitle": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "dataLabel": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            },
+            "annotation": {
+              "type": "object",
+              "properties": {
+                "weight": {
+                  "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                  "anyOf": [
+                    {
+                      "enum": ["normal", "bold"]
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "size": {
+                  "description": "A size in CSS px.",
+                  "type": "number"
+                },
+                "style": {
+                  "description": "Upright or italic.",
+                  "enum": ["normal", "italic"]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         },
         "hidden": {
           "description": "The series not drawn, by name; kept by the chart unless given.",

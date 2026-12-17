@@ -45,7 +45,7 @@ import '../../core/src/loupe.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
 import { bind } from '../src/bind.js';
-import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
+import { barChart, comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import {
   ALL_SPECIMENS,
   AXISLESS,
@@ -2760,4 +2760,51 @@ test('LineChart and ScatterChart take the tooltip as an object with functions: a
   const dotted = mount(h(ScatterChart<typeof data>, { ...box, tooltip: { text, reach: Infinity } }));
   hover(dotted.el, 50, 50);
   expect(tipLines(dotted.el)).toEqual(['T', 'L: V']);
+});
+
+/** The computed weight, size and style of each visible text in el. */
+const facesOf = (el: HTMLElement) =>
+  new Set(
+    [...el.querySelectorAll('div')]
+      .filter(
+        d =>
+          [...d.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()) &&
+          d.getBoundingClientRect().width > 0,
+      )
+      .map(d => {
+        const s = getComputedStyle(d);
+        return `${s.fontWeight} ${s.fontSize} ${s.fontStyle}`;
+      }),
+  );
+
+test("a barChart spec with font draws the chart's fonts through Plot and BarePlot with one fonts(); Plot's font replaces it whole, follows a change and gives it back when removed", () => {
+  const props = {
+    data: [
+      { c: 'p', a: 1 },
+      { c: 'q', a: 2 },
+    ],
+    x: 'c',
+    y: 'a',
+    text: true,
+    width: 300,
+    height: 200,
+    animate: false,
+    font: { weight: 700 },
+  };
+  const spec = barChart.spec(props as never);
+  const onError = vi.fn();
+  const want = facesOf(render(h(components.BarChart, props as never)).el);
+  expect(want).toEqual(new Set(['700 12px normal']));
+  expect(facesOf(render(h(BarePlot, { ...spec, onError })).el)).toEqual(want);
+  const plotted = (font?: object) =>
+    h(components.Plot, { ...spec, animate: false, onError, ...(font && { font }) });
+  const r = render(plotted());
+  expect(facesOf(r.el)).toEqual(want);
+  r.rerender(plotted({ size: 14 }));
+  expect(facesOf(r.el)).toEqual(new Set(['400 14px normal']));
+  r.rerender(plotted({ size: 16 }));
+  expect(facesOf(r.el)).toEqual(new Set(['400 16px normal']));
+  r.rerender(plotted());
+  expect(facesOf(r.el)).toEqual(want);
+  expect(onError).not.toHaveBeenCalled();
 });

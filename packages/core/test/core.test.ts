@@ -32885,15 +32885,11 @@ test("fonts(): the loupe writes a group's values in the data label font", async 
     width: 400,
     height: 300,
     xAxis: { domain: [0, 40] },
+    font: { dataLabel: { weight: 700 } },
   });
   plot(el, {
     ...spec,
-    use: [
-      ...spec.use!,
-      fonts({ dataLabel: { weight: 700 } }),
-      loupe({ mode: 'nearest' }),
-      grab(c => (chart = c)),
-    ],
+    use: [...spec.use!, loupe({ mode: 'nearest' }), grab(c => (chart = c))],
   });
   hover(el, chart.xPx(5), chart.yPx(0));
   await nextFrame();

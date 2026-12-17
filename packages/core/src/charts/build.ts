@@ -5,9 +5,10 @@ import { INTERVAL } from '../features/describe.js';
 import { animate } from '../features/animate.js';
 import { crosshair } from '../features/crosshair.js';
 import { focusing } from '../features/focusing.js';
+import { check as checkFonts, fonts, layFont, type FontOptions } from '../features/fonts.js';
 import { follow } from '../features/follow.js';
 import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
-import { preset } from '../features/kinds.js';
+import { kindsOf, preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
 import { linked, type LinkedOptions } from '../features/linked.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
@@ -20,6 +21,7 @@ import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../featur
 import { zoom } from '../features/zoom.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
+import { equal } from '../equal.js';
 import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js';
 import { zoneFrom } from '../zone.js';
@@ -367,6 +369,60 @@ const blank = (text: string, backdrop: boolean): Built => ({
   }),
 });
 
+/**
+ * A door's one fonts(): the one listed in `use`, else its own, put first. `font`, checked at every build, replaces
+ * the options of the one in use whole as the build is adopted; left out, the listed one has its own again.
+ */
+export const fontsFor = (
+  name: string,
+  font: unknown,
+  context: Pick<Context, 'memo'>,
+  use: readonly Feature[] = [],
+) => {
+  if (font != null) {
+    if (typeof font !== 'object' || Array.isArray(font))
+      throw new TypeError(`${name}: font takes an object of weight, size and style, and one for each role`);
+    try {
+      checkFonts(font as FontOptions);
+    } catch (e) {
+      throw new Error(`${name}: font: ${(e as Error).message.replace(/^fonts: /, '')}`, { cause: e });
+    }
+  }
+  const given = (font ?? undefined) as FontOptions | undefined;
+  const listed = use.find(u => kindsOf(u).includes('fonts'));
+  const own = listed ? undefined : context.memo('fonts', [], () => fonts(given));
+  const last = context.memo('fonts.last', [], () => ({ font: own && given }));
+  return {
+    use: own ? [own] : [],
+    adopt() {
+      if (equal(last.font, given)) return;
+      last.font = given;
+      if (own) own.set(given ?? {});
+      else layFont(listed!, given);
+    },
+  };
+};
+
+/** Puts the chart's fonts() first in `use`. */
+const withFont =
+  <P extends ControllerProps>(name: string, build: Build<P>): Build<P> =>
+  (p, context) => {
+    const f = fontsFor(name, (p as Pick<Base, 'font'>).font, context);
+    const b = build(p, context);
+    const adopt = () => {
+      f.adopt();
+      b.adopt?.();
+    };
+    return {
+      ...b,
+      adopt,
+      use: () => {
+        f.adopt();
+        return [...f.use, ...b.use()];
+      },
+    };
+  };
+
 /** Writes `empty` in the frame while no mark but a rule or a zone is drawn. */
 const withEmpty =
   <P extends ControllerProps>(build: Build<P>): Build<P> =>
@@ -626,7 +682,10 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
 
 export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
   const name = `${kind}Chart`;
-  const build = withTip(name, withEmpty(withAxes(name, drawn as never, kind === 'line' || kind === 'area')));
+  const build = withFont(
+    name,
+    withTip(name, withEmpty(withAxes(name, drawn as never, kind === 'line' || kind === 'area'))),
+  );
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
       create(el, props as never, build as Build<never>, name) as unknown as ChartOf<K, D>,

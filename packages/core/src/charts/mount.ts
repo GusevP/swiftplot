@@ -7,7 +7,7 @@ import type { ClickReport, HoverReport, PointerReport } from '../features/onHove
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import { dimOf, featuresOf, hovers, live, loupeGiven, loupeLive, unloaded } from './build.js';
+import { dimOf, featuresOf, fontsFor, hovers, live, loupeGiven, loupeLive, unloaded } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
 import type { Base, Loupe, LoupeProps } from './types.js';
@@ -56,7 +56,8 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
   };
 /** The easy charts' defaults, each replaced by what is given here or listed in `use`. */
 export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> &
-  Loupe & {
+  Loupe &
+  Pick<Base, 'font'> & {
     /**
      * `false` turns off every default below, so that only what is given is on.
      * @default true
@@ -143,6 +144,8 @@ function open(
   name: string,
   el: HTMLElement,
   options: PlotOptions,
+  /** The door's fonts() where it takes `font`: fontsFor, passed in so that mountBare() bundles none. */
+  fonted: typeof fontsFor | undefined,
   /** Told the build the chart holds. It keeps nothing itself: a failed update goes back by holding that build again. */
   add: (props: PlotOptions, context: Context, held?: Added) => Added,
 ): EasyChart<PlotOptions> {
@@ -162,13 +165,16 @@ function open(
         crosshair: _c,
         loupe: louped,
         dim: _m,
+        font,
         ...rest
       } = props;
       for (const k of PASSED) delete rest[k as keyof typeof rest];
+      const f = fonted?.(name, font, context, use);
       const listed = given && ('tip' in given ? given : { tip: given });
       const added = { ...add(props, context, held), shown: listed && grouping(listed.tip) };
       const hold = () => {
         held = added;
+        f?.adopt();
         added.adopt?.();
       };
       return {
@@ -186,6 +192,7 @@ function open(
         use: () => {
           hold();
           return [
+            ...(f?.use ?? []),
             ...(added.first?.() ?? []),
             ...use,
             ...added.install(added.tip && current(() => held?.tip), added.said && current(() => held?.said)),
@@ -204,7 +211,7 @@ const snapOf = (t: Grouped | undefined) => (t?.mode === 'x' ? t.snap : undefined
 /** `mount()` with no defaults: only what is given is on. */
 export const mountBare: Mount<BarePlotOptions> = (el, options) => {
   const listed = listedIn(options.use);
-  return open('mountBare', el, options, ({ tooltip: tipped, a11y: spoken, ...props }) => {
+  return open('mountBare', el, options, undefined, ({ tooltip: tipped, a11y: spoken, ...props }) => {
     const tip = tipped && grouping(tipped);
     const text = listed ? grouping(listed) : tip;
     return {
@@ -233,7 +240,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     chart = c;
     return { destroy() {} };
   };
-  return open('mount', el, options, (props, context, held) => {
+  return open('mount', el, options, fontsFor, (props, context, held) => {
     const louped = loupeGiven('mount', props.loupe);
     if (louped && (props.frame ?? 'axes') !== 'axes') throw new Error("mount: loupe: needs frame 'axes'");
     if (louped && !brought) unloaded('mount', context);

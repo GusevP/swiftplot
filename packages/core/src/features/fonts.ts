@@ -1,5 +1,6 @@
 import { checkFace as checkProps, faceOf, PX, sizeOf, weightOf, type Font } from '../text.js';
 import type { Feature, FontKey, FontRole, Fonts, Internals } from '../types.js';
+import { single } from './kinds.js';
 
 /** A font's weight, size and style. */
 export type FontFace = {
@@ -37,7 +38,7 @@ function checkFace(face: Record<string, unknown>, at: string) {
   checkProps(face, `fonts: ${at}`);
 }
 
-function check(options: FontOptions) {
+export function check(options: FontOptions) {
   checkFace(options ?? {}, '');
   for (const role of ROLES) {
     const face = options?.[role];
@@ -47,6 +48,10 @@ function check(options: FontOptions) {
     checkFace(face, `${role}.`);
   }
 }
+
+const doors = new WeakMap<Feature, (options: FontOptions | undefined) => void>();
+/** Lays a door's `font` over a fonts()'s own options, or takes it off with none; its set() still replaces its own. */
+export const layFont = (f: Feature, options: FontOptions | undefined) => doors.get(f)?.(options);
 
 const warned = new Set<string>();
 /** A font variable's value as the option of the same name takes it, or undefined, with a warning once, when it is not one. */
@@ -73,16 +78,21 @@ function variable(style: CSSStyleDeclaration, key: keyof typeof VARIABLE | '', p
  * Gives each kind of text a font of its own, by option and by CSS variable, measured in that font: a role's option,
  * then `--swiftplot-{role}-font-{weight,size,style}`, then the chart-wide option, then `--swiftplot-font-{prop}`,
  * then 12 px at 400, normal. The variables are read where the chart reads its theme, at the start and on
- * `update({ theme })`.
+ * `update({ theme })`. A chart takes one.
  */
 export function fonts(options: FontOptions = {}): FontsFeature {
   check(options);
-  let current = options;
+  let own = options;
+  let over: FontOptions | undefined;
   const live = new Set<() => void>();
-  const feature = (chart: Internals) => {
+  const retype = () => {
+    for (const typeset of live) typeset();
+  };
+  const feature = single('fonts', (chart: Internals) => {
     let key: string | undefined;
     let was: Font | undefined;
     const set = (style: CSSStyleDeclaration, given: Font): Fonts | undefined => {
+      const current = over ?? own;
       const pick = (
         face: FontFace | undefined,
         k: keyof typeof VARIABLE | '',
@@ -120,12 +130,16 @@ export function fonts(options: FontOptions = {}): FontsFeature {
     typeset();
     live.add(typeset);
     return { destroy: () => void live.delete(typeset) };
-  };
+  });
+  doors.set(feature, options => {
+    over = options;
+    retype();
+  });
   return Object.assign(feature, {
     set(options: FontOptions) {
       check(options);
-      current = options;
-      for (const typeset of live) typeset();
+      own = options;
+      retype();
     },
   });
 }

@@ -234,12 +234,23 @@ export const SPECIMENS_17: readonly Specimen[] = (
   { ...BASES[kind], loupe: { size: [60, 40], place: kind === 'line' ? 'beside' : 'top-left' } },
   BASES[kind],
 ]);
+/** font on each kind, bold with smaller ticks and italic data labels, beside the same chart without. */
+export const SPECIMENS_18: readonly Specimen[] = Object.entries(BASES).map(([kind, base]): Specimen => {
+  const p = kind === 'bar' ? { ...base, text: true } : base;
+  return [
+    kind as keyof typeof CHARTS,
+    `${kind} font`,
+    { ...p, font: { weight: 700, tick: { size: 10 }, dataLabel: { style: 'italic' } } },
+    p,
+  ];
+});
 export const ALL_SPECIMENS = [
   ...SPECIMENS,
   ...SPECIMENS_14,
   ...SPECIMENS_15,
   ...SPECIMENS_16,
   ...SPECIMENS_17,
+  ...SPECIMENS_18,
 ];
 
 /** The chart function of each specimen's kind. */
@@ -262,11 +273,24 @@ export const specOf = (kind: keyof typeof CHARTS, props: object) => ({
   ...('crosshair' in props && { crosshair: props.crosshair as boolean }),
 });
 
-/** Every canvas as drawn and the text of every div that has some: read in the task that drew it, as a WebGL canvas needs. */
-export const picture = (root: ParentNode) => ({
-  canvases: [...root.querySelectorAll('canvas')].map(c => c.toDataURL()),
-  text: [...root.querySelectorAll('div')].flatMap(d => d.textContent || []).join('|'),
-});
+/**
+ * Every canvas as drawn, the text of every div that has some and the computed font of each that writes it: read in the
+ * task that drew it, as a WebGL canvas needs.
+ */
+export const picture = (root: ParentNode) => {
+  const divs = [...root.querySelectorAll('div')];
+  return {
+    canvases: [...root.querySelectorAll('canvas')].map(c => c.toDataURL()),
+    text: divs.flatMap(d => d.textContent || []).join('|'),
+    fonts: divs
+      .filter(d => [...d.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
+      .map(d => {
+        const s = getComputedStyle(d);
+        return `${s.fontWeight} ${s.fontSize} ${s.fontStyle}`;
+      })
+      .join('|'),
+  };
+};
 
 export const crosshairs = (root: ParentNode) =>
   [...root.querySelectorAll('div')].filter(

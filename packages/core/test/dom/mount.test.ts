@@ -274,6 +274,50 @@ test.each([
   if (name === 'no canvas') expect(seen).toEqual([]);
 });
 
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, font on an easy chart and mount() is set, changed, read again from the variables and dropped',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    el.style.setProperty('--swiftplot-data-label-font-style', 'italic');
+    const rows = [{ c: 'p', a: 1.23 }];
+    const c = barChart(el, { ...SIZE, data: rows, x: 'c', y: 'a', text: true, font: { weight: 700 } });
+    const root = () => el.firstElementChild as HTMLElement;
+    const label = () =>
+      [...el.querySelectorAll<HTMLElement>('div')].find(d => !d.children.length && d.textContent === '1.23')
+        ?.style;
+    expect(root().style.fontWeight).toBe('700');
+    expect(label()?.fontStyle).toBe('italic');
+    expect(() => c.update({ font: { size: -1 } })).toThrow(
+      'barChart: font: size takes a positive number of px',
+    );
+    c.update({ font: { weight: 300, dataLabel: { style: 'normal' } } });
+    expect([root().style.fontWeight, label()?.fontStyle]).toEqual(['300', '']);
+    c.update({ font: undefined });
+    expect([root().style.fontWeight, label()?.fontStyle]).toEqual(['400', 'italic']);
+    c.refresh();
+    c.update({ width: 0, height: 0 });
+    c.destroy();
+    const m = mount(host(), {
+      ...SIZE,
+      marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })],
+      font: { size: 14 },
+    });
+    m.update({ font: { size: 16 } });
+    m.destroy();
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
 test('a dashed line and one dashed from an x are made and updated without a canvas', () => {
   const seen = errors();
   const el = host();

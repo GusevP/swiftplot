@@ -131,6 +131,12 @@ const flow = (...ends: string[]) => ({
 const spread = { low: 'low', high: 'high' };
 
 const faults: Record<string, (chart: ChartName) => Given> = {
+  "font: <name> takes a number from 1 to 1000, 'normal' or 'bold'": () => ({ font: { tick: { weight: 0 } } }),
+  'font: <name> takes a positive number of px': () => ({ font: { size: '12px' } }),
+  "font: <name> takes 'normal' or 'italic'": () => ({ font: { style: 'oblique' } }),
+  'font takes an object of weight, size and style, and one for each role': () => ({ font: 'bold' }),
+  'font: <name> takes an object of weight, size and style': () => ({ font: { legend: 12 } }),
+  'font: <name> is not an option': () => ({ font: { family: 'serif' } }),
   "arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'": () => ({
     center: { value: '1', font: { weight: 0 } },
   }),
@@ -453,6 +459,8 @@ const marks: Record<string, () => unknown> = {
     tooltip({ mode: 'x', title: String, value: String, missing: 0 as never }),
   'tooltip: after takes a function': () =>
     tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
+  'fonts: one per chart': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [fonts(), fonts()] }),
   'linked: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,
@@ -503,6 +511,11 @@ const marks: Record<string, () => unknown> = {
 };
 
 const names: Record<string, string> = {
+  "font: <name> takes a number from 1 to 1000, 'normal' or 'bold'": 'tick.weight',
+  'font: <name> takes a positive number of px': 'size',
+  "font: <name> takes 'normal' or 'italic'": 'style',
+  'font: <name> takes an object of weight, size and style': 'legend',
+  'font: <name> is not an option': 'family',
   "fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'": 'weight',
   'fonts: <name> takes a positive number of px': 'size',
   "fonts: <name> takes 'normal' or 'italic'": 'style',

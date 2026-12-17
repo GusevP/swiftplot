@@ -47,6 +47,7 @@ import { build as radarBuild, radarChart } from '../src/charts/radar.js';
 import { xy } from '../src/charts/xy.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
+import { kindsOf } from '../src/features/kinds.js';
 import { GAP } from '../src/place.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
 import '../src/loupe.js';
@@ -75,6 +76,7 @@ import {
   crosshair,
   dots,
   fiveNumbers,
+  fonts,
   gradient,
   heatmap,
   hover as hoverOf,
@@ -121,6 +123,7 @@ import {
   host,
   hover,
   leaderRuns,
+  loupeBits,
   loupeBox,
   loupeTexts,
   middleOf,
@@ -1253,7 +1256,8 @@ test('a builder passed through easyChart mounts, updates, and gives its options 
   const spec = toyChart.spec({ ...props, theme: 'dark', tooltip: true, hidden: ['b'] });
   expect(spec).toMatchObject({ width: 100, height: 100, y: { domain: [0, 1] }, theme: dark, hidden: ['b'] });
   expect(spec.marks.map(m => m.key)).toEqual(['a', 'counted']);
-  expect(spec.use).toHaveLength(2);
+  expect(spec.use).toHaveLength(3);
+  expect(kindsOf(spec.use![0]!)).toEqual(['fonts']);
   c.destroy();
   expect(el.childElementCount).toBe(0);
 });
@@ -5629,7 +5633,7 @@ test('with zoom a release of the brush shows the range brushed, and a spec holds
   drag(still, [20, 50], [60, 50]);
   expect(onViewChange).not.toHaveBeenCalled();
   expect(lineChart.spec(base)).not.toHaveProperty('onBrush');
-  expect(lineChart.spec(base).use).toHaveLength(3);
+  expect(lineChart.spec(base).use).toHaveLength(4);
 });
 
 test("an easy chart's zoom passes min and max on", () => {
@@ -26336,4 +26340,221 @@ test('mount() with defaults: false, tooltip: false and loupe shows the loupe alo
     expect(boxShows(loupeBox(el))).toBe(true);
     expect(boxShows(tipBoxOf(el))).toBe(false);
   }
+});
+
+/** Each visible text node's computed weight, size and style, and whether its box is inside el's. */
+const typeset = (el: HTMLElement) => {
+  const box = el.getBoundingClientRect();
+  return [...el.querySelectorAll<HTMLElement>('*')]
+    .filter(
+      e =>
+        [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()) &&
+        e.getBoundingClientRect().width > 0,
+    )
+    .map(e => {
+      const s = getComputedStyle(e);
+      const r = e.getBoundingClientRect();
+      const inside =
+        r.left >= box.left - 0.5 &&
+        r.right <= box.right + 0.5 &&
+        r.top >= box.top - 0.5 &&
+        r.bottom <= box.bottom + 0.5;
+      return { text: e.textContent, face: `${s.fontWeight} ${s.fontSize} ${s.fontStyle}`, inside };
+    });
+};
+const FONT_18 = { weight: 700, tick: { size: 10 }, dataLabel: { style: 'italic' } } as const;
+const FACE = { tick: '700 10px normal', dataLabel: '700 12px italic', rest: '700 12px normal' };
+const UNTICKED = ['pieChart', 'funnelChart', 'sankeyChart', 'treemapChart', 'sunburstChart'];
+const LABELLED = ['barChart', 'pieChart', 'funnelChart', 'sankeyChart', 'treemapChart', 'sunburstChart'];
+/** That el's text shows each role name has in its font, and none is cut. */
+const fontedAs = (el: HTMLElement, name: string) => {
+  const seen = typeset(el);
+  const faces = new Set(seen.map(t => t.face));
+  expect(faces.has(FACE.tick), name).toBe(!UNTICKED.includes(name));
+  expect(faces.has(FACE.dataLabel), name).toBe(LABELLED.includes(name));
+  expect(
+    [...faces].filter(f => !Object.values(FACE).includes(f)),
+    name,
+  ).toEqual([]);
+  expect(
+    seen.filter(t => !t.inside),
+    name,
+  ).toEqual([]);
+};
+const fontKinds = LOCALE_KINDS.map(([name, chart, given]) => {
+  const p = name === 'barChart' ? { ...given, text: true } : given;
+  return [name, chart as unknown as Loose, { ...p, width: 300, height: 200, animate: false }] as const;
+});
+
+test.each(fontKinds)('font reaches each role %s has, and no text is cut', (name, chart, given) => {
+  const el = host();
+  chart(el, { ...given, font: FONT_18 });
+  fontedAs(el, name);
+  if (name !== 'mount') return;
+  const bare = { ...given, defaults: undefined, use: [fonts(FONT_18)] };
+  const bareEl = host();
+  mountBare(bareEl, bare as never);
+  fontedAs(bareEl, name);
+  const plotEl = host();
+  plot(plotEl, bare as never);
+  fontedAs(plotEl, name);
+});
+
+test('a font role the kind has no text of is ignored, and a sparkline with a font draws and throws nothing', () => {
+  expect(() =>
+    (pieChart as unknown as Loose)(host(), {
+      ...PARTS,
+      animate: false,
+      font: { tick: { size: 30 }, axisTitle: { weight: 900 } },
+    }),
+  ).not.toThrow();
+  const el = host();
+  lineChart(el, { data: ROWS, width: 300, height: 60, sparkline: true, font: FONT_18 });
+  expect(typeset(el)).toEqual([]);
+});
+
+test('font is checked at build and at update() with the chart name, on empty data too, and a refused one keeps the font drawn', () => {
+  for (const data of [ROWS, []])
+    expect(() => lineChart(host(), { data, font: { tick: { size: 0 } } })).toThrow(
+      'lineChart: font: tick.size takes a positive number of px',
+    );
+  expect(() => lineChart(host(), { data: ROWS, font: 'bold' as never })).toThrow(
+    'lineChart: font takes an object of weight, size and style, and one for each role',
+  );
+  expect(() => mount(host(), { marks: [], font: { title: {} } as never })).toThrow(
+    'mount: font: title is not an option',
+  );
+  const el = host();
+  const c = lineChart(el, { data: ROWS, width: 300, height: 200, animate: false, font: { weight: 700 } });
+  const faces = () => new Set(typeset(el).map(t => t.face));
+  expect(faces()).toEqual(new Set(['700 12px normal']));
+  expect(() => c.update({ font: { weight: 'heavy' as never } })).toThrow(
+    "lineChart: font: weight takes a number from 1 to 1000, 'normal' or 'bold'",
+  );
+  expect(() => c.update({ data: [], font: { style: 'oblique' as never } })).toThrow(
+    "lineChart: font: style takes 'normal' or 'italic'",
+  );
+  expect(faces()).toEqual(new Set(['700 12px normal']));
+  const chart = c.chart;
+  c.update({ font: { size: 14 } });
+  expect(faces()).toEqual(new Set(['400 14px normal']));
+  c.update({ font: {} });
+  expect(faces()).toEqual(new Set(['400 12px normal']));
+  c.update({ font: { weight: 'bold' } });
+  c.update({ font: undefined });
+  expect(faces()).toEqual(new Set(['400 12px normal']));
+  expect(c.chart).toBe(chart);
+});
+
+test('a font is kept, and one fonts() installed, when an update makes the chart again', () => {
+  const el = host();
+  const c = lineChart(el, { data: ROWS, width: 300, height: 200, animate: false, font: { weight: 700 } });
+  const chart = c.chart;
+  c.update({ tooltip: false, font: { weight: 600 } });
+  expect(c.chart).not.toBe(chart);
+  expect(new Set(typeset(el).map(t => t.face))).toEqual(new Set(['600 12px normal']));
+  const m = mount(host(), { marks: [line({ x: [0, 1], y: [0, 1], color: RED })], font: { size: 13 } });
+  expect(() => m.update({ tooltip: false })).not.toThrow();
+  expect(new Set(typeset(m.overlay.parentElement!).map(t => t.face))).toEqual(new Set(['400 13px normal']));
+});
+
+test("an easy chart's spec carries its font as one fonts() in use, which mount(), mountBare() and plot() draw as the chart; mount()'s font replaces it whole, follows a change and gives it back when removed", () => {
+  const props = {
+    ...fontKinds.find(([n]) => n === 'barChart')![2],
+    font: { weight: 700 },
+  } as BarChartProps<never>;
+  const spec = barChart.spec(props);
+  expect(spec).not.toHaveProperty('font');
+  expect(spec.use!.filter(f => kindsOf(f).includes('fonts'))).toHaveLength(1);
+  const drawn = (draw: (el: HTMLElement) => unknown) => {
+    const el = host();
+    draw(el);
+    return typeset(el).map(t => [t.text, t.face]);
+  };
+  const own = drawn(el => barChart(el, props));
+  expect(new Set(own.map(([, f]) => f))).toEqual(new Set(['700 12px normal']));
+  expect(drawn(el => mount(el, { ...spec, animate: false }))).toEqual(own);
+  expect(drawn(el => mountBare(el, spec))).toEqual(own);
+  expect(drawn(el => plot(el, spec))).toEqual(own);
+  const el = host();
+  const c = mount(el, { ...spec, animate: false, font: { size: 14 } });
+  const faces = () => new Set(typeset(el).map(t => t.face));
+  expect(faces()).toEqual(new Set(['400 14px normal']));
+  const chart = c.chart;
+  c.update({ font: { size: 16, dataLabel: { style: 'italic' } } });
+  expect(faces()).toEqual(new Set(['400 16px normal', '400 16px italic']));
+  c.update({ font: undefined });
+  expect(faces()).toEqual(new Set(['700 12px normal']));
+  expect(c.chart).toBe(chart);
+  expect(() => mount(host(), { ...spec, use: [...spec.use!, fonts()] })).toThrow('fonts: one per chart');
+  expect(() => mountBare(host(), { ...spec, use: [...spec.use!, fonts()] })).toThrow('fonts: one per chart');
+});
+
+test("font: { weight: 700 } makes the empty text, the tooltip's rows, the loupe's caption and the table bold, and the empty text is measured bold", () => {
+  const el = host();
+  lineChart(el, { data: [], width: 300, height: 200, empty: 'Nothing here', font: { weight: 700 } });
+  const empty = typeset(el).find(t => t.text === 'Nothing here')!;
+  expect(empty.face).toBe('700 12px normal');
+  const node = [...el.querySelectorAll<HTMLElement>('div')].find(
+    d => d.textContent === 'Nothing here' && !d.children.length,
+  )!;
+  const pen = document.createElement('canvas').getContext('2d')!;
+  const width = (face: string) => {
+    pen.font = `${face}12px ${getComputedStyle(node).fontFamily}`;
+    return pen.measureText('Nothing here').width;
+  };
+  expect(width('700 ')).toBeGreaterThan(width('') + 1);
+  expect(parseFloat(node.style.width)).toBeCloseTo(width('700 '), 0);
+  const shown = host();
+  lineChart(shown, {
+    data: ROWS,
+    y: ['a', 'b'],
+    width: 300,
+    height: 200,
+    animate: false,
+    table: true,
+    loupe: { caption: () => 'near' },
+    font: { weight: 700 },
+  });
+  hover(shown, 150, 100);
+  const rows = tipRowsOf(shown).filter(r => r.style.display === 'contents');
+  expect(rows.length).toBeGreaterThan(0);
+  for (const r of rows) expect(getComputedStyle(r.children[1]!).fontWeight).toBe('700');
+  const caption = loupeBits(shown).caption!;
+  expect(caption.textContent).toBe('near');
+  expect(getComputedStyle(caption).fontWeight).toBe('700');
+  const cells = [...shown.querySelectorAll('td, th, button')];
+  expect(cells.length).toBeGreaterThan(0);
+  for (const cell of cells) expect(Number(getComputedStyle(cell).fontWeight)).toBeGreaterThanOrEqual(700);
+});
+
+test('a class on the root that changes --swiftplot-tick-font-weight restyles the ticks and lays the chart out again, once', async () => {
+  sheeted('html.heavy-ticks { --swiftplot-tick-font-weight: 700 }');
+  onTestFinished(() => document.documentElement.classList.remove('heavy-ticks'));
+  let prepares = 0;
+  const counted: Mark = {
+    type: 'counted',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => (prepares++, { paint() {} }),
+  };
+  const el = host();
+  mount(el, {
+    width: 300,
+    height: 200,
+    defaults: false,
+    x: { domain: [0, 1000], label: '' },
+    y: { domain: [0, 1000], label: '' },
+    marks: [counted],
+  });
+  const weights = () => new Set(typeset(el).map(t => t.face));
+  expect(weights()).toEqual(new Set(['400 12px normal']));
+  const was = prepares;
+  document.documentElement.classList.add('heavy-ticks');
+  await twoFrames();
+  expect(weights()).toEqual(new Set(['700 12px normal']));
+  expect(prepares).toBe(was + 1);
 });

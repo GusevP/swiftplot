@@ -147,7 +147,17 @@
           "high": "hi",
           "cap": 3
         },
-        "colors": ["#4e79a7"]
+        "colors": ["#4e79a7"],
+        "font": {
+          "weight": "bold",
+          "size": 13,
+          "style": "normal",
+          "tick": { "weight": 300, "size": 10, "style": "italic" },
+          "axisTitle": { "weight": 600 },
+          "dataLabel": { "style": "italic" },
+          "legend": { "size": 11 },
+          "annotation": { "weight": "normal" }
+        }
       }
     },
     {
@@ -1614,6 +1624,14 @@
     }
   ],
   "invalid": {
+    "a font with a role it does not have": {
+      "chart": "bar",
+      "props": { "data": [{ "c": "a", "v": 1 }], "x": "c", "y": "v", "font": { "title": { "weight": 700 } } }
+    },
+    "a font size as a string": {
+      "chart": "line",
+      "props": { "data": [1, 2], "font": { "size": "12px" } }
+    },
     "a centre font with a key it does not take": {
       "chart": "pie",
       "props": {

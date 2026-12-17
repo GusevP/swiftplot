@@ -381,6 +381,9 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       onError={() => {}}
     />,
     <Plot marks={[]} theme="auto" />,
+    <Plot marks={[]} font={{ weight: 'bold', tick: { size: 10 } }} />,
+    // @ts-expect-error not a role
+    <Plot marks={[]} font={{ title: { size: 10 } }} />,
     // @ts-expect-error not a theme
     <Plot marks={[]} theme="dim" />,
     // @ts-expect-error marks is required
@@ -424,6 +427,7 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'reach'
       | 'focused'
       | 'sync'
+      | 'font'
     >
   >().toEqualTypeOf<Omit<Options, 'theme' | 'dim' | 'focused'>>();
   expectTypeOf<PlotProps['focused']>().toEqualTypeOf<
@@ -476,6 +480,8 @@ test('types: BarePlot takes the core options, tooltip, a11y and table plus the h
     <BarePlot marks={[]} tooltip={false} />,
     // @ts-expect-error marks is required
     <BarePlot frame="polar" />,
+    // @ts-expect-error it takes fonts() in use
+    <BarePlot marks={[]} font={{ weight: 700 }} />,
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<BarePlotProps>().toEqualTypeOf<BarePlotOptions & HostProps>();

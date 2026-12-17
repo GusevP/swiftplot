@@ -1,5 +1,6 @@
 import type { AnimateOptions } from '../features/animate.js';
 import type { BrushOptions } from '../features/brush.js';
+import type { FontOptions } from '../features/fonts.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
@@ -306,6 +307,13 @@ export type Base = {
   locale?: string | readonly string[];
   /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
   empty?: string;
+  /**
+   * The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`,
+   * `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over
+   * `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`.
+   * A role the chart has no text of is ignored.
+   */
+  font?: FontOptions;
   /** The series not drawn, by name; kept by the chart unless given. */
   hidden?: string[];
   /** Called with the hidden series once the legend has changed them; never for update(). */

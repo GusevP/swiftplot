@@ -147,6 +147,11 @@ describe('the fixtures', () => {
     ['crosshair', ['line', 'area', 'combo'], { crosshair: false }],
     ['hoverColor', ['bar', 'combo'], { hoverColor: 'red' }],
     ['reach', Object.keys(kinds), { reach: 40 }],
+    [
+      'font',
+      Object.keys(kinds),
+      { font: { weight: 700, tick: { size: 10 }, dataLabel: { style: 'italic' } } },
+    ],
     ['loupe', LOUPED, { loupe: true }],
     [
       'loupe with every option JSON can give',
