@@ -46,7 +46,8 @@ import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 /**
  * Moves each label that would cover one on its own row a row up or down at a time, the nearest first, within the box's
  * height h, with a leader from its bar's end: a stack's short members all end on one row. A label inside its bar, inked
- * for its fill, stays and keeps its row first, then the farthest end; any other overlap is left to the writer.
+ * for its fill, stays and keeps its row first, then the farthest end; any other overlap is left to the writer, as is a
+ * turned label's, whose leader would not end on its text.
  */
 const apart = (labels: Label[], font: Font, dpr: number, h: number) => {
   const row = (16 * font.size) / 12;
@@ -61,7 +62,7 @@ const apart = (labels: Label[], font: Font, dpr: number, h: number) => {
     const [{ l: left, t, r, b }] = turned(x, y, l, w, row / 2, label.rotate);
     let shift = 0;
     const covered = over(left, r, t, b);
-    if (covered.length && !('color' in label) && covered.every(k => k[4] === y))
+    if (covered.length && !('color' in label) && !label.rotate && covered.every(k => k[4] === y))
       for (let n = 1; n <= 2 * Math.ceil(h / row); n++) {
         const d = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * row;
         if (t + d < 0 || b + d > h || over(left, r, t + d, b + d).length) continue;

@@ -31,7 +31,7 @@ export type BarOptions = Common & {
   textRotate?: number;
   /**
    * Where each row's label stands along the value axis in data units, such as the far end of its error bar; a row whose
-   * place is missing or not beyond its bar's end, and a stack, writes at the bar's end.
+   * place is missing or not beyond its bar's end, and a stack of more than one bar, writes at the bar's end.
    */
   textAt?: Col;
   /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Anything else throws. */
@@ -246,7 +246,14 @@ const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth
       at[i] = value[i]! < 0 ? down : up;
       k[i] = value[i]! < 0 ? under : over;
     }
-    said = { text, at, value, on: { k, members: shaped }, rotate: lead.textRotate };
+    said = {
+      text,
+      at,
+      value,
+      on: { k, members: shaped },
+      rotate: lead.textRotate,
+      ...(members.length === 1 && { cap: lead.textAt }),
+    };
   }
   return shaped.map((o, i) => ({
     ...(stacked ? make(o, values[i], i === members.length - 1 ? said : undefined) : make(o)),
@@ -541,11 +548,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
       const off =
         (capped && beyond(pos(cap), lo, size)) ||
         (flat ? p.l < left || p.r > left + width : p.t < 0 || p.b > top + height);
+      const q = put(clamp(pos(at)), -way);
+      const [gx, gy] = flat ? [gap - 1e-6, -1e-6] : [-1e-6, gap - 1e-6];
       const room =
-        p.r - p.l + (flat ? 2 * gap : 0) <= b[j + 2]! - b[j]! && p.b - p.t <= b[j + 3]! - b[j + 1]!;
+        q.l >= b[j]! + gx && q.r <= b[j + 2]! - gx && q.t >= b[j + 1]! + gy && q.b <= b[j + 3]! - gy;
       // A stack's total goes beside it, as an upright one's goes above, so it does not read as its last member's.
       const inner = off || (flat && room && !stacked && !capped);
-      if (inner) p = put(clamp(pos(at)), -way);
+      if (inner) p = q;
       const label: Label = {
         x: p.x,
         y: p.y,

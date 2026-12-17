@@ -12128,8 +12128,11 @@ test('barChart text throws at build with rows and without, and on update, for a 
     ),
     [{ overlap: 'hide' }, "text.overlap takes 'drop'"],
     [{ overlap: false }, "text.overlap takes 'drop'"],
+    ...['bad', '', 1, 0, [], [{ format: { style: 'percent' } }]].map(
+      text => [text, 'text takes true, false, a function or { format, at, rotate, overlap }'] as const,
+    ),
   ] as const) {
-    const wrong = new RegExp(`^barChart: ${message.replace(/[.()]/g, '\\$&')}$`);
+    const wrong = new RegExp(`^barChart: ${message.replace(/[.(){}]/g, '\\$&')}$`);
     expect(() => spec({ ...props, text }), message).toThrow(wrong);
     expect(() => spec({ text }), message).toThrow(wrong);
     for (const data of [props.data, []]) {
@@ -12224,6 +12227,20 @@ test("barChart text at 'cap' writes the label beyond the error bar's end farther
   expect(boxOf(left.label).r).toBeCloseTo(Math.round(left.chart.xPx(-8)) - 4, 5);
 });
 
+test("barChart text at 'cap' on one series stacked writes beyond the error bar, as unstacked, upright and lying", () => {
+  const data = [{ c: 'a', v: 5, lo: 3, hi: 8 }];
+  const up = capChart({ data, stack: true, yAxis: { domain: [0, 10] }, text: { at: 'cap' } });
+  expect(boxOf(up.label).b).toBeCloseTo(Math.round(up.chart.yPx(8)), 5);
+  const right = capChart({
+    data,
+    stack: true,
+    horizontal: true,
+    xAxis: { domain: [0, 10] },
+    text: { at: 'cap' },
+  });
+  expect(boxOf(right.label).l).toBeCloseTo(Math.round(right.chart.xPx(8)) + 4, 5);
+});
+
 test("barChart text at 'cap' writes at the bar's end for a row without both ends, and a chart without errorBars", () => {
   const cap = { at: 'cap' } as const;
   const end = (props: object, v: number) => {
@@ -12267,6 +12284,39 @@ test("barChart text at 'cap' fills each dodged series' bar mark with its rows' f
   expect(
     plain.marks.filter(m => m.type === 'bar').map(m => 'textAt' in m.options || 'textRotate' in m.options),
   ).toEqual([false]);
+});
+
+test("barChart text at 'cap' turned on dodged series writes the labels the explicit bars write, series by series", () => {
+  const spec = barChart.spec({
+    ...TEXT_BOX,
+    data: [
+      { c: 'a', s: 'p', v: 5, lo: 3, hi: 8 },
+      { c: 'b', s: 'p', v: -5, lo: -8, hi: -3 },
+      { c: 'a', s: 'q', v: 0, lo: -1, hi: 2 },
+      { c: 'b', s: 'q', v: 4, lo: null, hi: 6 },
+    ],
+    x: 'c',
+    y: 'v',
+    series: 's',
+    errorBars: { low: 'lo', high: 'hi' },
+    yAxis: { domain: [-10, 10] },
+    text: { at: 'cap', rotate: -45 },
+  } as never);
+  const drawn = (marks: Mark[]) => {
+    const el = host();
+    plot(el, { ...spec, marks });
+    const out = labelsIn(el).map(d => [d.textContent, d.style.cssText]);
+    el.remove();
+    return out;
+  };
+  const said = { dodge: 'd', x: [0, 1], text: (_: number, v: number) => String(v), textRotate: -45 };
+  const explicit = drawn([
+    bar({ ...said, y: [5, -5], textAt: [8, -8], color: (spec.marks[0]!.options as BarOptions).color }),
+    bar({ ...said, y: [0, 4], textAt: [2, NaN], color: (spec.marks[1]!.options as BarOptions).color }),
+    ...spec.marks.filter(m => m.type === 'errorBars'),
+  ]);
+  expect(explicit).toHaveLength(4);
+  expect(drawn(spec.marks)).toEqual(explicit);
 });
 
 test("barChart text.rotate turns a lying bar's labels, and the loupe writes them turned too", async () => {
@@ -25794,6 +25844,46 @@ test('a loupe over a dense lying dodge leaves labels that cover one another on o
   expect(labels.length).toBeLessThan(12);
   expect([...box.querySelectorAll('div')].filter(d => d.style.transform.startsWith('rotate'))).toEqual([]);
   el.remove();
+});
+
+test('a loupe moves no turned label of a lying stack off its row, so none gets a leader, at ±45 and ±90, either sign', async () => {
+  for (const [rotate, values] of [45, -45, 90, -90].flatMap(r =>
+    [
+      [97, 1, 2],
+      [-97, -1, -2],
+    ].map(v => [r, v] as const),
+  )) {
+    const el = host();
+    let chart!: Internals;
+    const spec = barChart.spec({
+      data: ['a', 'b'].flatMap(c => values.map((v, j) => ({ c, s: `s${j}`, v: c === 'a' ? v : 50 }))),
+      x: 'c',
+      y: 'v',
+      series: 's',
+      stack: true,
+      horizontal: true,
+      width: 400,
+      height: 300,
+      xAxis: { domain: values[0]! > 0 ? [0, 100] : [-100, 0] },
+      text: { rotate },
+    });
+    plot(el, {
+      ...spec,
+      use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(values.reduce((a, b) => a + b) / 2), chart.yPx(0));
+    await nextFrame();
+    const divs = [...loupeBox(el)!.querySelectorAll('div')];
+    const where = `${rotate} ${values.join()}`;
+    const labels = divs.filter(d => d.style.textAlign === 'center');
+    expect(labels.length, where).toBeGreaterThan(0);
+    for (const d of labels) expect(d.style.transform, where).toBe(`rotate(${rotate}deg)`);
+    expect(
+      divs.filter(d => d.style.borderTop && d.style.transform.startsWith('rotate')),
+      where,
+    ).toEqual([]);
+    el.remove();
+  }
 });
 
 test('a loupe over a lying bar below zero writes its value beyond its end, on the left, as its badge does', async () => {

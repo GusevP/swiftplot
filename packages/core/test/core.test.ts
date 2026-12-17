@@ -23177,6 +23177,37 @@ test("a -90 label at a place past the chart's top, or whose box would leave it, 
   expect(r.color).toBe(WHITE_TEXT);
 });
 
+test('a turned label goes inside its bar, inked for the fill, only where its turned box fits there with the gap', () => {
+  // A lying bar from 40 to 140 px, 50 px high: a level label fits inside it, one at 45° reaches past its edge.
+  const long = { x1: [-6], x2: [4], y1: [-1], y2: [1], horizontal: true };
+  const level = turnedLabel(long)!;
+  expect([level.right, level.color]).toEqual([expect.closeTo(136, 0), WHITE_TEXT]);
+  const slant = turnedLabel({ ...long, textRotate: 45 })!;
+  expect(slant.left).toBeCloseTo(144, 0);
+  expect(slant.color).not.toBe(WHITE_TEXT);
+  // An upright bar up to the chart's top writes a -90 label inside; it is inked for the fill only with 4 px each end.
+  const w = textWidth('abcdef');
+  const upright = (h: number) =>
+    turnedLabel({ x1: [-1], x2: [1], y1: [4 - h / 25], y2: [4], textRotate: -90 })!;
+  expect(upright(w + 12).color).toBe(WHITE_TEXT);
+  const tight = upright(w + 4);
+  expect(tight.top).toBeCloseTo(4, 0);
+  expect(tight.color).not.toBe(WHITE_TEXT);
+});
+
+test("a stack of one bar writes its label at textAt as a lone bar does; a stack of two at its total's end", () => {
+  const bottom = (marks: Mark[]) => {
+    const el = uiHost();
+    plot(el, { ...TURN, marks });
+    return boxIn(el, labelsOf(el)[0]!).bottom;
+  };
+  const said = { x: [0], y: [1], stack: 's', color: RED, text: () => 'abcdef' };
+  expect(bottom([bar({ ...said, textAt: [2] })])).toBeCloseTo(50, 0);
+  expect(
+    bottom([bar({ ...said, textAt: [3] }), bar({ x: [0], y: [1], stack: 's', color: BLUE })]),
+  ).toBeCloseTo(50, 0);
+});
+
 test('two 45° labels whose boxes meet but whose text does not are both kept; level, the lower is left out', () => {
   const labels = (textRotate?: number) => {
     const el = uiHost();
@@ -23223,15 +23254,20 @@ test('a turned bar label that fits inside its dimmed bar is inked for the dimmed
 test('a turned bar label appears once the reveal has uncovered the whole of its turned box', () => {
   fakeClock();
   const el = uiHost();
-  const chart = plot(el, {
+  let chart!: Internals;
+  plot(el, {
     ...TURN,
     marks: [bar({ ...UP, color: RED, text: () => 'abcdef', textRotate: -45 })],
-    use: [animate({ duration: 600 })],
+    use: [animate({ duration: 600 }), c => ((chart = c), { destroy() {} })],
   });
   const label = labelsOf(el)[0]!;
   expect(label.style.visibility).toBe('hidden');
-  chart.update({});
-  vi.advanceTimersByTime(600);
+  // The reveal sweeps from the left across the 200 px plot; the level box reaches past the turned one's right edge.
+  const { right } = boxIn(el, label);
+  expect(parseFloat(label.style.left) + parseFloat(label.style.width)).toBeGreaterThan(right + 4);
+  chart.reveal((right - 2) / 200);
+  expect(label.style.visibility).toBe('hidden');
+  chart.reveal((right + 1) / 200);
   expect(label.style.visibility).toBe('');
 });
 

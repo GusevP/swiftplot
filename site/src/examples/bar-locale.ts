@@ -25,7 +25,7 @@ export default example({
   notes: [
     'locale is a language tag, or a list of them, given to Intl: it sets the separators and the names of months, not the precision.',
     'Ticks, tooltip values, bin edges, shares, the ends of a colour strip and dates follow it: here each month is a category, written as that locale writes a date. A format function you pass does not.',
-    'text takes Intl.NumberFormatOptions, as an axis’s format does: here whole tonnes, written in the locale, else in en-US.',
+    'text.format takes Intl.NumberFormatOptions, as an axis’s format does: here whole tonnes, written in the locale, else in en-US.',
     'Left out, ticks are written as String writes them, other numbers as in en-US and dates as 2026-06-01.',
   ],
 });

@@ -200,6 +200,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'lineWidth takes 0 or more': () => ({ lineWidth: -1 }),
   'maxBarWidth takes 0 or more': () => ({ maxBarWidth: -1 }),
   'hoverColor takes a colour': () => ({ hoverColor: 1 }),
+  'text takes true, false, a function or { format, at, rotate, overlap }': () => ({ text: 'bad' }),
   'text takes number-format options under format': () => ({ text: { maximumFractionDigits: 1 } }),
   'text.<name> is not an option': () => ({ text: { colour: 1 } }),
   'text.format takes a function or number-format options': () => ({ text: { format: 'percent' } }),

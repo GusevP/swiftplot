@@ -617,7 +617,10 @@ export function xy(
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
     const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
     hoverColorOf(name, hoverColor);
-    const shaped = kind === 'bar' && numberOptions(p.text) ? (p.text as BarText) : undefined;
+    const barSaid: unknown = kind === 'bar' ? p.text : undefined;
+    const shaped = numberOptions(barSaid) && !Array.isArray(barSaid) ? (barSaid as BarText) : undefined;
+    if (barSaid != null && typeof barSaid !== 'boolean' && typeof barSaid !== 'function' && !shaped)
+      throw new Error(`${name}: text takes true, false, a function or { format, at, rotate, overlap }`);
     if (shaped) asChart(name, () => barText(shaped));
     const pts =
       (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
