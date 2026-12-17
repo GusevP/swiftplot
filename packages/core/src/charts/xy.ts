@@ -59,6 +59,7 @@ import {
   colorsFor,
   DAY,
   formatter,
+  madeFromOptions,
   namesOf,
   numberOptions,
   numbersIn,
@@ -842,14 +843,10 @@ export function xy(
       ? ((numberOptions(format) ? formatter(`${name}: text.format`, format, p.locale, memo) : format) ?? true)
       : (written as Exclude<typeof written, BarText>);
     // The format a label is written in where it is the library's, which the step may call with the value axis' ends.
-    const builtIn = (axis: 'y' | 'y2' | undefined) =>
-      labels === true
-        ? formatOn(axis) === number
-          ? number
-          : undefined
-        : shaped && numberOptions(format)
-          ? (labels as (v: number) => string)
-          : undefined;
+    const builtIn = (axis: 'y' | 'y2' | undefined) => {
+      const f = labels === true ? formatOn(axis) : labels;
+      return f === number || madeFromOptions.has(f as never) ? (f as (v: number) => string) : undefined;
+    };
     const ids = ys.map(r => r.name);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.

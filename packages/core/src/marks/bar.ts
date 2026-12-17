@@ -2,7 +2,7 @@ import { arranger } from '../arrange.js';
 import { annotate, CROWD, turned, type Crowd } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
-import { bands, stack } from '../transforms.js';
+import { bands, spacing, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
@@ -14,7 +14,6 @@ import {
   focused,
   gpuRows,
   pitch,
-  spacing,
   type Blend,
   type Part,
   type Slot,
@@ -47,8 +46,8 @@ export type BarOptions = Common & {
   textAt?: Col;
   /**
    * `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, the labels of every bar of the chart
-   * laid in a stack or a dodge are all level, all turned -90 or none, as their slots allow; with `textRotate`, at that
-   * angle or none. Anything else throws.
+   * laid in a stack or a dodge are all level, all turned -90 (upright bars only) or none, as their slots allow; with
+   * `textRotate`, at that angle or none. Anything else throws.
    */
   textOverlap?: 'drop';
   /**
@@ -544,13 +543,26 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const crowd: Crowd | undefined =
       said && slot && !said.drop && !view.aside
         ? {
-            slot: pitch(o.maxWidth, flat ? view.ky : view.kx, dpr, slot, (step ??= spacing(slot.at))) / dpr,
+            slot:
+              pitch(
+                o.maxWidth,
+                flat ? view.ky : view.kx,
+                dpr,
+                slot,
+                (step ??= spacing(slot.at, Infinity).gap),
+              ) / dpr,
             ends: said.format
               ? Math.max(
                   ...(flat
                     ? [left, left + width].map(e => (e - view.ox) / view.kx)
                     : [top, top + height].map(e => (view.oy - e) / view.ky)
-                  ).map(e => font.width(said.format!(e))),
+                  )
+                    // The inversion's float error would otherwise be written as digits by a format that keeps them.
+                    .map((e, _, [a, b]) =>
+                      font.width(
+                        said.format!(Math.abs(e) < Math.abs(b! - a!) * 1e-12 ? 0 : +e.toPrecision(12)),
+                      ),
+                    ),
                 )
               : 0,
             lying: flat,

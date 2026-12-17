@@ -151,9 +151,9 @@ switch of [Histogram](/examples/histogram).
 `text: true` on `barChart` writes each bar's value over it, in its axis's `format`, else in the `locale`. A stack gets
 one label, the net sum of its shown series. A function makes the text from the value and the row's index in `data`,
 `(value, source) => string`, `source` being `undefined` for a stack or a cumulative bar with no row, and an empty
-string writes none; `Intl.NumberFormatOptions` write the value in the `locale`, else in en-US. Labels too wide for
-their bars' room are all turned -90, and where even that has no room none is written: never one left out for a
-neighbour. With a built-in format the widest label is the wider of the value axis' two ends and the labels written, so
+string writes none; `Intl.NumberFormatOptions` write the value in the `locale`, else in en-US. An upright bar's labels
+too wide for their room are all turned -90, and where even that has no room none is written; a lying bar's are level,
+or none where a line is taller than the room: never one left out for a neighbour. With a built-in format the widest label is the wider of the value axis' two ends and the labels written, so
 the step follows the chart's size and domain; with a function only the labels written are measured, so it moves with the
 data. `text: { overlap: 'drop' }` leaves out the smaller value's label of two that meet, as on 0.17, and `rotate`
 fixes the angle: every label at it, or none where two would meet. A label written inside a bar is white on a dark colour and the light

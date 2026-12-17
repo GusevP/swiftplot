@@ -12282,6 +12282,62 @@ test('barChart labels below zero are measured with the wider end of the domain, 
   expect(crowdBars({ ...props, text: { format: String } }).step()).toEqual(each(4, 'level'));
 });
 
+test("barChart stacked totals below zero: the minus sign of the domain's end turns the set where the end without it fits", () => {
+  const [plain, signed] = [textWidth('1,000'), textWidth('-1,000')];
+  expect(plain).toBeLessThan(signed);
+  const stacked = (domain: number[], sign: number) =>
+    crowdBars({
+      width: 4 * ((plain + signed) / 2),
+      data: ['a', 'b', 'c', 'd'].map(c => ({ c, v: 2 * sign, w: 3 * sign })),
+      y: ['v', 'w'],
+      stack: true,
+      yAxis: { domain },
+    }).step();
+  expect(stacked([-1000, 0], -1)).toEqual(each(4, 'rotate(-90deg)'));
+  expect(stacked([0, 1000], 1)).toEqual(each(4, 'level'));
+});
+
+test("barChart labels in a high-precision built-in format are measured without the float error of reading the ends back from the plot's edges", () => {
+  // "11" and "5" fit a 30 px slot; 11 read back from the plot's edge as 10.999999999999998 would not.
+  for (const [domain, v] of [
+    [[0, 11], 5],
+    [[-11, 0], -5],
+    [[-4, 7], 5],
+  ] as const)
+    for (const top of [0, 7]) {
+      const { step } = crowdBars({
+        width: 120,
+        height: 100 + top,
+        margin: { ...NO_MARGIN, top },
+        data: fourOf(v),
+        yAxis: { domain },
+        text: { format: { maximumFractionDigits: 16 } },
+      });
+      expect(step(), `${domain.join()} ${top}`).toEqual(each(4, 'level'));
+    }
+});
+
+test("barChart text: true with an axis' format as number-format options measures that axis' ends, on y, on y2 and after update()", () => {
+  const [inner, end] = [textWidth('5K'), textWidth('10K')];
+  expect(inner).toBeLessThan(end);
+  const width = 4 * ((inner + end) / 2);
+  const compact = { domain: [0, 10000], format: { notation: 'compact' } };
+  expect(crowdBars({ width, data: fourOf(5000), yAxis: compact }).step()).toEqual(each(4, 'rotate(-90deg)'));
+  const { c, step } = crowdBars({ width, data: fourOf(5000), yAxis: { ...compact, domain: [0, 9000] } });
+  expect(step()).toEqual(each(4, 'level'));
+  c.update({ yAxis: { domain: [0, 10000], format: { notation: 'compact', maximumFractionDigits: 0 } } });
+  expect(step()).toEqual(each(4, 'rotate(-90deg)'));
+  const onY2 = crowdBars({
+    // A dodge of two: 0.8 of the step over two.
+    width: 2.5 * width,
+    data: ['a', 'b', 'c', 'd'].map(c => ({ c, v: 1, w: 5000 })),
+    y2: 'w',
+    yAxis: { domain: [0, 10] },
+    y2Axis: compact,
+  });
+  expect(onY2.step()).toEqual(each(8, 'rotate(-90deg)'));
+});
+
 test("barChart text: true through the axis' formatter: the labels' layout calls it with no value no bar has", () => {
   const seen = (overlap?: 'drop') => {
     const values: number[] = [];

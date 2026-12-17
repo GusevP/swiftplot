@@ -6136,7 +6136,7 @@
                   "enum": ["end", "cap"]
                 },
                 "rotate": {
-                  "description": "Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. Given, 0 included, every label is written at that angle, or none where two would meet; left out, they are all level, else all turned -90, else none.",
+                  "description": "Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. Given, 0 included, every label is written at that angle, or none where two would meet; left out, they are all level, else, on upright bars, all turned -90, else none.",
                   "type": "number"
                 },
                 "overlap": {

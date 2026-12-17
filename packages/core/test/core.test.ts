@@ -23475,6 +23475,21 @@ test("bar() textFormat measures the value axis' wider end: the labels turn where
     );
 });
 
+test('labels of separate dodges and of two bars at one place are bounded by the nearest label beside them', () => {
+  const w = textWidth(TEXT);
+  // Two dodges of one bar each, a category apart: neither sees the other's bar in its own slot.
+  const lone = (o: Partial<BarOptions> = {}) =>
+    [0, 1].map(x => bar({ x: [x], y: [100], dodge: `g${x}`, color: RED, text: () => TEXT, ...o }));
+  expect(w).toBeGreaterThan(26);
+  expect(stepOf(lone(), 100)).toEqual(all(2, 'rotate(-90deg)'));
+  expect(stepOf(lone(), 40)).toEqual([]);
+  expect(stepOf(lone(), 4 * (w + 2))).toEqual(all(2, 'level'));
+  // Two bars of one series at one place meet whatever the step.
+  const twice = { x: [0, 0, 2, 3], y: [100, 100, 100, 100], dodge: 'd', color: RED, text: () => 'ab' };
+  expect(stepOf([bar(twice)], 800)).toEqual([]);
+  expect(stepOf([bar({ ...twice, textOverlap: 'drop' })], 800).length).toBe(3);
+});
+
 test('a reveal shows only the labels of the step, each once its box is uncovered', () => {
   fakeClock();
   const el = uiHost();

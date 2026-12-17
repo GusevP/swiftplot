@@ -146,8 +146,23 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           if (!meet) chosen = set;
         } else {
           const widest = sized.reduce((m, k, i) => Math.max(m, k.w, crowds[i]!.ends), 0);
+          // A mark's slot does not see another mark's bars, nor two of its own at one place: the nearest label beside
+          // each bounds it too, give or take the pixel a bar's snapped ends move its middle.
+          const at = (i: number) => (crowds[i]!.lying ? sized[i]!.y : sized[i]!.x);
+          const near = sized.map(() => Infinity);
+          const order = sized
+            .map((_, i) => i)
+            .sort((i, j) => +crowds[i]!.lying - +crowds[j]!.lying || at(i) - at(j));
+          for (let k = 1; k < order.length; k++) {
+            const [i, j] = [order[k - 1]!, order[k]!];
+            const d = crowds[i]!.lying === crowds[j]!.lying ? at(j) - at(i) + 1 : Infinity;
+            near[i] = Math.min(near[i]!, d);
+            near[j] = Math.min(near[j]!, d);
+          }
           const fits = (turn: boolean) =>
-            crowds.every((c, i) => (c.lying || turn ? 2 * sized[i]!.half : widest) <= c.slot);
+            crowds.every(
+              (c, i) => (c.lying || turn ? 2 * sized[i]!.half : widest) <= Math.min(c.slot, near[i]!),
+            );
           if (fits(false)) chosen = set;
           else if (fits(true)) chosen = set.map((l, i) => crowds[i]!.turned ?? l);
         }
