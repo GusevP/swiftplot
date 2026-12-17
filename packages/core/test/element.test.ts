@@ -1201,6 +1201,34 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
   expect(shown()).toEqual([true, true]);
 });
 
+test("the tooltip variables set on the page reach the tooltip inside the element's shadow root", () => {
+  define({ line: lineChart });
+  const page = document.documentElement.style;
+  const css = {
+    '--swiftplot-tooltip-font-weight': '300',
+    '--swiftplot-tooltip-font-size': '15px',
+    '--swiftplot-tooltip-font-style': 'italic',
+    '--swiftplot-tooltip-title-font-weight': '900',
+    '--swiftplot-tooltip-title-font-size': '18px',
+    '--swiftplot-tooltip-title-font-style': 'normal',
+  };
+  for (const [k, v] of Object.entries(css)) page.setProperty(k, v);
+  onTestFinished(() => Object.keys(css).forEach(k => page.removeProperty(k)));
+  const el = element();
+  el.spec = line();
+  sendUnder(el, 'pointermove', 150, 140);
+  expect(tipOf(el.shadowRoot!)()).toBe(true);
+  const [title, row] = [...tipBoxOf(el.shadowRoot!)!.children];
+  const face = (e: Element) => {
+    const s = getComputedStyle(e);
+    return [s.fontWeight, s.fontSize, s.fontStyle];
+  };
+  expect([face(title!), face(row!.children[1]!)]).toEqual([
+    ['900', '18px', 'normal'],
+    ['300', '15px', 'italic'],
+  ]);
+});
+
 test('the spec attribute takes the tooltip options JSON can say and refuses a function as text; the spec property takes functions', () => {
   define({ line: lineChart, scatter: scatterChart });
   const el = element();

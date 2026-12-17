@@ -672,6 +672,25 @@ test('a tooltip row is made with its hidden, empty swatch of its colour without 
   expect(seen).toEqual([]);
 });
 
+test("a bar's row in an x tooltip has its hidden bold twin without layout or a canvas", () => {
+  const seen = errors();
+  const el = host();
+  plot(el, {
+    ...SIZE,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [bar({ x1: [4], x2: [6], y: [0.5], color: 'red', label: 'b' })],
+    pointer: { x: 5, y: 0.25 },
+    use: [tooltip({ mode: 'x', title: x => `at ${x}`, value: String })],
+  });
+  const twins = [...tipRowsOf(el)[1]!.children].slice(2) as HTMLElement[];
+  expect(twins.map(t => [t.style.visibility, t.style.fontWeight])).toEqual([
+    ['hidden', '700'],
+    ['hidden', '700'],
+  ]);
+  expect(seen).toEqual([]);
+});
+
 test('an x tooltip is made with its bold title and a label and a value cell per row without layout or a canvas', () => {
   const seen = errors();
   const el = host();
@@ -693,7 +712,15 @@ test('an x tooltip is made with its bold title and a label and a value cell per 
     swatchOf(row)!.style.backgroundColor,
     value!.textContent,
     value!.style.textAlign,
-  ]).toEqual(['at 5', 'bold', 'contents', 'a', 'red', '0.5', 'right']);
+  ]).toEqual([
+    'at 5',
+    'var(--swiftplot-tooltip-title-font-weight, bold)',
+    'contents',
+    'a',
+    'red',
+    '0.5',
+    'right',
+  ]);
   expect(tipLines(el)).toEqual(['at 5', 'a: 0.5']);
   expect(seen).toEqual([]);
 });

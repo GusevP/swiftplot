@@ -24338,16 +24338,43 @@ test('an upright barChart writes the bar under the pointer in bold, with no row 
     e => e.tagName === 'DIV',
   );
   expect(twins.map(t => [t.style.visibility, t.style.fontWeight, t.style.gridRow])).toEqual([
-    ['hidden', 'bold', '2'],
-    ['hidden', 'bold', '2'],
-    ['hidden', 'bold', '3'],
-    ['hidden', 'bold', '3'],
+    ['hidden', '700', '2'],
+    ['hidden', '700', '2'],
+    ['hidden', '700', '3'],
+    ['hidden', '700', '3'],
   ]);
   const line = host();
   lineChart(line, { ...BOX, data: [1, 2] });
   hover(line, 50, 50);
   expect(tipBoxOf(line)!.querySelectorAll('[style*="hidden"]')).toHaveLength(0);
 });
+
+test.each(['300', '900'])(
+  'under a tooltip weight of %s the bar under the pointer is written bold and the box keeps its size',
+  weight => {
+    const el = host();
+    el.style.cssText = `font-family: system-ui, sans-serif; --swiftplot-tooltip-font-weight: ${weight}`;
+    barChart(el, {
+      ...BOX,
+      width: 400,
+      legend: false,
+      data: [{ c: 'a', wider: 1, q: 2 }],
+      x: 'c',
+      y: ['wider', 'q'],
+      stack: true,
+      yAxis: { domain: [0, 4] },
+    });
+    const width = () => tipBoxOf(el)!.getBoundingClientRect().width;
+    const weights = () => shownRows(el).map(r => getComputedStyle(r.children[0]!).fontWeight);
+    hover(el, 40, 10);
+    expect(weights()).toEqual([weight, weight]);
+    const first = width();
+    hover(el, 40, 90);
+    expect([weights(), width()]).toEqual([['700', weight], first]);
+    hover(el, 40, 60);
+    expect([weights(), width()]).toEqual([[weight, '700'], first]);
+  },
+);
 
 test("the tooltip's box is as wide as its widest row, so no name breaks inside a word", () => {
   // The lines of a cell's text, by the tops of the boxes a range over it gives.

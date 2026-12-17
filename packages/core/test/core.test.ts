@@ -21349,7 +21349,7 @@ test('a nearest text may be a string or a title and rows: the box, the live regi
   hover(el, 80, 75);
   expect(tipLines(el)).toEqual(lines);
   const [title, first, second] = tipRowsOf(el);
-  expect(title!.style.fontWeight).toBe('bold');
+  expect(getComputedStyle(title!).fontWeight).toBe('700');
   expect(swatchOf(title)!.style.backgroundColor).toBe('rgb(255, 0, 0)');
   expect([swatchOf(first), swatchOf(second)]).toEqual([undefined, undefined]);
   expect(first!.children[1]!.textContent).toBe('0.25');
@@ -32967,3 +32967,122 @@ test.each([
     expect(faceOfText(el, text)).toEqual(['300', '14px', 'italic']);
   },
 );
+
+/** The computed weight, size and style of the tooltip's title and of its first row's value. */
+const tipFaces = (el: ParentNode) => {
+  const [title, row] = tipRowsOf(el);
+  return [title!, row!.children[1]!].map(e => {
+    const s = getComputedStyle(e);
+    return [s.fontWeight, s.fontSize, s.fontStyle];
+  });
+};
+const onPage = (css: Record<string, string>) => {
+  const { style } = document.documentElement;
+  for (const [k, v] of Object.entries(css)) style.setProperty(k, v);
+  onTestFinished(() => Object.keys(css).forEach(k => style.removeProperty(k)));
+};
+
+test.each([
+  ['with', [fonts()]],
+  ['without', []],
+])(
+  'the tooltip variables on the page style its box and its title on plot() %s fonts(), as they change',
+  (_, use) => {
+    const el = inFamily(UI);
+    plot(el, { ...frame, marks: [lineA()], use: [...use, tooltip(X_TIP)] });
+    hover(el, 50, 50);
+    expect(tipFaces(el)).toEqual([
+      ['700', '12px', 'normal'],
+      ['400', '12px', 'normal'],
+    ]);
+    onPage({
+      '--swiftplot-tooltip-font-weight': '300',
+      '--swiftplot-tooltip-font-size': '15px',
+      '--swiftplot-tooltip-font-style': 'italic',
+    });
+    expect(tipFaces(el)).toEqual([
+      ['700', '15px', 'italic'],
+      ['300', '15px', 'italic'],
+    ]);
+    onPage({
+      '--swiftplot-tooltip-title-font-weight': '900',
+      '--swiftplot-tooltip-title-font-size': '18px',
+      '--swiftplot-tooltip-title-font-style': 'normal',
+    });
+    expect(tipFaces(el)).toEqual([
+      ['900', '18px', 'normal'],
+      ['300', '15px', 'italic'],
+    ]);
+  },
+);
+
+test("a tooltip size variable takes any CSS length, and a title weight that is no weight leaves the title at the box's", () => {
+  const el = inFamily(
+    UI,
+    '--swiftplot-tooltip-font-size: 1.5em; --swiftplot-tooltip-title-font-weight: heavy',
+  );
+  plot(el, { ...frame, marks: [lineA()], use: [tooltip(X_TIP)] });
+  hover(el, 50, 50);
+  expect(tipFaces(el)).toEqual([
+    ['400', '18px', 'normal'],
+    ['400', '18px', 'normal'],
+  ]);
+});
+
+test("beside a loupe the tooltip's box keeps its variables", async () => {
+  const el = inFamily(
+    UI,
+    '--swiftplot-tooltip-font-weight: 300; --swiftplot-tooltip-title-font-style: italic',
+  );
+  plot(el, { ...wide, marks: [lineA()], use: [tooltip(X_TIP), loupe()] });
+  hover(el, 300, 200);
+  const { tip, lens } = await pairOf(el);
+  expect([shows(tip), shows(lens)]).toEqual([true, true]);
+  expect(tipFaces(el)).toEqual([
+    ['700', '12px', 'italic'],
+    ['700', '12px', 'normal'],
+  ]);
+  expect(getComputedStyle(tip).fontWeight).toBe('300');
+});
+
+test('a tooltip styled by its variables is not in the picture', async () => {
+  const el = inFamily(
+    UI,
+    '--swiftplot-tooltip-font-weight: 900; --swiftplot-tooltip-font-size: 20px; --swiftplot-tooltip-title-font-size: 30px',
+  );
+  const chart = plot(el, { ...frame, width: 200, marks: [lineA()], use: [tooltip(X_TIP)] });
+  const before = (await decode(await toBlob(chart, { scale: 1 }))).all;
+  hover(el, 100, 50);
+  expect(tipOf(el)()).toBe(true);
+  expect(tipFaces(el)[1]).toEqual(['900', '20px', 'normal']);
+  expect(sameImage((await decode(await toBlob(chart, { scale: 1 }))).all, before)).toBe(true);
+});
+
+test('fonts({ weight: 700, size: 16 }) writes the tooltip, the loupe caption and the table bold at 16 px, in the margins of a 16 px chart', async () => {
+  const made = (css: string, options: FontOptions) => {
+    const el = inFamily(UI, css);
+    const onLayout = vi.fn();
+    plot(el, {
+      ...wide,
+      margin: undefined,
+      x: { domain: [0, 10], label: 'across' },
+      y: { domain: [0, 1000], label: 'up' },
+      marks: [lineA()],
+      use: [fonts(options), tooltip(X_TIP), loupe(), table(X_TIP), onLayoutOf(onLayout)],
+    });
+    return { el, margin: lastLaid(onLayout).margin };
+  };
+  const { el, margin } = made('', { weight: 700, size: 16 });
+  expect(margin).toEqual(made('--swiftplot-font-size: 16px', { weight: 700 }).margin);
+  expect(margin).not.toEqual(made('', { weight: 700 }).margin);
+  const face = (e: Element) => [getComputedStyle(e).fontWeight, getComputedStyle(e).fontSize];
+  hover(el, 300, 200);
+  await pairOf(el);
+  expect(tipFaces(el)).toEqual([
+    ['700', '16px', 'normal'],
+    ['700', '16px', 'normal'],
+  ]);
+  expect(face(loupeBits(el).caption!)).toEqual(['700', '16px']);
+  el.querySelector('button')!.click();
+  expect(face(el.querySelector('td')!)).toEqual(['700', '16px']);
+});
