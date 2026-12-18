@@ -245,7 +245,9 @@ export function arcs(o: ArcsOptions): Mark {
         color,
         font: own,
       } = typeof given === 'object' ? given : { value: given };
-      const { family, ...asked } = typeof own === 'object' ? own : { family: own };
+      const { family: named, ...asked } = typeof own === 'object' ? own : { family: own };
+      // '' names no family, as on 0.17; a string is the value's alone, an object's family both lines'.
+      const family = named || undefined;
       const sized = fontFor('centerSize');
       const ownSize = asked.size ?? (sized === base ? undefined : sized.size);
       const under = faceIn(fontFor('center'));
@@ -257,7 +259,7 @@ export function arcs(o: ArcsOptions): Mark {
           ? base
           : base.in(f ?? base.family, s, face, !!face || f !== undefined);
       const main = fontAt(ownSize ?? base.size, family);
-      const below = fontAt(ownSize ? ownSize / 1.5 : base.size);
+      const below = fontAt(ownSize ? ownSize / 1.5 : base.size, typeof own === 'object' ? family : undefined);
       const scale = ownSize || !caption ? 1 : 1.5;
       // At 12px the value's box is 24 px tall and the caption's 16, 2 px apart, the pair centred on the hole.
       const [high, low] = [(16 * main.size * scale * dpr) / 12, (16 * below.size * dpr) / 12];

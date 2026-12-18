@@ -1002,13 +1002,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -1024,13 +1027,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -1049,13 +1055,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -1074,13 +1083,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -1099,13 +1111,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -1124,13 +1139,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -1326,14 +1344,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -1393,14 +1417,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -1453,14 +1483,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -1527,15 +1563,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -1623,15 +1663,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -1705,15 +1749,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -3587,13 +3635,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -3609,13 +3660,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -3634,13 +3688,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -3659,13 +3716,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -3684,13 +3744,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -3709,13 +3772,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -3884,14 +3950,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -3951,14 +4023,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -4011,14 +4089,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -4085,15 +4169,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -4181,15 +4269,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -4263,15 +4355,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -5988,13 +6084,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -6010,13 +6109,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -6035,13 +6137,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -6060,13 +6165,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -6085,13 +6193,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -6110,13 +6221,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -6360,14 +6474,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -6427,14 +6547,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -6487,14 +6613,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -6561,15 +6693,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -6657,15 +6793,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -6739,15 +6879,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -6953,11 +7097,13 @@
                   "enum": ["end", "cap"]
                 },
                 "rotate": {
-                  "description": "Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. Given, 0 included, every label is written at that angle, or none where two would meet; left out, they are all level, else, on upright bars, all turned -90, else none.",
-                  "type": "number"
+                  "description": "Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. Given, 0 included, every label is written at that angle, or none where two would meet; left out, they are all level, else, on upright bars, all turned -90, else none. The chart's edge and a rule's or a zone's text still leave a single label out.",
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
                 },
                 "overlap": {
-                  "description": "`'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, the labels are written all together or not at all.",
+                  "description": "`'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, labels that would meet are written all at one angle or not at all; the chart's edge and a rule's or a zone's text still leave a single label out.",
                   "const": "drop"
                 }
               },
@@ -8646,13 +8792,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -8668,13 +8817,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -8693,13 +8845,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -8718,13 +8873,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -8743,13 +8901,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -8768,13 +8929,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -8899,14 +9063,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -8966,14 +9136,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -9026,14 +9202,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -9100,15 +9282,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -9196,15 +9382,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -9278,15 +9468,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -10507,13 +10701,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -10529,13 +10726,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -10554,13 +10754,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -10579,13 +10782,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -10604,13 +10810,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -10629,13 +10838,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -10712,13 +10924,16 @@
                               "enum": ["normal", "bold"]
                             },
                             {
-                              "type": "number"
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 1000
                             }
                           ]
                         },
                         "size": {
                           "description": "A size in CSS px.",
-                          "type": "number"
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         },
                         "style": {
                           "description": "Upright or italic.",
@@ -11024,13 +11239,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -11046,13 +11264,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11071,13 +11292,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11096,13 +11320,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11121,13 +11348,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11146,13 +11376,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11488,13 +11721,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -11510,13 +11746,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11535,13 +11774,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11560,13 +11802,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11585,13 +11830,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11610,13 +11858,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11929,13 +12180,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -11951,13 +12205,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -11976,13 +12233,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12001,13 +12261,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12026,13 +12289,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12051,13 +12317,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12461,13 +12730,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -12483,13 +12755,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12508,13 +12783,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12533,13 +12811,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12558,13 +12839,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -12583,13 +12867,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -13308,13 +13595,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -13330,13 +13620,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -13355,13 +13648,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -13380,13 +13676,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -13405,13 +13704,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -13430,13 +13732,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -14073,13 +14378,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -14095,13 +14403,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -14120,13 +14431,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -14145,13 +14459,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -14170,13 +14487,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -14195,13 +14515,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -15530,13 +15853,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -15552,13 +15878,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -15577,13 +15906,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -15602,13 +15934,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -15627,13 +15962,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -15652,13 +15990,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -16764,14 +17105,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -16831,14 +17178,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -16891,14 +17244,20 @@
                       {
                         "type": "array",
                         "items": {
-                          "type": "number"
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "contains": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
                         }
                       }
                     ]
                   },
                   "width": {
                     "description": "The line's width in CSS pixels, a finite number above 0.",
-                    "type": "number"
+                    "type": "number",
+                    "exclusiveMinimum": 0
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -16965,15 +17324,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -17061,15 +17424,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -17143,15 +17510,19 @@
                         "properties": {
                           "angle": {
                             "description": "Degrees from level, -90 to 90; 45 rises to the right.",
-                            "type": "number"
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
                           "gap": {
                             "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           },
                           "width": {
                             "description": "The width of a line in CSS pixels, a finite number above 0.",
-                            "type": "number"
+                            "type": "number",
+                            "exclusiveMinimum": 0
                           }
                         },
                         "additionalProperties": false
@@ -17372,13 +17743,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -17394,13 +17768,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -17419,13 +17796,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -17444,13 +17824,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -17469,13 +17852,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -17494,13 +17880,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18373,13 +18762,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -18395,13 +18787,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18420,13 +18815,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18445,13 +18843,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18470,13 +18871,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18495,13 +18899,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18838,13 +19245,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -18860,13 +19270,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18885,13 +19298,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18910,13 +19326,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18935,13 +19354,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -18960,13 +19382,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -19248,13 +19673,16 @@
                   "enum": ["normal", "bold"]
                 },
                 {
-                  "type": "number"
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1000
                 }
               ]
             },
             "size": {
               "description": "A size in CSS px.",
-              "type": "number"
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             "style": {
               "description": "Upright or italic.",
@@ -19270,13 +19698,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -19295,13 +19726,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -19320,13 +19754,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -19345,13 +19782,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",
@@ -19370,13 +19810,16 @@
                       "enum": ["normal", "bold"]
                     },
                     {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
                     }
                   ]
                 },
                 "size": {
                   "description": "A size in CSS px.",
-                  "type": "number"
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 },
                 "style": {
                   "description": "Upright or italic.",

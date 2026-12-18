@@ -4,7 +4,7 @@ import { owns, presses } from './features/pointer.js';
 import { circleIn, extentIn, turnAt } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { fontAt, fontOf, numberText, widest as widestOf, type Font } from './text.js';
+import { fontAt, fontInto, fontOf, numberText, widest as widestOf, type Font } from './text.js';
 import { clamp, same } from './shared.js';
 import { light, type Theme } from './theme.js';
 import type {
@@ -646,7 +646,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         const e = doc.createElement('div');
         e.textContent = s;
         e.style.cssText = `position:absolute;white-space:nowrap;left:${x}px;top:${y}px;transform:${transform}`;
-        if (f) e.style.font = f.css;
+        if (f) fontInto(e.style, f);
         labels.appendChild(e);
       };
       for (const t of xs.ticks) {

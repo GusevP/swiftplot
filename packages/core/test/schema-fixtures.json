@@ -2489,5 +2489,286 @@
         }
       }
     }
+  },
+  "limits": {
+    "valid": [
+      {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "rules": [{ "y": 1, "dash": [0, 6], "width": 0.5 }]
+        }
+      },
+      {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "zones": [
+            { "y": [0, 1], "hatch": { "angle": -90, "gap": 0.5, "width": 0.5 } },
+            { "y": [1, 2], "hatch": { "angle": 90 } }
+          ]
+        }
+      },
+      {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "text": { "rotate": -90 }
+        }
+      },
+      {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "text": { "rotate": 90 },
+          "font": { "weight": 1, "size": 0.5, "tick": { "weight": 1000 } }
+        }
+      },
+      {
+        "chart": "pie",
+        "props": {
+          "data": [
+            { "l": "a", "v": 1 },
+            { "l": "b", "v": 2 }
+          ],
+          "label": "l",
+          "value": "v",
+          "inner": 0.6,
+          "center": {
+            "value": "3",
+            "caption": "all",
+            "font": { "family": "serif", "weight": 1000, "size": 0.5 }
+          }
+        }
+      }
+    ],
+    "invalid": {
+      "a rule with an empty dash": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "rules": [{ "y": 1, "dash": [] }]
+        }
+      },
+      "a rule with a dash of all 0": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "rules": [{ "y": 1, "dash": [0, 0] }]
+        }
+      },
+      "a rule with a negative dash": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "rules": [{ "y": 1, "dash": [-1, 6] }]
+        }
+      },
+      "a rule of width 0": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "rules": [{ "y": 1, "width": 0 }]
+        }
+      },
+      "a rule of negative width": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "rules": [{ "y": 1, "width": -1 }]
+        }
+      },
+      "a hatch angle past 90": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "zones": [{ "y": [0, 1], "hatch": { "angle": 90.5 } }]
+        }
+      },
+      "a hatch angle past -90": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "zones": [{ "y": [0, 1], "hatch": { "angle": -91 } }]
+        }
+      },
+      "a hatch gap of 0": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "zones": [{ "y": [0, 1], "hatch": { "gap": 0 } }]
+        }
+      },
+      "a hatch width of 0": {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1 },
+            { "x": 2, "y": 2 }
+          ],
+          "x": "x",
+          "y": "y",
+          "zones": [{ "y": [0, 1], "hatch": { "width": 0 } }]
+        }
+      },
+      "bar text turned past 90": {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "text": { "rotate": 90.5 }
+        }
+      },
+      "bar text turned past -90": {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "text": { "rotate": -91 }
+        }
+      },
+      "a font weight of 0": {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "font": { "weight": 0 }
+        }
+      },
+      "a font weight past 1000": {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "font": { "weight": 1001 }
+        }
+      },
+      "a font size of 0": {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "font": { "size": 0 }
+        }
+      },
+      "a role font size below 0": {
+        "chart": "bar",
+        "props": {
+          "data": [
+            { "c": "a", "n": 1 },
+            { "c": "b", "n": 2 }
+          ],
+          "x": "c",
+          "y": "n",
+          "font": { "tick": { "size": -1 } }
+        }
+      },
+      "a centre font weight past 1000": {
+        "chart": "pie",
+        "props": {
+          "data": [
+            { "l": "a", "v": 1 },
+            { "l": "b", "v": 2 }
+          ],
+          "label": "l",
+          "value": "v",
+          "inner": 0.6,
+          "center": { "value": "3", "caption": "all", "font": { "weight": 1001 } }
+        }
+      },
+      "a centre font size of 0": {
+        "chart": "pie",
+        "props": {
+          "data": [
+            { "l": "a", "v": 1 },
+            { "l": "b", "v": 2 }
+          ],
+          "label": "l",
+          "value": "v",
+          "inner": 0.6,
+          "center": { "value": "3", "caption": "all", "font": { "size": 0 } }
+        }
+      }
+    }
   }
 }

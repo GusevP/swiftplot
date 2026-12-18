@@ -199,6 +199,17 @@ describe('the fixtures', () => {
     expect(validate(f)).toBe(false);
   });
 
+  test.each(fixtures.limits.valid.map(f => [JSON.stringify(f.props).slice(0, 80), f]))(
+    'validate at the limits the charts take: %s',
+    (_, f) => {
+      expect(validate(f), JSON.stringify(validate.errors)).toBe(true);
+    },
+  );
+
+  test.each(Object.entries(fixtures.limits.invalid))('reject what the charts throw for: %s', (_, f) => {
+    expect(validate(f)).toBe(false);
+  });
+
   test('type-check as the props of their kind, and the invalid ones do not', () => {
     const calls = (list: readonly unknown[]) =>
       list.map(f => {

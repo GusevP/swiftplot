@@ -121,9 +121,9 @@ export type BarText = {
   format?: ((value: number) => string) | Intl.NumberFormatOptions;
   /** `'cap'` writes each label beyond the end of its bar's error bar farther from zero; a row without both ends, or a chart without `errorBars`, writes at the bar's end. @default 'end' */
   at?: 'end' | 'cap';
-  /** Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. Given, 0 included, every label is written at that angle, or none where two would meet; left out, they are all level, else, on upright bars, all turned -90, else none. */
+  /** Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. Given, 0 included, every label is written at that angle, or none where two would meet; left out, they are all level, else, on upright bars, all turned -90, else none. The chart's edge and a rule's or a zone's text still leave a single label out. */
   rotate?: number;
-  /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, the labels are written all together or not at all. */
+  /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, labels that would meet are written all at one angle or not at all; the chart's edge and a rule's or a zone's text still leave a single label out. */
   overlap?: 'drop';
 };
 type Rule = {

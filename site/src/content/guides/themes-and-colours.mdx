@@ -106,8 +106,8 @@ then 12 px at 400, normal. So a theme's `--swiftplot-tick-font-weight` wins over
 ticks, and `font: { tick: { weight: 400 } }` wins over the theme.
 
 Each role is measured in its own font, so a bold tick widens the margin it needs, a larger legend wraps where its
-width says, and a bold value label is kept inside the chart. A role that changes only its size keeps the chart's
-quick estimate of plain numbers; one whose weight or style differs from the chart's is measured exactly.
+width says, and a bold value label is kept inside the chart. Plain numbers keep the chart's quick estimate in a
+font at weight 400 and upright, whatever its size, and are measured exactly in one of another weight or italic.
 
 The charts from data, `mount()` and `<Plot>` take the prop and read the variables. On `plot()`, `mountBare()` and
 `<BarePlot>`, the font is an import, `fonts()` in `use`, which takes the same object and has `set(options)` to change

@@ -47,7 +47,8 @@ export type BarOptions = Common & {
   /**
    * `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, the labels of every bar of the chart
    * laid in a stack or a dodge are all level, all turned -90 (upright bars only) or none, as their slots allow; with
-   * `textRotate`, at that angle or none. Anything else throws.
+   * `textRotate`, at that angle or none. The chart's edge and a rule's or a zone's text still leave a single label out.
+   * Anything else throws.
    */
   textOverlap?: 'drop';
   /**
@@ -128,7 +129,7 @@ type Arranged = Common & {
 };
 
 /** A laid bar knows its slot, which it shrinks with under its `maxWidth`. */
-export type Laid = BarOptions & { slot?: Slot };
+export type Laid = BarOptions & { slot?: Slot & { step: () => number } };
 
 /** `on`: for a stack, the member each row's label ends in, by index into `members`. */
 type Said = {
@@ -211,18 +212,28 @@ const arranged = (members: readonly Arranged[]) => {
   const drawn: Mark[] = [];
   const caps = members.flatMap(m => (m.maxWidth === undefined ? [] : [m.maxWidth]));
   const cap = caps.length ? Math.min(...caps) : undefined;
+  // Dodged series share their category column: its sort for the step is done once.
+  const steps = new Map<Col, number>();
+  const step = (at: Col) => steps.get(at) ?? steps.set(at, spacing(at, Infinity).gap).get(at)!;
   slots.forEach((slot, s) =>
     laidIn(
       slot.map(i => members[i]!),
       s,
       slots.length,
+      step,
       cap,
     ).forEach((d, k) => (drawn[slot[k]!] = d)),
   );
   return drawn;
 };
 
-const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth?: number) => {
+const laidIn = (
+  members: readonly Arranged[],
+  slot: number,
+  of: number,
+  step: (at: Col) => number,
+  maxWidth?: number,
+) => {
   const lying = !!members[0]?.horizontal;
   const values = members.map(m => (lying ? m.x : m.y));
   const stacked = members[0]?.stack !== undefined && stack(values);
@@ -243,7 +254,7 @@ const laidIn = (members: readonly Arranged[], slot: number, of: number, maxWidth
       ...(stacked && { text: undefined }),
       ...shape,
       maxWidth,
-      slot: { at, slot, of, width },
+      slot: { at, slot, of, width, step: () => step(at) },
     } as Laid;
   });
   let said: Said | undefined;
@@ -487,8 +498,6 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
   // Kept while the view's scale across the bars is, so a pan does not cut them again.
   let fit: [k: number, dpr: number, Bounds] | undefined;
-  // The distance between neighbouring categories, in units, once a label asks for it.
-  let step: number | undefined;
   const fitted = (view: View) => {
     const k = flat ? view.ky : view.kx;
     if (fit?.[0] === k && fit[1] === view.dpr) return fit[2];
@@ -543,14 +552,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const crowd: Crowd | undefined =
       said && slot && !said.drop && !view.aside
         ? {
-            slot:
-              pitch(
-                o.maxWidth,
-                flat ? view.ky : view.kx,
-                dpr,
-                slot,
-                (step ??= spacing(slot.at, Infinity).gap),
-              ) / dpr,
+            slot: pitch(o.maxWidth, flat ? view.ky : view.kx, dpr, slot, slot.step()) / dpr,
             ends: said.format
               ? Math.max(
                   ...(flat

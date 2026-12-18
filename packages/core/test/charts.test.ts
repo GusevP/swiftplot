@@ -27577,6 +27577,25 @@ test("mount()'s font over a spec's fonts() is that chart's alone: a chart beside
   expect(faces(plotted)).toEqual(own);
 });
 
+test("mount()'s update of its font, tooltip and marks together reads the new tooltip against the new marks only", () => {
+  const el = host();
+  const m = mount(el, { ...explicit(), defaults: false, tooltip: tipFrom('p') });
+  hover(el, 100, 50);
+  expect(tipRows(el)).toEqual([`p${5 * DAY}`, 'a: p0.5']);
+  const x = [0, DAY];
+  const title = (at: number) => {
+    if (at > DAY) throw new Error(`no row at ${at}`);
+    return `q${at}`;
+  };
+  m.update({
+    marks: [line({ key: 'a', label: 'a', x, y: [0.5, 0.5], color: RED, width: 4 })],
+    tooltip: { ...tipFrom('q'), title },
+    font: { weight: 700 },
+  });
+  expect(tipRows(el)?.[0]).toMatch(/^q/);
+  expect(new Set(typeset(el).map(t => t.face))).toContain('700 12px normal');
+});
+
 test("font: { weight: 700 } makes the empty text, the tooltip's rows, the loupe's caption and the table bold, and the empty text is measured bold", () => {
   const el = host();
   lineChart(el, { data: [], width: 300, height: 200, empty: 'Nothing here', font: { weight: 700 } });

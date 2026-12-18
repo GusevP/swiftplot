@@ -103,7 +103,7 @@ import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
-import { estimated, fontFrom, textWidth } from '../src/text.js';
+import { estimated, fontFrom, fontOf, textWidth } from '../src/text.js';
 import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { extentOver, loupeOf as loupeWith } from '../src/features/loupe.js';
@@ -33748,6 +33748,46 @@ test("a donut centre's weight and style are its option's, then its variable's wi
   ]);
 });
 
+test("a donut centre's object family sets both lines, a string's the value alone, and '' none, measured in the chart's font as on 0.17", () => {
+  const pen = vi.spyOn(CanvasRenderingContext2D.prototype, 'font', 'set');
+  onTestFinished(() => pen.mockRestore());
+  const families = (font: string | { family: string }) => {
+    pen.mockClear();
+    const el = inFamily(UI);
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [
+        arcs({
+          values: [1, 1],
+          colors: [RED, BLUE],
+          inner: 0.6,
+          center: { value: '1,234', caption: 'users', font },
+        }),
+      ],
+    });
+    return labelsOf(el).map(d => [d.textContent, getComputedStyle(d).fontFamily]);
+  };
+  const ui = getComputedStyle(inFamily(UI)).fontFamily;
+  expect(families({ family: 'serif' })).toEqual([
+    ['1,234', 'serif'],
+    ['users', 'serif'],
+  ]);
+  expect(families('serif')).toEqual([
+    ['1,234', 'serif'],
+    ['users', ui],
+  ]);
+  expect(families('')).toEqual([
+    ['1,234', ui],
+    ['users', ui],
+  ]);
+  expect(pen.mock.calls.length).toBeGreaterThan(0);
+  expect(pen.mock.calls.filter(([f]) => !f.endsWith(ui))).toEqual([]);
+  expect(families({ family: '' })).toEqual(families(''));
+  expect(pen.mock.calls.filter(([f]) => !f.endsWith(ui))).toEqual([]);
+});
+
 test('a donut centre at 32 px is not changed by the annotation font, nor rule text by the centre variable', () => {
   expect(centred({ value: '7', font: { size: 32 } }, '', [fonts({ annotation: { size: 10 } })])).toEqual([
     ['7', '400', '32px', 'normal'],
@@ -34014,6 +34054,61 @@ test('fonts(): a role label and the legend keep a font-variant-numeric the page 
   expect([style('12'), style('series')]).toEqual([
     ['tabular-nums', '700', '12px'],
     ['tabular-nums', '400', '14px'],
+  ]);
+});
+
+test('dodged bars with text that share their category column sort it once for the labels, not once a series', () => {
+  const x = Float64Array.from({ length: 7 }, (_, i) => i + 1);
+  const sorts = (text?: () => string) => {
+    const sort = vi.spyOn(Float64Array.prototype, 'sort');
+    plot(host(), {
+      ...frame,
+      width: 300,
+      marks: [RED, BLUE, GREEN].map(color => bar({ x, y: x.map(() => 0.5), dodge: 'd', color, text })),
+    });
+    const n = sort.mock.contexts.filter(a => (a as Float64Array).length === x.length).length;
+    sort.mockRestore();
+    return n;
+  };
+  const without = sorts();
+  expect(sorts(() => '1')).toBe(without + 1);
+});
+
+test('a font keeps the 64 variants asked for last, and measures again only those, however many sizes a slider asked for', () => {
+  const font = fontOf(document, UI);
+  const first = font.in(UI, 10);
+  const held = font.in(UI, 99);
+  for (let i = 1; i <= 200; i++) {
+    font.in(UI, 10 + i / 10).width('Ab');
+    expect(font.in(UI, 99)).toBe(held);
+  }
+  expect(font.in(UI, 10 + 200 / 10)).toBe(font.in(UI, 30));
+  expect(font.in(UI, 10)).not.toBe(first);
+  const measured = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText');
+  onTestFinished(() => measured.mockRestore());
+  font.remeasure();
+  expect(measured.mock.calls.length).toBeLessThanOrEqual(64);
+  expect(measured.mock.calls.length).toBeGreaterThan(0);
+});
+
+test('fonts(): a role tick and axis title keep the font-feature-settings and font-variation-settings the page gives the chart', () => {
+  const el = inFamily(UI, 'font-feature-settings: "tnum"; font-variation-settings: "wght" 500');
+  plot(el, {
+    ...frame,
+    width: 300,
+    height: 200,
+    margin: undefined,
+    x: { domain: [0, 10], label: 'days' },
+    marks: [flat(0.5)],
+    use: [fonts({ tick: { weight: 600 }, axisTitle: { weight: 600 } })],
+  });
+  const style = (text: string) => {
+    const s = getComputedStyle(written(el, text));
+    return [s.fontFeatureSettings, s.fontVariationSettings, s.fontWeight];
+  };
+  expect([style('10'), style('days')]).toEqual([
+    ['"tnum"', '"wght" 500', '600'],
+    ['"tnum"', '"wght" 500', '600'],
   ]);
 });
 

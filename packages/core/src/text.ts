@@ -66,8 +66,11 @@ export function fontOf(
     /** Another family, by default at this size and face and with its numbers measured, as a label in a font of its own; kept, and measured again with this one. */
     in(f: string, s = size, w = face, e = true) {
       const key = w + s + f + e;
-      let other = others.get(key);
-      if (!other) others.set(key, (other = fontOf(doc, f, s, e, added, w)));
+      const other = others.get(key) ?? fontOf(doc, f, s, e, added, w);
+      others.delete(key);
+      others.set(key, other);
+      // A size slider would keep a variant per step: the one asked for longest ago goes.
+      if (others.size > 64) others.delete(others.keys().next().value!);
       return other;
     },
     /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */

@@ -173,8 +173,8 @@ function open(
       const listed = given && ('tip' in given ? given : { tip: given });
       const added = { ...add(props, context, held), shown: listed && grouping(listed.tip) };
       const hold = () => {
-        held = added;
         f?.adopt();
+        held = added;
         added.adopt?.();
       };
       return {

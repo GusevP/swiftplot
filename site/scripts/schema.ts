@@ -26,6 +26,25 @@ const data: Record<string, Schema> = {
   pairs: { type: ['array', 'null'], items: { type: 'array', minItems: 2, maxItems: 2 } },
 };
 
+/**
+ * What the renderer rejects of a prop its type lets through, by the type alias that declares the prop and its name:
+ * merged into the prop's branch of that `type`.
+ */
+const LIMITS: Record<string, Schema> = {
+  'Rule.dash': {
+    type: 'array',
+    items: { type: 'number', minimum: 0 },
+    contains: { type: 'number', exclusiveMinimum: 0 },
+  },
+  'Rule.width': { type: 'number', exclusiveMinimum: 0 },
+  'ZoneOptions.angle': { type: 'number', minimum: -90, maximum: 90 },
+  'ZoneOptions.gap': { type: 'number', exclusiveMinimum: 0 },
+  'ZoneOptions.width': { type: 'number', exclusiveMinimum: 0 },
+  'BarText.rotate': { type: 'number', minimum: -90, maximum: 90 },
+  'FontFace.weight': { type: 'number', minimum: 1, maximum: 1000 },
+  'FontFace.size': { type: 'number', exclusiveMinimum: 0 },
+};
+
 const src = fileURLToPath(new URL('../../packages/core/src/', import.meta.url));
 export const out = fileURLToPath(new URL('../../packages/core/schema.json', import.meta.url));
 export const allowlist = fileURLToPath(new URL('./schema-props.txt', import.meta.url));
@@ -82,6 +101,21 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
     )[0]!;
     const flat = text.replace(/\s+/g, ' ').trim();
     return flat ? { description: flat } : {};
+  };
+
+  const limited = new Set<string>();
+  const limit = (p: ts.Symbol, s: Schema): Schema => {
+    const at = (p.declarations ?? [])
+      .map(d => `${ts.findAncestor(d, ts.isTypeAliasDeclaration)?.name.text}.${p.name}`)
+      .find(k => k in LIMITS);
+    if (!at) return s;
+    limited.add(at);
+    const bound = LIMITS[at]!;
+    const fits = (b: Schema) => b.type === bound.type;
+    if (fits(s)) return { ...s, ...bound };
+    const branches = s.anyOf as Schema[] | undefined;
+    if (!branches?.some(fits)) fail(`${at} has no branch of the type it limits`);
+    return { ...s, anyOf: branches!.map(b => (fits(b) ? { ...b, ...bound } : b)) };
   };
 
   const TYPED = /^(Big)?(Int|Uint|Float)\d+(Clamped)?Array$/;
@@ -146,7 +180,7 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
           }
           fail(`${where}.${p.name} is required and has no JSON form`);
         }
-        properties[p.name] = { ...describe(p), ...s };
+        properties[p.name] = { ...describe(p), ...limit(p, s) };
         if (!optional) required.push(p.name);
       }
       const index = checker.getIndexTypeOfType(t, ts.IndexKind.String);
@@ -203,7 +237,7 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
         const s = shaped && p.name === 'data' ? data[shape]! : json(checker.getTypeOfSymbol(p), where);
         if (s === NEVER) continue;
         if (!s) fail(`${where} has no JSON form`);
-        properties[p.name] = { ...describe(p), ...s };
+        properties[p.name] = { ...describe(p), ...limit(p, s) };
       }
       return [properties];
     });
@@ -228,6 +262,9 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
     };
   };
 
+  const $defs = Object.fromEntries(kinds.map(k => [k, kindSchema(k)]));
+  const unused = Object.keys(LIMITS).filter(k => !limited.has(k));
+  if (unused.length) fail(`no prop is ${unused.join(', ')}`);
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     title: 'swiftplot easy chart',
@@ -240,7 +277,7 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
       required: ['chart', 'props'],
       additionalProperties: false,
     })),
-    $defs: Object.fromEntries(kinds.map(k => [k, kindSchema(k)])),
+    $defs,
   };
 }
 
