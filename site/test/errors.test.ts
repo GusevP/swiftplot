@@ -232,6 +232,15 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "text.align takes 'start', 'center' or 'end'": () => ({
     rules: [{ y: 1, text: { value: 'a', align: 'left' } }],
   }),
+  'text takes a string or { value, align, verticalAlign, color }': () => ({
+    zones: [{ y: [0, 1], text: { value: 'a', side: 'left' } }],
+  }),
+  "text.verticalAlign takes 'top', 'middle' or 'bottom'": () => ({
+    zones: [{ y: [0, 1], text: { value: 'a', verticalAlign: 'center' } }],
+  }),
+  'hatch takes true or { angle, gap, width }': () => ({ zones: [{ y: [0, 1], hatch: false }] }),
+  'hatch.angle takes -90 to 90': () => ({ zones: [{ y: [0, 1], hatch: { angle: 135 } }] }),
+  'hatch.gap and hatch.width take a number above 0': () => ({ zones: [{ y: [0, 1], hatch: { gap: 0 } }] }),
   'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),
   'yAxis.reverse applies to horizontal bars': () => ({ yAxis: { reverse: true } }),
   'yAxis.reverse applies to a text y': c => ({

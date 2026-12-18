@@ -5314,6 +5314,101 @@ test('the easy rules take dash, width and a text object, and throw what rule() t
     }
 });
 
+test('the easy zones take hatch and a text object, and throw what zone() throws with the chart name and index, at build, on update and with no data', () => {
+  const text = { value: 'low', align: 'end', verticalAlign: 'bottom', color: RED } as const;
+  for (const chart of [lineChart, areaChart, barChart, scatterChart]) {
+    const spec = chart.spec({ data: BOTH, y: 'sun', zones: [{ y: [1, 2], hatch: { angle: -45 }, text }] });
+    expect(spec.marks[0]!.options).toEqual({
+      key: 'zone:0',
+      y1: 1,
+      y2: 2,
+      hatch: { angle: -45 },
+      text,
+      color: light.muted,
+    });
+    const stray = chart.spec({ data: BOTH, y: 'sun', zones: [{ y: [1, 2], alpha: 1 } as never] });
+    expect(stray.marks[0]!.options).toEqual({ key: 'zone:0', y1: 1, y2: 2, color: light.muted });
+  }
+  const wrong = [
+    [{ y: [0, 1], hatch: false }, 'zones[1].hatch takes true or { angle, gap, width }'],
+    [{ y: [0, 1], hatch: { spacing: 4 } }, 'zones[1].hatch takes true or { angle, gap, width }'],
+    [{ y: [0, 1], hatch: { angle: 91 } }, 'zones[1].hatch.angle takes -90 to 90'],
+    [{ y: [0, 1], hatch: { gap: 0 } }, 'zones[1].hatch.gap and hatch.width take a number above 0'],
+    [{ y: [0, 1], hatch: { width: -1 } }, 'zones[1].hatch.gap and hatch.width take a number above 0'],
+    [
+      { y: [0, 1], text: { value: 'a', side: 'left' } },
+      'zones[1].text takes a string or { value, align, verticalAlign, color }',
+    ],
+    [
+      { y: [0, 1], text: { value: 'a', align: 'left' } },
+      "zones[1].text.align takes 'start', 'center' or 'end'",
+    ],
+    [
+      { y: [0, 1], text: { value: 'a', verticalAlign: 'center' } },
+      "zones[1].text.verticalAlign takes 'top', 'middle' or 'bottom'",
+    ],
+  ] as const;
+  for (const [given, message] of wrong)
+    for (const [name, chart, fields] of SECONDS) {
+      const zones = [{ y: [0, 1] }, given];
+      const at = `${name} ${JSON.stringify(given)}`;
+      const said = name.split(' ')[0] + ': ' + message;
+      expect(() => chart.spec({ data: BOTH, ...fields, zones }), at).toThrow(said);
+      expect(() => chart.spec({ data: [], ...fields, zones }), at).toThrow(said);
+      const el = host();
+      const drawn = chart(el, {
+        ...BOX,
+        data: BOTH,
+        ...fields,
+        zones: [{ y2: [0, 100], color: PURE, alpha: 1 }],
+      });
+      const before = pixel(el, 50, 50);
+      expect(() => drawn.update({ zones }), at).toThrow(said);
+      expect(() => drawn.update({ data: [], zones }), at).toThrow(said);
+      expect(pixel(el, 50, 50), at).toEqual(before);
+      drawn.destroy();
+    }
+});
+
+test("a hatched zone's lines stand apart from its fill on an easy chart in light and dark, at 45° and -45° side by side", () => {
+  const rows = Array.from({ length: 11 }, (_, i) => ({ x: i, v: i }));
+  for (const theme of ['light', 'dark'] as const) {
+    let layout!: Layout;
+    const drawn = (hatched: boolean) => {
+      const el = host();
+      lineChart(el, {
+        ...BOX,
+        width: 200,
+        data: rows,
+        x: 'x',
+        y: 'v',
+        theme,
+        onLayout: l => (layout = l),
+        zones: [
+          { x: [1, 5], ...(hatched && { hatch: true }) },
+          { x: [5, 9], ...(hatched && { hatch: { angle: -45 } }) },
+        ],
+      });
+      return snapshot(el);
+    };
+    // The same chart with no hatch: the series line and the grid are in both, the hatch only in one.
+    const [hatched, plain] = [drawn(true), drawn(false)];
+    const [x0, x1, x2] = [1, 5, 9].map(v => layout.xPx!(v));
+    for (const [from, to] of [
+      [x0!, x1!],
+      [x1!, x2!],
+    ] as const) {
+      // The canvas is filled with the theme's surface: its red is the grey seen.
+      const apart: number[] = [];
+      for (let x = Math.ceil(from) + 2; x < to - 2; x++)
+        apart.push(Math.abs(hatched(x, 60)[0]! - plain(x, 60)[0]!));
+      const at = `${theme} from ${from}`;
+      expect(Math.max(...apart), at).toBeGreaterThan(20);
+      expect(Math.min(...apart), at).toBeLessThanOrEqual(2);
+    }
+  }
+});
+
 test('a 2 px zero line on barChart through rules: [{ y: 0, width: 2 }], in the theme text colour, solid', () => {
   const el = host();
   barChart(el, { ...BOX, data: [{ c: 'a', v: 3 }], x: 'c', y: 'v', rules: [{ y: 0, width: 2 }] });

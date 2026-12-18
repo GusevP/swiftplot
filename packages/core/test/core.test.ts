@@ -72,6 +72,7 @@ import {
   zoom,
 } from '../src/index.js';
 import type {
+  AnnotationText,
   ArcsOptions,
   Axis,
   BarOptions,
@@ -92,6 +93,7 @@ import type {
   Smooth,
   TooltipOptions,
   TooltipSeries,
+  ZoneOptions,
 } from '../src/index.js';
 import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
@@ -124,6 +126,7 @@ import {
   uiHost,
   other as framed,
   pixel,
+  snapshot,
   hover,
   touch,
   at,
@@ -15638,7 +15641,7 @@ test('a grouped backdrop stays under the other marks when its group is focused',
   expect(pixel(el, 50, 30)).toEqual([0, 0, 255, 255]);
 });
 
-test('a zone seen as a thin sliver at the right or bottom edge drops its text', () => {
+test('a zone seen as a thin sliver at the right or bottom edge has its text beside it, inside the plot', () => {
   const wide = { ...ZONED, width: 200, height: 200, margin: { top: 10, right: 60, bottom: 60, left: 10 } };
   const right = host();
   plot(right, {
@@ -15646,17 +15649,267 @@ test('a zone seen as a thin sliver at the right or bottom edge drops its text', 
     view: { x: [0, 10] },
     marks: [zone({ x1: 9.85, x2: 12, color: BLUE, text: 'edge' })],
   });
-  expect(labelsOf(right).map(d => d.textContent)).not.toContain('edge');
+  const [r] = labelsOf(right).map(styleBox);
+  expect(r!.right).toBeCloseTo(140 - 2 - 4, 2);
+  expect(r!.left).toBeGreaterThanOrEqual(10);
   const bottom = host();
   plot(bottom, {
     ...wide,
     y: { domain: [0, 10], label: '' },
     marks: [zone({ y1: -1, y2: 0.15, color: BLUE, text: 'edge' })],
   });
-  expect(labelsOf(bottom).map(d => d.textContent)).not.toContain('edge');
+  const [b] = labelsOf(bottom).map(styleBox);
+  expect(b!.bottom).toBeCloseTo(140 - 2 - 1, 2);
   const inside = host();
   plot(inside, { ...wide, marks: [zone({ x1: 2, x2: 6, color: BLUE, text: 'edge' })] });
-  expect(labelsOf(inside).map(d => d.textContent)).toContain('edge');
+  expect(labelsOf(inside).map(styleBox)).toEqual([
+    {
+      left: expect.closeTo(10 + 26 + 4, 2),
+      top: expect.closeTo(10 + 2, 2),
+      right: expect.any(Number),
+      bottom: expect.closeTo(28, 2),
+    },
+  ]);
+});
+
+// A label's box in CSS px, from its style.
+const styleBox = (d: HTMLElement) => {
+  const [left, top, width, height] = ['left', 'top', 'width', 'lineHeight'].map(k =>
+    parseFloat(d.style[k as 'left']),
+  );
+  return { left: left!, top: top!, right: left! + width!, bottom: top! + height! };
+};
+
+const HATCHED = {
+  ...ZONED,
+  x: { domain: [0, 10], label: '' },
+  y: { domain: [0, 10], label: '' },
+} satisfies Partial<Options>;
+// Upright lines 1 px wide and 5 px apart from the plot's left edge at 10: each a whole pixel, at 16 and 22, not 15 or 17.
+const upright = (o: Partial<ZoneOptions> = {}) =>
+  zone({ x1: -100, x2: 100, color: BLUE, alpha: 0.2, hatch: { angle: 90, gap: 5 }, ...o } as ZoneOptions);
+// Off the grid lines, which fall every 8 px from 10.
+const alphas = (el: HTMLElement, xs: number[], y = 54) => xs.map(x => pixel(el, x, y)[3]!);
+
+test('a hatched zone draws its lines over its fill at 1x and 2x, anchored to the plot so a pan leaves them still', () => {
+  const was = devicePixelRatio;
+  try {
+    for (const dpr of [1, 2]) {
+      Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+      const el = host();
+      const chart = plot(el, { ...HATCHED, marks: [upright()] });
+      // On a line 0.5 over 0.2: 0.6, so 153; beside and between them the fill's 0.2, 51.
+      const xs = [16, 22, 15, 17, 12];
+      const seen = alphas(el, xs);
+      const at = `dpr ${dpr}`;
+      for (const [i, a] of seen.entries())
+        expect(Math.abs(a - (i < 2 ? 153 : 51)), `${at} x ${xs[i]}`).toBeLessThanOrEqual(3);
+      chart.update({ ...HATCHED, x: { domain: [0.3, 10.3], label: '' }, marks: [upright()] });
+      expect(alphas(el, xs), at).toEqual(seen);
+      chart.update({ ...HATCHED, marks: [upright({ hatch: undefined })] });
+      expect(alphas(el, xs), at).toEqual(xs.map(() => seen[2]));
+      chart.update({ ...HATCHED, marks: [upright()] });
+      expect(alphas(el, xs), at).toEqual(seen);
+    }
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test('hatched zones side by side at 45° or -45° meet as one band, overlapping ones both draw, and one partly outside is cut to the plot', () => {
+  for (const angle of [45, -45]) {
+    const hatch = { angle };
+    const two = host();
+    plot(two, {
+      ...HATCHED,
+      marks: [zone({ x1: 0, x2: 5, color: BLUE, hatch }), zone({ x1: 5, x2: 10, color: BLUE, hatch })],
+    });
+    const one = host();
+    plot(one, { ...HATCHED, marks: [zone({ x1: 0, x2: 10, color: BLUE, hatch })] });
+    const [a, b] = [snapshot(two), snapshot(one)];
+    let worst = 0;
+    const seen = new Set<number>();
+    for (let x = 10; x < 90; x++)
+      for (let y = 10; y < 90; y++) {
+        worst = Math.max(worst, Math.abs(a(x, y)[3]! - b(x, y)[3]!));
+        seen.add(b(x, y)[3]!);
+      }
+    expect(worst, `${angle}°`).toBeLessThanOrEqual(2);
+    expect(seen.size, `${angle}°`).toBeGreaterThan(2);
+  }
+  const both = host();
+  plot(both, {
+    ...HATCHED,
+    marks: [upright({ x1: 0, x2: 6 }), upright({ x1: 4, x2: 10 })],
+  });
+  const [single, twice] = [alphas(both, [12]), alphas(both, [54])];
+  expect(twice[0]).toBeGreaterThan(single[0]! + 20);
+  const out = host();
+  plot(out, { ...HATCHED, marks: [upright({ x1: 8, x2: 20 })] });
+  expect(alphas(out, [86, 92, 95]).map(a => a > 0)).toEqual([true, false, false]);
+});
+
+test('a zero-width band draws nothing and writes nothing; a hair gap and width draw in finite time', () => {
+  const el = host();
+  plot(el, { ...HATCHED, marks: [zone({ x1: 5, x2: 5, color: BLUE, alpha: 1, hatch: true, text: 'none' })] });
+  expect(alphas(el, [49, 50, 51]).every(a => a === 0)).toBe(true);
+  expect(labelsOf(el)).toEqual([]);
+  const hair = host();
+  plot(hair, { ...HATCHED, marks: [upright({ hatch: { gap: 1e-9, width: 1e-9 } })] });
+  expect(alphas(hair, [30])[0]).toBeGreaterThan(0);
+});
+
+test('zone() checks its text and hatch when called', () => {
+  const zoned = (o: object) => () => zone({ y1: 0, y2: 1, color: BLUE, ...o } as ZoneOptions);
+  const hatch = 'zone: hatch takes true or { angle, gap, width }';
+  const angle = 'zone: hatch.angle takes -90 to 90';
+  const sized = 'zone: hatch.gap and hatch.width take a number above 0';
+  const text = 'zone: text takes a string or { value, align, verticalAlign, color }';
+  for (const [given, message] of [
+    [{ hatch: false }, hatch],
+    [{ hatch: null }, hatch],
+    [{ hatch: 'yes' }, hatch],
+    [{ hatch: [] }, hatch],
+    [{ hatch: { spacing: 4 } }, hatch],
+    [{ hatch: { angle: 90.5 } }, angle],
+    [{ hatch: { angle: -91 } }, angle],
+    [{ hatch: { angle: Number.NaN } }, angle],
+    [{ hatch: { angle: '45' } }, angle],
+    [{ hatch: { gap: 0 } }, sized],
+    [{ hatch: { width: -1 } }, sized],
+    [{ hatch: { gap: Infinity } }, sized],
+    [{ hatch: { width: '1' } }, sized],
+    [{ text: { value: 1 } }, text],
+    [{ text: { value: 'a', side: 'left' } }, text],
+    [{ text: { value: 'a', color: null } }, text],
+    [{ text: null }, text],
+    [{ text: { value: 'a', align: 'left' } }, "zone: text.align takes 'start', 'center' or 'end'"],
+    [
+      { text: { value: 'a', verticalAlign: 'center' } },
+      "zone: text.verticalAlign takes 'top', 'middle' or 'bottom'",
+    ],
+  ] as const)
+    expect(zoned(given), JSON.stringify(given)).toThrow(message);
+  for (const given of [
+    { hatch: true },
+    { hatch: {} },
+    { hatch: { angle: -90, gap: 0.5, width: 0.25 } },
+    { hatch: { angle: 90 } },
+    { hatch: undefined },
+    { text: '' },
+    { text: undefined },
+    { text: { value: '', align: 'center', verticalAlign: 'middle', color: 'red' } },
+  ])
+    expect(zoned(given), JSON.stringify(given)).not.toThrow();
+});
+
+test('a zone writes its text at each place across and down an x band and a y band, in its colour', () => {
+  const wide = { ...HATCHED, width: 200, height: 200 };
+  const cases = [
+    ['start', 'top', 50, 12],
+    ['center', 'middle', 100, 92],
+    ['end', 'bottom', 150, 172],
+  ] as const;
+  for (const band of [
+    { x1: 2, x2: 8 },
+    { y1: 2, y2: 8 },
+  ])
+    for (const [align, verticalAlign, x, top] of cases) {
+      const el = host();
+      plot(el, {
+        ...wide,
+        marks: [zone({ ...band, color: BLUE, text: { value: 'mid', align, verticalAlign, color: '#c00' } })],
+      });
+      const [d] = labelsOf(el);
+      const box = styleBox(d!);
+      const at = `${JSON.stringify(band)} ${align} ${verticalAlign}`;
+      // An x band spans the plot's height, a y band its width.
+      const [l, r, t, b] = 'x1' in band ? [46, 154, 10, 190] : [10, 190, 46, 154];
+      const across = align === 'start' ? l + 4 : align === 'end' ? r - 4 : (l + r) / 2;
+      const down = verticalAlign === 'top' ? t + 2 : verticalAlign === 'bottom' ? b - 18 : (t + b) / 2 - 8;
+      expect(
+        align === 'start' ? box.left : align === 'end' ? box.right : (box.left + box.right) / 2,
+        at,
+      ).toBeCloseTo(across, 5);
+      expect(box.top, at).toBeCloseTo(down, 5);
+      expect(d!.style.color, at).toBe('rgb(204, 0, 0)');
+      void [x, top];
+    }
+});
+
+test('a band too thin for its text has it beside, on the side with more room, and none where neither side has room', () => {
+  const wide = { ...HATCHED, width: 200, height: 200 };
+  const text = (o: Partial<AnnotationText> = {}) => ({ value: 'No data', ...o });
+  const placed = (options: Options) => {
+    const el = host();
+    plot(el, options);
+    return labelsOf(el).map(styleBox);
+  };
+  // 18 px wide, near the left: on its right, at its verticalAlign.
+  const [right] = placed({
+    ...wide,
+    marks: [zone({ x1: 1, x2: 2, color: BLUE, text: text({ verticalAlign: 'bottom' }) })],
+  });
+  expect([right!.left, right!.bottom]).toEqual([expect.closeTo(28 + 18 + 4, 2), expect.closeTo(190 - 2, 2)]);
+  // At the plot's right edge: on its left.
+  const [left] = placed({ ...wide, marks: [zone({ x1: 9, x2: 10, color: BLUE, text: text() })] });
+  expect([left!.right, left!.top]).toEqual([expect.closeTo(172 - 4, 2), expect.closeTo(12, 2)]);
+  // A 20 px band 'No data' does not fit in, as on a lineChart.
+  expect(
+    placed({ ...wide, marks: [zone({ x1: 4, x2: 5.1, color: BLUE, text: text() })] })[0]!.left,
+  ).toBeCloseTo(10 + 18 * 5.1 + 4, 0);
+  // 9 px high, in the middle: below, keeping its align.
+  const [below] = placed({
+    ...wide,
+    marks: [zone({ y1: 5, y2: 5.5, color: BLUE, text: text({ align: 'end' }) })],
+  });
+  expect([below!.right, below!.top]).toEqual([expect.closeTo(190 - 4, 2), expect.closeTo(100 + 1, 2)]);
+  // At the bottom: above.
+  const [above] = placed({ ...wide, marks: [zone({ y1: 0, y2: 0.5, color: BLUE, text: text() })] });
+  expect([above!.left, above!.bottom]).toEqual([expect.closeTo(14, 2), expect.closeTo(181 - 1, 2)]);
+  // At the top: below.
+  const [under] = placed({ ...wide, marks: [zone({ y1: 9.5, y2: 10, color: BLUE, text: text() })] });
+  expect(under!.top).toBeCloseTo(19 + 1, 2);
+  // In a plot lower than its line, wide enough for it, no text, as on 0.17.
+  expect(
+    placed({ ...wide, height: 26, marks: [zone({ x1: 0, x2: 10, color: BLUE, text: text() })] }),
+  ).toEqual([]);
+  // Neither side has room.
+  const small = { ...HATCHED, width: 60, height: 40 };
+  expect(placed({ ...small, marks: [zone({ x1: 4, x2: 6, color: BLUE, text: text() })] })).toEqual([]);
+  expect(placed({ ...small, marks: [zone({ y1: 4, y2: 6, color: BLUE, text: text() })] })).toEqual([]);
+});
+
+test("a hatched zone has its lines in toBlob's picture and in the loupe", async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...HATCHED,
+    marks: [upright(), line({ x: [0, 10], y: [5, 5], color: RED })],
+    use: [loupe({ size: [80, 40] })],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  const [on, off] = [png.at(16, 54), png.at(12, 54)];
+  // Over white, a line is bluer: less red than the fill alone.
+  expect(off[0]! - on[0]!).toBeGreaterThan(40);
+  hover(el, 50, 50);
+  await nextFrame();
+  // Along a row of the loupe, away from the red line, against the same loupe over a zone with no hatch.
+  const row = (on: HTMLElement) => {
+    const lens = snapshot(on, loupeNth(on));
+    return Array.from({ length: 80 }, (_, x) => lens(x, 8)[3]!);
+  };
+  const plain = host();
+  plot(plain, {
+    ...HATCHED,
+    marks: [upright({ hatch: undefined }), line({ x: [0, 10], y: [5, 5], color: RED })],
+    use: [loupe({ size: [80, 40] })],
+  });
+  hover(plain, 50, 50);
+  await nextFrame();
+  const [hatched, filled] = [row(el), row(plain)];
+  expect(Math.min(...filled)).toBeGreaterThan(0);
+  expect(Math.max(...hatched.map((a, x) => a - filled[x]!))).toBeGreaterThan(50);
+  expect(hatched.filter((a, x) => a === filled[x]).length).toBeGreaterThan(0);
 });
 
 test('a radar draws its rings under its series whatever their order', () => {
@@ -24727,7 +24980,8 @@ test("at a 16px --swiftplot-font-size every mark's labels keep their scaled gap 
   const across = boxes({ ...RULED, marks: [rule({ y: 5, color: BLUE, text: 'goal' })] });
   expect(across.goal).toMatchObject({ r: expect.closeTo(90 - 4 * k, 3), b: expect.closeTo(50 - k, 3) });
 
-  const zoned = boxes({ ...RULED, marks: [zone({ y1: 8, y2: 10, color: BLUE, text: 'peak' })] });
+  // 24 px high, above the 21 px line: a band lower than its line has its text beside it.
+  const zoned = boxes({ ...RULED, marks: [zone({ y1: 7, y2: 10, color: BLUE, text: 'peak' })] });
   expect(zoned.peak).toMatchObject({ l: expect.closeTo(10 + 4 * k, 3), t: expect.closeTo(10 + 2 * k, 3) });
 
   const leaf = boxes({

@@ -1304,7 +1304,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -1371,7 +1371,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -1431,7 +1431,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -1478,7 +1478,7 @@
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -1486,8 +1486,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -1529,8 +1582,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -1558,8 +1664,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -3703,7 +3862,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -3770,7 +3929,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -3830,7 +3989,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -3877,7 +4036,7 @@
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -3885,8 +4044,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -3928,8 +4140,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -3957,8 +4222,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -6020,7 +6338,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -6087,7 +6405,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -6147,7 +6465,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -6194,7 +6512,7 @@
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -6202,8 +6520,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -6245,8 +6616,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -6274,8 +6698,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -8400,7 +8877,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -8467,7 +8944,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -8527,7 +9004,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -8574,7 +9051,7 @@
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -8582,8 +9059,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -8625,8 +9155,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -8654,8 +9237,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -16103,7 +16739,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -16170,7 +16806,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -16230,7 +16866,7 @@
                             "type": "string"
                           },
                           "align": {
-                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
                           },
                           "color": {
@@ -16277,7 +16913,7 @@
           }
         },
         "zones": {
-          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`.",
+          "description": "Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -16285,8 +16921,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -16328,8 +17017,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",
@@ -16357,8 +17099,61 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written in the band's top left corner, where it fits.",
-                    "type": "string"
+                    "description": "Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "verticalAlign": {
+                            "description": "Where the text sits down a zone, `'top'` by default; a rule has none.",
+                            "enum": ["top", "bottom", "middle"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "hatch": {
+                    "description": "Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "angle": {
+                            "description": "Degrees from level, -90 to 90; 45 rises to the right.",
+                            "type": "number"
+                          },
+                          "gap": {
+                            "description": "The clear space between two lines in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          },
+                          "width": {
+                            "description": "The width of a line in CSS pixels, a finite number above 0.",
+                            "type": "number"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    ]
                   },
                   "color": {
                     "description": "A CSS colour, drawn faint; the theme's muted colour when left out.",

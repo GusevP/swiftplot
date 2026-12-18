@@ -354,21 +354,31 @@ function overlays(
   const at = (v: XValue, what: string) => (!lying ? xAt(v) : typeof v === 'number' ? v : flat(what));
   const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
   const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
+  // The mark's own message, named by the chart and the rule's or zone's place.
+  const named = (what: string, make: () => Mark) => {
+    try {
+      return make();
+    } catch (e) {
+      const m = (e as Error).message;
+      const tail = /^(rule|zone) /.test(m) ? m.slice(4) : '.' + m.replace(/^(rule|zone): /, '');
+      throw new Error(`${name}: ${what}${tail}`, { cause: e });
+    }
+  };
   return {
     under: (p.zones ?? []).map((z, i) => {
-      const o = { key: `zone:${i}`, text: z.text, color: z.color ?? theme.muted };
+      const what = `zones[${i}]`;
+      const o = { key: `zone:${i}`, text: z.text, hatch: z.hatch, color: z.color ?? theme.muted };
+      let on;
       if (z.x) {
-        const [a, b] = [at(z.x[0], `zones[${i}]`), at(z.x[1], `zones[${i}]`)];
+        const [a, b] = [at(z.x[0], what), at(z.x[1], what)];
         const half = onBand ? 0.5 : 0;
-        return zone(defined({ ...o, x1: Math.min(a, b) - half, x2: Math.max(a, b) + half }));
-      }
-      if (z.y)
-        return lying ? flat(`zones[${i}]`) : zone(defined({ ...o, y1: edge(z.y[0]), y2: edge(z.y[1]) }));
-      if (z.y2) {
-        const a = second(`zones[${i}]`);
-        return zone(defined({ ...o, y1: edge(z.y2[0], a), y2: edge(z.y2[1], a), yAxis: 'y2' }));
-      }
-      return neither(`zones[${i}]`);
+        on = { x1: Math.min(a, b) - half, x2: Math.max(a, b) + half };
+      } else if (z.y) on = lying ? flat(what) : { y1: edge(z.y[0]), y2: edge(z.y[1]) };
+      else if (z.y2) {
+        const a = second(what);
+        on = { y1: edge(z.y2[0], a), y2: edge(z.y2[1], a), yAxis: 'y2' as const };
+      } else return neither(what);
+      return named(what, () => zone(defined({ ...o, ...on })));
     }),
     over: (p.rules ?? []).map((r, i) => {
       const what = `rules[${i}]`;
@@ -383,15 +393,9 @@ function overlays(
             : y2 !== undefined
               ? { y: yAt(y2, second(what)), yAxis: 'y2' as const }
               : neither(what);
-      try {
-        return rule(
-          defined({ key: `rule:${i}`, text, dash, width, dashed, color: color ?? theme.text, ...on }),
-        );
-      } catch (e) {
-        const m = (e as Error).message;
-        const tail = m.startsWith('rule ') ? m.slice(4) : '.' + m.replace('rule: ', '');
-        throw new Error(`${name}: ${what}${tail}`, { cause: e });
-      }
+      return named(what, () =>
+        rule(defined({ key: `rule:${i}`, text, dash, width, dashed, color: color ?? theme.text, ...on })),
+      );
     }),
   };
 }

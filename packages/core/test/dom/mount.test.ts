@@ -34,6 +34,7 @@ import {
   toBlob,
   tooltip,
   whenSettled,
+  zone,
   type Link,
 } from '../../src/index.js';
 import {
@@ -393,6 +394,58 @@ test.each([
     if (mocked) expect(calls).toEqual(['setLineDash 2,4', cleared, 'setLineDash 8,4', cleared]);
     c.destroy();
     expect(el.querySelectorAll('canvas')).toHaveLength(0);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', false],
+  ['a 2D context from a canvas mock', true],
+] as const)(
+  'with %s, a hatched zone with a text object draws, turns its hatch off and on, and is destroyed without an error',
+  (_, mocked) => {
+    const clips: number[] = [];
+    if (mocked) {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+        const mock = contextMock();
+        return new Proxy(mock, { get: (t, k) => (k === 'clip' ? () => void clips.push(1) : t[k]) });
+      });
+    }
+    const seen = errors();
+    const el = host();
+    const banded = (hatch?: true | { angle: number }) =>
+      zone({
+        x1: 0.2,
+        x2: 0.4,
+        color: 'red',
+        hatch,
+        text: { value: 'quiet', verticalAlign: 'bottom', color: 'blue' },
+      });
+    const unit: [number, number] = [0, 1];
+    const options = { ...SIZE, x: { domain: unit, label: '' }, y: { domain: unit, label: '' } };
+    const c = plot(el, { ...options, marks: [banded(true)] });
+    const written = () =>
+      [...el.querySelectorAll('div')].some(d => !d.children.length && d.textContent === 'quiet');
+    expect(written()).toBe(true);
+    const hatched = clips.length;
+    c.update({ ...options, marks: [banded()] });
+    const plain = clips.length - hatched;
+    c.update({ ...options, marks: [banded({ angle: -45 })] });
+    // The plot clips once a paint; a hatch once more.
+    if (mocked) expect([plain, clips.length - hatched - plain]).toEqual([hatched - 1, hatched]);
+    const easy = lineChart(host(), {
+      ...SIZE,
+      data: [1, 2, 3],
+      zones: [{ x: [0, 1], hatch: true, text: 'easy' }],
+    });
+    easy.update({ data: [1, 2, 3], zones: [{ x: [0, 1], text: { value: 'easy', align: 'center' } }] });
+    expect(() => easy.update({ data: [], zones: [{ x: [0, 1], hatch: { gap: 0 } }] })).toThrow(
+      'lineChart: zones[0].hatch.gap and hatch.width take a number above 0',
+    );
+    easy.destroy();
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
     expect(seen).toEqual([]);
   },
 );

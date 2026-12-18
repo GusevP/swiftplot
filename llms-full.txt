@@ -165,7 +165,7 @@ The same four and `comboChart`:
 | Prop | Type | Notes |
 |---|---|---|
 | `rules` | `({ x }, { y } or { y2 }, with text?, dash?, width?, color?)[]` | lines across the plot, over the data. `y2` is the second axis, on a chart with one |
-| `zones` | `({ x: [from, to] }, { y: [from, to] } or { y2: [from, to] }, with text?, color?)[]` | shaded bands, under the data. `y` is the left axis, `y2` the second, on a chart with one |
+| `zones` | `({ x: [from, to] }, { y: [from, to] } or { y2: [from, to] }, with text?, hatch?, color?)[]` | shaded bands, under the data. `y` is the left axis, `y2` the second, on a chart with one. `text` is a string or `{ value, align, verticalAlign, color }`, top left by default; a band too thin for it has it beside. `hatch` is `true` or `{ angle, gap, width }` |
 | `brush` | `boolean \| { axes?: 'x' \| 'y' \| 'xy' }` | default off; a drag marks out a range, and with `zoom` its release shows it |
 | `onBrush` | `({ x, y, y2? } or null) => void` | the range, in axis values; `@brush` in Vue |
 
@@ -440,7 +440,12 @@ the fields with their kinds and says which prop to pass.
 | line, area, bar, scatter, combo | `takes dash, not dashed` | a rule given `dashed`, as written before 0.18, in `rules` or to `rule()` | pass `dash: true` for 6 px on and 6 off, or a list of dash and gap lengths; leave it out for a solid line |
 | line, area, bar, scatter, combo | `width takes a number above 0` | a rule's `width` that is 0 or less, or not a finite number, in `rules` or given to `rule()` | pass a width in CSS pixels above 0, or leave it out for 1 |
 | line, area, bar, scatter, combo | `text takes a string or { value, align, color }` | a rule's `text` that is neither a string nor an object of a string `value` and an optional `align` and `color`, or one with `verticalAlign`, which a rule does not take | pass a string, or `{ value, align, color }` |
-| line, area, bar, scatter, combo | `text.align takes 'start', 'center' or 'end'` | a rule's `text.align` of any other value, such as `'left'` | pass `'start'`, `'center'` or `'end'`, its place along the line |
+| line, area, bar, scatter, combo | `text.align takes 'start', 'center' or 'end'` | a rule's or a zone's `text.align` of any other value, such as `'left'` | pass `'start'`, `'center'` or `'end'`, its place along the line or across the zone |
+| line, area, bar, scatter, combo | `text takes a string or { value, align, verticalAlign, color }` | a zone's `text` that is neither a string nor an object of a string `value` and an optional `align`, `verticalAlign` and `color`, in `zones` or given to `zone()` | pass a string, or `{ value, align, verticalAlign, color }` |
+| line, area, bar, scatter, combo | `text.verticalAlign takes 'top', 'middle' or 'bottom'` | a zone's `text.verticalAlign` of any other value, such as `'center'` | pass `'top'`, `'middle'` or `'bottom'`, its place down the zone |
+| line, area, bar, scatter, combo | `hatch takes true or { angle, gap, width }` | a zone's `hatch` of `false` or another value that is not `true` or an object, or an object with another key | pass `true`, or `{ angle, gap, width }`; leave it out for no lines |
+| line, area, bar, scatter, combo | `hatch.angle takes -90 to 90` | a zone's `hatch.angle` that is not a number from -90 to 90 | pass degrees from -90 to 90, or leave it out for 45 |
+| line, area, bar, scatter, combo | `hatch.gap and hatch.width take a number above 0` | a zone's `hatch.gap` or `hatch.width` that is 0 or less, or not a finite number | pass CSS pixels above 0, or leave them out for 6 and 1 |
 | bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
 | bar | `yAxis.reverse applies to horizontal bars` | `yAxis.reverse` on upright bars, with data or without | pass `horizontal: true`, or leave out `reverse` |
 | bar | `Prepared.labels and rules need annotate` | a mark of your own on `plot()` whose `prepare()` gives `labels` or `rules` without `annotate`, as written for 0.12 | give `annotate`, imported from `swiftplot`, with them, as the marks of `swiftplot` do |
@@ -967,7 +972,7 @@ sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links:
 treemap({ ...fromTree(tree), colors })                 // frame: 'blank'; tree: { name, value?, children? }
 sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
 rule({ y: 50, color })                                 // a reference line; or { x }; yAxis: 'y2' on the second axis; dash: true or [4, 2]; width; text: a string or { value, align: 'start' | 'center' | 'end', color }
-zone({ x1: 10, x2: 20, color })                        // a shaded band between two values; or { y1, y2 }
+zone({ x1: 10, x2: 20, color })                        // a shaded band between two values; or { y1, y2 }; alpha; text: a string or { value, align, verticalAlign: 'top' | 'middle' | 'bottom', color }; hatch: true or { angle: 45, gap: 6, width: 1 }
 ticks({ x, y, size, color })                           // width in px, default 1
 ```
 

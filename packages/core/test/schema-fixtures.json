@@ -54,7 +54,17 @@
             "text": "launch"
           },
           {
-            "y2": [-1, 1]
+            "x": ["2026-11-01", "2026-11-02"],
+            "text": { "value": "low", "verticalAlign": "bottom" }
+          },
+          {
+            "y2": [-1, 1],
+            "hatch": true
+          },
+          {
+            "y": [0, 1],
+            "text": { "value": "quiet", "align": "end", "verticalAlign": "middle", "color": "#c00" },
+            "hatch": { "angle": -45, "gap": 4, "width": 2 }
           }
         ],
         "empty": "No data",
@@ -1639,6 +1649,25 @@
     }
   ],
   "invalid": {
+    "a zone's text with verticalAlign center": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "zones": [{ "y": [0, 1], "text": { "value": "a", "verticalAlign": "center" } }]
+      }
+    },
+    "a zone with hatch false": {
+      "chart": "line",
+      "props": { "data": [1, 2], "zones": [{ "y": [0, 1], "hatch": false }] }
+    },
+    "a zone's hatch with a key it does not take": {
+      "chart": "line",
+      "props": { "data": [1, 2], "zones": [{ "y": [0, 1], "hatch": { "spacing": 4 } }] }
+    },
+    "a zone with alpha": {
+      "chart": "line",
+      "props": { "data": [1, 2], "zones": [{ "y": [0, 1], "alpha": 0.5 }] }
+    },
     "a rule's text with verticalAlign": {
       "chart": "line",
       "props": { "data": [1, 2], "rules": [{ "y": 1, "text": { "value": "a", "verticalAlign": "top" } }] }

@@ -8,7 +8,7 @@ import type { LoupeOptions } from '../features/loupe.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
-import type { AnnotationText } from '../marks/rule.js';
+import type { AnnotationText, ZoneOptions } from '../marks/rule.js';
 import type { Nested } from '../marks/tree.js';
 import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
@@ -156,8 +156,10 @@ type Rule = {
     }
 );
 type Zone = {
-  /** Written in the band's top left corner, where it fits. */
-  text?: string;
+  /** Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all. */
+  text?: string | AnnotationText;
+  /** Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`. */
+  hatch?: ZoneOptions['hatch'];
   /** A CSS colour, drawn faint; the theme's muted colour when left out. */
   color?: string;
 } & (
@@ -187,7 +189,7 @@ type Brush = {
 export type Overlays = {
   /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
   rules?: readonly Rule[];
-  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`. */
+  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
   /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. @default false */
   brush?: boolean | Brush;
