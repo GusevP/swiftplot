@@ -4,7 +4,9 @@ import { captures } from '../src/chart.js';
 import type { Internals } from '../src/types.js';
 
 export function host() {
-  return document.body.appendChild(document.createElement('div'));
+  const el = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => el.remove());
+  return el;
 }
 
 /** A host in 12px system-ui, the font textWidth() measures in. */

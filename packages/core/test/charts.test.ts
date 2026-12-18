@@ -1016,9 +1016,8 @@ test('the band title rounds to the nearest category and clamps to the ends', () 
 });
 
 const schemed = (scheme: string) => {
-  const el = document.createElement('div');
+  const el = host();
   el.style.colorScheme = scheme;
-  document.body.append(el);
   return el;
 };
 
@@ -16588,7 +16587,9 @@ test('scatterChart hits name their row in the data, with series, a missing x and
     { x: 2, y: 20, s: 'b' },
     { x: 0, y: 0, s: 'a' },
   ];
-  const hits = hitsOf((el, on) => scatterChart(el, { data, x: 'x', y: 'y', series: 's', ...BOX, ...on }));
+  const hits = hitsOf((el, on) =>
+    scatterChart(el, { data, x: 'x', y: 'y', series: 's', ...BOX, legend: false, ...on }),
+  );
   for (const h of hits) expect(data[h.source!]).toEqual({ x: h.x, y: h.y, s: h.group });
   expect(sourcesOf(hits)).toEqual([1, 2, 3, 4]);
   expect(hits.some(h => h.row !== h.source)).toBe(true);
@@ -16680,7 +16681,9 @@ test('pie, funnel, radial bar, radar and candlestick hits give the row they draw
     { k: 'b', p: 4, q: 1 },
     { k: 'c', p: 4, q: 1 },
   ];
-  const radar = hitsOf((el, on) => radarChart(el, { data: spokes, x: 'k', y: ['p', 'q'], ...BOX, ...on }));
+  const radar = hitsOf((el, on) =>
+    radarChart(el, { data: spokes, x: 'k', y: ['p', 'q'], ...BOX, legend: false, ...on }),
+  );
   for (const h of radar) expect(h.source).toBe(h.row);
   expect(sourcesOf(radar)).toEqual([0, 1, 2]);
   const days = ['2024-01-01', '2024-01-02', '2024-01-03'];
@@ -18911,7 +18914,7 @@ test('with horizontal, onHover and onClick hits carry the row of the data as sou
     { c: 'q', s: 'a', v: 3 },
   ];
   const hits = hitsOf((el, on) =>
-    barChart(el, { ...BOX, data, x: 'c', y: 'v', series: 's', horizontal: true, ...on }),
+    barChart(el, { ...BOX, data, x: 'c', y: 'v', series: 's', horizontal: true, legend: false, ...on }),
   );
   for (const h of hits) expect(data[h.source!]).toMatchObject({ s: h.group, v: h.x });
   expect(sourcesOf(hits)).toEqual([0, 1, 3]);
@@ -23635,6 +23638,7 @@ test('comboChart hoverColor lights the bar the pointer is in, over the top of it
   hover(el, 35, 70);
   expect([pixel(el, 15, 50)[3], pixel(el, 35, 50)[3]]).toEqual([77, 77]);
   hover(el, 35, 10);
+  el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
   groupOf(el).focus();
   await keys('{ArrowRight}');
   expect([pixel(el, 15, 50), pixel(el, 65, 50)]).toEqual([LIT, solid(RED)]);
