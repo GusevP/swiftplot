@@ -10705,10 +10705,8 @@
                     {
                       "type": "object",
                       "properties": {
-                        "family": {
-                          "type": "string"
-                        },
                         "weight": {
+                          "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
                           "anyOf": [
                             {
                               "enum": ["normal", "bold"]
@@ -10719,10 +10717,15 @@
                           ]
                         },
                         "size": {
+                          "description": "A size in CSS px.",
                           "type": "number"
                         },
                         "style": {
+                          "description": "Upright or italic.",
                           "enum": ["normal", "italic"]
+                        },
+                        "family": {
+                          "type": "string"
                         }
                       },
                       "additionalProperties": false

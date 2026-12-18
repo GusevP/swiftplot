@@ -24033,15 +24033,17 @@ test("bar() textFormat measures the value axis' wider end: the labels turn where
     );
 });
 
+const lone = (x: number, y: number, dodge: string, o: Partial<BarOptions> = {}) =>
+  bar({ x: [x], y: [y], dodge, color: RED, text: () => TEXT, ...o });
+const twoDodges = (y2 = 100) => [lone(0, 100, 'g0'), lone(1, y2, 'g1')];
+
 test('labels of separate dodges and of two bars at one place are tested against the labels beside them', () => {
   const w = textWidth(TEXT);
   // Two dodges of one bar each, a category apart: neither sees the other's bar in its own slot.
-  const lone = (o: Partial<BarOptions> = {}) =>
-    [0, 1].map(x => bar({ x: [x], y: [100], dodge: `g${x}`, color: RED, text: () => TEXT, ...o }));
   expect(w).toBeGreaterThan(26);
-  expect(stepOf(lone(), 100)).toEqual(all(2, 'rotate(-90deg)'));
-  expect(stepOf(lone(), 40)).toEqual([]);
-  expect(stepOf(lone(), 4 * (w + 2))).toEqual(all(2, 'level'));
+  expect(stepOf(twoDodges(), 100)).toEqual(all(2, 'rotate(-90deg)'));
+  expect(stepOf(twoDodges(), 40)).toEqual([]);
+  expect(stepOf(twoDodges(), 4 * (w + 2))).toEqual(all(2, 'level'));
   // Two bars of one series at one place meet whatever the step.
   const twice = { x: [0, 0, 2, 3], y: [100, 100, 100, 100], dodge: 'd', color: RED, text: () => 'ab' };
   expect(stepOf([bar(twice)], 800)).toEqual([]);
@@ -24050,19 +24052,16 @@ test('labels of separate dodges and of two bars at one place are tested against 
 
 test('labels of one orientation at distinct places take the step from the distance between places, not where the bars end', () => {
   const w = textWidth(TEXT);
-  const apart = (y2: number) =>
-    [0, 1].map(x => bar({ x: [x], y: [x ? y2 : 100], dodge: `g${x}`, color: RED, text: () => TEXT }));
   // 25 px between places holds no level label, and 50 px between ends lifts one level box clear of the other.
   expect(w).toBeGreaterThan(26);
-  expect(50).toBeGreaterThan(16);
   for (const width of [40, 100, 4 * (w + 2)])
-    expect(stepOf(apart(150), width), String(width)).toEqual(stepOf(apart(100), width));
-  expect(stepOf(apart(150), 100)).toEqual(all(2, 'rotate(-90deg)'));
+    expect(stepOf(twoDodges(150), width), String(width)).toEqual(stepOf(twoDodges(100), width));
+  expect(stepOf(twoDodges(150), 100)).toEqual(all(2, 'rotate(-90deg)'));
   // No memory: one value moved under a fixed domain leaves the step where a chart mounted with it has it.
   const el = uiHost();
-  const chart = plot(el, { ...BANDS, width: 100, marks: apart(100) });
+  const chart = plot(el, { ...BANDS, width: 100, marks: twoDodges(100) });
   expect(labelsOf(el).map(d => d.style.transform || 'level')).toEqual(all(2, 'rotate(-90deg)'));
-  chart.update({ marks: apart(150) });
+  chart.update({ marks: twoDodges(150) });
   expect(labelsOf(el).map(d => d.style.transform || 'level')).toEqual(all(2, 'rotate(-90deg)'));
   // Lying: rows 10 px apart hold no line, whatever lifts one end 50 px clear of the other.
   expect(textWidth('ab')).toBeLessThan(40);
@@ -24081,8 +24080,6 @@ test('labels of one orientation at distinct places take the step from the distan
   expect(stepOf(rows(150), 200, { ...frame, height: 160 })).toEqual(all(2, 'level'));
 });
 
-const lone = (x: number, y: number, dodge: string, o: Partial<BarOptions> = {}) =>
-  bar({ x: [x], y: [y], dodge, color: RED, text: () => TEXT, ...o });
 const SIGNED = { y: { domain: [-200, 200] as [number, number], label: '' } };
 // An upright label above y 100 at x 1 runs 16 px over its end, and 150 ± w / 2 px across: a lying bar from x 0 to 0.9
 // on the row of y 108, too thin to hold its label, writes it from 144 px on that row.
@@ -24101,10 +24098,7 @@ test.each<[string, () => Mark[], Partial<Options>, string[]]>([
   ['separate dodges a category apart', () => [lone(0, 100, 'a'), lone(1, 100, 'b')], {}, all(2, 'level')],
 ])(
   'the crowded labels chosen never meet as written, and labels that never meet are all written: %s',
-  (_, marks, extra, step) => {
-    expect(150 + textWidth(TEXT) / 2).toBeGreaterThan(144);
-    expect(stepOf(marks(), 400, extra)).toEqual(step);
-  },
+  (_, marks, extra, step) => expect(stepOf(marks(), 400, extra)).toEqual(step),
 );
 
 test('a reveal shows only the labels of the step, each once its box is uncovered', () => {

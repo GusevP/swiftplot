@@ -73,7 +73,6 @@ const inPlot =
     return l >= left && l + len <= left + w && y - half >= top && y + half <= top + h;
   };
 
-// The place of a text along a span from lo, `pad` in from either end.
 const along = (lo: number, size: number, pad: number, a?: string) =>
   a === 'start' || a === 'top' ? lo + pad : a === 'end' || a === 'bottom' ? lo + size - pad : lo + size / 2;
 
@@ -97,7 +96,7 @@ export function rule(o: RuleOptions): Mark {
     points: 0,
     channels: { x: [], y: [] },
     places: [],
-    // It paints nothing on a canvas: as a backdrop it holds no mark off the WebGL layer and fits no domain.
+    // It draws on the annotation layer: as a backdrop it leaves the marks' WebGL eligibility unchanged and fits no domain.
     backdrop: true,
     prepare(view) {
       const { dpr, ox, kx, oy, ky, left, top, width: w, height: h, fontFor } = view;
@@ -236,11 +235,11 @@ export function zone(o: ZoneOptions): Mark {
         const font = fontFor('annotation');
         const k = (font.size / 12) * dpr;
         const half = 8 * k;
-        const label = (x: number, y: number, a: string): Label => ({
+        const label = (x: number, y: number, a: Label['align']): Label => ({
           x,
           y,
           text: value,
-          align: a as Label['align'],
+          align: a,
           role: 'annotation',
           color: ink,
         });

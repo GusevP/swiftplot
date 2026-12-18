@@ -3,6 +3,7 @@ import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
 import { checkFace, faceIn, faceOf, percent, weightOf } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
+import type { FontFace } from '../features/fonts.js';
 import { circleIn, inRing, TURN, turnAt, widthOf, type Built } from './common.js';
 import { Path } from '../blank.js';
 
@@ -17,9 +18,7 @@ export type Center = {
    * too. A size is the value's, the caption's two thirds of it; without one the value is half as large again as the
    * chart's font when captioned. What is left out is `--swiftplot-pie-center-font-{weight,size,style}` with `fonts()`, then the chart's.
    */
-  font?:
-    | string
-    | { family?: string; weight?: number | 'normal' | 'bold'; size?: number; style?: 'normal' | 'italic' };
+  font?: string | (FontFace & { family?: string });
 };
 
 export const checkCenter = (center: unknown) => {

@@ -360,15 +360,22 @@ export const picture = (root: ParentNode) => {
   return {
     canvases: [...root.querySelectorAll('canvas')].map(c => c.toDataURL()),
     text: divs.flatMap(d => d.textContent || []).join('|'),
-    fonts: divs
-      .filter(d => [...d.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
-      .map(d => {
-        const s = getComputedStyle(d);
-        return `${s.fontWeight} ${s.fontSize} ${s.fontStyle}`;
-      })
-      .join('|'),
+    fonts: divs.filter(writes).map(faceOf).join('|'),
   };
 };
+
+const writes = (d: HTMLElement) =>
+  [...d.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+const faceOf = (d: HTMLElement) => {
+  const s = getComputedStyle(d);
+  return `${s.fontWeight} ${s.fontSize} ${s.fontStyle}`;
+};
+
+/** The computed weight, size and style of each visible text in el. */
+export const facesOf = (el: HTMLElement) =>
+  new Set(
+    [...el.querySelectorAll('div')].filter(d => writes(d) && d.getBoundingClientRect().width > 0).map(faceOf),
+  );
 
 export const crosshairs = (root: ParentNode) =>
   [...root.querySelectorAll('div')].filter(

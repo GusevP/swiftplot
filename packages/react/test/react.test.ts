@@ -53,6 +53,7 @@ import {
   REACH_KINDS,
   answered,
   answers,
+  facesOf,
   specOf,
   spies,
 } from '../../core/test/acceptance.js';
@@ -2772,21 +2773,6 @@ test('LineChart and ScatterChart take the tooltip as an object with functions: a
   hover(dotted.el, 50, 50);
   expect(tipLines(dotted.el)).toEqual(['T', 'L: V']);
 });
-
-/** The computed weight, size and style of each visible text in el. */
-const facesOf = (el: HTMLElement) =>
-  new Set(
-    [...el.querySelectorAll('div')]
-      .filter(
-        d =>
-          [...d.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()) &&
-          d.getBoundingClientRect().width > 0,
-      )
-      .map(d => {
-        const s = getComputedStyle(d);
-        return `${s.fontWeight} ${s.fontSize} ${s.fontStyle}`;
-      }),
-  );
 
 test("a barChart spec with font draws the chart's fonts through Plot and BarePlot with one fonts(); Plot's font replaces it whole, follows a change and gives it back when removed", () => {
   const props = {
