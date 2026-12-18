@@ -258,7 +258,8 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
 
       const { left, top, width, height } = view;
       const wanted = rules.map(r => ({ ...r, color: color(r.color) }));
-      const ruleKey = JSON.stringify(wanted.length ? [wanted, left, top, width, height, W, H, dpr] : []);
+      const ink = wanted.length ? color(theme.text) : undefined;
+      const ruleKey = JSON.stringify(wanted.length ? [wanted, left, top, width, height, W, H, dpr, ink] : []);
       if (ruleKey === ruled) return writer;
       ruled = ruleKey;
       if (!lines) {
@@ -269,11 +270,10 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       }
       const [cw, ch] = [Math.round(W * dpr), Math.round(H * dpr)];
       // Sized as the chart's canvas is; a new size clears it, as clearRect does an equal one.
-      if (lines.width !== cw || lines.height !== ch) {
-        [lines.width, lines.height] = [cw, ch];
-        lines.style.width = `${W}px`;
-        lines.style.height = `${H}px`;
-      } else pen.clearRect(0, 0, cw, ch);
+      if (lines.width !== cw || lines.height !== ch) [lines.width, lines.height] = [cw, ch];
+      else pen.clearRect(0, 0, cw, ch);
+      lines.style.width = `${W}px`;
+      lines.style.height = `${H}px`;
       pen.save();
       // A dashed rule's round caps would reach past the plot's ends.
       pen.beginPath();
@@ -295,7 +295,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         }
         pen.lineWidth = w;
         // A colour the canvas does not take leaves the last one, so each rule starts from the theme's text colour.
-        pen.strokeStyle = color(theme.text);
+        pen.strokeStyle = ink!;
         pen.strokeStyle = r.color;
         if (r.dash) stroke.call({ dash: r.dash } as Dash, { ...view, ctx: pen }, path)();
         else {

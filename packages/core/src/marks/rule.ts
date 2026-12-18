@@ -60,7 +60,7 @@ export function rule(o: RuleOptions): Mark {
   fail(
     !t ||
       typeof value != 'string' ||
-      typeof (ink ?? '') != 'string' ||
+      (ink !== undefined && typeof ink != 'string') ||
       Object.keys(t).some(k => !RULE_TEXT.includes(k)),
     'rule: text takes a string or { value, align, color }',
   );

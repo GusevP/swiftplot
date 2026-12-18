@@ -5276,6 +5276,8 @@ test('the easy rules take dash, width and a text object, and throw what rule() t
       text,
       color: light.text,
     });
+    const stray = chart.spec({ data: BOTH, y: 'sun', rules: [{ y: 2, yAxis: 'y2', other: 1 } as never] });
+    expect(stray.marks.at(-1)!.options).toEqual({ key: 'rule:0', y: 2, color: light.text });
   }
   const lengths = 'dash takes lengths of 0 or more, not all 0';
   const wrong = [
@@ -5288,6 +5290,7 @@ test('the easy rules take dash, width and a text object, and throw what rule() t
       { y: 1, text: { value: 'a', verticalAlign: 'top' } },
       'rules[1].text takes a string or { value, align, color }',
     ],
+    [{ y: 1, text: { value: 'a', color: null } }, 'rules[1].text takes a string or { value, align, color }'],
     [{ y: 1, text: { value: 'a', align: 'left' } }, "rules[1].text.align takes 'start', 'center' or 'end'"],
   ] as const;
   for (const [given, message] of wrong)

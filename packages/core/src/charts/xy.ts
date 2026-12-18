@@ -372,7 +372,7 @@ function overlays(
     }),
     over: (p.rules ?? []).map((r, i) => {
       const what = `rules[${i}]`;
-      const { x, y, y2, color, ...rest } = r;
+      const { x, y, y2, color, text, dash, width, dashed } = r as typeof r & { dashed?: unknown };
       const on =
         x !== undefined
           ? { x: at(x, what) }
@@ -384,7 +384,9 @@ function overlays(
               ? { y: yAt(y2, second(what)), yAxis: 'y2' as const }
               : neither(what);
       try {
-        return rule(defined({ ...rest, key: `rule:${i}`, color: color ?? theme.text, ...on }));
+        return rule(
+          defined({ key: `rule:${i}`, text, dash, width, dashed, color: color ?? theme.text, ...on }),
+        );
       } catch (e) {
         const m = (e as Error).message;
         const tail = m.startsWith('rule ') ? m.slice(4) : '.' + m.replace('rule: ', '');

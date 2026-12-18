@@ -15833,6 +15833,39 @@ test('a rule colour the canvas does not take draws in the theme text colour, not
   expect(ruleCanvas(el)!.style.background).toBe('');
 });
 
+test('a rule in a colour the canvas does not take is drawn again in the new theme text colour when only the theme changes', () => {
+  const el = host();
+  const marks = [rule({ y: 5, color: 'red;background:red' })];
+  const chart = plot(el, { ...RULED, marks });
+  expect(rulesOf(el).map(r => r.color)).toEqual([rgb(light.text)]);
+  chart.update({ ...RULED, theme: dark, marks });
+  expect(rgb(dark.text)).not.toBe(rgb(light.text));
+  expect(rulesOf(el).map(r => r.color)).toEqual([rgb(dark.text)]);
+});
+
+test('the rules canvas takes the chart size in CSS px even when its bitmap keeps the size it was made at', () => {
+  const was = devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+    const el = host();
+    // At 2 px a CSS px a 150 by 75 chart needs a 300 by 150 bitmap, the size a new canvas has.
+    const chart = plot(el, {
+      ...frame,
+      width: 150,
+      height: 75,
+      y: { domain: [0, 10], label: '' },
+      marks: [rule({ y: 5, color: BLUE })],
+    });
+    const c = ruleCanvas(el)!;
+    expect([c.width, c.height, c.style.width, c.style.height]).toEqual([300, 150, '150px', '75px']);
+    expect(rulesOf(el)).toMatchObject([{ left: 0, width: 150, top: 37, height: 1 }]);
+    chart.update({ width: 150.2 });
+    expect([c.width, c.height, c.style.width, c.style.height]).toEqual([300, 150, '150.2px', '75px']);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
 /** The stretches along row (or column, `down`) `at` of a picture taken at `k` px a CSS px that are inked blue, in CSS px. */
 const pictureRuns = (png: Awaited<ReturnType<typeof decode>>, at: number, k: number, down = false) => {
   const runs: [number, number][] = [];
@@ -15934,6 +15967,7 @@ test.each([
   [{ text: {} }, 'rule: text takes a string or { value, align, color }'],
   [{ text: { value: 5 } }, 'rule: text takes a string or { value, align, color }'],
   [{ text: { value: 'a', color: 1 } }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: { value: 'a', color: null } }, 'rule: text takes a string or { value, align, color }'],
   [{ text: { value: 'a', verticalAlign: 'top' } }, 'rule: text takes a string or { value, align, color }'],
   [{ text: { value: 'a', align: 'left' } }, "rule: text.align takes 'start', 'center' or 'end'"],
 ])('rule(%j) throws when it is called', (o, message) => {

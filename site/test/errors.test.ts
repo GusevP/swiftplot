@@ -194,7 +194,8 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "tickWidth applies to shape 'tick' only": () => ({ tickWidth: 2 }),
   'tickWidth takes 0 or more': () => ({ shape: 'tick', tickWidth: -1 }),
   "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
-  'dash takes lengths of 0 or more, not all 0': () => ({ dash: [] }),
+  'dash takes lengths of 0 or more, not all 0': c =>
+    c === 'lineChart' || c === 'comboChart' ? { dash: [] } : { rules: [{ y: 1, dash: [] }] },
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
   "curve takes 'linear', 'step' or 'smooth'": () => ({ curve: 'x' }),
   'lineWidth takes 0 or more': () => ({ lineWidth: -1 }),
