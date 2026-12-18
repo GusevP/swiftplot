@@ -323,6 +323,18 @@ export const SPECIMENS_18_TEXT: readonly Specimen[] = [
     },
     { ...BASES.bar, text: { format: { style: 'currency', currency: 'EUR', minimumFractionDigits: 4 } } },
   ],
+  ...(['line', 'combo'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} dash true`,
+    { ...BASES[kind], dash: true },
+    BASES[kind],
+  ]),
+  [
+    'pie',
+    'pie center font',
+    { ...parts, inner: 0.6, center: { value: '7', caption: 'users', font: { weight: 700, size: 30 } } },
+    { ...parts, inner: 0.6, center: { value: '7', caption: 'users' } },
+  ],
 ];
 export const ALL_SPECIMENS = [
   ...SPECIMENS,

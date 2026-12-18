@@ -12918,7 +12918,7 @@ test("barChart text at 'cap' writes a lying group's values in the loupe 4 px bey
   const cap = await inLoupe({ at: 'cap' });
   expect(Object.keys(end).sort()).toEqual(['10', '12']);
   expect(Object.keys(cap).sort()).toEqual(['10', '12']);
-  // Each label moves by its cap's distance beyond its bar, 4 and 2, in the loupe's one scale.
+  // Each label moves by its cap's distance beyond its bar, 4 and 1, in the loupe's one scale.
   // At its end each value is inside its bar, its box ending 4 px short of it: that gives the loupe's scale.
   const at = (k: string) => end[k]!.l + end[k]!.w + 4;
   const unit = (at('12') - at('10')) / 2;
@@ -12963,13 +12963,13 @@ test('barChart update() of text.at, text.rotate or text.overlap lays the labels 
     [{ width: 240, data: eight, yAxis: { domain: [0, 2000] } }, { overlap: 'drop' }],
   ] as const) {
     const fresh = (t: object | boolean) => css(crowdBars({ ...props, text: t }).el);
-    const [before, after] = [fresh(true), fresh(text)];
+    const [before, after] = [fresh({}), fresh(text)];
     expect(after.length, JSON.stringify(text)).toBeGreaterThan(0);
     expect(after, JSON.stringify(text)).not.toEqual(before);
-    const { el, c } = crowdBars(props);
+    const { el, c } = crowdBars({ ...props, text: {} });
     c.update({ text });
     expect(css(el), JSON.stringify(text)).toEqual(after);
-    c.update({ text: true });
+    c.update({ text: {} });
     expect(css(el), JSON.stringify(text)).toEqual(before);
   }
 });
@@ -21260,6 +21260,25 @@ test('lineChart and comboChart take dash: true as [6, 6], on the earlier series 
   };
   expect(shot(true)).toBe(shot([6, 6]));
   expect(shot(true)).not.toBe(shot());
+  for (const [chart, props] of [
+    [lineChart, { ...BOX, data: wide, y: 'a', animate: false }],
+    [comboChart, { ...BOX, data: wide, x: 'x', lines: 'a', bars: 'b', animate: false }],
+  ] as const) {
+    const fresh = (dash?: true) => {
+      const el = host();
+      (chart as unknown as Loose)(el, { ...props, dash });
+      return el.querySelector('canvas')!.toDataURL();
+    };
+    const [solid, dashed] = [fresh(), fresh(true)];
+    expect(dashed).not.toBe(solid);
+    const el = host();
+    const c = (chart as unknown as Loose)(el, props);
+    const shown = () => el.querySelector('canvas')!.toDataURL();
+    c.update({ dash: true });
+    expect(shown()).toBe(dashed);
+    c.update({ dash: undefined });
+    expect(shown()).toBe(solid);
+  }
 });
 
 test('compare draws the newest days as the series and the days before at the same x, dashed and faded in its colour', () => {
@@ -25895,7 +25914,7 @@ test('acceptance: the specimens of 0.18 give font to every kind the schema gives
   }
 });
 
-test('acceptance: the specimens of 0.18 give rules and zones their dash, width, hatch and text object on every kind the schema gives them, and the bar its text object, each shown', () => {
+test("acceptance: the specimens of 0.18 give rules and zones their dash, width, hatch and text object on every kind the schema gives them, the bar its text object, a line's dash: true and a pie centre's font, each shown", () => {
   for (const option of ['rules', 'zones'])
     expect(
       SPECIMENS_18_TEXT.filter(([, name]) => name.endsWith(` ${option}`))
@@ -25936,6 +25955,33 @@ test('acceptance: the specimens of 0.18 give rules and zones their dash, width, 
           ended[i]!.getBoundingClientRect().bottom - 10,
         );
       }
+      continue;
+    }
+    if (name.endsWith('dash true')) {
+      const picture = (p: object) => {
+        const on = host();
+        (CHARTS[kind] as unknown as Loose)(on, p);
+        return on.querySelector('canvas')!.toDataURL();
+      };
+      expect(el.querySelector('canvas')!.toDataURL(), name).toBe(picture({ ...props, dash: [6, 6] }));
+      expect(el.querySelector('canvas')!.toDataURL(), name).not.toBe(picture(without));
+      continue;
+    }
+    if (name === 'pie center font') {
+      const centre = (on: HTMLElement) =>
+        [...on.querySelectorAll('div')]
+          .filter(d => !d.children.length && (d.textContent === '7' || d.textContent === 'users'))
+          .map(d => [d.textContent, getComputedStyle(d).fontWeight, getComputedStyle(d).fontSize]);
+      const plain = host();
+      pieChart(plain, without as never);
+      expect(centre(el), name).toEqual([
+        ['7', '700', '30px'],
+        ['users', '700', '20px'],
+      ]);
+      expect(centre(plain), name).toEqual([
+        ['7', '400', '18px'],
+        ['users', '400', '12px'],
+      ]);
       continue;
     }
     const text = written(el, name.endsWith('rules') ? 'goal' : 'band');
