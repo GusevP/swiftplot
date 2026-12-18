@@ -62,7 +62,8 @@ export function funnel(o: FunnelOptions): Mark {
     places: [],
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, locale, font, theme }) {
+    prepare({ ctx, dpr, left, top, width, height, locale, fontFor, theme }) {
+      const font = fontFor('dataLabel');
       const k = (font.size / 12) * dpr;
       const textHalf = 8 * k;
       const said =
@@ -141,9 +142,17 @@ export function funnel(o: FunnelOptions): Mark {
             text,
             color: inked(o.fill ? under(whole, cx, y) : shade(i), alpha),
             priority: n - i,
+            role: 'dataLabel',
           });
         } else {
-          labels.push({ x: cx + Math.max(above, below) + 8 * k, y, text, align: 'start', priority: n - i });
+          labels.push({
+            x: cx + Math.max(above, below) + 8 * k,
+            y,
+            text,
+            align: 'start',
+            priority: n - i,
+            role: 'dataLabel',
+          });
         }
       }
       return {

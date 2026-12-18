@@ -10,6 +10,7 @@ import {
   dashed,
   dots,
   focusing,
+  fonts,
   gradient,
   crosshair,
   hoverFocus,
@@ -33,6 +34,7 @@ import {
   toBlob,
   tooltip,
   whenSettled,
+  zone,
   type Link,
 } from '../../src/index.js';
 import {
@@ -224,6 +226,230 @@ test('plot() is made, updated and destroyed without a canvas', () => {
   expect(seen).toEqual([]);
 });
 
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)('with %s, fonts() is made, read again, set and destroyed with its chart', (name, given) => {
+  given();
+  const seen = errors();
+  const f = fonts({
+    weight: 700,
+    size: 14,
+    tick: { style: 'italic' },
+    axisTitle: { size: 18 },
+    dataLabel: { weight: 300 },
+    legend: { size: 16 },
+    annotation: { style: 'italic' },
+  });
+  const el = host();
+  el.style.setProperty('--swiftplot-tick-font-weight', '300');
+  const c = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 1], label: 'across' },
+    y: { domain: [0, 1], label: 'up' },
+    marks: [
+      line({ x: [0, 1], y: [0, 1], color: 'red', label: 'a' }),
+      bar({ x1: [0.4], x2: [0.6], y: [0.5], color: 'blue', text: () => 'value' }),
+      rule({ y: 0.25, color: 'red', text: 'goal' }),
+    ],
+    use: [f, legend()],
+  });
+  expect(el.textContent).toContain('across');
+  const styleOf = (text: string) =>
+    [...el.querySelectorAll<HTMLElement>('div')].find(d => !d.children.length && d.textContent === text)
+      ?.style;
+  expect([styleOf('value')?.fontStyle, styleOf('value')?.fontWeight]).toEqual(['normal', '300']);
+  expect([styleOf('goal')?.fontStyle, styleOf('goal')?.fontWeight]).toEqual(['italic', '700']);
+  c.update({ theme: { ...light } });
+  f.set({ tick: { weight: 'bold' } });
+  c.update({ width: 0, height: 0 });
+  f.set({});
+  c.destroy();
+  f.set({ size: 20 });
+  expect(el.childElementCount).toBe(0);
+  if (name === 'no canvas') expect(seen).toEqual([]);
+});
+
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, font on an easy chart and mount() is set, changed, read again from the variables and dropped',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    el.style.setProperty('--swiftplot-data-label-font-style', 'italic');
+    const rows = [{ c: 'p', a: 1.23 }];
+    const c = barChart(el, { ...SIZE, data: rows, x: 'c', y: 'a', text: true, font: { weight: 700 } });
+    const root = () => el.firstElementChild as HTMLElement;
+    const label = () =>
+      [...el.querySelectorAll<HTMLElement>('div')].find(d => !d.children.length && d.textContent === '1.23')
+        ?.style;
+    expect(root().style.fontWeight).toBe('700');
+    expect(label()?.fontStyle).toBe('italic');
+    expect(() => c.update({ font: { size: -1 } })).toThrow(
+      'barChart: font: size takes a positive number of px',
+    );
+    c.update({ font: { weight: 300, dataLabel: { style: 'normal' } } });
+    expect([root().style.fontWeight, label()?.fontStyle]).toEqual(['300', '']);
+    c.update({ font: undefined });
+    expect([root().style.fontWeight, label()?.fontStyle]).toEqual(['400', 'italic']);
+    c.refresh();
+    c.update({ width: 0, height: 0 });
+    c.destroy();
+    const m = mount(host(), {
+      ...SIZE,
+      marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })],
+      font: { size: 14 },
+    });
+    m.update({ font: { size: 16 } });
+    m.destroy();
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, crowded bar labels take one step, the same on each draw, and a chart of no size throws nothing',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    const data = Array.from({ length: 12 }, (_, i) => ({ c: `c${i}`, v: 1234 }));
+    const c = barChart(el, { ...SIZE, data, x: 'c', y: 'v', text: true, animate: false });
+    const forms = () =>
+      [...el.querySelectorAll<HTMLElement>('div')]
+        .filter(d => !d.children.length && d.textContent === '1,234')
+        .map(d => d.style.transform || 'level');
+    // Twelve "1,234", 35 px estimated, on a step under 25 px.
+    const first = forms();
+    expect(first).toEqual(Array.from({ length: 12 }, () => 'rotate(-90deg)'));
+    c.refresh();
+    expect(forms()).toEqual(first);
+    c.update({ width: 0, height: 0 });
+    c.update({ width: 0, height: SIZE.height });
+    c.update(SIZE);
+    expect(forms()).toEqual(first);
+    c.destroy();
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', false],
+  ['a 2D context from a canvas mock', true],
+] as const)(
+  'with %s, a dashed rule has a canvas of its own, made, redrawn, cleared and destroyed without an error',
+  (_, mocked) => {
+    const calls: string[] = [];
+    const el = host();
+    if (mocked) vi.stubGlobal('CanvasRenderingContext2D', class {});
+    if (mocked)
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+        this: HTMLCanvasElement,
+      ) {
+        const mock = contextMock();
+        // The rules' canvas is the only one made after the chart's own.
+        const ruled = !!el.querySelector('canvas');
+        return new Proxy(mock, {
+          get: (t, k) =>
+            ruled && (k === 'setLineDash' || k === 'clearRect')
+              ? (...a: unknown[]) => void calls.push(`${String(k)} ${a.join()}`)
+              : t[k],
+        });
+      });
+    const seen = errors();
+    const ruled = (dash: number[]) =>
+      rule({ y: 0.5, color: 'red', width: 2, dash, text: { value: 'goal', align: 'center', color: 'blue' } });
+    const note = bar({ x1: [0.4], x2: [0.6], y: [0.2], color: 'blue', text: () => 'kept' });
+    const c = plot(el, {
+      ...SIZE,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [note, ruled([2, 4])],
+    });
+    expect(el.querySelectorAll('canvas')).toHaveLength(2);
+    c.update({ marks: [note, ruled([8, 4])] });
+    c.update({ marks: [note] });
+    expect(el.querySelectorAll('canvas')).toHaveLength(2);
+    const cleared = 'clearRect 0,0,300,200';
+    if (mocked) expect(calls).toEqual(['setLineDash 2,4', cleared, 'setLineDash 8,4', cleared]);
+    c.destroy();
+    expect(el.querySelectorAll('canvas')).toHaveLength(0);
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', false],
+  ['a 2D context from a canvas mock', true],
+] as const)(
+  'with %s, a hatched zone with a text object draws, turns its hatch off and on, and is destroyed without an error',
+  (_, mocked) => {
+    const clips: number[] = [];
+    if (mocked) {
+      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+        const mock = contextMock();
+        return new Proxy(mock, { get: (t, k) => (k === 'clip' ? () => void clips.push(1) : t[k]) });
+      });
+    }
+    const seen = errors();
+    const el = host();
+    const banded = (hatch?: true | { angle: number }) =>
+      zone({
+        x1: 0.2,
+        x2: 0.4,
+        color: 'red',
+        hatch,
+        text: { value: 'quiet', verticalAlign: 'bottom', color: 'blue' },
+      });
+    const unit: [number, number] = [0, 1];
+    const options = { ...SIZE, x: { domain: unit, label: '' }, y: { domain: unit, label: '' } };
+    const c = plot(el, { ...options, marks: [banded(true)] });
+    const written = () =>
+      [...el.querySelectorAll('div')].some(d => !d.children.length && d.textContent === 'quiet');
+    expect(written()).toBe(true);
+    const hatched = clips.length;
+    c.update({ ...options, marks: [banded()] });
+    const plain = clips.length - hatched;
+    c.update({ ...options, marks: [banded({ angle: -45 })] });
+    // The plot clips once a paint; a hatch once more.
+    if (mocked) expect([plain, clips.length - hatched - plain]).toEqual([hatched - 1, hatched]);
+    const easy = lineChart(host(), {
+      ...SIZE,
+      data: [1, 2, 3],
+      zones: [{ x: [0, 1], hatch: true, text: 'easy' }],
+    });
+    easy.update({ data: [1, 2, 3], zones: [{ x: [0, 1], text: { value: 'easy', align: 'center' } }] });
+    expect(() => easy.update({ data: [], zones: [{ x: [0, 1], hatch: { gap: 0 } }] })).toThrow(
+      'lineChart: zones[0].hatch.gap and hatch.width take a number above 0',
+    );
+    easy.destroy();
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
+
 test('a dashed line and one dashed from an x are made and updated without a canvas', () => {
   const seen = errors();
   const el = host();
@@ -354,10 +580,10 @@ test('glyph dots are made and updated without a canvas, and the legend shows the
   expect(seen).toEqual([]);
 });
 
-test('labels and rule lines are written, moved and cleared without a canvas', () => {
+test("labels are written, moved and cleared, and the rules' canvas made and dropped, without a canvas", () => {
   const seen = errors();
   const el = host();
-  const ruled = () => [...el.querySelectorAll('div')].filter(d => d.style.borderTopWidth);
+  const ruled = () => [...el.querySelectorAll('canvas')].slice(1);
   const marks = (y: number) => [
     bar({ x1: [0.2], x2: [0.4], y: [y], color: 'red', text: () => 'top' }),
     rule({ y: y / 2, color: 'blue', text: 'half' }),
@@ -370,9 +596,9 @@ test('labels and rule lines are written, moved and cleared without a canvas', ()
   });
   expect(leaves(el)).toEqual(expect.arrayContaining(['top', 'half']));
   expect(ruled()).toHaveLength(1);
-  const at = ruled()[0]!.style.top;
+  const [canvas] = ruled();
   c.update({ marks: marks(3) });
-  expect(ruled()[0]!.style.top).not.toBe(at);
+  expect(ruled()).toEqual([canvas]);
   c.update({ marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })] });
   expect(leaves(el)).not.toContain('top');
   expect(leaves(el)).not.toContain('half');
@@ -622,6 +848,35 @@ test('a tooltip row is made with its hidden, empty swatch of its colour without 
   expect(seen).toEqual([]);
 });
 
+test.each([
+  [0.25, 'bold', ''],
+  [0.75, '', 'bold'],
+])(
+  "a bar's row in an x tooltip at y %s has its hidden twin bold where the row is not, without layout or a canvas",
+  (y, row, twin) => {
+    const seen = errors();
+    const el = host();
+    plot(el, {
+      ...SIZE,
+      x: { domain: [0, 10], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [bar({ x1: [4], x2: [6], y: [0.5], color: 'red', label: 'b' })],
+      pointer: { x: 5, y },
+      use: [tooltip({ mode: 'x', title: x => `at ${x}`, value: String })],
+    });
+    const [wrap] = tipRowsOf(el).slice(1);
+    const cells = [...wrap!.children] as HTMLElement[];
+    expect([wrap!.style.fontWeight, ...cells.map(c => [c.style.visibility, c.style.fontWeight])]).toEqual([
+      '',
+      ['', row],
+      ['', row],
+      ['hidden', twin],
+      ['hidden', twin],
+    ]);
+    expect(seen).toEqual([]);
+  },
+);
+
 test('an x tooltip is made with its bold title and a label and a value cell per row without layout or a canvas', () => {
   const seen = errors();
   const el = host();
@@ -643,7 +898,15 @@ test('an x tooltip is made with its bold title and a label and a value cell per 
     swatchOf(row)!.style.backgroundColor,
     value!.textContent,
     value!.style.textAlign,
-  ]).toEqual(['at 5', 'bold', 'contents', 'a', 'red', '0.5', 'right']);
+  ]).toEqual([
+    'at 5',
+    'var(--swiftplot-tooltip-title-font-weight, bold)',
+    'contents',
+    'a',
+    'red',
+    '0.5',
+    'right',
+  ]);
   expect(tipLines(el)).toEqual(['at 5', 'a: 0.5']);
   expect(seen).toEqual([]);
 });

@@ -1,8 +1,9 @@
-import { annotate } from '../labels.js';
+import { annotate, OWN, type Owned } from '../labels.js';
 import { rgba } from '../gl.js';
 import { inkOn } from '../paint.js';
-import { percent } from '../text.js';
+import { checkFace, faceIn, faceOf, percent, weightOf } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
+import type { FontFace } from '../features/fonts.js';
 import { circleIn, inRing, TURN, turnAt, widthOf, type Built } from './common.js';
 import { Path } from '../blank.js';
 
@@ -12,8 +13,28 @@ export type Center = {
   caption?: string;
   /** The value's colour; the theme's text colour when left out. */
   color?: string;
-  /** A CSS font-family for the value, which it is measured in too; the chart's when left out. */
-  font?: string;
+  /**
+   * A CSS font-family for the value, or that with a weight, size and style for both lines, which they are measured in
+   * too. A size is the value's, the caption's two thirds of it; without one the value is half as large again as the
+   * chart's font when captioned. What is left out is `--swiftplot-pie-center-font-{weight,size,style}` with `fonts()`, then the chart's.
+   */
+  font?: string | (FontFace & { family?: string });
+};
+
+export const checkCenter = (center: unknown) => {
+  const font = center && typeof center === 'object' ? (center as Center).font : undefined;
+  if (font === undefined || typeof font === 'string') return;
+  if (
+    !font ||
+    typeof font !== 'object' ||
+    Array.isArray(font) ||
+    !['string', 'undefined'].includes(typeof font.family)
+  )
+    throw new Error('arcs: center.font takes a CSS font-family or { family, weight, size, style }');
+  for (const k of Object.keys(font))
+    if (!['family', 'weight', 'size', 'style'].includes(k))
+      throw new Error(`arcs: center.font.${k} is not an option`);
+  checkFace(font, 'arcs: center.font.');
 };
 
 /**
@@ -87,6 +108,8 @@ export function arcs(o: ArcsOptions): Mark {
   const ends = sliceEnds(values);
   let sum = 0;
   for (let i = 0; i < n; i++) sum += worth(values[i]);
+  const center = typeof o.center === 'function' ? o.center(sum) : o.center;
+  checkCenter(center);
   let wide = 0;
   for (let i = 0; i < n; i++) wide += +(ends[i]! > (ends[i - 1] ?? 0));
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
@@ -109,7 +132,8 @@ export function arcs(o: ArcsOptions): Mark {
       color: shade(i),
       ...(!filled(i) && outlined && { swatch: { outline: o.stroke! } }),
     })),
-    prepare({ ctx, dpr, left, top, width, height, locale, font, theme, size, alone }) {
+    prepare({ ctx, dpr, left, top, width, height, locale, font: base, fontFor, theme, size, alone }) {
+      const font = fontFor('dataLabel');
       const width1 = (i: number) => ends[i]! - (ends[i - 1] ?? 0);
       const said = o.text === true ? (_: number, share: number) => percent(locale)(share) : o.text;
       // Asked once per slice, so a label is measured and written as one string.
@@ -214,26 +238,58 @@ export function arcs(o: ArcsOptions): Mark {
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };
       };
       const anchor = (i: number) => anchorOn(i, cx, cy, outer);
-      const given = outer ? (typeof o.center === 'function' ? o.center(sum) : o.center) : '';
+      const given = outer ? center : '';
       const {
         value: middle,
         caption,
         color,
-        font: family,
+        font: own,
       } = typeof given === 'object' ? given : { value: given };
-      const k = (font.size / 12) * dpr;
+      const { family: named, ...asked } = typeof own === 'object' ? own : { family: own };
+      // '' names no family, as on 0.17; a string is the value's alone, an object's family both lines'.
+      const family = named || undefined;
+      const sized = fontFor('centerSize');
+      const ownSize = asked.size ?? (sized === base ? undefined : sized.size);
+      const under = faceIn(fontFor('center'));
+      const face = faceOf(weightOf(asked.weight) ?? under.weight, asked.style ?? under.style);
+      const chartWide = faceIn(base);
+      const plain = faceOf(chartWide.weight, chartWide.style);
+      const fontAt = (s: number, f?: string) =>
+        f === undefined && s === base.size && face === plain
+          ? base
+          : base.in(f ?? base.family, s, face, !!face || f !== undefined);
+      const main = fontAt(ownSize ?? base.size, family);
+      const below = fontAt(ownSize ? ownSize / 1.5 : base.size, typeof own === 'object' ? family : undefined);
+      const scale = ownSize || !caption ? 1 : 1.5;
       // At 12px the value's box is 24 px tall and the caption's 16, 2 px apart, the pair centred on the hole.
-      const centre = !middle
+      const [high, low] = [(16 * main.size * scale * dpr) / 12, (16 * below.size * dpr) / 12];
+      const half = (high + low + (2 * below.size * dpr) / 12) / 2;
+      const centre: Owned[] = !middle
         ? []
         : !caption
-          ? [{ x: cx, y: cy, text: middle, priority: Infinity, color, font: family }]
-          : hole < 21 * k ||
-              Math.max((family ? font.in(family) : font).width(middle) * 1.5, font.width(caption)) * dpr >
+          ? [{ x: cx, y: cy, text: middle, priority: Infinity, color, [OWN]: main }]
+          : hole < half ||
+              Math.max(main.width(middle) * scale, below.width(caption)) * dpr >
                 2 * Math.min(cx, size[0] - cx)
             ? []
             : [
-                { x: cx, y: cy - 9 * k, text: middle, scale: 1.5, priority: Infinity, color, font: family },
-                { x: cx, y: cy + 13 * k, text: caption, color: theme.muted, priority: Infinity },
+                {
+                  x: cx,
+                  y: cy - half + high / 2,
+                  text: middle,
+                  scale,
+                  priority: Infinity,
+                  color,
+                  [OWN]: main,
+                },
+                {
+                  x: cx,
+                  y: cy + half - low / 2,
+                  text: caption,
+                  color: theme.muted,
+                  priority: Infinity,
+                  [OWN]: below,
+                },
               ];
       const inked = inkOn(ctx, theme.surface);
       // Each side's labels in slice order, at the height of their slice's rim, moved apart down and then up.
@@ -264,6 +320,7 @@ export function arcs(o: ArcsOptions): Mark {
               align: side ? 'start' : 'end',
               priority: width1(i),
               leader: [px, py, ...elbow, ex, y],
+              role: 'dataLabel',
             };
           });
         });
@@ -281,6 +338,7 @@ export function arcs(o: ArcsOptions): Mark {
                 text,
                 color: inked(shade(i), alpha * (round ? (1 + o.sweep!) / 2 : 1)),
                 priority: width1(i),
+                role: 'dataLabel' as const,
               };
             }).filter(l => l !== undefined)),
         ...outside(),

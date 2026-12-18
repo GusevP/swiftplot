@@ -45,6 +45,16 @@ const share = (max: number, k: number, dpr: number, { of, width = 0.8 }: Slot) =
   return f < 1 ? f : 1;
 };
 
+/**
+ * The device pixels between the middles of neighbouring slots as `capped` lays them, and no more than `step` units, the
+ * distance between neighbouring categories, which alone holds for a slot alone.
+ */
+export const pitch = (max: number | undefined, k: number, dpr: number, slot: Slot, step: number) => {
+  const { of, width = 0.8 } = slot;
+  const across = of === 1 ? Infinity : (width / of) * (max === undefined ? 1 : share(max, k, dpr, slot));
+  return Math.abs(k) * Math.min(step, across);
+};
+
 /** How far, in units, `capped` moves the middle of a slot towards its category's. */
 export function slid(max: number | undefined, k: number, dpr: number, slot: Slot) {
   if (max === undefined) return 0;

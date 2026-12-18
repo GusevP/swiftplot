@@ -1201,6 +1201,34 @@ test('the element passes crosshair and tooltip, and a spec without them puts bot
   expect(shown()).toEqual([true, true]);
 });
 
+test("the tooltip variables set on the page reach the tooltip inside the element's shadow root", () => {
+  define({ line: lineChart });
+  const page = document.documentElement.style;
+  const css = {
+    '--swiftplot-tooltip-font-weight': '300',
+    '--swiftplot-tooltip-font-size': '15px',
+    '--swiftplot-tooltip-font-style': 'italic',
+    '--swiftplot-tooltip-title-font-weight': '900',
+    '--swiftplot-tooltip-title-font-size': '18px',
+    '--swiftplot-tooltip-title-font-style': 'normal',
+  };
+  for (const [k, v] of Object.entries(css)) page.setProperty(k, v);
+  onTestFinished(() => Object.keys(css).forEach(k => page.removeProperty(k)));
+  const el = element();
+  el.spec = line();
+  sendUnder(el, 'pointermove', 150, 140);
+  expect(tipOf(el.shadowRoot!)()).toBe(true);
+  const [title, row] = [...tipBoxOf(el.shadowRoot!)!.children];
+  const face = (e: Element) => {
+    const s = getComputedStyle(e);
+    return [s.fontWeight, s.fontSize, s.fontStyle];
+  };
+  expect([face(title!), face(row!.children[1]!)]).toEqual([
+    ['900', '18px', 'normal'],
+    ['300', '15px', 'italic'],
+  ]);
+});
+
 test('the spec attribute takes the tooltip options JSON can say and refuses a function as text; the spec property takes functions', () => {
   define({ line: lineChart, scatter: scatterChart });
   const el = element();
@@ -1363,6 +1391,32 @@ test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON sp
   expect(labels()).not.toContain('0.25');
 });
 
+test('a spec attribute with font styles the chart, and the next spec without it is back to the default font', () => {
+  define(CHARTS);
+  const el = element();
+  const props = {
+    data: [
+      { x: 0, y: 1 },
+      { x: 1, y: 2 },
+    ],
+    x: 'x',
+    y: 'y',
+    width: 300,
+    height: 200,
+    animate: false,
+  };
+  const weights = () =>
+    new Set(
+      [...inner(el).querySelectorAll('div')]
+        .filter(d => !d.children.length && d.textContent)
+        .map(d => getComputedStyle(d).fontWeight),
+    );
+  el.setAttribute('spec', JSON.stringify({ chart: 'line', props: { ...props, font: { weight: 700 } } }));
+  expect(weights()).toEqual(new Set(['700']));
+  el.setAttribute('spec', JSON.stringify({ chart: 'line', props }));
+  expect(weights()).toEqual(new Set(['400']));
+});
+
 test('acceptance: each specimen draws as the chart function from a spec attribute and answers as it from spec', () => {
   define(CHARTS);
   for (const [kind, name, props] of ALL_SPECIMENS) {
@@ -1371,10 +1425,11 @@ test('acceptance: each specimen draws as the chart function from a spec attribut
     );
     const attributed = element();
     attributed.setAttribute('spec', JSON.stringify({ chart: kind, props }));
-    const { canvases, text, lit } = answers(inner(attributed), spies());
-    expect({ canvases, text, lit }, name).toEqual({
+    const { canvases, text, fonts, lit } = answers(inner(attributed), spies());
+    expect({ canvases, text, fonts, lit }, name).toEqual({
       canvases: expected.canvases,
       text: expected.text,
+      fonts: expected.fonts,
       lit: expected.lit,
     });
     const given = element();

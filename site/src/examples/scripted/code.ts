@@ -5,6 +5,9 @@ import variablesJs from './css-variables/chart.js?raw';
 import defaultsReact from './css-defaults/Chart.tsx?raw';
 import defaultsVue from './css-defaults/Chart.vue?raw';
 import defaultsJs from './css-defaults/chart.js?raw';
+import fontsReact from './text-fonts/Chart.tsx?raw';
+import fontsVue from './text-fonts/Chart.vue?raw';
+import fontsJs from './text-fonts/chart.js?raw';
 import overlayReact from './overlay-tooltip/Chart.tsx?raw';
 import overlayVue from './overlay-tooltip/Chart.vue?raw';
 import overlayJs from './overlay-tooltip/chart.js?raw';
@@ -57,6 +60,7 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'hover-own-tooltip': { js: ownJs, react: ownReact, vue: ownVue },
   'css-variables': { js: variablesJs, react: variablesReact, vue: variablesVue },
   'css-defaults': { js: defaultsJs, react: defaultsReact, vue: defaultsVue },
+  'text-fonts': { js: fontsJs, react: fontsReact, vue: fontsVue },
   'download-png': { js: downloadJs, react: downloadReact, vue: downloadVue },
   'custom-element': { js: elementJs, react: elementReact, vue: elementVue },
   'line-dashed': { js: dashedJs, react: dashedReact, vue: dashedVue },

@@ -96,6 +96,7 @@ Every chart takes:
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
 | `empty` | `string` | text in the middle of the frame while there is no data to draw |
+| `font` | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | the weight (1 to 1000, `'normal'` or `'bold'`), size (px) and style (`'normal'` or `'italic'`) of the chart's text, and of each kind of text as `{ weight, size, style }`: `tick` the tick text, a radar's and radial bars' category names and a radar's ring values; `axisTitle`; `dataLabel` the values on bars and stack totals, a pie's shares and the names in a treemap, sunburst, sankey or funnel; `legend`; `annotation` the text of rules and zones. A role's prop wins over `--swiftplot-{role}-font-{weight,size,style}` (`tick`, `axis-title`, `data-label`, `legend`, `annotation`), then the chart-wide prop, then `--swiftplot-font-{weight,size,style}`, then 12 px at 400, normal. Each kind of text is laid out in its font, so a bold tick widens its margin. The family is the page's, set in CSS. A role a chart has no text of is ignored. A donut's centre takes `center.font` and `--swiftplot-pie-center-font-*`; the `empty` text, the tooltip, the loupe and the table take the chart-wide font |
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
 | `focused` | `string \| string[] \| { ids, pin? } \| null` | the series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; `null` for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Line, area, bar, scatter, combo and radar only; the charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick) throw |
@@ -138,7 +139,7 @@ Every chart takes:
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
 | `group` | `{ [seriesId]: string }`, or with `series` a field name | bar only, with `stack`: the stacks of the groups stand side by side in each category, one per group; a series in no group stacks alone. Not with `errorBars` or `y2`; with `color` each bar keeps its row's colour; a series whose rows name two groups throws |
-| `text` | `boolean \| (value, source) => string \| Intl.NumberFormatOptions` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. Where two labels would overlap, the smaller value's is left out. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; options write the value in the `locale`, else in en-US |
+| `text` | `boolean \| (value, source) => string \| { format, at, rotate, overlap }` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. An upright bar's labels too wide for their room are all turned -90, and where even that has no room none is written; a lying bar's are level, or none where a line is taller than the room: never one left out for a neighbour; with a built-in format the widest label is the wider of the value axis' two ends and the labels written, with a function the labels written alone. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none. An object writes as `true` does, with what it gives: `format`, a function of the value alone or number-format options written in the `locale`, else in en-US, as an axis' `format` takes; `at: 'cap'`, each label beyond the end of its bar's error bar farther from zero, a row without both ends and a chart without `errorBars` writing at the bar's end; `rotate`, from -90 to 90 degrees clockwise, a quarter turn standing on the bar's middle and another angle starting at the bar's end, or cap, and running away from it, one that would leave the chart written inside its bar, every label at that angle, 0 included, or none where two would meet; and `overlap: 'drop'`, the smaller value's label of two that meet left out, as on 0.17. Any other key throws, number-format options among them, which go under `format` |
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, not several y stacked; a series' legend swatch is the colour more than half of its bars show (a bar without its own counting as the series'), else an empty square outlined in the theme's `muted`; one series lists no legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top (from the bottom with `yAxis.reverse`, which turns the dodged series over too, and the legend lists them as they then stand from the top), and up and down arrows step the categories the way they point. Not with `y2` |
 | `maxBarWidth` | `number` | bar only, and a combo's bars: the most a bar may be across in px, its height when it lies; a wider one shrinks about the middle of its category, bars side by side together, so they stay touching and their error bars stay on them. A bar keeps a pixel |
@@ -151,7 +152,7 @@ Every chart takes:
 | `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers the tooltip and clicks within `reach` of its drawn stroke, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
 | `tickWidth` | `number` | scatter only, with `shape: 'tick'`: the tick's width in px (default 1); a given width reaches half itself past the plot's edge, where a tick without one is cut in half. The pointer is answered within `reach` of the drawn stroke, 0 inside it |
 | `shapes` | a list of glyphs, or `{ [id]: glyph }` | scatter only: a glyph per series, by place or by series id, as `colors` takes colours; one left out takes `shape` |
-| `dash` | `number[]` | line only, and a combo's lines: dashes every line, lengths of dash and gap in px with round caps, so `[0, 6]` is dots |
+| `dash` | `true \| number[]` | line only, and a combo's lines: dashes every line, `true` for `[6, 6]`, or lengths of dash and gap in px with round caps, so `[0, 6]` is dots |
 | `dashes` | a list of dashes, or `{ [id]: number[] }` | line only, and a combo's lines: a dash per series, by place or by series id, as `colors` takes colours; one left out takes `dash` |
 | `dashFrom` | an x value | line only, and a combo's lines: each line solid where x is below it and dashed above it, in its dash or else `[6, 6]` |
 | `hit` | `boolean` | line only, and a combo's lines: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x, or at the row it sends under `sync`. `false` leaves the lines answering nothing. Default `true` |
@@ -164,8 +165,8 @@ The same four and `comboChart`:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `rules` | `({ x }, { y } or { y2 }, with text?, dashed?, color?)[]` | lines across the plot, over the data. `y2` is the second axis, on a chart with one |
-| `zones` | `({ x: [from, to] }, { y: [from, to] } or { y2: [from, to] }, with text?, color?)[]` | shaded bands, under the data. `y` is the left axis, `y2` the second, on a chart with one |
+| `rules` | `({ x }, { y } or { y2 }, with text?, dash?, width?, color?)[]` | lines across the plot, over the data. `y2` is the second axis, on a chart with one |
+| `zones` | `({ x: [from, to] }, { y: [from, to] } or { y2: [from, to] }, with text?, hatch?, color?)[]` | shaded bands, under the data. `y` is the left axis, `y2` the second, on a chart with one. `text` is a string or `{ value, align, verticalAlign, color }`, top left by default; a band too thin for it has it beside. `hatch` is `true` or `{ angle, gap, width }` |
 | `brush` | `boolean \| { axes?: 'x' \| 'y' \| 'xy' }` | default off; a drag marks out a range, and with `zoom` its release shows it |
 | `onBrush` | `({ x, y, y2? } or null) => void` | the range, in axis values; `@brush` in Vue |
 
@@ -174,7 +175,7 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true; a share with no room is written outside its slice with a leader line, and `'outside'` writes each slice's name outside too, the circle giving up the room the labels outside take), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` and `font` the value's, or a function of the total that returns either) |
+| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true; a share with no room is written outside its slice with a leader line, and `'outside'` writes each slice's name outside too, the circle giving up the room the labels outside take), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` the value's; `font` is the value's family, or `{ family, weight, size, style }` for both lines, `size` the value's and the caption two thirds of it; or a function of the total that returns either) |
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
@@ -240,6 +241,8 @@ chart.update({
   --swiftplot-border: #e2e8f0;
   --swiftplot-color-1: #0d9488;    /* series colour slots 1 to 8, each on its own */
   --swiftplot-font-size: 13px;     /* px only; unset or anything else is 12px (the latter warns) */
+  --swiftplot-font-weight: 500;    /* and -style; then --swiftplot-tick-font-weight, -axis-title-, -data-label-, -legend-, -annotation-, -pie-center-font-{weight,size,style} for one kind of text */
+  --swiftplot-tooltip-font-weight: 400; /* -size, -style; --swiftplot-tooltip-title-font-* for its title, bold when unset */
   font-family: Inter, sans-serif;  /* the charts inherit the family like any text */
 }
 ```
@@ -256,6 +259,9 @@ chart.update({
 - The font family is the element's, inherited, `plot()` included; a page that sets no font gives the browser's
   default. The size token scales the text and the label boxes and gaps by size / 12; the page's `font-size` does not.
   A web font still loading is measured as its fallback, and the chart measures again once it has loaded.
+- The weight, style and role variables are read by the easy charts, `mount()`, `<Plot>` and the element, and by
+  `plot()`, `mountBare()` and `<BarePlot>` with `fonts()` in `use` only; the tooltip's variables always. A prop wins
+  over its variable: a role's prop, the role's variable, the chart-wide prop, the chart-wide variable.
 - Read when the chart is made, and again by itself when an attribute of `<html>` or `<body>` changes. For any other
   change, such as a class toggled on a wrapper, call `chart.refresh()`: the text takes the new family at once, but the
   colours, the size and the layout (margins, which labels fit) follow `refresh()`, which repaints only if something
@@ -418,17 +424,36 @@ the fields with their kinds and says which prop to pass.
 | scatter | `tickWidth takes 0 or more` | a negative or infinite `tickWidth`, or one that is not a number | pass 0 or more |
 | scatter | `shape takes 'circle', 'square', 'triangle' or 'star'` | another string as `shape` or in `shapes` | pass one of those, or `'dot'` or `'tick'` as `shape` |
 | scatter | `Mark.reach gives { edges, solve }` | a mark of your own on `plot()` whose `reach` gives the hulls of 0.12 | give `{ edges, solve }`, as the `reach` of `dots()` does |
-| line, combo | `dash takes lengths of 0 or more, not all 0` | a `dash`, or one in `dashes`, or a list given to `dashed()`, that is not a list or is empty, a negative or infinite length, or all lengths 0 | pass a list of lengths of 0 or more, one above 0 |
+| line, area, bar, scatter, combo | `dash takes lengths of 0 or more, not all 0` | a `dash` that is neither `true` nor a list, one in `dashes` or a list given to `dashed()` that is not a list, or any such list that is empty, a negative or infinite length, or all lengths 0; a rule's `dash` (in `rules` on every chart that takes them, or given to `rule()`) of `false` or such a list, and a `dash` of `true` in `dashes`, which takes lists only | pass a list of lengths of 0 or more, one above 0 |
 | line, combo, scatter | `takes a list, or an object by series id` | a `dashes` or `shapes` that is one value, not a list or an object | pass a list, or an object by series id |
 | line, area, combo | `points takes true, false or { r, shape }`, `points.r takes 0 or more`, `points.shape takes 'circle', 'square', 'triangle' or 'star'` | `points` that is neither a boolean nor an object, an `r` in it that is negative, infinite or not a number, or another `shape`, with rows or without | pass `true`, `false` or `{ r, shape }` with an `r` of 0 or more and one of those shapes |
 | combo | `curve takes 'linear', 'step' or 'smooth'` | another `curve`, with rows or without | pass one of those, or leave out `curve` |
 | line, combo | `lineWidth takes 0 or more` | a negative or infinite `lineWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `maxBarWidth takes 0 or more` | a negative or infinite `maxBarWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `hoverColor takes a colour` | a `hoverColor` that is not a string, with rows or without | pass a CSS colour, or leave it out |
+| bar | `text takes true, false, a function or { format, at, rotate, overlap }` | a `text` that is a non-empty string, a number other than 0 or `NaN`, a list or another value, with rows or without; `''`, 0 and `NaN` write no labels | pass one of those, or leave it out |
+| bar | `text takes number-format options under format` | a number-format option, such as `maximumFractionDigits`, given in `text` itself, as 0.17 took it, with rows or without | move it under `format`: `text: { format: { maximumFractionDigits: 0 } }` |
+| bar | `text.<name> is not an option` | a key of `text` other than `format`, `at`, `rotate` and `overlap`, with rows or without | leave it out, or pass `format`, `at`, `rotate` or `overlap` |
+| bar | `text.format takes a function or number-format options` | a `text.format` that is a string, a number or another value, with rows or without | pass a function of the value, or number-format options |
+| bar | `text.at takes 'end' or 'cap'` | another `text.at`, with rows or without | pass `'cap'` for the end of the error bar, or leave it out |
+| bar | `text.rotate takes -90 to 90`, `bar: textRotate takes -90 to 90` | a `text.rotate` given to `barChart`, or a `textRotate` given to `bar()`, that is not a number from -90 to 90, with rows or without | pass degrees from -90 to 90, or leave it out |
+| bar | `text.overlap takes 'drop'`, `bar: textOverlap takes 'drop'` | a `text.overlap` given to `barChart`, or a `textOverlap` given to `bar()`, other than `'drop'`, with rows or without | pass `'drop'`, or leave it out |
+| bar | `bar: textFormat takes a function` | a `textFormat` given to `bar()` that is not a function | pass a function of the value alone, or leave it out |
 | line, combo | `dashFrom takes a finite x` | a `dashFrom` that is not a value of the x axis, such as a category it does not have, or a `fromX` given to `dashed()` that is not a finite number | pass an x of the axis |
 | line, area, bar, scatter, combo | `takes x, y or y2` | a rule or a zone with none of them | give it `x`, `y` or `y2` |
 | line, area, bar, scatter, combo | `takes y2 on a chart with a second y axis` | a rule or a zone on `y2` on a chart with no `y2` field (`y2Lines` or `y2Bars` on a combo), with data or without | name a field in `y2`, or in `y2Lines` or `y2Bars` on a combo, or move the rule or the zone to `y` |
 | bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y` or `y2`, or a category as its `x` | give it a number as `x` |
+| line, area, bar, scatter, combo | `x takes a number, a string or a Date` | a rule's `x`, or either end of a zone's `x`, that is another value, such as an object, a list or `true` | pass a number, a date as a `Date` or text, or a category of the x axis |
+| line, area, bar, scatter, combo | `x takes a pair [from, to]` | a zone's `x` that is not a list of two ends, such as an object, a number, text or a list of one | pass `[from, to]`, each end a number, a date or a category of the x axis |
+| line, area, bar, scatter, combo | `takes dash, not dashed` | a rule given `dashed`, as written before 0.18, in `rules` or to `rule()` | pass `dash: true` for 6 px on and 6 off, or a list of dash and gap lengths; leave it out for a solid line |
+| line, area, bar, scatter, combo | `width takes a number above 0` | a rule's `width` that is 0 or less, or not a finite number, in `rules` or given to `rule()` | pass a width in CSS pixels above 0, or leave it out for 1 |
+| line, area, bar, scatter, combo | `text takes a string or { value, align, color }` | a rule's `text` that is neither a string nor an object of a string `value` and an optional `align` and `color`, or one with `verticalAlign`, which a rule does not take; `''`, `null`, `false` and 0 write nothing | pass a string, or `{ value, align, color }` |
+| line, area, bar, scatter, combo | `text.align takes 'start', 'center' or 'end'` | a rule's or a zone's `text.align` of any other value, such as `'left'` | pass `'start'`, `'center'` or `'end'`, its place along the line or across the zone |
+| line, area, bar, scatter, combo | `text takes a string or { value, align, verticalAlign, color }` | a zone's `text` that is neither a string nor an object of a string `value` and an optional `align`, `verticalAlign` and `color`, in `zones` or given to `zone()`; `''`, `null`, `false` and 0 write nothing | pass a string, or `{ value, align, verticalAlign, color }` |
+| line, area, bar, scatter, combo | `text.verticalAlign takes 'top', 'middle' or 'bottom'` | a zone's `text.verticalAlign` of any other value, such as `'center'` | pass `'top'`, `'middle'` or `'bottom'`, its place down the zone |
+| line, area, bar, scatter, combo | `hatch takes true or { angle, gap, width }` | a zone's `hatch` of `false` or another value that is not `true` or an object, or an object with another key | pass `true`, or `{ angle, gap, width }`; leave it out for no lines |
+| line, area, bar, scatter, combo | `hatch.angle takes -90 to 90` | a zone's `hatch.angle` that is not a number from -90 to 90 | pass degrees from -90 to 90, or leave it out for 45 |
+| line, area, bar, scatter, combo | `hatch.gap and hatch.width take a number above 0` | a zone's `hatch.gap` or `hatch.width` that is 0 or less, or not a finite number | pass CSS pixels above 0, or leave them out for 6 and 1 |
 | bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
 | bar | `yAxis.reverse applies to horizontal bars` | `yAxis.reverse` on upright bars, with data or without | pass `horizontal: true`, or leave out `reverse` |
 | bar | `Prepared.labels and rules need annotate` | a mark of your own on `plot()` whose `prepare()` gives `labels` or `rules` without `annotate`, as written for 0.12 | give `annotate`, imported from `swiftplot`, with them, as the marks of `swiftplot` do |
@@ -450,6 +475,13 @@ the fields with their kinds and says which prop to pass.
 | line | `loupe: zoom takes a number of 1 or more`, `loupe: size takes two positive numbers`, `loupe: mode takes 'x' or 'nearest'` | `loupe()` given a `zoom` below 1 or not a finite number, a `size` other than two finite numbers above 0, or a `mode` other than `'x'` and `'nearest'` | pass a `zoom` from 1 up, a `size` of a width and a height in CSS pixels such as `[200, 140]`, and a `mode` of `'x'` or `'nearest'`, or leave them out |
 | line | `loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'`, `loupe: caption takes a function`, `loupe: badge takes a function` | `loupe()` given a `parts` that is not a list or names a part other than those six, or a `caption` or `badge` that is not a function | pass `parts` as a list of those names, `[]` for none, and `caption` and `badge` as functions that return a string or `null`, or leave them out |
 | line | `loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'` | `loupe()` given a `place` other than those five | pass `place` as `'beside'`, the default, or a corner of the plot such as `'top-right'`, or leave it out |
+| line | `fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'`, `fonts: <name> takes a positive number of px`, `fonts: <name> takes 'normal' or 'italic'` | `fonts()` or its `set()` given a `weight`, `size` or `style` it does not take, chart-wide or for a role (`<name>` is then `tick.weight`, say) | pass a `weight` from 1 to 1000, `'normal'` or `'bold'`, a `size` in px above 0, and a `style` of `'normal'` or `'italic'`, or leave them out |
+| pie | `arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'`, `arcs: center.font.size takes a positive number of px`, `arcs: center.font.style takes 'normal' or 'italic'` | a `center` whose `font` object has a `weight`, `size` or `style` it does not take, given to `pieChart` or `arcs()`, or returned by a `center` function, which runs when the mark is made: in `arcs()`, before `plot()`, and in `pieChart` at build and in `update()` | pass a `weight` from 1 to 1000, `'normal'` or `'bold'`, a `size` in px above 0, and a `style` of `'normal'` or `'italic'`, or leave them out |
+| pie | `arcs: center.font takes a CSS font-family or { family, weight, size, style }`, `arcs: center.font.<name> is not an option` | a `center` whose `font` is neither a string nor an object, whose `family` is not a string, or which has a key other than those four | pass a family such as `'Georgia, serif'`, or `{ family, weight, size, style }` |
+| line | `fonts: <name> takes an object of weight, size and style`, `fonts: <name> is not an option` | `fonts()` or its `set()` given a role (`tick`, `axisTitle`, `dataLabel`, `legend`, `annotation`) that is not an object, or a key it does not know, such as `family` | pass each role as `{ weight, size, style }`; the family is the page's, set in CSS |
+| line | `fonts: one per chart` | two `fonts()` in the `use` of one `plot()`, `mountBare()` or `<BarePlot>`; `mount()` and `<Plot>` take the one in `use` in place of their own | give the chart one `fonts()`, with every role in its options |
+| line, area, bar, scatter, pie, funnel, radial bars, radar, heatmap, histogram, box plot, candlestick, sankey, treemap, sunburst, combo | `font: <name> takes a number from 1 to 1000, 'normal' or 'bold'`, `font: <name> takes a positive number of px`, `font: <name> takes 'normal' or 'italic'` | a `font` prop, of an easy chart, `mount()` or `<Plot>`, at build or in `update()`, with a `weight`, `size` or `style` it does not take, chart-wide or for a role (`<name>` is then `tick.weight`, say) | pass a `weight` from 1 to 1000, `'normal'` or `'bold'`, a `size` in px above 0, and a `style` of `'normal'` or `'italic'`, or leave them out |
+| line, area, bar, scatter, pie, funnel, radial bars, radar, heatmap, histogram, box plot, candlestick, sankey, treemap, sunburst, combo | `font takes an object of weight, size and style, and one for each role`, `font: <name> takes an object of weight, size and style`, `font: <name> is not an option` | a `font` prop that is not an object, a role in it (`tick`, `axisTitle`, `dataLabel`, `legend`, `annotation`) that is not an object, or a key it does not know, such as `family` | pass `{ weight, size, style }` with each role as the same shape; the family is the page's, set in CSS |
 | line, area, bar, scatter, heatmap, histogram, box plot, candlestick, combo | `loupe takes true, false or an object`, `loupe: mode does not apply, as the tooltip's text gives it` | a `loupe` prop that is neither a boolean nor an object, or an object with a `mode` | pass `true` or the options `{ zoom, size, parts, place, caption, badge }`; the chart's tooltip sets the mode |
 | line, area, bar, scatter, heatmap, histogram, box plot, candlestick, combo | `loupe needs import 'swiftplot/loupe'` | logged once a chart, not thrown: `loupe` given with no `import 'swiftplot/loupe'` in the app, or two copies of swiftplot loaded, one without it; the chart shows its tooltip and no loupe | add `import 'swiftplot/loupe'` once, beside the charts' import, and keep one copy of swiftplot; the element's `swiftplot/element/all` and the CDN files have it |
 | line | `loupe: needs frame 'axes'` | `loupe()` in the `use` of a `plot()` whose `frame` is `'polar'` or `'blank'`, when the chart is made; an `update()` to such a frame hides the loupe and throws nothing. A `loupe` given to `mount()` or `<Plot>` with that frame throws it at build and in an update | use it on a chart with axes, the default frame |
@@ -524,7 +556,7 @@ the fields with their kinds and says which prop to pass.
 | combo | `is named twice in <name>`, `is named in both` | one field named twice | name it once |
 | combo | `stack does not apply to bars on both y and y2` | `stack` with `bars` and `y2Bars` | leave out `stack` or `y2Bars` |
 | combo | `scale 'log' does not apply, as bars start at zero` | a log scale on an axis with bars | draw lines on that axis |
-| line, area, bar, scatter, combo, histogram, box plot, candlestick | `takes options Intl.NumberFormat accepts` | a `format`, or a bar chart's `text`, of options `Intl.NumberFormat` throws on, such as `style: 'currency'` with no `currency` | pass options it takes, or a function |
+| line, area, bar, scatter, combo, histogram, box plot, candlestick | `takes options Intl.NumberFormat accepts` | a `format`, or a bar chart's `text.format`, of options `Intl.NumberFormat` throws on, such as `style: 'currency'` with no `currency` | pass options it takes, or a function |
 | line, area, bar, scatter, combo, candlestick | `format as options does not apply to` | `format` as options on an axis of dates or categories | pass a function, or leave `format` out |
 | line, area, bar, scatter, combo, candlestick | `valueFormat as options does not apply to` | `valueFormat` as options on an axis of dates or categories | pass a function, or leave `valueFormat` out |
 | line, area, bar, scatter, combo, candlestick | `utc and timeZone do not go together` | `xAxis.utc` with `xAxis.timeZone`, or `utc` with `timeZone` on `time()` | leave out one |
@@ -646,7 +678,7 @@ barChart(el, { data: rows, text: true, yAxis: false, grid: false }); // the valu
 barChart(el, { data: rows, stack: true, text: true }); // one label a stack: the net sum of its shown series
 barChart(el, { data: rows, text: (value, source) => (source === undefined ? '' : `${value}%`) }); // '' writes none
 barChart(el, { data: rows, horizontal: true, text: true }); // inside a bar where it fits, else beside it
-barChart(el, { data: rows, text: { maximumFractionDigits: 0 } }); // options: written in the locale, else en-US
+barChart(el, { data: rows, text: { format: { maximumFractionDigits: 0 } } }); // options under format: written in the locale, else en-US
 barChart(el, { data: rows, y: 'sales', color: 'colour' }); // a colour per bar: a field of CSS colours, or (row, i) => string
 barChart(el, { data: rows, x: 'quarter', y: 'sales', series: 'region', color: r => (r.quarter === 'Q4' ? '#d97706' : null), maxBarWidth: 24 }); // Q4 amber in every series; bars at most 24 px across
 lineChart(el, { data: rows, points: true, lineWidth: 2, xAxis: { ticks: [0, 15, 30, 45, 60] } }); // a dot on each row, a 2 px line, a tick at each listed value
@@ -875,7 +907,7 @@ const chart = plot(document.getElementById('chart')!, {
   marks: [
     area({ x, y: web, color: '#16a34a', label: 'web', alpha: 0.3 }),
     line({ x, y: api, color: '#2563eb', label: 'api' }),
-    rule({ y: 150, color: '#dc2626', dashed: true, text: 'Target' }),
+    rule({ y: 150, color: '#dc2626', dash: true, text: 'Target' }),
   ],
   use: [hover({ mode: 'x', title: day, value: count }), legend(), zoom()],
 });
@@ -892,6 +924,7 @@ Rules of the explicit API:
 - **Features are imported and listed in `use`**: `hover`, `tooltip`, `hoverFocus`, `crosshair`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`,
   `loupe({ zoom, size, mode, parts, place, caption, badge })`, the box of the easy charts' `loupe` prop, which needs no import here and takes the `mode` of the tooltip beside it (`'x'` when left out), and throws on a frame other than `'axes'`,
   `linked(key | sync(), { mode, snap, view })`, which shares the pointer with the charts of that link as `sync` does,
+  `fonts({ weight, size, style, tick, axisTitle, dataLabel, legend, annotation })`, the easy charts' `font` prop and the one way `plot()`, `mountBare()` and `<BarePlot>` read the font variables but `--swiftplot-font-size`, one a chart, with `set(options)` to change it,
   `focusing(ids, { pin })`, which lights several series and has `set(ids | null, { pin })`, and the callbacks `onHover(cb)`, `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)`. `use`
   is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text;
   `mount()` and `<Plot>` also take them, and `hover(tip)`, as the props `tooltip`, `a11y` and `table`, which a new
@@ -934,7 +967,7 @@ Marks, each with its smallest call:
 ```ts
 line({ x, y, color })                                  // curve: 'step' | monotoneX, join; fill, stroke: a colour or gradient(); dash: dashed([4, 4], { fromX: x }); hit: nearestOnLine
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
-bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row; maxWidth: the most a bar is across in px; hoverColor: the colour of the bar hoverFocus() or hover() lights
+bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row; maxWidth: the most a bar is across in px; hoverColor: the colour of the bar hoverFocus() or hover() lights; text: (i, value) => string; textFormat: value => string, which the crowded-label step may call with the value axis' ends; textAt: a column of each row's label place on the value axis; textRotate: -90 to 90; textOverlap: 'drop'
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
 errorBars({ x, y1, y2, color })                        // point: the observation its hit reports; hitColor: the hit's colour, or one per row
 box({ x, ...fiveNumbers(groups), color })
@@ -947,8 +980,8 @@ funnel({ values, colors, labels })                     // frame: 'blank'
 sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]; order: node names, top first; text: a string per node
 treemap({ ...fromTree(tree), colors })                 // frame: 'blank'; tree: { name, value?, children? }
 sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
-rule({ y: 50, color })                                 // a reference line; or { x }; yAxis: 'y2' on the second axis
-zone({ x1: 10, x2: 20, color })                        // a shaded band between two values; or { y1, y2 }
+rule({ y: 50, color })                                 // a reference line; or { x }; yAxis: 'y2' on the second axis; dash: true or [4, 2]; width; text: a string or { value, align: 'start' | 'center' | 'end', color }
+zone({ x1: 10, x2: 20, color })                        // a shaded band between two values; or { y1, y2 }; alpha; text: a string or { value, align, verticalAlign: 'top' | 'middle' | 'bottom', color }; hatch: true or { angle: 45, gap: 6, width: 1 }
 ticks({ x, y, size, color })                           // width in px, default 1
 ```
 

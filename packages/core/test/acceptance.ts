@@ -6,11 +6,17 @@ import {
   boxPlotChart,
   candlestickChart,
   comboChart,
+  funnelChart,
   heatmapChart,
   histogramChart,
   lineChart,
+  pieChart,
   radarChart,
+  radialBarChart,
+  sankeyChart,
   scatterChart,
+  sunburstChart,
+  treemapChart,
 } from '../src/charts/index.js';
 import { named } from '../src/sync.js';
 import { host } from './helpers.js';
@@ -234,12 +240,110 @@ export const SPECIMENS_17: readonly Specimen[] = (
   { ...BASES[kind], loupe: { size: [60, 40], place: kind === 'line' ? 'beside' : 'top-left' } },
   BASES[kind],
 ]);
+const parts = { ...shown, data: bars, label: 'c', value: 'a' };
+const tree = { ...shown, data: { name: 'root', children: bars.map(r => ({ name: r.c, value: r.a })) } };
+/** The kinds BASES leaves out, which take font too. */
+const ROUND = {
+  pie: parts,
+  funnel: parts,
+  radialBar: parts,
+  sankey: {
+    ...shown,
+    data: [
+      { source: 'p', target: 'q', value: 3 },
+      { source: 'p', target: 'r', value: 2 },
+    ],
+  },
+  treemap: tree,
+  sunburst: tree,
+} as const;
+/** font on each kind, bold with smaller ticks and italic data labels, beside the same chart without. */
+export const SPECIMENS_18: readonly Specimen[] = Object.entries({ ...BASES, ...ROUND }).map(
+  ([kind, base]): Specimen => {
+    const p = kind === 'bar' ? { ...base, text: true } : base;
+    return [
+      kind as keyof typeof CHARTS,
+      `${kind} font`,
+      { ...p, font: { weight: 700, tick: { size: 10 }, dataLabel: { style: 'italic' } } },
+      p,
+    ];
+  },
+);
+const ruled = ['line', 'area', 'bar', 'scatter', 'combo'] as const;
+/** A rule's dash, width and text object, a zone's hatch and text object, on each kind that takes rules and zones, and a bar's text object, beside the same chart without them; all of it JSON. */
+export const SPECIMENS_18_TEXT: readonly Specimen[] = [
+  ...ruled.map((kind): Specimen => [
+    kind,
+    `${kind} rules`,
+    {
+      ...BASES[kind],
+      rules: [{ y: 2, dash: [2, 4], width: 2, text: { value: 'goal', align: 'start', color: '#ff0000' } }],
+    },
+    { ...BASES[kind], rules: [{ y: 2, text: 'goal' }] },
+  ]),
+  ...ruled.map((kind): Specimen => [
+    kind,
+    `${kind} zones`,
+    {
+      ...BASES[kind],
+      zones: [
+        {
+          y: [1, 3],
+          hatch: { angle: -45, gap: 4 },
+          text: { value: 'band', align: 'end', verticalAlign: 'bottom', color: '#ff0000' },
+        },
+      ],
+    },
+    { ...BASES[kind], zones: [{ y: [1, 3], text: 'band' }] },
+  ]),
+  [
+    'bar',
+    'bar text',
+    {
+      ...BASES.bar,
+      data: bars.map(r => ({ ...r, lo: r.a - 1, hi: r.a + 1 })),
+      y: 'a',
+      errorBars: { low: 'lo', high: 'hi' },
+      text: { format: { style: 'percent' }, at: 'cap', rotate: -45 },
+    },
+    {
+      ...BASES.bar,
+      data: bars.map(r => ({ ...r, lo: r.a - 1, hi: r.a + 1 })),
+      y: 'a',
+      errorBars: { low: 'lo', high: 'hi' },
+      text: true,
+    },
+  ],
+  [
+    'bar',
+    'bar text overlap',
+    {
+      ...BASES.bar,
+      text: { format: { style: 'currency', currency: 'EUR', minimumFractionDigits: 4 }, overlap: 'drop' },
+    },
+    { ...BASES.bar, text: { format: { style: 'currency', currency: 'EUR', minimumFractionDigits: 4 } } },
+  ],
+  ...(['line', 'combo'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} dash true`,
+    { ...BASES[kind], dash: true },
+    BASES[kind],
+  ]),
+  [
+    'pie',
+    'pie center font',
+    { ...parts, inner: 0.6, center: { value: '7', caption: 'users', font: { weight: 700, size: 30 } } },
+    { ...parts, inner: 0.6, center: { value: '7', caption: 'users' } },
+  ],
+];
 export const ALL_SPECIMENS = [
   ...SPECIMENS,
   ...SPECIMENS_14,
   ...SPECIMENS_15,
   ...SPECIMENS_16,
   ...SPECIMENS_17,
+  ...SPECIMENS_18,
+  ...SPECIMENS_18_TEXT,
 ];
 
 /** The chart function of each specimen's kind. */
@@ -254,6 +358,12 @@ export const CHARTS = {
   candlestick: candlestickChart,
   heatmap: heatmapChart,
   radar: radarChart,
+  pie: pieChart,
+  funnel: funnelChart,
+  radialBar: radialBarChart,
+  sankey: sankeyChart,
+  treemap: treemapChart,
+  sunburst: sunburstChart,
 } as const;
 
 /** A specimen's options for plot() and mount(), whose own crosshair a spec without one does not turn off. */
@@ -262,11 +372,31 @@ export const specOf = (kind: keyof typeof CHARTS, props: object) => ({
   ...('crosshair' in props && { crosshair: props.crosshair as boolean }),
 });
 
-/** Every canvas as drawn and the text of every div that has some: read in the task that drew it, as a WebGL canvas needs. */
-export const picture = (root: ParentNode) => ({
-  canvases: [...root.querySelectorAll('canvas')].map(c => c.toDataURL()),
-  text: [...root.querySelectorAll('div')].flatMap(d => d.textContent || []).join('|'),
-});
+/**
+ * Every canvas as drawn, the text of every div that has some and the computed font of each that writes it: read in the
+ * task that drew it, as a WebGL canvas needs.
+ */
+export const picture = (root: ParentNode) => {
+  const divs = [...root.querySelectorAll('div')];
+  return {
+    canvases: [...root.querySelectorAll('canvas')].map(c => c.toDataURL()),
+    text: divs.flatMap(d => d.textContent || []).join('|'),
+    fonts: divs.filter(writes).map(faceOf).join('|'),
+  };
+};
+
+const writes = (d: HTMLElement) =>
+  [...d.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
+const faceOf = (d: HTMLElement) => {
+  const s = getComputedStyle(d);
+  return `${s.fontWeight} ${s.fontSize} ${s.fontStyle}`;
+};
+
+/** The computed weight, size and style of each visible text in el. */
+export const facesOf = (el: HTMLElement) =>
+  new Set(
+    [...el.querySelectorAll('div')].filter(d => writes(d) && d.getBoundingClientRect().width > 0).map(faceOf),
+  );
 
 export const crosshairs = (root: ParentNode) =>
   [...root.querySelectorAll('div')].filter(

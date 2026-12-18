@@ -3,6 +3,7 @@ import {
   area,
   bar,
   dots,
+  fonts,
   line,
   linked,
   loupe,
@@ -130,6 +131,27 @@ const flow = (...ends: string[]) => ({
 const spread = { low: 'low', high: 'high' };
 
 const faults: Record<string, (chart: ChartName) => Given> = {
+  "font: <name> takes a number from 1 to 1000, 'normal' or 'bold'": () => ({ font: { tick: { weight: 0 } } }),
+  'font: <name> takes a positive number of px': () => ({ font: { size: '12px' } }),
+  "font: <name> takes 'normal' or 'italic'": () => ({ font: { style: 'oblique' } }),
+  'font takes an object of weight, size and style, and one for each role': () => ({ font: 'bold' }),
+  'font: <name> takes an object of weight, size and style': () => ({ font: { legend: 12 } }),
+  'font: <name> is not an option': () => ({ font: { family: 'serif' } }),
+  "arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'": () => ({
+    center: { value: '1', font: { weight: 0 } },
+  }),
+  'arcs: center.font.size takes a positive number of px': () => ({
+    center: { value: '1', font: { size: 0 } },
+  }),
+  "arcs: center.font.style takes 'normal' or 'italic'": () => ({
+    center: { value: '1', font: { style: 'oblique' } },
+  }),
+  'arcs: center.font takes a CSS font-family or { family, weight, size, style }': () => ({
+    center: { value: '1', font: 7 },
+  }),
+  'arcs: center.font.<name> is not an option': () => ({
+    center: { value: '1', font: { variant: 'small-caps' } },
+  }),
   'series and y2 do not go together': () => ({ series: 's', y2: 'open' }),
   'errorBars and y2 do not go together': () => ({ series: undefined, y2: 'close', errorBars: spread }),
   'with errorBars there is one y': () => ({
@@ -172,12 +194,20 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "tickWidth applies to shape 'tick' only": () => ({ tickWidth: 2 }),
   'tickWidth takes 0 or more': () => ({ shape: 'tick', tickWidth: -1 }),
   "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
-  'dash takes lengths of 0 or more, not all 0': () => ({ dash: [] }),
+  'dash takes lengths of 0 or more, not all 0': c =>
+    c === 'lineChart' || c === 'comboChart' ? { dash: [] } : { rules: [{ y: 1, dash: [] }] },
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
   "curve takes 'linear', 'step' or 'smooth'": () => ({ curve: 'x' }),
   'lineWidth takes 0 or more': () => ({ lineWidth: -1 }),
   'maxBarWidth takes 0 or more': () => ({ maxBarWidth: -1 }),
   'hoverColor takes a colour': () => ({ hoverColor: 1 }),
+  'text takes true, false, a function or { format, at, rotate, overlap }': () => ({ text: 'bad' }),
+  'text takes number-format options under format': () => ({ text: { maximumFractionDigits: 1 } }),
+  'text.<name> is not an option': () => ({ text: { colour: 1 } }),
+  'text.format takes a function or number-format options': () => ({ text: { format: 'percent' } }),
+  "text.at takes 'end' or 'cap'": () => ({ text: { at: 'top' } }),
+  'text.rotate takes -90 to 90': () => ({ text: { rotate: 91 } }),
+  "text.overlap takes 'drop'": () => ({ text: { overlap: 'hide' } }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
   "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),
@@ -194,6 +224,25 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes x, y or y2': () => ({ rules: [{}] }),
   'takes y2 on a chart with a second y axis': () => ({ zones: [{ y2: [1, 2] }] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
+  'x takes a number, a string or a Date': () => ({ zones: [{ x: [{}, 3] }] }),
+  'x takes a pair [from, to]': () => ({ zones: [{ x: {} }] }),
+  'takes dash, not dashed': () => ({ rules: [{ y: 1, dashed: true }] }),
+  'width takes a number above 0': () => ({ rules: [{ y: 1, width: 0 }] }),
+  'text takes a string or { value, align, color }': () => ({
+    rules: [{ y: 1, text: { value: 'a', verticalAlign: 'top' } }],
+  }),
+  "text.align takes 'start', 'center' or 'end'": () => ({
+    rules: [{ y: 1, text: { value: 'a', align: 'left' } }],
+  }),
+  'text takes a string or { value, align, verticalAlign, color }': () => ({
+    zones: [{ y: [0, 1], text: { value: 'a', side: 'left' } }],
+  }),
+  "text.verticalAlign takes 'top', 'middle' or 'bottom'": () => ({
+    zones: [{ y: [0, 1], text: { value: 'a', verticalAlign: 'center' } }],
+  }),
+  'hatch takes true or { angle, gap, width }': () => ({ zones: [{ y: [0, 1], hatch: false }] }),
+  'hatch.angle takes -90 to 90': () => ({ zones: [{ y: [0, 1], hatch: { angle: 135 } }] }),
+  'hatch.gap and hatch.width take a number above 0': () => ({ zones: [{ y: [0, 1], hatch: { gap: 0 } }] }),
   'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),
   'yAxis.reverse applies to horizontal bars': () => ({ yAxis: { reverse: true } }),
   'yAxis.reverse applies to a text y': c => ({
@@ -418,6 +467,11 @@ const marks: Record<string, () => unknown> = {
     loupe({ place: 'left' as never }),
   "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'": () =>
     loupe({ parts: 'line' as never }),
+  "fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'": () => fonts({ weight: 0 }),
+  'fonts: <name> takes a positive number of px': () => fonts({ size: -1 }),
+  "fonts: <name> takes 'normal' or 'italic'": () => fonts({ style: 'oblique' as never }),
+  'fonts: <name> takes an object of weight, size and style': () => fonts({ tick: 'bold' as never }),
+  'fonts: <name> is not an option': () => fonts({ family: 'serif' } as never),
   'loupe: caption takes a function': () => loupe({ caption: 'x' as never }),
   'loupe: badge takes a function': () => loupe({ badge: 'y' as never }),
   "loupe: needs frame 'axes'": () =>
@@ -432,6 +486,8 @@ const marks: Record<string, () => unknown> = {
     tooltip({ mode: 'x', title: String, value: String, missing: 0 as never }),
   'tooltip: after takes a function': () =>
     tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
+  'fonts: one per chart': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [fonts(), fonts()] }),
   'linked: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,
@@ -473,6 +529,9 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       y2: { ...ticked({ domain: 'nice', label: '' }, [1]), align: sharedZero },
     }),
+  'bar: textRotate takes -90 to 90': () => bar({ x: [0], y: [1], color: 'red', textRotate: -91 }),
+  "bar: textOverlap takes 'drop'": () => bar({ x: [0], y: [1], color: 'red', textOverlap: 'hide' as never }),
+  'bar: textFormat takes a function': () => bar({ x: [0], y: [1], color: 'red', textFormat: 'en' as never }),
   'Prepared.labels and rules need annotate': () =>
     plot(document.createElement('div'), {
       width: 100,
@@ -482,6 +541,17 @@ const marks: Record<string, () => unknown> = {
 };
 
 const names: Record<string, string> = {
+  "font: <name> takes a number from 1 to 1000, 'normal' or 'bold'": 'tick.weight',
+  'font: <name> takes a positive number of px': 'size',
+  "font: <name> takes 'normal' or 'italic'": 'style',
+  'font: <name> takes an object of weight, size and style': 'legend',
+  'font: <name> is not an option': 'family',
+  "fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'": 'weight',
+  'fonts: <name> takes a positive number of px': 'size',
+  "fonts: <name> takes 'normal' or 'italic'": 'style',
+  'fonts: <name> takes an object of weight, size and style': 'tick',
+  'fonts: <name> is not an option': 'family',
+  'arcs: center.font.<name> is not an option': 'variant',
   'no value of "<name>" repeats, so every box would hold one row': 't',
   'there is no field "<name>"': 'lost',
   '"<name>" is text, not numbers': 'lost',
@@ -493,6 +563,7 @@ const names: Record<string, string> = {
   'are all called <name>, so it cannot be guessed': 'close',
   'there is no field of text left for <name>': 'target',
   'is named twice in <name>': 'lines',
+  'text.<name> is not an option': 'colour',
 };
 
 const first: readonly ChartName[] = ['lineChart', 'areaChart', 'barChart', 'scatterChart'];

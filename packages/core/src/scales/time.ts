@@ -115,7 +115,9 @@ function resolve(
   );
   const widest = widestOf(
     ticks.map(t => t.label),
-    axis.format || locale !== undefined ? widthIn(room) : s => estimated(s, room?.font?.size),
+    axis.format || locale !== undefined || room?.font?.exact
+      ? widthIn(room)
+      : s => estimated(s, room?.font?.size),
   );
   return {
     lo,

@@ -51,7 +51,8 @@ export function treemap(o: TreemapOptions): Mark {
     points: n,
     channels: { x: [], y: [] },
     places: [],
-    prepare({ ctx, dpr, left, top, width, height, font, theme }) {
+    prepare({ ctx, dpr, left, top, width, height, fontFor, theme }) {
+      const font = fontFor('dataLabel');
       // Each node's room as x, y, width and height; a node of no size has none.
       const room = new Float64Array(n * 4);
       // Rows of rectangles along the shorter side of what is left, each row closed when one
@@ -159,6 +160,7 @@ export function treemap(o: TreemapOptions): Mark {
           align: 'start',
           color: inked(shade(i), alpha * faint),
           priority: size[i],
+          role: 'dataLabel',
         });
       }
       return {

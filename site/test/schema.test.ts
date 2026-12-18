@@ -136,6 +136,7 @@ describe('schema.json', () => {
     expect(() => generate(files, `${list}onClick line\n`)).toThrow('schema: line.onClick has no JSON form');
     expect(at('$defs/line/anyOf/0/properties/x')).toMatchObject({ type: 'string' });
     expect(at('$defs/line/properties/yAxis/anyOf/1/properties/format')).toMatchObject({ type: 'object' });
+    expect(at('$defs/bar/properties/text/anyOf/1/properties/format')).toMatchObject({ type: 'object' });
     expect(at('$defs/line/properties/zones/items/anyOf/0/properties/x/prefixItems/0')).toEqual({
       anyOf: [{ type: 'string' }, { type: 'number' }],
     });
@@ -147,6 +148,11 @@ describe('the fixtures', () => {
     ['crosshair', ['line', 'area', 'combo'], { crosshair: false }],
     ['hoverColor', ['bar', 'combo'], { hoverColor: 'red' }],
     ['reach', Object.keys(kinds), { reach: 40 }],
+    [
+      'font',
+      Object.keys(kinds),
+      { font: { weight: 700, tick: { size: 10 }, dataLabel: { style: 'italic' } } },
+    ],
     ['loupe', LOUPED, { loupe: true }],
     [
       'loupe with every option JSON can give',
@@ -190,6 +196,17 @@ describe('the fixtures', () => {
   );
 
   test.each(Object.entries(fixtures.invalid))('reject %s', (_, f) => {
+    expect(validate(f)).toBe(false);
+  });
+
+  test.each(fixtures.limits.valid.map(f => [JSON.stringify(f.props).slice(0, 80), f]))(
+    'validate at the limits the charts take: %s',
+    (_, f) => {
+      expect(validate(f), JSON.stringify(validate.errors)).toBe(true);
+    },
+  );
+
+  test.each(Object.entries(fixtures.limits.invalid))('reject what the charts throw for: %s', (_, f) => {
     expect(validate(f)).toBe(false);
   });
 

@@ -49,7 +49,8 @@ export function radar(o: RadarOptions): Mark[] {
   // The rim is as far out as leaves every spoke's name inside the chart, 8 px beyond the rim
   // sideways and 12 px up or down at a 12 px font, in proportion at others. It keeps half the
   // room whatever the names; one that then does not fit is left out.
-  const disc = ({ dpr, left, top, width, height, font }: View) => {
+  const disc = ({ dpr, left, top, width, height, fontFor }: View) => {
+    const font = fontFor('tick');
     const k = (font.size / 12) * dpr;
     let r = Math.min(width, height) / 2;
     for (let i = 0; i < n; i++) {
@@ -89,9 +90,10 @@ export function radar(o: RadarOptions): Mark[] {
     backdrop: true,
     prepare(view) {
       const { ctx, dpr } = view;
-      const k = (view.font.size / 12) * dpr;
+      const font = view.fontFor('tick');
+      const k = (font.size / 12) * dpr;
       const { cx, cy, r } = disc(view);
-      const { ticks } = scale([0, hi], [0, hi], { length: r / dpr, horizontal: false, font: view.font });
+      const { ticks } = scale([0, hi], [0, hi], { length: r / dpr, horizontal: false, font });
       // The rim is drawn and given its value even where it has been thinned out of the ticks.
       const rings = [...new Set([...ticks.filter(t => t > 0), hi])];
       const lines = new Path();
@@ -104,7 +106,14 @@ export function radar(o: RadarOptions): Mark[] {
       const labels: Label[] = spokes.map(i => {
         const [[c, s], text] = [toward(i), axes[i]!];
         const side = Math.abs(c) < 0.01 ? 'center' : c > 0 ? 'start' : 'end';
-        return { x: cx + c * (r + 8 * k), y: cy + s * (r + 12 * k), text, align: side, priority: 1 };
+        return {
+          x: cx + c * (r + 8 * k),
+          y: cy + s * (r + 12 * k),
+          text,
+          align: side,
+          priority: 1,
+          role: 'tick',
+        };
       });
       // Under its ring, clear of the name at the top of the first spoke.
       for (const t of rings) {
@@ -116,6 +125,7 @@ export function radar(o: RadarOptions): Mark[] {
           align: 'start',
           color: view.theme.muted,
           priority: t === hi ? 0.5 : 0,
+          role: 'tick',
         });
       }
       return {

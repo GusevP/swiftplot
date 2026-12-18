@@ -37,7 +37,7 @@ import {
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
+import { barChart, comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import shipped from '../styles.css?raw';
 import {
   ALL_SPECIMENS,
@@ -46,6 +46,7 @@ import {
   REACH_KINDS,
   answered,
   answers,
+  facesOf,
   specOf,
   spies,
 } from '../../core/test/acceptance.js';
@@ -60,14 +61,18 @@ import {
   BoxPlotChart,
   CandlestickChart,
   ComboChart,
+  FunnelChart,
   HeatmapChart,
   HistogramChart,
   LineChart,
   PieChart,
   Plot,
   RadarChart,
+  RadialBarChart,
   SankeyChart,
   ScatterChart,
+  SunburstChart,
+  TreemapChart,
   place,
 } from '../src/index.js';
 import {
@@ -1035,7 +1040,7 @@ test('text reaches the chart as a BarChart prop: a bare attribute is true, a fun
   text.value = (v: number) => `n=${v}`;
   await nextTick();
   expect(r.el.textContent).toContain('n=3');
-  text.value = { style: 'currency', currency: 'USD' };
+  text.value = { format: { style: 'currency', currency: 'USD' } };
   await nextTick();
   expect(r.el.textContent).toContain('$3.00');
   text.value = undefined;
@@ -3625,6 +3630,12 @@ const SPECIMEN_COMPONENTS = {
   candlestick: CandlestickChart,
   heatmap: HeatmapChart,
   radar: RadarChart,
+  pie: PieChart,
+  funnel: FunnelChart,
+  radialBar: RadialBarChart,
+  sankey: SankeyChart,
+  treemap: TreemapChart,
+  sunburst: SunburstChart,
 } as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
@@ -3743,4 +3754,52 @@ test('LineChart and ScatterChart take the tooltip as an object with functions: a
   const dotted = mount(ScatterChart, () => ({ ...box, tooltip: { text, reach: Infinity } }));
   hover(dotted.el, 50, 50);
   expect(tipLines(dotted.el)).toEqual(['T', 'L: V']);
+});
+
+test("a barChart spec with font draws the chart's fonts through Plot and BarePlot with one fonts(); Plot's font replaces it whole, follows a change and gives it back when removed; BarePlot declares no font", async () => {
+  const props = {
+    data: [
+      { c: 'p', a: 1 },
+      { c: 'q', a: 2 },
+    ],
+    x: 'c',
+    y: 'a',
+    text: true,
+    width: 300,
+    height: 200,
+    animate: false,
+    font: { weight: 700 },
+  } as const;
+  const spec = barChart.spec(props);
+  const onError = vi.fn();
+  const want = facesOf(mount(components.BarChart as Component, () => ({ ...props })).el);
+  expect(want).toEqual(new Set(['700 12px normal']));
+  const bare = mount(BarePlot as Component, () => ({ ...spec, onError })).el;
+  expect(facesOf(bare)).toEqual(want);
+  const font = ref<object | undefined>();
+  const r = mount(components.Plot as Component, () => ({
+    ...spec,
+    animate: false,
+    onError,
+    ...(font.value && { font: font.value }),
+  }));
+  expect(facesOf(r.el)).toEqual(want);
+  for (const [next, faces] of [
+    [{ size: 14 }, ['400 14px normal']],
+    [{ size: 16 }, ['400 16px normal']],
+    [undefined, [...want]],
+  ] as const) {
+    font.value = next;
+    await settle();
+    expect(facesOf(r.el)).toEqual(new Set(faces));
+    expect(facesOf(bare)).toEqual(want);
+  }
+  font.value = { size: 14 };
+  await settle();
+  r.unmount();
+  expect(facesOf(mount(components.Plot as Component, () => ({ ...spec, animate: false })).el)).toEqual(want);
+  expect(onError).not.toHaveBeenCalled();
+  expect(Object.keys((BarePlot as unknown as { props: object }).props)).not.toContain('font');
+  for (const C of [components.Plot, components.BarChart, components.PieChart])
+    expect(Object.keys((C as unknown as { props: object }).props)).toContain('font');
 });

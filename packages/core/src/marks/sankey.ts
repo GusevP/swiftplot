@@ -237,7 +237,7 @@ export function sankeyOf(
   const strength = (k: number, row: number | undefined, rest: number, mine: number) =>
     alpha * k * (row === undefined || along(row).has(mine) ? 1 : rest);
   // Where everything sits in a view: what both the canvas and the WebGL painting draw and hit.
-  const lay = ({ ctx, dpr, left, top, width, height, font }: View) => {
+  const lay = ({ ctx, dpr, left, top, width, height, fontFor }: View) => {
     // Nodes and the gaps between them give way before they crowd out the flows: a node is at
     // most half its column's share of the width, and the gaps in the fullest column a third
     // of the height.
@@ -287,7 +287,7 @@ export function sankeyOf(
       return path;
     };
     const labels: Label[] = [];
-    const pad = ((6 * font.size) / 12) * dpr;
+    const pad = ((6 * fontFor('dataLabel').size) / 12) * dpr;
     for (let i = 0; o.text !== false && i < n; i++) {
       const said = Array.isArray(o.text) ? o.text[i]! : named(i);
       if (Array.isArray(o.text) && !said) continue;
@@ -298,6 +298,7 @@ export function sankeyOf(
         text: said,
         align: last ? 'end' : 'start',
         priority: size[i],
+        role: 'dataLabel',
       });
     }
     // A node with any flow keeps a pixel of height, and is drawn and hit as the same rectangle.

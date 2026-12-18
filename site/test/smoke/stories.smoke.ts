@@ -147,11 +147,25 @@ test("the long view's rules are named in the key line above it, not on the chart
     const swatches = await key.evaluateAll(spans =>
       spans.map(s => getComputedStyle(s, '::before').borderTopColor),
     );
-    const rules = await chart.evaluate(c =>
-      [...c.querySelectorAll<HTMLElement>('div')]
-        .filter(d => d.style.borderTopStyle === 'dashed')
-        .map(d => getComputedStyle(d).borderTopColor),
-    );
+    // The rules' canvas is the 2D one after the chart's own; a rule is a band of rows inked along 8 px or more.
+    const rules = await chart.evaluate(c => {
+      const root = c.querySelector('canvas')!.parentElement!;
+      const lines = [...root.querySelectorAll<HTMLCanvasElement>(':scope > canvas')]
+        .slice(1)
+        .find(x => x.getContext('2d'))!;
+      const { width: w, height: h } = lines;
+      const k = w / parseFloat(lines.style.width);
+      const d = lines.getContext('2d')!.getImageData(0, 0, w, h).data;
+      const found: string[] = [];
+      for (let y = 0, was = false; y < h; y++) {
+        let [count, at] = [0, 0];
+        for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] === 255) [count, at] = [count + 1, x];
+        const p = (y * w + at) * 4;
+        if (count >= 8 * k && !was) found.push(`rgb(${d[p]}, ${d[p + 1]}, ${d[p + 2]})`);
+        was = count >= 8 * k;
+      }
+      return found;
+    });
     expect(rules, `at ${width}px`).toHaveLength(4);
     expect(new Set(rules), `at ${width}px`).toEqual(new Set(swatches));
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `at ${width}px`).toBe(width);

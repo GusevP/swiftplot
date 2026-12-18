@@ -344,6 +344,46 @@ test('/examples/css-defaults themes both charts from one rule, and refresh() re-
   expect(errors).toEqual([]);
 });
 
+test('/examples/text-fonts sets a role by the prop or by a class of variables, and the prop wins', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'text-fonts');
+  const tick = () =>
+    demo(page)
+      .getByText('Q1', { exact: true })
+      .evaluate(e => getComputedStyle(e).fontWeight);
+  const ticks = demo(page).getByRole('combobox', { name: /^Ticks/ });
+  const fromCss = demo(page).getByRole('checkbox', { name: 'From CSS' });
+  expect(await tick()).toBe('400');
+  await fromCss.check();
+  await expect.poll(tick).toBe('600');
+  await ticks.selectOption('bold');
+  await expect.poll(tick).toBe('700');
+  await fromCss.uncheck();
+  await page.waitForTimeout(100);
+  expect(await tick()).toBe('700');
+  await ticks.selectOption('as the chart');
+  await expect.poll(tick).toBe('400');
+  await demo(page)
+    .getByRole('combobox', { name: /^Whole chart/ })
+    .selectOption('bold');
+  await expect.poll(tick).toBe('700');
+  await fromCss.check();
+  await expect.poll(tick).toBe('600');
+  const colour = () =>
+    demo(page)
+      .getByText('Q1', { exact: true })
+      .evaluate(e => getComputedStyle(e).color);
+  const light = await colour();
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect.poll(colour).not.toBe(light);
+  expect(await tick()).toBe('600');
+  await expect(fromCss).toBeChecked();
+  expect(errors).toEqual([]);
+});
+
 test('/examples/custom-element draws its lines inside the <swift-plot> element', async ({ page }) => {
   const errors = watch(page);
   await open(page, 'custom-element');

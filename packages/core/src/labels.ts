@@ -1,19 +1,67 @@
+import { blank, context, Path } from './blank.js';
 import { turnAt } from './marks/common.js';
+import { stroke, type Dash } from './marks/dashed.js';
+import { fontInto, type Font } from './text.js';
 import type { Annotate, Label } from './types.js';
 
+/** A label's font where it is neither its role's nor the chart's, as the donut centre's: off the public `Label`. */
+export const OWN = Symbol('font');
+export type Owned = Label & { [OWN]?: Font };
+
+/**
+ * A bar's label, off the public `Label`, that `annotate` writes with every other bar label of the chart or with none:
+ * its slot and the width of its axis' wider end in CSS pixels, whether it lies, whether the app fixed its angle, and
+ * the form it takes turned -90.
+ */
+export const CROWD = Symbol('crowd');
+export type Crowd = { slot: number; ends: number; lying: boolean; fixed: boolean; turned?: Label };
+type Crowded = Label & { [CROWD]?: Crowd };
+
 type Corner = [number, number];
-type Box = {
-  l: number;
-  t: number;
-  r: number;
-  b: number;
+type Rect = { l: number; t: number; r: number; b: number };
+type Box = Rect & {
   text: string;
   scale: number;
   color?: string;
-  font?: string;
+  /** The CSS font and its size, where the label's font is not the chart's. */
+  css?: string;
+  px?: number;
   leader?: number[];
   muted?: string;
+  /** A turned label's angle, the anchor's distance from its left edge, and the box it covers on the screen. */
+  rotate?: number;
+  origin?: number;
+  on?: Rect;
 };
+
+/**
+ * The box from left edge l, width w and half height `half` about the anchor (x, y), turned `deg` degrees clockwise
+ * about the anchor: the box it covers on the screen, and the box in the turned frame, where two labels of one angle
+ * are tested.
+ */
+export const turned = (
+  x: number,
+  y: number,
+  l: number,
+  w: number,
+  half: number,
+  deg = 0,
+): [on: Rect, frame: Rect] => {
+  const box = { l, t: y - half, r: l + w, b: y + half };
+  if (!deg) return [box, box];
+  const a = (deg * Math.PI) / 180;
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  // The middle of the text, turned about the anchor, and half the turned box's width and height.
+  const m = l + w / 2 - x;
+  const [mx, my] = [x + m * c, y + m * s];
+  const [ex, ey] = [(w / 2) * Math.abs(c) + half * Math.abs(s), (w / 2) * Math.abs(s) + half * Math.abs(c)];
+  const [fx, fy] = [x * c + y * s - x, y * c - x * s - y];
+  return [
+    { l: mx - ex, t: my - ey, r: mx + ex, b: my + ey },
+    { l: box.l + fx, t: box.t + fy, r: box.r + fx, b: box.b + fy },
+  ];
+};
+const meets = (p: Rect, q: Rect, e = 0) => p.l < q.r - e && q.l < p.r - e && p.t < q.b - e && q.t < p.b - e;
 
 const inside = (shape: Corner[], x: number, y: number) => {
   let within = false;
@@ -31,7 +79,7 @@ const cross = (a: number[], b: number[], c: number[], d: number[]) => {
 // The whole of a box is uncovered when its corners are and no edge of the outline cuts through
 // it; the corners alone miss a wedge still to come that passes between them. The box is taken a
 // little smaller, so that one touching the edge of the plot counts as inside it.
-const uncovered = (shape: Corner[], k: Box) => {
+const uncovered = (shape: Corner[], k: Rect) => {
   const [l, t, r, b] = [k.l + 0.5, k.t + 0.5, k.r - 0.5, k.b - 0.5];
   const corners = [
     [l, t],
@@ -48,7 +96,7 @@ const uncovered = (shape: Corner[], k: Box) => {
 };
 
 /**
- * Writes the labels and rules of a chart's marks as DOM. A mark that returns `labels` or `rules` from prepare()
+ * Writes the labels of a chart's marks as DOM and draws their rules on a canvas. A mark that returns `labels` or `rules` from prepare()
  * returns this with them, as `annotate`; the chart makes one writer of it and hands it those of every shown mark.
  */
 export const annotate: Annotate = (layer, axes, color, circle) => {
@@ -59,8 +107,9 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
   let boxes: (Box & { el: HTMLElement; lines?: HTMLElement[] })[] = [];
   // The labels the boxes are of, whose colour a paint() may change; where they sit changes only in prepare().
   let inks: Label[] = [];
-  // The rules, between the canvases and the axis text, in a layer made when the first one is asked for.
-  let lines: HTMLDivElement | undefined;
+  // The rules, on a canvas between the marks' canvases and the axis text, made when the first one is asked for.
+  let lines: HTMLCanvasElement | undefined;
+  let pen: CanvasRenderingContext2D = blank;
   let ruled = '[]';
   let clipped = '';
   const writer: ReturnType<Annotate> = {
@@ -70,19 +119,88 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         lines?.remove();
         return;
       }
-      const { dpr, font, theme } = view;
+      const { dpr, font, fontFor, theme } = view;
       if (notes) notes.style.color = theme.text;
+      const measure = (label: Label) => {
+        const { text, scale = 1, role } = label;
+        let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
+        if (label.font) f = f.in(label.font);
+        const [x, y, w] = [label.x / dpr, label.y / dpr, f.width(text) * scale];
+        const half = (8 * f.size * scale) / 12;
+        const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
+        const deg = +label.rotate! || 0;
+        return { f, x, y, w, half, l, deg, turn: turned(x, y, l, w, half, deg) };
+      };
+      // The bar labels, all level, all turned or none: never one left out for a neighbour among them.
+      const set = labels.filter(l => (l as Crowded)[CROWD]);
+      const crowd = new Set<Label>();
+      if (set.length) {
+        const sized = set.map(measure);
+        const crowds = set.map(l => (l as Crowded)[CROWD]!);
+        // Whether no two of these labels that `tested` pairs, as written, meet, give or take e px.
+        const clear = (ks: typeof sized, e: number, tested = (_i: number, _j: number) => true) => {
+          const [a, b] = crowds.every(c => c.lying) ? (['t', 'b'] as const) : (['l', 'r'] as const);
+          const by = ks.map((_, i) => i).sort((i, j) => ks[i]!.turn[0][a] - ks[j]!.turn[0][a]);
+          for (let i = 0; i < by.length; i++) {
+            const p = ks[by[i]!]!;
+            for (let j = i + 1; j < by.length && ks[by[j]!]!.turn[0][a] < p.turn[0][b] - e; j++) {
+              const q = ks[by[j]!]!;
+              if (!tested(by[i]!, by[j]!)) continue;
+              if (p.deg === q.deg ? meets(p.turn[1], q.turn[1], e) : meets(p.turn[0], q.turn[0], e))
+                return false;
+            }
+          }
+          return true;
+        };
+        let chosen: Label[] = [];
+        if (crowds.some(c => c.fixed)) {
+          if (clear(sized, 0)) chosen = set;
+        } else {
+          const widest = sized.reduce((m, k, i) => Math.max(m, k.w, crowds[i]!.ends), 0);
+          // A slot does not see another mark's labels: places of one orientation are held apart by their distance alone,
+          // never by where bars end (D6); labels at one place, and upright against lying, are tested as written.
+          const at = (i: number) => (crowds[i]!.lying ? sized[i]!.y : sized[i]!.x);
+          const order = sized
+            .map((_, i) => i)
+            .sort((i, j) => +crowds[i]!.lying - +crowds[j]!.lying || at(i) - at(j));
+          const places: { lying: boolean; at: number; of: number[] }[] = [];
+          const place: number[] = [];
+          for (const i of order) {
+            const p = places.at(-1);
+            if (p?.lying === crowds[i]!.lying && at(i) - p.at < 1) p.of.push(i);
+            else places.push({ lying: crowds[i]!.lying, at: at(i), of: [i] });
+            place[i] = places.length - 1;
+          }
+          const turn = set.map((l, i) => crowds[i]!.turned ?? l);
+          const fits = (up: boolean) => {
+            const need = (i: number) => (crowds[i]!.lying || up ? 2 * sized[i]!.half : widest);
+            return (
+              crowds.every((c, i) => need(i) <= c.slot) &&
+              places.every((p, k) => {
+                const q = places[k + 1];
+                return q?.lying !== p.lying || [...p.of, ...q.of].every(i => need(i) <= q.at - p.at + 1);
+              }) &&
+              clear(
+                up ? turn.map(measure) : sized,
+                1,
+                (i, j) => crowds[i]!.lying !== crowds[j]!.lying || place[i] === place[j],
+              )
+            );
+          };
+          if (fits(false)) chosen = set;
+          else if (fits(true)) chosen = turn;
+        }
+        labels = [...labels.filter(l => !(l as Crowded)[CROWD]), ...chosen];
+        for (const l of chosen) crowd.add(l);
+      }
       const kept: Box[] = [];
+      const frames: Rect[] = [];
+      const faces: Font[] = [];
       const from: Label[] = [];
       for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
         const { text, scale = 1 } = label;
-        const [x, y, w] = [
-          label.x / dpr,
-          label.y / dpr,
-          (label.font ? font.in(label.font) : font).width(text) * scale,
-        ];
-        const half = (8 * font.size * scale) / 12;
-        const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
+        const { f, x, y, w, half, l, deg, turn } = measure(label);
+        const [on, frame] = turn;
         const box = {
           l,
           t: y - half,
@@ -91,24 +209,38 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           text,
           scale,
           color: color(label.color),
-          font: label.font,
+          ...(f !== font && { css: f.css, px: f.size * scale }),
           ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme.muted) }),
+          ...(deg && { rotate: deg, origin: x - l, on }),
         };
-        if (box.l < 0 || box.t < 0 || box.r > W || box.b > H) continue;
-        if (kept.some(k => box.l < k.r && k.l < box.r && box.t < k.b && k.t < box.b)) continue;
+        if (on.l < 0 || on.t < 0 || on.r > W || on.b > H) continue;
+        if (
+          kept.some(
+            (k, i) =>
+              !(crowd.has(label) && crowd.has(from[i]!)) &&
+              (k.rotate === box.rotate ? meets(frames[i]!, frame) : meets(k.on ?? k, on)),
+          )
+        )
+          continue;
         kept.push(box);
+        frames.push(frame);
+        faces.push(f);
         from.push(label);
       }
       inks = from;
       const key = JSON.stringify(kept);
       if (key !== noted) {
         noted = key;
-        boxes = kept.map(k => {
+        boxes = kept.map((k, i) => {
           const el = doc.createElement('div');
           el.textContent = k.text;
           el.style.cssText = `position:absolute;white-space:nowrap;font-size:${k.scale}em;line-height:${k.b - k.t}px;left:${k.l}px;top:${k.t}px;width:${k.r - k.l}px;text-align:center`;
+          if (k.rotate) {
+            el.style.transformOrigin = `${k.origin}px`;
+            el.style.transform = `rotate(${k.rotate}deg)`;
+          }
+          if (k.css) fontInto(el.style, faces[i], k.px);
           if (k.color) el.style.color = k.color;
-          if (k.font) el.style.fontFamily = k.font;
           if (!k.leader) return { ...k, el };
           const lines = [];
           for (let j = 2; j < k.leader.length; j += 2) {
@@ -126,30 +258,53 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
 
       const { left, top, width, height } = view;
       const wanted = rules.map(r => ({ ...r, color: color(r.color) }));
-      const ruleKey = JSON.stringify(wanted.length ? [wanted, left, top, width, height] : []);
+      const ink = wanted.length ? color(theme.text) : undefined;
+      const ruleKey = JSON.stringify(wanted.length ? [wanted, left, top, width, height, W, H, dpr, ink] : []);
       if (ruleKey === ruled) return writer;
       ruled = ruleKey;
       if (!lines) {
-        axes.before((lines = layer('div', 'inset:0')));
+        axes.before((lines = layer('canvas', 'left:0;top:0')));
+        lines.ariaHidden = 'true';
+        pen = context(lines) ?? blank;
         clipped = '';
       }
-      lines.replaceChildren(
-        ...wanted.map(r => {
-          const e = doc.createElement('div');
-          const w = Number(r.width) / dpr;
-          const along = (at: number, lo: number, size: number) =>
-            Math.min(Math.max(Math.round(at - r.width / 2) / dpr, lo / dpr), (lo + size) / dpr - w);
-          e.style.cssText =
-            r.y === undefined
-              ? `position:absolute;top:${top / dpr}px;height:${height / dpr}px;width:0;left:${along(r.x!, left, width)}px`
-              : `position:absolute;left:${left / dpr}px;width:${width / dpr}px;height:0;top:${along(r.y, top, height)}px`;
-          const side = r.y === undefined ? 'Left' : 'Top';
-          e.style[`border${side}Width`] = `${w}px`;
-          e.style[`border${side}Style`] = r.dashed ? 'dashed' : 'solid';
-          e.style[`border${side}Color`] = r.color;
-          return e;
-        }),
-      );
+      const [cw, ch] = [Math.round(W * dpr), Math.round(H * dpr)];
+      // Sized as the chart's canvas is; a new size clears it, as clearRect does an equal one.
+      if (lines.width !== cw || lines.height !== ch) [lines.width, lines.height] = [cw, ch];
+      else pen.clearRect(0, 0, cw, ch);
+      lines.style.width = `${W}px`;
+      lines.style.height = `${H}px`;
+      pen.save();
+      // A dashed rule's round caps would reach past the plot's ends.
+      pen.beginPath();
+      pen.rect(left, top, width, height);
+      pen.clip();
+      for (const r of wanted) {
+        const w = r.width;
+        const along = (at: number, lo: number, size: number) =>
+          Math.min(Math.max(Math.round(at - w / 2), lo), lo + size - w) + w / 2;
+        const path = new Path();
+        if (r.y === undefined) {
+          const x = along(r.x!, left, width);
+          path.moveTo(x, top);
+          path.lineTo(x, top + height);
+        } else {
+          const y = along(r.y, top, height);
+          path.moveTo(left, y);
+          path.lineTo(left + width, y);
+        }
+        pen.lineWidth = w;
+        // A colour the canvas does not take leaves the last one, so each rule starts from the theme's text colour.
+        pen.strokeStyle = ink!;
+        pen.strokeStyle = r.color;
+        if (r.dash) stroke.call({ dash: r.dash } as Dash, { ...view, ctx: pen }, path)();
+        else {
+          pen.lineCap = 'butt';
+          pen.setLineDash([]);
+          pen.stroke(path);
+        }
+      }
+      pen.restore();
       return writer;
     },
     ink() {
@@ -169,7 +324,9 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         for (const k of boxes) {
           const [x = cx, y = cy] = k.leader ?? [];
           k.el.style.visibility =
-            !shape || (uncovered(shape, k) && (!k.leader || turnAt(x - cx, y - cy) < reveal)) ? '' : 'hidden';
+            !shape || (uncovered(shape, k.on ?? k) && (!k.leader || turnAt(x - cx, y - cy) < reveal))
+              ? ''
+              : 'hidden';
           for (const line of k.lines ?? []) line.style.visibility = k.el.style.visibility;
         }
       }

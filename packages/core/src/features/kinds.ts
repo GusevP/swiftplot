@@ -1,6 +1,6 @@
 import type { Feature, Internals } from '../types.js';
 
-export type Kind = 'a11y' | 'animate' | 'crosshair' | 'hoverFocus' | 'loupe' | 'tooltip';
+export type Kind = 'a11y' | 'animate' | 'crosshair' | 'fonts' | 'hoverFocus' | 'loupe' | 'tooltip';
 
 const kinds = new WeakMap<Feature, readonly Kind[]>();
 /** What each chart has of a kind: one listed by itself, one a preset brought, or `'none'` as asked. */
@@ -25,6 +25,15 @@ export const kinded = (kind: Kind, feature: Feature): Feature =>
   marked([kind], chart => {
     const had = on(chart);
     if (had.get(kind) === 'preset') return NONE;
+    had.set(kind, 'own');
+    return feature(chart);
+  });
+
+/** A feature of this kind, of which a chart takes one: a second throws. */
+export const single = (kind: Kind, feature: Feature): Feature =>
+  marked([kind], chart => {
+    const had = on(chart);
+    if (had.has(kind)) throw new Error(`${kind}: one per chart`);
     had.set(kind, 'own');
     return feature(chart);
   });

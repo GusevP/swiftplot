@@ -22,7 +22,7 @@ export default example({
       label: 'Target',
       kind: 'boolean',
       value: true,
-      puts: { on: [{ y: 180, color: siteColors[2]!, dashed: true, text: 'Target 180' }], off: omit },
+      puts: { on: [{ y: 180, color: siteColors[2]!, dash: true, text: 'Target 180' }], off: omit },
     },
     { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: true },
   ],

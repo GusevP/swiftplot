@@ -4,6 +4,7 @@ summary: Colours and a font set once in CSS for every chart, the light and dark 
 order: 5
 ---
 
+import FontRoles from '../../components/FontRoles.astro';
 import GuideExample from '../../components/GuideExample.astro';
 
 ## Set it once in CSS
@@ -23,14 +24,16 @@ the chart's element, so a rule on any element around the charts sets them for ev
 }
 ```
 
-| Variable                                    | Colours or sets                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `--swiftplot-text`                          | the theme's `text`: the axis text and the legend, among others                                                           |
-| `--swiftplot-muted`                         | the theme's `muted`: the tick marks, the crosshair, the brush and a donut centre's caption, among others                 |
-| `--swiftplot-grid`                          | the theme's `grid`: the grid lines                                                                                       |
-| `--swiftplot-surface`, `--swiftplot-border` | the theme's `surface` and `border`: the tooltip's box, among others; `surface` is also `toBlob`'s background             |
-| `--swiftplot-color-1` to `-8`               | the series colours in order, each slot on its own; a slot left unset keeps `palette`, or `paletteDark` on the dark theme |
-| `--swiftplot-font-size`                     | the size of the chart's text, `12px` when unset                                                                          |
+| Variable                                            | Colours or sets                                                                                                          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `--swiftplot-text`                                  | the theme's `text`: the axis text and the legend, among others                                                           |
+| `--swiftplot-muted`                                 | the theme's `muted`: the tick marks, the crosshair, the brush and a donut centre's caption, among others                 |
+| `--swiftplot-grid`                                  | the theme's `grid`: the grid lines                                                                                       |
+| `--swiftplot-surface`, `--swiftplot-border`         | the theme's `surface` and `border`: the tooltip's box, among others; `surface` is also `toBlob`'s background             |
+| `--swiftplot-color-1` to `-8`                       | the series colours in order, each slot on its own; a slot left unset keeps `palette`, or `paletteDark` on the dark theme |
+| `--swiftplot-font-size`                             | the size of the chart's text, `12px` when unset                                                                          |
+| `--swiftplot-font-weight`, `--swiftplot-font-style` | the weight and the style of the chart's text, on the charts from data, `mount()`, `<Plot>` and with `fonts()` (below)    |
+| `--swiftplot-{role}-font-{weight,size,style}`       | one kind of text's own font, on the same charts (below)                                                                  |
 
 A value is any colour the browser takes, `light-dark()` and another variable included. One that names another variable,
 `--swiftplot-text: var(--kit-text)`, is resolved on the element the rule is on, so put the rule on the element that
@@ -44,7 +47,8 @@ A prop wins over a variable, and a variable over the built-in default:
 - A heatmap's colour scale is its `color`, which the variables do not change.
 
 `Plot` and `mount()` read the five theme variables too; their marks' colours are the app's. `plot()` reads none of the
-colour variables, only `--swiftplot-font-size`.
+colour variables; of the font's it reads `--swiftplot-font-size` and the tooltip's, and the others of
+[The font](#the-font) with `fonts()` in `use`.
 
 ### The font
 
@@ -54,6 +58,64 @@ page that sets no font gives its charts the browser's default, as it gives its o
 `12px`, with one warning on the console. The size scales the widths the chart measures its labels by and the gaps and
 boxes around them, as well as the text. A web font still loading is measured as its fallback, and the chart measures
 again once it has loaded.
+
+The weight, the size and the style can be set for the whole chart and for each kind of text on its own, by the
+`font` prop or by CSS variables:
+
+```js
+barChart(el, {
+  data: rows,
+  text: true,
+  font: { weight: 500, tick: { size: 11 }, dataLabel: { weight: 700 }, axisTitle: { style: 'italic' } },
+});
+```
+
+| Role         | The text                                                                                                        |
+| ------------ | --------------------------------------------------------------------------------------------------------------- |
+| `tick`       | the tick text of x, y and y2; a radar's and radial bars' category names, and a radar's ring values              |
+| `axisTitle`  | the axis titles                                                                                                 |
+| `dataLabel`  | the values on bars and the totals of stacks, a pie's shares, the names in a treemap, sunburst, sankey or funnel |
+| `legend`     | the legend                                                                                                      |
+| `annotation` | the text of rules and zones                                                                                     |
+
+<FontRoles />
+
+A donut's centre has a font of its own, `center: { value, font: { family, weight, size, style } }` and
+`--swiftplot-pie-center-font-{weight,size,style}`. The `empty` text, the tooltip, the loupe's texts and the table
+take the chart's font.
+
+| Variable                                          | Sets                                         |
+| ------------------------------------------------- | -------------------------------------------- |
+| `--swiftplot-font-weight`, `-size`, `-style`      | the whole chart's text                       |
+| `--swiftplot-tick-font-weight`, `-size`, `-style` | the tick text                                |
+| `--swiftplot-axis-title-font-*`                   | the axis titles                              |
+| `--swiftplot-data-label-font-*`                   | the values on bars and the other data labels |
+| `--swiftplot-legend-font-*`                       | the legend                                   |
+| `--swiftplot-annotation-font-*`                   | the text of rules and zones                  |
+| `--swiftplot-pie-center-font-*`                   | a donut's centre                             |
+| `--swiftplot-tooltip-font-*`                      | the tooltip's box                            |
+| `--swiftplot-tooltip-title-font-*`                | the tooltip's title, bold when unset         |
+
+The chart measures the text it lays out, so for the whole chart, a role and a donut's centre a weight is a number from 1
+to 1000, `normal` or `bold`; a size a length in `px`; a style `normal` or `italic`. Another value warns once on the
+console and is ignored. The props take the same as numbers and words. The tooltip's variables go to its box's CSS as
+they are, so any value CSS takes works there, `1.2em` included, with no warning.
+
+The order, the first that is set winning: a role's prop, the role's variable, the chart's prop, the chart's variable,
+then 12 px at 400, normal. So a theme's `--swiftplot-tick-font-weight` wins over `font: { weight: 700 }` on the
+ticks, and `font: { tick: { weight: 400 } }` wins over the theme.
+
+Each role is measured in its own font, so a bold tick widens the margin it needs, a larger legend wraps where its
+width says, and a bold value label is kept inside the chart. Plain numbers keep the chart's quick estimate in a
+font at weight 400 and upright, whatever its size, and are measured exactly in one of another weight or italic.
+
+The charts from data, `mount()` and `<Plot>` take the prop and read the variables. On `plot()`, `mountBare()` and
+`<BarePlot>`, the font is an import, `fonts()` in `use`, which takes the same object and has `set(options)` to change
+it; without it only `--swiftplot-font-size` and the tooltip's variables count there, as the chart does not style text
+it has not measured.
+
+[Fonts by role](/examples/text-fonts) gives each role a weight or a size of its own by the prop, and its From CSS
+switch sets the role variables by a class.
 
 ### Read again
 

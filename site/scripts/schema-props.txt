@@ -19,6 +19,7 @@ margin *
 description *
 locale *
 empty *
+font *
 hidden *
 reach *
 sync line area bar scatter heatmap histogram boxPlot candlestick combo

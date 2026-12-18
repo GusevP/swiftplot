@@ -18,8 +18,10 @@ export type View = {
   ctx: CanvasRenderingContext2D;
   theme: Theme;
   locale?: Options['locale'];
-  /** The chart's font, which labels are measured in. */
+  /** The chart's font, which a label with no role is measured in. */
   font: Font;
+  /** The font of a kind of text, or of the donut's centre: the chart's font unless `fonts()` gives that one its own. */
+  fontFor: (role: FontKey) => Font;
   /** The whole chart's width and height, which labels are kept within. */
   size: readonly [number, number];
   /** With frame 'polar', whether the mark is the only one drawn, and so may move its circle to make room beside it. */
@@ -60,12 +62,16 @@ export type Label = {
   x: number;
   y: number;
   text: string;
-  /** The font size as a multiple of the chart's; 1 by default. */
+  /** The font size as a multiple of its font's, its role's or else the chart's; 1 by default. */
   scale?: number;
   /** A CSS font-family in place of the chart's, which the label is measured in too. */
   font?: string;
+  /** The kind of text it is, whose font `fonts()` gives it; the chart's font when left out. */
+  role?: 'dataLabel' | 'annotation' | 'tick';
   /** Which edge of the text sits at x; 'center' by default. */
   align?: 'start' | 'center' | 'end';
+  /** Turns the label so many degrees clockwise about (x, y), from -90 to 90; level when 0 or left out. */
+  rotate?: number;
   color?: string;
   /** The higher wins a collision; ties go to the earlier label. */
   priority?: number;
@@ -74,7 +80,7 @@ export type Label = {
 };
 
 /**
- * Writes the labels and rules of a chart's marks as DOM; the chart makes one writer per chart from it and hands that
+ * Writes the labels of a chart's marks as DOM, and draws their rules on a canvas; the chart makes one writer per chart from it and hands that
  * the labels and rules of every shown mark in order, after each prepare(). Positions are device pixels, as a mark gives
  * them; width and height are the chart's in CSS pixels.
  */
@@ -106,8 +112,11 @@ export type Prepared = {
   annotate?: Annotate;
   /** The circle a polar mark drew in, centre and radius, where it is not the one `Layout` gives by default. */
   circle?: readonly [cx: number, cy: number, r: number];
-  /** Lines across the whole plot at a device pixel, drawn as DOM over every canvas and never dimmed. */
-  rules?: { x?: number; y?: number; color: string; width: number; dashed: boolean }[];
+  /**
+   * Lines across the whole plot at a device pixel, `width` device pixels wide, drawn on a canvas of their own over the
+   * marks and never dimmed; `dash` is lengths of dash and gap in CSS pixels, with round caps, and solid when left out.
+   */
+  rules?: { x?: number; y?: number; color: string; width: number; dash?: number[] }[];
   /**
    * With a row, that row is drawn at `alpha` and the mark's other rows at `alpha * rest`.
    * A mark that does not draw one shape per row ignores both. Without a row, `rest` is what the chart fades the
@@ -375,6 +384,16 @@ export type Align = {
   /** The y and y2 spans `Internals.fit` gives for these sides. */
   fit(c: Aligning, y: FitSide, y2: FitSide): { y: Span; y2: Span };
 };
+
+/** A kind of text with a font of its own, through `fonts()`. */
+export type FontRole = 'tick' | 'axisTitle' | 'dataLabel' | 'legend' | 'annotation';
+/**
+ * A role, or the donut's centre, whose font is resolved beside the roles'; `centerSize` is a font other than the chart's
+ * only where the centre has a size of its own, which is then its size.
+ */
+export type FontKey = FontRole | 'center' | 'centerSize';
+/** The fonts a feature hands the chart: `font` in place of the base, and each key's own; a key left out takes the base. */
+export type Fonts = Partial<Record<FontKey | 'font', Font>>;
 
 /** The rough length of an axis in CSS pixels, whether its labels run along it (x) or across it (y), at most how many pixels along it one label takes, as a rotated one needs fewer, and the font its labels are measured in: 12px system-ui when left out. */
 export type Room = { length: number; horizontal: boolean; slot?: number; font?: Font };
@@ -703,8 +722,14 @@ export type Internals = {
   size(): { width: number; height: number };
   margin(): Margin;
   theme(): Theme;
-  /** The font the chart's text is in, as read from where the chart stands. */
-  font(): Font;
+  /** The font the chart's text is in, as read from where the chart stands, or that of a role or the donut's centre. */
+  font(role?: FontKey): Font;
+  /**
+   * Sets what gives the chart its fonts, and asks it now: `set` is given the computed style the chart read and the font
+   * `--swiftplot-font-size` gives, again on each re-read of the theme, before the layout, and returns the fonts, or
+   * undefined when they did not change. The chart lays out again when they changed.
+   */
+  typeset(set: (style: CSSStyleDeclaration, font: Font) => Fonts | undefined): void;
   locale(): Options['locale'];
   /** A CSS colour with its variables resolved, as the canvas draws it. */
   color(css: string): string;

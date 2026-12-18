@@ -244,7 +244,7 @@ export function firstDrawChart(el: HTMLElement): void {
       marks: [
         series('line', c[0]!, 'Line'),
         series('scatter', c[2]!, 'Scatter'),
-        rule({ y: frame, color: c[4]!, dashed: true, text: 'One frame at 60 Hz' }),
+        rule({ y: frame, color: c[4]!, dash: true, text: 'One frame at 60 Hz' }),
       ],
     }),
     {

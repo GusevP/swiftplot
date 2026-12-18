@@ -131,7 +131,7 @@ export type Grouped =
 
 /**
  * A line of the box: a title or a text across both columns, else a label and its value in a column each; `twin` keeps
- * room for the row in bold.
+ * room for the row in its other weight.
  */
 type Row = {
   label?: string;
@@ -210,7 +210,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     const { doc } = chart;
     const tip = chart.layer(
       'div',
-      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100',
+      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100;font-weight:var(--swiftplot-tooltip-font-weight);font-size:var(--swiftplot-tooltip-font-size);font-style:var(--swiftplot-tooltip-font-style)',
     );
     unprinted.add(tip);
     const restyle = () => {
@@ -245,7 +245,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
           };
           if (r.label !== undefined) {
             e.style.display = 'contents';
-            const cells = () => {
+            const cells = (bold: boolean) => {
               const first = doc.createElement('div');
               swatched(first, r.color);
               first.append(String(r.label));
@@ -253,13 +253,15 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               // break-word keeps a number whole; a length, not a percentage, caps its column 3em short of the box's content.
               value.style.cssText = `text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:calc(${width - 18}px - 3em)`;
               value.append(String(r.value ?? ''));
+              if (bold) first.style.fontWeight = value.style.fontWeight = 'bold';
               return [at(first, '1'), at(value, '2')];
             };
-            e.append(...cells());
+            e.append(...cells(!!r.bold));
+            // The twin is bold where the row is not, so the grid keeps room for the row at either weight.
             if (r.twin)
-              for (const c of cells()) {
+              for (const c of cells(!r.bold)) {
                 c.setAttribute('aria-hidden', 'true');
-                Object.assign(c.style, { visibility: 'hidden', fontWeight: 'bold' });
+                c.style.visibility = 'hidden';
                 e.append(c);
               }
           } else {
@@ -267,7 +269,12 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             e.style.gridColumn = '1 / -1';
             at(e, '1 / -1').append(String(r.title ?? r.text ?? ''));
           }
-          if (r.bold || r.title !== undefined) e.style.fontWeight = 'bold';
+          if (r.title !== undefined)
+            Object.assign(e.style, {
+              fontWeight: 'var(--swiftplot-tooltip-title-font-weight, bold)',
+              fontSize: 'var(--swiftplot-tooltip-title-font-size)',
+              fontStyle: 'var(--swiftplot-tooltip-title-font-style)',
+            });
           return e;
         }),
       );

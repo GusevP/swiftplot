@@ -3,8 +3,22 @@ import { windowOf } from './color.js';
 import type { Room } from './types.js';
 import type { Calendar } from './zone.js';
 
-/** A chart's font: its size in CSS pixels, the width of a string written in it, and the same size in another family. */
-export type Font = { size: number; width: (s: string) => number; in(family: string): Font };
+/**
+ * A chart's font: its size in CSS pixels, its CSS `font`, whether plain numbers are measured (`exact`) or estimated,
+ * the width of a string written in it, and the same font in another family, or with another size, or another `face`:
+ * a style and a weight as they open a CSS `font`, each followed by a space (`'italic 700 '`).
+ */
+export type Font = {
+  family: string;
+  size: number;
+  css: string;
+  exact: boolean;
+  width: (s: string) => number;
+  in(family: string, size?: number, face?: string, exact?: boolean): Font;
+};
+
+/** A `Font` as `fontOf` makes it, which can measure its widths again. */
+export type Measured = Font & { remeasure(): boolean };
 
 const PLAIN = /^[\d\s.,:%+−-]*$/;
 const pens = new WeakMap<Document, CanvasRenderingContext2D | null>();
@@ -21,9 +35,10 @@ export function fontOf(
   family: string,
   size = 12,
   exact = false,
-  added?: () => void,
-) {
-  const css = `${size}px ${family}`;
+  added?: (font: Measured) => void,
+  face = '',
+): Measured {
+  const css = `${face}${size}px ${family}`;
   const widths = new Map<string, number>();
   const others = new Map<string, ReturnType<typeof fontOf>>();
   const measure = (s: string) => {
@@ -34,28 +49,34 @@ export function fontOf(
     pen.font = css;
     return pen.measureText(s).width;
   };
-  return {
+  const font: Measured = {
     family,
     size,
+    css,
+    exact,
     width: (s: string) => {
       if (!exact && PLAIN.test(s)) return estimated(s, size);
       let w = widths.get(s);
       if (w === undefined) {
         w = measure(s);
         if (w === undefined) w = estimated(s, size);
-        else added?.();
+        else added?.(font);
         if (widths.size >= 4096) widths.clear();
         widths.set(s, w);
       }
       return w;
     },
-    /** Another family at this size, as a label in a font of its own; its numbers are measured too, as no estimate is in it. */
-    in(f: string) {
-      let other = others.get(f);
-      if (!other) others.set(f, (other = fontOf(doc, f, size, true, added)));
+    /** Another family, by default at this size and face and with its numbers measured, as a label in a font of its own; kept until 64 others are, when all are let go. */
+    in(f: string, s = size, w = face, e = true) {
+      const key = w + s + f + e;
+      let other = others.get(key);
+      if (!other) {
+        if (others.size >= 64) others.clear();
+        others.set(key, (other = fontOf(doc, f, s, e, added, w)));
+      }
       return other;
     },
-    /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */
+    /** Measures again what it and the variants it keeps measured, as a font that has loaded since changes it; whether any width changed. */
     remeasure() {
       let changed = false;
       for (const [s, w] of widths) {
@@ -67,6 +88,7 @@ export function fontOf(
       return changed;
     },
   };
+  return font;
 }
 
 let base: Font | undefined;
@@ -91,17 +113,50 @@ export function fontAt(el: Element) {
   return fontFrom(style);
 }
 
+/** A size in px the font options take, or undefined. */
+export const sizeOf = (s: unknown) => (typeof s === 'number' && s > 0 && s < Infinity ? s : undefined);
+/** A weight the font options take, as a number, or undefined. */
+export const weightOf = (w: unknown) =>
+  w === 'normal' ? 400 : w === 'bold' ? 700 : typeof w === 'number' && w >= 1 && w <= 1000 ? w : undefined;
+/** The face of a `Font`: a style and a weight as they open its CSS `font`, each followed by a space. */
+export const faceOf = (weight: number, style: string) =>
+  (style === 'italic' ? 'italic ' : '') + (weight === 400 ? '' : `${weight} `);
+/** The weight and style a font's CSS opens with, as `faceOf` writes them. */
+export const faceIn = ({ css }: Font) => {
+  const [, italic, weight] = /^(italic )?(?:([\d.]+) )?/.exec(css)!;
+  return { weight: weight ? Number(weight) : 400, style: italic ? 'italic' : 'normal' };
+};
+/** Writes f on s as longhands, or clears them without f: a family is one property, so it can add no other declaration. */
+export const fontInto = (s: CSSStyleDeclaration, f?: Font, px = f?.size) => {
+  const face = f && faceIn(f);
+  s.fontFamily = f?.family ?? '';
+  s.fontSize = f ? `${px}px` : '';
+  s.fontWeight = face ? String(face.weight) : '';
+  s.fontStyle = face?.style ?? '';
+};
+/** Throws `${at}weight`, `size` or `style` with what it takes, for the first of them a face gives that the font options do not take. */
+export function checkFace({ weight, size, style }: Record<string, unknown>, at: string) {
+  if (weight !== undefined && weightOf(weight) === undefined)
+    throw new Error(`${at}weight takes a number from 1 to 1000, 'normal' or 'bold'`);
+  if (size !== undefined && sizeOf(size) === undefined)
+    throw new Error(`${at}size takes a positive number of px`);
+  if (style !== undefined && style !== 'normal' && style !== 'italic')
+    throw new Error(`${at}style takes 'normal' or 'italic'`);
+}
+
+/** A length in px as a font variable gives it. */
+export const PX = /^\+?(\d*\.)?\d+(e[+-]?\d+)?px$/i;
 const warned = new Set<string>();
 /** The family a chart's element has, and the size `--swiftplot-font-size` gives it: 12px unless a length in px. */
 export function fontFrom(style: CSSStyleDeclaration) {
   const token = style.getPropertyValue('--swiftplot-font-size').trim();
-  const px = /^\+?(\d*\.)?\d+(e[+-]?\d+)?px$/i.test(token) ? parseFloat(token) : NaN;
+  const px = PX.test(token) ? parseFloat(token) : NaN;
   const ok = px > 0 && px < Infinity;
   if (token && !ok && !warned.has(token)) {
     warned.add(token);
     console.warn(`swiftplot: --swiftplot-font-size "${token}" is not a length in px; 12px is used`);
   }
-  return { family: style.fontFamily || 'sans-serif', size: ok ? px : 12 };
+  return { family: style.fontFamily || 'sans-serif', size: ok ? px : 12, style };
 }
 
 export type Locale = string | readonly string[] | undefined;

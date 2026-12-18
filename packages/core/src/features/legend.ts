@@ -1,5 +1,5 @@
 import { corners } from '../marks/common.js';
-import { numberText } from '../text.js';
+import { fontInto, numberText } from '../text.js';
 import type { Feature, Swatch } from '../types.js';
 
 const ROW = 20;
@@ -92,7 +92,8 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       });
       // By default entries and strips share one budget of rows; a strip left out goes behind "+N more",
       // which needs a row of entries to sit in.
-      const { width: textWidth, size } = chart.font();
+      const font = chart.font('legend');
+      const { width: textWidth, size } = font;
       const high = (ROW * size) / 12;
       const budget = Math.max(1, Math.floor((chart.size().height / 3 - 4) / high) || 1);
       const kept =
@@ -140,6 +141,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
       box.style.left = `${left}px`;
       box.style.top = '4px';
       box.style.width = `${width}px`;
+      fontInto(box.style, font === chart.font() ? undefined : font);
       const key = JSON.stringify([rows, unlisted, strips, high]);
       if (key !== built) {
         built = key;

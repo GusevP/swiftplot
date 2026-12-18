@@ -12,7 +12,7 @@ import {
 } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
-import { bar, byX } from '../marks/bar.js';
+import { bar, byX, labelling } from '../marks/bar.js';
 import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, standing } from '../marks/errorBars.js';
@@ -59,6 +59,7 @@ import {
   colorsFor,
   DAY,
   formatter,
+  madeFromOptions,
   namesOf,
   numberOptions,
   numbersIn,
@@ -76,6 +77,7 @@ import type {
   Overlays,
   ScaledAxes,
   BarProps,
+  BarText,
   ErrorBarsOn,
   NearestTooltipProps,
   ScatterProps,
@@ -328,6 +330,8 @@ function inRows(raw: Series, r: Placed): { x: Col; y: Col } {
   return { x: raw.x, y };
 }
 
+const anX = (v: unknown): v is XValue => typeof v === 'number' || typeof v === 'string' || v instanceof Date;
+
 function overlays(
   p: Overlays,
   name: string,
@@ -349,32 +353,58 @@ function overlays(
   const flat = (what: string): never => {
     throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
   };
-  const at = (v: XValue, what: string) => (!lying ? xAt(v) : typeof v === 'number' ? v : flat(what));
+  const at = (v: XValue, what: string) => {
+    if (lying) return typeof v === 'number' ? v : flat(what);
+    // null and undefined are let through as 0.17 did: they place nothing.
+    if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
+    return xAt(v);
+  };
   const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
   const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
+  // The mark's own message, named by the chart and the rule's or zone's place.
+  const named = (what: string, make: () => Mark) => {
+    try {
+      return make();
+    } catch (e) {
+      const m = (e as Error).message;
+      const tail = /^(rule|zone) /.test(m) ? m.slice(4) : '.' + m.replace(/^(rule|zone): /, '');
+      throw new Error(`${name}: ${what}${tail}`, { cause: e });
+    }
+  };
   return {
     under: (p.zones ?? []).map((z, i) => {
-      const o = { key: `zone:${i}`, text: z.text, color: z.color ?? theme.muted };
-      if (z.x) {
-        const [a, b] = [at(z.x[0], `zones[${i}]`), at(z.x[1], `zones[${i}]`)];
+      const what = `zones[${i}]`;
+      const o = { key: `zone:${i}`, text: z.text, hatch: z.hatch, color: z.color ?? theme.muted };
+      let on;
+      if (z.x != null) {
+        if (!Array.isArray(z.x) || z.x.length !== 2)
+          throw new Error(`${name}: ${what}.x takes a pair [from, to]`);
+        const [a, b] = [at(z.x[0], what), at(z.x[1], what)];
         const half = onBand ? 0.5 : 0;
-        return zone(defined({ ...o, x1: Math.min(a, b) - half, x2: Math.max(a, b) + half }));
-      }
-      if (z.y)
-        return lying ? flat(`zones[${i}]`) : zone(defined({ ...o, y1: edge(z.y[0]), y2: edge(z.y[1]) }));
-      if (z.y2) {
-        const a = second(`zones[${i}]`);
-        return zone(defined({ ...o, y1: edge(z.y2[0], a), y2: edge(z.y2[1], a), yAxis: 'y2' }));
-      }
-      return neither(`zones[${i}]`);
+        on = { x1: Math.min(a, b) - half, x2: Math.max(a, b) + half };
+      } else if (z.y) on = lying ? flat(what) : { y1: edge(z.y[0]), y2: edge(z.y[1]) };
+      else if (z.y2) {
+        const a = second(what);
+        on = { y1: edge(z.y2[0], a), y2: edge(z.y2[1], a), yAxis: 'y2' as const };
+      } else return neither(what);
+      return named(what, () => zone(defined({ ...o, ...on })));
     }),
     over: (p.rules ?? []).map((r, i) => {
-      const o = { key: `rule:${i}`, text: r.text, dashed: r.dashed, color: r.color ?? theme.text };
-      if (r.x !== undefined) return rule(defined({ ...o, x: at(r.x, `rules[${i}]`) }));
-      if (r.y !== undefined) return lying ? flat(`rules[${i}]`) : rule(defined({ ...o, y: yAt(r.y) }));
-      if (r.y2 !== undefined)
-        return rule(defined({ ...o, y: yAt(r.y2, second(`rules[${i}]`)), yAxis: 'y2' }));
-      return neither(`rules[${i}]`);
+      const what = `rules[${i}]`;
+      const { x, y, y2, color, text, dash, width, dashed } = r as typeof r & { dashed?: unknown };
+      const on =
+        x !== undefined
+          ? { x: at(x, what) }
+          : y !== undefined
+            ? lying
+              ? flat(what)
+              : { y: yAt(y) }
+            : y2 !== undefined
+              ? { y: yAt(y2, second(what)), yAxis: 'y2' as const }
+              : neither(what);
+      return named(what, () =>
+        rule(defined({ key: `rule:${i}`, text, dash, width, dashed, color: color ?? theme.text, ...on })),
+      );
     }),
   };
 }
@@ -541,6 +571,23 @@ function sampled(
   };
 }
 
+const BAR_TEXT = ['format', 'at', 'rotate', 'overlap'];
+const NUMBER_KEY =
+  /^(style|currency\w*|unit\w*|(min|max)imum\w+|notation|compactDisplay|signDisplay|useGrouping|rounding\w+|trailingZeroDisplay|localeMatcher|numberingSystem)$/;
+
+function barText(t: BarText) {
+  // Intl.NumberFormat reads inherited and non-enumerable keys too; names only, so no getter runs.
+  for (let o: object | null = t; o; o = Object.getPrototypeOf(o))
+    if (Object.getOwnPropertyNames(o).some(k => NUMBER_KEY.test(k)))
+      throw new Error('text takes number-format options under format');
+  for (const k in t) if (!BAR_TEXT.includes(k)) throw new Error(`text.${k} is not an option`);
+  const { format, at, rotate, overlap } = t;
+  if (!(format === undefined || typeof format === 'function' || numberOptions(format)))
+    throw new TypeError('text.format takes a function or number-format options');
+  if (at !== undefined && at !== 'end' && at !== 'cap') throw new RangeError("text.at takes 'end' or 'cap'");
+  labelling(rotate, overlap, 'text.rotate', 'text.overlap');
+}
+
 export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
@@ -599,6 +646,12 @@ export function xy(
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
     const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
     hoverColorOf(name, hoverColor);
+    const barSaid: unknown = kind === 'bar' ? p.text : undefined;
+    const shaped = numberOptions(barSaid) && !Array.isArray(barSaid) ? (barSaid as BarText) : undefined;
+    // Each value 0.17 took draws as it did there, falsy ones none, or throws saying what to write now.
+    if (barSaid && barSaid !== true && typeof barSaid !== 'function' && !shaped)
+      throw new Error(`${name}: text takes true, false, a function or { format, at, rotate, overlap }`);
+    if (shaped) asChart(name, () => barText(shaped));
     const pts =
       (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
         ? asChart(name, () => {
@@ -813,27 +866,31 @@ export function xy(
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
     const written = kind === 'bar' ? p.text : undefined;
-    const labels = numberOptions(written) ? formatter(`${name}: text`, written, p.locale, memo) : written;
+    const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
+    const labels: boolean | ((v: number, source?: number) => string) | undefined = shaped
+      ? ((numberOptions(format) ? formatter(`${name}: text.format`, format, p.locale, memo) : format) ?? true)
+      : (written as Exclude<typeof written, BarText>);
+    // The format a label is written in where it is the library's, which the step may call with the value axis' ends.
+    const builtIn = (axis: 'y' | 'y2' | undefined) => {
+      const f = labels === true ? formatOn(axis) : labels;
+      return f === number || madeFromOptions.has(f as never) ? (f as (v: number) => string) : undefined;
+    };
     const ids = ys.map(r => r.name);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
     const perLine = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
+    const lineDash = p.dash === true ? [...DASH] : p.dash;
     const dashes = lined
       ? bySeries(prior && Array.isArray(perLine) ? { [ids[0]!]: perLine[0] } : perLine, ids, i =>
-          prior && i ? (p.dash ?? [...DASH]) : p.dash,
+          prior && i ? (lineDash ?? [...DASH]) : lineDash,
         )
       : [];
     const labelOf = (r: Series, i: number) =>
       prior && i ? (compare!.label ?? 'Previous') : (r.label ?? r.name);
     const from = p.dashFrom;
-    const dashFrom =
-      lined && from !== undefined
-        ? typeof from === 'number' || typeof from === 'string' || from instanceof Date
-          ? xAt(from)
-          : Number.NaN
-        : undefined;
+    const dashFrom = lined && from !== undefined ? (anX(from) ? xAt(from) : Number.NaN) : undefined;
     const shapes =
       scatter && !ticked
         ? bySeries(perSeries(name, 'shapes', p.shapes), ids, () => p.shape).map(s =>
@@ -885,7 +942,7 @@ export function xy(
       room?.width,
       labels,
       lying,
-      ...(labels ? [valued.format, p.y2Axis?.format, p.locale] : []),
+      ...(labels ? [valued.format, p.y2Axis?.format, p.locale, !shaped, textAt, rotate, overlap] : []),
       ...colors,
       ...ys.map((_, i) => barred(i)),
     ];
@@ -941,6 +998,7 @@ export function xy(
               )
             : r;
           const tint = tints[i];
+          const textFormat = labels && builtIn(r.yAxis);
           const drawn = bar({
             key: `series:${r.name}`,
             label: r.label ?? r.name,
@@ -960,9 +1018,21 @@ export function xy(
             ...(labels && {
               text: (row: number, v: number) => {
                 if (labels === true) return formatOn(r.yAxis)(v);
+                if (shaped) return labels(v);
                 const src = r.rows[row]!;
                 return labels(v, stacked || !Number.isFinite(src) ? undefined : src);
               },
+              ...(rotate !== undefined && { textRotate: rotate }),
+              ...(textFormat && { textFormat }),
+              ...(overlap && { textOverlap: overlap }),
+              // The end of the error bar farther from zero; a row with either end missing has none.
+              ...(textAt === 'cap' &&
+                r.low &&
+                r.high && {
+                  textAt: Float64Array.from(r.y, (v, k) =>
+                    (v < 0 ? Math.min : Math.max)(r.low![k]!, r.high![k]!),
+                  ),
+                }),
             }),
           });
           if (!combo) {

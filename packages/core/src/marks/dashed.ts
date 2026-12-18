@@ -11,7 +11,8 @@ export type Dash = {
 
 export const DASH = [6, 6];
 
-function stroke(this: Dash, { ctx, dpr, ox, kx }: View, path: Path2D) {
+/** Strokes `path` in `this.dash` on the view's context, solid before `fromX` where it has one. */
+export function stroke(this: Dash, { ctx, dpr, ox, kx }: View, path: Path2D) {
   const { dash, fromX } = this;
   const { width: w, height: h } = ctx.canvas;
   const seam = fromX === undefined ? 0 : Math.min(w, Math.max(0, Math.round(ox + fromX * kx)));

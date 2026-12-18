@@ -22,6 +22,8 @@ const css = `
   --swiftplot-color-1: #db2777;
   --swiftplot-color-2: #4f46e5;
   --swiftplot-font-size: 14px;
+  --swiftplot-tick-font-weight: 600;
+  --swiftplot-legend-font-style: italic;
   font-family: Georgia, serif;
 }
 `;

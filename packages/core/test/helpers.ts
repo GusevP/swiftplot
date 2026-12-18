@@ -4,7 +4,9 @@ import { captures } from '../src/chart.js';
 import type { Internals } from '../src/types.js';
 
 export function host() {
-  return document.body.appendChild(document.createElement('div'));
+  const el = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => el.remove());
+  return el;
 }
 
 /** A host in 12px system-ui, the font textWidth() measures in. */
@@ -50,6 +52,79 @@ export function snapshot(el: HTMLElement, nth = 0) {
     const i = (Math.round(y * devicePixelRatio) * source.width + Math.round(x * devicePixelRatio)) * 4;
     return [...data.subarray(i, i + 4)];
   };
+}
+
+/** The canvas a chart draws its rules on: the 2D canvas after its first, made at its first rule. */
+export function ruleCanvas(el: HTMLElement) {
+  return [...el.firstElementChild!.querySelectorAll<HTMLCanvasElement>(':scope > canvas')]
+    .slice(1)
+    .find(c => c.getContext('2d'));
+}
+
+/** A rule read back from its canvas, in CSS px: its box, its colour, and the painted stretches along its middle. */
+export type RuleLine = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  color: string;
+  runs: [number, number][];
+};
+
+/**
+ * The rules a chart shows, read from the pixels of their canvas: a band of rows painted along 8 px or more is a level
+ * rule, a band of columns an upright one, level ones first, each from the top or the left.
+ */
+export function rulesOf(el: HTMLElement): RuleLine[] {
+  const c = ruleCanvas(el);
+  if (!c?.isConnected || !c.width || !c.height) return [];
+  const { width: w, height: h } = c;
+  const k = w / parseFloat(c.style.width);
+  const data = c.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const found: RuleLine[] = [];
+  const bands = (level: boolean) => {
+    const [n, m] = level ? [h, w] : [w, h];
+    const at = (i: number, j: number) => data[(level ? i * w + j : j * w + i) * 4 + 3]! > 0;
+    let from = -1;
+    for (let i = 0; i <= n; i++) {
+      let count = 0;
+      for (let j = 0; i < n && j < m; j++) if (at(i, j)) count++;
+      if (count >= 8 * k) {
+        if (from < 0) from = i;
+        continue;
+      }
+      if (from < 0) continue;
+      const mid = (from + i - 1) >> 1;
+      const runs: [number, number][] = [];
+      for (let j = 0, s = -1; j <= m; j++) {
+        const lit = j < m && at(mid, j);
+        if (lit && s < 0) s = j;
+        else if (!lit && s >= 0) [runs[runs.length], s] = [[s, j], -1];
+      }
+      let [lo, hi] = [m, 0];
+      for (let r = from; r < i; r++)
+        for (let j = 0; j < m; j++) if (at(r, j)) [lo, hi] = [Math.min(lo, j), Math.max(hi, j + 1)];
+      const along = (runs[0]![0] + runs[0]![1]) >> 1;
+      const p = (level ? mid * w + along : along * w + mid) * 4;
+      const [a, b] = [
+        [from / k, (i - from) / k],
+        [lo / k, (hi - lo) / k],
+      ] as const;
+      const [[left, width], [top, height]] = level ? [b, a] : [a, b];
+      found.push({
+        left,
+        top,
+        width,
+        height,
+        color: `rgb(${data[p]}, ${data[p + 1]}, ${data[p + 2]})`,
+        runs: runs.map(([s, e]) => [s / k, e / k]),
+      });
+      from = -1;
+    }
+  };
+  bands(true);
+  bands(false);
+  return found;
 }
 
 export const reddish = (p: number[]) => p[0]! > 128 && p[2]! < 128 && p[3]! > 128;
@@ -234,10 +309,13 @@ export const tipBoxesOf = (el: ParentNode) =>
 export const tipBoxOf = (el: ParentNode) => tipBoxesOf(el)[0];
 /** The tooltip's rows, in order; empty when it has none. */
 export const tipRowsOf = (el: ParentNode) => [...(tipBoxOf(el)?.children ?? [])] as HTMLElement[];
+/** Whether a tooltip row's shown cells are bold. */
+export const isBold = (r: HTMLElement) =>
+  (r.firstElementChild as HTMLElement | null)?.style.fontWeight === 'bold';
 /** The labels of the tooltip's bold rows, the title not among them. */
 export const boldRows = (el: ParentNode) =>
   tipRowsOf(el)
-    .filter(r => r.style.display === 'contents' && r.style.fontWeight === 'bold')
+    .filter(r => r.style.display === 'contents' && isBold(r))
     .map(r => r.children[0]!.textContent);
 /** A tooltip row as one line: "label: value" from its two cells, else its text. */
 export const lineOfRow = (row: HTMLElement) =>

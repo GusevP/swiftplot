@@ -1,0 +1,108 @@
+<figure class="font-roles">
+  <svg viewBox="0 0 600 300" role="img" aria-labelledby="font-roles-caption">
+    <g class="legend">
+      <rect class="c1" x="80" y="8" width="10" height="10" />
+      <text x="94" y="17">online</text>
+      <rect class="c2" x="142" y="8" width="10" height="10" />
+      <text x="156" y="17">retail</text>
+    </g>
+    <line class="grid" x1="80" x2="420" y1="240" y2="240" />
+    <text x="72" y="244" text-anchor="end">0</text>
+    <line class="grid" x1="80" x2="420" y1="190" y2="190" />
+    <text x="72" y="194" text-anchor="end">20</text>
+    <line class="grid" x1="80" x2="420" y1="140" y2="140" />
+    <text x="72" y="144" text-anchor="end">40</text>
+    <line class="grid" x1="80" x2="420" y1="90" y2="90" />
+    <text x="72" y="94" text-anchor="end">60</text>
+    <line class="grid" x1="80" x2="420" y1="40" y2="40" />
+    <text x="72" y="44" text-anchor="end">80</text>
+    <rect class="c1" x="96.5" y="135" width="24" height="105" />
+    <rect class="c2" x="124.5" y="162.5" width="24" height="77.5" />
+    <rect class="c1" x="181.5" y="120" width="24" height="120" />
+    <rect class="c2" x="209.5" y="167.5" width="24" height="72.5" />
+    <rect class="c1" x="266.5" y="97.5" width="24" height="142.5" />
+    <rect class="c2" x="294.5" y="172.5" width="24" height="67.5" />
+    <rect class="c1" x="351.5" y="67.5" width="24" height="172.5" />
+    <rect class="c2" x="379.5" y="157.5" width="24" height="82.5" />
+    <text x="108.5" y="131" text-anchor="middle">42</text>
+    <text x="136.5" y="158.5" text-anchor="middle">31</text>
+    <text x="193.5" y="116" text-anchor="middle">48</text>
+    <text x="221.5" y="163.5" text-anchor="middle">29</text>
+    <text x="278.5" y="93.5" text-anchor="middle">57</text>
+    <text x="306.5" y="168.5" text-anchor="middle">27</text>
+    <text x="363.5" y="63.5" text-anchor="middle">69</text>
+    <text x="391.5" y="153.5" text-anchor="middle">33</text>
+    <line class="rule" x1="80" x2="420" y1="90" y2="90" />
+    <text x="416" y="86" text-anchor="end">Target</text>
+    <text x="122.5" y="256" text-anchor="middle">Q1</text>
+    <text x="207.5" y="256" text-anchor="middle">Q2</text>
+    <text x="292.5" y="256" text-anchor="middle">Q3</text>
+    <text x="377.5" y="256" text-anchor="middle">Q4</text>
+    <text x="250" y="284" text-anchor="middle">Quarter</text>
+    <text transform="translate(24 140) rotate(-90)" text-anchor="middle">Revenue (k)</text>
+    <g class="tip">
+      <rect x="180" y="150" width="96" height="44" rx="3" />
+      <text x="188" y="167" font-weight="bold">Q2</text>
+      <text x="188" y="185">online 48</text>
+    </g>
+    <g class="callout">
+    <line x1="462" y1="14" x2="212" y2="15" />
+    <text x="468" y="18">legend</text>
+    <line x1="462" y1="54" x2="368" y2="56" />
+    <text x="468" y="58">dataLabel</text>
+    <line x1="462" y1="86" x2="420" y2="88" />
+    <text x="468" y="90">annotation</text>
+    <line x1="462" y1="140" x2="278" y2="152" />
+    <text x="468" y="144">tooltip</text>
+    <line x1="462" y1="250" x2="392" y2="252" />
+    <text x="468" y="254">tick</text>
+    <line x1="462" y1="278" x2="280" y2="280" />
+    <text x="468" y="282">axisTitle</text>
+    </g>
+  </svg>
+  <figcaption id="font-roles-caption">
+    Which text is which role: <code>tick</code>, <code>axisTitle</code>, <code>dataLabel</code>, <code>legend</code>,
+    <code>annotation</code>, and the tooltip, which has variables of its own.
+  </figcaption>
+</figure>
+
+<style>
+  .font-roles {
+    margin: 1.5rem 0;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    max-width: 600px;
+    font-size: 11px;
+    fill: currentColor;
+  }
+  .c1 {
+    fill: var(--c1);
+  }
+  .c2 {
+    fill: var(--c2);
+  }
+  .grid {
+    stroke: var(--tone);
+  }
+  .rule {
+    stroke: var(--muted);
+    stroke-dasharray: 6 6;
+  }
+  .tip rect {
+    fill: var(--surface);
+    stroke: var(--muted);
+  }
+  .callout {
+    fill: var(--c3);
+    font-family: var(--font-mono);
+  }
+  .callout line {
+    stroke: var(--c3);
+  }
+  figcaption {
+    color: var(--muted);
+    font-size: var(--step-small);
+  }
+</style>

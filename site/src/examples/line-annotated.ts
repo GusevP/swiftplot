@@ -13,7 +13,7 @@ export default example({
   chart: 'lineChart',
   data: { file: 'cpu.json', rows: cpu },
   props: {
-    rules: [{ y: 80, color: siteColors[2]!, dashed: true, text: 'Alert at 80%' }],
+    rules: [{ y: 80, color: siteColors[2]!, dash: true, text: 'Alert at 80%' }],
     zones: [{ x: [9, 17], color: siteColors[1]!, text: 'Working hours' }],
     xAxis: { label: 'Hour of the day', domain: [0, 23.5] },
     yAxis: { label: 'CPU load (%)', domain: [0, 100] },

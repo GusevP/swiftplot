@@ -45,7 +45,7 @@ import '../../core/src/loupe.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
 import { bind } from '../src/bind.js';
-import { comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
+import { barChart, comboChart, lineChart, mount as mountChart, mountBare } from 'swiftplot/charts';
 import {
   ALL_SPECIMENS,
   AXISLESS,
@@ -53,6 +53,7 @@ import {
   REACH_KINDS,
   answered,
   answers,
+  facesOf,
   specOf,
   spies,
 } from '../../core/test/acceptance.js';
@@ -62,13 +63,18 @@ import {
   BoxPlotChart,
   CandlestickChart,
   ComboChart,
+  FunnelChart,
   HeatmapChart,
   HistogramChart,
   LineChart,
   PieChart,
   Plot,
   RadarChart,
+  RadialBarChart,
+  SankeyChart,
   ScatterChart,
+  SunburstChart,
+  TreemapChart,
   place,
   type PlotProps,
 } from '../src/index.js';
@@ -2623,6 +2629,12 @@ const SPECIMEN_COMPONENTS = {
   candlestick: CandlestickChart,
   heatmap: HeatmapChart,
   radar: RadarChart,
+  pie: PieChart,
+  funnel: FunnelChart,
+  radialBar: RadialBarChart,
+  sankey: SankeyChart,
+  treemap: TreemapChart,
+  sunburst: SunburstChart,
 } as const;
 /** What the core draws and answers for these props: the chart function's, or mount()'s. */
 const answersOf = (draw: (el: HTMLElement, props: object) => unknown, props: object) =>
@@ -2760,4 +2772,41 @@ test('LineChart and ScatterChart take the tooltip as an object with functions: a
   const dotted = mount(h(ScatterChart<typeof data>, { ...box, tooltip: { text, reach: Infinity } }));
   hover(dotted.el, 50, 50);
   expect(tipLines(dotted.el)).toEqual(['T', 'L: V']);
+});
+
+test("a barChart spec with font draws the chart's fonts through Plot and BarePlot with one fonts(); Plot's font replaces it whole, follows a change and gives it back when removed", () => {
+  const props = {
+    data: [
+      { c: 'p', a: 1 },
+      { c: 'q', a: 2 },
+    ],
+    x: 'c',
+    y: 'a',
+    text: true,
+    width: 300,
+    height: 200,
+    animate: false,
+    font: { weight: 700 },
+  };
+  const spec = barChart.spec(props as never);
+  const onError = vi.fn();
+  const want = facesOf(render(h(components.BarChart, props as never)).el);
+  expect(want).toEqual(new Set(['700 12px normal']));
+  const bare = render(h(BarePlot, { ...spec, onError })).el;
+  expect(facesOf(bare)).toEqual(want);
+  const plotted = (font?: object) =>
+    h(components.Plot, { ...spec, animate: false, onError, ...(font && { font }) });
+  const r = render(plotted());
+  expect(facesOf(r.el)).toEqual(want);
+  r.rerender(plotted({ size: 14 }));
+  expect(facesOf(r.el)).toEqual(new Set(['400 14px normal']));
+  expect(facesOf(bare)).toEqual(want);
+  r.rerender(plotted({ size: 16 }));
+  expect(facesOf(r.el)).toEqual(new Set(['400 16px normal']));
+  r.rerender(plotted());
+  expect(facesOf(r.el)).toEqual(want);
+  r.rerender(plotted({ size: 14 }));
+  r.unmount();
+  expect(facesOf(render(plotted()).el)).toEqual(want);
+  expect(onError).not.toHaveBeenCalled();
 });

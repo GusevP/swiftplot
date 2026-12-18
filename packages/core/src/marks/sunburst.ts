@@ -78,7 +78,8 @@ export function sunburst(o: SunburstOptions): Mark {
     points: n,
     channels: { x: [], y: [] },
     places: [],
-    prepare({ ctx, dpr, left, top, width, height, font, theme }) {
+    prepare({ ctx, dpr, left, top, width, height, fontFor, theme }) {
+      const font = fontFor('dataLabel');
       const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const thick = outer / (rings || 1);
       // A ring starts a pixel out from the one inside it; the innermost starts at the centre.
@@ -166,6 +167,7 @@ export function sunburst(o: SunburstOptions): Mark {
           text,
           color: inked(shade(i), alpha * faint),
           priority: size[i]! / 2 ** depth[i]!,
+          role: 'dataLabel',
         });
       }
       return {

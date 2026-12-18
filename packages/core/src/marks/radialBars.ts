@@ -61,7 +61,7 @@ export function radialBars(o: RadialBarsOptions): Mark {
     channels: { x: [], y: [] },
     places: [],
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, theme, font }) {
+    prepare({ ctx, dpr, left, top, width, height, theme, fontFor }) {
       const { cx, cy, r: outer } = circleIn(left, top, width, height);
       const hole = outer * Math.max(0, Math.min(inner, 1));
       const thick = (outer - hole) / (n || 1);
@@ -108,11 +108,12 @@ export function radialBars(o: RadialBarsOptions): Mark {
       const labels: Label[] = [];
       for (let i = 0; o.text !== false && thick && i < n && i < (o.labels?.length ?? 0); i++) {
         labels.push({
-          x: cx - ((6 * font.size) / 12) * dpr,
+          x: cx - ((6 * fontFor('tick').size) / 12) * dpr,
           y: cy - (reach(i)[0] + reach(i)[1]) / 2,
           text: o.labels![i]!,
           align: 'end',
           priority: n - i,
+          role: 'tick',
         });
       }
       return {

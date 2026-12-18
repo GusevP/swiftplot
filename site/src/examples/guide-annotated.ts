@@ -10,7 +10,7 @@ const tree = {
   },
   marks: [
     mark('hours', 'zone', { x1: 9, x2: 17, color: siteColors[1]!, text: 'Working hours' }),
-    mark('alert', 'rule', { y: 80, color: siteColors[2]!, dashed: true, text: 'Alert at 80%' }),
+    mark('alert', 'rule', { y: 80, color: siteColors[2]!, dash: true, text: 'Alert at 80%' }),
     mark('cpu', 'line', {
       x: col('hour'),
       y: col('cpu'),

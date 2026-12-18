@@ -381,6 +381,9 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       onError={() => {}}
     />,
     <Plot marks={[]} theme="auto" />,
+    <Plot marks={[]} font={{ weight: 'bold', tick: { size: 10 } }} />,
+    // @ts-expect-error not a role
+    <Plot marks={[]} font={{ title: { size: 10 } }} />,
     // @ts-expect-error not a theme
     <Plot marks={[]} theme="dim" />,
     // @ts-expect-error marks is required
@@ -424,6 +427,7 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'reach'
       | 'focused'
       | 'sync'
+      | 'font'
     >
   >().toEqualTypeOf<Omit<Options, 'theme' | 'dim' | 'focused'>>();
   expectTypeOf<PlotProps['focused']>().toEqualTypeOf<
@@ -476,6 +480,8 @@ test('types: BarePlot takes the core options, tooltip, a11y and table plus the h
     <BarePlot marks={[]} tooltip={false} />,
     // @ts-expect-error marks is required
     <BarePlot frame="polar" />,
+    // @ts-expect-error it takes fonts() in use
+    <BarePlot marks={[]} font={{ weight: 700 }} />,
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<BarePlotProps>().toEqualTypeOf<BarePlotOptions & HostProps>();
@@ -633,11 +639,15 @@ test('types: the charts with axes take loupe, true or its options without mode o
   expectTypeOf(elements).toBeArray();
 });
 
-test('types: BarChart takes text, true, a function of the value and the source or number format options; a combo and a line take none', () => {
+test('types: BarChart takes text, true, a function of the value and the source or { format, at, rotate, overlap }; a combo and a line take none', () => {
   const elements = [
     <BarChart data={[] as Row[]} y="api" text />,
     <BarChart data={[] as Row[]} y="api" text={(value, source) => `${value} ${source ?? 'all'}`} />,
+    <BarChart data={[] as Row[]} y="api" text={{ format: { style: 'percent' }, at: 'cap', rotate: -45 }} />,
+    // @ts-expect-error -- number-format options go under format
     <BarChart data={[] as Row[]} y="api" text={{ style: 'percent' }} />,
+    // @ts-expect-error -- text has no such key
+    <BarChart data={[] as Row[]} y="api" text={{ colour: 'red' }} />,
     // @ts-expect-error -- a combo's bars take no text
     <ComboChart data={[] as Row[]} bars="api" text />,
     // @ts-expect-error -- a line takes no text
@@ -645,6 +655,14 @@ test('types: BarChart takes text, true, a function of the value and the source o
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<BarChartProps<Row[]>['text']>().toEqualTypeOf<
-    boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions | undefined
+    | boolean
+    | ((value: number, source: number | undefined) => string)
+    | {
+        format?: ((value: number) => string) | Intl.NumberFormatOptions;
+        at?: 'end' | 'cap';
+        rotate?: number;
+        overlap?: 'drop';
+      }
+    | undefined
   >();
 });

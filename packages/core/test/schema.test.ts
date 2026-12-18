@@ -65,6 +65,26 @@ const painted = (el: HTMLElement) => {
   return false;
 };
 
+test.each(fixtures.limits.valid.map(f => [JSON.stringify(f.props).slice(0, 80), f] as const))(
+  'a schema fixture at the limits it takes draws: %s',
+  (_, { chart, props }) => {
+    const el = host();
+    expect(() =>
+      (charts[chart as keyof Kinds<never>] as Drawn)(el, { ...props, animate: false }).destroy(),
+    ).not.toThrow();
+    el.remove();
+  },
+);
+
+test.each(Object.entries(fixtures.limits.invalid))(
+  'a chart throws for what the schema refuses: %s',
+  (_, { chart, props }) => {
+    const el = host();
+    expect(() => (charts[chart as keyof Kinds<never>] as Drawn)(el, { ...props, animate: false })).toThrow();
+    el.remove();
+  },
+);
+
 test.each(fixtures.valid.map(f => [`${f.chart} ${JSON.stringify(f.props).slice(0, 60)}`, f] as const))(
   'a schema fixture draws: %s',
   async (_, { chart, props }) => {

@@ -29,6 +29,9 @@ export const valueText = (a: Written | undefined) => a?.valueFormat ?? a?.format
 export const numberOptions = (format: unknown): format is Intl.NumberFormatOptions =>
   typeof format === 'object' && format !== null;
 
+/** The functions formatter() has made, which write as the library's own formats do. */
+export const madeFromOptions = new WeakSet<(v: number) => string>();
+
 /** Format options as a function, made again only when the locale or the options change in value. */
 export function formatter(
   where: string,
@@ -55,7 +58,8 @@ export function formatter(
     throw e;
   }
   kept.given = given;
-  return (kept.made = (v: number) => f.format(v));
+  madeFromOptions.add((kept.made = (v: number) => f.format(v)));
+  return kept.made;
 }
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');

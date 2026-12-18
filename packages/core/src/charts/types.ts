@@ -1,5 +1,6 @@
 import type { AnimateOptions } from '../features/animate.js';
 import type { BrushOptions } from '../features/brush.js';
+import type { FontOptions } from '../features/fonts.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
@@ -7,6 +8,7 @@ import type { LoupeOptions } from '../features/loupe.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
+import type { AnnotationText, ZoneOptions } from '../marks/rule.js';
 import type { Nested } from '../marks/tree.js';
 import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
@@ -113,11 +115,24 @@ export type ScaledAxes = {
 
 /** A date, as a Date, in ms or as an ISO string, a number, or a category: whichever the x axis shows. */
 export type XValue = number | string | Date;
+/** How `barChart` writes each bar's value. */
+export type BarText = {
+  /** The text of a value, as an axis's `format`: a function of the value alone, or number-format options written in the `locale`, else in en-US; the axis's `format` when left out. */
+  format?: ((value: number) => string) | Intl.NumberFormatOptions;
+  /** `'cap'` writes each label beyond the end of its bar's error bar farther from zero; a row without both ends, or a chart without `errorBars`, writes at the bar's end. @default 'end' */
+  at?: 'end' | 'cap';
+  /** Turns each label so many degrees clockwise on the screen, from -90 to 90: a quarter turn stands on the bar's middle, any other angle starts at the bar's end, or cap, and runs away from it; one that would leave the chart is written inside its bar. Given, 0 included, every label is written at that angle, or none where two would meet; left out, they are all level, else, on upright bars, all turned -90, else none. The chart's edge and a rule's or a zone's text still leave a single label out. */
+  rotate?: number;
+  /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, labels that would meet are written all at one angle or not at all; the chart's edge and a rule's or a zone's text still leave a single label out. */
+  overlap?: 'drop';
+};
 type Rule = {
-  /** Written beside the line, where it fits. */
-  text?: string;
-  /** Draws the line dashed. @default false */
-  dashed?: boolean;
+  /** Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule. */
+  text?: string | Omit<AnnotationText, 'verticalAlign'>;
+  /** Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out. */
+  dash?: true | number[];
+  /** The line's width in CSS pixels, a finite number above 0. @default 1 */
+  width?: number;
   /** A CSS colour; the theme's text colour when left out. */
   color?: string;
 } & (
@@ -141,8 +156,10 @@ type Rule = {
     }
 );
 type Zone = {
-  /** Written in the band's top left corner, where it fits. */
-  text?: string;
+  /** Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all. */
+  text?: string | AnnotationText;
+  /** Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`. */
+  hatch?: ZoneOptions['hatch'];
   /** A CSS colour, drawn faint; the theme's muted colour when left out. */
   color?: string;
 } & (
@@ -170,9 +187,9 @@ type Brush = {
   axes?: BrushOptions['axes'];
 };
 export type Overlays = {
-  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`. */
+  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
   rules?: readonly Rule[];
-  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`. */
+  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
   /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. @default false */
   brush?: boolean | Brush;
@@ -306,6 +323,13 @@ export type Base = {
   locale?: string | readonly string[];
   /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
   empty?: string;
+  /**
+   * The font of the chart's text, `{ weight, size, style }`, and of each kind of text, `tick`, `axisTitle`,
+   * `dataLabel`, `legend` and `annotation`, as `fonts()` takes it: a role's prop wins over
+   * `--swiftplot-{role}-font-{weight,size,style}`, which wins over the chart-wide prop, then `--swiftplot-font-*`.
+   * A role the chart has no text of is ignored.
+   */
+  font?: FontOptions;
   /** The series not drawn, by name; kept by the chart unless given. */
   hidden?: string[];
   /** Called with the hidden series once the legend has changed them; never for update(). */
@@ -460,8 +484,8 @@ type Curve = {
   join?: boolean;
 };
 type Dashed = {
-  /** Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
-  dash?: number[];
+  /** Dashes every line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
+  dash?: true | number[];
   /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. */
   dashes?: PerSeries<number[]>;
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
@@ -602,8 +626,8 @@ export type BarProps<D> = Untipped<D> &
     stack?: boolean;
     /** Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour. */
     group?: GroupField<D>;
-    /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none; number format options write the value in the `locale`, else in en-US. @default false */
-    text?: boolean | ((value: number, source: number | undefined) => string) | Intl.NumberFormatOptions;
+    /** Writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none. An object writes the label as `true` does, with what it gives; any other key throws, number-format options among them, which go under `format`. @default false */
+    text?: boolean | ((value: number, source: number | undefined) => string) | BarText;
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own. */

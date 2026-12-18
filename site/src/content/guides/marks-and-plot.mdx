@@ -119,7 +119,25 @@ in [Two y axes](/examples/two-y-axes).
 over the data and a zone under it, wherever they are in `marks`. Neither widens a domain or counts as a series. The line's `fill` takes a `gradient()`; switch it off to see the plain line.
 `rule()` and `zone()` take `yAxis: 'y2'` for a value on the second axis.
 
-An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text` and `color`, and a rule `dashed`.
+A rule takes `dash: true` for 6 px on and 6 off, or a list of dash and gap lengths in CSS px with round caps, so
+`[0, 6]` is dots, and a `width` in px, 1 when left out. Its line is drawn on a canvas of its own above the marks, the
+same on the page and in a `toBlob` picture. Its `text` is a string, or `{ value, align, color }`: `align` is
+`'start'`, `'center'` or `'end'` along the line, the end of a y rule and the top of an x rule when left out, and
+`color` any CSS colour, the theme's text when left out. A text with no room at its place takes the other side of the
+line.
+
+A zone takes `hatch: true` for lines across its band, 45° from level, 1 px wide and 6 px apart in its colour over its
+faint fill, or `{ angle, gap, width }`, the angle from -90 to 90. The lines are anchored to the plot, not the band, so
+two hatched zones side by side meet line for line, a pan slides the band over still lines, and they are drawn at the
+screen's pixel ratio, in the loupe and in a picture too. Its `text` is a string, or
+`{ value, align, verticalAlign, color }`: `align` across the band and `verticalAlign`, `'top'`, `'middle'` or
+`'bottom'`, down it, top left when left out. A band too narrow for its text, or too low for its line, has it beside,
+on the side with more room in the plot, and leaves it out where neither side has room. The text of rules and zones is
+the `annotation` role of [the font](/guides/themes-and-colours#the-font).
+
+An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text` and `color`, a rule `dash`
+and `width`, and a zone `hatch`. [Days without data](/examples/zone-hatched) marks two runs of missing days with
+hatched bands at opposite angles.
 `{ y2: 80 }` is a rule at 80 on the second y axis and `{ y2: [10, 20] }` a zone on it, through its log scale where it
 has one; on a chart with no second axis it throws. Wet line in [Two y axes](/examples/two-y-axes) puts a rule on the
 rain's axis:
@@ -129,7 +147,7 @@ comboChart(el, {
   data: rows,
   lines: 'temperature',
   y2Bars: 'rain',
-  rules: [{ y2: 80, text: '80 mm', dashed: true }],
+  rules: [{ y2: 80, text: '80 mm', dash: true }],
 });
 ```
 
@@ -151,11 +169,37 @@ switch of [Histogram](/examples/histogram).
 `text: true` on `barChart` writes each bar's value over it, in its axis's `format`, else in the `locale`. A stack gets
 one label, the net sum of its shown series. A function makes the text from the value and the row's index in `data`,
 `(value, source) => string`, `source` being `undefined` for a stack or a cumulative bar with no row, and an empty
-string writes none; `Intl.NumberFormatOptions` write the value in the `locale`, else in en-US. Where two labels would
-overlap, the one of the smaller value is left out. A label written inside a bar is white on a dark colour and the light
-theme's text, `#444`, on a light one, judged on the bar's own colour as painted; so are the labels inside a slice, a
-funnel stage, a treemap cell and a sunburst ring. In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis and
-the grid are hidden; its Stack switch shows one total a quarter:
+string writes none. An object, `{ format, at, rotate, overlap }`, writes as `true` does with what it gives:
+
+- `format`, a function of the value alone or number-format options written in the `locale`, else in en-US, as an
+  axis's `format` takes them. A bare object of number-format options, `text: { maximumFractionDigits: 1 }`, throws:
+  write it as `text: { format: { maximumFractionDigits: 1 } }`.
+- `at: 'cap'` writes each label beyond the end of its bar's error bar farther from zero, below a negative bar; a row
+  without both ends, and a chart without `errorBars`, writes at the bar's end.
+- `rotate`, from -90 to 90 degrees clockwise on the screen: a quarter turn stands on the bar's middle, and another
+  angle starts at the bar's end, or its cap, and runs away from the bar. A label that would leave the chart is written
+  inside its bar, turned or not.
+- `overlap: 'drop'` leaves out the smaller value's label of two that meet, as on 0.17.
+
+Crowded labels are decided for the whole chart at once: an upright bar's labels too wide for their room are all turned
+-90, and where even that has no room none is written; a lying bar's are level, or none where a line is taller than the
+room. None is left out for a neighbour. With a built-in format the widest label is the wider of the value axis' two ends
+and the labels written, so the step follows the chart's size and domain, and the data only where a label written is
+wider than both ends, as `9.99K` is beside `0` and `10K`; with a function only the labels written are measured, so
+it moves with the data. A `rotate` given fixes the angle: every label at it, or none where two would meet.
+[Turned labels over error bars](/examples/bar-turned-labels) steps through the three with its width.
+
+On `plot()`, `bar()` writes each label with `text: (i, value) => string`, and takes the rest as `textAt` (a column of
+each row's place along the value axis, which the easy chart fills from the error bars' ends), `textRotate` and
+`textOverlap`. `textFormat`, a function of the value alone, writes no label: the layout calls it with the value axis'
+ends to measure the widest label, so it is given beside `text` only where it writes those ends as `text` would. The
+easy chart gives it for a built-in format alone, never for the app's function, which it would call with numbers that
+are not in the data.
+
+A label written inside a bar is white on a dark colour and the light theme's text, `#444`, on a light one, judged on
+the bar's own colour as painted; so are the labels inside a slice, a funnel stage, a treemap cell and a sunburst ring.
+In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis and the grid are hidden;
+its Stack switch shows one total a quarter:
 
 ```js
 barChart(el, {
@@ -385,7 +429,7 @@ barChart(el, {
 `locale` writes dates too: a time axis's ticks by the fields of their step, the tooltip's titles and a bar chart's date
 categories, in that locale, on `plot()` as on an easy chart. A `format` you pass still wins, and with no `locale` dates
 are written as before. [Numbers and dates in a locale](/examples/bar-locale) writes its months, its ticks and the values
-on its bars, given as `text: { maximumFractionDigits: 0 }`, in the locale picked.
+on its bars, given as `text: { format: { maximumFractionDigits: 0 } }`, in the locale picked.
 
 An easy chart's `xAxis.timeZone` takes the same IANA name: a date string with no offset is read as a time in that zone,
 and the ticks, the tooltip's title, the live region and the table are written in it, a bar chart's date categories too.
