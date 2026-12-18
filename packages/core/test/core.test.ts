@@ -7391,6 +7391,33 @@ test('a web font the centre value first asks for in update() fits the centre aga
   expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
 });
 
+test('a centre value measured before its face starts loading is fitted again when it loads, though only the caption measured meanwhile', async () => {
+  const value = 'eight chars';
+  const { name, face, width } = await wideCentre(value);
+  document.fonts.delete(face);
+  await document.fonts.ready;
+  expect(document.fonts.status).toBe('loaded');
+  const donut = (caption: string) =>
+    arcs({
+      values: [1, 1],
+      colors: [RED, BLUE],
+      inner: 0.6,
+      center: { value, caption, font: `${name}, monospace` },
+    });
+  const el = uiHost();
+  const chart = plot(el, { ...pie, width, height: 300, marks: [donut('c')] });
+  await Promise.resolve();
+  document.fonts.add(face);
+  const loading = face.load();
+  expect(document.fonts.status).toBe('loading');
+  chart.update({ marks: [donut('cc')] });
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([value, 'cc']);
+  await loading;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(labelsOf(el).map(d => d.textContent)).toEqual([]);
+});
+
 test('a value in another subset of the same family fits the centre again once that subset has loaded', async () => {
   const name = `Subset${Math.random().toString(36).slice(2)}`;
   const upper = new FontFace(name, `url(${FIGTREE})`, { unicodeRange: 'U+0000-0060' });
@@ -24820,9 +24847,9 @@ test('bars drawn by WebGL carry their labels too', () => {
 
 const FIGTREE = new URL('../../../site/public/fonts/figtree-normal.woff2', import.meta.url).href;
 const UI = 'system-ui,sans-serif';
-const measured = (family: string, s: string, size = 12, doc = document) => {
+const measured = (family: string, s: string, size = 12, doc = document, face = '') => {
   const pen = doc.createElement('canvas').getContext('2d')!;
-  pen.font = `${size}px ${family}`;
+  pen.font = `${face}${size}px ${family}`;
   return pen.measureText(s).width;
 };
 const widestIn = (family: string, labels: readonly string[], doc = document) =>
@@ -33262,32 +33289,62 @@ test('fonts(): a web font that loads late measures the tick font again', async (
   expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
 });
 
+/** A mark with one label 'a' in its own family. */
+const labelIn = (font: string): Mark => ({
+  type: 'family',
+  key: 'f',
+  color: RED,
+  options: { font },
+  points: 0,
+  channels: { x: [], y: [] },
+  places: [],
+  prepare: ({ dpr }) => ({ paint() {}, labels: [{ x: 50 * dpr, y: 50 * dpr, text: 'a', font }], annotate }),
+});
+
 test('fonts(): a role font more than 64 variants of the base font old is still measured again once a web font has loaded', async () => {
   const value = 'eight chars';
   const { name, face } = await wideCentre(value);
   const el = inFamily(`${name}, monospace`);
   const onLayout = vi.fn();
-  const family = (font: string): Mark => ({
-    type: 'family',
-    key: 'f',
-    color: RED,
-    options: { font },
-    points: 0,
-    channels: { x: [], y: [] },
-    places: [],
-    prepare: ({ dpr }) => ({ paint() {}, labels: [{ x: 50 * dpr, y: 50 * dpr, text: 'a', font }], annotate }),
-  });
   const chart = plot(el, {
     ...NUMBERS,
     y: band({ label: '', categories: [value] }),
-    marks: [family('serif')],
+    marks: [labelIn('serif')],
     use: [fonts({ tick: { weight: 700 } }), onLayoutOf(onLayout)],
   });
   const before = leftOf(onLayout);
-  for (let i = 0; i <= 64; i++) chart.update({ marks: [family(`serif${i}, serif`)] });
+  for (let i = 0; i <= 64; i++) chart.update({ marks: [labelIn(`serif${i}, serif`)] });
   expect(leftOf(onLayout)).toBe(before);
   expect(face.status).toBe('loading');
   await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+});
+
+test('fonts(): a tick font measured before a face starts loading, and let go of as a variant, is measured again when it loads, though another font measured meanwhile', async () => {
+  const value = 'eight chars';
+  const { name, face } = await wideCentre(value);
+  document.fonts.delete(face);
+  await document.fonts.ready;
+  expect(document.fonts.status).toBe('loaded');
+  const el = inFamily(`${name}, monospace`);
+  const onLayout = vi.fn();
+  const chart = plot(el, {
+    ...NUMBERS,
+    y: band({ label: '', categories: [value] }),
+    use: [fonts({ tick: { weight: 700 } }), onLayoutOf(onLayout)],
+  });
+  const before = leftOf(onLayout);
+  expect(before).toBe(14 + Math.ceil(measured('monospace', value, 12, document, '700 ')));
+  for (let i = 0; i <= 64; i++) chart.update({ marks: [labelIn(`serif${i}, serif`)] });
+  await Promise.resolve();
+  document.fonts.add(face);
+  const loading = face.load();
+  expect(document.fonts.status).toBe('loading');
+  chart.update({ marks: [rule({ x: 0.5, color: RED, text: 'note' })] });
+  expect(leftOf(onLayout)).toBe(before);
+  await loading;
   await document.fonts.ready;
   await nextFrame();
   expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
@@ -34105,7 +34162,7 @@ test('dodged bars with text that share their category column sort it once for th
   expect(sorts(() => '1')).toBe(without + 1);
 });
 
-test('a font keeps at most 64 variants, measures again only its own widths, and names a variant it let go of that measures', () => {
+test('a font keeps at most 64 variants, measures again its widths and those of the variants it keeps, and names a variant it let go of that measures', () => {
   const added = vi.fn();
   const font = fontOf(document, UI, 12, false, added);
   const first = font.in(UI, 10);
@@ -34117,10 +34174,11 @@ test('a font keeps at most 64 variants, measures again only its own widths, and 
   expect(added).toHaveBeenLastCalledWith(first);
   font.width('Ab');
   expect(added).toHaveBeenLastCalledWith(font);
+  font.in(UI, 10).width('Cd');
   const measured = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText');
   onTestFinished(() => measured.mockRestore());
   expect(font.remeasure()).toBe(false);
-  expect(measured).toHaveBeenCalledTimes(1);
+  expect(measured.mock.calls.map(([s]) => s).sort()).toEqual(['Ab', 'Cd']);
 });
 
 test('fonts(): a role tick and axis title keep the font-feature-settings and font-variation-settings the page gives the chart', () => {

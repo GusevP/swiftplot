@@ -1282,7 +1282,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (refresh(false, 'size', true)) sync();
     report();
   };
-  // Each font that measured a string since the last call measures again, the chart's or one a font has let go of as a variant.
+  // Every font the chart holds, its variants, and each font that measured since the last call, as one a font has let go of, measure again.
   const reloaded = () => {
     const was = given;
     const faces = doc.fonts as FontFaceSet | undefined;
@@ -1290,7 +1290,12 @@ export function plot(el: HTMLElement, options: Options): Chart {
     measured = new Set();
     if (faces?.status === 'loading')
       void faces.ready.then(() => {
-        if (!destroyed && given === was && taken.map(f => f.remeasure()).includes(true)) reflow();
+        if (
+          !destroyed &&
+          given === was &&
+          [given, ...(Object.values(fonts) as Measured[]), ...taken].map(f => f.remeasure()).includes(true)
+        )
+          reflow();
       });
   };
   const teardown = () => {

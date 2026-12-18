@@ -76,7 +76,7 @@ export function fontOf(
       }
       return other;
     },
-    /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */
+    /** Measures again what it and the variants it keeps measured, as a font that has loaded since changes it; whether any width changed. */
     remeasure() {
       let changed = false;
       for (const [s, w] of widths) {
@@ -84,6 +84,7 @@ export function fontOf(
         changed ||= now !== w;
         widths.set(s, now);
       }
+      for (const other of others.values()) changed = other.remeasure() || changed;
       return changed;
     },
   };
