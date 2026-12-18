@@ -4,7 +4,15 @@ import { owns, presses } from './features/pointer.js';
 import { circleIn, extentIn, turnAt } from './marks/common.js';
 import { extent, fixed, scale } from './scale.js';
 import { resolve as bareScale } from './scales/bare.js';
-import { fontAt, fontInto, fontOf, numberText, widest as widestOf, type Font } from './text.js';
+import {
+  fontAt,
+  fontInto,
+  fontOf,
+  numberText,
+  widest as widestOf,
+  type Font,
+  type Measured,
+} from './text.js';
 import { clamp, same } from './shared.js';
 import { light, type Theme } from './theme.js';
 import type {
@@ -134,7 +142,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     'position:relative;font-family:inherit;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;line-height:normal;pointer-events:auto';
   // A microtask, so that ready is taken after a new string's first width has asked for its face; once for a whole layout.
   let asking = false;
-  const added = () => {
+  let measured = new Set<Measured>();
+  const added = (f: Measured) => {
+    measured.add(f);
     if (asking) return;
     asking = true;
     queueMicrotask(() => {
@@ -1272,13 +1282,15 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (refresh(false, 'size', true)) sync();
     report();
   };
-  // Every font of the chart is made from `given`, so measuring it again measures them all.
+  // Each font that measured a string since the last call measures again, the chart's or one a font has let go of as a variant.
   const reloaded = () => {
     const was = given;
     const faces = doc.fonts as FontFaceSet | undefined;
+    const taken = [...measured];
+    measured = new Set();
     if (faces?.status === 'loading')
       void faces.ready.then(() => {
-        if (!destroyed && given === was && given.remeasure()) reflow();
+        if (!destroyed && given === was && taken.map(f => f.remeasure()).includes(true)) reflow();
       });
   };
   const teardown = () => {

@@ -17,6 +17,9 @@ export type Font = {
   in(family: string, size?: number, face?: string, exact?: boolean): Font;
 };
 
+/** A `Font` as `fontOf` makes it, which can measure its widths again. */
+export type Measured = Font & { remeasure(): boolean };
+
 const PLAIN = /^[\d\s.,:%+−-]*$/;
 const pens = new WeakMap<Document, CanvasRenderingContext2D | null>();
 
@@ -32,9 +35,9 @@ export function fontOf(
   family: string,
   size = 12,
   exact = false,
-  added?: () => void,
+  added?: (font: Measured) => void,
   face = '',
-) {
+): Measured {
   const css = `${face}${size}px ${family}`;
   const widths = new Map<string, number>();
   const others = new Map<string, ReturnType<typeof fontOf>>();
@@ -46,7 +49,7 @@ export function fontOf(
     pen.font = css;
     return pen.measureText(s).width;
   };
-  return {
+  const font: Measured = {
     family,
     size,
     css,
@@ -57,20 +60,20 @@ export function fontOf(
       if (w === undefined) {
         w = measure(s);
         if (w === undefined) w = estimated(s, size);
-        else added?.();
+        else added?.(font);
         if (widths.size >= 4096) widths.clear();
         widths.set(s, w);
       }
       return w;
     },
-    /** Another family, by default at this size and face and with its numbers measured, as a label in a font of its own; kept, and measured again with this one. */
+    /** Another family, by default at this size and face and with its numbers measured, as a label in a font of its own; kept until 64 others are, when all are let go. */
     in(f: string, s = size, w = face, e = true) {
       const key = w + s + f + e;
-      const other = others.get(key) ?? fontOf(doc, f, s, e, added, w);
-      others.delete(key);
-      others.set(key, other);
-      // A size slider would keep a variant per step: the one asked for longest ago goes.
-      if (others.size > 64) others.delete(others.keys().next().value!);
+      let other = others.get(key);
+      if (!other) {
+        if (others.size >= 64) others.clear();
+        others.set(key, (other = fontOf(doc, f, s, e, added, w)));
+      }
       return other;
     },
     /** Measures again what was measured, as a font that has loaded since changes it; whether any width changed. */
@@ -81,10 +84,10 @@ export function fontOf(
         changed ||= now !== w;
         widths.set(s, now);
       }
-      for (const other of others.values()) changed = other.remeasure() || changed;
       return changed;
     },
   };
+  return font;
 }
 
 let base: Font | undefined;

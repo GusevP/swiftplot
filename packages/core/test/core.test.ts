@@ -33262,6 +33262,37 @@ test('fonts(): a web font that loads late measures the tick font again', async (
   expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
 });
 
+test('fonts(): a role font more than 64 variants of the base font old is still measured again once a web font has loaded', async () => {
+  const value = 'eight chars';
+  const { name, face } = await wideCentre(value);
+  const el = inFamily(`${name}, monospace`);
+  const onLayout = vi.fn();
+  const family = (font: string): Mark => ({
+    type: 'family',
+    key: 'f',
+    color: RED,
+    options: { font },
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: ({ dpr }) => ({ paint() {}, labels: [{ x: 50 * dpr, y: 50 * dpr, text: 'a', font }], annotate }),
+  });
+  const chart = plot(el, {
+    ...NUMBERS,
+    y: band({ label: '', categories: [value] }),
+    marks: [family('serif')],
+    use: [fonts({ tick: { weight: 700 } }), onLayoutOf(onLayout)],
+  });
+  const before = leftOf(onLayout);
+  for (let i = 0; i <= 64; i++) chart.update({ marks: [family(`serif${i}, serif`)] });
+  expect(leftOf(onLayout)).toBe(before);
+  expect(face.status).toBe('loading');
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+});
+
 test('fonts(): the variables alone style the chart, and an option wins over them', () => {
   const css =
     '--swiftplot-tick-font-weight: 700; --swiftplot-axis-title-font-style: italic; --swiftplot-font-weight: 300';
@@ -34074,21 +34105,22 @@ test('dodged bars with text that share their category column sort it once for th
   expect(sorts(() => '1')).toBe(without + 1);
 });
 
-test('a font keeps the 64 variants asked for last, and measures again only those, however many sizes a slider asked for', () => {
-  const font = fontOf(document, UI);
+test('a font keeps at most 64 variants, measures again only its own widths, and names a variant it let go of that measures', () => {
+  const added = vi.fn();
+  const font = fontOf(document, UI, 12, false, added);
   const first = font.in(UI, 10);
-  const held = font.in(UI, 99);
-  for (let i = 1; i <= 200; i++) {
-    font.in(UI, 10 + i / 10).width('Ab');
-    expect(font.in(UI, 99)).toBe(held);
-  }
-  expect(font.in(UI, 10 + 200 / 10)).toBe(font.in(UI, 30));
+  for (let i = 1; i < 64; i++) font.in(UI, 10 + i / 10);
+  expect(font.in(UI, 10)).toBe(first);
+  font.in(UI, 99);
   expect(font.in(UI, 10)).not.toBe(first);
+  first.width('Ab');
+  expect(added).toHaveBeenLastCalledWith(first);
+  font.width('Ab');
+  expect(added).toHaveBeenLastCalledWith(font);
   const measured = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText');
   onTestFinished(() => measured.mockRestore());
-  font.remeasure();
-  expect(measured.mock.calls.length).toBeLessThanOrEqual(64);
-  expect(measured.mock.calls.length).toBeGreaterThan(0);
+  expect(font.remeasure()).toBe(false);
+  expect(measured).toHaveBeenCalledTimes(1);
 });
 
 test('fonts(): a role tick and axis title keep the font-feature-settings and font-variation-settings the page gives the chart', () => {
