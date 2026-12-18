@@ -12315,6 +12315,25 @@ test("barChart labels in a high-precision built-in format are measured without t
       });
       expect(step(), `${domain.join()} ${top}`).toEqual(each(4, 'level'));
     }
+  for (const end of [9, 0.9, 90, 9.9, 99.99, 8.1, 0.81, 999.9])
+    for (const [height, top] of [
+      [100, 0],
+      [137, 7],
+      [251, 3],
+      [313, 11],
+    ])
+      for (const sign of [1, -1]) {
+        const { step } = crowdBars({
+          width: 200,
+          height,
+          margin: { ...NO_MARGIN, top },
+          data: fourOf((sign * end) / 2),
+          yAxis: { domain: sign > 0 ? [0, end] : [-end, 0] },
+          text: { format: { maximumFractionDigits: 16 } },
+        });
+        expect(textWidth(String(-end))).toBeLessThanOrEqual(50);
+        expect(step(), `${sign * end} ${height} ${top}`).toEqual(each(4, 'level'));
+      }
   // An end of 13 significant digits is its own, not float error: "1.000000000001" does not fit, and the labels turn.
   expect(textWidth('1.000000000001')).toBeGreaterThan(30);
   for (const [domain, v] of [

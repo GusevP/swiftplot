@@ -23490,30 +23490,31 @@ test('labels of separate dodges and of two bars at one place are tested against 
   expect(stepOf([bar({ ...twice, textOverlap: 'drop' })], 800).length).toBe(3);
 });
 
-test('the crowded labels chosen never meet as written, and labels that never meet are all written', () => {
-  const w = textWidth(TEXT);
-  const one = (x: number, y: number, dodge: string, o: Partial<BarOptions> = {}) =>
-    bar({ x: [x], y: [y], dodge, color: RED, text: () => TEXT, ...o });
-  const signed = { y: { domain: [-200, 200] as [number, number], label: '' } };
-  // An upright label above y 100 at x 1 runs 16 px over its end, and 150 ± w / 2 px across: a lying bar from x 0 to
-  // 0.9 on the row of y 108, too thin to hold its label, writes it from 144 px on that row.
-  const lying = (y: number) => one(0.9, y, 'h', { horizontal: true });
-  expect(150 + w / 2).toBeGreaterThan(144);
-  const cases: [string, Mark[], Partial<Options>, string[]][] = [
-    ['one sign at one category', [one(1, 100, 'a'), one(1, 100, 'b')], {}, []],
-    ['two signs at one category', [one(1, 100, 'a'), one(1, -100, 'b')], signed, all(2, 'level')],
-    [
-      'two signs at a repeated x of one dodge',
-      [bar({ x: [1, 1], y: [100, -100], dodge: 'd', color: RED, text: () => TEXT })],
-      signed,
-      all(2, 'level'),
-    ],
-    ['upright and lying on one place', [one(1, 100, 'a'), lying(108)], {}, []],
-    ['upright and lying apart', [one(1, 100, 'a'), lying(30)], {}, all(2, 'level')],
-    ['separate dodges a category apart', [one(0, 100, 'a'), one(1, 100, 'b')], {}, all(2, 'level')],
-  ];
-  for (const [name, marks, extra, step] of cases) expect(stepOf(marks, 400, extra), name).toEqual(step);
-});
+const lone = (x: number, y: number, dodge: string, o: Partial<BarOptions> = {}) =>
+  bar({ x: [x], y: [y], dodge, color: RED, text: () => TEXT, ...o });
+const SIGNED = { y: { domain: [-200, 200] as [number, number], label: '' } };
+// An upright label above y 100 at x 1 runs 16 px over its end, and 150 ± w / 2 px across: a lying bar from x 0 to 0.9
+// on the row of y 108, too thin to hold its label, writes it from 144 px on that row.
+const lyingAt = (y: number) => lone(0.9, y, 'h', { horizontal: true });
+test.each<[string, () => Mark[], Partial<Options>, string[]]>([
+  ['one sign at one category', () => [lone(1, 100, 'a'), lone(1, 100, 'b')], {}, []],
+  ['two signs at one category', () => [lone(1, 100, 'a'), lone(1, -100, 'b')], SIGNED, all(2, 'level')],
+  [
+    'two signs at a repeated x of one dodge',
+    () => [bar({ x: [1, 1], y: [100, -100], dodge: 'd', color: RED, text: () => TEXT })],
+    SIGNED,
+    all(2, 'level'),
+  ],
+  ['upright and lying on one place', () => [lone(1, 100, 'a'), lyingAt(108)], {}, []],
+  ['upright and lying apart', () => [lone(1, 100, 'a'), lyingAt(30)], {}, all(2, 'level')],
+  ['separate dodges a category apart', () => [lone(0, 100, 'a'), lone(1, 100, 'b')], {}, all(2, 'level')],
+])(
+  'the crowded labels chosen never meet as written, and labels that never meet are all written: %s',
+  (_, marks, extra, step) => {
+    expect(150 + textWidth(TEXT) / 2).toBeGreaterThan(144);
+    expect(stepOf(marks(), 400, extra)).toEqual(step);
+  },
+);
 
 test('a reveal shows only the labels of the step, each once its box is uncovered', () => {
   fakeClock();
