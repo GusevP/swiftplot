@@ -1287,7 +1287,10 @@ export function plot(el: HTMLElement, options: Options): Chart {
         asking = false;
         const taken = [...measured.add(given), ...Object.values(fonts)];
         measured = new Set();
-        if (!destroyed && taken.map(f => (f as Partial<Measured>).remeasure?.()).includes(true)) reflow();
+        if (destroyed) return;
+        if (taken.map(f => (f as Partial<Measured>).remeasure?.()).includes(true)) reflow();
+        // A face asked for in an earlier reaction to this ready, as by update(), has its own load still to wait for.
+        if (faces.status === 'loading') taken.map(added);
       });
     else {
       asking = false;

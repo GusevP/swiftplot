@@ -33439,6 +33439,31 @@ test('a face that loads after one load has ended, in the family update() reads w
   expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
 });
 
+test("a face update() asks for in an app's own earlier reaction to fonts.ready measures the chart again when it loads", async () => {
+  const value = 'eight chars';
+  const first = await wideCentre(value);
+  const second = await wideCentre(value);
+  const el = inFamily(`${first.name}, monospace`);
+  const onLayout = vi.fn();
+  const chart = plot(el, {
+    ...NUMBERS,
+    y: band({ label: '', categories: [value] }),
+    use: [onLayoutOf(onLayout)],
+  });
+  const before = leftOf(onLayout);
+  expect(first.face.status).toBe('loading');
+  const reacted = document.fonts.ready.then(() => {
+    el.style.fontFamily = `${second.name}, monospace`;
+    chart.update({ theme: { ...light } });
+    expect(second.face.status).toBe('loading');
+  });
+  await reacted;
+  await second.face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+});
+
 test('fonts(): the variables alone style the chart, and an option wins over them', () => {
   const css =
     '--swiftplot-tick-font-weight: 700; --swiftplot-axis-title-font-style: italic; --swiftplot-font-weight: 300';
