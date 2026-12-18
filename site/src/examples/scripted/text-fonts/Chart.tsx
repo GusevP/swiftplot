@@ -36,7 +36,21 @@ export function Chart() {
   return (
     <div>
       <style>{css}</style>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', margin: '0 0 8px' }}>
+      <section className={fromCss ? 'roles' : undefined}>
+        <BarChart
+          ref={chart}
+          data={revenue}
+          x="quarter"
+          y={['online', 'retail']}
+          text
+          rules={[{ y: 60, text: 'Target', dash: true }]}
+          xAxis={{ label: 'Quarter' }}
+          yAxis={{ label: 'Revenue (k)' }}
+          font={font}
+          height={320}
+        />
+      </section>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', margin: '8px 0 0' }}>
         <label>
           Whole chart{' '}
           <select
@@ -65,20 +79,6 @@ export function Chart() {
           <input type="checkbox" checked={fromCss} onChange={e => setFromCss(e.target.checked)} /> From CSS
         </label>
       </div>
-      <section className={fromCss ? 'roles' : undefined}>
-        <BarChart
-          ref={chart}
-          data={revenue}
-          x="quarter"
-          y={['online', 'retail']}
-          text
-          rules={[{ y: 60, text: 'Target', dash: true }]}
-          xAxis={{ label: 'Quarter' }}
-          yAxis={{ label: 'Revenue (k)' }}
-          font={font}
-          height={320}
-        />
-      </section>
     </div>
   );
 }

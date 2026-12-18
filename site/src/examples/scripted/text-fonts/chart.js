@@ -45,12 +45,12 @@ function choice(at, label, values, onChange) {
 export function mount(el) {
   const box = el.appendChild(document.createElement('div'));
   const style = box.appendChild(document.createElement('style'));
-  const controls = box.appendChild(document.createElement('div'));
   const section = box.appendChild(document.createElement('section'));
+  const controls = box.appendChild(document.createElement('div'));
   style.textContent = css;
-  box.style.cssText = 'display: flex; flex-direction: column; height: 100%';
-  controls.style.cssText = 'display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px';
-  section.style.cssText = 'flex: 1; min-height: 0';
+  box.style.cssText = 'display: flex; flex-direction: column; height: 100%; overflow: hidden';
+  controls.style.cssText = 'display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0';
+  section.style.cssText = 'flex: 1; min-height: 140px';
 
   /** @type {import('swiftplot').FontOptions} */
   const font = {};

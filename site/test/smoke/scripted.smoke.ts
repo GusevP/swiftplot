@@ -371,6 +371,16 @@ test('/examples/text-fonts sets a role by the prop or by a class of variables, a
   await expect.poll(tick).toBe('700');
   await fromCss.check();
   await expect.poll(tick).toBe('600');
+  const colour = () =>
+    demo(page)
+      .getByText('Q1', { exact: true })
+      .evaluate(e => getComputedStyle(e).color);
+  const light = await colour();
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect.poll(colour).not.toBe(light);
+  expect(await tick()).toBe('600');
+  await expect(fromCss).toBeChecked();
   expect(errors).toEqual([]);
 });
 

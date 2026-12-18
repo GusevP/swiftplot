@@ -33,7 +33,21 @@ watch(fromCss, () => chart.value?.refresh(), { flush: 'post' });
 </script>
 
 <template>
-  <div style="display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 8px">
+  <section :class="{ roles: fromCss }">
+    <BarChart
+      ref="chart"
+      :data="revenue"
+      x="quarter"
+      :y="['online', 'retail']"
+      text
+      :rules="[{ y: 60, text: 'Target', dash: true }]"
+      :x-axis="{ label: 'Quarter' }"
+      :y-axis="{ label: 'Revenue (k)' }"
+      :font="font"
+      :height="320"
+    />
+  </section>
+  <div style="display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0">
     <label>
       Whole chart
       <select v-model="weight">
@@ -49,20 +63,6 @@ watch(fromCss, () => chart.value?.refresh(), { flush: 'post' });
     </label>
     <label><input v-model="fromCss" type="checkbox" /> From CSS</label>
   </div>
-  <section :class="{ roles: fromCss }">
-    <BarChart
-      ref="chart"
-      :data="revenue"
-      x="quarter"
-      :y="['online', 'retail']"
-      text
-      :rules="[{ y: 60, text: 'Target', dash: true }]"
-      :x-axis="{ label: 'Quarter' }"
-      :y-axis="{ label: 'Revenue (k)' }"
-      :font="font"
-      :height="320"
-    />
-  </section>
 </template>
 
 <style>
