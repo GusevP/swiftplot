@@ -5606,7 +5606,10 @@ test('a rule or zone with an object x names itself, at build and on update, and 
     [{ rules: [{ y: 1 }, { x: [1] }] }, end('rules\\[1\\]')],
     [{ zones: [{ x: [{}, 3] }] }, end('zones\\[0\\]')],
     [{ zones: [{ y: [0, 1] }, { x: [3, true] }] }, end('zones\\[1\\]')],
-    ...[{}, 3, true, [1], [1, 2, 3], 'ab'].map(x => [{ zones: [{ x }] }, pair('zones\\[0\\]')] as const),
+    ...[{}, 3, true, [1], [1, 2, 3], 'ab', 0, false, ''].map(
+      x => [{ zones: [{ x }] }, pair('zones\\[0\\]')] as const,
+    ),
+    [{ zones: [{ x: 0, y: [1, 2] }] }, pair('zones\\[0\\]')],
   ] as const;
   for (const [label, chart, fields] of SECONDS) {
     const el = host();
@@ -5614,6 +5617,10 @@ test('a rule or zone with an object x names itself, at build and on update, and 
     onTestFinished(() => drawn.destroy());
     const before = ruleTop(el, PURE);
     expect(before, label).toBeDefined();
+    expect(
+      () => chart.spec({ data: BOTH, ...fields, zones: [{ x: null, y: [0, 1] }] } as never),
+      label,
+    ).not.toThrow();
     for (const [props, said] of wrong) {
       for (const data of [BOTH, []])
         expect(() => chart.spec({ data, ...fields, ...props } as never), label).toThrow(said);
@@ -18717,7 +18724,7 @@ test('with horizontal, a y rule or zone and a category as x throw, and update() 
     expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(flat);
     expect(() => barChart(host(), { ...base, ...BOX }).update(props as never)).toThrow(flat);
   }
-  for (const x of [{}, 3, [1], 'ab']) {
+  for (const x of [{}, 3, [1], 'ab', 0, false, '']) {
     const pair = /^barChart: zones\[0\]\.x takes a pair \[from, to\]$/;
     expect(() => barChart.spec({ ...base, zones: [{ x }] } as never)).toThrow(pair);
     expect(() => barChart(host(), { ...base, ...BOX }).update({ zones: [{ x }] } as never)).toThrow(pair);

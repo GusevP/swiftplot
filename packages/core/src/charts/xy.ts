@@ -376,7 +376,7 @@ function overlays(
       const what = `zones[${i}]`;
       const o = { key: `zone:${i}`, text: z.text, hatch: z.hatch, color: z.color ?? theme.muted };
       let on;
-      if (z.x) {
+      if (z.x != null) {
         if (!Array.isArray(z.x) || z.x.length !== 2)
           throw new Error(`${name}: ${what}.x takes a pair [from, to]`);
         const [a, b] = [at(z.x[0], what), at(z.x[1], what)];
