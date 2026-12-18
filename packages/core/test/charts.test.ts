@@ -5598,6 +5598,67 @@ test('a { y2 } rule or zone throws on a chart with no second axis, at build and 
   );
 });
 
+test('a rule or zone with an object x names itself, at build and on update, and leaves the chart', () => {
+  const said = (what: string) => new RegExp(`^\\w+Chart: ${what}\\.x takes a number, a string or a Date$`);
+  const wrong = [
+    [{ rules: [{ x: {} }] }, 'rules\\[0\\]'],
+    [{ rules: [{ y: 1 }, { x: [1] }] }, 'rules\\[1\\]'],
+    [{ zones: [{ x: [{}, 3] }] }, 'zones\\[0\\]'],
+    [{ zones: [{ y: [0, 1] }, { x: [3, true] }] }, 'zones\\[1\\]'],
+  ] as const;
+  for (const [label, chart, fields] of SECONDS) {
+    const el = host();
+    const drawn = chart(el, { ...BOX, data: BOTH, ...fields, rules: [{ y: 2, color: PURE }] });
+    onTestFinished(() => drawn.destroy());
+    const before = ruleTop(el, PURE);
+    expect(before, label).toBeDefined();
+    for (const [props, what] of wrong) {
+      for (const data of [BOTH, []])
+        expect(() => chart.spec({ data, ...fields, ...props }), label).toThrow(said(what));
+      expect(() => drawn.update(props as never), label).toThrow(said(what));
+      expect(ruleTop(el, PURE), label).toEqual(before);
+    }
+  }
+});
+
+test('a rule or zone x given a Date, an ISO string, a category, or null as on 0.17, is placed as before', () => {
+  const at = (o: Options) =>
+    o.marks
+      .filter(m => m.type === 'rule' || m.type === 'zone')
+      .map(m => m.options as { x?: number; x1?: number; x2?: number });
+  const day = Date.UTC(2024, 0, 2);
+  const dated = at(
+    lineChart.spec({
+      data: BOTH,
+      y: 'sun',
+      rules: [{ x: new Date(day) }, { x: '2024-01-03' }, { x: null as never }],
+      zones: [{ x: [new Date(day), '2024-01-03'] }],
+    }),
+  );
+  expect(dated.map(o => [o.x ?? o.x1, o.x2])).toEqual([
+    [day, day + 864e5],
+    [day, undefined],
+    [day + 864e5, undefined],
+    [Number.NaN, undefined],
+  ]);
+  const banded = at(
+    barChart.spec({
+      data: [
+        { c: 'a', v: 1 },
+        { c: 'b', v: 2 },
+      ],
+      x: 'c',
+      y: 'v',
+      rules: [{ x: 'b' }],
+      zones: [{ x: ['a', 'b'] }],
+    }),
+  );
+  expect(banded.map(o => [o.x ?? o.x1, o.x2])).toEqual([
+    [-0.5, 1.5],
+    [1, undefined],
+  ]);
+});
+
 test('types: a rule and a zone take y2, on one axis only', () => {
   lineChart.spec({ data: BOTH, y2: 'rain', rules: [{ y2: 1 }], zones: [{ y2: [1, 2] }] });
   const wrong = () => {
@@ -18647,6 +18708,11 @@ test('with horizontal, a y rule or zone and a category as x throw, and update() 
     const c = barChart(host(), { ...base, ...BOX });
     expect(() => c.update(props as never)).toThrow(message);
     expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).not.toThrow();
+  }
+  for (const props of [{ rules: [{ x: {} }] }, { zones: [{ x: [{}, 3] }] }]) {
+    const flat = /^barChart: (rules|zones)\[0\] takes only x, in numbers, on a horizontal chart$/;
+    expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(flat);
+    expect(() => barChart(host(), { ...base, ...BOX }).update(props as never)).toThrow(flat);
   }
   const wrongTypes = () => {
     // @ts-expect-error a rule on y takes a number

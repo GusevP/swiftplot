@@ -330,6 +330,8 @@ function inRows(raw: Series, r: Placed): { x: Col; y: Col } {
   return { x: raw.x, y };
 }
 
+const anX = (v: unknown): v is XValue => typeof v === 'number' || typeof v === 'string' || v instanceof Date;
+
 function overlays(
   p: Overlays,
   name: string,
@@ -351,7 +353,12 @@ function overlays(
   const flat = (what: string): never => {
     throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
   };
-  const at = (v: XValue, what: string) => (!lying ? xAt(v) : typeof v === 'number' ? v : flat(what));
+  const at = (v: XValue, what: string) => {
+    if (lying) return typeof v === 'number' ? v : flat(what);
+    // null and undefined are let through as 0.17 did: they place nothing.
+    if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
+    return xAt(v);
+  };
   const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
   const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
   // The mark's own message, named by the chart and the rule's or zone's place.
@@ -881,12 +888,7 @@ export function xy(
     const labelOf = (r: Series, i: number) =>
       prior && i ? (compare!.label ?? 'Previous') : (r.label ?? r.name);
     const from = p.dashFrom;
-    const dashFrom =
-      lined && from !== undefined
-        ? typeof from === 'number' || typeof from === 'string' || from instanceof Date
-          ? xAt(from)
-          : Number.NaN
-        : undefined;
+    const dashFrom = lined && from !== undefined ? (anX(from) ? xAt(from) : Number.NaN) : undefined;
     const shapes =
       scatter && !ticked
         ? bySeries(perSeries(name, 'shapes', p.shapes), ids, () => p.shape).map(s =>
