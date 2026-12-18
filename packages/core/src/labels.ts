@@ -134,14 +134,15 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       if (set.length) {
         const sized = set.map(measure);
         const crowds = set.map(l => (l as Crowded)[CROWD]!);
-        // Whether no two of these labels, as written, meet, give or take e px.
-        const clear = (ks: typeof sized, e: number) => {
+        // Whether no two of these labels that `tested` pairs, as written, meet, give or take e px.
+        const clear = (ks: typeof sized, e: number, tested = (_i: number, _j: number) => true) => {
           const [a, b] = crowds.every(c => c.lying) ? (['t', 'b'] as const) : (['l', 'r'] as const);
           const by = ks.map((_, i) => i).sort((i, j) => ks[i]!.turn[0][a] - ks[j]!.turn[0][a]);
           for (let i = 0; i < by.length; i++) {
             const p = ks[by[i]!]!;
             for (let j = i + 1; j < by.length && ks[by[j]!]!.turn[0][a] < p.turn[0][b] - e; j++) {
               const q = ks[by[j]!]!;
+              if (!tested(by[i]!, by[j]!)) continue;
               if (p.deg === q.deg ? meets(p.turn[1], q.turn[1], e) : meets(p.turn[0], q.turn[0], e))
                 return false;
             }
@@ -153,12 +154,36 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           if (clear(sized, 0)) chosen = set;
         } else {
           const widest = sized.reduce((m, k, i) => Math.max(m, k.w, crowds[i]!.ends), 0);
-          // A mark's slot does not see another mark's labels, nor two of its own at one place: those are tested as
-          // written, give or take the pixel a bar's snapped ends move its middle.
+          // A slot does not see another mark's labels: places of one orientation are held apart by their distance alone,
+          // never by where bars end (D6); labels at one place, and upright against lying, are tested as written.
+          const at = (i: number) => (crowds[i]!.lying ? sized[i]!.y : sized[i]!.x);
+          const order = sized
+            .map((_, i) => i)
+            .sort((i, j) => +crowds[i]!.lying - +crowds[j]!.lying || at(i) - at(j));
+          const places: { lying: boolean; at: number; of: number[] }[] = [];
+          const place: number[] = [];
+          for (const i of order) {
+            const p = places.at(-1);
+            if (p?.lying === crowds[i]!.lying && at(i) - p.at < 1) p.of.push(i);
+            else places.push({ lying: crowds[i]!.lying, at: at(i), of: [i] });
+            place[i] = places.length - 1;
+          }
           const turn = set.map((l, i) => crowds[i]!.turned ?? l);
-          const fits = (up: boolean) =>
-            crowds.every((c, i) => (c.lying || up ? 2 * sized[i]!.half : widest) <= c.slot) &&
-            clear(up ? turn.map(measure) : sized, 1);
+          const fits = (up: boolean) => {
+            const need = (i: number) => (crowds[i]!.lying || up ? 2 * sized[i]!.half : widest);
+            return (
+              crowds.every((c, i) => need(i) <= c.slot) &&
+              places.every((p, k) => {
+                const q = places[k + 1];
+                return q?.lying !== p.lying || [...p.of, ...q.of].every(i => need(i) <= q.at - p.at + 1);
+              }) &&
+              clear(
+                up ? turn.map(measure) : sized,
+                1,
+                (i, j) => crowds[i]!.lying !== crowds[j]!.lying || place[i] === place[j],
+              )
+            );
+          };
           if (fits(false)) chosen = set;
           else if (fits(true)) chosen = turn;
         }

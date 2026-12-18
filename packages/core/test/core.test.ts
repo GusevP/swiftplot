@@ -23490,6 +23490,39 @@ test('labels of separate dodges and of two bars at one place are tested against 
   expect(stepOf([bar({ ...twice, textOverlap: 'drop' })], 800).length).toBe(3);
 });
 
+test('labels of one orientation at distinct places take the step from the distance between places, not where the bars end', () => {
+  const w = textWidth(TEXT);
+  const apart = (y2: number) =>
+    [0, 1].map(x => bar({ x: [x], y: [x ? y2 : 100], dodge: `g${x}`, color: RED, text: () => TEXT }));
+  // 25 px between places holds no level label, and 50 px between ends lifts one level box clear of the other.
+  expect(w).toBeGreaterThan(26);
+  expect(50).toBeGreaterThan(16);
+  for (const width of [40, 100, 4 * (w + 2)])
+    expect(stepOf(apart(150), width), String(width)).toEqual(stepOf(apart(100), width));
+  expect(stepOf(apart(150), 100)).toEqual(all(2, 'rotate(-90deg)'));
+  // No memory: one value moved under a fixed domain leaves the step where a chart mounted with it has it.
+  const el = uiHost();
+  const chart = plot(el, { ...BANDS, width: 100, marks: apart(100) });
+  expect(labelsOf(el).map(d => d.style.transform || 'level')).toEqual(all(2, 'rotate(-90deg)'));
+  chart.update({ marks: apart(150) });
+  expect(labelsOf(el).map(d => d.style.transform || 'level')).toEqual(all(2, 'rotate(-90deg)'));
+  // Lying: rows 10 px apart hold no line, whatever lifts one end 50 px clear of the other.
+  expect(textWidth('ab')).toBeLessThan(40);
+  const rows = (x2: number) =>
+    [0, 1].map(y =>
+      bar({ x: [y ? x2 : 100], y: [y], horizontal: true, dodge: `h${y}`, color: RED, text: () => 'ab' }),
+    );
+  const frame = {
+    ...BANDS,
+    height: 40,
+    x: { domain: [0, 200], label: '' },
+    y: { domain: [-0.5, 3.5], label: '' },
+  } satisfies Partial<Options>;
+  expect(stepOf(rows(150), 200, frame)).toEqual([]);
+  expect(stepOf(rows(100), 200, frame)).toEqual([]);
+  expect(stepOf(rows(150), 200, { ...frame, height: 160 })).toEqual(all(2, 'level'));
+});
+
 const lone = (x: number, y: number, dodge: string, o: Partial<BarOptions> = {}) =>
   bar({ x: [x], y: [y], dodge, color: RED, text: () => TEXT, ...o });
 const SIGNED = { y: { domain: [-200, 200] as [number, number], label: '' } };
