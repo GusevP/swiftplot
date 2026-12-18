@@ -71,7 +71,6 @@ import scatterLarge from './scatter-large';
 import sparkline from './sparkline';
 import stripPlot from './strip-plot';
 import sunburst from './sunburst';
-import textFonts from './text-fonts';
 import timeZone from './time-zone';
 import treemap from './treemap';
 import twoYAxes from './two-y-axes';
@@ -112,7 +111,6 @@ export const examples = registry([
   barErrorBars,
   barTurnedLabels,
   barLabels,
-  textFonts,
   barColours,
   barCounts,
   barHorizontal,

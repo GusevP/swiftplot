@@ -139,7 +139,7 @@
     try {
       // A reference page is one long table of rows, each its own result; the default 0.75 sinks them below short examples.
       pagefind ??= import(/* @vite-ignore */ bundle).then(async (p: Pagefind) => {
-        await p.options({ ranking: { pageLength: 0.4 } });
+        await p.options({ ranking: { pageLength: 0.3 } });
         return p;
       });
       const search = await (await pagefind).debouncedSearch(query);

@@ -38,6 +38,13 @@ export default example({
   },
   switches: [
     {
+      prop: 'text.at',
+      label: 'At',
+      kind: 'choice',
+      values: ['cap', 'end'],
+      value: 'cap',
+    },
+    {
       prop: 'width',
       label: 'Width',
       kind: 'choice',
@@ -53,18 +60,11 @@ export default example({
       value: 'as it fits',
       puts: { 'as it fits': omit, '-45': -45, '-90': -90 },
     },
-    {
-      prop: 'text.at',
-      label: 'At',
-      kind: 'choice',
-      values: ['cap', 'end'],
-      value: 'cap',
-    },
   ],
   notes: [
     "text: { at: 'cap' } writes each label beyond the end of its error bar farther from zero; 'end' writes it at the bar's end, over the error bar.",
     'text.format takes a function of the value or number-format options, as an axis’s format does: here the value in milliseconds.',
-    'Crowded labels are all level, else all turned -90, else none, never one left out for a neighbour: Width steps through the three. With a built-in format the widest label is the wider of the axis’s two ends and the labels written, so the step follows the size and the domain, not the data.',
+    'Crowded labels are all level, else all turned -90, else none, never one left out for a neighbour: Width steps through the three. With a built-in format the widest label is the wider of the axis’s two ends and the labels written, so the step follows the size and the domain, and the data only where a label written is wider than both ends.',
     'text.rotate fixes the angle, from -90 to 90: every label at it, or none where two would meet. A label at another angle than a quarter turn starts at the cap and runs away from the bar.',
     "text: { overlap: 'drop' } leaves out the smaller value of two labels that meet, as 0.17 did.",
     'The times are made up for this page.',

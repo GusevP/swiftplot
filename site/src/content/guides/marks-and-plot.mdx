@@ -184,11 +184,17 @@ string writes none. An object, `{ format, at, rotate, overlap }`, writes as `tru
 Crowded labels are decided for the whole chart at once: an upright bar's labels too wide for their room are all turned
 -90, and where even that has no room none is written; a lying bar's are level, or none where a line is taller than the
 room. None is left out for a neighbour. With a built-in format the widest label is the wider of the value axis' two ends
-and the labels written, so the step follows the chart's size and domain; with a function only the labels written are
-measured, so it moves with the data. A `rotate` given fixes the angle: every label at it, or none where two would meet.
-[Turned labels over error bars](/examples/bar-turned-labels) steps through the three with its width. On `plot()`,
-`bar()` takes them as `textFormat` (a function of the value), `textAt` (a column of each row's place along the value
-axis, which the easy chart fills from the error bars' ends), `textRotate` and `textOverlap`.
+and the labels written, so the step follows the chart's size and domain, and the data only where a label written is
+wider than both ends, as `9.99K` is beside `0` and `10K`; with a function only the labels written are measured, so
+it moves with the data. A `rotate` given fixes the angle: every label at it, or none where two would meet.
+[Turned labels over error bars](/examples/bar-turned-labels) steps through the three with its width.
+
+On `plot()`, `bar()` writes each label with `text: (i, value) => string`, and takes the rest as `textAt` (a column of
+each row's place along the value axis, which the easy chart fills from the error bars' ends), `textRotate` and
+`textOverlap`. `textFormat`, a function of the value alone, writes no label: the layout calls it with the value axis'
+ends to measure the widest label, so it is given beside `text` only where it writes those ends as `text` would. The
+easy chart gives it for a built-in format alone, never for the app's function, which it would call with numbers that
+are not in the data.
 
 A label written inside a bar is white on a dark colour and the light theme's text, `#444`, on a light one, judged on
 the bar's own colour as painted; so are the labels inside a slice, a funnel stage, a treemap cell and a sunburst ring.

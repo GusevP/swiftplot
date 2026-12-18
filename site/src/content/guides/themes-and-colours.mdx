@@ -4,6 +4,7 @@ summary: Colours and a font set once in CSS for every chart, the light and dark 
 order: 5
 ---
 
+import FontRoles from '../../components/FontRoles.astro';
 import GuideExample from '../../components/GuideExample.astro';
 
 ## Set it once in CSS
@@ -46,7 +47,8 @@ A prop wins over a variable, and a variable over the built-in default:
 - A heatmap's colour scale is its `color`, which the variables do not change.
 
 `Plot` and `mount()` read the five theme variables too; their marks' colours are the app's. `plot()` reads none of the
-colour variables, only `--swiftplot-font-size`.
+colour variables; of the font's it reads `--swiftplot-font-size` and the tooltip's, and the others of
+[The font](#the-font) with `fonts()` in `use`.
 
 ### The font
 
@@ -76,6 +78,8 @@ barChart(el, {
 | `legend`     | the legend                                                                                                      |
 | `annotation` | the text of rules and zones                                                                                     |
 
+<FontRoles />
+
 A donut's centre has a font of its own, `center: { value, font: { family, weight, size, style } }` and
 `--swiftplot-pie-center-font-{weight,size,style}`. The `empty` text, the tooltip, the loupe's texts and the table
 take the chart's font.
@@ -92,8 +96,10 @@ take the chart's font.
 | `--swiftplot-tooltip-font-*`                      | the tooltip's box                            |
 | `--swiftplot-tooltip-title-font-*`                | the tooltip's title, bold when unset         |
 
-A weight is a number from 1 to 1000, `normal` or `bold`; a size a length in `px`; a style `normal` or `italic`.
-Another value warns once on the console and is ignored. The props take the same as numbers and words.
+The chart measures the text it lays out, so for the whole chart, a role and a donut's centre a weight is a number from 1
+to 1000, `normal` or `bold`; a size a length in `px`; a style `normal` or `italic`. Another value warns once on the
+console and is ignored. The props take the same as numbers and words. The tooltip's variables go to its box's CSS as
+they are, so any value CSS takes works there, `1.2em` included, with no warning.
 
 The order, the first that is set winning: a role's prop, the role's variable, the chart's prop, the chart's variable,
 then 12 px at 400, normal. So a theme's `--swiftplot-tick-font-weight` wins over `font: { weight: 700 }` on the
@@ -108,7 +114,8 @@ The charts from data, `mount()` and `<Plot>` take the prop and read the variable
 it; without it only `--swiftplot-font-size` and the tooltip's variables count there, as the chart does not style text
 it has not measured.
 
-<GuideExample id="text-fonts" />
+[Fonts by role](/examples/text-fonts) gives each role a weight or a size of its own by the prop, and its From CSS
+switch sets the role variables by a class.
 
 ### Read again
 

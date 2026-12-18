@@ -24023,6 +24023,10 @@ test("bar() textFormat measures the value axis' wider end: the labels turn where
     ),
   ).toEqual(all(4, 'rotate(-90deg)'));
   expect(new Set(seen)).toEqual(new Set([0, 100000]));
+  // It writes nothing itself: without text there are no labels.
+  expect(
+    stepOf([bar({ x: X4, y: [5, 5, 5, 5], dodge: 'd', color: RED, textFormat: String })], 160, tall),
+  ).toEqual([]);
   for (const textFormat of ['en', 1, null, {}])
     expect(() => bar({ x: [0], y: [1], color: RED, textFormat: textFormat as never })).toThrow(
       /^bar: textFormat takes a function$/,

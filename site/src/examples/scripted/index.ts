@@ -177,6 +177,23 @@ export const scripted: readonly ScriptedExample[] = [
     ],
   },
   {
+    kind: 'scripted',
+    group: 'Bar',
+    tags: ['compare'],
+    id: 'text-fonts',
+    followsTheme: true,
+    title: 'Fonts by role',
+    summary:
+      'A made-up shop’s revenue by channel each quarter, with switches that give the ticks, the axis titles, the values on the bars, the legend and the target line’s text a weight or a size of their own, from the font prop or from CSS.',
+    notes: [
+      'font takes the chart’s weight, size and style, and each kind of text’s own: tick, axisTitle, dataLabel, legend and annotation. A role’s own wins over the chart’s.',
+      'The chart lays its text out in these fonts: a bold tick widens the margin it needs, and a larger value label takes more room over its bar.',
+      'From CSS puts a class on the chart’s section that sets --swiftplot-tick-font-weight: 600 and a variable for each other role, and calls refresh(). A role’s prop wins over its variable, so a role switched to bold or larger keeps it; the variable wins over the whole chart’s weight.',
+      'The family is the page’s, inherited as any text’s; font sets no family.',
+      'The revenue is made up for this page.',
+    ],
+  },
+  {
     ...page,
     tags: ['time'],
     id: 'download-png',
