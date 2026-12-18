@@ -117,9 +117,11 @@ in [Two y axes](/examples/two-y-axes).
 
 `rule()` draws a line across the plot at an x or a y, and `zone()` a band between two values. A rule is always drawn
 over the data and a zone under it, wherever they are in `marks`. Neither widens a domain or counts as a series. The line's `fill` takes a `gradient()`; switch it off to see the plain line.
-`rule()` and `zone()` take `yAxis: 'y2'` for a value on the second axis.
+`rule()` and `zone()` take `yAxis: 'y2'` for a value on the second axis. A rule takes `dash: true` for 6 px on and 6
+off, or a list of dash and gap lengths, a `width`, and `text` as a string or `{ value, align, color }`, where `align` is
+`'start'`, `'center'` or `'end'` along the line.
 
-An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text` and `color`, and a rule `dashed`.
+An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text` and `color`, and a rule `dash` and `width`.
 `{ y2: 80 }` is a rule at 80 on the second y axis and `{ y2: [10, 20] }` a zone on it, through its log scale where it
 has one; on a chart with no second axis it throws. Wet line in [Two y axes](/examples/two-y-axes) puts a rule on the
 rain's axis:
@@ -129,7 +131,7 @@ comboChart(el, {
   data: rows,
   lines: 'temperature',
   y2Bars: 'rain',
-  rules: [{ y2: 80, text: '80 mm', dashed: true }],
+  rules: [{ y2: 80, text: '80 mm', dash: true }],
 });
 ```
 

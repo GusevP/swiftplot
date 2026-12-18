@@ -352,6 +352,51 @@ test.each([
   },
 );
 
+test.each([
+  ['no canvas', false],
+  ['a 2D context from a canvas mock', true],
+] as const)(
+  'with %s, a dashed rule has a canvas of its own, made, redrawn, cleared and destroyed without an error',
+  (_, mocked) => {
+    const calls: string[] = [];
+    const el = host();
+    if (mocked) vi.stubGlobal('CanvasRenderingContext2D', class {});
+    if (mocked)
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+        this: HTMLCanvasElement,
+      ) {
+        const mock = contextMock();
+        // The rules' canvas is the only one made after the chart's own.
+        const ruled = !!el.querySelector('canvas');
+        return new Proxy(mock, {
+          get: (t, k) =>
+            ruled && (k === 'setLineDash' || k === 'clearRect')
+              ? (...a: unknown[]) => void calls.push(`${String(k)} ${a.join()}`)
+              : t[k],
+        });
+      });
+    const seen = errors();
+    const ruled = (dash: number[]) =>
+      rule({ y: 0.5, color: 'red', width: 2, dash, text: { value: 'goal', align: 'center', color: 'blue' } });
+    const note = bar({ x1: [0.4], x2: [0.6], y: [0.2], color: 'blue', text: () => 'kept' });
+    const c = plot(el, {
+      ...SIZE,
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [note, ruled([2, 4])],
+    });
+    expect(el.querySelectorAll('canvas')).toHaveLength(2);
+    c.update({ marks: [note, ruled([8, 4])] });
+    c.update({ marks: [note] });
+    expect(el.querySelectorAll('canvas')).toHaveLength(2);
+    const cleared = 'clearRect 0,0,300,200';
+    if (mocked) expect(calls).toEqual(['setLineDash 2,4', cleared, 'setLineDash 8,4', cleared]);
+    c.destroy();
+    expect(el.querySelectorAll('canvas')).toHaveLength(0);
+    expect(seen).toEqual([]);
+  },
+);
+
 test('a dashed line and one dashed from an x are made and updated without a canvas', () => {
   const seen = errors();
   const el = host();
@@ -482,10 +527,10 @@ test('glyph dots are made and updated without a canvas, and the legend shows the
   expect(seen).toEqual([]);
 });
 
-test('labels and rule lines are written, moved and cleared without a canvas', () => {
+test("labels are written, moved and cleared, and the rules' canvas made and dropped, without a canvas", () => {
   const seen = errors();
   const el = host();
-  const ruled = () => [...el.querySelectorAll('div')].filter(d => d.style.borderTopWidth);
+  const ruled = () => [...el.querySelectorAll('canvas')].slice(1);
   const marks = (y: number) => [
     bar({ x1: [0.2], x2: [0.4], y: [y], color: 'red', text: () => 'top' }),
     rule({ y: y / 2, color: 'blue', text: 'half' }),
@@ -498,9 +543,9 @@ test('labels and rule lines are written, moved and cleared without a canvas', ()
   });
   expect(leaves(el)).toEqual(expect.arrayContaining(['top', 'half']));
   expect(ruled()).toHaveLength(1);
-  const at = ruled()[0]!.style.top;
+  const [canvas] = ruled();
   c.update({ marks: marks(3) });
-  expect(ruled()[0]!.style.top).not.toBe(at);
+  expect(ruled()).toEqual([canvas]);
   c.update({ marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })] });
   expect(leaves(el)).not.toContain('top');
   expect(leaves(el)).not.toContain('half');

@@ -136,6 +136,7 @@ import {
   bluish,
   runOf,
   shows as boxShows,
+  rulesOf,
   snapshot,
   tipOf,
   tipBoxOf,
@@ -5211,7 +5212,7 @@ test('rules and zones are marks with keys, zones under the data and rules over i
       y: 'sun',
       y2: 'rain',
       rules: [
-        { y: 2, text: 'two', dashed: true, color: RED },
+        { y: 2, text: 'two', dash: true, color: RED },
         { y: 1, text: undefined },
       ],
       zones: [{ y: [1, 2], text: 'between', color: BLUE }, { y: [2, 1] }],
@@ -5228,7 +5229,7 @@ test('rules and zones are marks with keys, zones under the data and rules over i
     expect(spec.marks.slice(2, 4).map(m => m.options)).toEqual(plain.marks.map(m => m.options));
     expect(spec.marks.map(m => m.type).filter(t => t === 'zone' || t === 'rule')).toHaveLength(4);
     expect(spec.marks.filter(m => m.label).map(m => m.label)).toEqual(['sun', 'rain']);
-    expect(spec.marks[4]!.options).toEqual({ key: 'rule:0', y: 2, text: 'two', dashed: true, color: RED });
+    expect(spec.marks[4]!.options).toEqual({ key: 'rule:0', y: 2, text: 'two', dash: true, color: RED });
     expect(spec.marks[5]!.options).toEqual({ key: 'rule:1', y: 1, color: light.text });
     expect(spec.marks[0]!.options).toEqual({ key: 'zone:0', y1: 1, y2: 2, text: 'between', color: BLUE });
     expect(spec.marks[1]!.options).toEqual({ key: 'zone:1', y1: 2, y2: 1, color: light.muted });
@@ -5256,19 +5257,78 @@ const SECONDS: [string, Drawn2 & { spec(p: object): Options }, object][] = [
   ['comboChart y2Lines', comboChart as never, { x: 'date', lines: 'sun', y2Lines: 'rain' }],
   ['comboChart y2Bars', comboChart as never, { x: 'date', lines: 'sun', y2Bars: 'rain' }],
 ];
+const ruleOf = (el: HTMLElement, color: string) =>
+  rulesOf(el).find(r => r.color === 'rgb(' + rgb(color).join(', ') + ')');
 const ruleTop = (el: HTMLElement, color: string) => {
-  const [d] = [...el.querySelectorAll('div')].filter(d =>
-    d.style.borderTop.endsWith('rgb(' + rgb(color).join(', ') + ')'),
-  );
-  return d && { top: parseFloat(d.style.top), dashed: d.style.borderTopStyle === 'dashed' };
+  const r = ruleOf(el, color);
+  return r && { top: r.top, dashed: r.runs.length > 1 };
 };
 
-test('a { y2 } rule and zone stand on the second axis, keep text, dashed and color, and widen no domain', () => {
+test('the easy rules take dash, width and a text object, and throw what rule() throws with the chart name and index, at build, on update and with no data', () => {
+  const text = { value: 'two', align: 'start', color: RED } as const;
+  for (const chart of [lineChart, areaChart, barChart, scatterChart]) {
+    const spec = chart.spec({ data: BOTH, y: 'sun', rules: [{ y: 2, dash: [2, 4], width: 2, text }] });
+    expect(spec.marks.at(-1)!.options).toEqual({
+      key: 'rule:0',
+      y: 2,
+      dash: [2, 4],
+      width: 2,
+      text,
+      color: light.text,
+    });
+  }
+  const lengths = 'dash takes lengths of 0 or more, not all 0';
+  const wrong = [
+    [{ y: 1, dashed: true }, 'rules[1] takes dash, not dashed'],
+    [{ y: 1, dash: [] }, `rules[1].${lengths}`],
+    [{ y: 1, dash: [0, 0] }, `rules[1].${lengths}`],
+    [{ y: 1, dash: false }, `rules[1].${lengths}`],
+    [{ y: 1, width: 0 }, 'rules[1].width takes a number above 0'],
+    [
+      { y: 1, text: { value: 'a', verticalAlign: 'top' } },
+      'rules[1].text takes a string or { value, align, color }',
+    ],
+    [{ y: 1, text: { value: 'a', align: 'left' } }, "rules[1].text.align takes 'start', 'center' or 'end'"],
+  ] as const;
+  for (const [given, message] of wrong)
+    for (const [name, chart, fields] of SECONDS) {
+      const rules = [{ y: 2 }, given];
+      const at = `${name} ${JSON.stringify(given)}`;
+      const said = name.split(' ')[0] + ': ' + message;
+      expect(() => chart.spec({ data: BOTH, ...fields, rules }), at).toThrow(said);
+      expect(() => chart.spec({ data: [], ...fields, rules }), at).toThrow(said);
+      const el = host();
+      const drawn = chart(el, {
+        ...BOX,
+        data: BOTH,
+        ...fields,
+        rules: [{ y2: 15, color: PURE, dash: true }],
+      });
+      const before = ruleOf(el, PURE);
+      expect(() => drawn.update({ rules }), at).toThrow(said);
+      expect(ruleOf(el, PURE), at).toEqual(before);
+      drawn.destroy();
+    }
+});
+
+test('a 2 px zero line on barChart through rules: [{ y: 0, width: 2 }], in the theme text colour, solid', () => {
+  const el = host();
+  barChart(el, { ...BOX, data: [{ c: 'a', v: 3 }], x: 'c', y: 'v', rules: [{ y: 0, width: 2 }] });
+  const [zero, ...rest] = rulesOf(el);
+  expect(rest).toEqual([]);
+  const probe = document.body.appendChild(document.createElement('i'));
+  probe.style.color = light.text;
+  expect(zero).toMatchObject({ height: 2, color: getComputedStyle(probe).color });
+  probe.remove();
+  expect(zero!.runs).toHaveLength(1);
+});
+
+test('a { y2 } rule and zone stand on the second axis, keep text, dash and color, and widen no domain', () => {
   for (const [label, chart, fields] of SECONDS) {
     const props = { ...BOX, grid: false, data: BOTH, ...fields };
     const overlaid = {
       rules: [
-        { y2: 15, text: 'fifteen', dashed: true, color: PURE },
+        { y2: 15, text: 'fifteen', dash: true, color: PURE },
         { y: 2.5, color: BLUE },
       ],
       zones: [{ y2: [22, 28], text: 'wet', color: RED }],
@@ -5276,7 +5336,7 @@ test('a { y2 } rule and zone stand on the second axis, keep text, dashed and col
     const spec = chart.spec({ ...props, ...overlaid });
     const of = (type: string) => spec.marks.filter(m => m.type === type).map(m => [m.options, m.yAxis]);
     expect(of('rule'), label).toEqual([
-      [{ key: 'rule:0', y: 15, text: 'fifteen', dashed: true, color: PURE, yAxis: 'y2' }, 'y2'],
+      [{ key: 'rule:0', y: 15, text: 'fifteen', dash: true, color: PURE, yAxis: 'y2' }, 'y2'],
       [{ key: 'rule:1', y: 2.5, color: BLUE }, undefined],
     ]);
     expect(of('zone'), label).toEqual([
@@ -18426,11 +18486,6 @@ test('horizontal refuses mode x and its options at build and at update(), and up
   }
 });
 
-const ruled = (el: HTMLElement, hex: string) =>
-  [...el.querySelectorAll('div')].filter(d =>
-    d.style.borderLeft.endsWith('rgb(' + rgb(hex).join(', ') + ')'),
-  );
-
 test('with horizontal, an x rule and an x zone are a value line and a value band across the categories', () => {
   const el = host();
   barChart(el, {
@@ -18440,11 +18495,22 @@ test('with horizontal, an x rule and an x zone are a value line and a value band
     y: 'v',
     horizontal: true,
     xAxis: { domain: [0, 4] },
-    rules: [{ x: 3, color: BLUE }],
+    rules: [
+      { x: 3, color: BLUE },
+      { x: 2, color: PURE, width: 2, dash: [2, 4] },
+    ],
     zones: [{ x: [1, 2], color: BLUE }],
   });
-  const [line] = ruled(el, BLUE);
-  expect([parseFloat(line!.style.left), parseFloat(line!.style.height)]).toEqual([75, 100]);
+  const line = ruleOf(el, BLUE)!;
+  expect([line.left, line.height, line.runs.length]).toEqual([75, 100, 1]);
+  const dashed = ruleOf(el, PURE)!;
+  expect([dashed.width, dashed.runs.slice(0, 2)]).toEqual([
+    2,
+    [
+      [0, 3],
+      [5, 9],
+    ],
+  ]);
   expect(pixel(el, 37, 95)[3]).toBeGreaterThan(0);
   expect(pixel(el, 60, 95)[3]).toBe(0);
   expect(pixel(el, 20, 95)[3]).toBe(0);
@@ -18898,10 +18964,7 @@ test("lying error bars, a y rule and a y zone at a slot land on that category's 
       yAxis: { reverse },
     });
     expect([0, 1, 2].map(i => inked(placed, 5, rows[i]!))).toEqual([true, false, false]);
-    const [line] = [...placed.querySelectorAll('div')].filter(d =>
-      d.style.borderTop.endsWith('rgb(' + rgb(BLUE).join(', ') + ')'),
-    );
-    expect(Math.abs(parseFloat(line!.style.top) - rows[2]!)).toBeLessThan(1);
+    expect(Math.abs(ruleOf(placed, BLUE)!.top - rows[2]!)).toBeLessThan(1);
   }
 });
 
@@ -19524,7 +19587,14 @@ test('dash, dashes, dashFrom and shapes given loose, as from JSON, throw their o
   const lined = (p: object) => () => lineChart.spec({ data: wide, y: ['a', 'b'], ...p });
   const combo = (p: object) => () => comboChart.spec({ data: wide, x: 'x', lines: 'a', bars: 'b', ...p });
   const dashed = 'dash takes lengths of 0 or more, not all 0';
-  for (const p of [{ dashes: [4, 2] }, { dashes: { a: 4 } }, { dash: 4 }, { dash: '4' }]) {
+  for (const p of [
+    { dashes: [4, 2] },
+    { dashes: { a: 4 } },
+    { dashes: [true] },
+    { dash: 4 },
+    { dash: '4' },
+    { dash: false },
+  ]) {
     expect(lined(p), JSON.stringify(p)).toThrow(`lineChart: ${dashed}`);
     expect(combo(p), JSON.stringify(p)).toThrow(`comboChart: ${dashed}`);
   }
@@ -20877,6 +20947,29 @@ const COMPARED = { x: 'date', y: 'v', compare: { days: 30 } } as const;
 const GROWN = daily(60, i => (i < 30 ? 100 : 127));
 const linesOf = (o: Options) => o.marks.filter(m => m.type === 'line');
 const alphaOf = (m: Mark) => (m.options as { alpha?: number }).alpha;
+
+test('lineChart and comboChart take dash: true as [6, 6], on the earlier series of a comparison too, and draw it so', () => {
+  const data = daily(60, i => i);
+  const dashOf = (o: Options) => linesOf(o).map(m => (m.options as Dashed).dash);
+  expect(dashOf(lineChart.spec({ data, ...COMPARED, dash: true }))).toEqual([
+    [6, 6],
+    [6, 6],
+  ]);
+  expect(dashOf(lineChart.spec({ data, dash: true }))).toEqual([[6, 6]]);
+  const wide = pair(3);
+  expect(
+    linesOf(comboChart.spec({ data: wide, x: 'x', lines: 'a', bars: 'b', dash: true })).map(
+      m => (m.options as Dashed).dash,
+    ),
+  ).toEqual([[6, 6]]);
+  const shot = (dash?: true | number[]) => {
+    const el = host();
+    lineChart(el, { ...BOX, data: wide, y: 'a', dash, animate: false });
+    return el.querySelector('canvas')!.toDataURL();
+  };
+  expect(shot(true)).toBe(shot([6, 6]));
+  expect(shot(true)).not.toBe(shot());
+});
 
 test('compare draws the newest days as the series and the days before at the same x, dashed and faded in its colour', () => {
   const data = daily(60, i => i);
@@ -22696,7 +22789,7 @@ test("acceptance: ctsim's trial sizing power line is a comboChart with points, l
     grid: false,
     xAxis: { domain: [50, 450] as [number, number] },
     y2Axis: { domain: [0, 1] as [number, number] },
-    rules: [{ y2: 0.8, dashed: true, color: PURE }],
+    rules: [{ y2: 0.8, dash: true, color: PURE }],
   } as const;
   const onLayout = vi.fn();
   const el = host();

@@ -32,7 +32,7 @@ export default example({
       label: 'Wet line',
       kind: 'boolean',
       value: false,
-      puts: { on: [{ y2: 80, text: '80 mm', dashed: true }], off: omit },
+      puts: { on: [{ y2: 80, text: '80 mm', dash: true }], off: omit },
     },
     {
       id: 'y2',

@@ -8,6 +8,7 @@ import type { LoupeOptions } from '../features/loupe.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
+import type { AnnotationText } from '../marks/rule.js';
 import type { Nested } from '../marks/tree.js';
 import type { Gradient, Paint } from '../paint.js';
 import type { ColorScale } from '../scales/color.js';
@@ -126,10 +127,12 @@ export type BarText = {
   overlap?: 'drop';
 };
 type Rule = {
-  /** Written beside the line, where it fits. */
-  text?: string;
-  /** Draws the line dashed. @default false */
-  dashed?: boolean;
+  /** Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule. */
+  text?: string | Omit<AnnotationText, 'verticalAlign'>;
+  /** Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out. */
+  dash?: true | number[];
+  /** The line's width in CSS pixels, a finite number above 0. @default 1 */
+  width?: number;
   /** A CSS colour; the theme's text colour when left out. */
   color?: string;
 } & (
@@ -182,7 +185,7 @@ type Brush = {
   axes?: BrushOptions['axes'];
 };
 export type Overlays = {
-  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`. */
+  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text` and `color`. */
   zones?: readonly Zone[];
@@ -479,8 +482,8 @@ type Curve = {
   join?: boolean;
 };
 type Dashed = {
-  /** Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
-  dash?: number[];
+  /** Dashes every line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
+  dash?: true | number[];
   /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. */
   dashes?: PerSeries<number[]>;
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */

@@ -1283,7 +1283,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -1291,12 +1291,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -1321,12 +1358,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -1344,12 +1418,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -1549,11 +1660,18 @@
           "type": "boolean"
         },
         "dash": {
-          "description": "Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
-          "type": "array",
-          "items": {
-            "type": "number"
-          }
+          "description": "Dashes every line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
+          "anyOf": [
+            {
+              "const": true
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ]
         },
         "dashes": {
           "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
@@ -3564,7 +3682,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -3572,12 +3690,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -3602,12 +3757,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -3625,12 +3817,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -5770,7 +5999,7 @@
           ]
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -5778,12 +6007,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -5808,12 +6074,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -5831,12 +6134,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -8039,7 +8379,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -8047,12 +8387,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -8077,12 +8454,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -8100,12 +8514,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -15631,7 +16082,7 @@
           "additionalProperties": false
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dashed` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -15639,12 +16090,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -15669,12 +16157,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -15692,12 +16217,49 @@
                 "type": "object",
                 "properties": {
                   "text": {
-                    "description": "Written beside the line, where it fits.",
-                    "type": "string"
+                    "description": "Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "value": {
+                            "description": "The text written.",
+                            "type": "string"
+                          },
+                          "align": {
+                            "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default.",
+                            "enum": ["start", "center", "end"]
+                          },
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      }
+                    ]
                   },
-                  "dashed": {
-                    "description": "Draws the line dashed.",
-                    "type": "boolean"
+                  "dash": {
+                    "description": "Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out.",
+                    "anyOf": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    ]
+                  },
+                  "width": {
+                    "description": "The line's width in CSS pixels, a finite number above 0.",
+                    "type": "number"
                   },
                   "color": {
                     "description": "A CSS colour; the theme's text colour when left out.",
@@ -16317,11 +16879,18 @@
           "type": "boolean"
         },
         "dash": {
-          "description": "Dashes every line: lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
-          "type": "array",
-          "items": {
-            "type": "number"
-          }
+          "description": "Dashes every line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws.",
+          "anyOf": [
+            {
+              "const": true
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ]
         },
         "dashes": {
           "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
@@ -17165,7 +17734,7 @@
           "description": "Writes beside each node its name (`true` or `'name'`), its total in the `locale` (`'value'`), its share as a percent (`'share'`), or what a function of `{ name, value, share }` returns. A share is the node's total over the total of the first column, the nodes no link reaches, 1 for the whole; with a first column of 0 it is undefined, and `'share'` writes nothing.",
           "anyOf": [
             {
-              "enum": ["name", "share", "value"]
+              "enum": ["name", "value", "share"]
             },
             {
               "type": "boolean"

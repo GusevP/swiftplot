@@ -164,7 +164,7 @@ The same four and `comboChart`:
 
 | Prop | Type | Notes |
 |---|---|---|
-| `rules` | `({ x }, { y } or { y2 }, with text?, dashed?, color?)[]` | lines across the plot, over the data. `y2` is the second axis, on a chart with one |
+| `rules` | `({ x }, { y } or { y2 }, with text?, dash?, width?, color?)[]` | lines across the plot, over the data. `y2` is the second axis, on a chart with one |
 | `zones` | `({ x: [from, to] }, { y: [from, to] } or { y2: [from, to] }, with text?, color?)[]` | shaded bands, under the data. `y` is the left axis, `y2` the second, on a chart with one |
 | `brush` | `boolean \| { axes?: 'x' \| 'y' \| 'xy' }` | default off; a drag marks out a range, and with `zoom` its release shows it |
 | `onBrush` | `({ x, y, y2? } or null) => void` | the range, in axis values; `@brush` in Vue |
@@ -418,7 +418,7 @@ the fields with their kinds and says which prop to pass.
 | scatter | `tickWidth takes 0 or more` | a negative or infinite `tickWidth`, or one that is not a number | pass 0 or more |
 | scatter | `shape takes 'circle', 'square', 'triangle' or 'star'` | another string as `shape` or in `shapes` | pass one of those, or `'dot'` or `'tick'` as `shape` |
 | scatter | `Mark.reach gives { edges, solve }` | a mark of your own on `plot()` whose `reach` gives the hulls of 0.12 | give `{ edges, solve }`, as the `reach` of `dots()` does |
-| line, combo | `dash takes lengths of 0 or more, not all 0` | a `dash`, or one in `dashes`, or a list given to `dashed()`, that is not a list or is empty, a negative or infinite length, or all lengths 0 | pass a list of lengths of 0 or more, one above 0 |
+| line, combo | `dash takes lengths of 0 or more, not all 0` | a `dash`, or one in `dashes`, or a list given to `dashed()`, that is not a list or is empty, a negative or infinite length, or all lengths 0; a rule's `dash` (in `rules` on every chart that takes them, or given to `rule()`) of `false` or such a list, and a `dash` of `true` in `dashes`, which takes lists only | pass a list of lengths of 0 or more, one above 0 |
 | line, combo, scatter | `takes a list, or an object by series id` | a `dashes` or `shapes` that is one value, not a list or an object | pass a list, or an object by series id |
 | line, area, combo | `points takes true, false or { r, shape }`, `points.r takes 0 or more`, `points.shape takes 'circle', 'square', 'triangle' or 'star'` | `points` that is neither a boolean nor an object, an `r` in it that is negative, infinite or not a number, or another `shape`, with rows or without | pass `true`, `false` or `{ r, shape }` with an `r` of 0 or more and one of those shapes |
 | combo | `curve takes 'linear', 'step' or 'smooth'` | another `curve`, with rows or without | pass one of those, or leave out `curve` |
@@ -437,6 +437,10 @@ the fields with their kinds and says which prop to pass.
 | line, area, bar, scatter, combo | `takes x, y or y2` | a rule or a zone with none of them | give it `x`, `y` or `y2` |
 | line, area, bar, scatter, combo | `takes y2 on a chart with a second y axis` | a rule or a zone on `y2` on a chart with no `y2` field (`y2Lines` or `y2Bars` on a combo), with data or without | name a field in `y2`, or in `y2Lines` or `y2Bars` on a combo, or move the rule or the zone to `y` |
 | bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y` or `y2`, or a category as its `x` | give it a number as `x` |
+| line, area, bar, scatter, combo | `takes dash, not dashed` | a rule given `dashed`, as written before 0.18, in `rules` or to `rule()` | pass `dash: true` for 6 px on and 6 off, or a list of dash and gap lengths; leave it out for a solid line |
+| line, area, bar, scatter, combo | `width takes a number above 0` | a rule's `width` that is 0 or less, or not a finite number, in `rules` or given to `rule()` | pass a width in CSS pixels above 0, or leave it out for 1 |
+| line, area, bar, scatter, combo | `text takes a string or { value, align, color }` | a rule's `text` that is neither a string nor an object of a string `value` and an optional `align` and `color`, or one with `verticalAlign`, which a rule does not take | pass a string, or `{ value, align, color }` |
+| line, area, bar, scatter, combo | `text.align takes 'start', 'center' or 'end'` | a rule's `text.align` of any other value, such as `'left'` | pass `'start'`, `'center'` or `'end'`, its place along the line |
 | bar | `horizontal does not apply with y2 or y2Axis` | `horizontal` with `y2` or `y2Axis` | leave out one |
 | bar | `yAxis.reverse applies to horizontal bars` | `yAxis.reverse` on upright bars, with data or without | pass `horizontal: true`, or leave out `reverse` |
 | bar | `Prepared.labels and rules need annotate` | a mark of your own on `plot()` whose `prepare()` gives `labels` or `rules` without `annotate`, as written for 0.12 | give `annotate`, imported from `swiftplot`, with them, as the marks of `swiftplot` do |
@@ -890,7 +894,7 @@ const chart = plot(document.getElementById('chart')!, {
   marks: [
     area({ x, y: web, color: '#16a34a', label: 'web', alpha: 0.3 }),
     line({ x, y: api, color: '#2563eb', label: 'api' }),
-    rule({ y: 150, color: '#dc2626', dashed: true, text: 'Target' }),
+    rule({ y: 150, color: '#dc2626', dash: true, text: 'Target' }),
   ],
   use: [hover({ mode: 'x', title: day, value: count }), legend(), zoom()],
 });
@@ -962,7 +966,7 @@ funnel({ values, colors, labels })                     // frame: 'blank'
 sankey({ ...fromLinks(links), colors })                // frame: 'blank'; links: { source, target, value }[]; order: node names, top first; text: a string per node
 treemap({ ...fromTree(tree), colors })                 // frame: 'blank'; tree: { name, value?, children? }
 sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
-rule({ y: 50, color })                                 // a reference line; or { x }; yAxis: 'y2' on the second axis
+rule({ y: 50, color })                                 // a reference line; or { x }; yAxis: 'y2' on the second axis; dash: true or [4, 2]; width; text: a string or { value, align: 'start' | 'center' | 'end', color }
 zone({ x1: 10, x2: 20, color })                        // a shaded band between two values; or { y1, y2 }
 ticks({ x, y, size, color })                           // width in px, default 1
 ```

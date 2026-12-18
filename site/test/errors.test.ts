@@ -223,6 +223,14 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes x, y or y2': () => ({ rules: [{}] }),
   'takes y2 on a chart with a second y axis': () => ({ zones: [{ y2: [1, 2] }] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
+  'takes dash, not dashed': () => ({ rules: [{ y: 1, dashed: true }] }),
+  'width takes a number above 0': () => ({ rules: [{ y: 1, width: 0 }] }),
+  'text takes a string or { value, align, color }': () => ({
+    rules: [{ y: 1, text: { value: 'a', verticalAlign: 'top' } }],
+  }),
+  "text.align takes 'start', 'center' or 'end'": () => ({
+    rules: [{ y: 1, text: { value: 'a', align: 'left' } }],
+  }),
   'horizontal does not apply with y2 or y2Axis': () => ({ horizontal: true, y2: 'open' }),
   'yAxis.reverse applies to horizontal bars': () => ({ yAxis: { reverse: true } }),
   'yAxis.reverse applies to a text y': c => ({

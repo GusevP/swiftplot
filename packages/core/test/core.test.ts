@@ -88,6 +88,7 @@ import type {
   Link,
   Mark,
   Options,
+  RuleOptions,
   Smooth,
   TooltipOptions,
   TooltipSeries,
@@ -159,6 +160,8 @@ import {
   loupeBox as loupeOf,
   loupeBits,
   shownText,
+  ruleCanvas,
+  rulesOf,
 } from './helpers.js';
 import { dataOf, groupOf, keys, said, viewData } from './keyboard.js';
 
@@ -15667,8 +15670,6 @@ test('a radar draws its rings under its series whatever their order', () => {
 });
 
 const RULED = { ...ZONED, y: { domain: [0, 10], label: '' } } satisfies Partial<Options>;
-const rulesOf = (el: HTMLElement) =>
-  [...el.querySelectorAll('div')].filter(d => d.style.borderTopWidth || d.style.borderLeftWidth);
 const boxOf = (el: HTMLElement, d: Element) => {
   const [a, b] = [d.getBoundingClientRect(), el.firstElementChild!.getBoundingClientRect()];
   return { left: a.left - b.left, top: a.top - b.top, width: a.width, height: a.height };
@@ -15679,24 +15680,25 @@ test('a rule is a line across the plot at each of its values, in its colour, wid
   plot(el, { ...RULED, marks: [rule({ y: 5, color: BLUE })] });
   const [one, ...rest] = rulesOf(el);
   expect(rest).toEqual([]);
-  expect(boxOf(el, one!)).toEqual({ left: 10, top: 50, width: 80, height: 1 });
-  expect(getComputedStyle(one!).borderTopColor).toBe('rgb(0, 0, 255)');
-  expect(getComputedStyle(one!).borderTopStyle).toBe('solid');
+  expect(one).toEqual({ left: 10, top: 50, width: 80, height: 1, color: 'rgb(0, 0, 255)', runs: [[10, 90]] });
 
   const styled = host();
-  plot(styled, { ...RULED, marks: [rule({ x: 5, color: BLUE, width: 2, dashed: true })] });
+  plot(styled, { ...RULED, marks: [rule({ x: 5, color: BLUE, width: 2, dash: true })] });
   const upright = rulesOf(styled)[0]!;
-  expect(getComputedStyle(upright).borderLeftWidth).toBe('2px');
-  expect(getComputedStyle(upright).borderLeftStyle).toBe('dashed');
-  expect(boxOf(styled, upright)).toEqual({ left: 49, top: 10, width: 2, height: 80 });
+  expect(upright).toMatchObject({ left: 49, top: 10, width: 2, color: 'rgb(0, 0, 255)' });
+  // 6 on, 6 off from the plot's top, each dash's round caps reaching 1 px, half the width, into its gaps.
+  expect(upright.runs.slice(0, 2)).toEqual([
+    [10, 17],
+    [21, 29],
+  ]);
 
   const many = host();
   plot(many, { ...RULED, view: { y: [0, 6] }, marks: [rule({ y: [2, 4, 8], color: BLUE })] });
-  expect(rulesOf(many).map(d => Math.round(boxOf(many, d).top))).toEqual([63, 36]);
+  expect(rulesOf(many).map(r => Math.round(r.top))).toEqual([36, 63]);
 
   const edge = host();
   plot(edge, { ...RULED, marks: [rule({ y: 0, color: BLUE })] });
-  expect(boxOf(edge, rulesOf(edge)[0]!).top).toBe(89);
+  expect(rulesOf(edge)[0]!.top).toBe(89);
 });
 
 test('a rule does not widen a fitted domain, nor take it over when every series is hidden', () => {
@@ -15723,10 +15725,11 @@ test('the rules lie over every canvas and under the axis text, whichever layer i
   });
   const check = (el: HTMLElement) => {
     const layers = [...el.firstElementChild!.children];
-    const rules = layers.indexOf(rulesOf(el)[0]!.parentElement!);
-    const canvases = [...el.querySelectorAll('canvas')].map(c => layers.indexOf(c));
+    const rules = layers.indexOf(ruleCanvas(el)!);
+    const canvases = [...el.querySelectorAll('canvas')].map(c => layers.indexOf(c)).filter(i => i !== rules);
     expect(canvases).toHaveLength(2);
     expect(Math.max(...canvases)).toBeLessThan(rules);
+    expect(rulesOf(el)).toHaveLength(1);
     expect(layers.slice(rules + 1).some(d => /\d/.test(d.textContent ?? ''))).toBe(true);
     expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
     expect(losing(el).layer).toBe(el.querySelectorAll('canvas')[1]);
@@ -15734,17 +15737,13 @@ test('the rules lie over every canvas and under the axis text, whichever layer i
   const first = host();
   plot(first, { ...RULED, marks: [bars, rule({ y: 5, color: BLUE })] });
   check(first);
-  expect(rulesOf(first)[0]!.parentElement!.style.clipPath).toBe(
-    first.querySelectorAll('canvas')[1]!.style.clipPath,
-  );
+  expect(ruleCanvas(first)!.style.clipPath).toBe(first.querySelectorAll('canvas')[1]!.style.clipPath);
 
   const later = host();
   const chart = plot(later, { ...RULED, marks: [rule({ y: 5, color: BLUE })] });
   chart.update({ marks: [bars, rule({ y: 5, color: BLUE })] });
   check(later);
-  expect(rulesOf(later)[0]!.parentElement!.style.clipPath).toBe(
-    later.querySelectorAll('canvas')[1]!.style.clipPath,
-  );
+  expect(ruleCanvas(later)!.style.clipPath).toBe(later.querySelectorAll('canvas')[1]!.style.clipPath);
 });
 
 test('the rules are clipped and faded with the WebGL layer during an entrance and follow a resize and a window', () => {
@@ -15755,7 +15754,7 @@ test('the rules are clipped and faded with the WebGL layer during an entrance an
     marks: [pile(30_000), rule({ y: 0.5, color: BLUE })],
     use: [animate({ duration: 300, enter: 'fade' })],
   });
-  const faded = rulesOf(fading)[0]!.parentElement!;
+  const faded = ruleCanvas(fading)!;
   expect(faded.style.opacity).toBe('0');
   vi.advanceTimersByTime(400);
   expect(faded.style.opacity).toBe('');
@@ -15766,7 +15765,7 @@ test('the rules are clipped and faded with the WebGL layer during an entrance an
     marks: [pile(30_000), rule({ y: 0.5, color: BLUE })],
     use: [animate({ duration: 300 })],
   });
-  const layer = rulesOf(el)[0]!.parentElement!;
+  const layer = ruleCanvas(el)!;
   const gl = el.querySelectorAll('canvas')[1]!;
   expect(layer.style.clipPath).toContain('polygon');
   expect(layer.style.clipPath).toBe(gl.style.clipPath);
@@ -15776,15 +15775,15 @@ test('the rules are clipped and faded with the WebGL layer during an entrance an
   expect(layer.style.clipPath).toBe('inset(0px)');
 
   chart.update({ width: 200 });
-  expect(boxOf(el, rulesOf(el)[0]!).width).toBe(200);
+  expect(rulesOf(el)[0]!.width).toBe(200);
   chart.update({ view: { y: [0.25, 0.75] } });
-  expect(boxOf(el, rulesOf(el)[0]!).top).toBe(50);
+  expect(rulesOf(el)[0]!.top).toBe(50);
   chart.update({ view: { y: [0, 0.25] } });
   expect(rulesOf(el)).toEqual([]);
 
   const plain = host();
   plot(plain, { ...frame, marks: [rule({ y: 0.5, color: BLUE })], use: [animate({ duration: 300 })] });
-  expect(rulesOf(plain)[0]!.parentElement!.style.clipPath).toContain('polygon');
+  expect(ruleCanvas(plain)!.style.clipPath).toContain('polygon');
 });
 
 test('a rule names itself at its end inside the plot, gives way to a stronger label, and is no series', () => {
@@ -15802,7 +15801,7 @@ test('a rule names itself at its end inside the plot, gives way to a stronger la
     use: [legend(), grab(c => (chart = c))],
   });
   const goal = labelsOf(el).find(d => d.textContent === 'goal')!;
-  const [across, upright] = rulesOf(el).map(d => boxOf(el, d));
+  const [across, upright] = rulesOf(el);
   const box = boxOf(el, goal);
   expect(box.left + box.width).toBeLessThanOrEqual(across!.left + across!.width);
   expect(box.left + box.width).toBeGreaterThan(across!.left + across!.width - 10);
@@ -15815,10 +15814,9 @@ test('a rule names itself at its end inside the plot, gives way to a stronger la
   expect(now.top).toBeGreaterThanOrEqual(upright!.top);
   expect(entriesOf(el).map(s => s.textContent)).toEqual(['A', 'B']);
   chart.focus('A');
-  for (const d of rulesOf(el)) {
-    let at: HTMLElement | null = d;
-    for (; at && at !== el; at = at.parentElement) expect(getComputedStyle(at).opacity).toBe('1');
-  }
+  for (let at: HTMLElement | null = ruleCanvas(el)!; at && at !== el; at = at.parentElement)
+    expect(getComputedStyle(at).opacity).toBe('1');
+  expect(rulesOf(el).map(r => r.color)).toEqual(['rgb(0, 0, 255)', 'rgb(0, 0, 255)']);
 
   const beaten = host();
   const high = [{ x: 80, y: 41, text: 'high', priority: 1 }];
@@ -15828,17 +15826,201 @@ test('a rule names itself at its end inside the plot, gives way to a stronger la
   expect(texts).not.toContain('goal');
 });
 
-test('a rule colour cannot add other styles to its line', () => {
+test('a rule colour the canvas does not take draws in the theme text colour, not the last rule colour', () => {
   const el = host();
-  plot(el, { ...RULED, marks: [rule({ y: 5, color: 'red;background:red' })] });
-  expect(rulesOf(el)[0]!.style.background).toBe('');
+  plot(el, { ...RULED, marks: [rule({ y: 3, color: BLUE }), rule({ y: 5, color: 'red;background:red' })] });
+  expect(rulesOf(el).map(r => r.color)).toEqual([rgb(light.text), 'rgb(0, 0, 255)']);
+  expect(ruleCanvas(el)!.style.background).toBe('');
+});
+
+/** The stretches along row (or column, `down`) `at` of a picture taken at `k` px a CSS px that are inked blue, in CSS px. */
+const pictureRuns = (png: Awaited<ReturnType<typeof decode>>, at: number, k: number, down = false) => {
+  const runs: [number, number][] = [];
+  const n = down ? png.height : png.width;
+  for (let j = 0, s = -1; j <= n; j++) {
+    const p = j < n ? png.at(down ? at : j, down ? j : at) : [255, 255, 255];
+    // Bluer than grey: any part of a blue rule, and not the grid.
+    const lit = p[2]! > p[0]!;
+    if (lit && s < 0) s = j;
+    else if (!lit && s >= 0) [runs[runs.length], s] = [[s / k, j / k], -1];
+  }
+  return runs;
+};
+
+test('a [2, 4] rule on y and on x has that period and caps half its width into each gap, on the page and in the picture at 1x and 2x', async () => {
+  const was = devicePixelRatio;
+  // From the plot's edge at 10: a 2 px dash with a 1 px cap past each end, its first cap cut at the edge.
+  const expected = [
+    [10, 13],
+    [15, 19],
+    [21, 25],
+    [27, 31],
+  ];
+  try {
+    for (const dpr of [1, 2]) {
+      Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+      for (const on of [{ y: 5 }, { x: 5 }]) {
+        const el = host();
+        const chart = plot(el, { ...RULED, marks: [rule({ ...on, color: BLUE, width: 2, dash: [2, 4] })] });
+        const [r, ...rest] = rulesOf(el);
+        const at = `${JSON.stringify(on)} at dpr ${dpr}`;
+        expect(rest, at).toEqual([]);
+        expect(r!.runs.slice(0, 4), at).toEqual(expected);
+        const png = await decode(await toBlob(chart));
+        const mid = Math.floor(('y' in on ? r!.top + r!.height / 2 : r!.left + r!.width / 2) * dpr) - 1;
+        // The axis text in the margin is left out.
+        const inPlot = pictureRuns(png, mid, dpr, 'x' in on).filter(([a]) => a >= 10);
+        expect(inPlot.slice(0, 4), at).toEqual(expected);
+      }
+    }
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test('a rule is stroked once in the picture, above the marks', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...RULED,
+    marks: [
+      rule({ y: 5, color: 'rgba(0, 0, 255, 0.5)', width: 2 }),
+      bar({ x1: [0], x2: [10], y: [10], color: RED }),
+    ],
+  });
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  // Half blue once over red; twice would be three quarters blue.
+  const [r, g, b] = png.at(50, 49);
+  expect([Math.abs(r! - 128) <= 2, g, Math.abs(b! - 127) <= 2]).toEqual([true, 0, true]);
+});
+
+test('rule() takes dash: true for [6, 6], [0, 6] for dots, and draws solid without dash', () => {
+  const runsOf = (o: Partial<RuleOptions>) => {
+    const el = host();
+    plot(el, { ...RULED, marks: [rule({ y: 5, color: BLUE, width: 2, ...o } as RuleOptions)] });
+    return rulesOf(el)[0]!.runs;
+  };
+  expect(runsOf({ dash: true })).toEqual(runsOf({ dash: [6, 6] }));
+  expect(runsOf({ dash: true }).slice(0, 2)).toEqual([
+    [10, 17],
+    [21, 29],
+  ]);
+  expect(runsOf({})).toEqual([[10, 90]]);
+  expect(runsOf({ dash: [0, 6] }).slice(0, 3)).toEqual([
+    [10, 11],
+    [15, 17],
+    [21, 23],
+  ]);
+});
+
+test.each([[[]], [[0, 0]], [[-1, 2]], [[NaN]], [false], [null], ['6 6']])(
+  'rule({ dash: %j }) throws the message of dashed()',
+  dash => {
+    expect(() => rule({ y: 1, color: BLUE, dash } as never)).toThrow(
+      'dash takes lengths of 0 or more, not all 0',
+    );
+  },
+);
+
+test.each([
+  [{ dashed: true }, 'rule takes dash, not dashed'],
+  [{ dashed: false }, 'rule takes dash, not dashed'],
+  [{ width: 0 }, 'rule: width takes a number above 0'],
+  [{ width: -1 }, 'rule: width takes a number above 0'],
+  [{ width: NaN }, 'rule: width takes a number above 0'],
+  [{ width: Infinity }, 'rule: width takes a number above 0'],
+  [{ width: '2' }, 'rule: width takes a number above 0'],
+  [{ text: 5 }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: null }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: {} }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: { value: 5 } }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: { value: 'a', color: 1 } }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: { value: 'a', verticalAlign: 'top' } }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: { value: 'a', align: 'left' } }, "rule: text.align takes 'start', 'center' or 'end'"],
+])('rule(%j) throws when it is called', (o, message) => {
+  expect(() => rule({ y: 1, color: BLUE, ...o } as never)).toThrow(message);
+});
+
+test('rule() takes dashed: undefined, a fractional width and an empty text as 0.17 did', () => {
+  const el = host();
+  plot(el, {
+    ...RULED,
+    marks: [rule({ y: 5, color: BLUE, width: 0.5, text: '', dashed: undefined } as RuleOptions)],
+  });
+  expect(rulesOf(el)).toHaveLength(1);
+  expect(labelsOf(el)).toEqual([]);
+});
+
+test('a rule writes its text at the start, centre or end along its line, in its colour, and on its other side where it does not fit', () => {
+  const placed = (on: { x: number } | { y: number }, align?: 'start' | 'center' | 'end') => {
+    const el = host();
+    plot(el, { ...RULED, marks: [rule({ ...on, color: BLUE, text: { value: 'go', align, color: RED } })] });
+    const d = labelsOf(el).find(d => d.textContent === 'go')!;
+    return { box: boxOf(el, d), color: getComputedStyle(d).color };
+  };
+  for (const align of [undefined, 'start', 'center', 'end'] as const) {
+    const level = placed({ y: 5 }, align);
+    expect(level.color, align).toBe('rgb(255, 0, 0)');
+    const upright = placed({ x: 5 }, align);
+    expect(upright.color, align).toBe('rgb(255, 0, 0)');
+    // Along a y rule from 10 to 90, left to right; along an x rule, top to bottom.
+    const x = {
+      start: level.box.left - 14,
+      center: level.box.left + level.box.width / 2 - 50,
+      end: level.box.left + level.box.width - 86,
+    };
+    const y = {
+      start: upright.box.top - 12,
+      center: upright.box.top + upright.box.height / 2 - 50,
+      end: upright.box.top + upright.box.height - 88,
+    };
+    expect(Math.abs(x[align ?? 'end']), align).toBeLessThan(1);
+    expect(Math.abs(y[align ?? 'start']), align).toBeLessThan(1);
+    expect(level.box.top + level.box.height, align).toBeLessThanOrEqual(50);
+    expect(upright.box.left, align).toBeGreaterThanOrEqual(50);
+  }
+  const low = host();
+  plot(low, { ...RULED, marks: [rule({ y: 9.9, color: BLUE, text: { value: 'go', align: 'start' } })] });
+  const under = boxOf(
+    low,
+    labelsOf(low).find(d => d.textContent === 'go')!,
+  );
+  expect(under.top).toBeGreaterThanOrEqual(rulesOf(low)[0]!.top);
+  expect(Math.abs(under.left - 14)).toBeLessThan(1);
+});
+
+test('update() to a new dash, width or colour redraws the rule; removing the last rule clears its canvas and keeps the labels', () => {
+  const el = host();
+  const chart = plot(el, {
+    ...RULED,
+    marks: [rule({ y: 5, color: BLUE, width: 2, dash: [2, 4] }), noting([{ x: 50, y: 20, text: 'kept' }])],
+  });
+  const first = rulesOf(el)[0]!;
+  chart.update({
+    marks: [rule({ y: 5, color: RED, width: 1, dash: [8, 4] }), noting([{ x: 50, y: 20, text: 'kept' }])],
+  });
+  const next = rulesOf(el)[0]!;
+  expect(next.color).toBe('rgb(255, 0, 0)');
+  expect(next.height).toBe(1);
+  expect(next.runs[1]![0] - next.runs[0]![0]).not.toBe(first.runs[1]![0] - first.runs[0]![0]);
+  const canvas = ruleCanvas(el)!;
+  chart.update({ marks: [noting([{ x: 50, y: 20, text: 'kept' }])] });
+  expect(ruleCanvas(el)).toBe(canvas);
+  expect(rulesOf(el)).toEqual([]);
+  expect(labelsOf(el).map(d => d.textContent)).toEqual(['kept']);
+});
+
+test('a chart with labels and no rule makes no canvas for rules', () => {
+  const el = host();
+  plot(el, { ...RULED, marks: [noting([{ x: 50, y: 20, text: 'only' }])] });
+  expect(el.querySelectorAll('canvas')).toHaveLength(1);
+  expect(ruleCanvas(el)).toBeUndefined();
 });
 
 test('a rule near the top or right edge of the plot keeps its text inside the plot', () => {
   const margin = { top: 30, right: 30, bottom: 10, left: 10 };
   const top = host();
   plot(top, { ...RULED, margin, marks: [rule({ y: 9.8, color: BLUE, text: 'goal' })] });
-  const across = boxOf(top, rulesOf(top)[0]!);
+  const across = rulesOf(top)[0]!;
   const goal = boxOf(
     top,
     labelsOf(top).find(d => d.textContent === 'goal')!,
@@ -15847,7 +16029,7 @@ test('a rule near the top or right edge of the plot keeps its text inside the pl
   expect(goal.top).toBeGreaterThanOrEqual(across.top);
   const right = host();
   plot(right, { ...RULED, margin, marks: [rule({ x: 9.5, color: BLUE, text: 'now' })] });
-  const upright = boxOf(right, rulesOf(right)[0]!);
+  const upright = rulesOf(right)[0]!;
   const now = boxOf(
     right,
     labelsOf(right).find(d => d.textContent === 'now')!,
@@ -16018,8 +16200,8 @@ test('two plots on one page keep their own labels and rules, from one mark or fr
       .map(d => d.textContent)
       .sort(),
   ).toEqual(['own', 'shared']);
-  expect(boxOf(a, rulesOf(a)[0]!).top).toBe(50);
-  expect(boxOf(b, rulesOf(b)[0]!).top).toBe(100);
+  expect(rulesOf(a)[0]!.top).toBe(50);
+  expect(rulesOf(b)[0]!.top).toBe(100);
   one.update({ marks: [] });
   expect(labelsOf(a)).toEqual([]);
   expect(rulesOf(a)).toEqual([]);
@@ -16038,7 +16220,7 @@ test('a mark that gives labels or rules without annotate throws naming it, at mo
     prepare: () => ({ paint() {}, ...p }),
   });
   const label = { x: 10, y: 10, text: 'old' };
-  const ruled = { y: 20, color: RED, width: 1, dashed: false };
+  const ruled = { y: 20, color: RED, width: 1 };
   for (const p of [{ labels: [label] }, { labels: [] }, { rules: [ruled] }])
     expect(() => plot(host(), { ...frame, marks: [bare(p)] }), JSON.stringify(p)).toThrow(message);
   const chart = plot(host(), { ...frame, marks: [noting([label])] });
@@ -17230,7 +17412,7 @@ test('a brush reports the second axis too, and a y rule may stand on it', () => 
   expect(range.y.map((v: number) => +v.toFixed(6))).toEqual([0.4, 0.8]);
   expect(range.y2.map((v: number) => +v.toFixed(6))).toEqual([40, 80]);
   const [ruled] = rulesOf(el);
-  expect(boxOf(el, ruled!).top + boxOf(el, ruled!).height / 2).toBeCloseTo(75, 0);
+  expect(ruled!.top + ruled!.height / 2).toBeCloseTo(75, 0);
 });
 
 test('a second axis added or taken away by update() refits both axes to their own marks', () => {
@@ -17608,8 +17790,7 @@ test.each(['var(--missing)', 'var(--word)', 'var(--channels)', 'var('])(
       getComputedStyle([...el.querySelectorAll('div')].findLast(d => d.textContent === text)!).color;
     expect(getComputedStyle(swatchOf(tipRow(el, 'a: 0.5'))!).backgroundColor).toBe(rgb(light.muted));
     expect(shown('limit')).toBe(rgb(light.muted));
-    const upright = [...el.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'solid')!;
-    expect(getComputedStyle(upright).borderLeftColor).toBe(rgb(light.muted));
+    expect(rulesOf(el).map(r => r.color)).toEqual([rgb(light.muted)]);
     chart.update({ theme: { ...light } });
     chart.update({ marks: [thick(color, 'b')] });
     expect(warn).toHaveBeenCalledTimes(1);
@@ -18863,7 +19044,7 @@ test('overlay is one div over the whole chart, above all it draws and under its 
   const cover = overlay.appendChild(document.createElement('div'));
   cover.style.cssText = 'position:absolute;inset:0;z-index:1000';
   chart.update({ marks: [pile(20_000), rule({ y: 0.5, color: RED, text: 'limit' })] });
-  expect(el.querySelectorAll('canvas')).toHaveLength(2);
+  expect(el.querySelectorAll('canvas')).toHaveLength(3);
   hover(el, 60, 60);
   const all = [...root.querySelectorAll<HTMLElement>('*')];
   for (const e of all) e.style.pointerEvents = 'auto';
@@ -21957,7 +22138,7 @@ test('a rotated y-axis title runs up the left edge, from bottom to top', async (
 
 test('a dashed rule has gaps in the picture', async () => {
   const el = host();
-  const chart = plot(el, { ...frame, marks: [rule({ y: 0.5, color: RED, width: 2, dashed: true })] });
+  const chart = plot(el, { ...frame, marks: [rule({ y: 0.5, color: RED, width: 2, dash: true })] });
   const png = await decode(await toBlob(chart, { scale: 1 }));
   const along = Array.from({ length: 80 }, (_, i) => png.at(10 + i, 50));
   const reddish = (p: number[]) => p[0]! > 200 && p[1]! < 120;
@@ -29606,11 +29787,11 @@ test("a mark's labels and rule lines stay on the chart and are not in the loupe"
   const { el, lens } = await box({
     annotate,
     labels: [{ x: 50, y: 20, text: 'note' }],
-    rules: [{ x: 50, color: BLUE, width: 1, dashed: false }],
+    rules: [{ x: 50, color: BLUE, width: 1 }],
   });
-  const outside = (on: HTMLElement, lens: HTMLElement) => rulesOf(on).filter(d => !lens.contains(d));
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['note']);
-  expect([outside(el, lens).length, outside(plain.el, plain.lens).length]).toEqual([1, 0]);
+  expect([rulesOf(el).length, rulesOf(plain.el).length]).toEqual([1, 0]);
+  expect(lens.contains(ruleCanvas(el)!)).toBe(false);
   expect(lens.querySelector('canvas')!.toDataURL()).toBe(plain.lens.querySelector('canvas')!.toDataURL());
   expect([lens.children.length, lens.textContent]).toEqual([
     plain.lens.children.length,

@@ -88,7 +88,7 @@ export type { Dash } from './marks/dashed.js';
 export type { Smooth } from './marks/common.js';
 export type { SankeyOptions } from './marks/sankey.js';
 export type { TicksOptions } from './marks/ticks.js';
-export type { RuleOptions, ZoneOptions } from './marks/rule.js';
+export type { AnnotationText, RuleOptions, ZoneOptions } from './marks/rule.js';
 export type { BandAxis } from './scales/band.js';
 export type { TimeAxis, TimeOptions } from './scales/time.js';
 export type * from './types.js';

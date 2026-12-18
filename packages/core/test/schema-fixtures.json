@@ -34,7 +34,13 @@
           {
             "y": 2,
             "text": "goal",
-            "dashed": true
+            "dash": true,
+            "width": 2
+          },
+          {
+            "x": "2026-11-02",
+            "dash": [2, 4],
+            "text": { "value": "mid", "align": "center", "color": "#c00" }
           },
           {
             "y2": 0,
@@ -1626,9 +1632,33 @@
           "zoom": 4
         }
       }
+    },
+    {
+      "chart": "line",
+      "props": { "data": [1, 2, 3], "dash": true }
     }
   ],
   "invalid": {
+    "a rule's text with verticalAlign": {
+      "chart": "line",
+      "props": { "data": [1, 2], "rules": [{ "y": 1, "text": { "value": "a", "verticalAlign": "top" } }] }
+    },
+    "a rule with dashed": {
+      "chart": "line",
+      "props": { "data": [1, 2], "rules": [{ "y": 1, "dashed": true }] }
+    },
+    "a rule with dash false": {
+      "chart": "line",
+      "props": { "data": [1, 2], "rules": [{ "y": 1, "dash": false }] }
+    },
+    "a rule's text align off the line": {
+      "chart": "line",
+      "props": { "data": [1, 2], "rules": [{ "y": 1, "text": { "value": "a", "align": "left" } }] }
+    },
+    "dashes with true": {
+      "chart": "line",
+      "props": { "data": [1, 2], "dashes": [true] }
+    },
     "bar text with number-format options outside format": {
       "chart": "bar",
       "props": { "data": [{ "c": "a", "v": 1 }], "x": "c", "y": "v", "text": { "maximumFractionDigits": 1 } }

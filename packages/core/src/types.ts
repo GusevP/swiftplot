@@ -80,7 +80,7 @@ export type Label = {
 };
 
 /**
- * Writes the labels and rules of a chart's marks as DOM; the chart makes one writer per chart from it and hands that
+ * Writes the labels of a chart's marks as DOM, and draws their rules on a canvas; the chart makes one writer per chart from it and hands that
  * the labels and rules of every shown mark in order, after each prepare(). Positions are device pixels, as a mark gives
  * them; width and height are the chart's in CSS pixels.
  */
@@ -112,8 +112,11 @@ export type Prepared = {
   annotate?: Annotate;
   /** The circle a polar mark drew in, centre and radius, where it is not the one `Layout` gives by default. */
   circle?: readonly [cx: number, cy: number, r: number];
-  /** Lines across the whole plot at a device pixel, drawn as DOM over every canvas and never dimmed. */
-  rules?: { x?: number; y?: number; color: string; width: number; dashed: boolean }[];
+  /**
+   * Lines across the whole plot at a device pixel, `width` device pixels wide, drawn on a canvas of their own over the
+   * marks and never dimmed; `dash` is lengths of dash and gap in CSS pixels, with round caps, and solid when left out.
+   */
+  rules?: { x?: number; y?: number; color: string; width: number; dash?: number[] }[];
   /**
    * With a row, that row is drawn at `alpha` and the mark's other rows at `alpha * rest`.
    * A mark that does not draw one shape per row ignores both. Without a row, `rest` is what the chart fades the

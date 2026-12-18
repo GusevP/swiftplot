@@ -1,4 +1,6 @@
+import { blank, context, Path } from './blank.js';
 import { turnAt } from './marks/common.js';
+import { stroke, type Dash } from './marks/dashed.js';
 import { fontInto, type Font } from './text.js';
 import type { Annotate, Label } from './types.js';
 
@@ -94,7 +96,7 @@ const uncovered = (shape: Corner[], k: Rect) => {
 };
 
 /**
- * Writes the labels and rules of a chart's marks as DOM. A mark that returns `labels` or `rules` from prepare()
+ * Writes the labels of a chart's marks as DOM and draws their rules on a canvas. A mark that returns `labels` or `rules` from prepare()
  * returns this with them, as `annotate`; the chart makes one writer of it and hands it those of every shown mark.
  */
 export const annotate: Annotate = (layer, axes, color, circle) => {
@@ -105,8 +107,9 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
   let boxes: (Box & { el: HTMLElement; lines?: HTMLElement[] })[] = [];
   // The labels the boxes are of, whose colour a paint() may change; where they sit changes only in prepare().
   let inks: Label[] = [];
-  // The rules, between the canvases and the axis text, in a layer made when the first one is asked for.
-  let lines: HTMLDivElement | undefined;
+  // The rules, on a canvas between the marks' canvases and the axis text, made when the first one is asked for.
+  let lines: HTMLCanvasElement | undefined;
+  let pen: CanvasRenderingContext2D = blank;
   let ruled = '[]';
   let clipped = '';
   const writer: ReturnType<Annotate> = {
@@ -255,30 +258,53 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
 
       const { left, top, width, height } = view;
       const wanted = rules.map(r => ({ ...r, color: color(r.color) }));
-      const ruleKey = JSON.stringify(wanted.length ? [wanted, left, top, width, height] : []);
+      const ruleKey = JSON.stringify(wanted.length ? [wanted, left, top, width, height, W, H, dpr] : []);
       if (ruleKey === ruled) return writer;
       ruled = ruleKey;
       if (!lines) {
-        axes.before((lines = layer('div', 'inset:0')));
+        axes.before((lines = layer('canvas', 'left:0;top:0')));
+        lines.ariaHidden = 'true';
+        pen = context(lines) ?? blank;
         clipped = '';
       }
-      lines.replaceChildren(
-        ...wanted.map(r => {
-          const e = doc.createElement('div');
-          const w = Number(r.width) / dpr;
-          const along = (at: number, lo: number, size: number) =>
-            Math.min(Math.max(Math.round(at - r.width / 2) / dpr, lo / dpr), (lo + size) / dpr - w);
-          e.style.cssText =
-            r.y === undefined
-              ? `position:absolute;top:${top / dpr}px;height:${height / dpr}px;width:0;left:${along(r.x!, left, width)}px`
-              : `position:absolute;left:${left / dpr}px;width:${width / dpr}px;height:0;top:${along(r.y, top, height)}px`;
-          const side = r.y === undefined ? 'Left' : 'Top';
-          e.style[`border${side}Width`] = `${w}px`;
-          e.style[`border${side}Style`] = r.dashed ? 'dashed' : 'solid';
-          e.style[`border${side}Color`] = r.color;
-          return e;
-        }),
-      );
+      const [cw, ch] = [Math.round(W * dpr), Math.round(H * dpr)];
+      // Sized as the chart's canvas is; a new size clears it, as clearRect does an equal one.
+      if (lines.width !== cw || lines.height !== ch) {
+        [lines.width, lines.height] = [cw, ch];
+        lines.style.width = `${W}px`;
+        lines.style.height = `${H}px`;
+      } else pen.clearRect(0, 0, cw, ch);
+      pen.save();
+      // A dashed rule's round caps would reach past the plot's ends.
+      pen.beginPath();
+      pen.rect(left, top, width, height);
+      pen.clip();
+      for (const r of wanted) {
+        const w = r.width;
+        const along = (at: number, lo: number, size: number) =>
+          Math.min(Math.max(Math.round(at - w / 2), lo), lo + size - w) + w / 2;
+        const path = new Path();
+        if (r.y === undefined) {
+          const x = along(r.x!, left, width);
+          path.moveTo(x, top);
+          path.lineTo(x, top + height);
+        } else {
+          const y = along(r.y, top, height);
+          path.moveTo(left, y);
+          path.lineTo(left + width, y);
+        }
+        pen.lineWidth = w;
+        // A colour the canvas does not take leaves the last one, so each rule starts from the theme's text colour.
+        pen.strokeStyle = color(theme.text);
+        pen.strokeStyle = r.color;
+        if (r.dash) stroke.call({ dash: r.dash } as Dash, { ...view, ctx: pen }, path)();
+        else {
+          pen.lineCap = 'butt';
+          pen.setLineDash([]);
+          pen.stroke(path);
+        }
+      }
+      pen.restore();
       return writer;
     },
     ink() {

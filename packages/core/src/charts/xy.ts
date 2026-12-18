@@ -371,12 +371,25 @@ function overlays(
       return neither(`zones[${i}]`);
     }),
     over: (p.rules ?? []).map((r, i) => {
-      const o = { key: `rule:${i}`, text: r.text, dashed: r.dashed, color: r.color ?? theme.text };
-      if (r.x !== undefined) return rule(defined({ ...o, x: at(r.x, `rules[${i}]`) }));
-      if (r.y !== undefined) return lying ? flat(`rules[${i}]`) : rule(defined({ ...o, y: yAt(r.y) }));
-      if (r.y2 !== undefined)
-        return rule(defined({ ...o, y: yAt(r.y2, second(`rules[${i}]`)), yAxis: 'y2' }));
-      return neither(`rules[${i}]`);
+      const what = `rules[${i}]`;
+      const { x, y, y2, color, ...rest } = r;
+      const on =
+        x !== undefined
+          ? { x: at(x, what) }
+          : y !== undefined
+            ? lying
+              ? flat(what)
+              : { y: yAt(y) }
+            : y2 !== undefined
+              ? { y: yAt(y2, second(what)), yAxis: 'y2' as const }
+              : neither(what);
+      try {
+        return rule(defined({ ...rest, key: `rule:${i}`, color: color ?? theme.text, ...on }));
+      } catch (e) {
+        const m = (e as Error).message;
+        const tail = m.startsWith('rule ') ? m.slice(4) : '.' + m.replace('rule: ', '');
+        throw new Error(`${name}: ${what}${tail}`, { cause: e });
+      }
     }),
   };
 }
@@ -853,9 +866,10 @@ export function xy(
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
     const perLine = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
+    const lineDash = p.dash === true ? [...DASH] : p.dash;
     const dashes = lined
       ? bySeries(prior && Array.isArray(perLine) ? { [ids[0]!]: perLine[0] } : perLine, ids, i =>
-          prior && i ? (p.dash ?? [...DASH]) : p.dash,
+          prior && i ? (lineDash ?? [...DASH]) : lineDash,
         )
       : [];
     const labelOf = (r: Series, i: number) =>

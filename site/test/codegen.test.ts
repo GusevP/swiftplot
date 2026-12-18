@@ -745,7 +745,7 @@ if (el) {
   lineChart(el, {
     data: rows,
     rules: [
-      { y: 80, color: '#9333ea', dashed: true, text: 'Alert at 80%' },
+      { y: 80, color: '#9333ea', dash: true, text: 'Alert at 80%' },
     ],
     zones: [
       { x: [9, 17], color: '#2563eb', text: 'Working hours' },
