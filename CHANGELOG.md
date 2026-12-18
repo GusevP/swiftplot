@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-18
+
 ### Behaviour that changes
 
 - `text` on `barChart` no longer takes a bare number-format object: `text: { maximumFractionDigits: 1 }` throws `text takes number-format options under format`; write `text: { format: { maximumFractionDigits: 1 } }`. `text: {}`, an object with no keys, now writes the labels in the axis' format, as `text: true` does. A list as `text`, which 0.17 wrote as `text: true` does, and a non-empty string or a number other than 0, which failed while drawing, throw `text takes true, false, a function or { format, at, rotate, overlap }` at build; `''`, 0 and `NaN` still write no labels.
