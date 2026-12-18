@@ -23950,6 +23950,27 @@ test('a lying dodge of three whose bars are closer than a line, on a step wider 
   expect(stepOf(lying(), 400, { ...frame, height: 400 })).toEqual(all(12, 'level'));
 });
 
+test("a bar label of a stepped set that meets a rule's or a zone's text, or leaves the chart's side, is left out alone", () => {
+  const written = (marks: Mark[], extra: Partial<Options>) => {
+    const el = uiHost();
+    plot(el, { ...BANDS, width: 400, ...extra, marks });
+    return labelsOf(el).map(d => [d.textContent, d.style.transform || 'level']);
+  };
+  const bars = bar({ x: X4, y: [-100, -100, -100, -100], dodge: 'd', color: RED, text: i => `abcde${i}` });
+  const below = { y: { domain: [-200, 0], label: '' } } satisfies Partial<Options>;
+  const others = [1, 2, 3].map(i => [`abcde${i}`, 'level']);
+  expect(stepOf([bars], 160, below)).toEqual(all(4, 'rotate(-90deg)'));
+  expect(written([bars], below)).toEqual([['abcde0', 'level'], ...others]);
+  // Below zero a bar label's priority is under the rule's and zone's, so their text is placed first.
+  const goal = rule({ y: -125, color: BLUE, text: { value: 'the goal line', align: 'start' } });
+  expect(written([bars, goal], below)).toEqual([['the goal line', 'level'], ...others]);
+  const band = zone({ y1: -130, y2: -105, color: BLUE, alpha: 0.2, text: 'the band' });
+  expect(written([bars, band], below)).toEqual([['the band', 'level'], ...others]);
+  const edge = bar({ x: X4, y: [100, 100, 100, 100], dodge: 'd', color: RED, text: i => `abcde${i}` });
+  expect(written([edge], {})).toEqual([['abcde0', 'level'], ...others]);
+  expect(written([edge], { x: { domain: [0, 4], label: '' } })).toEqual(others);
+});
+
 test('grouped stacks whose totals fit the band but not their own slot turn together, none dropped for a neighbour', () => {
   const w = textWidth(TEXT);
   const stacks = ['g1', 'g2'].flatMap(stack => [

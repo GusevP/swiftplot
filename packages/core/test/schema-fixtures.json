@@ -1218,6 +1218,30 @@
       }
     },
     {
+      "chart": "bar",
+      "props": {
+        "data": [
+          {
+            "c": "a",
+            "v": 1234.5
+          },
+          {
+            "c": "b",
+            "v": 2345.5
+          }
+        ],
+        "x": "c",
+        "y": "v",
+        "text": {
+          "overlap": "drop",
+          "format": {
+            "style": "currency",
+            "currency": "EUR"
+          }
+        }
+      }
+    },
+    {
       "chart": "sankey",
       "props": {
         "data": [

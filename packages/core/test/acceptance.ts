@@ -314,6 +314,15 @@ export const SPECIMENS_18_TEXT: readonly Specimen[] = [
       text: true,
     },
   ],
+  [
+    'bar',
+    'bar text overlap',
+    {
+      ...BASES.bar,
+      text: { format: { style: 'currency', currency: 'EUR', minimumFractionDigits: 4 }, overlap: 'drop' },
+    },
+    { ...BASES.bar, text: { format: { style: 'currency', currency: 'EUR', minimumFractionDigits: 4 } } },
+  ],
 ];
 export const ALL_SPECIMENS = [
   ...SPECIMENS,

@@ -12880,6 +12880,100 @@ test("barChart text.rotate turns a lying bar's labels, and the loupe writes them
   el.remove();
 });
 
+test("barChart text at 'cap' writes a lying group's values in the loupe 4 px beyond each bar's cap", async () => {
+  const inLoupe = async (text: object) => {
+    const el = host();
+    let chart!: Internals;
+    const spec = barChart.spec({
+      data: [
+        { c: 'a', s: 'p', v: 10, lo: 8, hi: 14 },
+        { c: 'a', s: 'q', v: 12, lo: 8, hi: 13 },
+      ],
+      x: 'c',
+      y: 'v',
+      series: 's',
+      horizontal: true,
+      errorBars: { low: 'lo', high: 'hi' },
+      width: 400,
+      height: 300,
+      xAxis: { domain: [0, 40] },
+      text,
+    } as never);
+    plot(el, {
+      ...spec,
+      use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
+    });
+    hover(el, chart.xPx(12), chart.yPx(0));
+    await nextFrame();
+    const box = loupeBox(el)!;
+    const boxes = Object.fromEntries(
+      [...box.querySelectorAll('div')]
+        .filter(d => d.style.textAlign === 'center' && d.textContent)
+        .map(d => [d.textContent, { l: parseFloat(d.style.left), w: parseFloat(d.style.width) }]),
+    );
+    el.remove();
+    return boxes;
+  };
+  const end = await inLoupe({ at: 'end' });
+  const cap = await inLoupe({ at: 'cap' });
+  expect(Object.keys(end).sort()).toEqual(['10', '12']);
+  expect(Object.keys(cap).sort()).toEqual(['10', '12']);
+  // Each label moves by its cap's distance beyond its bar, 4 and 2, in the loupe's one scale.
+  // At its end each value is inside its bar, its box ending 4 px short of it: that gives the loupe's scale.
+  const at = (k: string) => end[k]!.l + end[k]!.w + 4;
+  const unit = (at('12') - at('10')) / 2;
+  expect(unit).toBeGreaterThan(1);
+  expect(cap['10']!.l).toBeCloseTo(at('10') + 4 * unit + 4, 0);
+  expect(cap['12']!.l).toBeCloseTo(at('12') + unit + 4, 0);
+});
+
+test("barChart text: { overlap: 'drop' } hands the bars textOverlap and drops crowded labels one at a time, level, as 0.17 did", () => {
+  const props = {
+    width: 240,
+    data: Array.from({ length: 8 }, (_, i) => ({ c: `c${i}`, v: 1234 })),
+    yAxis: { domain: [0, 2000] },
+  };
+  const marksOf = (text: unknown) =>
+    barChart
+      .spec({ ...props, x: 'c', y: 'v', text } as never)
+      .marks.filter(m => m.type === 'bar')
+      .map(m => (m.options as BarOptions).textOverlap);
+  expect(marksOf({ overlap: 'drop' })).toEqual(['drop']);
+  expect(marksOf(true)).toEqual([undefined]);
+  // A step of 30 px and "1,234" 35 px wide: the step turns all eight; dropping keeps every other label that fits the chart.
+  expect(crowdBars(props).step()).toEqual(each(8, 'rotate(-90deg)'));
+  const { el, step } = crowdBars({ ...props, text: { overlap: 'drop' } });
+  expect(step()).toEqual(each(3, 'level'));
+  expect(barTexts(el).map(l => l.mid)).toEqual([45, 105, 165]);
+});
+
+test('barChart update() of text.at, text.rotate or text.overlap lays the labels out as a chart mounted with it, and back', () => {
+  const css = (el: HTMLElement) => labelsIn(el).map(d => d.style.cssText);
+  const eight = Array.from({ length: 8 }, (_, i) => ({ c: `c${i}`, v: 1234 }));
+  for (const [props, text] of [
+    [
+      {
+        data: [{ c: 'a', v: 5, lo: 3, hi: 8 }],
+        errorBars: { low: 'lo', high: 'hi' },
+        yAxis: { domain: [0, 10] },
+      },
+      { at: 'cap' },
+    ],
+    [{ width: 200, data: fourOf(1234), yAxis: { domain: [0, 2000] } }, { rotate: -45 }],
+    [{ width: 240, data: eight, yAxis: { domain: [0, 2000] } }, { overlap: 'drop' }],
+  ] as const) {
+    const fresh = (t: object | boolean) => css(crowdBars({ ...props, text: t }).el);
+    const [before, after] = [fresh(true), fresh(text)];
+    expect(after.length, JSON.stringify(text)).toBeGreaterThan(0);
+    expect(after, JSON.stringify(text)).not.toEqual(before);
+    const { el, c } = crowdBars(props);
+    c.update({ text });
+    expect(css(el), JSON.stringify(text)).toEqual(after);
+    c.update({ text: true });
+    expect(css(el), JSON.stringify(text)).toEqual(before);
+  }
+});
+
 test('format options: an equal copy sends nothing, and other options or another locale write the axis again', () => {
   const props = () =>
     ({
@@ -25810,9 +25904,23 @@ test('acceptance: the specimens of 0.18 give rules and zones their dash, width, 
     ).toEqual(takers(option).sort());
   const written = (el: HTMLElement, text: string) =>
     [...el.querySelectorAll('div')].find(d => d.textContent === text && !d.children.length)!;
-  for (const [kind, name, props] of SPECIMENS_18_TEXT) {
+  for (const [kind, name, props, without] of SPECIMENS_18_TEXT) {
     const el = host();
     (CHARTS[kind] as unknown as Loose)(el, props);
+    if (name === 'bar text overlap') {
+      const step = (on: HTMLElement) =>
+        [...on.querySelectorAll('div')]
+          .filter(d => d.textContent!.startsWith('€') && !d.children.length)
+          .map(d => d.style.transform || 'level');
+      const stepped = host();
+      barChart(stepped, without as never);
+      expect(step(stepped), name).toEqual(Array.from({ length: 6 }, () => 'rotate(-90deg)'));
+      const dropped = step(el);
+      expect(dropped.length, name).toBeGreaterThan(0);
+      expect(dropped.length, name).toBeLessThan(6);
+      expect(new Set(dropped), name).toEqual(new Set(['level']));
+      continue;
+    }
     if (name === 'bar text') {
       const labels = (on: HTMLElement) =>
         [...on.querySelectorAll('div')]
