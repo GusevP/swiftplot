@@ -12315,6 +12315,23 @@ test("barChart labels in a high-precision built-in format are measured without t
       });
       expect(step(), `${domain.join()} ${top}`).toEqual(each(4, 'level'));
     }
+  // An end of 13 significant digits is its own, not float error: "1.000000000001" does not fit, and the labels turn.
+  expect(textWidth('1.000000000001')).toBeGreaterThan(30);
+  for (const [domain, v] of [
+    [[0, 1.000000000001], 0.5],
+    [[-1.000000000001, 0], -0.5],
+  ] as const)
+    for (const top of [0, 7]) {
+      const { step } = crowdBars({
+        width: 120,
+        height: 100 + top,
+        margin: { ...NO_MARGIN, top },
+        data: fourOf(v),
+        yAxis: { domain },
+        text: { format: { maximumFractionDigits: 12 } },
+      });
+      expect(step(), `${domain.join()} ${top}`).toEqual(each(4, 'rotate(-90deg)'));
+    }
 });
 
 test("barChart text: true with an axis' format as number-format options measures that axis' ends, on y, on y2 and after update()", () => {

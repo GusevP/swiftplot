@@ -557,12 +557,13 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
                     ? [left, left + width].map(e => (e - view.ox) / view.kx)
                     : [top, top + height].map(e => (view.oy - e) / view.ky)
                   )
-                    // The inversion's float error would otherwise be written as digits by a format that keeps them.
-                    .map((e, _, [a, b]) =>
-                      font.width(
-                        said.format!(Math.abs(e) < Math.abs(b! - a!) * 1e-12 ? 0 : +e.toPrecision(12)),
-                      ),
-                    ),
+                    // The inversion's float error, a few units in the 16th digit of the wider end, would otherwise be
+                    // written as digits by a format that keeps them: each end keeps the 15 digits that wider end has.
+                    .map((e, _, ends) => {
+                      const digits =
+                        15 - Math.ceil(Math.log10(Math.max(...ends.map(Math.abs)) / Math.abs(e)));
+                      return font.width(said.format!(digits >= 1 ? +e.toPrecision(digits) : 0));
+                    }),
                 )
               : 0,
             lying: flat,

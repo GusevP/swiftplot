@@ -23475,7 +23475,7 @@ test("bar() textFormat measures the value axis' wider end: the labels turn where
     );
 });
 
-test('labels of separate dodges and of two bars at one place are bounded by the nearest label beside them', () => {
+test('labels of separate dodges and of two bars at one place are tested against the labels beside them', () => {
   const w = textWidth(TEXT);
   // Two dodges of one bar each, a category apart: neither sees the other's bar in its own slot.
   const lone = (o: Partial<BarOptions> = {}) =>
@@ -23488,6 +23488,31 @@ test('labels of separate dodges and of two bars at one place are bounded by the 
   const twice = { x: [0, 0, 2, 3], y: [100, 100, 100, 100], dodge: 'd', color: RED, text: () => 'ab' };
   expect(stepOf([bar(twice)], 800)).toEqual([]);
   expect(stepOf([bar({ ...twice, textOverlap: 'drop' })], 800).length).toBe(3);
+});
+
+test('the crowded labels chosen never meet as written, and labels that never meet are all written', () => {
+  const w = textWidth(TEXT);
+  const one = (x: number, y: number, dodge: string, o: Partial<BarOptions> = {}) =>
+    bar({ x: [x], y: [y], dodge, color: RED, text: () => TEXT, ...o });
+  const signed = { y: { domain: [-200, 200] as [number, number], label: '' } };
+  // An upright label above y 100 at x 1 runs 16 px over its end, and 150 ± w / 2 px across: a lying bar from x 0 to
+  // 0.9 on the row of y 108, too thin to hold its label, writes it from 144 px on that row.
+  const lying = (y: number) => one(0.9, y, 'h', { horizontal: true });
+  expect(150 + w / 2).toBeGreaterThan(144);
+  const cases: [string, Mark[], Partial<Options>, string[]][] = [
+    ['one sign at one category', [one(1, 100, 'a'), one(1, 100, 'b')], {}, []],
+    ['two signs at one category', [one(1, 100, 'a'), one(1, -100, 'b')], signed, all(2, 'level')],
+    [
+      'two signs at a repeated x of one dodge',
+      [bar({ x: [1, 1], y: [100, -100], dodge: 'd', color: RED, text: () => TEXT })],
+      signed,
+      all(2, 'level'),
+    ],
+    ['upright and lying on one place', [one(1, 100, 'a'), lying(108)], {}, []],
+    ['upright and lying apart', [one(1, 100, 'a'), lying(30)], {}, all(2, 'level')],
+    ['separate dodges a category apart', [one(0, 100, 'a'), one(1, 100, 'b')], {}, all(2, 'level')],
+  ];
+  for (const [name, marks, extra, step] of cases) expect(stepOf(marks, 400, extra), name).toEqual(step);
 });
 
 test('a reveal shows only the labels of the step, each once its box is uncovered', () => {

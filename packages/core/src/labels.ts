@@ -59,7 +59,7 @@ export const turned = (
     { l: box.l + fx, t: box.t + fy, r: box.r + fx, b: box.b + fy },
   ];
 };
-const meets = (p: Rect, q: Rect) => p.l < q.r && q.l < p.r && p.t < q.b && q.t < p.b;
+const meets = (p: Rect, q: Rect, e = 0) => p.l < q.r - e && q.l < p.r - e && p.t < q.b - e && q.t < p.b - e;
 
 const inside = (shape: Corner[], x: number, y: number) => {
   let within = false;
@@ -134,37 +134,33 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       if (set.length) {
         const sized = set.map(measure);
         const crowds = set.map(l => (l as Crowded)[CROWD]!);
+        // Whether no two of these labels, as written, meet, give or take e px.
+        const clear = (ks: typeof sized, e: number) => {
+          const [a, b] = crowds.every(c => c.lying) ? (['t', 'b'] as const) : (['l', 'r'] as const);
+          const by = ks.map((_, i) => i).sort((i, j) => ks[i]!.turn[0][a] - ks[j]!.turn[0][a]);
+          for (let i = 0; i < by.length; i++) {
+            const p = ks[by[i]!]!;
+            for (let j = i + 1; j < by.length && ks[by[j]!]!.turn[0][a] < p.turn[0][b] - e; j++) {
+              const q = ks[by[j]!]!;
+              if (p.deg === q.deg ? meets(p.turn[1], q.turn[1], e) : meets(p.turn[0], q.turn[0], e))
+                return false;
+            }
+          }
+          return true;
+        };
         let chosen: Label[] = [];
         if (crowds.some(c => c.fixed)) {
-          // ponytail: every pair is tested, O(n²); a sweep along the frame's x if charts with thousands of labels need it.
-          const meet = sized.some((p, i) =>
-            sized.some(
-              (q, j) =>
-                j > i && (p.deg === q.deg ? meets(p.turn[1], q.turn[1]) : meets(p.turn[0], q.turn[0])),
-            ),
-          );
-          if (!meet) chosen = set;
+          if (clear(sized, 0)) chosen = set;
         } else {
           const widest = sized.reduce((m, k, i) => Math.max(m, k.w, crowds[i]!.ends), 0);
-          // A mark's slot does not see another mark's bars, nor two of its own at one place: the nearest label beside
-          // each bounds it too, give or take the pixel a bar's snapped ends move its middle.
-          const at = (i: number) => (crowds[i]!.lying ? sized[i]!.y : sized[i]!.x);
-          const near = sized.map(() => Infinity);
-          const order = sized
-            .map((_, i) => i)
-            .sort((i, j) => +crowds[i]!.lying - +crowds[j]!.lying || at(i) - at(j));
-          for (let k = 1; k < order.length; k++) {
-            const [i, j] = [order[k - 1]!, order[k]!];
-            const d = crowds[i]!.lying === crowds[j]!.lying ? at(j) - at(i) + 1 : Infinity;
-            near[i] = Math.min(near[i]!, d);
-            near[j] = Math.min(near[j]!, d);
-          }
-          const fits = (turn: boolean) =>
-            crowds.every(
-              (c, i) => (c.lying || turn ? 2 * sized[i]!.half : widest) <= Math.min(c.slot, near[i]!),
-            );
+          // A mark's slot does not see another mark's labels, nor two of its own at one place: those are tested as
+          // written, give or take the pixel a bar's snapped ends move its middle.
+          const turn = set.map((l, i) => crowds[i]!.turned ?? l);
+          const fits = (up: boolean) =>
+            crowds.every((c, i) => (c.lying || up ? 2 * sized[i]!.half : widest) <= c.slot) &&
+            clear(up ? turn.map(measure) : sized, 1);
           if (fits(false)) chosen = set;
-          else if (fits(true)) chosen = set.map((l, i) => crowds[i]!.turned ?? l);
+          else if (fits(true)) chosen = turn;
         }
         labels = [...labels.filter(l => !(l as Crowded)[CROWD]), ...chosen];
         for (const l of chosen) crowd.add(l);
