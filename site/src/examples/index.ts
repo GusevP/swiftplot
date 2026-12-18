@@ -9,6 +9,7 @@ import barLabels from './bar-labels';
 import barNegative from './bar-negative';
 import barRotated from './bar-rotated';
 import barTimeTarget from './bar-time-target';
+import barTurnedLabels from './bar-turned-labels';
 import candlesticksZoom from './candlesticks-zoom';
 import comboStacked from './combo-stacked';
 import heatmapColours from './heatmap-colours';
@@ -70,9 +71,11 @@ import scatterLarge from './scatter-large';
 import sparkline from './sparkline';
 import stripPlot from './strip-plot';
 import sunburst from './sunburst';
+import textFonts from './text-fonts';
 import timeZone from './time-zone';
 import treemap from './treemap';
 import twoYAxes from './two-y-axes';
+import zoneHatched from './zone-hatched';
 
 export const examples = registry([
   lineFromRows,
@@ -81,6 +84,7 @@ export const examples = registry([
   lineAnnotated,
   lineLog,
   lineGaps,
+  zoneHatched,
   lineRows,
   axisTicks,
   legendRows,
@@ -106,7 +110,9 @@ export const examples = registry([
   barEmpty,
   barLocale,
   barErrorBars,
+  barTurnedLabels,
   barLabels,
+  textFonts,
   barColours,
   barCounts,
   barHorizontal,

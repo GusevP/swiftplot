@@ -269,6 +269,52 @@ export const SPECIMENS_18: readonly Specimen[] = Object.entries({ ...BASES, ...R
     ];
   },
 );
+const ruled = ['line', 'area', 'bar', 'scatter', 'combo'] as const;
+/** A rule's dash, width and text object, a zone's hatch and text object, on each kind that takes rules and zones, and a bar's text object, beside the same chart without them; all of it JSON. */
+export const SPECIMENS_18_TEXT: readonly Specimen[] = [
+  ...ruled.map((kind): Specimen => [
+    kind,
+    `${kind} rules`,
+    {
+      ...BASES[kind],
+      rules: [{ y: 2, dash: [2, 4], width: 2, text: { value: 'goal', align: 'start', color: '#ff0000' } }],
+    },
+    { ...BASES[kind], rules: [{ y: 2, text: 'goal' }] },
+  ]),
+  ...ruled.map((kind): Specimen => [
+    kind,
+    `${kind} zones`,
+    {
+      ...BASES[kind],
+      zones: [
+        {
+          y: [1, 3],
+          hatch: { angle: -45, gap: 4 },
+          text: { value: 'band', align: 'end', verticalAlign: 'bottom', color: '#ff0000' },
+        },
+      ],
+    },
+    { ...BASES[kind], zones: [{ y: [1, 3], text: 'band' }] },
+  ]),
+  [
+    'bar',
+    'bar text',
+    {
+      ...BASES.bar,
+      data: bars.map(r => ({ ...r, lo: r.a - 1, hi: r.a + 1 })),
+      y: 'a',
+      errorBars: { low: 'lo', high: 'hi' },
+      text: { format: { style: 'percent' }, at: 'cap', rotate: -45 },
+    },
+    {
+      ...BASES.bar,
+      data: bars.map(r => ({ ...r, lo: r.a - 1, hi: r.a + 1 })),
+      y: 'a',
+      errorBars: { low: 'lo', high: 'hi' },
+      text: true,
+    },
+  ],
+];
 export const ALL_SPECIMENS = [
   ...SPECIMENS,
   ...SPECIMENS_14,
@@ -276,6 +322,7 @@ export const ALL_SPECIMENS = [
   ...SPECIMENS_16,
   ...SPECIMENS_17,
   ...SPECIMENS_18,
+  ...SPECIMENS_18_TEXT,
 ];
 
 /** The chart function of each specimen's kind. */

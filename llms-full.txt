@@ -96,6 +96,7 @@ Every chart takes:
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
 | `empty` | `string` | text in the middle of the frame while there is no data to draw |
+| `font` | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | the weight (1 to 1000, `'normal'` or `'bold'`), size (px) and style (`'normal'` or `'italic'`) of the chart's text, and of each kind of text as `{ weight, size, style }`: `tick` the tick text, a radar's and radial bars' category names and a radar's ring values; `axisTitle`; `dataLabel` the values on bars and stack totals, a pie's shares and the names in a treemap, sunburst, sankey or funnel; `legend`; `annotation` the text of rules and zones. A role's prop wins over `--swiftplot-{role}-font-{weight,size,style}` (`tick`, `axis-title`, `data-label`, `legend`, `annotation`), then the chart-wide prop, then `--swiftplot-font-{weight,size,style}`, then 12 px at 400, normal. Each kind of text is laid out in its font, so a bold tick widens its margin. The family is the page's, set in CSS. A role a chart has no text of is ignored. A donut's centre takes `center.font` and `--swiftplot-pie-center-font-*`; the `empty` text, the tooltip, the loupe and the table take the chart-wide font |
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
 | `focused` | `string \| string[] \| { ids, pin? } \| null` | the series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; `null` for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Line, area, bar, scatter, combo and radar only; the charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick) throw |
@@ -240,6 +241,8 @@ chart.update({
   --swiftplot-border: #e2e8f0;
   --swiftplot-color-1: #0d9488;    /* series colour slots 1 to 8, each on its own */
   --swiftplot-font-size: 13px;     /* px only; unset or anything else is 12px (the latter warns) */
+  --swiftplot-font-weight: 500;    /* and -style; then --swiftplot-tick-font-weight, -axis-title-, -data-label-, -legend-, -annotation-, -pie-center-font-{weight,size,style} for one kind of text */
+  --swiftplot-tooltip-font-weight: 400; /* -size, -style; --swiftplot-tooltip-title-font-* for its title, bold when unset */
   font-family: Inter, sans-serif;  /* the charts inherit the family like any text */
 }
 ```
@@ -256,6 +259,9 @@ chart.update({
 - The font family is the element's, inherited, `plot()` included; a page that sets no font gives the browser's
   default. The size token scales the text and the label boxes and gaps by size / 12; the page's `font-size` does not.
   A web font still loading is measured as its fallback, and the chart measures again once it has loaded.
+- The weight, style and role variables are read by the easy charts, `mount()`, `<Plot>` and the element, and by
+  `plot()`, `mountBare()` and `<BarePlot>` with `fonts()` in `use` only; the tooltip's variables always. A prop wins
+  over its variable: a role's prop, the role's variable, the chart-wide prop, the chart-wide variable.
 - Read when the chart is made, and again by itself when an attribute of `<html>` or `<body>` changes. For any other
   change, such as a class toggled on a wrapper, call `chart.refresh()`: the text takes the new family at once, but the
   colours, the size and the layout (margins, which labels fit) follow `refresh()`, which repaints only if something
@@ -918,6 +924,7 @@ Rules of the explicit API:
 - **Features are imported and listed in `use`**: `hover`, `tooltip`, `hoverFocus`, `crosshair`, `legend`, `zoom`, `brush`, `animate`, `a11y`, `table`, `follow`,
   `loupe({ zoom, size, mode, parts, place, caption, badge })`, the box of the easy charts' `loupe` prop, which needs no import here and takes the `mode` of the tooltip beside it (`'x'` when left out), and throws on a frame other than `'axes'`,
   `linked(key | sync(), { mode, snap, view })`, which shares the pointer with the charts of that link as `sync` does,
+  `fonts({ weight, size, style, tick, axisTitle, dataLabel, legend, annotation })`, the easy charts' `font` prop and the one way `plot()`, `mountBare()` and `<BarePlot>` read the font variables but `--swiftplot-font-size`, one a chart, with `set(options)` to change it,
   `focusing(ids, { pin })`, which lights several series and has `set(ids | null, { pin })`, and the callbacks `onHover(cb)`, `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)`. `use`
   is read once, when the chart is created. `a11y(tip)` and `table(tip)` take the tooltip's options, which write their text;
   `mount()` and `<Plot>` also take them, and `hover(tip)`, as the props `tooltip`, `a11y` and `table`, which a new
@@ -960,7 +967,7 @@ Marks, each with its smallest call:
 ```ts
 line({ x, y, color })                                  // curve: 'step' | monotoneX, join; fill, stroke: a colour or gradient(); dash: dashed([4, 4], { fromX: x }); hit: nearestOnLine
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
-bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row; maxWidth: the most a bar is across in px; hoverColor: the colour of the bar hoverFocus() or hover() lights
+bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row; maxWidth: the most a bar is across in px; hoverColor: the colour of the bar hoverFocus() or hover() lights; text: (i, value) => string; textFormat: value => string, which the crowded-label step may call with the value axis' ends; textAt: a column of each row's label place on the value axis; textRotate: -90 to 90; textOverlap: 'drop'
 dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
 errorBars({ x, y1, y2, color })                        // point: the observation its hit reports; hitColor: the hit's colour, or one per row
 box({ x, ...fiveNumbers(groups), color })

@@ -172,6 +172,7 @@ export const scripted: readonly ScriptedExample[] = [
     notes: [
       'Neither chart is given theme or colors: they take --swiftplot-text, -muted, -grid and --swiftplot-color-1 and -2 from the rule on the element around them.',
       'The class sets other colours, a font family and --swiftplot-font-size: 14px on the right chart’s section. Its text takes the family at once, and the colours, the size and the layout follow refresh().',
+      'It also gives one kind of text a font of its own: --swiftplot-tick-font-weight: 600 bolds the ticks, and --swiftplot-legend-font-style: italic slants the legend. font: { tick } or { legend } on the chart wins over them.',
       'The greys are light-dark() pairs, so the charts follow the page’s light or dark colour-scheme.',
     ],
   },

@@ -159,6 +159,7 @@ import {
   SPECIMENS_16,
   SPECIMENS_17,
   SPECIMENS_18,
+  SPECIMENS_18_TEXT,
   REACH_KINDS,
   answered,
   specOf,
@@ -25797,6 +25798,40 @@ test('acceptance: the specimens of 0.18 give font to every kind the schema gives
     const el = host();
     (CHARTS[kind] as unknown as Loose)(el, props);
     fontedAs(el, `${kind}Chart`);
+  }
+});
+
+test('acceptance: the specimens of 0.18 give rules and zones their dash, width, hatch and text object on every kind the schema gives them, and the bar its text object, each shown', () => {
+  for (const option of ['rules', 'zones'])
+    expect(
+      SPECIMENS_18_TEXT.filter(([, name]) => name.endsWith(` ${option}`))
+        .map(([kind]) => kind)
+        .sort(),
+    ).toEqual(takers(option).sort());
+  const written = (el: HTMLElement, text: string) =>
+    [...el.querySelectorAll('div')].find(d => d.textContent === text && !d.children.length)!;
+  for (const [kind, name, props] of SPECIMENS_18_TEXT) {
+    const el = host();
+    (CHARTS[kind] as unknown as Loose)(el, props);
+    if (name === 'bar text') {
+      const labels = (on: HTMLElement) =>
+        [...on.querySelectorAll('div')]
+          .filter(d => /^\d+%$/.test(d.textContent!) && !d.children.length)
+          .sort((p, q) => p.textContent!.localeCompare(q.textContent!));
+      const atEnd = host();
+      barChart(atEnd, { ...props, text: { ...(props as { text: object }).text, at: 'end' } } as never);
+      const [capped, ended] = [labels(el), labels(atEnd)];
+      expect(capped.map(d => d.textContent)).toEqual(['200%', '300%', '400%']);
+      for (const [i, d] of capped.entries()) {
+        expect(d.style.transform, name).toContain('rotate(-45deg)');
+        expect(d.getBoundingClientRect().bottom, name).toBeLessThan(
+          ended[i]!.getBoundingClientRect().bottom - 10,
+        );
+      }
+      continue;
+    }
+    const text = written(el, name.endsWith('rules') ? 'goal' : 'band');
+    expect(getComputedStyle(text).color, name).toBe('rgb(255, 0, 0)');
   }
 });
 
