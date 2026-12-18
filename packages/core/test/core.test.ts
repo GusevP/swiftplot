@@ -15749,6 +15749,86 @@ test('hatched zones side by side at 45° or -45° meet as one band, overlapping 
   expect(alphas(out, [86, 92, 95]).map(a => a > 0)).toEqual([true, false, false]);
 });
 
+test('a hatched zone split inside a line, at 1x with a 4 px line and at 1.5x, draws as the whole zone', () => {
+  const was = devicePixelRatio;
+  try {
+    for (const [dpr, hatch] of [
+      [1, { angle: 90, width: 4 }],
+      [1.5, { angle: 90 }],
+      [1.5, { angle: 45, width: 3 }],
+    ] as const) {
+      Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+      const whole = host();
+      plot(whole, { ...HATCHED, marks: [zone({ x1: 0, x2: 10, color: BLUE, hatch })] });
+      const b = snapshot(whole);
+      // Every CSS px of a cut from the plot's left, so one falls inside a line whatever its width and the dpr.
+      for (let cut = 1; cut <= 12; cut++) {
+        const at = `${JSON.stringify(hatch)} at dpr ${dpr}, cut at ${cut} px`;
+        const split = host();
+        plot(split, {
+          ...HATCHED,
+          marks: [
+            zone({ x1: 0, x2: cut / 8, color: BLUE, hatch }),
+            zone({ x1: cut / 8, x2: 10, color: BLUE, hatch }),
+          ],
+        });
+        const a = snapshot(split);
+        let worst = 0;
+        for (let d = 10 * dpr; d < 90 * dpr; d++)
+          for (const y of [30, 54]) worst = Math.max(worst, Math.abs(a(d / dpr, y)[3]! - b(d / dpr, y)[3]!));
+        // Chrome shades a diagonal's edge pixels a few levels apart for other end points at 1.5x; a lost strip is ~100.
+        expect(worst, at).toBeLessThanOrEqual(hatch.angle === 90 ? 2 : 16);
+      }
+    }
+    // The 4 px line from 20 to 24 is there at 23 in the whole zone, so the cut at 13 px falls inside it.
+    Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
+    const thick = host();
+    plot(thick, { ...HATCHED, marks: [upright({ hatch: { angle: 90, width: 4, gap: 6 } })] });
+    expect(alphas(thick, [21, 23, 25]).map(a => a > 100)).toEqual([true, true, false]);
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+});
+
+test('a zone writes its text in a band exactly as wide or as high as it needs at its place, and beside one a pixel short', () => {
+  const wide = { ...HATCHED, width: 200, height: 200 };
+  const placed = (band: object, text: Partial<AnnotationText>) => {
+    const el = host();
+    plot(el, {
+      ...wide,
+      marks: [zone({ ...band, color: BLUE, text: { value: 'No data', ...text } } as ZoneOptions)],
+    });
+    return labelsOf(el).map(styleBox);
+  };
+  const [ref] = placed({ x1: 0, x2: 10 }, {});
+  const w = Math.ceil(ref!.right - ref!.left);
+  // Flush with the plot's right edge at 190, 18 px a unit.
+  const right = (px: number) => ({ x1: 10 - px / 18, x2: 10 });
+  for (const [align, inset] of [
+    ['start', 4],
+    ['end', 4],
+    ['center', 0],
+  ] as const) {
+    const [inside] = placed(right(w + inset), { align });
+    expect([inside!.left >= 190 - w - inset - 0.5, inside!.right <= 190.5], align).toEqual([true, true]);
+    const [beside] = placed(right(w + inset - 1), { align });
+    expect(beside!.right, align).toBeCloseTo(190 - (w + inset - 1) - 4, 0);
+  }
+  // A 16 px line at the bottom edge, 18 px a unit: in an 18 px band at the top or bottom, above a 17 px one; in a
+  // 16 px band in the middle.
+  const bottom = (px: number) => ({ y1: 0, y2: px / 18 });
+  for (const [verticalAlign, need] of [
+    ['top', 18],
+    ['bottom', 18],
+    ['middle', 16],
+  ] as const) {
+    const [inside] = placed(bottom(need), { verticalAlign });
+    expect([inside!.top >= 190 - need - 0.5, inside!.bottom <= 190.5], verticalAlign).toEqual([true, true]);
+    const [beside] = placed(bottom(need - 1), { verticalAlign });
+    expect(beside!.bottom, verticalAlign).toBeCloseTo(190 - (need - 1) - 1, 0);
+  }
+});
+
 test('a zero-width band draws nothing and writes nothing; a hair gap and width draw in finite time', () => {
   const el = host();
   plot(el, { ...HATCHED, marks: [zone({ x1: 5, x2: 5, color: BLUE, alpha: 1, hatch: true, text: 'none' })] });
@@ -15782,7 +15862,7 @@ test('zone() checks its text and hatch when called', () => {
     [{ text: { value: 1 } }, text],
     [{ text: { value: 'a', side: 'left' } }, text],
     [{ text: { value: 'a', color: null } }, text],
-    [{ text: null }, text],
+    [{ text: true }, text],
     [{ text: { value: 'a', align: 'left' } }, "zone: text.align takes 'start', 'center' or 'end'"],
     [
       { text: { value: 'a', verticalAlign: 'center' } },
@@ -15806,15 +15886,15 @@ test('zone() checks its text and hatch when called', () => {
 test('a zone writes its text at each place across and down an x band and a y band, in its colour', () => {
   const wide = { ...HATCHED, width: 200, height: 200 };
   const cases = [
-    ['start', 'top', 50, 12],
-    ['center', 'middle', 100, 92],
-    ['end', 'bottom', 150, 172],
+    ['start', 'top'],
+    ['center', 'middle'],
+    ['end', 'bottom'],
   ] as const;
   for (const band of [
     { x1: 2, x2: 8 },
     { y1: 2, y2: 8 },
   ])
-    for (const [align, verticalAlign, x, top] of cases) {
+    for (const [align, verticalAlign] of cases) {
       const el = host();
       plot(el, {
         ...wide,
@@ -15833,7 +15913,6 @@ test('a zone writes its text at each place across and down an x band and a y ban
       ).toBeCloseTo(across, 5);
       expect(box.top, at).toBeCloseTo(down, 5);
       expect(d!.style.color, at).toBe('rgb(204, 0, 0)');
-      void [x, top];
     }
 });
 
@@ -16216,7 +16295,7 @@ test.each([
   [{ width: Infinity }, 'rule: width takes a number above 0'],
   [{ width: '2' }, 'rule: width takes a number above 0'],
   [{ text: 5 }, 'rule: text takes a string or { value, align, color }'],
-  [{ text: null }, 'rule: text takes a string or { value, align, color }'],
+  [{ text: true }, 'rule: text takes a string or { value, align, color }'],
   [{ text: {} }, 'rule: text takes a string or { value, align, color }'],
   [{ text: { value: 5 } }, 'rule: text takes a string or { value, align, color }'],
   [{ text: { value: 'a', color: 1 } }, 'rule: text takes a string or { value, align, color }'],
@@ -16227,14 +16306,21 @@ test.each([
   expect(() => rule({ y: 1, color: BLUE, ...o } as never)).toThrow(message);
 });
 
-test('rule() takes dashed: undefined, a fractional width and an empty text as 0.17 did', () => {
-  const el = host();
-  plot(el, {
-    ...RULED,
-    marks: [rule({ y: 5, color: BLUE, width: 0.5, text: '', dashed: undefined } as RuleOptions)],
-  });
-  expect(rulesOf(el)).toHaveLength(1);
-  expect(labelsOf(el)).toEqual([]);
+test('rule() and zone() take dashed: undefined, a fractional width and a falsy text, writing nothing, as 0.17 did', () => {
+  for (const text of ['', null, false, 0, Number.NaN, undefined]) {
+    const el = host();
+    plot(el, {
+      ...RULED,
+      marks: [
+        rule({ y: 5, color: BLUE, width: 0.5, text, dashed: undefined } as RuleOptions),
+        rule({ x: 5, color: BLUE, text } as RuleOptions),
+        zone({ x1: 0, x2: 10, color: BLUE, text } as ZoneOptions),
+        zone({ y1: 0, y2: 10, color: BLUE, text } as ZoneOptions),
+      ],
+    });
+    expect(rulesOf(el), String(text)).toHaveLength(2);
+    expect(labelsOf(el), String(text)).toEqual([]);
+  }
 });
 
 test('a rule writes its text at the start, centre or end along its line, in its colour, and on its other side where it does not fit', () => {

@@ -49,11 +49,10 @@ const HATCH = ['angle', 'gap', 'width'];
 
 /** A rule's or a zone's text, checked: `keys` are those its object may have. */
 const textOf = (mark: string, text: unknown, keys: string[]): Partial<AnnotationText> => {
-  const t = typeof text == 'object' ? text : { value: text ?? '' };
-  const { value, align, color } = (t ?? {}) as Partial<AnnotationText>;
+  const t = text && typeof text == 'object' ? text : { value: text || '' };
+  const { value, align, color } = t as Partial<AnnotationText>;
   fail(
-    !t ||
-      typeof value != 'string' ||
+    typeof value != 'string' ||
       (color !== undefined && typeof color != 'string') ||
       Object.keys(t).some(k => !keys.includes(k)),
     `${mark}: text takes a string or { ${keys.join(', ')} }`,
@@ -247,13 +246,13 @@ export function zone(o: ZoneOptions): Mark {
         });
         const x = along(l, r - l, 4 * k, align);
         const y = along(t, b - t, half + 2 * k, verticalAlign);
-        // A band narrower than its text, or lower than its line, has it beside, on the side with more room, and nowhere
+        // A band too narrow or too low for its text at its place has it beside, on the side with more room, and nowhere
         // when that has none.
         const beside =
           'x1' in o
-            ? font.width(value) * dpr > r - l &&
+            ? font.width(value) * dpr + (align == 'center' ? 0 : 4 * k) > r - l &&
               (left + width - r >= l - left ? label(r + 4 * k, y, 'start') : label(l - 4 * k, y, 'end'))
-            : 2 * half > b - t &&
+            : 2 * half + (verticalAlign == 'middle' ? 0 : 2 * k) > b - t &&
               (top + height - b >= t - top ? label(x, b + half + k, align) : label(x, t - half - k, align));
         if (beside ? inPlot(view, font, half)(beside) : y < top + height)
           labels.push(beside || label(x, y, align));
@@ -270,7 +269,8 @@ export function zone(o: ZoneOptions): Mark {
           // half a width in, so a level or upright line fills whole device pixels.
           const [s, c] = [Math.sin((angle * Math.PI) / 180), Math.cos((angle * Math.PI) / 180)];
           const step = Math.max((gap + thick) * dpr, 1);
-          const off = (x: number, y: number) => (x - left) * s + (y - top) * c - (thick * dpr) / 2;
+          const h = (thick * dpr) / 2;
+          const off = (x: number, y: number) => (x - left) * s + (y - top) * c - h;
           const ends = [off(l, t), off(r, t), off(l, b), off(r, b)];
           const [mx, my, long] = [(l + r) / 2, (t + b) / 2, r - l + b - t];
           ctx.save();
@@ -278,7 +278,7 @@ export function zone(o: ZoneOptions): Mark {
           ctx.rect(l, t, r - l, b - t);
           ctx.clip();
           ctx.beginPath();
-          for (let i = Math.ceil(Math.min(...ends) / step); i * step <= Math.max(...ends); i++) {
+          for (let i = Math.ceil((Math.min(...ends) - h) / step); i * step <= Math.max(...ends) + h; i++) {
             const e = i * step - off(mx, my);
             const [px, py] = [mx + s * e, my + c * e];
             ctx.moveTo(px - c * long, py + s * long);

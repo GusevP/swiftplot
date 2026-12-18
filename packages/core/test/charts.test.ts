@@ -5370,6 +5370,23 @@ test('the easy zones take hatch and a text object, and throw what zone() throws 
     }
 });
 
+test('the easy rules and zones write nothing for a falsy text, as on 0.17, at build, on update and with no data', () => {
+  for (const text of ['', null, false, 0, Number.NaN])
+    for (const [name, chart, fields] of SECONDS) {
+      const at = `${name} ${String(text)}`;
+      const marked = { rules: [{ y: 2, text }], zones: [{ y: [0, 1], text }] };
+      expect(() => chart.spec({ data: BOTH, ...fields, ...marked }), at).not.toThrow();
+      expect(() => chart.spec({ data: [], ...fields, ...marked }), at).not.toThrow();
+      const [plain, el] = [host(), host()];
+      chart(plain, { ...BOX, data: BOTH, ...fields, rules: [{ y: 2 }], zones: [{ y: [0, 1] }] });
+      const drawn = chart(el, { ...BOX, data: BOTH, ...fields, ...marked });
+      expect(el.textContent, at).toBe(plain.textContent);
+      expect(() => drawn.update({ ...marked }), at).not.toThrow();
+      expect(() => drawn.update({ data: [], ...marked }), at).not.toThrow();
+      drawn.destroy();
+    }
+});
+
 test("a hatched zone's lines stand apart from its fill on an easy chart in light and dark, at 45° and -45° side by side", () => {
   const rows = Array.from({ length: 11 }, (_, i) => ({ x: i, v: i }));
   for (const theme of ['light', 'dark'] as const) {

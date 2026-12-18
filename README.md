@@ -112,14 +112,14 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | plot-line                      | `plot` and `line` from `swiftplot`                                       |  14.1 |
 | plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  24.6 |
 | line-chart                     | `lineChart` from `swiftplot/charts`                                      |  83.6 |
-| all-charts                     | every chart of `swiftplot/charts`                                        | 107.0 |
+| all-charts                     | every chart of `swiftplot/charts`                                        | 107.1 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  85.6 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  37.6 |
 | react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  43.7 |
-| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  86.3 |
+| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  86.4 |
 | vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  38.2 |
 | vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  44.5 |
-| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  85.2 |
+| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  85.3 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 114.7 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 210.3 before gzip                |  86.7 |
 | cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 297.9 before gzip | 120.3 |
