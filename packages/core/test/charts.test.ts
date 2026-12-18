@@ -5599,12 +5599,14 @@ test('a { y2 } rule or zone throws on a chart with no second axis, at build and 
 });
 
 test('a rule or zone with an object x names itself, at build and on update, and leaves the chart', () => {
-  const said = (what: string) => new RegExp(`^\\w+Chart: ${what}\\.x takes a number, a string or a Date$`);
+  const end = (what: string) => new RegExp(`^\\w+Chart: ${what}\\.x takes a number, a string or a Date$`);
+  const pair = (what: string) => new RegExp(`^\\w+Chart: ${what}\\.x takes a pair \\[from, to\\]$`);
   const wrong = [
-    [{ rules: [{ x: {} }] }, 'rules\\[0\\]'],
-    [{ rules: [{ y: 1 }, { x: [1] }] }, 'rules\\[1\\]'],
-    [{ zones: [{ x: [{}, 3] }] }, 'zones\\[0\\]'],
-    [{ zones: [{ y: [0, 1] }, { x: [3, true] }] }, 'zones\\[1\\]'],
+    [{ rules: [{ x: {} }] }, end('rules\\[0\\]')],
+    [{ rules: [{ y: 1 }, { x: [1] }] }, end('rules\\[1\\]')],
+    [{ zones: [{ x: [{}, 3] }] }, end('zones\\[0\\]')],
+    [{ zones: [{ y: [0, 1] }, { x: [3, true] }] }, end('zones\\[1\\]')],
+    ...[{}, 3, true, [1], [1, 2, 3], 'ab'].map(x => [{ zones: [{ x }] }, pair('zones\\[0\\]')] as const),
   ] as const;
   for (const [label, chart, fields] of SECONDS) {
     const el = host();
@@ -5612,10 +5614,10 @@ test('a rule or zone with an object x names itself, at build and on update, and 
     onTestFinished(() => drawn.destroy());
     const before = ruleTop(el, PURE);
     expect(before, label).toBeDefined();
-    for (const [props, what] of wrong) {
+    for (const [props, said] of wrong) {
       for (const data of [BOTH, []])
-        expect(() => chart.spec({ data, ...fields, ...props }), label).toThrow(said(what));
-      expect(() => drawn.update(props as never), label).toThrow(said(what));
+        expect(() => chart.spec({ data, ...fields, ...props } as never), label).toThrow(said);
+      expect(() => drawn.update(props as never), label).toThrow(said);
       expect(ruleTop(el, PURE), label).toEqual(before);
     }
   }
@@ -5632,11 +5634,12 @@ test('a rule or zone x given a Date, an ISO string, a category, or null as on 0.
       data: BOTH,
       y: 'sun',
       rules: [{ x: new Date(day) }, { x: '2024-01-03' }, { x: null as never }],
-      zones: [{ x: [new Date(day), '2024-01-03'] }],
+      zones: [{ x: [new Date(day), '2024-01-03'] }, { x: [null as never, '2024-01-03'] }],
     }),
   );
   expect(dated.map(o => [o.x ?? o.x1, o.x2])).toEqual([
     [day, day + 864e5],
+    [Number.NaN, Number.NaN],
     [day, undefined],
     [day + 864e5, undefined],
     [Number.NaN, undefined],
@@ -18713,6 +18716,11 @@ test('with horizontal, a y rule or zone and a category as x throw, and update() 
     const flat = /^barChart: (rules|zones)\[0\] takes only x, in numbers, on a horizontal chart$/;
     expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(flat);
     expect(() => barChart(host(), { ...base, ...BOX }).update(props as never)).toThrow(flat);
+  }
+  for (const x of [{}, 3, [1], 'ab']) {
+    const pair = /^barChart: zones\[0\]\.x takes a pair \[from, to\]$/;
+    expect(() => barChart.spec({ ...base, zones: [{ x }] } as never)).toThrow(pair);
+    expect(() => barChart(host(), { ...base, ...BOX }).update({ zones: [{ x }] } as never)).toThrow(pair);
   }
   const wrongTypes = () => {
     // @ts-expect-error a rule on y takes a number

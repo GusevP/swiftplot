@@ -377,6 +377,8 @@ function overlays(
       const o = { key: `zone:${i}`, text: z.text, hatch: z.hatch, color: z.color ?? theme.muted };
       let on;
       if (z.x) {
+        if (!Array.isArray(z.x) || z.x.length !== 2)
+          throw new Error(`${name}: ${what}.x takes a pair [from, to]`);
         const [a, b] = [at(z.x[0], what), at(z.x[1], what)];
         const half = onBand ? 0.5 : 0;
         on = { x1: Math.min(a, b) - half, x2: Math.max(a, b) + half };
