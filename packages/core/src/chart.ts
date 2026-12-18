@@ -140,17 +140,14 @@ export function plot(el: HTMLElement, options: Options): Chart {
   const root = doc.createElement('div');
   root.style.cssText =
     'position:relative;font-family:inherit;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;line-height:normal;pointer-events:auto';
-  // A microtask, so that ready is taken after a new string's first width has asked for its face; once for a whole layout.
+  // A microtask, so that ready is taken after a new string's first width has asked for its face; once for a whole layout, and once for a whole load.
   let asking = false;
-  let measured = new Set<Measured>();
-  const added = (f: Measured) => {
+  let measured = new Set<Font>();
+  const added = (f: Font) => {
     measured.add(f);
     if (asking) return;
     asking = true;
-    queueMicrotask(() => {
-      asking = false;
-      reloaded();
-    });
+    queueMicrotask(reloaded);
   };
   let given = fontOf(doc, '', 12, false, added);
   // `given` is what --swiftplot-font-size gives, which a feature's fonts are made from; `font` the base the chart uses.
@@ -1282,21 +1279,20 @@ export function plot(el: HTMLElement, options: Options): Chart {
     if (refresh(false, 'size', true)) sync();
     report();
   };
-  // Every font the chart holds, its variants, and each font that measured since the last call, as one a font has let go of, measure again.
+  // Once a load ends, the chart's fonts, their variants and each font that measured during it, as one a font has let go of, measure again; a feature's own Font need not.
   const reloaded = () => {
-    const was = given;
     const faces = doc.fonts as FontFaceSet | undefined;
-    const taken = [...measured];
-    measured = new Set();
     if (faces?.status === 'loading')
       void faces.ready.then(() => {
-        if (
-          !destroyed &&
-          given === was &&
-          [given, ...(Object.values(fonts) as Measured[]), ...taken].map(f => f.remeasure()).includes(true)
-        )
-          reflow();
+        asking = false;
+        const taken = [...measured.add(given), ...Object.values(fonts)];
+        measured = new Set();
+        if (!destroyed && taken.map(f => (f as Partial<Measured>).remeasure?.()).includes(true)) reflow();
       });
+    else {
+      asking = false;
+      measured = new Set();
+    }
   };
   const teardown = () => {
     destroyed = true;
@@ -1444,7 +1440,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       } finally {
         moved = false;
       }
-      if (refonted) reloaded();
+      if (refonted) added(font);
       report();
     },
     destroy: teardown,

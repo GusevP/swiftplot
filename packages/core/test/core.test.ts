@@ -33350,6 +33350,95 @@ test('fonts(): a tick font measured before a face starts loading, and let go of 
   expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
 });
 
+test("a feature's own Font, which cannot measure again, leaves the fonts the chart holds measured again and the chart laid out again once a web font has loaded", async () => {
+  const value = 'eight chars';
+  const { name, face } = await wideCentre(value);
+  const el = inFamily(`${name}, monospace`);
+  const onLayout = vi.fn();
+  let own: Font | undefined;
+  const wrapped: Feature = chart => {
+    chart.typeset((_, font) => {
+      own = {
+        family: font.family,
+        size: font.size,
+        css: font.css,
+        exact: font.exact,
+        width: s => font.width(s),
+        in: (...a) => font.in(...a),
+      };
+      return { tick: own };
+    });
+    return { destroy() {} };
+  };
+  plot(el, { ...NUMBERS, y: band({ label: '', categories: [value] }), use: [wrapped, onLayoutOf(onLayout)] });
+  expect(own && 'remeasure' in own).toBe(false);
+  const before = leftOf(onLayout);
+  expect(face.status).toBe('loading');
+  await face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+});
+
+test('fonts(): one load measures the widths the chart holds again in one pass, however many updates measured new strings during it', async () => {
+  const value = 'eight chars';
+  const remeasured = async (texts: string[]) => {
+    const { name, face } = await wideCentre(value);
+    const el = inFamily(`${name}, monospace`);
+    const onLayout = vi.fn();
+    const chart = plot(el, {
+      ...NUMBERS,
+      y: band({ label: '', categories: [value] }),
+      use: [fonts({ tick: { weight: 700 } }), onLayoutOf(onLayout)],
+    });
+    const before = leftOf(onLayout);
+    for (const text of texts) {
+      chart.update({ marks: [rule({ x: 0.5, color: RED, text })] });
+      await Promise.resolve();
+    }
+    expect(face.status).toBe('loading');
+    const measuring = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText');
+    try {
+      await face.loaded;
+      await document.fonts.ready;
+      await nextFrame();
+      expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+      return [value, 'three'].map(s => measuring.mock.calls.filter(([m]) => m === s).length);
+    } finally {
+      measuring.mockRestore();
+    }
+  };
+  const once = await remeasured(['three']);
+  expect(once[0]).toBeGreaterThan(0);
+  expect(await remeasured(['one', 'two', 'three'])).toEqual(once);
+});
+
+test('a face that loads after one load has ended, in the family update() reads while it loads, measures the chart again', async () => {
+  const value = 'eight chars';
+  const first = await wideCentre(value);
+  const el = inFamily(`${first.name}, monospace`);
+  const onLayout = vi.fn();
+  const chart = plot(el, {
+    ...NUMBERS,
+    y: band({ label: '', categories: [value] }),
+    use: [onLayoutOf(onLayout)],
+  });
+  const before = leftOf(onLayout);
+  await first.face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+  const second = await wideCentre(value);
+  el.style.fontFamily = `${second.name}, monospace`;
+  chart.update({ theme: { ...light } });
+  expect(leftOf(onLayout)).toBe(before);
+  expect(second.face.status).toBe('loading');
+  await second.face.loaded;
+  await document.fonts.ready;
+  await nextFrame();
+  expect(leftOf(onLayout)).toBeGreaterThan(before + 10);
+});
+
 test('fonts(): the variables alone style the chart, and an option wins over them', () => {
   const css =
     '--swiftplot-tick-font-weight: 700; --swiftplot-axis-title-font-style: italic; --swiftplot-font-weight: 300';
