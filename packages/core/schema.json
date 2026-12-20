@@ -1250,7 +1250,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -3883,7 +3883,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -6332,7 +6332,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -17995,7 +17995,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {

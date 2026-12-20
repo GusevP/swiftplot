@@ -1653,8 +1653,8 @@ On `lineChart`:
 | `scales.x.grid.display` | `grid` | swiftplot draws the horizontal lines, where Chart.js draws both: `'both'` adds the vertical ones, `false` leaves them out. |
 | `scales.x.display: false` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `scales.y.type: 'logarithmic'` | `yAxis.scale` | `'log'`. |
-| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the x under the pointer. |
-| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the pointer's x. |
+| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the row nearest the pointer's x. |
+| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x. |
 | `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns the box off, and `dim: false` and `crosshair: false` what else the pointer shows. |
 | `plugins.tooltip.callbacks.label` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `plugins.tooltip.external` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it. |

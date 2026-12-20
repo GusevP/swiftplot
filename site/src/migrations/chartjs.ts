@@ -204,12 +204,12 @@ export const chartjs: Migration = {
         {
           theirs: "interaction: { mode: 'index', intersect: false }",
           ours: ['tooltip'],
-          note: "What a line's tooltip does already: it lists every series at the x under the pointer.",
+          note: "What a line's tooltip does already: it lists every series at the row nearest the pointer's x.",
         },
         {
           theirs: "interaction: { mode: 'nearest' }",
           ours: ['hit'],
-          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the pointer's x.",
+          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x.",
         },
         {
           theirs: 'plugins.tooltip',

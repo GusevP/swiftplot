@@ -245,9 +245,9 @@ type Ended = {
 export type XTooltipIntervalProps = XTooltipProps & Ended;
 /** NearestTooltipProps on a chart with error bars, which also takes the words round their ends. */
 export type NearestTooltipIntervalProps = NearestTooltipProps & Ended;
-/** An easy chart's tooltip that reads every series at the pointer's x: what is given replaces the chart's own. */
+/** An easy chart's tooltip that reads every series at the row nearest the pointer's x: what is given replaces the chart's own. */
 export type XTooltipProps = TooltipBase & {
-  /** Reads every series at the pointer's x, as the chart does without it. */
+  /** Reads every series at the row nearest the pointer's x, as the chart does without it. */
   mode?: 'x';
   /**
    * The first line, for the x read: a function, given on a band axis the index of the column and its category, or
