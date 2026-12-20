@@ -59,7 +59,7 @@ import {
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
-import { contextMock, errors } from './errors.js';
+import { MockContext, contextMock, errors } from './errors.js';
 import { shows, swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -361,7 +361,7 @@ test.each([
   (_, mocked) => {
     const calls: string[] = [];
     const el = host();
-    if (mocked) vi.stubGlobal('CanvasRenderingContext2D', class {});
+    if (mocked) vi.stubGlobal('CanvasRenderingContext2D', MockContext);
     if (mocked)
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
         this: HTMLCanvasElement,
@@ -406,7 +406,7 @@ test.each([
   (_, mocked) => {
     const clips: number[] = [];
     if (mocked) {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
         const mock = contextMock();
         return new Proxy(mock, { get: (t, k) => (k === 'clip' ? () => void clips.push(1) : t[k]) });
@@ -612,7 +612,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
     },
   ],
@@ -737,14 +737,14 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
     },
   ],
   [
     'a canvas mock and matchMedia stubbed, as a jsdom setup does',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
       vi.stubGlobal('matchMedia', () => ({
         matches: false,
@@ -921,7 +921,7 @@ test.each([
   [
     'no context from getContext',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     },
   ],
@@ -944,7 +944,7 @@ test('with a 2D context from a canvas mock whenSettled resolves at once for a ch
     construct: () => mock,
     set: () => true,
   });
-  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.stubGlobal('CanvasRenderingContext2D', MockContext);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
   await expect(
     whenSettled(lineChart(host(), { ...SIZE, data: ramp(3), animate: false })),
@@ -1028,7 +1028,7 @@ test('dots wider than the chart lay out without a canvas, their margins finite a
 
 test('with CanvasRenderingContext2D but no context from getContext the chart is the same', () => {
   const seen = errors();
-  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.stubGlobal('CanvasRenderingContext2D', MockContext);
   const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   const el = host();
   const onLayout = vi.fn();
@@ -1049,7 +1049,7 @@ test('without a canvas, a host sized by its inline style takes that size', () =>
 });
 
 test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
-  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.stubGlobal('CanvasRenderingContext2D', MockContext);
   const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
@@ -1074,7 +1074,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -1403,7 +1403,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -1456,7 +1456,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -1494,7 +1494,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -2109,7 +2109,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
     },
   ],
@@ -2177,7 +2177,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
     },
   ],

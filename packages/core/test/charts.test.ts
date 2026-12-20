@@ -2075,7 +2075,7 @@ test('lineChart over categories reads its values between columns as before its t
   const px = (x: number) => ((x + 0.5) * 100) / 3;
   const read = (yAxis?: { scale: 'log' }) => {
     const el = host();
-    lineChart(el, { data, ...BOX, ...(yAxis && { yAxis }) });
+    lineChart(el, { data, ...BOX, curve: 'linear', ...(yAxis && { yAxis }) });
     return [1, 1.4, 1.6].map(x => (hover(el, px(x), 50), tipRows(el)));
   };
   expect(read()).toEqual([
@@ -2467,15 +2467,20 @@ test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, s
   const data = [0, 10, 0].map((v, t) => ({ t, v, w: v }));
   const sampled = (o: Options) => o.marks.map(m => m.sampleAtX!(0.5));
   expect(sampled(lineChart.spec({ data, y: 'v', curve: 'smooth' }))).toEqual([6.25]);
-  expect(sampled(lineChart.spec({ data, y: 'v' }))).toEqual([5]);
+  expect(sampled(lineChart.spec({ data, y: 'v', curve: 'linear' }))).toEqual([5]);
+  expect(sampled(lineChart.spec({ data, y: 'v' }))).toEqual([6.25]);
+  expect(sampled(areaChart.spec({ data, y: 'v' }))).toEqual([{ y1: 0, y2: 6.25, band: false }]);
   expect(sampled(areaChart.spec({ data, y: 'v', curve: 'smooth' }))).toEqual([
     { y1: 0, y2: 6.25, band: false },
   ]);
   const stacked = { data, y: ['v', 'w'], stack: true, ...BOX } as const;
   const [smooth, straight] = [host(), host()];
   areaChart(smooth, { ...stacked, curve: 'smooth' });
-  areaChart(straight, stacked);
+  areaChart(straight, { ...stacked, curve: 'linear' });
   expect(drawn(smooth)).not.toBe(drawn(straight));
+  const unsaid = host();
+  areaChart(unsaid, stacked);
+  expect(drawn(unsaid)).toBe(drawn(smooth));
 });
 
 test('areaChart unstacked: a missing y is a gap that join bridges; curve, sorting and long data are as for lineChart', () => {
@@ -5778,7 +5783,12 @@ test('the x of a rule or a zone is a number, a date as the data writes them, or 
 });
 
 test('lineChart passes fill to the line; an equal copy of fill, rules, zones and a log scale sends nothing', () => {
-  expect(lineChart.spec({ data: BOTH, y: 'sun' }).marks[0]!.options).not.toHaveProperty('fill');
+  expect(lineChart.spec({ data: BOTH, y: 'sun' }).marks[0]!.options).toMatchObject({ fill: true });
+  expect(lineChart.spec({ data: BOTH, y: 'sun', fill: false }).marks[0]!.options).toMatchObject({
+    fill: false,
+  });
+  for (const m of lineChart.spec({ data: BOTH, y: ['sun', 'rain'] }).marks)
+    expect(m.options).not.toHaveProperty('fill');
   const fade = gradient(0.4, 0);
   for (const fill of [true, fade])
     expect(lineChart.spec({ data: BOTH, y: 'sun', fill }).marks[0]!.options).toMatchObject({ fill });
@@ -5824,15 +5834,18 @@ test('lineChart fill: true draws the fade it drew on 0.12.0, and a gradient as p
   expect(draw(true)).toBe(fade);
   expect(draw(plain(gradient(0.18, 0)))).toBe(fade);
   expect(draw(plain(gradient(RED, BLUE, 'right')))).toBe(blend);
-  expect(draw()).not.toBe(fade);
-  expect(draw('#00ff00' as never)).not.toBe(draw());
+  expect(draw()).toBe(fade);
+  expect(draw(false)).not.toBe(fade);
+  expect(draw('#00ff00' as never)).not.toBe(draw(false));
   const el = host();
   const c = lineChart(el, props);
   for (const [fill, want] of [
     [true, fade],
     [plain(gradient(RED, BLUE, 'right')), blend],
-    [null, draw()],
-    [false, draw()],
+    [false, draw(false)],
+    [null, fade],
+    [false, draw(false)],
+    [undefined, fade],
   ] as const) {
     c.update({ fill: fill as never });
     expect(drawn(el), JSON.stringify(fill)).toBe(want);
@@ -7863,7 +7876,7 @@ test('a cumulative wide chart snaps to the x column its series share without bui
 
 test('turning cumulative on and off with update snaps the tooltip to rows and stops snapping it', () => {
   const el = host();
-  const c = lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), ...BOX });
+  const c = lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), ...BOX, curve: 'linear' });
   c.update({ cumulative: true });
   hover(el, 45, 50);
   expect(tipRows(el)).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
@@ -9756,7 +9769,7 @@ test('comboChart fits a window to its lines as drawn at the edges, as lineChart 
   ] as [number, number][]) {
     const [combo, plain] = [host(), host()];
     comboChart(combo, { ...props, ...fit, lines: 'v', view: { x } });
-    lineChart(plain, { ...props, ...fit, y: 'v', view: { x } });
+    lineChart(plain, { ...props, ...fit, y: 'v', view: { x }, fill: false });
     expect(drawn(combo)).toBe(drawn(plain));
   }
 });
@@ -9931,7 +9944,7 @@ test("comboChart's lines draw as lineChart's with each curve and join: gaps, run
           const props = { ...look, data: { n, v }, curve, join, ...more };
           const [combo, line] = [host(), host()];
           comboChart(combo, { ...props, x: 'n', lines: 'v' } as never);
-          lineChart(line, { ...props, x: 'n', y: 'v' } as never);
+          lineChart(line, { ...props, x: 'n', y: 'v', fill: false } as never);
           const of = [kind, curve, join, Object.keys(more)].join();
           expect(drawn(combo) === drawn(line), of).toBe(true);
         }
@@ -9956,11 +9969,17 @@ test('comboChart update of curve and of join rebuilds the lines, and leaving the
   const c = comboChart(el, props);
   const plain = drawn(el);
   const seen = new Set([plain]);
-  for (const p of [{ curve: 'smooth' }, { curve: 'step' }, { join: true }, { curve: 'linear' }] as const) {
+  for (const p of [
+    { curve: 'linear' },
+    { curve: 'step' },
+    { join: true },
+    { curve: 'smooth' },
+    { curve: 'linear' },
+  ] as const) {
     c.update(p);
     seen.add(drawn(el));
   }
-  expect(seen.size).toBe(5);
+  expect(seen.size).toBe(6);
   const fresh = host();
   comboChart(fresh, { ...props, curve: 'linear', join: true });
   expect(drawn(el)).toBe(drawn(fresh));
@@ -9989,7 +10008,7 @@ test('lineChart takes curve with compare, which comboChart does not have', () =>
   ]);
   const [bent, straight] = [host(), host()];
   lineChart(bent, { ...BOX, ...props, curve: 'smooth' });
-  lineChart(straight, { ...BOX, ...props });
+  lineChart(straight, { ...BOX, ...props, curve: 'linear' });
   expect(drawn(bent)).not.toBe(drawn(straight));
 });
 
@@ -21007,9 +21026,10 @@ test('a sparkline areaChart fills from its top edge to the bottom one, edge to e
 
 test('a sparkline of a constant series draws one level line in the middle', () => {
   const el = host();
-  lineChart(el, { ...TILE, data: [3, 3, 3], sparkline: true });
+  lineChart(el, { ...TILE, data: [3, 3, 3], sparkline: true, fill: false });
   const { box, edges } = inkOf(el);
-  expect([box[0], box[2]]).toEqual([edges[0], edges[2]]);
+  // The plot stops half the 2 px line short of each edge.
+  expect([box[0]! - edges[0]!, edges[2]! - box[2]!]).toEqual([devicePixelRatio, devicePixelRatio]);
   expect(box[1]).toBeGreaterThanOrEqual(14 * devicePixelRatio);
   expect(box[3]).toBeLessThanOrEqual(18 * devicePixelRatio);
 });
@@ -21205,7 +21225,7 @@ test('sparkline hides the axis of a y2 series unless given y2Axis, and keeps a d
   expect(kept.y!.hidden).toBeUndefined();
   const onLayout = vi.fn<(layout: Layout) => void>();
   lineChart(host(), { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, margin: { top: 5 }, onLayout });
-  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 5, right: 0.75, bottom: 0.75, left: 0.75 });
+  expect(onLayout.mock.lastCall![0].margin).toEqual({ top: 5, right: 1, bottom: 1, left: 1 });
 });
 
 test('sparkline false or left out builds as before; turned on and off by update; an equal copy of last sends nothing', () => {
@@ -21986,6 +22006,7 @@ test('points with join stand on the rows with a value, not where the line crosse
     yAxis: { domain: [0, 4] },
     join: true,
     points: true,
+    fill: false,
   });
   const i = internalsOf(c);
   const below = (x: number) => pixel(el, i.xPx(x), i.yPx(2) + 2);
@@ -22001,6 +22022,7 @@ test('points with cumulative stand on the running totals, none on a row without 
     data: [1, null, 3],
     cumulative: true,
     points: true,
+    fill: false,
     xAxis: { domain: [-1, 3] },
     yAxis: { domain: [0, 5] },
   });
@@ -22332,6 +22354,7 @@ test('25,000 rows with points draw their dots on the WebGL layer, and the pointe
     x: 'x' as const,
     y: 'a' as const,
     yAxis: { domain: [0, 4] as [number, number] },
+    fill: false,
   };
   const el = host();
   const c = lineChart(el, { ...A11Y_BOX, ...props, points: { r: 6 } });
@@ -22358,10 +22381,10 @@ const FLAT_AXES = {
   yAxis: { domain: [0, 4] as [number, number] },
 };
 
-test('lineChart lineWidth paints the line that wide, redraws on update, an equal value sends nothing, and left out it is 1.5 px', () => {
+test('lineChart lineWidth paints the line that wide, redraws on update, an equal value sends nothing, and left out it is 2 px', () => {
   const el = host();
-  const c = lineChart(el, { ...FLAT, ...FLAT_AXES, y: 'a' });
-  expect(inkDown(el, 30)).toBeCloseTo(1.5, 0);
+  const c = lineChart(el, { ...FLAT, ...FLAT_AXES, y: 'a', fill: false });
+  expect(inkDown(el, 30)).toBeCloseTo(2, 0);
   const update = vi.spyOn(c.chart, 'update');
   c.update({ lineWidth: 4 });
   expect(keysOf(update)).toEqual([['marks']]);
@@ -22372,9 +22395,9 @@ test('lineChart lineWidth paints the line that wide, redraws on update, an equal
   c.update({ lineWidth: 2.5 });
   expect(inkDown(el, 30)).toBeCloseTo(2.5, 0);
   c.update({ lineWidth: undefined });
-  expect(inkDown(el, 30)).toBeCloseTo(1.5, 0);
+  expect(inkDown(el, 30)).toBeCloseTo(2, 0);
   const built = host();
-  lineChart(built, { ...FLAT, ...FLAT_AXES, y: 'a', lineWidth: 4 });
+  lineChart(built, { ...FLAT, ...FLAT_AXES, y: 'a', lineWidth: 4, fill: false });
   expect(inkDown(built, 30)).toBeCloseTo(4, 0);
 });
 
@@ -22392,7 +22415,7 @@ test('comboChart lineWidth widens its lines and y2Lines and leaves the bars as t
   const c = comboChart(el, props);
   const lines = () => [inkDown(el, 30, 0, 50), inkDown(el, 30, 50, 85)];
   const bar = pixel(el, 50, 95);
-  expect(lines().map(w => Math.round(w * 2) / 2)).toEqual([1.5, 1.5]);
+  expect(lines().map(w => Math.round(w * 2) / 2)).toEqual([2, 2]);
   c.update({ lineWidth: 4 });
   expect(lines().map(w => Math.round(w))).toEqual([4, 4]);
   expect(pixel(el, 50, 95)).toEqual(bar);
@@ -22429,7 +22452,15 @@ test("lineWidth reaches compare's earlier series, and a sparkline keeps its plot
   was.update({ lineWidth: 4 });
   expect(previous()).toBeCloseTo(4, 0);
   const tile = host();
-  const spark = lineChart(tile, { ...TILE, data: SPARK, x: 'x', y: 'a', sparkline: true, lineWidth: 1 });
+  const spark = lineChart(tile, {
+    ...TILE,
+    data: SPARK,
+    x: 'x',
+    y: 'a',
+    sparkline: true,
+    lineWidth: 1,
+    fill: false,
+  });
   expect(inkDown(tile, 40)).toBeCloseTo(1, 0);
   spark.update({ lineWidth: 4 });
   expect(inkDown(tile, 40)).toBeGreaterThan(3.5);
@@ -22509,6 +22540,113 @@ test('lineWidth 0 paints no line, dashed or not, at build and on update, and kee
   expect(lastHit(onHover)).toMatchObject({ row: 1 });
   c.update({ lineWidth: undefined });
   expect(inkDown(el, 30, 40, 50)).toBeGreaterThan(0.5);
+});
+
+const LOOKED = (o: Options) =>
+  o.marks
+    .filter(m => m.type === 'line')
+    .map(m => {
+      const { width, curve, fill } = m.options as { width?: number; curve?: unknown; fill?: unknown };
+      return [m.group, width, curve, fill];
+    });
+
+test('a lineChart of one series is 2 px, smooth and tinted by default; several series, y2, compare and lineWidth 0 have no tint; a combo and an area are smooth', () => {
+  const one = { data: BOTH, y: 'sun' } as const;
+  expect(LOOKED(lineChart.spec(one))).toEqual([['sun', 2, monotoneX, true]]);
+  expect(LOOKED(lineChart.spec({ ...one, y: ['sun', 'rain'] }))).toEqual([
+    ['sun', 2, monotoneX, undefined],
+    ['rain', 2, monotoneX, undefined],
+  ]);
+  expect(LOOKED(lineChart.spec({ ...one, y2: 'rain' }))).toEqual([
+    ['sun', 2, monotoneX, undefined],
+    ['rain', 2, monotoneX, undefined],
+  ]);
+  expect(LOOKED(lineChart.spec({ ...one, compare: { days: 1 } }))).toEqual([
+    ['sun', 2, monotoneX, undefined],
+    ['previous', 2, monotoneX, undefined],
+  ]);
+  expect(LOOKED(lineChart.spec({ ...one, compare: { days: 30 } }))).toEqual([
+    ['sun', 2, monotoneX, undefined],
+  ]);
+  expect(LOOKED(lineChart.spec({ ...one, lineWidth: 0 }))).toEqual([['sun', 0, monotoneX, undefined]]);
+  expect(LOOKED(lineChart.spec({ ...one, lineWidth: 0, fill: true }))).toEqual([['sun', 0, monotoneX, true]]);
+  expect(LOOKED(lineChart.spec({ ...one, curve: 'step' }))).toEqual([['sun', 2, 'step', true]]);
+  expect(LOOKED(lineChart.spec({ ...one, fill: false, curve: 'linear', lineWidth: 1.5 }))).toEqual([
+    ['sun', 1.5, 'linear', false],
+  ]);
+  expect(LOOKED(lineChart.spec({ ...one, data: [] as typeof BOTH }))).toEqual([]);
+  expect(LOOKED(comboChart.spec({ data: BOTH, x: 'date', lines: 'sun', bars: 'wind' }))).toEqual([
+    ['sun', 2, monotoneX, undefined],
+  ]);
+  expect(areaChart.spec(one).marks.map(m => (m.options as { curve?: unknown }).curve)).toEqual([monotoneX]);
+  expect(
+    areaChart.spec({ ...one, curve: 'linear' }).marks.map(m => (m.options as { curve?: unknown }).curve),
+  ).toEqual(['linear']);
+});
+
+test('the default line draws as smooth, 2 px and fill: true given, on one row, gaps, a series with no value and no rows', () => {
+  for (const data of [[3], [1, 5, 2, 8], [1, null, 4, 2, null, 6], [null, null], []]) {
+    const [plain, said] = [host(), host()];
+    lineChart(plain, { ...BOX, data });
+    lineChart(said, { ...BOX, data, curve: 'smooth', lineWidth: 2, fill: true });
+    expect(drawn(plain), JSON.stringify(data)).toBe(drawn(said));
+  }
+  const [tinted, bare] = [host(), host()];
+  lineChart(tinted, { ...FLAT, ...FLAT_AXES, y: 'a' });
+  lineChart(bare, { ...FLAT, ...FLAT_AXES, y: 'a', fill: false });
+  expect(pixel(tinted, 30, 70)[3]).toBeGreaterThan(0);
+  expect(pixel(bare, 30, 70)[3]).toBe(0);
+});
+
+test('update moves the default tint with the series: to two and back, to compare, to y2, to lineWidth 0, from fill: false to none, each as built fresh', () => {
+  const start = { ...BOX, data: BOTH, y: 'sun' } as Record<string, unknown>;
+  const el = host();
+  const c = lineChart(el, start as never);
+  const tinted = drawn(el);
+  const fresh = (p: object) => {
+    const f = host();
+    lineChart(f, p as never);
+    return drawn(f);
+  };
+  let props = start;
+  for (const [change, tint] of [
+    [{ y: ['sun', 'rain'] }, false],
+    [{ y: 'sun' }, true],
+    [{ compare: { days: 1 } }, false],
+    [{ compare: undefined }, true],
+    [{ y2: 'rain' }, false],
+    [{ y2: undefined }, true],
+    [{ lineWidth: 0 }, false],
+    [{ lineWidth: undefined }, true],
+    [{ fill: false }, false],
+    [{ fill: undefined }, true],
+  ] as const) {
+    c.update(change as never);
+    props = { ...props, ...change };
+    const of = JSON.stringify(change);
+    expect(drawn(el), of).toBe(fresh(props));
+    if (tint) expect(drawn(el), of).toBe(tinted);
+    else expect(drawn(el), of).not.toBe(tinted);
+  }
+  const update = vi.spyOn(c.chart, 'update');
+  c.update({ curve: 'smooth', lineWidth: 2, fill: true });
+  c.update({ curve: undefined, lineWidth: undefined, fill: undefined });
+  expect(update).not.toHaveBeenCalled();
+});
+
+test('mount() and plot() with an explicit line() draw it 1.5 px, straight and untinted, as on 0.18.1', () => {
+  const spec = lineChart.spec({ ...FLAT, ...FLAT_AXES, y: 'a' });
+  const mark = () => line({ x: Float64Array.of(0, 5, 10), y: Float64Array.of(2, 2, 2), color: RED });
+  expect(line({ x: Float64Array.of(0, 1), y: Float64Array.of(0, 10), color: RED }).sampleAtX!(0.5)).toBe(5);
+  for (const draw of [
+    (el: HTMLElement) => mount(el, { ...spec, animate: false, marks: [mark()] }),
+    (el: HTMLElement) => plot(el, { ...spec, marks: [mark()] }),
+  ]) {
+    const el = host();
+    draw(el);
+    expect(inkDown(el, 30)).toBeCloseTo(1.5, 0);
+    expect(pixel(el, 30, 70)[3]).toBe(0);
+  }
 });
 
 const CAPPED_SPREAD = [
@@ -23174,7 +23312,7 @@ test("acceptance: ctsim's trial sizing power line is a comboChart with points, l
   expect(beside(plain)[3]).toBe(0);
   const flat = l.yPx!(0.9, 'y2');
   expect(inkDown(el, Math.round(l.xPx!(350)), flat - 8, flat + 8)).toBeCloseTo(2, 1);
-  expect(inkDown(plain, Math.round(l.xPx!(350)), flat - 8, flat + 8)).toBeCloseTo(1.5, 1);
+  expect(inkDown(plain, Math.round(l.xPx!(350)), flat - 8, flat + 8)).toBeCloseTo(2, 1);
 });
 
 test("acceptance: ctsim's histogram passes its bin edges as xAxis.ticks in place of a custom scale, and every edge is drawn", () => {
@@ -23215,8 +23353,8 @@ test('each option of 0.12 reaches every kind that takes it, and is absent withou
     ['comboChart', w => comboChart.spec({ ...combo, lineWidth: w })],
   ];
   for (const [label, spec] of lineWidth) {
-    expect(widths(spec(2)), label).toEqual([2, 2]);
-    expect(widths(spec()), label).toEqual([undefined, undefined]);
+    expect(widths(spec(4)), label).toEqual([4, 4]);
+    expect(widths(spec()), label).toEqual([2, 2]);
   }
 
   const caps = (o: Options) => of(o, 'bar').map(m => (m.options as { maxWidth?: number }).maxWidth);

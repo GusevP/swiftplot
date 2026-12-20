@@ -580,6 +580,7 @@ function sampled(
 }
 
 const BAR_TEXT = ['format', 'at', 'rotate', 'overlap'];
+const LINE_WIDTH = 2;
 const NUMBER_KEY =
   /^(style|currency\w*|unit\w*|(min|max)imum\w+|notation|compactDisplay|signDisplay|useGrouping|rounding\w+|trailingZeroDisplay|localeMatcher|numberingSystem)$/;
 
@@ -917,13 +918,18 @@ export function xy(
         : bySeries(typeof group === 'object' ? group : undefined, ids, i => ys[i]!.inGroup).map((g, i) =>
             g === undefined ? `series:${ids[i]}` : `group:${g}`,
           );
+    const curve = p.curve ?? 'smooth';
+    const lineWidth = p.lineWidth ?? LINE_WIDTH;
+    // A compare chart counts as several series even with no earlier rows to draw.
+    const fill =
+      p.fill ?? ((kind === 'line' && ys.length === 1 && !compare && p.lineWidth !== 0) || undefined);
     const deps = [
       ys,
       stacked,
       ...(stacks ?? []),
-      p.curve,
+      curve,
       p.join,
-      p.fill,
+      fill,
       ticked ? radius : radii,
       p.alpha,
       p.ring,
@@ -938,7 +944,7 @@ export function xy(
       ),
       dashFrom,
       lined && p.hit !== false,
-      lined && p.lineWidth,
+      lined && lineWidth,
       capping && p.maxBarWidth,
       hoverColor,
       cmp,
@@ -963,7 +969,7 @@ export function xy(
     };
     const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
-      const fill = p.fill === true ? gradient(0.18, 0) : blended(p.fill || undefined);
+      const shade = fill === true ? gradient(0.18, 0) : blended(fill || undefined);
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
         if (scatter) {
@@ -992,7 +998,7 @@ export function xy(
           x: r.x,
           y: r.y,
           color: colors[i]!,
-          curve: p.curve === 'smooth' ? monotoneX : p.curve,
+          curve: curve === 'smooth' ? monotoneX : curve,
           join: p.join,
           ...(r.yAxis && { yAxis: r.yAxis }),
         };
@@ -1058,17 +1064,17 @@ export function xy(
               const made = line(
                 defined({
                   ...o,
-                  fill,
+                  fill: shade,
                   dash:
                     dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
                   hit: p.hit === false ? undefined : nearestOnLine,
                   alpha: fade(i),
-                  width: p.lineWidth,
-                  ...(p.lineWidth === 0 && { stroke: 'transparent' }),
+                  width: lineWidth,
+                  ...(lineWidth === 0 && { stroke: 'transparent' }),
                 }),
               );
-              // Keyed by the props as given, as when line() took them: an update keeps the mark as it did on 0.12.
-              return { ...made, options: defined({ ...made.options, fill: p.fill, dash, dashFrom: fromX }) };
+              // Keyed by the fill as a prop, not the paint made of it: an update keeps the mark as it did on 0.12.
+              return { ...made, options: defined({ ...made.options, fill, dash, dashFrom: fromX }) };
             })
           : area(
               defined({

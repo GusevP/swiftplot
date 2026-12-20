@@ -16,6 +16,18 @@ export function errors(dom = (globalThis as { jsdom?: Jsdom }).jsdom) {
   return seen;
 }
 
+/** CanvasRenderingContext2D as vitest-canvas-mock defines it, its colours with a getter as well as a setter. */
+export class MockContext {
+  get fillStyle(): unknown {
+    return '';
+  }
+  set fillStyle(_: unknown) {}
+  get strokeStyle(): unknown {
+    return '';
+  }
+  set strokeStyle(_: unknown) {}
+}
+
 /** A 2D context that answers everything, as vitest-canvas-mock gives. */
 export const contextMock = () => {
   // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does

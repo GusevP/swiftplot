@@ -355,12 +355,12 @@ test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges
   const words = (el: HTMLElement) =>
     [...el.querySelectorAll('div')].filter(d => !d.children.length && !d.hidden && d.textContent);
   const data = rows(x => x / 10);
-  const tile = { data, width: 120, height: 32, animate: false, colors: ['#ff0000'] };
+  const tile = { data, width: 120, height: 32, animate: false, colors: ['#ff0000'], fill: false };
   const line = mount(LineChart, () => ({ ...tile, sparkline: '' }));
   const area = mount(AreaChart, () => ({ ...tile, sparkline: '' }));
   const dotted = mount(LineChart, () => ({ ...tile, sparkline: { last: true } }));
   for (const { el } of [line, area, dotted]) expect(words(el)).toEqual([]);
-  expect(red(pixel(line.el, 119, 0))).toBe(true);
+  expect(red(pixel(line.el, 118, 0))).toBe(true);
   expect(red(pixel(area.el, 100, 31))).toBe(true);
   expect(red(pixel(dotted.el, 117, 3))).toBe(true);
   expect(red(pixel(line.el, 117, 3))).toBe(false);
@@ -1760,7 +1760,7 @@ test('LineChart and ComboChart take curve, join, dash, dashes, dashFrom and line
   lined.value = bumpy;
   await nextTick();
   const gapped = urls();
-  lined.value = { ...bumpy, curve: 'smooth' };
+  lined.value = { ...bumpy, curve: 'linear' };
   await nextTick();
   expect(urls().map((u, i) => u !== gapped[i])).toEqual([true, true]);
   lined.value = { ...bumpy, join: '' };

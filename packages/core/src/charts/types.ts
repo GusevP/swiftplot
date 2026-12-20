@@ -478,7 +478,7 @@ export type Props<D> = { data?: D | null } & (0 extends 1 & D
           : LooseProps);
 
 type Curve = {
-  /** How the points are joined: straight, stepped or smooth. @default 'linear' */
+  /** How the points are joined: straight, stepped or smooth, which never passes above or below the rows. @default 'smooth' */
   curve?: 'linear' | 'step' | 'smooth';
   /** Draws straight across a missing value instead of leaving a gap. @default false */
   join?: boolean;
@@ -510,7 +510,7 @@ type Points = {
   points?: boolean | { r?: number; shape?: DotShape };
 };
 type LineWidth = {
-  /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 1.5 */
+  /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 2 */
   lineWidth?: number;
 };
 type MaxBarWidth = {
@@ -562,7 +562,7 @@ export type LineProps<D> = {
   Points &
   Sparkline &
   Compare & {
-    /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
+    /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it. @default true with one series, else false */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;

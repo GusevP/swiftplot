@@ -1859,7 +1859,7 @@
           ]
         },
         "curve": {
-          "description": "How the points are joined: straight, stepped or smooth.",
+          "description": "How the points are joined: straight, stepped or smooth, which never passes above or below the rows.",
           "enum": ["linear", "step", "smooth"]
         },
         "join": {
@@ -1975,7 +1975,7 @@
           "additionalProperties": false
         },
         "fill": {
-          "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient.",
+          "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it.",
           "anyOf": [
             {
               "type": "boolean"
@@ -4465,7 +4465,7 @@
           ]
         },
         "curve": {
-          "description": "How the points are joined: straight, stepped or smooth.",
+          "description": "How the points are joined: straight, stepped or smooth, which never passes above or below the rows.",
           "enum": ["linear", "step", "smooth"]
         },
         "join": {
@@ -18058,7 +18058,7 @@
           ]
         },
         "curve": {
-          "description": "How the points are joined: straight, stepped or smooth.",
+          "description": "How the points are joined: straight, stepped or smooth, which never passes above or below the rows.",
           "enum": ["linear", "step", "smooth"]
         },
         "join": {
