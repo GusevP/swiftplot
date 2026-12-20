@@ -477,6 +477,18 @@ test('Plot with an explicit line() draws it 1.5 px and straight, as on 0.18.1, w
   expect(given).not.toBe(shot({ width: 2 }));
 });
 
+test('Plot with an explicit bar() draws it square, as on 0.18.1, not with the easy 4 px radius', () => {
+  const shot = (o: { radius?: number } = {}) => {
+    const marks = [bar({ x1: [2], x2: [8], y: [3], color: '#ff0000', ...o })];
+    return mount(Plot, () => ({ width: 100, height: 100, animate: false, marks }))
+      .el.querySelector('canvas')!
+      .toDataURL();
+  };
+  const given = shot();
+  expect(given).toBe(shot({ radius: 0 }));
+  expect(given).not.toBe(shot({ radius: 4 }));
+});
+
 test("Plot and BarePlot with an explicit line take the theme and the tooltip's box, and have no read dot and a crosshair at the pointer", () => {
   const marks = [line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: '#ff0000' })];
   const frame = {

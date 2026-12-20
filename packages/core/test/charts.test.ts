@@ -23315,6 +23315,25 @@ test('mount() and plot() with an explicit line() draw it 1.5 px, straight and un
   }
 });
 
+test.each([...DOORS, ['plot', plot]] as const)(
+  '%s with an explicit bar() draws it square, as on 0.18.1, not with the easy 4 px radius',
+  (_, door) => {
+    const shot = (o: { radius?: number } = {}) => {
+      const el = host();
+      (door as unknown as Loose)(el, {
+        ...BOX,
+        x: { domain: [0, 10], label: '' },
+        y: { domain: [0, 1], label: '' },
+        marks: [bar({ x1: [2], x2: [8], y: [0.8], color: RED, ...o })],
+      });
+      return drawn(el);
+    };
+    const given = shot();
+    expect(given).toBe(shot({ radius: 0 }));
+    expect(given).not.toBe(shot({ radius: 4 }));
+  },
+);
+
 test.each(DOORS)(
   '%s with an explicit line has no read dot, and its crosshair follows the pointer between rows',
   (_, door) => {
