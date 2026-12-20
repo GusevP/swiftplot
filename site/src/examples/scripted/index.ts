@@ -163,6 +163,24 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
+    group: 'Line',
+    tags: ['time'],
+    id: 'own-design',
+    followsTheme: true,
+    title: 'A design of your own',
+    summary:
+      'Made-up monthly visits, signups and orders as a line, three lines and bars, with buttons for named designs and a Random one that draws a design of its own.',
+    notes: [
+      'A design is a plain object of props: theme gives the five colours of the text, ticks, grid, surface and border, colors those of the series, curve, lineWidth, fill and points shape the lines, radius and maxBarWidth the bars, grid picks the grid lines and dim the fade of the series not pointed at.',
+      'Default passes none of them. 0.18 gives back the look of 0.18: straight lines 1.5 px wide with no tint, and square bars. Tile is sparkline: true, which the bars do not take, so they keep their axes.',
+      'The face and the size of the text come from CSS on the box: font-family, and --swiftplot-font-size, which refresh() reads again.',
+      'A click makes one update() per chart, so the charts move to the new design by their own animation. update() keeps what it is not given, so a key the new design leaves out is passed as undefined.',
+      'Random draws each part from bounded choices: a light or dark surface, text at 4.5:1 or more on it, series colours of hues spread round the wheel at 3:1 or more, a curve, a width, a tint, a radius and a grid.',
+    ],
+    guide: { href: '/guides/themes-and-colours', label: 'Themes and colours' },
+  },
+  {
+    kind: 'scripted',
     group: 'Bar',
     tags: ['compare'],
     id: 'css-defaults',

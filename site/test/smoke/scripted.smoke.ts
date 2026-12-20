@@ -430,3 +430,29 @@ test('/examples/loupe-own-badge shows a loupe beside the tooltip, its badge the 
   }
   expect(errors).toEqual([]);
 });
+
+test('/examples/own-design draws each chart in the series colour of each of three random designs', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'own-design');
+  const inColour = (name: string, hex: string) =>
+    demo(page)
+      .locator(`[data-chart="${name}"] canvas`)
+      .first()
+      .evaluate((c: HTMLCanvasElement, hex) => {
+        const want = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+        const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+        let n = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i + 3]! > 0 && want.every((v, k) => Math.abs(data[i + k]! - v) <= 16)) n++;
+        return n;
+      }, hex);
+  for (let i = 0; i < 3; i++) {
+    await demo(page).getByRole('button', { name: 'Random' }).click();
+    const [first] = JSON.parse((await demo(page).locator('pre[data-props="line"]').textContent())!).colors;
+    for (const name of ['one', 'three', 'bars'])
+      await expect.poll(() => inColour(name, first), `${name}, design ${i + 1}`).toBeGreaterThan(20);
+  }
+  expect(errors).toEqual([]);
+});

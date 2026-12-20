@@ -47,6 +47,9 @@ import hitJs from './line-hit/chart.js?raw';
 import loupeReact from './loupe-own-badge/Chart.tsx?raw';
 import loupeVue from './loupe-own-badge/Chart.vue?raw';
 import loupeJs from './loupe-own-badge/chart.js?raw';
+import designReact from './own-design/Chart.tsx?raw';
+import designVue from './own-design/Chart.vue?raw';
+import designJs from './own-design/chart.js?raw';
 
 /** The files of each hand-written example, as the page shows them. */
 export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, string>>>> = {
@@ -66,4 +69,5 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'line-dashed': { js: dashedJs, react: dashedReact, vue: dashedVue },
   'line-hit': { js: hitJs, react: hitReact, vue: hitVue },
   'loupe-own-badge': { js: loupeJs, react: loupeReact, vue: loupeVue },
+  'own-design': { js: designJs, react: designReact, vue: designVue },
 };
