@@ -562,7 +562,7 @@ export type LineProps<D> = {
   Points &
   Sparkline &
   Compare & {
-    /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it. @default true with one series, else false */
+    /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it. @default one series */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;

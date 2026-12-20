@@ -20,13 +20,13 @@ export default example({
   palette: true,
   switches: [
     { prop: 'stack', label: 'Stack', kind: 'boolean', value: true },
-    { prop: 'curve', label: 'Smooth', kind: 'boolean', value: false, puts: { on: 'smooth', off: omit } },
+    { prop: 'curve', label: 'Smooth', kind: 'boolean', value: true, puts: { on: omit, off: 'linear' } },
   ],
   notes: [
     'comboChart draws bars and lines over one x: bars and lines name the columns of each.',
     'stack piles the bars of an axis into one per quarter; its lines are never stacked.',
     'Unstacked, the bars stand side by side and the target sits far above any one of them.',
-    "Smooth sets curve: 'smooth', which curves the line through its points; the bars take no curve.",
+    "The line is smooth by default; off, Smooth sets curve: 'linear', which joins its points straight; the bars take no curve.",
     'The revenue is made up for this page.',
   ],
 });
