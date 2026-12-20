@@ -105,6 +105,7 @@ export const scripted: readonly ScriptedExample[] = [
       "A line answers the pointer: onHover and onClick get the row of the line within reach, and its mark's label names the line. hit: false turns that off.",
       'On a step line the row is the one whose level the step holds there, so the text matches the plateau pointed at; source is its index in data, to read the other columns by.',
       'reach is in CSS pixels, 20 when left out. A line is measured to its stroke and a bin to its drawn edge, 0 inside, so a bin two pixels wide answers from beside it. 0 answers only on contact, and Infinity anywhere in the plot.',
+      'The crosshair and its dots stand on the row nearest the pointer only within the same reach of it: at 0 they show only with the pointer on the x of a row, here every second month, and at Infinity anywhere in the plot.',
     ],
   },
   {

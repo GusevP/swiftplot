@@ -14,11 +14,13 @@ import {
   fromLinks,
   fromTree,
   funnel,
+  gradient,
   heatmap,
   hover,
   legend,
   light,
   line,
+  monotoneX,
   plot,
   radar,
   radialBars,
@@ -176,9 +178,10 @@ const tiles: Record<string, Build> = {
         y1: seq(40, i => mid[i]! - 1.2 - i * 0.03),
         y2: seq(40, i => mid[i]! + 1.2 + i * 0.03),
         color: c[0]!,
-        alpha: 0.3,
+        curve: monotoneX,
+        fill: gradient(0.5, 0.12),
       }),
-      line({ x: t, y: mid, color: c[0]!, width: 2.5 }),
+      line({ x: t, y: mid, color: c[0]!, width: 2, curve: monotoneX }),
     ],
   }),
   funnel: ({ c }) => ({ frame: 'blank', marks: [funnel({ values: [100, 72, 45, 24, 12], colors: c })] }),
@@ -206,7 +209,7 @@ export function tile(el: HTMLElement): void {
 export function million(el: HTMLElement, count: HTMLElement, sizes: readonly HTMLButtonElement[]): void {
   let shown = aMillion();
   const build: Build = ({ c }) => ({
-    marks: [line({ ...shown, color: c[0]!, label: 'Walk' })],
+    marks: [line({ ...shown, color: c[0]!, label: 'Walk', width: 2, fill: gradient(0.18, 0) })],
     description: `A random walk of ${whole(shown.x.length)} points`,
   });
   const chart = draw(el, build, {
@@ -235,7 +238,7 @@ export function firstDrawChart(el: HTMLElement): void {
       x2: x2.filter((_, i) => cases[i]!.chart === chart),
       y: cases.filter(c => c.chart === chart).map(c => c.ms),
       color: colour,
-      radius: 3,
+      radius: 4,
       label,
     });
   draw(

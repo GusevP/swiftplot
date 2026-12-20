@@ -345,3 +345,44 @@ test('a plot example mounted without its legend installs no legend, whatever its
   mountExample({} as HTMLElement, lineDots, { legend: true }, { legend: false });
   expect(used()).toHaveLength(0);
 });
+
+test("the landing line, band and bars repeat the easy charts' look by hand", async () => {
+  const { firstDrawChart, million, tile } = await import('../src/charts/landing');
+  const charts = await vi.importActual<typeof import('swiftplot/charts')>('swiftplot/charts');
+  type Mark = { type: string; options: Record<string, unknown> };
+  const marks = () => (plot.mock.lastCall as unknown as [unknown, { marks: Mark[] }])[1].marks;
+  const blend = (o: Record<string, unknown>) => {
+    const { from, to, toward } = o.fill as Record<string, unknown>;
+    return { from, to, toward };
+  };
+  const rows = [
+    { x: 0, y: 1 },
+    { x: 1, y: 3 },
+    { x: 2, y: 2 },
+  ];
+  const easy = (chart: { spec(p: object): { marks: { type: string; options: object }[] } }, type: string) =>
+    chart.spec({ data: rows, x: 'x', y: 'y' }).marks.find(m => m.type === type)!.options as Record<
+      string,
+      unknown
+    >;
+
+  const easyLine = easy(charts.lineChart, 'line');
+  million({} as HTMLElement, {} as HTMLElement, []);
+  const walk = marks()[0]!.options;
+  expect(walk.width).toBe(easyLine.width);
+  expect(easyLine.fill).toBe(true);
+  expect(blend(walk)).toEqual(blend({ fill: (await import('swiftplot')).gradient(0.18, 0) }));
+
+  tile({ dataset: { tile: 'band' } } as unknown as HTMLElement);
+  const [band, mean] = marks().map(m => m.options);
+  const easyArea = easy(charts.areaChart, 'area');
+  expect(blend(band!)).toEqual(blend(easyArea));
+  expect(band!.curve).toBe(easyArea.curve);
+  expect(mean!.width).toBe(easyLine.width);
+  expect(mean!.curve).toBe(easyLine.curve);
+
+  firstDrawChart({} as HTMLElement);
+  const bars = marks().filter(m => m.type === 'bar');
+  expect(bars).toHaveLength(2);
+  for (const b of bars) expect(b.options.radius).toBe(easy(charts.barChart, 'bar').radius);
+});

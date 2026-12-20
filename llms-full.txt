@@ -1232,7 +1232,7 @@ export function Chart() {
   return <BarChart data={rows} x="quarter" y={[
     { field: 'online', label: 'Online' },
     { field: 'retail', label: 'Retail' },
-  ]} stack />;
+  ]} stack radius={0} />;
 }
 ```
 
@@ -1503,6 +1503,7 @@ if (el) {
       { field: 'retail', label: 'Retail' },
     ],
     stack: true,
+    radius: 0,
   });
 }
 ```

@@ -11,5 +11,7 @@ export default example({
   data: { file: 'sessions.json', rows: sessions },
   props: { x: 'date', y: { field: 'sessions', label: 'Sessions' }, curve: 'smooth' },
   switches: [],
-  notes: [],
+  notes: [
+    'The other library fills the area flat in a second colour; areaChart takes one colour per series and fills one area with a blend of it, from its line down to zero, and has no flat fill.',
+  ],
 });

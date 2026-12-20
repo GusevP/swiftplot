@@ -16,7 +16,10 @@ export default example({
       { field: 'retail', label: 'Retail' },
     ],
     stack: true,
+    radius: 0,
   },
   switches: [],
-  notes: [],
+  notes: [
+    'radius: 0 keeps the square bars of the other library; left out, a stack is rounded 4 px at its outer ends.',
+  ],
 });
