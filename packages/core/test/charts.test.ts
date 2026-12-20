@@ -7801,6 +7801,35 @@ test("one heatmapChart spec on two hosts reads its default ramp on each one's su
     }
 });
 
+test("one heatmapChart spec drawn twice with a loupe each shows each host's own ramp in its loupe", async () => {
+  // Every cell of one value takes the step nearest the surface.
+  const data = loads().map(r => ({ ...r, requests: 1 }));
+  const spec = heatmapChart.spec({ ...ROOMY, data, theme: { ...light, surface: 'var(--surface)' } });
+  const lit = (c: HTMLCanvasElement, color: string) => {
+    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    const want = channels(color);
+    for (let i = 0; i < d.length; i += 4)
+      if (d[i + 3]! > 128 && want.every((v, k) => Math.abs(d[i + k]! - v) <= 3)) return true;
+    return false;
+  };
+  const els = ['#000', '#fff'].map(surface => {
+    const el = host();
+    el.style.setProperty('--surface', surface);
+    plot(el, { ...spec, use: [...spec.use!, loupe({ mode: 'nearest', size: [80, 60], place: 'top-left' })] });
+    return el;
+  });
+  for (const [el, mine, theirs] of [
+    [els[0]!, '#010f12', '#e6f4f7'],
+    [els[1]!, '#e6f4f7', '#010f12'],
+  ] as const) {
+    hover(el, 200, 150);
+    await nextFrame();
+    const lens = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!.querySelector('canvas')!;
+    expect([lit(lens, mine), lit(lens, theirs)]).toEqual([true, false]);
+    out(el);
+  }
+});
+
 test('heatmapChart sends nothing for an identical update, with a scale made inline, and redraws what changed', () => {
   const data = { x: ['a', 'b'], y: ['p', 'p'], n: new Float64Array([1, 2]) };
   const props = (to = BLUE) => ({ data, color: sequential({ stops: [RED, to], domain: [0, 4] }), ...BOX });

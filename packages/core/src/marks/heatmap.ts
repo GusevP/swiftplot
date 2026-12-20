@@ -63,7 +63,8 @@ export function heatmap(o: HeatmapOptions): Mark {
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, left, top, width, height } = view;
       const own = scale(ctx);
-      const hitAt = (row: number, distance: number) => ({ ...cell(row, distance), color: own.stops.at(-1) });
+      const hitAt = (row: number, distance: number) =>
+        own === color ? cell(row, distance) : { ...cell(row, distance), color: own.stops.at(-1) };
       // Column c starts at ax + c * bx in device pixels, row r at ay + r * by.
       const [ax, bx] = [ox + x0 * kx, ((x1 - x0) / columns) * kx];
       const [ay, by] = [oy - y0 * ky, (-(y1 - y0) / (rows || 1)) * ky];
