@@ -168,6 +168,7 @@ describe('"Changing the look" in llms-full.txt', () => {
             ? `export const ${chart}: Tip<'${chart}'> = { title: (x: number) => String(x), value: (y: number) => String(y) };`
             : `export const ${chart}: Tip<'${chart}'> = { text: (label: string, x: number, y: number) => \`\${label} \${x} \${y}\` };`,
         ),
+        "export const nearestTakesNoTitle: Tip<'pieChart'> = { title: (x: number) => String(x) };",
       ].join('\n'),
     );
     writeFileSync(
@@ -196,7 +197,10 @@ describe('"Changing the look" in llms-full.txt', () => {
     const errors = [...output.matchAll(/^(.+?)\((\d+),\d+\): error TS\d+/gm)].map(
       ([, f, line]) => `${f}:${line}`,
     );
-    expect(errors, output).toEqual(['.look-check/control.ts:2']);
+    expect(errors, output).toEqual([
+      '.look-check/control.ts:2',
+      `.look-check/tooltip.ts:${chartNames.length + 3}`,
+    ]);
   });
 });
 

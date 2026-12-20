@@ -9728,6 +9728,25 @@ test('bars are rounded at their value end and blended alike on the canvas and on
   expect(pixel(ringed, 60, 50)).toEqual(RED_PIXEL);
 });
 
+test("a blended area's fade reads only its finite values, as its outline does", () => {
+  const draw = (y: number[]) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x: bare([0, 10]),
+      y: bare([-1, 1]),
+      marks: [area({ x: [0, 2, 4, 6, 8, 10], y, color: RED, fill: gradient(1, 0) })],
+    });
+    return [10, 50, 90].flatMap(px => [5, 25, 45, 55].map(py => pixel(el, px, py)));
+  };
+  const gapped = draw([0.5, 0.5, NaN, NaN, -0.5, -0.5]);
+  expect(gapped.some(p => p[3]! > 0)).toBe(true);
+  expect(draw([0.5, 0.5, Infinity, -Infinity, -0.5, -0.5])).toEqual(gapped);
+  expect(draw([0.5, 0.5, null as never, undefined as never, -0.5, -0.5])).toEqual(gapped);
+  expect(draw([NaN, NaN, NaN, NaN, NaN, NaN]).every(p => p[3] === 0)).toBe(true);
+  expect(draw([])).toEqual(draw([NaN, NaN, NaN, NaN, NaN, NaN]));
+});
+
 test('below the baseline or on a reversed axis a fade and a blend still run from the value end to the baseline', () => {
   const el = host();
   plot(el, {

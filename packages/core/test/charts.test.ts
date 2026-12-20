@@ -7721,6 +7721,7 @@ const legendColors = (el: HTMLElement) =>
 test("heatmapChart's default ramp runs from near the surface through the first colour to a deep step of it, with no element", () => {
   const stops = (props: object) => gridOf(heatmapChart.spec({ data: loads(), ...props })).color!.stops;
   expect(stops({})).toEqual(LIGHT_RAMP);
+  expect(stops({ colors: [RED] })).toEqual(LIGHT_RAMP);
   expect(stops({ theme: 'dark' })).toEqual(DARK_RAMP);
   expect(stops({ theme: { ...light, surface: '#000' } })).toEqual(['#010f12', '#0891b2', '#77c3d5']);
   // A colour that needs the page is the built-in palette's, or the light surface, where there is none.
