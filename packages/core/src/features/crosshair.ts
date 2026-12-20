@@ -54,8 +54,10 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
               // The pointer's own px where the x is its own, which xPx(xValue(px)) can miss by an ulp.
               const px = at.x === chart.xValue(at.px) ? at.px : chart.xPx(at.x);
               const { left, right } = chart.margin();
-              if (px < left || px > chart.size().width - right) hide();
-              else show(px);
+              const end = chart.size().width - right;
+              // A row on the plot's edge can land an ulp past it.
+              if (px < left - 1e-6 || px > end + 1e-6) hide();
+              else show(Math.min(Math.max(px, left), end));
             },
             hide,
           }

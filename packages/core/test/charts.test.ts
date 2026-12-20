@@ -28334,6 +28334,23 @@ test('a line hides its crosshair where the row read is outside the view, and wit
   expect([tipRows(empty), crossAt(empty)]).toEqual([['0.5'], 50]);
 });
 
+test("a line's crosshair stands on a row at either edge of the plot that the scale puts an ulp past it", () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    legend: false,
+    data: [0, 11].map(t => ({ t, v: t })),
+    x: 't',
+    y: 'v',
+    xAxis: { domain: [0, 11] },
+  });
+  expect(internalsOf(c).xPx(11)).toBeGreaterThan(100);
+  hover(el, 90, 50);
+  expect([tipRows(el)![0], crossIn(el)!.style.left]).toEqual(['11', '100px']);
+  hover(el, 5, 50);
+  expect([tipRows(el)![0], crossIn(el)!.style.left]).toEqual(['0', '0px']);
+});
+
 test('a hidden series leaves the box at the same rows; series on rows of their own are each read at every row', () => {
   const wide = host();
   const two = lineChart(wide, {
