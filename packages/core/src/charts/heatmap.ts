@@ -1,5 +1,5 @@
 import type { Grouped } from '../features/tooltip.js';
-import { heatmap } from '../marks/heatmap.js';
+import { heatmap, readOn } from '../marks/heatmap.js';
 import { isDark, palette as builtIn, rgbaOf } from '../paint.js';
 import { sequential, type ColorScale } from '../scales/color.js';
 import { light } from '../theme.js';
@@ -67,23 +67,18 @@ function rampOf(ctx: CanvasRenderingContext2D | undefined, first: string, surfac
 }
 
 /** The default ramp: made at once from colours of hex, else read on the canvas of each chart that draws it. */
-function defaultRamp(
-  first: string,
-  surface: string,
-): ColorScale & { on?(ctx: CanvasRenderingContext2D): ColorScale } {
+function defaultRamp(first: string, surface: string): ColorScale {
   const plain = rampOf(undefined, first, surface);
   if (rgbaOf(undefined, first) && rgbaOf(undefined, surface)) return plain;
   const made = new WeakMap<CanvasRenderingContext2D, { key: string; ramp: ColorScale }>();
-  return {
-    ...plain,
-    on(ctx) {
-      // Keyed by the colours as resolved: a CSS variable changes its value and not its text.
-      const key = [first, surface].map(c => ((ctx.fillStyle = c), String(ctx.fillStyle))).join();
-      let got = made.get(ctx);
-      if (got?.key !== key) made.set(ctx, (got = { key, ramp: rampOf(ctx, first, surface) }));
-      return got.ramp;
-    },
-  };
+  readOn.set(plain, ctx => {
+    // Keyed by the colours as resolved: a CSS variable changes its value and not its text.
+    const key = [first, surface].map(c => ((ctx.fillStyle = c), String(ctx.fillStyle))).join();
+    let got = made.get(ctx);
+    if (got?.key !== key) made.set(ctx, (got = { key, ramp: rampOf(ctx, first, surface) }));
+    return got.ramp;
+  });
+  return plain;
 }
 
 function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Picked | undefined {

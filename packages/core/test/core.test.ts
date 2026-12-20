@@ -5767,6 +5767,22 @@ test('a heatmap can be given the outer edges of its grid and a fixed colour doma
   expect(pixel(el, 25, 25)[3]).toBe(0);
 });
 
+test('a heatmap leaves alone an explicit scale that carries an on of its own', () => {
+  const called: unknown[] = [];
+  const red = sequential({ stops: ['#ff0000', '#ff0000'] });
+  for (const color of [
+    { ...red, on: true },
+    { ...red, on: (...a: unknown[]) => void called.push(a) },
+  ]) {
+    const el = host();
+    const auto = { domain: 'data' as const, label: '' };
+    const marks = [heatmap({ values: [1], columns: 1, color })];
+    expect(() => plot(el, { ...frame, x: auto, y: auto, marks, use: [legend()] })).not.toThrow();
+    expect(pixel(el, 50, 55)).toEqual([255, 0, 0, 255]);
+  }
+  expect(called).toEqual([]);
+});
+
 test('a heatmap squeezed below a pixel a cell still shows a single hot column, and survives a bad column count', () => {
   const el = host();
   const auto = { domain: 'data' as const, label: '' };

@@ -23,6 +23,9 @@ export type HeatmapOptions = Omit<Common, 'color' | 'yAxis'> & {
   color?: ColorScale;
 };
 
+/** A scale read anew on each canvas it is drawn on: a ramp of CSS variables, whose values each surface resolves. */
+export const readOn = new WeakMap<ColorScale, (ctx: CanvasRenderingContext2D) => ColorScale>();
+
 export function heatmap(o: HeatmapOptions): Mark {
   const { values, alpha = 1, color = sequential() } = o;
   const columns = Number.isFinite(o.columns) ? Math.max(1, Math.floor(o.columns)) : 1;
@@ -33,8 +36,7 @@ export function heatmap(o: HeatmapOptions): Mark {
   let found: [number, number] | undefined;
   // A default ramp of CSS variables is read on the canvas it is drawn on: one spec may be mounted on several charts.
   const scale = (ctx?: CanvasRenderingContext2D | null) =>
-    (ctx && ctx !== blank && (color as { on?(ctx: CanvasRenderingContext2D): ColorScale }).on?.(ctx)) ||
-    color;
+    (ctx && ctx !== blank && readOn.get(color)?.(ctx)) || color;
   const domain = () => (found ??= color.domain ?? extent([values]));
   const cell = (row: number, distance: number) => ({
     x: x0 + (((row % columns) + 0.5) / columns) * (x1 - x0),
