@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- The easy charts read a large table faster. Field conversion and the gathering of each series' columns use plain loops, and a repeated category of a text field is not tested as a date again. With the CPU slowed 4×, `scatterChart` with 100,000 rows in five series and a radius field draws in about 95 ms where it took 147, and `lineChart` with 100,000 rows in 110 ms where it took 133. `cdn/swiftplot.charts.js` grows by 26 B and `cdn/swiftplot.charts.global.js` by 30 B, and their budgets with them.
+
 ## 0.18.0 - 2026-12-18
 
 ### Behaviour that changes

@@ -364,6 +364,23 @@ test('ISO years 0000 to 0099 are not read as 1900 to 1999', () => {
   expect(times(['0050-06-01T10:00'], false)).toEqual([new Date(50, 5, 1, 10).setFullYear(50)]);
 });
 
+test('a column whose length is not a whole number is read to its floor, and one too long is refused unread', () => {
+  const x = source({ x: { length: 1.5, 0: 'A', 1: 'B' } }).column('x');
+  expect(x.categories).toEqual(['A']);
+  expect(x.values).toHaveLength(1);
+  let reads = 0;
+  const long = (length: number) => ({
+    length,
+    get 0() {
+      reads++;
+      return 'A';
+    },
+  });
+  for (const length of [Infinity, 2 ** 32])
+    expect(() => source({ x: long(length) }).column('x')).toThrow(RangeError);
+  expect(reads).toBe(0);
+});
+
 test('other date-like strings are text; impossible dates are missing', () => {
   for (const v of ['22/11/2026', 'Nov 22', '2026', '12.5', '2026-11-22T10', '2026-11-22Z'])
     expect(source({ t: [v] }).kind('t')).toBe('text');
