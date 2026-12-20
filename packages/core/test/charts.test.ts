@@ -7761,6 +7761,46 @@ test("heatmapChart's default ramp follows a surface's CSS variable after refresh
   expect([shows(el, BLUE), shows(el, '#77c3d5')]).toEqual([false, true]);
 });
 
+test("one heatmapChart spec on two hosts reads its default ramp on each one's surface, through redraws and after either is destroyed", () => {
+  const spec = heatmapChart.spec({ ...BOX, data: loads(), theme: { ...light, surface: 'var(--surface)' } });
+  const DARK = ['#77c3d5', 'rgb(119, 195, 213)'] as const;
+  const LIGHT = ['#045062', 'rgb(4, 80, 98)'] as const;
+  const looks = (
+    el: HTMLElement,
+    [deep, strip]: readonly [string, string],
+    [other]: readonly [string, string],
+  ) => {
+    expect([shows(el, deep), shows(el, other)]).toEqual([true, false]);
+    expect(legendColors(el)).toContain(strip);
+    hover(el, 50, 50);
+    expect([...el.querySelectorAll('span')].map(s => s.style.backgroundColor)).toContain(strip);
+    out(el);
+  };
+  for (const [door, more] of [
+    [mount, { animate: false }],
+    [mountBare, {}],
+  ] as const)
+    for (const darkFirst of [true, false]) {
+      const make = (surface: string) => {
+        const el = host();
+        el.style.setProperty('--surface', surface);
+        return { el, c: (door as typeof mount)(el, { ...spec, ...more }) };
+      };
+      const first = make(darkFirst ? '#000' : '#fff');
+      const second = make(darkFirst ? '#fff' : '#000');
+      const [dark, plain] = darkFirst ? [first, second] : [second, first];
+      const [mine, theirs] = darkFirst ? [DARK, LIGHT] : [LIGHT, DARK];
+      looks(dark.el, DARK, LIGHT);
+      looks(plain.el, LIGHT, DARK);
+      first.c.update({ width: 310 } as never);
+      looks(first.el, mine, theirs);
+      second.c.destroy();
+      first.c.update({ width: 300 } as never);
+      looks(first.el, mine, theirs);
+      first.c.destroy();
+    }
+});
+
 test('heatmapChart sends nothing for an identical update, with a scale made inline, and redraws what changed', () => {
   const data = { x: ['a', 'b'], y: ['p', 'p'], n: new Float64Array([1, 2]) };
   const props = (to = BLUE) => ({ data, color: sequential({ stops: [RED, to], domain: [0, 4] }), ...BOX });

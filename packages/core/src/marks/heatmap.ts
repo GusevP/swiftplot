@@ -31,6 +31,10 @@ export function heatmap(o: HeatmapOptions): Mark {
   const [y0, y1] = o.y ?? [-0.5, rows - 0.5];
   // Found when first asked for, by the legend or the first paint, whichever comes first.
   let found: [number, number] | undefined;
+  // A default ramp of CSS variables is read on the canvas it is drawn on: one spec may be mounted on several charts.
+  const scale = (ctx?: CanvasRenderingContext2D | null) =>
+    (ctx && ctx !== blank && (color as { on?(ctx: CanvasRenderingContext2D): ColorScale }).on?.(ctx)) ||
+    color;
   const domain = () => (found ??= color.domain ?? extent([values]));
   const cell = (row: number, distance: number) => ({
     x: x0 + (((row % columns) + 0.5) / columns) * (x1 - x0),
@@ -52,12 +56,14 @@ export function heatmap(o: HeatmapOptions): Mark {
     points: values.length,
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
     places: [Array.from({ length: Math.min(columns, values.length) }, (_, c) => cell(c, 0).x)],
-    ramp() {
+    ramp(ctx) {
       const [lo, hi] = domain();
-      return { table: color.table, lo, hi };
+      return { table: scale(ctx).table, lo, hi };
     },
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, left, top, width, height } = view;
+      const own = scale(ctx);
+      const hitAt = (row: number, distance: number) => ({ ...cell(row, distance), color: own.stops.at(-1) });
       // Column c starts at ax + c * bx in device pixels, row r at ay + r * by.
       const [ax, bx] = [ox + x0 * kx, ((x1 - x0) / columns) * kx];
       const [ay, by] = [oy - y0 * ky, (-(y1 - y0) / (rows || 1)) * ky];
@@ -111,7 +117,7 @@ export function heatmap(o: HeatmapOptions): Mark {
         // Halved before subtracting only where the plain difference overflows: for a tiny domain
         // the halves would both round to zero.
         const [span, half] = [hi - lo, hi / 2 - lo / 2];
-        const { table } = color;
+        const { table } = own;
         shows.forEach((i, p) => {
           if (i < 0) return;
           const v = values[i]!;
@@ -179,7 +185,7 @@ export function heatmap(o: HeatmapOptions): Mark {
           if (hx < left || hx > left + width || hy < top || hy > top + height) return null;
           if (!picture || hx < dl || hx > dl + dw || hy < dt || hy > dt + dh) return null;
           const row = shows[pixel(hy, dt, dh, h) * w + pixel(hx, dl, dw, w)]!;
-          return row < 0 ? null : cell(row, reach);
+          return row < 0 ? null : hitAt(row, reach);
         },
         // A cell is drawn where it is the one its pixel of the picture shows.
         row(i) {
@@ -189,7 +195,7 @@ export function heatmap(o: HeatmapOptions): Mark {
           if (shows[v * w + u] !== i) return null;
           const [l, t] = [dl + (u * dw) / w, dt + (v * dh) / h];
           const at = inside(view, l, t, l + dw / w, t + dh / h);
-          return at && { ...cell(i, 0), ...at };
+          return at && { ...hitAt(i, 0), ...at };
         },
       };
     },

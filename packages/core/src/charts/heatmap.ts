@@ -1,11 +1,10 @@
-import { context } from '../blank.js';
 import type { Grouped } from '../features/tooltip.js';
 import { heatmap } from '../marks/heatmap.js';
 import { isDark, palette as builtIn, rgbaOf } from '../paint.js';
 import { sequential, type ColorScale } from '../scales/color.js';
 import { light } from '../theme.js';
 import { band } from '../scales/band.js';
-import type { Col, Feature, Internals } from '../types.js';
+import type { Col } from '../types.js';
 import {
   defined,
   easyChart,
@@ -67,27 +66,22 @@ function rampOf(ctx: CanvasRenderingContext2D | undefined, first: string, surfac
   return sequential({ stops: [hex(mix(back, own, 0.1)), hex(own), hex(mix(own, [deep, deep, deep], 0.45))] });
 }
 
-/** The default ramp: made at once from colours of hex, else read on the chart's own canvas as it is asked for. */
-function defaultRamp(host: { chart?: Internals }, first: string, surface: string): ColorScale {
-  if (rgbaOf(undefined, first) && rgbaOf(undefined, surface)) return rampOf(undefined, first, surface);
-  let key: unknown[] = [];
-  let made!: ColorScale;
-  const now = () => {
-    const c = host.chart;
-    // Keyed by the colours as resolved: a CSS variable changes its value and not its text.
-    const next = [c, c?.color(first) ?? first, c?.color(surface) ?? surface];
-    if (next.some((v, i) => v !== key[i])) {
-      key = next;
-      made = rampOf((c && context(c.canvas)) || undefined, next[1] as string, next[2] as string);
-    }
-    return made;
-  };
+/** The default ramp: made at once from colours of hex, else read on the canvas of each chart that draws it. */
+function defaultRamp(
+  first: string,
+  surface: string,
+): ColorScale & { on?(ctx: CanvasRenderingContext2D): ColorScale } {
+  const plain = rampOf(undefined, first, surface);
+  if (rgbaOf(undefined, first) && rgbaOf(undefined, surface)) return plain;
+  const made = new WeakMap<CanvasRenderingContext2D, { key: string; ramp: ColorScale }>();
   return {
-    get stops() {
-      return now().stops;
-    },
-    get table() {
-      return now().table;
+    ...plain,
+    on(ctx) {
+      // Keyed by the colours as resolved: a CSS variable changes its value and not its text.
+      const key = [first, surface].map(c => ((ctx.fillStyle = c), String(ctx.fillStyle))).join();
+      let got = made.get(ctx);
+      if (got?.key !== key) made.set(ctx, (got = { key, ramp: rampOf(ctx, first, surface) }));
+      return got.ramp;
     },
   };
 }
@@ -175,14 +169,9 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
     scale ? [...(scale.domain ?? []), ...scale.stops, ...scale.table] : [],
     () => scale,
   );
-  const host = memo<{ chart?: Internals }>('host', [], () => ({}));
   const first = colorsFor(theme, undefined, 1, palette)[0]!;
-  const ramp = memo('ramp', [first, theme.surface], () => defaultRamp(host, first, theme.surface));
+  const ramp = memo('ramp', [first, theme.surface], () => defaultRamp(first, theme.surface));
   const color = chosen ?? ramp;
-  const hosted: Feature = c => {
-    host.chart = c;
-    return { destroy: () => void (host.chart === c && (host.chart = undefined)) };
-  };
   const axis = (side: Side | undefined, label: string | false | undefined, reverse?: boolean) =>
     band(
       defined({
@@ -245,7 +234,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
     adopt,
     use: () => {
       adopt();
-      return [...install(features, text), hosted];
+      return install(features, text);
     },
   };
 };
