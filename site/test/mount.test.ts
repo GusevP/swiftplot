@@ -370,8 +370,31 @@ test("the landing line, band and bars repeat the easy charts' look by hand", asy
   million({} as HTMLElement, {} as HTMLElement, []);
   const walk = marks()[0]!.options;
   expect(walk.width).toBe(easyLine.width);
-  expect(easyLine.fill).toBe(true);
-  expect(blend(walk)).toEqual(blend({ fill: (await import('swiftplot')).gradient(0.18, 0) }));
+  type Drawn = { color: string; channels: { x: number[][]; y: number[][] }; prepare(view: object): unknown };
+  const tint = (m: Drawn) => {
+    const stops: unknown[] = [];
+    const ctx = {
+      fillStyle: '',
+      createLinearGradient: (...at: number[]) => (
+        stops.push(at),
+        { addColorStop: (...s: unknown[]) => stops.push(s) }
+      ),
+    };
+    m.prepare({ ctx, dpr: 1, ox: 0, kx: 10, oy: 100, ky: -10, left: 0, top: 0, width: 100, height: 100 });
+    return stops;
+  };
+  const easyMark = charts.lineChart
+    .spec({ data: rows, x: 'x', y: 'y', hit: false })
+    .marks.find(m => m.type === 'line') as unknown as Drawn;
+  const { line } = await vi.importActual<typeof import('swiftplot')>('swiftplot');
+  const byHand = line({
+    x: easyMark.channels.x[0]!,
+    y: easyMark.channels.y[0]!,
+    color: easyMark.color,
+    fill: walk.fill as never,
+  });
+  expect(tint(easyMark)).not.toEqual([]);
+  expect(tint(easyMark)).toEqual(tint(byHand as unknown as Drawn));
 
   tile({ dataset: { tile: 'band' } } as unknown as HTMLElement);
   const [band, mean] = marks().map(m => m.options);

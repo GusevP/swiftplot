@@ -1,6 +1,7 @@
 ---
 import { tokenize } from '../codegen/tokens';
 import theirsJson from '../migrations/theirs.json';
+import { findExample } from '../examples/index';
 import type { Migration, MigrationChartId, Theirs } from '../migrations/types';
 import Code from './Code.astro';
 import GuideExample from './GuideExample.astro';
@@ -16,6 +17,7 @@ const pair = migration.charts.find(c => c.id === chart);
 if (!pair) throw new Error(`the ${migration.name} migration has no "${chart}" chart`);
 const library = theirs.libraries[migration.id];
 const { path, code } = library.charts[chart];
+const notes = findExample(pair.ours)?.notes ?? [];
 ---
 
 <div class="pair">
@@ -28,4 +30,13 @@ const { path, code } = library.charts[chart];
   </div>
   <GuideExample id={pair.ours} prefix="swiftplot · " />
 </div>
+{
+  notes.length > 0 && (
+    <ul>
+      {notes.map(n => (
+        <li>{n}</li>
+      ))}
+    </ul>
+  )
+}
 {pair.reshape && <Code label="Reshaping the data" tokens={tokenize(pair.reshape)} />}
