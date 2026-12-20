@@ -9706,6 +9706,194 @@ test('a bar given a single x is rounded at its x end, whatever its y bounds', ()
   }
 });
 
+/** Whether each CSS pixel [x, y] is painted. */
+const painted = (el: HTMLElement, at: [number, number][]) => at.map(([x, y]) => pixel(el, x, y)[3]! > 0);
+
+test('a stack is rounded at its outer end on each side of zero only, past a zero or missing segment, upright and lying', () => {
+  // Upright, from 10 to 90 across: +0.4 and +0.4 to 10 px, a zero and a missing one, -0.4 and -0.4 to 90 px.
+  const ys = [[0.4], [0.4], [0], [NaN], [-0.4], [-0.4]];
+  // The outer corners, the joints next to them and the two at zero.
+  const at: [number, number][] = [
+    [11, 11],
+    [11, 29],
+    [11, 31],
+    [11, 49],
+    [11, 51],
+    [11, 69],
+    [11, 71],
+    [11, 88],
+  ];
+  for (const lying of [false, true]) {
+    const el = host();
+    plot(el, {
+      ...frame,
+      grid: false,
+      ...(lying ? { x: bare([-1, 1]), y: bare([0, 10]) } : { x: bare([0, 10]), y: bare([-1, 1]) }),
+      marks: ys.map(v =>
+        lying
+          ? bar({ x: v, y: [5], width: 8, horizontal: true, stack: 's', color: RED, radius: 10 })
+          : bar({ x: [5], y: v, width: 8, stack: 's', color: RED, radius: 10 }),
+      ),
+    });
+    const seen = painted(el, lying ? at.map(([x, y]) => [99 - y, x]) : at);
+    expect([lying, seen]).toEqual([lying, [false, true, true, true, true, true, true, false]]);
+  }
+});
+
+test("a stack's outer end follows the series shown, and in a dodge each stack rounds its own", () => {
+  let internals!: Internals;
+  const el = host();
+  const member = (y: number, label: string) =>
+    bar({ x: [5], y: [y], width: 8, stack: 's', color: RED, radius: 10, label });
+  plot(el, {
+    ...frame,
+    grid: false,
+    marks: [member(0.4, 'a'), member(0.4, 'b')],
+    use: [grab(c => (internals = c))],
+  });
+  // The top of b at 20 px, its joint with a at 60 px.
+  const at: [number, number][] = [
+    [11, 21],
+    [11, 59],
+    [11, 61],
+    [11, 98],
+  ];
+  expect(painted(el, at)).toEqual([false, true, true, true]);
+  internals.hide(['b']);
+  expect(
+    painted(el, [
+      [11, 21],
+      [11, 61],
+    ]),
+  ).toEqual([false, false]);
+  internals.hide([]);
+  expect(painted(el, at)).toEqual([false, true, true, true]);
+
+  const dodged = host();
+  plot(dodged, {
+    ...frame,
+    grid: false,
+    marks: ['s1', 's2'].flatMap(stack =>
+      [0.4, 0.4].map(y => bar({ x: [5], y: [y], width: 8, stack, dodge: 'd', color: RED, radius: 10 })),
+    ),
+  });
+  // Stacks from 10 to 50 and from 50 to 90 px across.
+  expect(
+    painted(dodged, [
+      [11, 21],
+      [48, 21],
+      [11, 59],
+      [11, 61],
+      [52, 21],
+      [88, 21],
+      [52, 59],
+      [52, 61],
+    ]),
+  ).toEqual([false, false, true, true, false, false, true, true]);
+});
+
+test("a stack's short outer segment clamps its corners to half its length, and one of a pixel stays square", () => {
+  // On 10 px the corner is 5 px, not 10; on 1 px it is square, and so is the top of the segment under it.
+  for (const [top, at, seen] of [
+    [
+      0.1,
+      [
+        [10, 40],
+        [11, 42],
+        [10, 51],
+      ],
+      [false, true, true],
+    ],
+    [
+      0.01,
+      [
+        [10, 49],
+        [10, 50],
+      ],
+      [true, true],
+    ],
+  ] as [number, [number, number][], boolean[]][]) {
+    const el = host();
+    plot(el, {
+      ...frame,
+      grid: false,
+      marks: [0.5, top].map(y => bar({ x: [5], y: [y], width: 8, stack: 's', color: RED, radius: 10 })),
+    });
+    expect([top, painted(el, at)]).toEqual([top, seen]);
+  }
+});
+
+test('a bar not from zero keeps its four corners, and an end the plot edge cuts is square at either end', () => {
+  const corners = (axes: Partial<Options>, options: Partial<BarOptions>, at: [number, number][]) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      grid: false,
+      ...axes,
+      marks: [bar({ color: RED, radius: 10, ...options } as BarOptions)],
+    });
+    return painted(el, at);
+  };
+  const across = { x1: [2], x2: [8] };
+  expect(
+    corners({}, { ...across, y1: [0.2], y2: [0.8] }, [
+      [20, 20],
+      [20, 79],
+    ]),
+  ).toEqual([false, false]);
+  // 2 px past the top, the bottom, and the right edge: a rounded end there would leave its corner pixel empty.
+  expect(
+    corners({}, { ...across, y1: [0.2], y2: [1.02] }, [
+      [20, 0],
+      [20, 79],
+    ]),
+  ).toEqual([true, false]);
+  expect(
+    corners({}, { ...across, y: [1.02] }, [
+      [20, 0],
+      [79, 0],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({ y: bare([1, 0]) }, { ...across, y: [1.02] }, [
+      [20, 99],
+      [79, 99],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({ y: bare([-1, 0]) }, { ...across, y: [-1.02] }, [
+      [20, 99],
+      [79, 99],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({}, { x: [10.2], y1: [0.2], y2: [0.8] }, [
+      [99, 20],
+      [99, 79],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({ x: bare([-1, 9]) }, { x: [-1.2], y1: [0.2], y2: [0.8] }, [
+      [0, 20],
+      [0, 79],
+    ]),
+  ).toEqual([true, true]);
+  // An end on the domain's end is not cut, on a plot whose edges fall between pixels.
+  const inset = { margin: { top: 10.5, right: 0, bottom: 0, left: 0 } };
+  expect(
+    corners(inset, { ...across, y: [1] }, [
+      [20, 11],
+      [79, 11],
+    ]),
+  ).toEqual([false, false]);
+  expect(
+    corners(inset, { ...across, y: [1.02] }, [
+      [20, 11],
+      [79, 11],
+    ]),
+  ).toEqual([true, true]);
+});
+
 test('a sankey ribbon blends from its source to its target on both painters; a funnel and a donut take a blend', () => {
   const spare = Array.from({ length: 2000 }, () => 0);
   for (const [extra, nth] of [
@@ -15240,10 +15428,12 @@ test('the same columns dodged or stacked with horizontal draw the upright bars t
       return el;
     };
     const [upright, lying] = [drawn(false), drawn(true)];
+    // A stack is rounded at its outer end only: the joint at 20 px is square on both sides.
+    const joint = 'stack' in way ? 255 : 0;
     expect([way, pixel(upright, 5, 19)[3], pixel(upright, 5, 20)[3], pixel(upright, 5, 49)]).toEqual([
       way,
-      0,
-      0,
+      joint,
+      joint,
       RED_PIXEL,
     ]);
     const points = [
