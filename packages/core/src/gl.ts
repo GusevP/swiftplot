@@ -156,7 +156,10 @@ export function rgba(ctx: CanvasRenderingContext2D, color: string) {
   const css = ctx.fillStyle as string;
   // An opaque sRGB colour comes back as #rrggbb; anything else is read from a painted pixel, which costs more.
   if (css.startsWith('#')) return [1, 3, 5].map(i => parseInt(css.slice(i, i + 2), 16) / 255).concat(1);
-  const c = new OffscreenCanvas(1, 1).getContext('2d')!;
+  const c = typeof OffscreenCanvas > 'u' ? null : new OffscreenCanvas(1, 1).getContext('2d');
+  // jsdom has no OffscreenCanvas and happy-dom's no context: nothing paints there, so a canvas mock's rgba() is read as text.
+  if (!c)
+    return [...(css.match(/[\d.]+/g) ?? [0, 0, 0]), 1].slice(0, 4).map((v, i) => +v / (i < 3 ? 255 : 1));
   c.fillStyle = css;
   c.fillRect(0, 0, 1, 1);
   return [...c.getImageData(0, 0, 1, 1).data].map(v => v / 255);

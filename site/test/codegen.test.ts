@@ -68,10 +68,10 @@ describe('line-zoom', () => {
     expect(show('vue', { tooltip: false })).toBe(vue(' zoom :tooltip="false"'));
   });
 
-  test('a curve other than linear prints as a string', () => {
-    expect(show('js', { curve: 'smooth' })).toBe(js("    zoom: true,\n    curve: 'smooth',\n"));
-    expect(show('react', { curve: 'smooth' })).toBe(react(' zoom curve="smooth"'));
-    expect(show('vue', { curve: 'smooth' })).toBe(vue(' zoom curve="smooth"'));
+  test('a curve other than smooth prints as a string', () => {
+    expect(show('js', { curve: 'linear' })).toBe(js("    zoom: true,\n    curve: 'linear',\n"));
+    expect(show('react', { curve: 'linear' })).toBe(react(' zoom curve="linear"'));
+    expect(show('vue', { curve: 'linear' })).toBe(vue(' zoom curve="linear"'));
   });
 });
 

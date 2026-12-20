@@ -15,7 +15,7 @@ export default example({
     { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: true },
     { prop: 'legend', label: 'Legend', kind: 'boolean', value: true },
     { prop: 'tooltip', label: 'Tooltip', kind: 'boolean', value: true },
-    { prop: 'curve', label: 'Curve', kind: 'choice', values: ['linear', 'smooth', 'step'], value: 'linear' },
+    { prop: 'curve', label: 'Curve', kind: 'choice', values: ['linear', 'smooth', 'step'], value: 'smooth' },
   ],
   notes: ['Hold Ctrl or Cmd and scroll over the plot to zoom, or pinch on a touch screen; drag to pan.'],
 });

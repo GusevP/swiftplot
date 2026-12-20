@@ -8,6 +8,7 @@ import {
   light,
   hoverFocus,
   line,
+  monotoneX,
   sync as coreSync,
   ticked,
   toBlob,
@@ -459,6 +460,19 @@ test('focused reaches the chart as a LineChart prop and a Plot option, and null 
   const plot = (lit?: string) =>
     mount(Plot, () => ({ width: 100, height: 100, dim: 0.3, marks, focused: lit })).el;
   expect(shot(plot('a'))).not.toBe(shot(plot()));
+});
+
+test('Plot with an explicit line() draws it 1.5 px and straight, as on 0.18.1, with none of the easy defaults', () => {
+  const shot = (o: Partial<Parameters<typeof line>[0]> = {}) => {
+    const marks = [line({ x: [0, 5, 10], y: [1, 3, 1], color: '#ff0000', ...o })];
+    return mount(Plot, () => ({ width: 100, height: 100, animate: false, marks }))
+      .el.querySelector('canvas')!
+      .toDataURL();
+  };
+  const given = shot();
+  expect(given).toBe(shot({ curve: 'linear', width: 1.5 }));
+  expect(given).not.toBe(shot({ curve: monotoneX }));
+  expect(given).not.toBe(shot({ width: 2 }));
 });
 
 test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and an onHover that pins an arm keeps it lit until pin is left out', async () => {

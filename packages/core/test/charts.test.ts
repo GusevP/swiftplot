@@ -22636,16 +22636,26 @@ test('update moves the default tint with the series: to two and back, to compare
 
 test('mount() and plot() with an explicit line() draw it 1.5 px, straight and untinted, as on 0.18.1', () => {
   const spec = lineChart.spec({ ...FLAT, ...FLAT_AXES, y: 'a' });
-  const mark = () => line({ x: Float64Array.of(0, 5, 10), y: Float64Array.of(2, 2, 2), color: RED });
-  expect(line({ x: Float64Array.of(0, 1), y: Float64Array.of(0, 10), color: RED }).sampleAtX!(0.5)).toBe(5);
+  const x = Float64Array.of(0, 5, 10);
+  const flat = () => line({ x, y: Float64Array.of(2, 2, 2), color: RED });
+  const peak = (o: Partial<Parameters<typeof line>[0]> = {}) =>
+    line({ x, y: Float64Array.of(1, 3, 1), color: RED, ...o });
   for (const draw of [
-    (el: HTMLElement) => mount(el, { ...spec, animate: false, marks: [mark()] }),
-    (el: HTMLElement) => plot(el, { ...spec, marks: [mark()] }),
+    (el: HTMLElement, marks: Mark[]) => mount(el, { ...spec, animate: false, marks }),
+    (el: HTMLElement, marks: Mark[]) => plot(el, { ...spec, marks }),
   ]) {
-    const el = host();
-    draw(el);
+    const drawing = (marks: Mark[]) => {
+      const el = host();
+      draw(el, marks);
+      return el;
+    };
+    const el = drawing([flat()]);
     expect(inkDown(el, 30)).toBeCloseTo(1.5, 0);
     expect(pixel(el, 30, 70)[3]).toBe(0);
+    const given = drawn(drawing([peak()]));
+    expect(given).toBe(drawn(drawing([peak({ curve: 'linear', width: 1.5 })])));
+    expect(given).not.toBe(drawn(drawing([peak({ curve: monotoneX })])));
+    expect(given).not.toBe(drawn(drawing([peak({ width: 2 })])));
   }
 });
 

@@ -49,11 +49,11 @@ test('each switch on /examples/line-zoom changes what it should, and the code wi
 
   await page.mouse.move(0, 0);
   await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
-  const straight = await seriesPixels(plot(page));
-  const linear = await shownCode(page);
+  const smooth = await seriesPixels(plot(page));
+  const unsaid = await shownCode(page);
   await page.getByLabel('Curve').selectOption('step');
-  await expect.poll(() => seriesPixels(plot(page))).not.toEqual(straight);
-  expect(linear).not.toContain('curve');
+  await expect.poll(() => seriesPixels(plot(page))).not.toEqual(smooth);
+  expect(unsaid).not.toContain('curve');
   expect(await shownCode(page)).toContain("curve: 'step'");
 
   expect(errors).toEqual([]);
@@ -110,7 +110,7 @@ test('switch values in the URL set those switches and the code; unknown keys and
 
   await page.goto('/examples/line-zoom?curve=bogus');
   await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
-  await expect(page.getByLabel('Curve')).toHaveValue('linear');
+  await expect(page.getByLabel('Curve')).toHaveValue('smooth');
   expect(await shownCode(page)).not.toContain('curve');
   expect(errors).toEqual([]);
 });
@@ -152,8 +152,8 @@ test('the framework select swaps the file name, the code and the install line; C
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await shown.textContent());
   }
 
-  await page.getByLabel('Curve').selectOption('smooth');
-  await expect(visible.nth(1).locator('code')).toContainText('curve="smooth"');
+  await page.getByLabel('Curve').selectOption('linear');
+  await expect(visible.nth(1).locator('code')).toContainText('curve="linear"');
 });
 
 for (const [id, component] of [

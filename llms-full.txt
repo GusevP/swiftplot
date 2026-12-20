@@ -1175,7 +1175,7 @@ export function Chart() {
   return <LineChart data={rows} x="month" y={[
     { field: 'desktop', label: 'Desktop' },
     { field: 'mobile', label: 'Mobile' },
-  ]} curve="smooth" />;
+  ]} />;
 }
 ```
 
@@ -1283,7 +1283,7 @@ import { AreaChart } from '@swiftplot/react';
 import rows from './sessions.json';
 
 export function Chart() {
-  return <AreaChart data={rows} x="date" y={{ field: 'sessions', label: 'Sessions' }} curve="smooth" />;
+  return <AreaChart data={rows} x="date" y={{ field: 'sessions', label: 'Sessions' }} />;
 }
 ```
 
@@ -1437,7 +1437,6 @@ if (el) {
       { field: 'desktop', label: 'Desktop' },
       { field: 'mobile', label: 'Mobile' },
     ],
-    curve: 'smooth',
   });
 }
 ```
@@ -1590,7 +1589,6 @@ if (el) {
     data: rows,
     x: 'date',
     y: { field: 'sessions', label: 'Sessions' },
-    curve: 'smooth',
   });
 }
 ```
