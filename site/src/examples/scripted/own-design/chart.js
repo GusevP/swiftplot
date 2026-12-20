@@ -1,6 +1,6 @@
 import { barChart, lineChart } from 'swiftplot/charts';
 
-const months = [
+export const months = [
   { month: '2026-01-01', visits: 120, signups: 64, orders: 31 },
   { month: '2026-02-01', visits: 134, signups: 70, orders: 36 },
   { month: '2026-03-01', visits: 128, signups: 81, orders: 40 },
@@ -24,6 +24,7 @@ const months = [
  *   grid?: boolean | 'x' | 'y' | 'both';
  *   dim?: number;
  *   sparkline?: boolean;
+ *   legend?: boolean;
  *   box?: Record<string, string>;
  * }} Design
  */
@@ -32,7 +33,7 @@ const months = [
 export const designs = {
   Default: {},
   0.18: { curve: 'linear', lineWidth: 1.5, fill: false, radius: 0 },
-  Tile: { sparkline: true },
+  Tile: { sparkline: true, legend: true },
   Night: {
     theme: { text: '#d6dbe4', muted: '#9aa3b2', grid: '#1d2330', surface: '#0d1117', border: '#2a3242' },
     colors: ['#38bdf8', '#f472b6', '#a3e635'],
@@ -55,7 +56,7 @@ export const designs = {
 };
 
 export const keys = /** @type {const} */ ({
-  line: ['theme', 'colors', 'grid', 'dim', 'curve', 'lineWidth', 'fill', 'points', 'sparkline'],
+  line: ['theme', 'colors', 'grid', 'dim', 'curve', 'lineWidth', 'fill', 'points', 'sparkline', 'legend'],
   bar: ['theme', 'colors', 'grid', 'dim', 'radius', 'maxBarWidth'],
 });
 
@@ -187,6 +188,7 @@ export function mount(el) {
     for (const name of Object.keys(design.box ?? {})) box.style.removeProperty(name);
     for (const [name, value] of Object.entries(next.box ?? {})) box.style.setProperty(name, value);
     box.style.background = next.theme?.surface ?? '';
+    box.style.color = next.theme?.text ?? '';
     design = next;
     for (const [chart, of] of charts) {
       chart.update(Object.fromEntries(of.map(k => [k, next[k]])));

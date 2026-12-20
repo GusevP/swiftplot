@@ -25,13 +25,14 @@ type Design = {
   grid?: boolean | 'x' | 'y' | 'both';
   dim?: number;
   sparkline?: boolean;
+  legend?: boolean;
   box?: Record<string, string>;
 };
 
 const designs: Record<string, Design> = {
   Default: {},
   '0.18': { curve: 'linear', lineWidth: 1.5, fill: false, radius: 0 },
-  Tile: { sparkline: true },
+  Tile: { sparkline: true, legend: true },
   Night: {
     theme: { text: '#d6dbe4', muted: '#9aa3b2', grid: '#1d2330', surface: '#0d1117', border: '#2a3242' },
     colors: ['#38bdf8', '#f472b6', '#a3e635'],
@@ -54,7 +55,7 @@ const designs: Record<string, Design> = {
 };
 
 const keys = {
-  line: ['theme', 'colors', 'grid', 'dim', 'curve', 'lineWidth', 'fill', 'points', 'sparkline'],
+  line: ['theme', 'colors', 'grid', 'dim', 'curve', 'lineWidth', 'fill', 'points', 'sparkline', 'legend'],
   bar: ['theme', 'colors', 'grid', 'dim', 'radius', 'maxBarWidth'],
 } as const;
 
@@ -144,7 +145,14 @@ export function Chart() {
   const line = propsOf(design, keys.line);
   const bar = propsOf(design, keys.bar);
   return (
-    <div style={{ ...style(design.box), padding: 12, background: design.theme?.surface }}>
+    <div
+      style={{
+        ...style(design.box),
+        padding: 12,
+        background: design.theme?.surface,
+        color: design.theme?.text,
+      }}
+    >
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '0 0 8px' }}>
         {Object.entries(designs).map(([name, next]) => (
           <button key={name} onClick={() => setDesign(next)}>

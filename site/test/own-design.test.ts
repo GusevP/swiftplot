@@ -32,16 +32,18 @@ vi.hoisted(() => {
 });
 
 type Design = { theme?: Theme; colors?: string[]; lineWidth?: number; radius?: number; fill?: unknown };
+type Row = { month: string; visits: number; signups: number; orders: number };
 type Page = {
   designs: Record<string, Design>;
   keys: { line: readonly string[]; bar: readonly string[] };
+  months: Row[];
   mount: (el: HTMLElement) => { destroy(): void };
   propsOf: (design: Design, of: readonly string[]) => object;
   randomDesign: (random: () => number) => Design;
 };
 // Not a static import: on a case-insensitive disk TypeScript resolves chart.js to its sibling Chart.tsx.
 const at = '../src/examples/scripted/own-design/chart.js';
-const { designs, keys, mount, propsOf, randomDesign } = (await import(/* @vite-ignore */ at)) as Page;
+const { designs, keys, months, mount, propsOf, randomDesign } = (await import(/* @vite-ignore */ at)) as Page;
 
 const given = new Map<string, Record<string, unknown>>();
 vi.mock('swiftplot/charts', async original => {
@@ -175,13 +177,10 @@ test('200 seeded designs, and the generators at both ends, build all three chart
     expect(design.radius).toBeGreaterThanOrEqual(0);
     expect(design.radius).toBeLessThanOrEqual(12);
     const el = document.body.appendChild(document.createElement('div'));
-    const rows = [
-      { m: '2026-01-01', a: 1, b: 2 },
-      { m: '2026-02-01', a: 3, b: 1 },
-    ];
-    lineChart(el, { data: rows, x: 'm', y: 'a', ...propsOf(design, keys.line) }).destroy();
-    lineChart(el, { data: rows, x: 'm', y: ['a', 'b'], ...propsOf(design, keys.line) }).destroy();
-    barChart(el, { data: rows, x: 'm', y: 'a', ...propsOf(design, keys.bar) }).destroy();
+    const line = propsOf(design, keys.line);
+    lineChart(el, { data: months, x: 'month', y: 'visits', ...line }).destroy();
+    lineChart(el, { data: months, x: 'month', y: ['visits', 'signups', 'orders'], ...line }).destroy();
+    barChart(el, { data: months, x: 'month', y: 'orders', ...propsOf(design, keys.bar) }).destroy();
     el.remove();
   }
   expect(randomDesign(() => 0).fill).toBe(false);
@@ -208,6 +207,30 @@ test('each named design and Random apply to the page without a throw, and the op
     const css = el.querySelector('pre[data-props="box"]')!.textContent!;
     const set = [...box.style].filter(p => p === 'font-family' || p.startsWith('--'));
     expect(css).toBe(set.map(p => `${p}: ${box.style.getPropertyValue(p)};`).join('\n'));
+    const text = shown('line').theme?.text;
+    const ink = document.createElement('div').style;
+    ink.color = text ?? '';
+    expect(box.style.color, name).toBe(ink.color);
+    expect(box.style.background === '', name).toBe(text === undefined);
+  }
+});
+
+test('Tile and Default move the charts by update() alone, the three-series legend kept', async () => {
+  const { el, click, chart } = page();
+  await whenSettled(el);
+  const canvases = () => names.flatMap(n => [...chart(n).querySelectorAll('canvas')]);
+  const pressed = () =>
+    [...chart('three').querySelectorAll('[aria-pressed]')].map(i => i.getAttribute('aria-pressed'));
+  const first = canvases();
+  (chart('three').querySelector('[aria-pressed]') as HTMLElement).click();
+  await whenSettled(el);
+  expect(pressed()).toEqual(['false', 'true', 'true']);
+  for (const name of ['Tile', 'Default', 'Tile']) {
+    click(name);
+    await whenSettled(el);
+    expect(canvases().length, name).toBe(first.length);
+    canvases().forEach((c, i) => expect(c === first[i], `${name}: canvas ${i}`).toBe(true));
+    expect(pressed(), name).toEqual(['false', 'true', 'true']);
   }
 });
 

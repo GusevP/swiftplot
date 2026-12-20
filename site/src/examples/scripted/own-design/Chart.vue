@@ -26,13 +26,14 @@ type Design = {
   grid?: boolean | 'x' | 'y' | 'both';
   dim?: number;
   sparkline?: boolean;
+  legend?: boolean;
   box?: Record<string, string>;
 };
 
 const designs: Record<string, Design> = {
   Default: {},
   '0.18': { curve: 'linear', lineWidth: 1.5, fill: false, radius: 0 },
-  Tile: { sparkline: true },
+  Tile: { sparkline: true, legend: true },
   Night: {
     theme: { text: '#d6dbe4', muted: '#9aa3b2', grid: '#1d2330', surface: '#0d1117', border: '#2a3242' },
     colors: ['#38bdf8', '#f472b6', '#a3e635'],
@@ -55,7 +56,7 @@ const designs: Record<string, Design> = {
 };
 
 const keys = {
-  line: ['theme', 'colors', 'grid', 'dim', 'curve', 'lineWidth', 'fill', 'points', 'sparkline'],
+  line: ['theme', 'colors', 'grid', 'dim', 'curve', 'lineWidth', 'fill', 'points', 'sparkline', 'legend'],
   bar: ['theme', 'colors', 'grid', 'dim', 'radius', 'maxBarWidth'],
 } as const;
 
@@ -141,7 +142,12 @@ watch(design, () => [one, three, bars].forEach(chart => chart.value?.refresh()),
 </script>
 
 <template>
-  <div :style="[design.box ?? {}, { padding: '12px', background: design.theme?.surface }]">
+  <div
+    :style="[
+      design.box ?? {},
+      { padding: '12px', background: design.theme?.surface, color: design.theme?.text },
+    ]"
+  >
     <div style="display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px">
       <button v-for="(next, name) in designs" :key="name" @click="design = next">{{ name }}</button>
       <button @click="design = randomDesign(Math.random)">Random</button>
