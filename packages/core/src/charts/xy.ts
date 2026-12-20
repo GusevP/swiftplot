@@ -143,7 +143,7 @@ type Text = {
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
-  /** Whether a series' row has a value of its own, which a running total or a stack lays as zero. */
+  /** Whether a series' row has a value of its own, which a running total or a stack lays as zero, that its axis can plot. */
   valued: (id: string, row: number) => boolean;
   added?: (
     id: string,
@@ -1244,7 +1244,10 @@ export function xy(
         if (own === undefined) return [];
         return [Number.isFinite(ys[i]!.y[row!]) ? own : NaN];
       },
-      valued: (id, row) => Number.isFinite(placed.find(r => r.name === id)?.y[row]),
+      valued: (id, row) => {
+        const i = placed.findIndex(r => r.name === id);
+        return Number.isFinite(placed[i]?.y[row]) && Number.isFinite(ys[i]?.y[row]);
+      },
       ...(cumulative && {
         added: (id: string, row: number) => {
           const r = placed.find(r => r.name === id);

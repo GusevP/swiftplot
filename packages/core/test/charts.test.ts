@@ -28746,6 +28746,55 @@ test('a running total has no dot on a row with no value of its own, though the t
   expect(readDotsIn(el)).toEqual([dotAt(chart, 2, 3, RED)]);
 });
 
+test('a read dot needs a value of its own on its row that its axis can plot, joined across or not', () => {
+  const el = host();
+  const data = [
+    { t: 0, a: 1, b: 10 },
+    { t: 1, a: 0, b: -5 },
+    { t: 2, a: 100, b: 1000 },
+  ];
+  const c = lineChart(el, {
+    ...BOX,
+    legend: false,
+    data,
+    x: 't',
+    y: 'a',
+    y2: 'b',
+    join: true,
+    colors: [RED, BLUE],
+    yAxis: { scale: 'log' },
+    y2Axis: { scale: 'log' },
+  });
+  const chart = internalsOf(c);
+  hover(el, chart.xPx(1), 50);
+  expect(readDotsIn(el)).toEqual([]);
+  hover(el, chart.xPx(2), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 2, 2, RED), dotAt(chart, 2, 3, BLUE, 'y2')]);
+  const totalled = host();
+  const sum = lineChart(totalled, {
+    ...BOX,
+    legend: false,
+    data: [
+      { t: 0, v: 0 },
+      { t: 1, v: null },
+      { t: 2, v: 2 },
+    ],
+    x: 't',
+    y: 'v',
+    cumulative: true,
+    join: true,
+    colors: [RED],
+    yAxis: { scale: 'log' },
+  });
+  const summed = internalsOf(sum);
+  for (const x of [0, 1]) {
+    hover(totalled, summed.xPx(x), 50);
+    expect(readDotsIn(totalled)).toEqual([]);
+  }
+  hover(totalled, summed.xPx(2), 50);
+  expect(readDotsIn(totalled)).toEqual([dotAt(summed, 2, Math.log10(2), RED)]);
+});
+
 test("a series' colour sets only the dot's fill", () => {
   const { el, chart } = rowChart(ROW_KINDS[0], { colors: ['red;width:50px'] });
   hover(el, chart.xPx(1), 50);
