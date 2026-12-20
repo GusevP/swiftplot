@@ -190,6 +190,12 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <ScatterChart data={rows} lineWidth={2} />,
     <BarChart data={rows} x="date" y="api" maxBarWidth={40} />,
     <ComboChart data={rows} x="date" bars="api" maxBarWidth={0} />,
+    <BarChart data={rows} x="date" y="api" radius={0} />,
+    <ComboChart data={rows} x="date" bars="api" radius={6} />,
+    // @ts-expect-error a line chart has no bars
+    <LineChart data={rows} radius={4} />,
+    // @ts-expect-error a bin stays square
+    <HistogramChart data={[1, 2]} radius={4} />,
     <BarChart data={rows} x="date" y="api" hoverColor="red" />,
     <ComboChart data={rows} x="date" bars="api" hoverColor="red" />,
     // @ts-expect-error a line chart has no bars

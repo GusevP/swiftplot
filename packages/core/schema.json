@@ -6992,6 +6992,10 @@
           "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
           "type": "number"
         },
+        "radius": {
+          "description": "Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square. 0 leaves the bars square; a radius that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
         "stack": {
           "description": "Stacks the series, not with `y2`; unstacked bars stand side by side.",
           "type": "boolean"
@@ -18149,6 +18153,10 @@
               "additionalProperties": false
             }
           ]
+        },
+        "radius": {
+          "description": "Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square. 0 leaves the bars square; a radius that is negative, infinite or not a number throws.",
+          "type": "number"
         },
         "stack": {
           "description": "Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side.",

@@ -1815,6 +1815,25 @@ test('BarChart and ComboChart take maxBarWidth and hoverColor as props and redra
     expect(c.el.querySelector('[maxbarwidth], [max-bar-width], [hovercolor], [hover-color]')).toBeNull();
 });
 
+test('BarChart and ComboChart take radius as a prop, and leaving it out again gives the default corners', async () => {
+  const given = ref<{ radius?: number }>({ radius: 0 });
+  const box = { data: [{ c: 'a', v: 1 }], x: 'c', width: 100, height: 100, legend: false, ...look };
+  const charts = [
+    mount(BarChart, () => ({ ...box, y: 'v', ...given.value })),
+    mount(ComboChart, () => ({ ...box, bars: 'v', ...given.value })),
+  ];
+  const plain = [
+    mount(BarChart, () => ({ ...box, y: 'v' })),
+    mount(ComboChart, () => ({ ...box, bars: 'v' })),
+  ].map(c => canvasOf(c.el).toDataURL());
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  expect(urls().map((u, i) => u !== plain[i])).toEqual([true, true]);
+  given.value = {};
+  await nextTick();
+  expect(urls()).toEqual(plain);
+  for (const c of charts) expect(c.el.querySelector('[radius]')).toBeNull();
+});
+
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
   const parts = (a: number, b: number) => [
     { page: 'one', visits: a },

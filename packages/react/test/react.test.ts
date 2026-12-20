@@ -758,6 +758,24 @@ test('horizontal reaches the chart as a BarChart prop, and false stands the bars
   expect(r.el.textContent).not.toContain(help);
 });
 
+test('radius reaches BarChart and ComboChart, and leaving it out again gives the default corners', () => {
+  const data = [
+    { c: 'a', v: 3 },
+    { c: 'b', v: 1 },
+  ];
+  const box = { data, x: 'c' as const, width: 100, height: 100, legend: false, ...look };
+  for (const chart of [
+    (radius?: number) => h(BarChart<typeof data>, { ...box, y: 'v', radius }),
+    (radius?: number) => h(ComboChart<typeof data>, { ...box, bars: 'v', radius }),
+  ]) {
+    const plain = canvasOf(mount(chart()).el).toDataURL();
+    const r = mount(chart(0));
+    expect(canvasOf(r.el).toDataURL()).not.toBe(plain);
+    r.rerender(chart());
+    expect(canvasOf(r.el).toDataURL()).toBe(plain);
+  }
+});
+
 test('text reaches the chart as a BarChart prop, true or a function', () => {
   const data = [{ c: 'a', v: 3 }];
   const bars = (text?: boolean | ((v: number) => string)) =>

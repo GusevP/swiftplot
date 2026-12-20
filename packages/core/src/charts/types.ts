@@ -513,6 +513,10 @@ type LineWidth = {
   /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 2 */
   lineWidth?: number;
 };
+type Radius = {
+  /** Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square. 0 leaves the bars square; a radius that is negative, infinite or not a number throws. @default 4 */
+  radius?: number;
+};
 type MaxBarWidth = {
   /** The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws. */
   maxBarWidth?: number;
@@ -621,7 +625,8 @@ export type BarProps<D> = Untipped<D> &
   Overlays &
   Loupe &
   HoverColor &
-  MaxBarWidth & {
+  MaxBarWidth &
+  Radius & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
     /** Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour. */
@@ -1032,7 +1037,8 @@ type ComboBase = Axes &
   LineHit &
   LineWidth &
   MaxBarWidth &
-  Points & {
+  Points &
+  Radius & {
     /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
     colors?: PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */

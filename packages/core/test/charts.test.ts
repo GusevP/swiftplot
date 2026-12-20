@@ -9700,7 +9700,7 @@ test('comboChart draws the bars of rain on y2 under the line of temperature over
     [0, 1, 2],
     [0, 1, 2],
   ]);
-  expect(spec.marks[0]!.options).not.toHaveProperty('width');
+  expect(spec.marks[0]!.options).toHaveProperty('width', 0.62);
   expect(comboChart.spec({ data: CLIMATE, lines: 'temperature', y2Axis: {} })).not.toHaveProperty('y2');
 });
 
@@ -22974,7 +22974,7 @@ test('barChart maxBarWidth caps categories of text, dates and numbers alike, a l
     barChart(el, { ...BOX, ...BARE, data, colors: [RED], maxBarWidth: 20, ...o } as never);
     return runOf(el, 90);
   };
-  expect(capped([{ c: 'a', v: 4 }], { maxBarWidth: undefined })).toEqual([10, 90]);
+  expect(capped([{ c: 'a', v: 4 }], { maxBarWidth: undefined })).toEqual([19, 81]);
   for (const x of ['a', new Date(Date.UTC(2026, 0, 1)), 5])
     expect(capped([{ c: x, v: 4 }])).toEqual([40, 60]);
   const two = (x: readonly [unknown, unknown]) => {
@@ -23038,10 +23038,10 @@ test('barChart and comboChart update({ maxBarWidth }) redraw the bars, and an eq
   expect(keysOf(update)).toEqual([['marks']]);
   expect(runOf(el, 90)).toEqual([30, 70]);
   c.update({ maxBarWidth: undefined });
-  expect(runOf(el, 90)).toEqual([10, 90]);
+  expect(runOf(el, 90)).toEqual([19, 81]);
   const combo = host();
   const d = comboChart(combo, { ...BARE, data: [{ x: 'a', b: 4 }], x: 'x', bars: 'b', colors: [RED] });
-  expect(runOf(combo, 90)).toEqual([10, 90]);
+  expect(runOf(combo, 90)).toEqual([19, 81]);
   d.update({ maxBarWidth: 20 });
   expect(runOf(combo, 90)).toEqual([40, 60]);
 });
@@ -23073,6 +23073,153 @@ test.each([
     }
     for (const maxBarWidth of [0, 0.5, 40])
       expect(() => spec({ data, x: 'x', ...fields, maxBarWidth })).not.toThrow();
+  },
+);
+
+const barMarks = (o: Options) =>
+  o.marks.filter(m => m.type === 'bar').map(m => m.options as { radius?: number; width?: number });
+
+test('barChart and comboChart round the value ends by radius, 4 when left out, lying and below zero through the mark; 0 is square and a histogram stays square', () => {
+  const rows = [{ c: 'a', v: 2, w: -1 }];
+  const radii = (o: Options) => barMarks(o).map(b => b.radius);
+  expect(radii(barChart.spec({ data: rows, x: 'c', y: 'v' }))).toEqual([4]);
+  expect(radii(barChart.spec({ data: rows, x: 'c', y: ['v', 'w'], horizontal: true, radius: 0 }))).toEqual([
+    0, 0,
+  ]);
+  expect(radii(comboChart.spec({ data: rows, x: 'c', lines: 'w', bars: 'v' }))).toEqual([4]);
+  expect(radii(comboChart.spec({ data: rows, x: 'c', bars: 'v', y2Bars: 'w', radius: 6.5 }))).toEqual([
+    6.5, 6.5,
+  ]);
+  expect(radii(histogramChart.spec({ data: [1, 2, 3] }))).toEqual([undefined]);
+  const top = (o: object, at = 50) => {
+    const el = host();
+    barChart(el, { ...BARE, data: [{ c: 'a', v: 2 }], x: 'c', y: 'v', colors: [RED], ...o } as never);
+    return runOf(el, at);
+  };
+  expect(top({ radius: 0 })).toEqual([19, 81]);
+  const [from, to] = top({});
+  expect(from).toBeGreaterThan(19);
+  expect(to).toBeLessThan(81);
+  expect(top({})).toEqual(top({ radius: 4 }));
+  expect(top({}, 70)).toEqual([19, 81]);
+  expect(top({ radius: 1e6 }, 90)).toEqual([19, 81]);
+  expect(top({ radius: 0.5 })).toEqual([19, 81]);
+});
+
+test("barChart and comboChart give one series' bars 0.62 of their category; grouped, stacked and continuous-x bars keep theirs, and the column still answers across the whole category", () => {
+  const rows = [
+    { c: 'a', d: '2026-01-01', n: 1, v: 2, w: 3 },
+    { c: 'b', d: '2026-01-02', n: 3, v: 1, w: 2 },
+  ];
+  const widths = (o: Options) => barMarks(o).map(b => b.width);
+  for (const x of ['c', 'd', 'n'] as const) {
+    const data = rows.map(r => ({ at: r[x], v: r.v }));
+    expect(widths(barChart.spec({ data, x: 'at', y: 'v' })), x).toEqual([0.62]);
+  }
+  expect(widths(barChart.spec({ data: rows, x: 'c', y: 'v', horizontal: true }))).toEqual([0.62]);
+  expect(widths(barChart.spec({ data: rows, x: 'c', y: ['v', 'w'] }))).toEqual([undefined, undefined]);
+  expect(widths(barChart.spec({ data: rows, x: 'c', y: 'v', stack: true }))).toEqual([undefined]);
+  expect(widths(comboChart.spec({ data: rows, x: 'c', lines: 'w', bars: 'v' }))).toEqual([0.62]);
+  expect(widths(comboChart.spec({ data: rows, x: 'c', bars: ['v', 'w'] }))).toEqual([undefined, undefined]);
+  expect(widths(comboChart.spec({ data: rows, x: 'c', bars: 'v', y2Bars: 'w' }))).toEqual([
+    undefined,
+    undefined,
+  ]);
+  expect(widths(comboChart.spec({ data: rows, x: 'n', bars: 'v' }))).toEqual([1.2]);
+
+  const el = host();
+  const one = [{ c: 'a', v: 2, w: 2 }];
+  const c = barChart(el, { ...BARE, data: one, x: 'c', y: 'v', colors: [RED, BLUE], radius: 0 });
+  expect(runOf(el, 90)).toEqual([19, 81]);
+  c.update({ y: ['v', 'w'] });
+  expect([runOf(el, 90), runOf(el, 90, 0, bluish)]).toEqual([
+    [10, 50],
+    [50, 90],
+  ]);
+  c.update({ y: 'v' });
+  expect(runOf(el, 90)).toEqual([19, 81]);
+  const long = host();
+  const l = barChart(long, {
+    ...BARE,
+    data: [{ c: 'a', s: 'p', v: 2 }],
+    x: 'c',
+    y: 'v',
+    series: 's',
+    colors: [RED, BLUE],
+    radius: 0,
+  });
+  expect(runOf(long, 90)).toEqual([19, 81]);
+  l.update({
+    data: [
+      { c: 'a', s: 'p', v: 2 },
+      { c: 'a', s: 'q', v: 2 },
+    ],
+  });
+  expect([runOf(long, 90), runOf(long, 90, 0, bluish)]).toEqual([
+    [10, 50],
+    [50, 90],
+  ]);
+
+  for (const chart of [barChart, comboChart] as const) {
+    const at = host();
+    const fields = chart === barChart ? { y: 'v' } : { bars: 'v' };
+    (chart as unknown as Loose)(at, { ...BOX, data: rows, x: 'c', ...fields, yAxis: { domain: [0, 4] } });
+    hover(at, 3, 90);
+    expect(tipRows(at)).toEqual(['a', 'v: 2']);
+    hover(at, 47, 90);
+    expect(tipRows(at)).toEqual(['a', 'v: 2']);
+  }
+});
+
+test('barChart and comboChart update({ radius }) redraw the bars, an equal value sends nothing, and leaving it out again is the default', () => {
+  for (const [chart, fields] of [
+    [barChart, { y: 'b' }],
+    [comboChart, { bars: 'b' }],
+  ] as const) {
+    const mount = chart as unknown as Loose;
+    const props = { ...BARE, data: [{ x: 'a', b: 2 }], x: 'x', ...fields, colors: [RED] };
+    const plain = host();
+    mount(plain, props);
+    const el = host();
+    const c = mount(el, { ...props, radius: 0 });
+    expect(drawn(el)).not.toBe(drawn(plain));
+    const update = vi.spyOn(c.chart, 'update');
+    c.update({ radius: 0 });
+    expect(update).not.toHaveBeenCalled();
+    c.update({ radius: undefined });
+    expect(keysOf(update)).toEqual([['marks']]);
+    expect(drawn(el)).toBe(drawn(plain));
+    c.update({ radius: 4 });
+    expect(update).toHaveBeenCalledTimes(1);
+  }
+});
+
+test.each([
+  ['barChart', barChart, { y: 'a' }],
+  ['comboChart', comboChart, { bars: 'a' }],
+] as const)(
+  '%s radius takes 0 or more, at build with rows and without, and on update, the chart left as it was',
+  (name, chart, fields) => {
+    const mount = chart as unknown as Loose;
+    const { spec } = chart as unknown as { spec: (p: object) => unknown };
+    const data = [
+      { x: 0, a: 1 },
+      { x: 1, a: 2 },
+    ];
+    const wrong = new RegExp(`^${name}: radius takes 0 or more$`);
+    for (const radius of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2', null]) {
+      expect(() => spec({ data, x: 'x', ...fields, radius })).toThrow(wrong);
+      expect(() => spec({ radius })).toThrow(wrong);
+      expect(() => mount(host(), { ...BOX, data: [], x: 'x', ...fields, radius })).toThrow(wrong);
+      const el = host();
+      const c = mount(el, { ...BOX, data, x: 'x', ...fields, radius: 3 });
+      const before = drawn(el);
+      expect(() => c.update({ radius })).toThrow(wrong);
+      expect(drawn(el)).toBe(before);
+      const empty = mount(host(), { ...BOX, data: [], x: 'x', ...fields });
+      expect(() => empty.update({ radius })).toThrow(wrong);
+    }
+    for (const radius of [0, 0.5, 1e6]) expect(() => spec({ data, x: 'x', ...fields, radius })).not.toThrow();
   },
 );
 

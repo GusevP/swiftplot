@@ -1391,6 +1391,17 @@ test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON sp
   expect(labels()).not.toContain('0.25');
 });
 
+test('a spec with radius 0 draws square bars, and the next spec without it has the default corners again', () => {
+  define({ bar: barChart });
+  const props = { data: rows.map((r, i) => ({ ...r, c: `c${i}` })), x: 'c', y: 'a', animate: false };
+  const el = element();
+  el.setAttribute('spec', JSON.stringify({ chart: 'bar', props: { ...props, radius: 0 } }));
+  expect(drawn(el)).toBe(reference(barChart, { ...props, radius: 0 }));
+  expect(drawn(el)).not.toBe(reference(barChart, props));
+  el.setAttribute('spec', JSON.stringify({ chart: 'bar', props }));
+  expect(drawn(el)).toBe(reference(barChart, props));
+});
+
 test('a spec attribute with font styles the chart, and the next spec without it is back to the default font', () => {
   define(CHARTS);
   const el = element();

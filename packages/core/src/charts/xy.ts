@@ -118,6 +118,7 @@ type XyProps = Axes &
     tickWidth?: number;
     lineWidth?: number;
     maxBarWidth?: number;
+    radius?: number;
     hoverColor?: string;
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
@@ -581,6 +582,8 @@ function sampled(
 
 const BAR_TEXT = ['format', 'at', 'rotate', 'overlap'];
 const LINE_WIDTH = 2;
+const BAR_RADIUS = 4;
+const LONE_BAR = 0.62;
 const ONE_AREA = gradient(0.5, 0.12);
 const OVERLAPPING = gradient(0.35, 0.35);
 const NUMBER_KEY =
@@ -655,6 +658,7 @@ export function xy(
     const combo = kind === 'combo';
     const capping = (kind === 'bar' || combo) && p.maxBarWidth !== undefined;
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
+    if ((kind === 'bar' || combo) && p.radius !== undefined) asChart(name, () => widthOf('radius', p.radius));
     const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
     hoverColorOf(name, hoverColor);
     const barSaid: unknown = kind === 'bar' ? p.text : undefined;
@@ -782,6 +786,10 @@ export function xy(
       p.barred?.includes(true) && !bars
         ? memo('spacing', [placed], () => spacing(placed[0]?.x ?? [], ax.kind === 'time' ? DAY : 1))
         : undefined;
+    const barWidth =
+      room?.width ??
+      (bars && !stacked && placed.filter((_, i) => barred(i)).length === 1 ? LONE_BAR : undefined);
+    const barRadius = p.radius ?? BAR_RADIUS;
     const given = p.xAxis ?? {};
     const xa = room?.lone && !Array.isArray(given.domain) ? { ...given, domain: room.lone } : given;
     const ya = p.yAxis ?? {};
@@ -964,7 +972,8 @@ export function xy(
       cap,
       width,
       bars && theme.text,
-      room?.width,
+      barWidth,
+      barRadius,
       labels,
       lying,
       ...(labels ? [valued.format, p.y2Axis?.format, p.locale, !shaped, textAt, rotate, overlap] : []),
@@ -1032,7 +1041,8 @@ export function xy(
             color: colors[i]!,
             ...(tint && { colors: tint }),
             ...(r.yAxis && { yAxis: r.yAxis }),
-            ...(room && { width: room.width }),
+            ...(barWidth !== undefined && { width: barWidth }),
+            radius: barRadius,
             ...(capping && { maxWidth: p.maxBarWidth }),
             ...(hoverColor !== undefined && { hoverColor }),
             ...(stacks

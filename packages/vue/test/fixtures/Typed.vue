@@ -122,6 +122,10 @@ const hosts = [
   <AreaChart :data="rows" x="date" y="api" :line-width="2" />
   <BarChart :data="rows" x="date" y="api" :max-bar-width="40" />
   <ComboChart :data="rows" x="date" bars="api" :maxBarWidth="0" />
+  <BarChart :data="rows" x="date" y="api" :radius="0" />
+  <ComboChart :data="rows" x="date" bars="api" :radius="6" />
+  <!-- @vue-expect-error a line chart has no bars -->
+  <LineChart :data="rows" x="date" y="api" :radius="4" />
   <!-- @vue-expect-error a line chart has no bars -->
   <LineChart :data="rows" x="date" y="api" :max-bar-width="40" />
   <BarChart :data="rows" x="date" y="api" hover-color="red" />
