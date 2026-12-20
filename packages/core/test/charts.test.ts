@@ -11888,6 +11888,30 @@ test('a line, area or combo tooltip with no locale writes its date title in word
     }
 });
 
+test('the testing guide: a key puts the date in words in the live region, and the table keeps YYYY-MM-DD', () => {
+  const el = host();
+  const chart = lineChart(el, {
+    data: [
+      { date: '2026-11-01', api: 120, web: 80 },
+      { date: '2026-11-02', api: 132, web: 95 },
+    ],
+    width: 400,
+    height: 200,
+    table: true,
+  });
+  onTestFinished(() => chart.destroy());
+  const group = el.querySelector('[role=group]')!;
+  group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  const said = [...el.querySelector('[aria-live]')!.children].map(e => e.textContent);
+  expect(said).toEqual(['Nov 1, 2026', 'api: 120', 'web: 80']);
+  el.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+  const cells = [...el.querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent));
+  expect(cells).toEqual([
+    ['2026-11-01', '120', '80'],
+    ['2026-11-02', '132', '95'],
+  ]);
+});
+
 test("a line chart's date titles follow update() of locale and xAxis.unit, the table keeping its text", () => {
   const ts = [6, 7, 8].map(d => Date.UTC(2026, 10, d, 14));
   const el = host();

@@ -45,7 +45,7 @@ test('the chart names both series', () => {
 const group = el.querySelector('[role=group]')!;
 group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 const said = [...el.querySelector('[aria-live]')!.children].map(e => e.textContent);
-expect(said).toEqual(['2026-11-01', 'api: 120', 'web: 80']);
+expect(said).toEqual(['Nov 1, 2026', 'api: 120', 'web: 80']);
 ```
 
 - **The table**: with `table: true`, click the button with `aria-expanded` and read the rows of `tbody`:
@@ -60,7 +60,8 @@ expect(cells).toEqual([
 ```
 
 The live region and the table are written from the rows the tooltip shows, so a test of either checks what a reader
-gets. With `errorBars`, a value is written with the ends of its bar, `7 (5 – 8)`, in the tooltip and the live region
+gets. With no `locale`, the tooltip and the live region write a line, area or combo chart's dates in words, while the
+table's date column stays `YYYY-MM-DD`. With `errorBars`, a value is written with the ends of its bar, `7 (5 – 8)`, in the tooltip and the live region
 alike, and the table gives the ends a low and a high column. [Accessibility](/guides/accessibility) has the keys.
 
 ## The options in Node
