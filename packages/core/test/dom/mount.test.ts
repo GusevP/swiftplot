@@ -1214,6 +1214,38 @@ test('a mark whose reach gives no solve, given while the host has no size, throw
   expect(() => c.update({})).toThrow('Mark.reach gives { edges, solve }');
 });
 
+/** As vitest-canvas-mock does: a colour it cannot parse leaves the one before, and it has no pixels to read. */
+function keepColors() {
+  class Context {
+    kept = '#000000';
+    get fillStyle() {
+      return this.kept;
+    }
+    set fillStyle(v: string) {
+      if (v !== 'none') this.kept = v;
+    }
+    get strokeStyle() {
+      return this.kept;
+    }
+    set strokeStyle(v: string) {
+      this.fillStyle = v;
+    }
+  }
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context
+  const mock: any = new Proxy(new Context(), {
+    get: (target, k, me) =>
+      k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
+  });
+  // oxlint-disable-next-line typescript/no-explicit-any -- as above
+  const rest: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
+    apply: () => rest,
+    construct: () => rest,
+  });
+  vi.stubGlobal('CanvasRenderingContext2D', Context);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+}
+
 const [DARK, WHITE] = [
   ['rgb(102, 102, 119)', '#667'],
   ['rgb(255, 255, 255)', '#fff'],
@@ -1243,37 +1275,7 @@ test.each([
 ])(
   'with %s, labels inside bars and slices take the ink a stand-in for a canvas lets them',
   (_, mocked, theme, want) => {
-    if (mocked) {
-      // As vitest-canvas-mock does: a colour it cannot parse leaves the one before, and it has no pixels to read.
-      class Context {
-        kept = '#000000';
-        get fillStyle() {
-          return this.kept;
-        }
-        set fillStyle(v: string) {
-          if (v !== 'none') this.kept = v;
-        }
-        get strokeStyle() {
-          return this.kept;
-        }
-        set strokeStyle(v: string) {
-          this.fillStyle = v;
-        }
-      }
-      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context
-      const mock: any = new Proxy(new Context(), {
-        get: (target, k, me) =>
-          k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
-      });
-      // oxlint-disable-next-line typescript/no-explicit-any -- as above
-      const rest: any = new Proxy(function () {}, {
-        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
-        apply: () => rest,
-        construct: () => rest,
-      });
-      vi.stubGlobal('CanvasRenderingContext2D', Context);
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
-    }
+    if (mocked) keepColors();
     const inks = (el: HTMLElement) =>
       [...el.querySelectorAll('div')]
         .filter(d => !d.children.length && d.style.lineHeight && d.style.position === 'absolute')
@@ -1291,6 +1293,36 @@ test.each([
   },
 );
 
+test.each([
+  ['no canvas', false],
+  ['a canvas mock that keeps the colours it is given', true],
+])("with %s, a heatmap's ramp from an rgb() --swiftplot-color-1 is the built-in palette's", (_, mocked) => {
+  if (mocked) {
+    keepColors();
+    // The mark paints its cells through an OffscreenCanvas, which neither DOM has.
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext = () => ({
+          createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+          putImageData: () => {},
+        });
+      },
+    );
+  }
+  const el = host();
+  el.style.setProperty('--swiftplot-color-1', 'rgb(255, 0, 0)');
+  heatmapChart(el, {
+    ...SIZE,
+    data: [
+      { d: 'mon', h: 'am', v: 1 },
+      { d: 'tue', h: 'am', v: 2 },
+    ],
+    animate: false,
+  });
+  const strip = [...el.querySelectorAll('span')].find(s => s.style.backgroundImage.includes('gradient'));
+  expect(strip!.style.backgroundImage.replaceAll(' ', '')).toContain('rgb(4,80,98)');
+});
 test.each([
   ['#1a1a1a', true],
   ['#111', true],

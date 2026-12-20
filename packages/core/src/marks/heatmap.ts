@@ -45,7 +45,9 @@ export function heatmap(o: HeatmapOptions): Mark {
     key: o.key,
     label: o.label,
     group: o.group ?? o.label,
-    color: color.stops.at(-1)!,
+    get color() {
+      return color.stops.at(-1)!;
+    },
     options: o,
     points: values.length,
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
@@ -109,18 +111,40 @@ export function heatmap(o: HeatmapOptions): Mark {
         // Halved before subtracting only where the plain difference overflows: for a tiny domain
         // the halves would both round to zero.
         const [span, half] = [hi - lo, hi / 2 - lo / 2];
+        const { table } = color;
         shows.forEach((i, p) => {
           if (i < 0) return;
           const v = values[i]!;
           const t = !span ? 0 : Number.isFinite(span) ? (v - lo) / span : (v / 2 - lo / 2) / half;
-          pixels[p] = color.table[Math.round(Math.max(0, Math.min(1, t)) * 255)]!;
+          pixels[p] = table[Math.round(Math.max(0, Math.min(1, t)) * 255)]!;
         });
         c.putImageData(image, 0, 0);
       }
+      // A gap of a CSS pixel, in whole device pixels, between cells of 8 CSS px or more each way; the grid's own edges stay.
+      const gap = Math.max(1, Math.round(dpr));
+      const strips = (a: number, b: number, n: number, lo: number, hi: number, across: boolean) => {
+        const path = new Path();
+        for (let i = lo; i <= hi; i++) {
+          const [s, e] = [a + i * b, a + (i + 1) * b];
+          const [first, last] = b > 0 ? [i === 0, i === n - 1] : [i === n - 1, i === 0];
+          const from = first ? Math.min(s, e) - 1 : Math.round(Math.min(s, e) - gap / 2) + gap;
+          const to = last ? Math.max(s, e) + 1 : Math.round(Math.max(s, e) - gap / 2);
+          if (across) path.rect(from, 0, to - from, ctx.canvas.height);
+          else path.rect(0, from, ctx.canvas.width, to - from);
+        }
+        return path;
+      };
+      const cut =
+        picture && Math.abs(bx) >= 8 * dpr && Math.abs(by) >= 8 * dpr
+          ? [strips(ax, bx, columns, c0, c1, true), strips(ay, by, rows, r0, r1, false)]
+          : [];
       const draw = (k: number) => {
+        ctx.save();
+        for (const path of cut) ctx.clip(path);
         ctx.globalAlpha = alpha * k;
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(picture!, dl, dt, dw, dh);
+        ctx.restore();
       };
       return {
         paint(k, row, rest = 1) {

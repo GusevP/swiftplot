@@ -7699,7 +7699,7 @@ test('heatmapChart colours by the scale given and shows its strip unless legend 
   const color = sequential({ stops: [RED, BLUE] });
   const props = { data: loads(), color };
   expect(gridOf(heatmapChart.spec(props)).color).toBe(color);
-  expect(gridOf(heatmapChart.spec({ data: loads() })).color).toBeUndefined();
+  expect(gridOf(heatmapChart.spec({ data: loads() })).color!.stops).toEqual(LIGHT_RAMP);
   const el = host();
   heatmapChart(el, { ...props, width: 300, height: 300, animate: false });
   expect([shows(el, RED), shows(el, BLUE)]).toEqual([true, true]);
@@ -7709,6 +7709,56 @@ test('heatmapChart colours by the scale given and shows its strip unless legend 
   expect(legendOf(bare)).toBe('');
   const given = { ...SIZE, description: 'load', hidden: ['requests'] };
   expect(heatmapChart.spec({ ...props, ...given })).toMatchObject(given);
+});
+
+const LIGHT_RAMP = ['#e6f4f7', '#0891b2', '#045062'];
+const DARK_RAMP = ['#182629', '#0891b2', '#77c3d5'];
+const legendColors = (el: HTMLElement) =>
+  [...el.querySelectorAll('span')].find(s => s.style.backgroundImage.includes('linear-gradient'))!.style
+    .backgroundImage;
+
+test("heatmapChart's default ramp runs from near the surface through the first colour to a deep step of it, with no element", () => {
+  const stops = (props: object) => gridOf(heatmapChart.spec({ data: loads(), ...props })).color!.stops;
+  expect(stops({})).toEqual(LIGHT_RAMP);
+  expect(stops({ theme: 'dark' })).toEqual(DARK_RAMP);
+  expect(stops({ theme: { ...light, surface: '#000' } })).toEqual(['#010f12', '#0891b2', '#77c3d5']);
+  // A colour that needs the page is the built-in palette's, or the light surface, where there is none.
+  expect(stops({ theme: { ...light, surface: 'var(--surface)' } })).toEqual(LIGHT_RAMP);
+});
+
+test('heatmapChart paints its default ramp on the light and the dark theme, and from --swiftplot-color-1 as rgb()', () => {
+  for (const [theme, [low, , high]] of [
+    ['light', LIGHT_RAMP],
+    ['dark', DARK_RAMP],
+  ] as const) {
+    const el = host();
+    heatmapChart(el, { ...BOX, data: loads(), theme, legend: false });
+    expect([shows(el, low!), shows(el, high!)]).toEqual([true, true]);
+  }
+  const branded = host();
+  branded.style.setProperty('--swiftplot-color-1', 'rgb(255, 0, 0)');
+  heatmapChart(branded, { ...BOX, data: loads() });
+  expect([shows(branded, '#8c0000'), shows(branded, '#045062')]).toEqual([true, false]);
+  expect(legendColors(branded)).toContain('rgb(140, 0, 0)');
+  const black = host();
+  black.style.cssText += ';--swiftplot-color-1: rgb(255, 0, 0); --swiftplot-surface: #000';
+  heatmapChart(black, { ...BOX, data: loads(), legend: false });
+  expect([shows(black, '#ff7373'), shows(black, '#8c0000')]).toEqual([true, false]);
+});
+
+test("heatmapChart's default ramp follows a surface's CSS variable after refresh(), and comes back when color is cleared", () => {
+  const el = host();
+  el.style.setProperty('--surface', '#fff');
+  const c = heatmapChart(el, { ...BOX, data: loads(), theme: { ...light, surface: 'var(--surface)' } });
+  expect(shows(el, '#045062')).toBe(true);
+  el.style.setProperty('--surface', '#000');
+  c.refresh();
+  expect([shows(el, '#77c3d5'), shows(el, '#045062')]).toEqual([true, false]);
+  expect(legendColors(el)).toContain('rgb(119, 195, 213)');
+  c.update({ color: sequential({ stops: [RED, BLUE] }) });
+  expect([shows(el, BLUE), shows(el, '#77c3d5')]).toEqual([true, false]);
+  c.update({ color: undefined });
+  expect([shows(el, BLUE), shows(el, '#77c3d5')]).toEqual([false, true]);
 });
 
 test('heatmapChart sends nothing for an identical update, with a scale made inline, and redraws what changed', () => {

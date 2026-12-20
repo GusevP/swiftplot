@@ -29,6 +29,6 @@ export default example({
     'x and y are named because the first text column would otherwise be x, and here that is day. Their values stand in the order they first appear, the first day at the top, as the rows of a table read.',
     "The days run down from the first day of the week in the chart's locale, as byWeek orders the rows of hourly.json, which start on Monday: Sunday in en-US, Monday in en-GB, Saturday in ar-EG. locale: navigator.language gives a reader their own week.",
     'Reversed sets yAxis: { reverse: true }, which puts the first day at the bottom, for an ordered scale read upward. A y of numbers or dates already runs up from the bottom, and takes no reverse.',
-    'The cells run from pale to dark blue, from the smallest value to the largest, unless color gives another scale. The legend shows that run as a strip between the two.',
+    'The cells run from near the surface through the first series colour to a deep step of it, from the smallest value to the largest, unless color gives another scale. The legend shows that run as a strip between the two.',
   ],
 });

@@ -850,7 +850,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
         ? HeatmapColumnProps<D>
         : LooseHeatmapProps) &
   Gridded & {
-    /** The colours the values run through; from pale to dark blue over the values drawn when left out. */
+    /** The colours the values run through, over the values drawn. Left out, from near the surface through the first series colour (`--swiftplot-color-1` where set) to a deep step of it: darker on a light surface, lighter on a dark one. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
     colors?: readonly string[];

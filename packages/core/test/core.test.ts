@@ -83,6 +83,7 @@ import type {
   Font,
   FontOptions,
   Gradient,
+  HeatmapOptions,
   Hover,
   Internals,
   Layout,
@@ -5761,7 +5762,7 @@ test('a heatmap can be given the outer edges of its grid and a fixed colour doma
       }),
     ],
   });
-  expect(pixel(el, 25, 75)).toEqual([255, 0, 0, 255]);
+  expect(pixel(el, 20, 75)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 75, 75)[3]).toBe(0);
   expect(pixel(el, 25, 25)[3]).toBe(0);
 });
@@ -5906,6 +5907,98 @@ test('hovering a heatmap cell dims the others, and colours span even the widest 
 
 const BLUE = '#0000ff';
 const GREEN = '#00ff00';
+
+/** A 2 by 2 heatmap of red cells `size` CSS px square, at the bottom left of the frame. */
+const squares = (size: number, o: Partial<HeatmapOptions> = {}) =>
+  heatmap({
+    values: [1, 1, 1, 1],
+    columns: 2,
+    x: [0, (2 * size) / 10],
+    y: [0, (2 * size) / 100],
+    color: sequential({ stops: [RED, RED] }),
+    ...o,
+  });
+/** The device pixels left clear across the bottom row of cells and up the first column, and whether the grid's own edges are painted. */
+const gapsOf = (el: HTMLElement, size: number) => {
+  const c = el.querySelector('canvas')!;
+  const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+  const [n, mid] = [Math.round(2 * size * devicePixelRatio), Math.floor((size / 2) * devicePixelRatio)];
+  const alpha = (x: number, y: number) => data[(y * c.width + x) * 4 + 3]!;
+  const across = Array.from({ length: n }, (_, i) => alpha(i, c.height - 1 - mid));
+  const up = Array.from({ length: n }, (_, i) => alpha(mid, c.height - 1 - i));
+  const clear = (run: number[]) => run.flatMap((a, i) => (a ? [] : [i]));
+  return { across: clear(across), up: clear(up), edges: [across[0], across.at(-1), up[0], up.at(-1)] };
+};
+const atDensity = (dpr: number, run: () => void) => {
+  const was = devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    run();
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+};
+
+test.each([
+  [1, 7, []],
+  [1, 8, [8]],
+  [1, 9, [9]],
+  [1.5, 7, []],
+  [1.5, 8, [11, 12]],
+  [2, 8, [15, 16]],
+])(
+  'at a density of %d a heatmap of %d px cells leaves clear %j between them, its own edges painted',
+  (dpr, size, clear) => {
+    atDensity(dpr, () => {
+      for (const o of [
+        {},
+        { x: [(2 * size) / 10, 0] as [number, number], y: [(2 * size) / 100, 0] as [number, number] },
+      ]) {
+        const el = host();
+        plot(el, { ...frame, grid: false, marks: [squares(size, o)] });
+        const { across, up, edges } = gapsOf(el, size);
+        expect(across).toEqual(clear);
+        expect(up).toHaveLength(clear.length);
+        expect(edges).toEqual([255, 255, 255, 255]);
+      }
+    });
+  },
+);
+
+test('a heatmap gap shows what is drawn under it, and a hit there still answers for a cell', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    grid: false,
+    marks: [bar({ x1: [0], x2: [10], y: [1], color: BLUE }), squares(10)],
+    use: [tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `cell ${row}` })],
+  });
+  expect(pixel(el, 10, 95)).toEqual(BLUE_PIXEL);
+  expect(pixel(el, 5, 95)).toEqual(RED_PIXEL);
+  expect(hover(el, 10.5, 95).innerText).toContain('cell 1');
+});
+
+test('a heatmap gap comes once its cells reach 8 px both ways after a resize, and toBlob() exports it', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, grid: false, marks: [squares(7.5)] });
+  expect(gapsOf(el, 7.5).across).toEqual([]);
+  chart.update({ width: 120 });
+  expect(gapsOf(el, 9).across).toEqual([]);
+  chart.update({ width: 120, height: 120 });
+  expect(gapsOf(el, 9).across).toHaveLength(1);
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(4, 115)).toEqual(RED_PIXEL);
+  expect(png.at(9, 115)).not.toEqual(RED_PIXEL);
+});
+
+test('heatmap() keeps its blue ramp when given no colours, and has the gap', () => {
+  const el = host();
+  plot(el, { ...frame, grid: false, marks: [squares(10, { values: [0, 1, 1, 1], color: undefined })] });
+  expect(pixel(el, 5, 95)).toEqual([247, 251, 255, 255]);
+  expect(pixel(el, 15, 95)).toEqual([8, 48, 107, 255]);
+  expect(gapsOf(el, 10).across).toEqual([10]);
+});
+
 const pie = {
   width: 100,
   height: 100,
