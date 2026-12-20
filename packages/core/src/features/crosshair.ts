@@ -1,6 +1,8 @@
 import type { Feature } from '../types.js';
 import { kinded, without } from './kinds.js';
 import { follows } from './pointing.js';
+import { reachOf } from './pointer.js';
+import type { Grouped } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
 export type CrosshairOptions = {
@@ -13,6 +15,14 @@ export type CrosshairOptions = {
  * the point a11y()'s keys chose. It needs no `tooltip()`.
  */
 export function crosshair(options: CrosshairOptions = {}): Feature {
+  return crossing(options);
+}
+
+/**
+ * crosshair(), and with `box` an easy chart's: the line stands at the x the text `options` snaps to, as its tooltip
+ * reads it, and goes with the box past its reach or out of the plot.
+ */
+export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Feature {
   if (options.mode === 'nearest') return without('crosshair');
   return kinded('crosshair', chart => {
     const cross = chart.layer('div', 'display:none;border-left:1px dashed');
@@ -21,21 +31,36 @@ export function crosshair(options: CrosshairOptions = {}): Feature {
       cross.style.borderLeftColor = chart.theme().muted;
     };
     restyle();
-    const following = follows(chart, {
-      mode: 'plot',
-      show(px) {
-        const { top, bottom } = chart.margin();
-        Object.assign(cross.style, {
-          display: '',
-          left: `${px}px`,
-          top: `${top}px`,
-          height: `${chart.size().height - top - bottom}px`,
-        });
-      },
-      hide() {
-        cross.style.display = 'none';
-      },
-    });
+    const show = (px: number) => {
+      const { top, bottom } = chart.margin();
+      Object.assign(cross.style, {
+        display: '',
+        left: `${px}px`,
+        top: `${top}px`,
+        height: `${chart.size().height - top - bottom}px`,
+      });
+    };
+    const hide = () => {
+      cross.style.display = 'none';
+    };
+    const following = follows(
+      chart,
+      box
+        ? {
+            mode: 'x',
+            from: options as { snap?: (x: number) => number },
+            reach: () => reachOf(chart, box.reach),
+            show(at) {
+              // The pointer's own px where the x is its own, which xPx(xValue(px)) can miss by an ulp.
+              const px = at.x === chart.xValue(at.px) ? at.px : chart.xPx(at.x);
+              const { left, right } = chart.margin();
+              if (px < left || px > chart.size().width - right) hide();
+              else show(px);
+            },
+            hide,
+          }
+        : { mode: 'plot', show, hide },
+    );
     return {
       ...following,
       update() {

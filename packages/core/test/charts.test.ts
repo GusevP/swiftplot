@@ -2075,7 +2075,7 @@ test('lineChart over categories reads its values between columns as before its t
   const px = (x: number) => ((x + 0.5) * 100) / 3;
   const read = (yAxis?: { scale: 'log' }) => {
     const el = host();
-    lineChart(el, { data, ...BOX, curve: 'linear', ...(yAxis && { yAxis }) });
+    lineChart(el, { data, ...BOX, curve: 'linear', tooltip: { snap: x => x }, ...(yAxis && { yAxis }) });
     return [1, 1.4, 1.6].map(x => (hover(el, px(x), 50), tipRows(el)));
   };
   expect(read()).toEqual([
@@ -3956,7 +3956,7 @@ test("a lineChart's error bar gives onHover its row, snaps the x-mode tooltip to
   };
   const plain = shown();
   expect(lastHit(onHover)).toBeNull();
-  expect(plain.tip).toEqual(['1.04', 'a: 2', 'b: 9.5']);
+  expect(plain.tip).toEqual(['1', 'a: 2', 'b: 9.5']);
   expect(shown(SPREAD)).toEqual({ ...plain, tip: ['1', 'a: 2 (1 – 5.5)', 'b: 9.5'] });
   expect(lastHit(onHover)).toMatchObject({ row: 1, source: 2, y: 2, mark: { type: 'errorBars' } });
 });
@@ -5363,7 +5363,7 @@ test("yAxis.scale 'log' draws through the core's log axis, with a gap at or belo
   hover(exact, 50, 50);
   expect(tipRows(exact)).toEqual(['2', 'users: 1.0000000000001 users', 'other: 20.000000000001 users']);
   path.update({ curve: 'step' });
-  hover(exact, 70, 50);
+  hover(exact, internalsOf(path).xPx(2.5), 50);
   expect(tipRows(exact)!.slice(1)).toEqual(['users: 1.0000000000002 users', 'other: 21 users']);
 });
 
@@ -8069,7 +8069,7 @@ test('a cumulative wide chart snaps to the x column its series share without bui
   expect(tipRows(el)).toEqual(['1', 'a: 1 (+1)', 'b: 1 (+1)']);
 });
 
-test('turning cumulative on and off with update snaps the tooltip to rows and stops snapping it', () => {
+test('turning cumulative on and off with update keeps the tooltip on rows and adds the change only while on', () => {
   const el = host();
   const c = lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), ...BOX, curve: 'linear' });
   c.update({ cumulative: true });
@@ -8077,7 +8077,7 @@ test('turning cumulative on and off with update snaps the tooltip to rows and st
   expect(tipRows(el)).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
   c.update({ cumulative: false });
   hover(el, 45, 50);
-  expect(tipRows(el)).toEqual(['2024-01-01', 'v: 152']);
+  expect(tipRows(el)).toEqual(['2024-01-02', 'v: 35']);
 });
 
 test("histogramChart cumulative: true holds the running count and 'share' the share of all values", () => {
@@ -10840,12 +10840,12 @@ const nb = (s: string) => s.replaceAll('_', '\u00a0');
 // The chart's text, then the tooltip's: recorded before locale existed, without the axis titles 0.9 dropped, and in ru-RU.
 const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
   lineChart: [
-    ['10001400180022001200160020002400ab', '1,015 / a: 1,250.89 / b: 2,329.36'],
-    ['1_0001_4001_8002_2001_2001_6002_0002_400ab', '1_005,23 / a: 1_240,03 / b: 2_340,22'],
+    ['10001400180022001200160020002400ab', '1,000.25 / a: 1,234.5 / b: 2,345.75'],
+    ['1_0001_4001_8002_2001_2001_6002_0002_400ab', '1_000,25 / a: 1_234,5 / b: 2_345,75'],
   ],
   areaChart: [
-    ['100014001800220005001000150020002500ab', '1,015 / a: 1,250.89 / b: 2,329.36'],
-    ['1_0001_4001_8002_20005001_0001_5002_0002_500ab', '1_005,23 / a: 1_240,03 / b: 2_340,22'],
+    ['100014001800220005001000150020002500ab', '1,000.25 / a: 1,234.5 / b: 2,345.75'],
+    ['1_0001_4001_8002_20005001_0001_5002_0002_500ab', '1_000,25 / a: 1_234,5 / b: 2_345,75'],
   ],
   barChart: [
     ['1000.252000.505001000150020002500ab', '1000.25 / a: 1,234.5 / b: 2,345.75'],
@@ -13425,7 +13425,7 @@ test('an update that throws once built keeps the tooltip, the keys and the table
     return { tip, spoken, table };
   };
   const good = await read();
-  expect(good.tip).toEqual(['1.9', 'v: 2,350']);
+  expect(good.tip).toEqual(['2', 'v: 2,500']);
   expect(good.table!.body).toHaveLength(3);
   const words = [
     { c: 'a', v: 7 },
@@ -24398,22 +24398,22 @@ test('two synced daily lines title the same day on either side of noon, the send
   const b = linkedLineOf(link, FOUR);
   const titles = (x: number) => {
     hover(a.el, x, 50);
-    const both = [tipText(a.el), tipText(b.el), crossAt(b.el)];
+    const both = [tipText(a.el), tipText(b.el), crossAt(b.el), crossAt(a.el)];
     out(a.el);
     return both;
   };
-  expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2', 33]);
-  expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3', 67]);
+  expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2', 33, 33]);
+  expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3', 67, 67]);
   const el = host();
   const plain = lineChart(el, { ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
   const free = () => (hover(el, 55, 50), tipText(el));
-  expect(free()).toBe('2024-01-02 | v: 2.65');
+  expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
   plain.update({ sync: link } as never);
   expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
   expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
   plain.update({ sync: undefined } as never);
-  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-02 | v: 2.65', null]);
-  expect(free()).toBe('2024-01-02 | v: 2.65');
+  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
   plain.update({ sync: link } as never);
   expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
   const spec = host();
@@ -24425,7 +24425,7 @@ test('two synced daily lines title the same day on either side of noon, the send
   expect([tipText(spec), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
 });
 
-test("a spec given sync by mount() or mountBare() titles the row it sends on either side of noon, as update() turns sync on and off; unlinked it reads at the pointer's x", () => {
+test('a spec given sync by mount() or mountBare() titles the row it sends on either side of noon, as update() turns sync on and off; unlinked it reads the same row and sends none', () => {
   const link = sync();
   const b = linkedLineOf(link, FOUR);
   const specOf = () => lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
@@ -24439,8 +24439,8 @@ test("a spec given sync by mount() or mountBare() titles the row it sends on eit
     expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2']);
     expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
     c.update({ sync: undefined } as never);
-    expect(tipText(el)).toBe('2024-01-02 | v: 2.65');
-    expect(titles(55)).toEqual(['2024-01-02 | v: 2.65', null]);
+    expect(tipText(el)).toBe('2024-01-03 | v: 3');
+    expect(titles(55)).toEqual(['2024-01-03 | v: 3', null]);
     c.update({ sync: link } as never);
     expect(tipText(el)).toBe('2024-01-03 | v: 3');
     expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
@@ -24450,15 +24450,15 @@ test("a spec given sync by mount() or mountBare() titles the row it sends on eit
   const free = host();
   mount(free, { ...specOf(), animate: false });
   hover(free, 55, 50);
-  expect([tipText(free), tipText(b.el)]).toEqual(['2024-01-02 | v: 2.65', null]);
+  expect([tipText(free), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
 });
 
-test('one spec on two charts at once, one synced and one not, snaps only on the synced one, in either order, through update() and after either is destroyed', () => {
+test('one spec on two charts at once, one synced and one not, sends only from the synced one, in either order, through update() and after either is destroyed', () => {
   const link = sync();
   const b = linkedLineOf(link, FOUR);
   const spec = lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
   const SNAPPED = ['2024-01-03 | v: 3', '2024-01-03 | v: 3'];
-  const FREE = ['2024-01-02 | v: 2.65', null];
+  const FREE = ['2024-01-03 | v: 3', null];
   for (const [door, more] of [
     [mount, { animate: false }],
     [mountBare, {}],
@@ -26668,9 +26668,16 @@ test('acceptance: reach given in tooltip reaches the box on every kind whose box
       return n;
     });
   }
-  // A line, an area and a bar column read at the pointer's x, and the shapes answer inside themselves, at any reach.
+  // A bar column reads at the pointer's x, and the shapes answer inside themselves, at any reach.
   const moved = Object.keys(counts).filter(name => new Set(counts[name]).size > 1);
-  expect(moved.sort()).toEqual(['comboChart', 'histogramChart', 'radarChart', 'scatterChart']);
+  expect(moved.sort()).toEqual([
+    'areaChart',
+    'comboChart',
+    'histogramChart',
+    'lineChart',
+    'radarChart',
+    'scatterChart',
+  ]);
   for (const [none, given, far] of Object.values(counts))
     expect(none! <= given! && given! <= far!).toBe(true);
 });
@@ -28214,4 +28221,157 @@ test('a class on the root that changes --swiftplot-tick-font-weight restyles the
   await twoFrames();
   expect(weights()).toEqual(new Set(['700 12px normal']));
   expect(prepares).toBe(was + 1);
+});
+
+test('a lineChart of whole numbers reads the nearest row between two days, not a fraction', () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    data: days(3, i => ({ v: [1, 4, 2][i]! })),
+    x: 'date',
+    y: 'v',
+    legend: false,
+  });
+  const at = (day: number) => (
+    hover(el, internalsOf(c).xPx(Date.UTC(2024, 0, 1) + (day - 1) * 864e5), 50),
+    tipRows(el)
+  );
+  expect(at(1.4)).toEqual(['2024-01-01', 'v: 1']);
+  expect(at(1.6)).toEqual(['2024-01-02', 'v: 4']);
+});
+
+const WHOLE = [1, 4, 2].map((v, t) => ({ t, v }));
+const ROW_KINDS = [
+  ['lineChart', lineChart, { y: 'v' }],
+  ['areaChart', areaChart, { y: 'v' }],
+  ['comboChart', comboChart, { lines: 'v' }],
+] as const;
+const rowChart = (kind: readonly [string, unknown, object], more: object = {}) => {
+  const el = host();
+  const c = (kind[1] as unknown as Loose)(el, {
+    ...BOX,
+    legend: false,
+    data: WHOLE,
+    x: 't',
+    ...kind[2],
+    ...more,
+  });
+  return { el, c, chart: internalsOf(c) };
+};
+
+test.each(ROW_KINDS)(
+  '%s reads the nearest row in the box, the crosshair, onHover and onClick, with the pointer reported as it is',
+  (...kind) => {
+    const onHover = vi.fn();
+    const onClick = vi.fn();
+    const { el, chart } = rowChart(kind, { onHover, onClick });
+    const px = chart.xPx(0.6);
+    hover(el, px, 50);
+    expect([tipRows(el), crossAt(el)]).toEqual([['1', 'v: 4'], Math.round(chart.xPx(1))]);
+    expect(onHover.mock.lastCall![0]).toMatchObject({ px, py: 50, rows: [{ label: 'v', y: 4 }] });
+    hover(el, chart.xPx(0.4), 50);
+    expect([tipRows(el), crossAt(el)]).toEqual([['0', 'v: 1'], Math.round(chart.xPx(0))]);
+    hover(el, chart.xPx(0.5), 50);
+    expect(tipRows(el)![0]).toBe('0');
+    click(el, px, 50);
+    expect(onClick.mock.lastCall![1]).toMatchObject({
+      x: expect.closeTo(0.6, 9),
+      rows: [{ label: 'v', y: 4 }],
+    });
+  },
+);
+
+test.each(ROW_KINDS)('%s with a snap of its own reads at it, the crosshair too', (...kind) => {
+  const { el, chart } = rowChart(kind, { tooltip: { snap: (x: number) => x } });
+  hover(el, chart.xPx(0.5), 50);
+  expect([tipRows(el)![0], crossAt(el)]).toEqual(['0.5', Math.round(chart.xPx(0.5))]);
+});
+
+test.each(ROW_KINDS)('%s with tooltip: false keeps the crosshair and onHover on the row', (...kind) => {
+  const onHover = vi.fn();
+  const { el, chart } = rowChart(kind, { tooltip: false, onHover });
+  hover(el, chart.xPx(1.3), 50);
+  expect([!!tipBoxOf(el), crossAt(el)]).toEqual([false, Math.round(chart.xPx(1))]);
+  expect(onHover.mock.lastCall![0]).toMatchObject({ rows: [{ label: 'v', y: 4 }] });
+});
+
+test.each(ROW_KINDS)('%s with a finite reach shows neither the box nor the crosshair past it', (...kind) => {
+  const { el, chart } = rowChart(kind, { tooltip: { reach: 5 } });
+  hover(el, chart.xPx(0.6), 50);
+  expect([tipOf(el)(), crossAt(el)]).toEqual([false, null]);
+  hover(el, chart.xPx(0.95), 50);
+  expect([tipRows(el), crossAt(el)]).toEqual([['1', 'v: 4'], Math.round(chart.xPx(1))]);
+});
+
+test.each(ROW_KINDS)(
+  '%s under a pointer that does not move reads the row again after update()',
+  (...kind) => {
+    const { el, c, chart } = rowChart(kind);
+    hover(el, chart.xPx(0.6), 50);
+    c.update({ data: [1, 7, 2].map((v, t) => ({ t, v })) });
+    expect([tipRows(el), crossAt(el)]).toEqual([['1', 'v: 7'], Math.round(chart.xPx(1))]);
+    c.update({ data: [0, 0.5, 2].map((t, i) => ({ t, v: i })) });
+    expect([tipRows(el), crossAt(el)]).toEqual([['0.5', 'v: 1'], Math.round(chart.xPx(0.5))]);
+  },
+);
+
+test.each(ROW_KINDS)('%s keys stand the crosshair on the row they choose', async (...kind) => {
+  const { el, chart } = rowChart(kind, { width: 300, height: 200 });
+  groupOf(el).focus();
+  await keys('{Home}', '{ArrowRight}');
+  expect(crossAt(el)).toBe(Math.round(chart.xPx(1)));
+});
+
+test('a line hides its crosshair where the row read is outside the view, and with no rows reads at the pointer', () => {
+  const { el, chart } = rowChart(ROW_KINDS[0], { view: { x: [0.8, 1.9] } });
+  hover(el, chart.xPx(1.1), 50);
+  expect(crossAt(el)).toBe(Math.round(chart.xPx(1)));
+  hover(el, chart.xPx(1.8), 50);
+  expect([tipRows(el), crossAt(el)]).toEqual([['2', 'v: 2'], null]);
+  const empty = host();
+  lineChart(empty, { ...BOX, data: [] as { t: number; v: number }[], x: 't', y: 'v' });
+  hover(empty, 50, 50);
+  expect([tipRows(empty), crossAt(empty)]).toEqual([['0.5'], 50]);
+});
+
+test('a hidden series leaves the box at the same rows; series on rows of their own are each read at every row', () => {
+  const wide = host();
+  const two = lineChart(wide, {
+    ...BOX,
+    legend: false,
+    data: WHOLE.map(r => ({ ...r, w: r.v * 10 })),
+    x: 't',
+    y: ['v', 'w'],
+    hidden: ['w'],
+  });
+  hover(wide, internalsOf(two).xPx(0.6), 50);
+  expect(tipRows(wide)).toEqual(['1', 'v: 4']);
+  const el = host();
+  const data = [
+    { t: 0, s: 'a', v: 1 },
+    { t: 2, s: 'a', v: 3 },
+    { t: 1, s: 'b', v: 5 },
+  ];
+  const c = lineChart(el, { ...BOX, legend: false, data, x: 't', y: 'v', series: 's', hidden: ['b'] });
+  hover(el, internalsOf(c).xPx(0.8), 50);
+  expect(tipRows(el)).toEqual(['1', 'a: 2']);
+});
+
+test("a line's loupe reads the row the box reads", () => {
+  const { el, chart } = rowChart(ROW_KINDS[0], { loupe: true, width: 300, height: 200 });
+  hover(el, chart.xPx(0.6), chart.yPx(3));
+  expect(loupeTexts(el)[1]).toBe('4');
+});
+
+test("a crosshair() of its own, and mount()'s, follow the pointer", () => {
+  const marks = [line({ x: [0, 1, 2], y: [1, 4, 2], color: RED })];
+  for (const make of [
+    (el: HTMLElement) => plot(el, { ...BOX, marks, use: [crosshair()] }),
+    (el: HTMLElement) => mount(el, { ...BOX, marks }),
+  ]) {
+    const el = host();
+    make(el);
+    hover(el, 33, 50);
+    expect(crossAt(el)).toBe(33);
+  }
 });

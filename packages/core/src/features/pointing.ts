@@ -104,8 +104,6 @@ export const readAt = (chart: Internals, text: XText, at: Along) => {
 const charts = new WeakMap<Internals, Pointing>();
 /** Reads the chart's pointer again where it is, as when the chart updates. */
 export const reread = (chart: Internals) => charts.get(chart)?.update();
-/** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
-export let reading: Internals | undefined;
 
 /** Where one placement reads: by snap, the x it reads, and by x, what each mark shows there, each made once. */
 function placing(
@@ -145,13 +143,7 @@ function placing(
       let x = key ? xsOf(key.mark)[key.row]! : (exact ?? snapped.get(from));
       if (x === undefined) {
         const free = (at.free = chart.xValue(px));
-        const was = reading;
-        reading = chart;
-        try {
-          x = from.snap?.(free) ?? free;
-        } finally {
-          reading = was;
-        }
+        x = from.snap?.(free) ?? free;
         snapped.set(from, x);
       }
       const had = read.get(x);

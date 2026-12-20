@@ -256,7 +256,7 @@ export type XTooltipProps = TooltipBase & {
   title?: ((x: number, category?: string) => string) | { prefix: string };
   /** A series' value as text, after its label, for its y on the axis it is drawn against, in place of the axis' `valueFormat`; `null` leaves its row out of the box and the live region. */
   value?: (y: number, axis: 'y' | 'y2', label: string) => string | null;
-  /** The x to read the series at, from the one at the pointer, both in the marks' space; also the row `sync` sends. */
+  /** The x to read the series at, from the one at the pointer, both in the marks' space; also the row `sync` sends. Without it a line, an area and a combo read the row nearest the pointer; `x => x` reads at the pointer. */
   snap?: (x: number) => number;
   /** Rows put under the series', such as a total, given x as the title is and every series read there, its row shown or left out. Anything but a list adds none. */
   after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
@@ -368,9 +368,8 @@ export type Base = {
   /**
    * Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here,
    * they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with
-   * no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the
-   * pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts
-   * given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own
+   * no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the
+   * page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own
    * pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush
    * or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the
    * last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view`
@@ -382,12 +381,12 @@ export type Base = {
 };
 /** The tooltip of the charts that read it by x. */
 type ByX = {
-  /** The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  /** The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
   tooltip?: boolean | XTooltipProps;
 };
 /** The tooltip of a line chart, which reads it by x and writes its error bars' ends. */
 type LineTip = {
-  /** The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  /** The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
   tooltip?: boolean | XTooltipIntervalProps;
 };
 
@@ -498,7 +497,7 @@ export type Loupe = {
   loupe?: boolean | LoupeProps;
 };
 export type Crosshair = {
-  /** A dashed line down the plot at the pointer's x, with the tooltip or without it. @default true */
+  /** A dashed line down the plot at the row the tooltip reads, with the tooltip or without it. @default true */
   crosshair?: boolean;
 };
 type Sparkline = {
@@ -530,7 +529,7 @@ type Compare = {
   compare?: { days: number; label?: string };
 };
 type LineHit = {
-  /** The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x, or at the row it sends under `sync`. `false` leaves the lines answering nothing. @default true */
+  /** The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing. @default true */
   hit?: boolean;
 };
 export type ErrorBars<F> = {

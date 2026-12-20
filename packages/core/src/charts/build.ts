@@ -3,7 +3,7 @@ import { gridChecked } from '../chart.js';
 import { accessible } from '../features/a11y.js';
 import { INTERVAL } from '../features/describe.js';
 import { animate } from '../features/animate.js';
-import { crosshair } from '../features/crosshair.js';
+import { crossing } from '../features/crosshair.js';
 import { focusing } from '../features/focusing.js';
 import { check as checkFonts, fonts, layFont, type FontOptions } from '../features/fonts.js';
 import { follow } from '../features/follow.js';
@@ -13,7 +13,7 @@ import { legend } from '../features/legend.js';
 import { linked, type LinkedOptions } from '../features/linked.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
-import { reading, xText } from '../features/pointing.js';
+import { xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
 import { DIM } from '../features/unprinted.js';
@@ -30,7 +30,6 @@ import {
   focusOf,
   PASSED,
   refuse,
-  syncedOn,
   syncOf,
   type Build,
   type Context,
@@ -138,7 +137,7 @@ const listedIn = (feature: Feature, order?: () => readonly string[] | undefined)
 /** The features that show what the pointer is over, all reading one text; `box` is that text with the box's own reach. */
 export const hovers = (
   f: Pick<ReturnType<typeof featuresOf>, 'focus' | 'tooltip' | 'crosshair'> &
-    Partial<Pick<ReturnType<typeof featuresOf>, 'loupe'>> & { columns?: boolean },
+    Partial<Pick<ReturnType<typeof featuresOf>, 'loupe'>> & { columns?: boolean; rows?: boolean },
   tip: Grouped,
   box = tip,
 ): Feature[] =>
@@ -146,7 +145,7 @@ export const hovers = (
     f.focus && (f.columns ? columnFocus(tip) : hoverFocus(tip)),
     f.tooltip && grouped(box, tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
-    f.crosshair && (f.tooltip || tip.mode === 'x') && crosshair(tip),
+    f.crosshair && (f.tooltip || tip.mode === 'x') && crossing(tip, f.rows ? box : undefined),
     f.loupe && registry.loupe?.(f.loupe, box, tip),
   ].filter(x => !!x);
 
@@ -336,7 +335,7 @@ const withTip =
   };
 
 export const install = (
-  f: ReturnType<typeof featuresOf> & { columns?: boolean },
+  f: ReturnType<typeof featuresOf> & { columns?: boolean; rows?: boolean },
   own: Grouped,
   order?: () => readonly string[] | undefined,
 ): Feature[] => {
@@ -615,12 +614,10 @@ const themeFor = (t: Base['theme']): Theme | undefined =>
 /** The options plot() would get, without an element: a theme of 'auto' builds with the light theme and leaves it out. */
 function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P): Options {
   const theme = themeFor(p.theme);
-  let synced: ReturnType<typeof syncOf>;
   const context: Context = {
     source: source(p.data as Data | null | undefined) as Source<never>,
     theme: theme ?? light,
     memo: (_name, _deps, make) => make(),
-    synced: () => !!synced || !!(reading && syncedOn.get(reading)?.()),
   };
   const b = build(p, context);
   refuse(name, p, b);
@@ -646,7 +643,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   const { core, set } = focusOf(name, p.focused);
   if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
-  synced = syncOf(name, p.sync);
+  const synced = syncOf(name, p.sync);
   if (synced)
     use.push(
       linked(synced.key, {

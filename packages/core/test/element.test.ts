@@ -1165,7 +1165,7 @@ test('text in a bar spec writes the labels the chart function writes', () => {
   expect(inner(el).textContent).not.toContain('7');
 });
 
-test("the element's crosshair stands at the pointer, down its plot", () => {
+test("the element's crosshair stands on the row the pointer reads, down its plot", () => {
   define({ line: lineChart });
   const el = element();
   el.style.margin = '30px 0 0 70px';
@@ -1177,7 +1177,8 @@ test("the element's crosshair stands at the pointer, down its plot", () => {
   const cross = [...el.shadowRoot!.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed')!;
   const { left, top, height } = cross.getBoundingClientRect();
   const m = chart.margin();
-  expect([left, top]).toEqual([clientX, box.top + m.top]);
+  expect(left).toBeCloseTo(box.left + chart.xPx(1), 1);
+  expect(top).toBe(box.top + m.top);
   expect(height).toBe(300 - m.top - m.bottom);
 });
 

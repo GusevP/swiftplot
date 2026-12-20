@@ -606,7 +606,7 @@ export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
-  return (p, { source: s, theme, palette, memo, zoneMoves, local, synced }) => {
+  return (p, { source: s, theme, palette, memo, zoneMoves, local }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
     const keyed = zoneKey(zone, zoneMoves);
     const scatter = kind === 'scatter';
@@ -1179,12 +1179,8 @@ export function xy(
       const xs = [...new Set(rows.map(r => r.x))];
       return xs.length === 1 ? xs[0]! : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
     };
-    const snapped =
-      kind !== 'bar' && (combo || cumulative || cmp || (kind === 'line' && spread))
-        ? memo('snapped', [ys, !!cmp], () => union(cmp ? ys.slice(0, 1) : ys))
-        : undefined;
-    // Made on the first send of linked(), not at build.
-    let rowXs: Col | undefined;
+    // Made on the first read, not at build.
+    const rowXs = memo('rowXs', [ys, !!cmp], () => ({}) as { xs?: Col });
     const slots = new Map<string, string[]>();
     if (lying && !down)
       ids.forEach((id, i) => {
@@ -1198,11 +1194,11 @@ export function xy(
       x: (v: number) => (banded ? text.title : (valueText(xa) ?? text.title))(v),
       title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
       // A column is read from the pointer's own x, which a reach can then never find too far.
-      snap: v => (!column && (snapped || synced?.()) ? (text.rowKey(v) ?? v) : v),
+      snap: v => (column ? v : (text.rowKey(v) ?? v)),
       rowKey: v => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        const xs = snapped ?? (rowXs ??= union(ys));
+        const xs = (rowXs.xs ??= union(cmp ? ys.slice(0, 1) : ys));
         return xs[nearest(xs, v)];
       },
       value: (v, axis, observed) => {
@@ -1292,6 +1288,7 @@ export function xy(
     const features = {
       ...shown,
       ...(column && { crosshair: false, columns: true }),
+      ...((kind === 'line' || kind === 'area' || combo) && { rows: true }),
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
