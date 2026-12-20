@@ -11899,17 +11899,20 @@ test("a line chart's date titles follow update() of locale and xAxis.unit, the t
 
     table: true,
   });
+  onTestFinished(() => c.destroy());
+  viewData(el).click();
+  const read = () => {
+    hover(el, internalsOf(c).xPx(ts[1]!), 50);
+    return [tipRows(el)?.[0], dataOf(el)!.body.map(r => r[0])] as const;
+  };
   const iso = ['2026-11-06', '2026-11-07', '2026-11-08'];
-  expect(readDates(c, el, ts[1]!)).toEqual(['Nov 7, 2026', iso]);
+  expect(read()).toEqual(['Nov 7, 2026', iso]);
   c.update({ locale: 'de-DE' });
-  expect(readDates(c, el, ts[1]!)).toEqual([
-    '7. Nov. 2026',
-    ['6. Nov. 2026', '7. Nov. 2026', '8. Nov. 2026'],
-  ]);
+  expect(read()).toEqual(['7. Nov. 2026', ['6. Nov. 2026', '7. Nov. 2026', '8. Nov. 2026']]);
   c.update({ locale: undefined });
-  expect(readDates(c, el, ts[1]!)).toEqual(['Nov 7, 2026', iso]);
+  expect(read()).toEqual(['Nov 7, 2026', iso]);
   c.update({ xAxis: { unit: 'hour' } });
-  const [title, listed] = readDates(c, el, ts[1]!);
+  const [title, listed] = read();
   expect(title).toMatch(/^Nov 7, 2026, 02:00\sPM$/);
   expect(listed).toEqual(iso.map(d => `${d} 14:00`));
 });
