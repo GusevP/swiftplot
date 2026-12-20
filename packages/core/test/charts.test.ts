@@ -2275,7 +2275,7 @@ test('one areaChart fades from its edge to zero, either side of it, under a 2 px
   expect(pixel(down, 50, 75)[3]).toBe(0);
 });
 
-test('an areaChart edge is cut by the canvas only: whole past a margin at its domain ends, while a sparkline fills to every canvas edge', () => {
+test("an areaChart edge keeps its outer half past a margin at its domain ends; a sparkline keeps 0.18.1's plot, filled to every canvas edge, its edge cut at the plot", () => {
   const edge = (el: HTMLElement) => tall(columnOf(el, 50), RED) / devicePixelRatio;
   const props = { ...BOX, colors: [RED], legend: false };
   const top = host();
