@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { scripted } from '../../src/examples/index';
-import { hover, loupeOf, tooltipOf, watch } from './charts';
+import { hover, inWords, loupeOf, tooltipOf, watch } from './charts';
 
 const demo = (page: Page) => page.locator('[data-scripted] .chart');
 
@@ -106,7 +106,9 @@ test('/examples/linked-crosshairs shows the day pointed at in both charts', asyn
   for (let i = 0; i <= 10; i++) {
     await page.mouse.move(box.x + box.width * (0.45 + i / 100), box.y + box.height / 2);
     await expect(tips).toHaveCount(2);
-    const [first, second] = (await tips.allTextContents()).map(t => t.match(/\d{4}-\d\d-\d\d/)?.[0]);
+    const [first, second] = (await tips.allTextContents()).map(
+      t => t.match(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)?.[0],
+    );
     expect(first).toBeDefined();
     expect(second).toBe(first);
     days.add(first!);
@@ -125,8 +127,12 @@ test('/examples/linked-line-bars shows the day of the bar pointed at on the line
   await page.mouse.move(box.x + at.x + 4, box.y + at.y + 20);
   const tips = tooltipOf(demo(page));
   await expect(tips).toHaveCount(2);
-  const day = (text: string) => text.match(/\d{4}-\d\d-\d\d/)?.[0];
-  const [line, bar] = (await tips.allTextContents()).map(day);
+  const days = async () => {
+    const [line, bars] = await tips.allTextContents();
+    const iso = bars!.match(/\d{4}-\d\d-\d\d/)?.[0];
+    return [line!.match(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)?.[0], iso && inWords(iso)];
+  };
+  const [line, bar] = await days();
   expect(bar).toBeDefined();
   expect(line).toBe(bar);
   const lineBox = (await demo(page).locator('canvas').first().boundingBox())!;
@@ -135,7 +141,7 @@ test('/examples/linked-line-bars shows the day of the bar pointed at on the line
   for (let i = 0; i <= 10; i++) {
     await page.mouse.move(lineBox.x + lineBox.width * (0.3 + i / 25), lineBox.y + lineBox.height / 2);
     await expect(tips).toHaveCount(2);
-    const [onLine, onBars] = (await tips.allTextContents()).map(day);
+    const [onLine, onBars] = await days();
     expect(onLine).toBeDefined();
     expect(onBars).toBe(onLine);
     lit.add(onLine!);
