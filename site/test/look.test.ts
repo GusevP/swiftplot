@@ -50,6 +50,13 @@ const jsonProps = (chart: ChartName) => {
 // Not in the schema on purpose: a colour scale and callbacks have no JSON form.
 const notJson: Record<string, readonly ChartName[]> = { color: ['heatmapChart'], onHover: chartNames };
 
+test('the default look guide has each of its headings once', () => {
+  const guide = readFileSync(join(import.meta.dirname, '../src/content/guides/default-look.mdx'), 'utf8');
+  const headings = [...guide.matchAll(/^## (.+)$/gm)].map(m => m[1]!);
+  expect(headings.length).toBeGreaterThan(5);
+  expect(headings).toEqual([...new Set(headings)]);
+});
+
 describe('"Changing the look" in llms-full.txt', () => {
   test('names each prop on charts that have it: in the schema, or on purpose only in the TypeScript props', () => {
     expect(rows.length).toBeGreaterThan(15);
@@ -146,6 +153,23 @@ describe('"Changing the look" in llms-full.txt', () => {
     mkdirSync(root);
     const blocks = [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(m => m[1]!);
     blocks.forEach((block, i) => writeFileSync(`${root}block-${i}.ts`, block));
+    const takes = rows.find(([part]) => part === "The tooltip's text")![3]!;
+    expect(takes).toContain(
+      '`{ title, value }` on line, area, combo and upright bars, `{ text }` elsewhere, functions',
+    );
+    const byX = new Set<ChartName>(['lineChart', 'areaChart', 'comboChart', 'barChart']);
+    writeFileSync(
+      `${root}tooltip.ts`,
+      [
+        "import * as C from 'swiftplot/charts';",
+        'type Tip<K extends keyof typeof C> = Parameters<(typeof C)[K]>[1] extends infer P ? P extends { tooltip?: infer T } ? Exclude<T, boolean | undefined> : never : never;',
+        ...chartNames.map(chart =>
+          byX.has(chart)
+            ? `export const ${chart}: Tip<'${chart}'> = { title: (x: number) => String(x), value: (y: number) => String(y) };`
+            : `export const ${chart}: Tip<'${chart}'> = { text: (label: string, x: number, y: number) => \`\${label} \${x} \${y}\` };`,
+        ),
+      ].join('\n'),
+    );
     writeFileSync(
       `${root}control.ts`,
       "import { lineChart } from 'swiftplot/charts';\nlineChart(document.body, { data: [1, 2], curve: 'wavy' });\n",
@@ -176,8 +200,8 @@ describe('"Changing the look" in llms-full.txt', () => {
   });
 });
 
-describe('the tile recipe of the dashboard guide', () => {
-  const log: string[] = [];
+const log: string[] = [];
+const drawable = () => {
   beforeEach(() => {
     log.length = 0;
     vi.stubGlobal('CanvasRenderingContext2D', class {});
@@ -214,6 +238,48 @@ describe('the tile recipe of the dashboard guide', () => {
     vi.unstubAllGlobals();
     document.body.replaceChildren();
   });
+};
+
+describe('the code blocks of "Changing the look"', () => {
+  drawable();
+  const blocks = [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(m => m[1]!);
+  const dir = join(import.meta.dirname, '../.look-check/run/');
+  const run = async (name: string, block: string) => {
+    mkdirSync(dir, { recursive: true });
+    const hosts = [...block.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]!);
+    for (const id of new Set(hosts)) document.body.appendChild(document.createElement('div')).id = id;
+    writeFileSync(`${dir}${name}.ts`, block);
+    await import(/* @vite-ignore */ `${dir}${name}.ts`);
+    return [...new Set(hosts)].map(id => document.getElementById(id)!);
+  };
+
+  test('builds the charts of each design in the hosts it names', async () => {
+    expect(blocks).toHaveLength(3);
+    for (const [i, block] of blocks.entries()) {
+      const hosts = await run(`block-${i}`, block);
+      expect(hosts.length, block).toBeGreaterThan(0);
+      for (const host of hosts) {
+        expect(host.querySelector('canvas'), `${host.id} in block ${i}`).not.toBeNull();
+        await whenSettled(host);
+      }
+      document.body.replaceChildren();
+    }
+  });
+
+  test('puts the dark design on its surface, as the example does', async () => {
+    const hosts = await run('dark', blocks[2]!);
+    for (const host of hosts) expect(host.style.background, host.id).toBe('rgb(13, 17, 23)');
+  });
+
+  test('throws where a block passes a prop its chart refuses', async () => {
+    await expect(run('control', blocks[0]!.replace('radius: 0', 'radius: -1'))).rejects.toThrow(
+      'radius takes 0 or more',
+    );
+  });
+});
+
+describe('the tile recipe of the dashboard guide', () => {
+  drawable();
 
   const days = Array.from({ length: 30 }, (_, i) => ({
     date: `2026-11-${String(i + 1).padStart(2, '0')}`,

@@ -44,7 +44,7 @@ Each part is a prop of the charts that have it, or a CSS variable read at the ch
 | Text, grid and the box             | `theme`, `--swiftplot-text`, `-muted`, `-grid`, `-surface`, `-border` | `'auto'`, light or dark                    |
 | Fonts                              | `font`, `--swiftplot-font-*` and a variable per kind of text          | 12 px at 400 in the page's family          |
 | The others while one is pointed at | `dim`                                                                 | 0.3                                        |
-| Heatmap colours                    | `color`, a `sequential()` scale                                       | from the first series colour               |
+| Heatmap colours                    | `color`, a `sequential()` scale                                       | from `--swiftplot-color-1`, not `colors`   |
 | The tooltip's text                 | `tooltip: { title, value }` or `{ text }`, and `locale`               | a bold title and a row per series          |
 | A tooltip of your own              | `tooltip: false` and `onHover`                                        | the built-in box                           |
 
@@ -53,46 +53,8 @@ in the [reference](/reference) its props and their defaults.
 
 ## What has no option
 
-- **An area's fill and edge.** `areaChart` has no `fill` or `lineWidth`. For another fill, draw `area()` with its
-  `fill`, `stroke` and `strokeWidth` on `mount()` or `plot()`, or use a `lineChart` with `fill`.
-- **The tooltip** of a line, area or combo chart reads the row nearest the pointer, a dot marks each line there, and
-  a date title is written as "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
-- **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
-  between cells of 8 px or more.
-
-On the dark theme every part takes the theme's own colours: the ramp runs from dark to light, and the tooltip's shadow
-is darker.
-
-## Changing a part
-
-Each part is a prop of the charts that have it, or a CSS variable read at the chart's element:
-
-| Part                               | Prop or variable                                                      | Left out                                   |
-| ---------------------------------- | --------------------------------------------------------------------- | ------------------------------------------ |
-| The line's shape                   | `curve`: `'smooth'`, `'linear'`, `'step'`                             | `'smooth'`                                 |
-| The line's width                   | `lineWidth`, px                                                       | 2                                          |
-| The tint under a line              | `fill`: `true`, `false` or a `gradient()`                             | on for one series                          |
-| Dots on the rows                   | `points`                                                              | none                                       |
-| The line and dots read             | `crosshair: false` takes both away                                    | shown                                      |
-| Bar corners                        | `radius`, px                                                          | 4                                          |
-| Bar width                          | `maxBarWidth`, px                                                     | no cap                                     |
-| Grid lines                         | `grid`: `true`, `false`, `'x'`, `'y'`, `'both'`                       | the value axis' lines                      |
-| Axes                               | `xAxis: false`, `yAxis: false`                                        | shown                                      |
-| Series colours                     | `colors`, `--swiftplot-color-1` to `-8`                               | `palette`, `paletteDark` on the dark theme |
-| Text, grid and the box             | `theme`, `--swiftplot-text`, `-muted`, `-grid`, `-surface`, `-border` | `'auto'`, light or dark                    |
-| Fonts                              | `font`, `--swiftplot-font-*` and a variable per kind of text          | 12 px at 400 in the page's family          |
-| The others while one is pointed at | `dim`                                                                 | 0.3                                        |
-| Heatmap colours                    | `color`, a `sequential()` scale                                       | from the first series colour               |
-| The tooltip's text                 | `tooltip: { title, value }` or `{ text }`, and `locale`               | a bold title and a row per series          |
-| A tooltip of your own              | `tooltip: false` and `onHover`                                        | the built-in box                           |
-
-[Themes and colours](/guides/themes-and-colours) has every variable and the fonts per kind of text, and each chart's page
-in the [reference](/reference) its props and their defaults.
-
-## What has no option
-
-- **An area's fill and edge.** `areaChart` has no `fill` or `lineWidth`. For another fill, draw `area({ fill, stroke,
-strokeWidth })` with `mount()` or `plot()`, or use a `lineChart` with `fill`.
+- **An area's fill and edge.** `areaChart` has no `fill` or `lineWidth`. For another fill, draw
+  `area({ fill, stroke, strokeWidth })` with `mount()` or `plot()`, or use a `lineChart` with `fill`.
 - **The tooltip's box**, its corners, hairline and shadow. Its colours are the theme's `surface`, `border` and `text`.
   For another box, pass `tooltip: false` and place your own from `onHover`, as
   [Interaction](/guides/interaction) shows.

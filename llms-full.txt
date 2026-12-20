@@ -305,16 +305,16 @@ the same look in its own colours.
 | Dots on the rows | `points` | `false` | `true`, `{ r, shape }` | `lineChart`, `areaChart`, `comboChart` |
 | Line and dots where the tooltip reads | `crosshair` | `true` | `false` takes both away | `lineChart`, `areaChart`, `comboChart` |
 | Bar corners | `radius` | `4` | px, 0 or more; `0` for square | `barChart`, `comboChart` |
-| Bar width | `maxBarWidth` | none: 0.62 of the category for one series, 0.8 shared by several | px, the most a bar is across | `barChart`, `comboChart` |
+| Bar width | `maxBarWidth` | none: 0.62 of the category for one series, 0.8 shared by several; on a `comboChart` over a number or date x, 0.6 of the smallest gap between rows | px, the most a bar is across | `barChart`, `comboChart` |
 | Grid lines | `grid` | `true`, the lines of the value axis | `true`, `false`, `'x'`, `'y'`, `'both'` | `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart`, `comboChart`, `boxPlotChart`, `heatmapChart` |
 | Axes | `xAxis`, `yAxis` | shown | `false` hides one, its ticks, title and grid | `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart`, `comboChart`, `boxPlotChart`, `heatmapChart` |
 | A tile | `sparkline` | `false` | `true`, `{ last: true }` | `lineChart`, `areaChart` |
 | Legend | `legend` | on with two or more series | `true`, `false` | every chart |
-| Series colours | `colors`, `--swiftplot-color-1` to `--swiftplot-color-8` | `palette`, `paletteDark` on the dark theme | a list, or an object by series id | every chart |
+| Series colours | `colors`, `--swiftplot-color-1` to `--swiftplot-color-8` | `palette`, `paletteDark` on the dark theme | a list, or an object by series id; a list only on `histogramChart`, `boxPlotChart` and `candlestickChart`, of one colour; `heatmapChart` takes neither, as its ramp starts from `--swiftplot-color-1` and `color` gives another | every chart |
 | The chart's own colours | `theme`, `--swiftplot-text`, `--swiftplot-muted`, `--swiftplot-grid`, `--swiftplot-surface`, `--swiftplot-border` | `'auto'`: light is text `#667`, muted `#888`, grid `#eef0f2`, surface `#fff`, border `#dde`; dark is text `#aab2c0`, muted `#8a93a3`, grid `#23262e`, surface `#1a1a1a`, border `#2c303a` | `'auto'`, `'light'`, `'dark'`, a `Theme` object of those five | every chart |
 | Fonts | `font`, `--swiftplot-font-{weight,size,style}`, `--swiftplot-{tick,axis-title,data-label,legend,annotation}-font-{weight,size,style}`, a donut centre's `--swiftplot-pie-center-font-{weight,size,style}`, `--swiftplot-tooltip-font-{weight,size,style}`, `--swiftplot-tooltip-title-font-{weight,size,style}` | 12 px at 400, upright, in the page's family | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | every chart |
 | Fade of the series not pointed at | `dim` | `0.3` | 0 to 1, `false` | every chart |
-| Heatmap colours | `color` | from near the surface through the first series colour to a deep step of it | a `sequential()` scale | `heatmapChart` |
+| Heatmap colours | `color` | from near the surface through `--swiftplot-color-1`, or `palette`'s first, to a deep step of it | a `sequential()` scale | `heatmapChart` |
 | The tooltip's text | `tooltip`, `locale` | a bold title, a date as "Nov 6, 2026", and a row per series | `{ title, value }` on line, area, combo and upright bars, `{ text }` elsewhere, functions; `locale` writes numbers and dates | every chart |
 | A tooltip of your own | `tooltip`, `onHover` | the built-in box | `tooltip: false`, and your own element placed from `onHover` (see Your own DOM over the chart) | every chart |
 
@@ -377,6 +377,8 @@ const design = {
 const { radius, maxBarWidth, lineWidth, points, ...both } = design;
 lineChart(document.getElementById('visits')!, { data: rows, x: 'month', y: 'visits', lineWidth, points, ...both });
 barChart(document.getElementById('orders')!, { data: rows, x: 'month', y: 'orders', radius, maxBarWidth, ...both });
+// The canvas is transparent: the page behind it must be the theme's surface.
+for (const id of ['visits', 'orders']) document.getElementById(id)!.style.background = design.theme.surface;
 ```
 
 `legend: true` in the tile keeps the key of a chart of several lines, which `sparkline` takes away; leave it out
@@ -1415,7 +1417,7 @@ On `lineChart`:
 | `<Tooltip formatter>` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `<Tooltip labelFormatter>` | `tooltip`, `locale` | `tooltip: { title: x => … }` writes the title, or `{ prefix: 'Week ' }` goes before the chart's own; dates are written in the chart's `locale`. |
 | `<Tooltip content>` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it. |
-| `<Tooltip cursor>` | `crosshair` | The line at the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
+| `<Tooltip cursor>` | `crosshair` | The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
 | `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
 | `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
 | `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot. |
@@ -1429,7 +1431,7 @@ On `lineChart`:
 | `<XAxis angle>` | `xAxis.rotate` |  |
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `<YAxis yAxisId orientation="right">` | `y2`, `y2Axis` | The fields in `y2` go on a second axis on the right. |
-| `<Line type>` | `curve` | `'monotone'` is `'smooth'` and `'stepAfter'` is `'step'`; the other d3 curves are not taken. |
+| `<Line type>` | `curve` | `'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`, and `'stepAfter'` is `'step'`; the other d3 curves are not taken. |
 | `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. |
 | `<Line connectNulls>` | `join` |  |
 | `<Line strokeWidth>` | `lineWidth` |  |
@@ -1460,7 +1462,7 @@ On `areaChart`:
 | Recharts | swiftplot | Note |
 | --- | --- | --- |
 | `<Area stackId>` | `stack` | Stacks every series of an axis. |
-| `<Area type>` | `curve` |  |
+| `<Area type>` | `curve` | `'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`. |
 | `<Area stroke fill>` | `colors` | One colour per series. |
 
 #### What Recharts does that swiftplot does not
@@ -1731,8 +1733,8 @@ On `lineChart`:
 | `datasets[].borderDash` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |
 | `datasets[].pointRadius` | `points` | Chart.js draws a point of radius 3 on each value; swiftplot draws none until `points: true`, or `{ r }` for another radius. |
 | `datasets[].pointStyle` | `points` | `{ shape }`: `'circle'`, `'square'`, `'triangle'` or `'star'`. |
-| `datasets[].tension` | `curve` | Any `tension` above 0 is `curve: 'smooth'`, a monotone curve that does not overshoot the points; its bend is fixed. |
-| `cubicInterpolationMode: 'monotone'` | `curve` | `'smooth'`. |
+| `datasets[].tension` | `curve` | Any `tension` above 0 is `curve: 'smooth'`, the default, a monotone curve that does not overshoot the points; its bend is fixed. `tension: 0`, Chart.js's default, is `curve: 'linear'`. |
+| `cubicInterpolationMode: 'monotone'` | `curve` | `'smooth'`, the default. |
 | `datasets[].stepped` | `curve` | `true` and `'before'`, which hold each value until the next point, are `'step'`; `'after'` and `'middle'` are not taken. |
 | `datasets[].spanGaps` | `join` | `true` only: a number, the longest gap to span, is not taken. |
 | `datasets[].fill` | `fill` | `fill: true` here shades down to the bottom of the plot, as `'start'` does. Down to zero (`'origin'`, or `true` in Chart.js) is `areaChart`, as in the area above. |
@@ -1800,7 +1802,7 @@ On `areaChart`:
 | `datasets[].fill: 'origin'` | not needed | `areaChart` fills each series down to zero. |
 | `scales.y.stacked` | `stack` | Stacks every series of an axis; unstacked areas overlap, see-through under their edges. |
 | `datasets[].borderColor, backgroundColor` | `colors` | One colour per series, for its line and its fill. |
-| `datasets[].tension` | `curve` | `'smooth'`. |
+| `datasets[].tension` | `curve` | Above 0 is `'smooth'`, the default; `0`, Chart.js's default, is `curve: 'linear'`. |
 | `datasets[].pointRadius` | `points` |  |
 | `scales.y.beginAtZero` | not needed | Areas start at zero. |
 

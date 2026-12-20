@@ -15,7 +15,6 @@ export default example({
       { field: 'desktop', label: 'Desktop' },
       { field: 'mobile', label: 'Mobile' },
     ],
-    curve: 'smooth',
   },
   switches: [],
   notes: [],

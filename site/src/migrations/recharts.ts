@@ -52,7 +52,7 @@ export const recharts: Migration = {
         {
           theirs: '<Tooltip cursor>',
           ours: ['crosshair'],
-          note: "The line at the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`.",
+          note: "The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`.",
         },
         {
           theirs: '<Legend />',
@@ -106,7 +106,7 @@ export const recharts: Migration = {
         {
           theirs: '<Line type>',
           ours: ['curve'],
-          note: "`'monotone'` is `'smooth'` and `'stepAfter'` is `'step'`; the other d3 curves are not taken.",
+          note: "`'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`, and `'stepAfter'` is `'step'`; the other d3 curves are not taken.",
         },
         {
           theirs: '<Line dot>',
@@ -178,7 +178,11 @@ export const recharts: Migration = {
       chart: 'areaChart',
       rows: [
         { theirs: '<Area stackId>', ours: ['stack'], note: 'Stacks every series of an axis.' },
-        { theirs: '<Area type>', ours: ['curve'] },
+        {
+          theirs: '<Area type>',
+          ours: ['curve'],
+          note: "`'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`.",
+        },
         { theirs: '<Area stroke fill>', ours: ['colors'], note: 'One colour per series.' },
       ],
     },

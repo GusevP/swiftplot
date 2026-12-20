@@ -90,9 +90,9 @@ export const chartjs: Migration = {
         {
           theirs: 'datasets[].tension',
           ours: ['curve'],
-          note: "Any `tension` above 0 is `curve: 'smooth'`, a monotone curve that does not overshoot the points; its bend is fixed.",
+          note: "Any `tension` above 0 is `curve: 'smooth'`, the default, a monotone curve that does not overshoot the points; its bend is fixed. `tension: 0`, Chart.js's default, is `curve: 'linear'`.",
         },
-        { theirs: "cubicInterpolationMode: 'monotone'", ours: ['curve'], note: "`'smooth'`." },
+        { theirs: "cubicInterpolationMode: 'monotone'", ours: ['curve'], note: "`'smooth'`, the default." },
         {
           theirs: 'datasets[].stepped',
           ours: ['curve'],
@@ -332,7 +332,11 @@ export const chartjs: Migration = {
           ours: ['colors'],
           note: 'One colour per series, for its line and its fill.',
         },
-        { theirs: 'datasets[].tension', ours: ['curve'], note: "`'smooth'`." },
+        {
+          theirs: 'datasets[].tension',
+          ours: ['curve'],
+          note: "Above 0 is `'smooth'`, the default; `0`, Chart.js's default, is `curve: 'linear'`.",
+        },
         { theirs: 'datasets[].pointRadius', ours: ['points'] },
         { theirs: 'scales.y.beginAtZero', ours: false, note: 'Areas start at zero.' },
       ],
