@@ -11,7 +11,7 @@ import { numberText } from '../text.js';
 import type { Axis, Col, Hit, Mark, Options, Span } from '../types.js';
 import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
-import { bandTitle, timeTitle } from './defaults.js';
+import { bandTitle, lazy, timeTitle } from './defaults.js';
 
 /**
  * `size` is given for a difference of two values: the larger of them, whatever its sign. `slack` widens the error
@@ -37,12 +37,6 @@ function textOf(a: Axis | undefined, locale: Options['locale']): Text {
         : shortest(v, size * ulp, digits, slack),
     );
 }
-
-/** A text made on its first call, as one of a time axis reads every row. */
-const lazy = (make: () => Text): Text => {
-  let made: Text | undefined;
-  return (v, size, slack) => (made ??= make())(v, size, slack);
-};
 
 const isBar = (k: Mark): k is Mark & { options: Laid } => k.type === 'bar';
 const down = (k: Mark) => isBar(k) && lies(k.options);

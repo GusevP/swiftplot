@@ -102,6 +102,12 @@ function ascending(columns: readonly Col[]): Float64Array {
   return times.subarray(0, n).sort();
 }
 
+/** A text made on its first call, as one of a time axis reads every row. */
+export const lazy = <F extends (...given: never[]) => string>(make: () => F): F => {
+  let made: F | undefined;
+  return ((...given) => (made ??= make())(...given)) as F;
+};
+
 const DATES = new Set(['year', 'month', 'day']);
 
 /**

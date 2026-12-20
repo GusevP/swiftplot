@@ -25112,6 +25112,14 @@ test("at a 16px --swiftplot-font-size every mark's labels keep their scaled gap 
   const across = boxes({ ...RULED, marks: [rule({ y: 5, color: BLUE, text: 'goal' })] });
   expect(across.goal).toMatchObject({ r: expect.closeTo(90 - 4 * k, 3), b: expect.closeTo(50 - k, 3) });
 
+  // A 9 px line is 4 px wider each side than the default: its text keeps the gap from the line's edge, on either side.
+  const wide = (at: object) =>
+    boxes({ ...RULED, marks: [rule({ ...at, color: BLUE, width: 9, text: 'w' } as never)] }).w;
+  expect(wide({ x: 2 })).toMatchObject({ l: expect.closeTo(26 + 4 * k + 4, 3) });
+  expect(wide({ x: 9.5 })).toMatchObject({ r: expect.closeTo(86 - 4 * k - 4, 3) });
+  expect(wide({ y: 5 })).toMatchObject({ b: expect.closeTo(50 - k - 4, 3) });
+  expect(wide({ y: 9.5 })).toMatchObject({ t: expect.closeTo(14 + k + 4, 3) });
+
   // 24 px high, above the 21 px line: a band lower than its line has its text beside it.
   const zoned = boxes({ ...RULED, marks: [zone({ y1: 7, y2: 10, color: BLUE, text: 'peak' })] });
   expect(zoned.peak).toMatchObject({ l: expect.closeTo(10 + 4 * k, 3), t: expect.closeTo(10 + 2 * k, 3) });

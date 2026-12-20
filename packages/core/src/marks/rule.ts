@@ -105,6 +105,7 @@ export function rule(o: RuleOptions): Mark {
       const rules: NonNullable<Prepared['rules']> = [];
       const k = (font.size / 12) * dpr;
       const half = 8 * k;
+      const wide = ((width - 1) * dpr) / 2;
       const labels: Label[] = [];
       const place = (...tries: Label[]) => {
         const fit = tries.find(inPlot(view, font, half));
@@ -118,8 +119,8 @@ export function rule(o: RuleOptions): Mark {
           const y = along(top, h, half + 2 * k, align ?? 'start');
           if (value)
             place(
-              { x: x + 4 * k, y, text: value, align: 'start' },
-              { x: x - 4 * k, y, text: value, align: 'end' },
+              { x: x + 4 * k + wide, y, text: value, align: 'start' },
+              { x: x - 4 * k - wide, y, text: value, align: 'end' },
             );
         } else {
           const y = oy - v * ky;
@@ -129,8 +130,8 @@ export function rule(o: RuleOptions): Mark {
           const x = along(left, w, 4 * k, a);
           if (value)
             place(
-              { x, y: y - half - k, text: value, align: a },
-              { x, y: y + half + k, text: value, align: a },
+              { x, y: y - half - k - wide, text: value, align: a },
+              { x, y: y + half + k + wide, text: value, align: a },
             );
         }
       }

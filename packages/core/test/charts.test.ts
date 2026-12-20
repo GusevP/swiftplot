@@ -5613,11 +5613,16 @@ test('a { y2 } rule or zone throws on a chart with no second axis, at build and 
   expect(() => barChart.spec({ data: BOTH, y: 'sun', horizontal: true, zones: [{ y2: [1, 2] }] })).toThrow(
     flat,
   );
+  for (const k of ['y', 'y2'])
+    expect(() =>
+      barChart.spec({ data: BOTH, y: 'sun', horizontal: true, zones: [{ [k]: 3 }] } as never),
+    ).toThrow(flat);
 });
 
 test('a rule or zone with an object x names itself, at build and on update, and leaves the chart', () => {
   const end = (what: string) => new RegExp(`^\\w+Chart: ${what}\\.x takes a number, a string or a Date$`);
-  const pair = (what: string) => new RegExp(`^\\w+Chart: ${what}\\.x takes a pair \\[from, to\\]$`);
+  const pair = (what: string, k = 'x') =>
+    new RegExp(`^\\w+Chart: ${what}\\.${k} takes a pair \\[from, to\\]$`);
   const wrong = [
     [{ rules: [{ x: {} }] }, end('rules\\[0\\]')],
     [{ rules: [{ y: 1 }, { x: [1] }] }, end('rules\\[1\\]')],
@@ -5627,6 +5632,11 @@ test('a rule or zone with an object x names itself, at build and on update, and 
       x => [{ zones: [{ x }] }, pair('zones\\[0\\]')] as const,
     ),
     [{ zones: [{ x: 0, y: [1, 2] }] }, pair('zones\\[0\\]')],
+    ...(['y', 'y2'] as const).flatMap(k =>
+      [{}, 3, true, [1], [1, 2, 3], 'ab', 0, false, ''].map(
+        v => [{ zones: [{ x: [1, 2] }, { [k]: v }] }, pair('zones\\[1\\]', k)] as const,
+      ),
+    ),
   ] as const;
   for (const [label, chart, fields] of SECONDS) {
     const el = host();
@@ -11510,6 +11520,35 @@ const FALL = [30, 31, 32, 33].map(d => Date.UTC(2026, 9, d, 14, 4));
 const FALL_DATES = ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'];
 const FALL_ROWS = FALL.map((t, i) => ({ date: new Date(t), v: i + 1 }));
 const NY = 'America/New_York';
+
+test('the easy line, area, combo and scatter charts title two rows of one minute apart, by their seconds', () => {
+  const rows = (step: number) =>
+    [0, 1, 2, 3].map(i => ({ t: new Date(Date.UTC(2026, 10, 22, 12, 0, i * step)), v: i + 1 }));
+  for (const [chart, field] of [
+    [lineChart, { y: 'v' }],
+    [areaChart, { y: 'v' }],
+    [comboChart, { lines: 'v' }],
+    [scatterChart, { y: 'v' }],
+  ] as const) {
+    const titles = (step: number) => {
+      const el = host();
+      const made = chart(el, { ...BARE, data: rows(step), x: 't', ...field, utc: true } as never);
+      onTestFinished(() => made.destroy());
+      const read = new Set<string>();
+      for (let x = 10; x < BARE.width; x += 10) {
+        hover(el, x, 50);
+        const text = tipText(el);
+        if (text) read.add(text);
+      }
+      return [...read];
+    };
+    const [apart, alike] = [titles(20), titles(60)];
+    expect(apart.length).toBeGreaterThan(0);
+    for (const text of apart) expect(text).toMatch(/2026-11-22 12:0[01]:\d\d\b/);
+    expect(alike.length).toBeGreaterThan(0);
+    for (const text of alike) expect(text).toMatch(/2026-11-22 12:0[0-3](?!:)/);
+  }
+});
 
 test('a time title drops the time of day for rows a day apart, by the clock or by the wall clock, and keeps it otherwise', () => {
   const titles = (ts: number[], zone: boolean | string, ...rest: [boolean?, string?, XAxisProps['unit']?]) =>
