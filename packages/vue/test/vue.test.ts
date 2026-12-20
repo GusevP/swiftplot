@@ -589,7 +589,7 @@ test('grid reaches the chart on every component with axes and Plot, and an absen
     ],
   ];
   const lines = (el: HTMLElement) =>
-    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(p => String(p) === '229,229,229,255')
+    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(p => String(p) === '238,240,242,255')
       .length;
   for (const [chart, props] of charts) {
     expect(lines(mount(chart, () => ({ ...props, ...sized })).el)).toBeGreaterThan(0);
@@ -608,7 +608,7 @@ test('compact reaches a Plot: a hidden axis keeps its grid lines, and a change t
     compact: compact.value,
   }));
   const lines = () =>
-    Array.from({ length: 100 }, (_, y) => pixel(r.el, 1, y)).filter(p => String(p) === '229,229,229,255')
+    Array.from({ length: 100 }, (_, y) => pixel(r.el, 1, y)).filter(p => String(p) === '238,240,242,255')
       .length;
   expect(lines()).toBeGreaterThan(0);
   compact.value = undefined;
@@ -653,7 +653,7 @@ test("grid='x' reaches every component with axes and Plot as a string, and a bar
       { y: { domain: [0, 1], label: '' }, marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })] },
     ],
   ];
-  const isGrid = (p: number[]) => String(p) === '229,229,229,255';
+  const isGrid = (p: number[]) => String(p) === '238,240,242,255';
   const down = (el: HTMLElement) =>
     Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(isGrid).length;
   const across = (el: HTMLElement) =>
