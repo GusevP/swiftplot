@@ -3,6 +3,7 @@ import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
 import { nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
+import type { ReadDots } from './readDots.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
 import { bolds, follows, litAt, loupes, readAt, xTexts, type ByX } from './pointing.js';
@@ -100,6 +101,8 @@ export type Grouped =
       spans?: (mark: Mark, i: number) => Interval | undefined;
       /** The words round an error bar's ends and the table's headers of them; the library's without. */
       interval?: () => Words;
+      /** The dots where the lines are read, drawn by the crosshair beside an easy chart's box. */
+      dots?: (chart: Internals) => ReadDots;
     })
   | (Omit<Mode<'nearest'>, 'text'> & {
       text: (

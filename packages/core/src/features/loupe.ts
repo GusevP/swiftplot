@@ -120,7 +120,6 @@ const REST = 100;
 
 const finite = (v: unknown): v is number => Number.isFinite(v);
 const ordered = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
-/** Where a sample stands in y: its value, or a band's top. */
 /**
  * The row read along x, as chart.row() numbers it: the one the keys chose on this mark, else its row at x; none where
  * that row has no value, as where a line joins across it.

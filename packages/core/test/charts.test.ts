@@ -28711,6 +28711,50 @@ test("a line synced to another has a dot at the other's row; the dots go with th
   ]);
 });
 
+test('compare: the Previous dot is where the Previous row is, faded as its line, and none where the earlier day is missing', () => {
+  const data = GROWN.filter((_, i) => i !== 10 && i !== 11);
+  const el = host();
+  const c = lineChart(el, { ...BOX, legend: false, data: [...data].reverse(), ...COMPARED, join: true });
+  const chart = internalsOf(c);
+  for (const iso of ['2024-02-10', '2024-02-11']) {
+    hover(el, chart.xPx(dayOf(iso)), 50);
+    expect(readDotsIn(el)).toEqual([dotAt(chart, dayOf(iso), 127, palette[0]!)]);
+  }
+  hover(el, chart.xPx(dayOf('2024-02-13')), 50);
+  expect(readDotsIn(el)).toEqual([
+    dotAt(chart, dayOf('2024-02-13'), 127, palette[0]!),
+    dotAt(chart, dayOf('2024-02-13'), 100, palette[0]!),
+  ]);
+  const shown = [...el.firstElementChild!.querySelectorAll<HTMLElement>('div > div')].filter(
+    d => d.style.borderRadius === '50%' && d.style.width === '10px' && d.style.display !== 'none',
+  );
+  expect(shown.map(d => d.style.opacity)).toEqual(['', '0.5']);
+});
+
+test('a running total has no dot on a row with no value of its own, though the tooltip writes its total', () => {
+  const el = host();
+  const data = [
+    { t: 0, v: 1 },
+    { t: 1, v: null },
+    { t: 2, v: 2 },
+  ];
+  const c = lineChart(el, { ...BOX, legend: false, data, x: 't', y: 'v', cumulative: true, colors: [RED] });
+  const chart = internalsOf(c);
+  hover(el, chart.xPx(1), 50);
+  expect(readDotsIn(el)).toEqual([]);
+  hover(el, chart.xPx(2), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 2, 3, RED)]);
+});
+
+test("a series' colour sets only the dot's fill", () => {
+  const { el, chart } = rowChart(ROW_KINDS[0], { colors: ['red;width:50px'] });
+  hover(el, chart.xPx(1), 50);
+  const dot = [...el.firstElementChild!.querySelectorAll<HTMLElement>('div > div')].find(
+    d => d.style.borderRadius === '50%' && d.style.height === '10px',
+  )!;
+  expect([dot.style.width, dot.style.display]).toEqual(['10px', '']);
+});
+
 test("a line's loupe reads the row the box reads", () => {
   const { el, chart } = rowChart(ROW_KINDS[0], { loupe: true, width: 300, height: 200 });
   hover(el, chart.xPx(0.6), chart.yPx(3));

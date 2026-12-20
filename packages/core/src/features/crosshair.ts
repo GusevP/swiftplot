@@ -2,7 +2,6 @@ import type { Feature } from '../types.js';
 import { kinded, without } from './kinds.js';
 import { follows } from './pointing.js';
 import { reachOf } from './pointer.js';
-import { readDots } from './readDots.js';
 import type { Grouped } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -32,7 +31,7 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
       cross.style.borderLeftColor = chart.theme().muted;
     };
     restyle();
-    const dots = box && readDots(chart);
+    const dots = box?.mode === 'x' ? box.dots?.(chart) : undefined;
     const show = (px: number) => {
       const { top, bottom } = chart.margin();
       Object.assign(cross.style, {
@@ -63,7 +62,7 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
               else {
                 const kept = Math.min(Math.max(px, left), end);
                 show(kept);
-                dots!.show(at, kept);
+                dots?.show(at, kept);
               }
             },
             hide,

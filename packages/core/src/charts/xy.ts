@@ -1,5 +1,6 @@
 import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
+import { readDots } from '../features/readDots.js';
 import {
   bracketed,
   categoryAt,
@@ -142,6 +143,8 @@ type Text = {
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
+  /** Whether a series' row has a value of its own, which a running total or a stack lays as zero. */
+  valued: (id: string, row: number) => boolean;
   added?: (
     id: string,
     row: number,
@@ -1241,6 +1244,7 @@ export function xy(
         if (own === undefined) return [];
         return [Number.isFinite(ys[i]!.y[row!]) ? own : NaN];
       },
+      valued: (id, row) => Number.isFinite(placed.find(r => r.name === id)?.y[row]),
       ...(cumulative && {
         added: (id: string, row: number) => {
           const r = placed.find(r => r.name === id);
@@ -1362,6 +1366,7 @@ export function xy(
         },
         spans: (k, i) => ref.current!.span((k.group ?? k.label)!, i),
         interval: () => ref.current!.interval,
+        dots: chart => readDots(chart, (id, row) => ref.current!.valued(id, row)),
       };
     };
     const said: Grouped = scatter
