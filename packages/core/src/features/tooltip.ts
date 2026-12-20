@@ -8,7 +8,7 @@ import type { HoverFocusOptions } from './hoverFocus.js';
 import type { ReadDots } from './readDots.js';
 import { kinded } from './kinds.js';
 import { reachOf } from './pointer.js';
-import { bolds, follows, litAt, loupes, readAt, xTexts, type ByX } from './pointing.js';
+import { bolds, follows, litAt, loupes, pxAt, readAt, xTexts, type ByX } from './pointing.js';
 import { fader, unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
@@ -370,7 +370,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               at.series = series;
               const focus = loupes.get(chart)?.(at);
               const on = litAt(chart, at, focus);
-              show(at.px, chart.margin().top, [
+              show(pxAt(chart, at), chart.margin().top, [
                 { title },
                 // A bar's row is bold for the bar the pointer is in, if of any loupe's focus; a series' for the focus.
                 ...rows.map(({ mark, row, ...r }) =>

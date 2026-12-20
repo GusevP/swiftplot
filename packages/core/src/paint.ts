@@ -67,7 +67,7 @@ export const gradient = (
 ): Blend => ({ from, to, toward, paint });
 
 /** The brand's blend, cyan to violet, left to right. */
-export const brand = gradient('#06b6d4', '#8b5cf6', 'right');
+export const brand = /* @__PURE__ */ gradient('#06b6d4', '#8b5cf6', 'right');
 
 /**
  * The two stops as red, green, blue and opacity from 0 to 1, in the order the direction runs on

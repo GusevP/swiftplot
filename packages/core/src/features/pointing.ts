@@ -100,6 +100,9 @@ export const litAt = (chart: Internals, at: Along, focus: Mark | null | undefine
     : undefined;
 };
 
+/** The pixel of the x a place reads: the pointer's own where the x is its own, which xPx(xValue(px)) can miss by an ulp. */
+export const pxAt = (chart: Internals, at: Along) => (at.x === chart.xValue(at.px) ? at.px : chart.xPx(at.x));
+
 /** The text at a place, read once for all who ask by the same text; with a loupe, every line holds its mark. */
 export const readAt = (chart: Internals, text: XText, at: Along) => {
   if (at.read?.[0] !== text)

@@ -11221,6 +11221,30 @@ test.each([120, 300])(
   },
 );
 
+test.each([{}, { loupe: true }])(
+  'with %o, a box shown 18 px from a row 100 px from the next keeps off the row it reads, on either side',
+  props => {
+    const el = host();
+    const c = lineChart(el, {
+      width: 600,
+      height: 120,
+      animate: false,
+      data: pair(6),
+      y: ['a', 'b'],
+      ...props,
+    });
+    const chart = internalsOf(c);
+    const left = el.firstElementChild!.getBoundingClientRect().left;
+    for (const row of [1, 2])
+      for (const off of [-18, 18]) {
+        const x = chart.xPx(row);
+        hover(el, x + off, 60);
+        const box = tipBoxOf(el)!.getBoundingClientRect();
+        expect(box.left - left).toBeGreaterThan(x);
+      }
+  },
+);
+
 test('--swiftplot-color-2 alone colours the second series on the canvas, in the legend and in the tooltip', () => {
   const el = under('--swiftplot-color-2: #ff00ff');
   lineChart(el, { width: 300, height: 200, animate: false, data: pair(), y: ['a', 'b'] });

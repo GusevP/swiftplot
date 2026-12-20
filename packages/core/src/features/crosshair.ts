@@ -1,6 +1,6 @@
 import type { Feature } from '../types.js';
 import { kinded, without } from './kinds.js';
-import { follows } from './pointing.js';
+import { follows, pxAt } from './pointing.js';
 import { reachOf } from './pointer.js';
 import type { Grouped } from './tooltip.js';
 import { unprinted } from './unprinted.js';
@@ -53,8 +53,7 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
             from: options as { snap?: (x: number) => number },
             reach: () => reachOf(chart, box.reach),
             show(at) {
-              // The pointer's own px where the x is its own, which xPx(xValue(px)) can miss by an ulp.
-              const px = at.x === chart.xValue(at.px) ? at.px : chart.xPx(at.x);
+              const px = pxAt(chart, at);
               const { left, right } = chart.margin();
               const end = chart.size().width - right;
               // A row on the plot's edge can land an ulp past it.
