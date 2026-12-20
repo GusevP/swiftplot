@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { findExample } from '../../src/examples/index';
+import { migrations } from '../../src/migrations/index';
 
 for (const id of ['from-recharts', 'from-chartjs'])
   test(`${id} keeps its option tables and chart pairs readable at every width`, async ({ page }) => {
@@ -94,4 +96,12 @@ for (const [id, name, from, reshapes] of [
       await expect(theirs.filter({ visible: true })).toHaveCount(3);
       await expect(reshape.filter({ visible: true })).toHaveCount(reshapes);
     }
+  });
+
+for (const m of migrations)
+  test(`/guides/from-${m.id} shows the notes of each swiftplot example it draws`, async ({ page }) => {
+    const notes = m.charts.flatMap(c => findExample(c.ours)!.notes);
+    expect(notes.length).toBeGreaterThan(0);
+    await page.goto(`/guides/from-${m.id}`);
+    for (const note of notes) await expect(page.locator('.doc li', { hasText: note })).toBeVisible();
   });
