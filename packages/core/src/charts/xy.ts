@@ -1078,18 +1078,22 @@ export function xy(
               // Keyed by the fill as a prop, not the paint made of it: an update keeps the mark as it did on 0.12.
               return { ...made, options: defined({ ...made.options, fill, dash, dashFrom: fromX }) };
             })
-          : area(
-              defined({
-                ...o,
-                ...(stacked
-                  ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
-                  : {
-                      fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
-                      stroke: colors[i]!,
-                      strokeWidth: LINE_WIDTH,
-                    }),
-              }),
-            );
+          : {
+              ...area(
+                defined({
+                  ...o,
+                  ...(stacked
+                    ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
+                    : {
+                        fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
+                        stroke: colors[i]!,
+                        strokeWidth: LINE_WIDTH,
+                      }),
+                }),
+              ),
+              // Here, not in area(): an explicit area() keeps the clip it had on 0.18.
+              ...(!stacked && { overhang: LINE_WIDTH / 2 }),
+            };
         const own = {
           ...(cmp && { atRows: true as const }),
           ...(pts && pts.shape !== 'circle' && !dashes[i] && { swatch: { shape: pts.shape } }),

@@ -2275,6 +2275,37 @@ test('one areaChart fades from its edge to zero, either side of it, under a 2 px
   expect(pixel(down, 50, 75)[3]).toBe(0);
 });
 
+test('an areaChart keeps its whole 2 px edge where it meets the end of its domain, as a sparkline too', () => {
+  const edge = (el: HTMLElement) => tall(columnOf(el, 50), RED) / devicePixelRatio;
+  const props = { ...BOX, colors: [RED], legend: false };
+  const top = host();
+  areaChart(top, {
+    ...props,
+    margin: { ...ZERO, top: 10 },
+    data: days(5, () => ({ v: 1 })),
+    yAxis: { domain: [0, 1] },
+  });
+  expect(edge(top)).toBe(2);
+  const bottom = host();
+  areaChart(bottom, {
+    ...props,
+    margin: { ...ZERO, bottom: 10 },
+    data: days(5, () => ({ v: -1 })),
+    yAxis: { domain: [-1, 0] },
+  });
+  expect(edge(bottom)).toBe(2);
+  const spark = host();
+  areaChart(spark, {
+    width: 100,
+    height: 100,
+    animate: false,
+    sparkline: true,
+    colors: [RED],
+    data: [3, 3, 3],
+  });
+  expect(edge(spark)).toBe(2);
+});
+
 test('an areaChart with no rows, one row, zeros, gaps, steps or join builds and draws its edge where it has one', () => {
   for (const data of [[], [3], [0, 0, 0], [1, null, 2, 3], [-1, 2, -3]]) {
     for (const extra of [{}, { curve: 'step' as const }, { join: true }]) {

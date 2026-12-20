@@ -1979,6 +1979,21 @@ test('a straight line keeps a spike that falls inside one pixel column', () => {
   expect(pixel(el, 40, 15)[3]).toBe(0);
 });
 
+test('an explicit area keeps its edge cut to the plot at the end of its domain, as on 0.18', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    margin: { ...frame.margin, top: 10 },
+    marks: [area({ x: [0, 10], y: [1, 1], color: '#0000ff', stroke: RED, strokeWidth: 2 })],
+  });
+  const c = el.querySelector('canvas')!;
+  const d = c.getContext('2d')!.getImageData(Math.round(50 * devicePixelRatio), 0, 1, c.height).data;
+  const red = Array.from({ length: c.height }, (_, i) => d.subarray(i * 4, i * 4 + 4).join()).filter(
+    p => p === '255,0,0,255',
+  );
+  expect(red.length / devicePixelRatio).toBe(1);
+});
+
 test('a straight line is interpolated between its samples and has no value outside them', () => {
   const mark = line({ x: [1, 3], y: [10, 30], color: RED });
   expect(mark.sampleAtX!(2)).toBe(20);
