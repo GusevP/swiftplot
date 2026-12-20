@@ -281,7 +281,7 @@ const laid = (own: Grouped, read: () => Tip | undefined): Grouped => {
 };
 
 /** The texts install() puts in place of a chart's own: the one every reader gets, and the box's, with its reach. */
-const laidOn = new WeakMap<Grouped, [tip: Grouped, box: Grouped]>();
+const laidOn = new WeakMap<Grouped, [tip: Grouped, box: Grouped, read: () => Tip | undefined]>();
 
 /**
  * Lays an easy chart's `tooltip` options over its own text, checked at every build. The options are read from the
@@ -308,6 +308,7 @@ const withTip =
         'reach',
         live(() => read()?.reach),
       ),
+      read,
     ]);
     const { rowKey } = b;
     const adopt = () => {
@@ -338,13 +339,14 @@ export const install = (
   f: ReturnType<typeof featuresOf> & { columns?: boolean; rows?: boolean },
   own: Grouped,
   order?: () => readonly string[] | undefined,
+  table?: Grouped,
 ): Feature[] => {
-  const [tip, box] = laidOn.get(own) ?? [own, own];
+  const [tip, box, read] = laidOn.get(own) ?? [own, own];
   const shown = hovers(f, tip, box);
   return [
     shown.length > 0 && preset(...shown),
     f.a11y && accessible(tip),
-    f.table && tabled(tip),
+    f.table && tabled(table ? (read ? laid(table, read) : table) : tip),
     f.legend && listedIn(legend(f.legend), order),
     f.zoom && zoom(f.zoom),
     f.follow && follow(),

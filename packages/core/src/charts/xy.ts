@@ -134,13 +134,20 @@ type Text = {
   /** The title of the axis the rows are placed along (y on lying bars), which heads that column in a row's cells. */
   xLabel: string;
   title: (x: number) => string;
+  /** The table's title: with no locale it writes a date as YYYY-MM-DD, where the tooltip writes it in words. */
+  listTitle: (x: number) => string;
   snap: (x: number) => number;
   /** The x of the row nearest x, undefined with none: the key linked() sends. */
   rowKey: (x: number) => number | undefined;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
-  added?: (id: string, row: number, paired?: (group: string) => number | undefined) => string;
+  added?: (
+    id: string,
+    row: number,
+    paired?: (group: string) => number | undefined,
+    title?: (x: number) => string,
+  ) => string;
   row: (id: string, x: number) => number;
   axis: (id: string) => 'y' | 'y2';
   /** The series' label: error bars carry none. */
@@ -1169,12 +1176,16 @@ export function xy(
       typeof spark === 'object' && spark.last && !pts
         ? memo('last', [ys, stacked, ...colors], () => lastDots(prior ? ys.slice(0, 1) : ys, colors, stacked))
         : [];
+    const rowed = kind === 'line' || kind === 'area' || combo;
+    const timed = (key: string, locale: Base['locale']) =>
+      memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
+        lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, locale, p.xAxis?.unit)),
+      );
+    const listed = !bars && ax.kind === 'time' ? timed('timeTitle', p.locale) : number;
     const titled =
-      !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, keyed, String(p.locale), p.xAxis?.unit], () =>
-            lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, p.locale, p.xAxis?.unit)),
-          )
-        : number;
+      rowed && listed !== number && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
+    const titleOf = (time: (x: number) => string) =>
+      banded || lying ? (v: number) => bandTitle(categories, v) : (xa.valueFormat ?? time);
     const union = (rows: readonly Placed[]) => {
       const xs = [...new Set(rows.map(r => r.x))];
       return xs.length === 1 ? xs[0]! : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
@@ -1192,7 +1203,8 @@ export function xy(
       ...(slots.size && { order: [...slots.values()].reverse().flat() }),
       xLabel: label,
       x: (v: number) => (banded ? text.title : (valueText(xa) ?? text.title))(v),
-      title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
+      title: titleOf(titled),
+      listTitle: titleOf(listed),
       // A column is read from the pointer's own x, which a reach can then never find too far.
       snap: v => (column ? v : (text.rowKey(v) ?? v)),
       rowKey: v => {
@@ -1239,7 +1251,12 @@ export function xy(
         },
       }),
       ...(prior && {
-        added: (id: string, row: number, paired?: (group: string) => number | undefined) => {
+        added: (
+          id: string,
+          row: number,
+          paired?: (group: string) => number | undefined,
+          title: (x: number) => string = text.title,
+        ) => {
           const was = prior.y[row];
           if (id !== PREVIOUS || was === undefined) return '';
           const name = placed[0]!.name;
@@ -1249,7 +1266,7 @@ export function xy(
               ? Math.round(((now - was) / Math.abs(was)) * 100) / 100 || 0
               : Number.NaN;
           const by = Number.isFinite(change) ? `, ${change > 0 ? '+' : ''}${percent(p.locale)(change)}` : '';
-          return ` (${text.title(cmp!.from![row]!)}${by})`;
+          return ` (${title(cmp!.from![row]!)}${by})`;
         },
       }),
       row: (id, x) => {
@@ -1329,6 +1346,24 @@ export function xy(
       value: own(id, valueAt(id, row, v), row),
       added: ref.current!.added?.(id, row!) ?? '',
     });
+    const readX = (table: boolean): Grouped => {
+      const title = () => (table ? ref.current!.listTitle : ref.current!.title);
+      return {
+        mode: 'x',
+        xLabel: () => ref.current!.xLabel,
+        snap: v => ref.current!.snap(v),
+        title: v => title()((shownX = v)),
+        note: v => void (shownX = v),
+        plain,
+        value: (v, axis, _label, id, at, paired) => {
+          const { added, row } = ref.current!;
+          const shown = plain(v, axis);
+          return added ? shown + added(id, at ?? row(id, shownX), paired, title()) : shown;
+        },
+        spans: (k, i) => ref.current!.span((k.group ?? k.label)!, i),
+        interval: () => ref.current!.interval,
+      };
+    };
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
@@ -1366,21 +1401,8 @@ export function xy(
             key: (_x, row) => row!,
             lying: () => ref.current!.lying,
           }
-        : {
-            mode: 'x',
-            xLabel: () => ref.current!.xLabel,
-            snap: v => ref.current!.snap(v),
-            title: v => ref.current!.title((shownX = v)),
-            note: v => void (shownX = v),
-            plain,
-            value: (v, axis, _label, id, at, paired) => {
-              const { added, row } = ref.current!;
-              const shown = plain(v, axis);
-              return added ? shown + added(id, at ?? row(id, shownX), paired) : shown;
-            },
-            spans: (k, i) => ref.current!.span((k.group ?? k.label)!, i),
-            interval: () => ref.current!.interval,
-          };
+        : readX(false);
+    const listing = said.mode === 'x' ? readX(true) : undefined;
     return {
       options: {
         ...sizeOf(p),
@@ -1409,7 +1431,7 @@ export function xy(
       adopt,
       use: () => {
         adopt();
-        const drawn = install(features, said, () => ref.current!.order);
+        const drawn = install(features, said, () => ref.current!.order, listing);
         if (features.brush)
           drawn.push(
             brush({

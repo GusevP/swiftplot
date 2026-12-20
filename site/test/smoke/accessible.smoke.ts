@@ -12,9 +12,9 @@ test('/examples/keyboard-table steps along x with the keys and shows the values 
   await group.focus();
   await page.keyboard.press('ArrowRight');
   const live = page.locator(`${chart} [aria-live]`);
-  await expect(live.locator('div')).toHaveText(['2026-11-01', /^api: \d+$/, /^web: \d+$/, /^jobs: \d+$/]);
+  await expect(live.locator('div')).toHaveText(['Nov 1, 2026', /^api: \d+$/, /^web: \d+$/, /^jobs: \d+$/]);
   await page.keyboard.press('End');
-  await expect(live.locator('div').first()).toHaveText('2026-11-30');
+  await expect(live.locator('div').first()).toHaveText('Nov 30, 2026');
 
   const button = page.locator(chart).getByRole('button', { name: 'View data' });
   await button.focus();

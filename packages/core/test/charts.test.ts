@@ -1957,7 +1957,7 @@ test('lineChart guesses the fields and draws two lines with a legend and an x to
   const spec = lineChart.spec({ data });
   expect(spec.x).toMatchObject({ label: 'date', utc: true });
   hover(el, 50, 50);
-  expect(tipRows(el)).toEqual(['2024-01-03', 'api: 0.5', 'web: 0.25']);
+  expect(tipRows(el)).toEqual(['Jan 3, 2024', 'api: 0.5', 'web: 0.25']);
 });
 
 test("lineChart's box writes each row's label and value in two cells; the live region and the table read the same values", async () => {
@@ -1976,7 +1976,7 @@ test("lineChart's box writes each row's label and value in two cells; the live r
   ]);
   groupOf(el).focus();
   await keys('{Home}');
-  expect(said(el)).toEqual(['2024-01-01', 'api: 0.5', 'web: 0.25']);
+  expect(said(el)).toEqual(['Jan 1, 2024', 'api: 0.5', 'web: 0.25']);
   expect(tipLines(el)).toEqual(said(el));
   viewData(el).click();
   expect(dataOf(el)!.body[0]).toEqual(['2024-01-01', '0.5', '0.25']);
@@ -2480,7 +2480,7 @@ test('areaChart stack: true lays the second on the first, hiding the first re-la
     before.findIndex(p => near(p, [...rgb(RED), 255])),
   );
   hover(el, 50, 150);
-  expect(tipRows(el)).toEqual(['2024-01-03', 'a: 0.25', 'b: 0.5']);
+  expect(tipRows(el)).toEqual(['Jan 3, 2024', 'a: 0.25', 'b: 0.5']);
   hideFirst(el);
   const after = columnOf(el, 50);
   expect(tall(after, RED)).toBe(0);
@@ -5172,12 +5172,12 @@ test('the tooltip gives each value in the format of its axis and follows a new y
   const lines = host();
   const c = lineChart(lines, { data: BOTH, y: 'sun', y2: 'rain', ...BOX, legend: false, ...formats });
   hover(lines, 50, 50);
-  expect(tipRows(lines)).toEqual(['2024-01-02', 'sun: 2 h', 'rain: 20 mm']);
+  expect(tipRows(lines)).toEqual(['Jan 2, 2024', 'sun: 2 h', 'rain: 20 mm']);
   const { chart } = c;
   c.update({ y2Axis: { ...formats.y2Axis, format: v => `${v / 10} cm` } });
   expect(c.chart).toBe(chart);
   hover(lines, 50, 50);
-  expect(tipRows(lines)).toEqual(['2024-01-02', 'sun: 2 h', 'rain: 2 cm']);
+  expect(tipRows(lines)).toEqual(['Jan 2, 2024', 'sun: 2 h', 'rain: 2 cm']);
 
   const bars = host();
   const data = [{ name: 'a', p: 2, q: 30 }];
@@ -7980,7 +7980,7 @@ test("a cumulative tooltip gives the running total first and the row's own value
   lineChart(el, { data: days(3, i => ({ v: values[i]! })), cumulative: true, ...BOX });
   for (const x of [45, 50, 60]) {
     hover(el, x, 50);
-    expect(tipRows(el)).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
+    expect(tipRows(el)).toEqual(['Jan 2, 2024', 'v: 1,240 (+35)']);
   }
   const bars = host();
   barChart(bars, {
@@ -7998,7 +7998,7 @@ test("a cumulative tooltip gives the running total first and the row's own value
   const plain = host();
   lineChart(plain, { data: days(3, i => ({ v: values[i]! })), ...BOX });
   hover(plain, 50, 50);
-  expect(tipRows(plain)).toEqual(['2024-01-02', 'v: 35']);
+  expect(tipRows(plain)).toEqual(['Jan 2, 2024', 'v: 35']);
   const long = host();
   lineChart(long, {
     data: [
@@ -8074,10 +8074,10 @@ test('turning cumulative on and off with update keeps the tooltip on rows and ad
   const c = lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), ...BOX, curve: 'linear' });
   c.update({ cumulative: true });
   hover(el, 45, 50);
-  expect(tipRows(el)).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
+  expect(tipRows(el)).toEqual(['Jan 2, 2024', 'v: 1,240 (+35)']);
   c.update({ cumulative: false });
   hover(el, 45, 50);
-  expect(tipRows(el)).toEqual(['2024-01-02', 'v: 35']);
+  expect(tipRows(el)).toEqual(['Jan 2, 2024', 'v: 35']);
 });
 
 test("histogramChart cumulative: true holds the running count and 'share' the share of all values", () => {
@@ -9866,7 +9866,7 @@ test('comboChart stacks the bars of one axis and not its lines', () => {
   expect(tallShare(el, 50, RED)).toBeCloseTo(0.2, 1);
   expect(tallShare(el, 50, BLUE)).toBeCloseTo(0.2, 1);
   hover(el, 50, 90);
-  expect(tipRows(el)).toEqual(['2024-01-02', 'a: 2 mm', 'b: 2 mm']);
+  expect(tipRows(el)).toEqual(['Jan 2, 2024', 'a: 2 mm', 'b: 2 mm']);
 });
 
 test('comboChart errors name the four props, and nothing throws without data', () => {
@@ -9932,7 +9932,7 @@ test('comboChart tooltip gives every series at the nearest row in the format of 
   });
   for (const x of [35, 65]) {
     hover(timed, x, 50);
-    expect(tipRows(timed)).toEqual(['2024-01-02', 'a: 2']);
+    expect(tipRows(timed)).toEqual(['Jan 2, 2024', 'a: 2']);
   }
 });
 
@@ -11676,6 +11676,7 @@ const TOKYO_ROWS = [
   { date: '2026-11-03T15:00Z', v: 2 },
 ];
 const TOKYO_TITLES = ['2026-11-02', '2026-11-03', '2026-11-04'];
+const TOKYO_WORDS = ['Nov 2, 2026', 'Nov 3, 2026', 'Nov 4, 2026'];
 
 test('lineChart with xAxis.timeZone reads dates without an offset in it and writes ticks, title, live region and table in it', async () => {
   expect(Array.from(optionsOf(lineChart.spec({ data: TOKYO_ROWS, xAxis: TOKYO }).marks[0]!).x)).toEqual(
@@ -11688,34 +11689,38 @@ test('lineChart with xAxis.timeZone reads dates without an offset in it and writ
   expect(ticks.map(t => t.label)).toContain('Nov 3');
   expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
   const [, tip] = textsOf(el);
-  expect(TOKYO_TITLES).toContain(tip!.split(' / ')[0]);
+  expect(TOKYO_WORDS).toContain(tip!.split(' / ')[0]);
   groupOf(el).focus();
   await keys('{ArrowRight}');
-  expect(TOKYO_TITLES.some(t => said(el)[0]!.startsWith(t))).toBe(true);
+  expect(TOKYO_WORDS.some(t => said(el)[0]!.startsWith(t))).toBe(true);
   viewData(el).click();
   expect(dataOf(el)!.body.map(r => r[0])).toEqual(TOKYO_TITLES);
 });
 
 test.each([
-  ['areaChart', areaChart, { data: TOKYO_ROWS }],
-  ['comboChart', comboChart, { data: TOKYO_ROWS, bars: 'v' }],
-  ['scatterChart', scatterChart, { data: TOKYO_ROWS, x: 'date', y: 'v' }],
+  ['areaChart', areaChart, { data: TOKYO_ROWS }, TOKYO_WORDS],
+  ['comboChart', comboChart, { data: TOKYO_ROWS, bars: 'v' }, TOKYO_WORDS],
+  ['scatterChart', scatterChart, { data: TOKYO_ROWS, x: 'date', y: 'v' }, TOKYO_TITLES],
   [
     'candlestickChart',
     candlestickChart,
     { data: TOKYO_ROWS.map(r => ({ day: r.date, open: 1, high: 3, low: 0, close: r.v })) },
+    TOKYO_TITLES,
   ],
-] as const)('%s with xAxis.timeZone writes its ticks and tooltip title in the zone', (_, chart, props) => {
-  const el = host();
-  const onLayout = vi.fn<(layout: Layout) => void>();
-  (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis: TOKYO, onLayout });
-  const { domain, ticks } = onLayout.mock.lastCall![0].x!;
-  expect(domain[0]).toBeLessThanOrEqual(tokyoDay(2));
-  expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
-  const [, tip] = textsOf(el);
-  expect(TOKYO_TITLES.some(t => tip!.includes(t))).toBe(true);
-  expect(tip).not.toMatch(/\d\d:\d\d/);
-});
+] as const)(
+  '%s with xAxis.timeZone writes its ticks and tooltip title in the zone',
+  (_, chart, props, titles) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis: TOKYO, onLayout });
+    const { domain, ticks } = onLayout.mock.lastCall![0].x!;
+    expect(domain[0]).toBeLessThanOrEqual(tokyoDay(2));
+    expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
+    const [, tip] = textsOf(el);
+    expect(titles.some(t => tip!.includes(t))).toBe(true);
+    expect(tip).not.toMatch(/\d\d:\d\d/);
+  },
+);
 
 test('barChart names date categories in xAxis.timeZone, and in UTC without it whatever utc says', () => {
   const evening = [
@@ -11732,17 +11737,19 @@ test('barChart names date categories in xAxis.timeZone, and in UTC without it wh
 // America/New_York (vitest.config.ts) leaves summer time on 2026-11-01, between the second and the third of these.
 const FALL = [30, 31, 32, 33].map(d => Date.UTC(2026, 9, d, 14, 4));
 const FALL_DATES = ['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02'];
+const FALL_WORDS = ['Oct 30, 2026', 'Oct 31, 2026', 'Nov 1, 2026', 'Nov 2, 2026'];
 const FALL_ROWS = FALL.map((t, i) => ({ date: new Date(t), v: i + 1 }));
 const NY = 'America/New_York';
 
 test('the easy line, area, combo and scatter charts title two rows of one minute apart, by their seconds', () => {
   const rows = (step: number) =>
     [0, 1, 2, 3].map(i => ({ t: new Date(Date.UTC(2026, 10, 22, 12, 0, i * step)), v: i + 1 }));
-  for (const [chart, field] of [
-    [lineChart, { y: 'v' }],
-    [areaChart, { y: 'v' }],
-    [comboChart, { lines: 'v' }],
-    [scatterChart, { y: 'v' }],
+  const words = [/Nov 22, 2026, 12:0[01]:\d\d\sPM/, /Nov 22, 2026, 12:0[0-3]\sPM/];
+  for (const [chart, field, [seconds, minutes]] of [
+    [lineChart, { y: 'v' }, words],
+    [areaChart, { y: 'v' }, words],
+    [comboChart, { lines: 'v' }, words],
+    [scatterChart, { y: 'v' }, [/2026-11-22 12:0[01]:\d\d\b/, /2026-11-22 12:0[0-3](?!:)/]],
   ] as const) {
     const titles = (step: number) => {
       const el = host();
@@ -11758,9 +11765,9 @@ test('the easy line, area, combo and scatter charts title two rows of one minute
     };
     const [apart, alike] = [titles(20), titles(60)];
     expect(apart.length).toBeGreaterThan(0);
-    for (const text of apart) expect(text).toMatch(/2026-11-22 12:0[01]:\d\d\b/);
+    for (const text of apart) expect(text).toMatch(seconds);
     expect(alike.length).toBeGreaterThan(0);
-    for (const text of alike) expect(text).toMatch(/2026-11-22 12:0[0-3](?!:)/);
+    for (const text of alike) expect(text).toMatch(minutes);
   }
 });
 
@@ -11769,12 +11776,7 @@ test('a time title drops the time of day for rows a day apart, by the clock or b
     ts.map(timeTitle([ts], zone, ...rest));
   for (const zone of [true, false, NY]) {
     expect(titles(FALL, zone)).toEqual(FALL_DATES);
-    expect(titles(FALL, zone, false, 'en-US')).toEqual([
-      'Oct 30, 2026',
-      'Oct 31, 2026',
-      'Nov 1, 2026',
-      'Nov 2, 2026',
-    ]);
+    expect(titles(FALL, zone, false, 'en-US')).toEqual(FALL_WORDS);
     expect(timeTitle([FALL, FALL], zone)(FALL[0]!)).toBe('2026-10-30');
     expect(titles([FALL[0]!, FALL[1]!, FALL[2]! + 6e4], zone)[2]).toMatch(/^2026-11-01 \d\d:05$/);
     expect(titles([FALL[0]!, FALL[0]! + 36e5], zone)[1]).toMatch(/^2026-10-30 \d\d:04$/);
@@ -11820,13 +11822,12 @@ test('xAxis.unit of a day or coarser writes dates alone whatever the rows, and a
 });
 
 test('lineChart writes daily rows stamped at one time as dates in its tooltip title, live region and table, with and without a locale', async () => {
-  const english = ['Oct 30, 2026', 'Oct 31, 2026', 'Nov 1, 2026', 'Nov 2, 2026'];
-  for (const [xAxis, locale, want] of [
-    [{}, undefined, FALL_DATES],
-    [{ utc: false }, undefined, FALL_DATES],
-    [{ timeZone: NY }, undefined, FALL_DATES],
-    [{}, 'en-US', english],
-    [{ timeZone: NY }, 'en-US', english],
+  for (const [xAxis, locale, want, listed] of [
+    [{}, undefined, FALL_WORDS, FALL_DATES],
+    [{ utc: false }, undefined, FALL_WORDS, FALL_DATES],
+    [{ timeZone: NY }, undefined, FALL_WORDS, FALL_DATES],
+    [{}, 'en-US', FALL_WORDS, FALL_WORDS],
+    [{ timeZone: NY }, 'en-US', FALL_WORDS, FALL_WORDS],
   ] as const) {
     const el = host();
     lineChart(el, { ...A11Y_BOX, data: FALL_ROWS, x: 'date', y: 'v', xAxis, locale, table: true });
@@ -11836,8 +11837,120 @@ test('lineChart writes daily rows stamped at one time as dates in its tooltip ti
     await keys('{ArrowRight}');
     expect(want).toContain(said(el)[0]);
     viewData(el).click();
-    expect(dataOf(el)!.body.map(r => r[0])).toEqual(want);
+    expect(dataOf(el)!.body.map(r => r[0])).toEqual(listed);
   }
+});
+
+const readDates = (c: { chart: object }, el: HTMLElement, t: number) => {
+  hover(el, internalsOf(c).xPx(t), 50);
+  const tip = tipRows(el)?.[0];
+  viewData(el).click();
+  const cells = dataOf(el)!.body.map(r => r[0]);
+  viewData(el).click();
+  return [tip, cells] as const;
+};
+
+test('a line, area or combo tooltip with no locale writes its date title in words, its table as before', () => {
+  const apart = (step: number) => [0, 1, 2].map(i => Date.UTC(2026, 10, 6, 14) + i * step);
+  for (const [ts, tip, cells] of [
+    [apart(864e5), /^Nov 7, 2026$/, ['2026-11-06', '2026-11-07', '2026-11-08']],
+    [apart(36e5), /^Nov 6, 2026, 03:00\sPM$/, ['2026-11-06 14:00', '2026-11-06 15:00', '2026-11-06 16:00']],
+    [
+      apart(1e3),
+      /^Nov 6, 2026, 02:00:01\sPM$/,
+      ['2026-11-06 14:00:00', '2026-11-06 14:00:01', '2026-11-06 14:00:02'],
+    ],
+    [
+      [10, 11, 12].map(m => Date.UTC(2026, m, 1)),
+      /^Dec 1, 2026$/,
+      ['2026-11-01', '2026-12-01', '2027-01-01'],
+    ],
+  ] as const)
+    for (const [chart, field] of [
+      [lineChart, { y: 'v' }],
+      [areaChart, { y: 'v' }],
+      [comboChart, { lines: 'v' }],
+    ] as const) {
+      const el = host();
+      const data = ts.map((t, i) => ({ date: new Date(t), v: i + 1 }));
+      const c = (chart as unknown as Loose)(el, {
+        ...A11Y_BOX,
+        data,
+        x: 'date',
+        ...field,
+
+        table: true,
+      });
+      onTestFinished(() => c.destroy());
+      const [title, listed] = readDates(c, el, ts[1]!);
+      expect(title).toMatch(tip);
+      expect(listed).toEqual(cells);
+    }
+});
+
+test("a line chart's date titles follow update() of locale and xAxis.unit, the table keeping its text", () => {
+  const ts = [6, 7, 8].map(d => Date.UTC(2026, 10, d, 14));
+  const el = host();
+  const c = lineChart(el, {
+    ...A11Y_BOX,
+    data: ts.map((t, i) => ({ date: new Date(t), v: i + 1 })),
+    x: 'date',
+    y: 'v',
+
+    table: true,
+  });
+  const iso = ['2026-11-06', '2026-11-07', '2026-11-08'];
+  expect(readDates(c, el, ts[1]!)).toEqual(['Nov 7, 2026', iso]);
+  c.update({ locale: 'de-DE' });
+  expect(readDates(c, el, ts[1]!)).toEqual([
+    '7. Nov. 2026',
+    ['6. Nov. 2026', '7. Nov. 2026', '8. Nov. 2026'],
+  ]);
+  c.update({ locale: undefined });
+  expect(readDates(c, el, ts[1]!)).toEqual(['Nov 7, 2026', iso]);
+  c.update({ xAxis: { unit: 'hour' } });
+  const [title, listed] = readDates(c, el, ts[1]!);
+  expect(title).toMatch(/^Nov 7, 2026, 02:00\sPM$/);
+  expect(listed).toEqual(iso.map(d => `${d} 14:00`));
+});
+
+test("an app's tooltip title reaches the table as on 0.18: a function as it is, a prefix before the table's own date", () => {
+  const ts = [6, 7, 8].map(d => Date.UTC(2026, 10, d));
+  const data = ts.map((t, i) => ({ date: new Date(t), v: i + 1 }));
+  const drawn = (tooltip: object) => {
+    const el = host();
+    const c = lineChart(el, { ...A11Y_BOX, data, x: 'date', y: 'v', table: true, tooltip });
+    onTestFinished(() => c.destroy());
+    return readDates(c, el, ts[1]!);
+  };
+  expect(drawn({ title: (x: number) => `at ${x}` })).toEqual([`at ${ts[1]}`, ts.map(t => `at ${t}`)]);
+  expect(drawn({ title: { prefix: 'Day ' } })).toEqual([
+    'Day Nov 7, 2026',
+    ['Day 2026-11-06', 'Day 2026-11-07', 'Day 2026-11-08'],
+  ]);
+});
+
+test('a line chart with no locale makes its date title formatter on the first hover, not on the first draw', () => {
+  const made = vi.spyOn(Intl, 'DateTimeFormat');
+  onTestFinished(() => made.mockRestore());
+  const zone = 'Pacific/Chatham';
+  const titled = () =>
+    made.mock.calls.filter(
+      ([locale, o]) => locale === 'en-US' && o?.timeZone === zone && o.month === 'short',
+    );
+  const ts = [6, 7, 8].map(d => Date.UTC(2026, 10, d));
+  const el = host();
+  const c = lineChart(el, {
+    ...A11Y_BOX,
+    data: ts.map((t, i) => ({ date: new Date(t), v: i + 1 })),
+    x: 'date',
+    y: 'v',
+    xAxis: { timeZone: zone },
+  });
+  onTestFinished(() => c.destroy());
+  expect(titled()).toEqual([]);
+  hover(el, internalsOf(c).xPx(ts[1]!), 50);
+  expect(titled()).toHaveLength(1);
 });
 
 test('lineChart with two series on the same daily times writes dates, and its titles follow xAxis.unit on update()', () => {
@@ -11863,17 +11976,18 @@ test('lineChart with two series on the same daily times writes dates, and its ti
 });
 
 test.each([
-  ['areaChart', areaChart, { data: FALL_ROWS }],
-  ['comboChart', comboChart, { data: FALL_ROWS, bars: 'v' }],
-  ['scatterChart', scatterChart, { data: FALL_ROWS, x: 'date', y: 'v' }],
+  ['areaChart', areaChart, { data: FALL_ROWS }, FALL_WORDS],
+  ['comboChart', comboChart, { data: FALL_ROWS, bars: 'v' }, FALL_WORDS],
+  ['scatterChart', scatterChart, { data: FALL_ROWS, x: 'date', y: 'v' }, FALL_DATES],
   [
     'candlestickChart',
     candlestickChart,
     { data: FALL_ROWS.map(r => ({ day: r.date, open: 1, high: 3, low: 0, close: r.v })) },
+    FALL_DATES,
   ],
 ] as const)(
   '%s writes daily rows as dates in its tooltip title, and with the time under xAxis.unit hour',
-  (_, chart, props) => {
+  (_, chart, props, titles) => {
     for (const [xAxis, timed] of [
       [{ timeZone: NY }, false],
       [{ utc: false, unit: 'hour' }, true],
@@ -11881,7 +11995,7 @@ test.each([
       const el = host();
       (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis });
       const [, tip] = textsOf(el);
-      expect(FALL_DATES.some(t => tip!.includes(t))).toBe(true);
+      expect(titles.some(t => tip!.includes(t))).toBe(true);
       expect(/\d\d:\d\d/.test(tip!)).toBe(timed);
     }
   },
@@ -11951,7 +12065,7 @@ test('an update of xAxis.timeZone reads the rows again and rewrites the ticks an
   c.update({ xAxis: TOKYO });
   const tokyo = shown();
   expect(tokyo.domain).toEqual([tokyoDay(2), tokyoDay(4)]);
-  expect(TOKYO_TITLES).toContain(tokyo.tip);
+  expect(TOKYO_WORDS).toContain(tokyo.tip);
   expect(tokyo.labels).not.toEqual(utc.labels);
   c.update({ xAxis: {} });
   expect(shown()).toEqual(utc);
@@ -13666,7 +13780,7 @@ test('a series given as { field, label } shows the label in the legend, the tool
   lineChart(el, { data: DAU, ...BOX, y: [labelled, 'mau'], yAxis: { domain: [0, 40] } });
   expect(entriesOf(el).map(e => e.textContent)).toEqual(['DAU', 'mau']);
   hover(el, 50, 50);
-  expect(tipRows(el)).toEqual(['2024-01-02', 'DAU: 2', 'mau: 20']);
+  expect(tipRows(el)).toEqual(['Jan 2, 2024', 'DAU: 2', 'mau: 20']);
   expect(el.querySelector('canvas')!.getAttribute('aria-label')).toBe('date: DAU, mau');
 
   const mixed = lineChart.spec({ data: DAU, y: ['mau', labelled] });
@@ -13706,7 +13820,7 @@ test('a labelled series reads its own values: running totals, a log axis and y2 
     hover(el, 50, 50);
     return tipRows(el);
   };
-  expect(cumulative('v')).toEqual(['2024-01-02', 'v: 1,240 (+35)']);
+  expect(cumulative('v')).toEqual(['Jan 2, 2024', 'v: 1,240 (+35)']);
   expect(cumulative({ field: 'v', label: 'Total' })).toEqual(rename(cumulative('v'), 'v', 'Total'));
 
   const growth = [{ week: 1, users: 100.123456789012 }];
@@ -13754,7 +13868,7 @@ test('two fields labelled alike stay two series, each with its own running total
   lineChart(el, { data, y, cumulative: true, ...BOX, width: 300, height: 300 });
   expect(entriesOf(el).map(e => e.textContent)).toEqual(['Total', 'Total']);
   hover(el, 150, 150);
-  expect(tipRows(el)).toEqual(['2024-01-02', 'Total: 3 (+2)', 'Total: 30 (+20)']);
+  expect(tipRows(el)).toEqual(['Jan 2, 2024', 'Total: 3 (+2)', 'Total: 30 (+20)']);
   expect(lineChart.spec({ data, y }).marks.map(m => m.group)).toEqual(['a', 'b']);
 });
 
@@ -13940,7 +14054,7 @@ const textOf = (build: Build<never>, props: object) => {
 
 test('an easy chart makes its text without a tooltip: a time chart its date title, a combo its snapping', () => {
   const dated = textOf(xy('lineChart') as Build<never>, { data: days(3, i => ({ v: i })), tooltip: false });
-  expect(dated.mode === 'x' && dated.title(Date.UTC(2024, 0, 3))).toBe('2024-01-03');
+  expect(dated.mode === 'x' && dated.title(Date.UTC(2024, 0, 3))).toBe('Jan 3, 2024');
   const combo = textOf(comboBuild as Build<never>, { data: ramp(3), lines: 'a', tooltip: false });
   expect(combo.mode === 'x' && combo.snap!(0.8)).toBe(1);
 });
@@ -14200,7 +14314,7 @@ test('with tooltip: false a time chart announces a date and a combo reads the sn
   lineChart(dated, { ...A11Y_BOX, data: days(3, i => ({ v: i })), tooltip: false });
   groupOf(dated).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
-  expect(said(dated)).toEqual(['2024-01-02', 'v: 1']);
+  expect(said(dated)).toEqual(['Jan 2, 2024', 'v: 1']);
   const combo = host();
   comboChart(combo, { ...A11Y_BOX, data: ROWS, bars: 'a', lines: 'b', tooltip: false });
   groupOf(combo).focus();
@@ -21641,10 +21755,10 @@ test('a compared tooltip snaps to a day and adds the earlier date and the change
   const el = host();
   const c = lineChart(el, { ...A11Y_BOX, data: GROWN, ...COMPARED, table: true });
   hover(el, internalsOf(c).xPx(dayOf('2024-02-14')) + 1, 100);
-  expect(tipRows(el)).toEqual(['2024-02-14', 'v: 127', 'Previous: 100 (2024-01-15, +27%)']);
+  expect(tipRows(el)).toEqual(['Feb 14, 2024', 'v: 127', 'Previous: 100 (Jan 15, 2024, +27%)']);
   groupOf(el).focus();
   await keys('{Home}');
-  expect(said(el)).toEqual(['2024-01-31', 'v: 127', 'Previous: 100 (2024-01-01, +27%)']);
+  expect(said(el)).toEqual(['Jan 31, 2024', 'v: 127', 'Previous: 100 (Jan 1, 2024, +27%)']);
   viewData(el).click();
   const body = dataOf(el)!.body;
   expect(body).toHaveLength(30);
@@ -21718,15 +21832,19 @@ test('compare reads each series at its own rows: a missing earlier day or value 
   expect(optionsOf(then!).x).toHaveLength(28);
   expect(optionsOf(now!).x).toHaveLength(29);
   const at = (iso: string) => internalsOf(c).xPx(dayOf(iso));
-  for (const iso of ['2024-02-10', '2024-02-11', '2024-02-12']) {
-    hover(el, at(iso), 50);
-    expect(tipRows(el)).toEqual([iso, 'v: 127']);
+  for (const [iso, title] of [
+    ['2024-02-10', 'Feb 10, 2024'],
+    ['2024-02-11', 'Feb 11, 2024'],
+    ['2024-02-12', 'Feb 12, 2024'],
+  ]) {
+    hover(el, at(iso!), 50);
+    expect(tipRows(el)).toEqual([title, 'v: 127']);
   }
   hover(el, at('2024-02-15'), 50);
-  expect(tipRows(el)![0]).not.toBe('2024-02-15');
+  expect(tipRows(el)![0]).not.toBe('Feb 15, 2024');
   expect(tipRows(el)![1]).toBe('v: 127');
   hover(el, at('2024-02-13'), 50);
-  expect(tipRows(el)).toEqual(['2024-02-13', 'v: 127', 'Previous: 100 (2024-01-14, +27%)']);
+  expect(tipRows(el)).toEqual(['Feb 13, 2024', 'v: 127', 'Previous: 100 (Jan 14, 2024, +27%)']);
 });
 
 test('compare: an earlier 0 shows no percent, a negative one a change over its magnitude; dashFrom leaves the earlier line dashed', () => {
@@ -21953,7 +22071,7 @@ test('a compared table sets each earlier row of a day beside the current row on 
     ['2024-01-02', '', '30 (2024-01-01)'],
   ]);
   hover(more.el, internalsOf(more.c).xPx(dayOf('2024-01-02')), 100);
-  expect(tipRows(more.el)).toEqual(['2024-01-02', 'v: 40', 'Previous: 30 (2024-01-01, +33%)']);
+  expect(tipRows(more.el)).toEqual(['Jan 2, 2024', 'v: 40', 'Previous: 30 (Jan 1, 2024, +33%)']);
   expect(tableOf([10], [15, 40]).body).toEqual([
     ['2024-01-02', '15', '10 (2024-01-01, +50%)'],
     ['2024-01-02', '40', ''],
@@ -21971,11 +22089,11 @@ test('a focused current row is compared with the earlier row shown beside it, th
   });
   groupOf(el).focus();
   await keys('{Home}');
-  const first = ['2024-01-02', 'v: 15', 'Previous: 20 (2024-01-01, -25%)'];
+  const first = ['Jan 2, 2024', 'v: 15', 'Previous: 20 (Jan 1, 2024, -25%)'];
   expect(said(el)).toEqual(first);
   expect(tipRows(el)).toEqual(first);
   await keys('{ArrowRight}');
-  const last = ['2024-01-02', 'v: 40', 'Previous: 20 (2024-01-01, +100%)'];
+  const last = ['Jan 2, 2024', 'v: 40', 'Previous: 20 (Jan 1, 2024, +100%)'];
   expect(said(el)).toEqual(last);
   expect(tipRows(el)).toEqual(last);
   groupOf(el).blur();
@@ -22018,7 +22136,7 @@ test('compare on a log y, beside sparkline, and over no rows, then rows, then no
   const el = host();
   const c = lineChart(el, { ...BOX, data: GROWN, ...COMPARED, yAxis: { scale: 'log' } });
   hover(el, internalsOf(c).xPx(dayOf('2024-02-14')), 50);
-  expect(tipRows(el)).toEqual(['2024-02-14', 'v: 127', 'Previous: 100 (2024-01-15, +27%)']);
+  expect(tipRows(el)).toEqual(['Feb 14, 2024', 'v: 127', 'Previous: 100 (Jan 15, 2024, +27%)']);
   const spark = lineChart.spec({ data: GROWN, ...COMPARED, sparkline: { last: true } });
   expect(spark.marks.map(m => m.key)).toEqual(['series:v', 'series:previous', 'last:v']);
   const e = lineChart(host(), { ...BOX, data: [] as typeof GROWN, ...COMPARED });
@@ -24387,7 +24505,7 @@ test("a lineChart above a barChart of the same days: the bars show the tip and t
   out(a.el);
   expect([tipText(b.el), pixel(b.el, 37, 90)]).toEqual([null, solid(RED)]);
   hover(b.el, 62, 90);
-  expect([crossAt(a.el), tipText(a.el)]).toEqual([67, '2024-01-03 | v: 3']);
+  expect([crossAt(a.el), tipText(a.el)]).toEqual([67, 'Jan 3, 2024 | v: 3']);
   out(b.el);
   expect([crossAt(a.el), tipText(a.el)]).toEqual([null, null]);
 });
@@ -24402,27 +24520,27 @@ test('two synced daily lines title the same day on either side of noon, the send
     out(a.el);
     return both;
   };
-  expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2', 33, 33]);
-  expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3', 67, 67]);
+  expect(titles(45)).toEqual(['Jan 2, 2024 | v: 2', 'Jan 2, 2024 | v: 2', 33, 33]);
+  expect(titles(55)).toEqual(['Jan 3, 2024 | v: 3', 'Jan 3, 2024 | v: 3', 67, 67]);
   const el = host();
   const plain = lineChart(el, { ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
   const free = () => (hover(el, 55, 50), tipText(el));
-  expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  expect([free(), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', null]);
   plain.update({ sync: link } as never);
-  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
-  expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+  expect([tipText(el), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', null]);
+  expect([free(), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', 'Jan 3, 2024 | v: 3']);
   plain.update({ sync: undefined } as never);
-  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
-  expect([free(), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  expect([tipText(el), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', null]);
+  expect([free(), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', null]);
   plain.update({ sync: link } as never);
-  expect([tipText(el), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  expect([tipText(el), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', null]);
   const spec = host();
   mount(spec, {
     ...lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v', sync: link } as never),
     animate: false,
   });
   hover(spec, 55, 50);
-  expect([tipText(spec), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+  expect([tipText(spec), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', 'Jan 3, 2024 | v: 3']);
 });
 
 test('a spec given sync by mount() or mountBare() titles the row it sends on either side of noon, as update() turns sync on and off; unlinked it reads the same row and sends none', () => {
@@ -24436,29 +24554,29 @@ test('a spec given sync by mount() or mountBare() titles the row it sends on eit
     const el = host();
     const c = (door as typeof mount)(el, { ...specOf(), ...more, sync: link } as never);
     const titles = (x: number) => (hover(el, x, 50), [tipText(el), tipText(b.el)]);
-    expect(titles(45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2']);
-    expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+    expect(titles(45)).toEqual(['Jan 2, 2024 | v: 2', 'Jan 2, 2024 | v: 2']);
+    expect(titles(55)).toEqual(['Jan 3, 2024 | v: 3', 'Jan 3, 2024 | v: 3']);
     c.update({ sync: undefined } as never);
-    expect(tipText(el)).toBe('2024-01-03 | v: 3');
-    expect(titles(55)).toEqual(['2024-01-03 | v: 3', null]);
+    expect(tipText(el)).toBe('Jan 3, 2024 | v: 3');
+    expect(titles(55)).toEqual(['Jan 3, 2024 | v: 3', null]);
     c.update({ sync: link } as never);
-    expect(tipText(el)).toBe('2024-01-03 | v: 3');
-    expect(titles(55)).toEqual(['2024-01-03 | v: 3', '2024-01-03 | v: 3']);
+    expect(tipText(el)).toBe('Jan 3, 2024 | v: 3');
+    expect(titles(55)).toEqual(['Jan 3, 2024 | v: 3', 'Jan 3, 2024 | v: 3']);
     out(el);
     c.destroy();
   }
   const free = host();
   mount(free, { ...specOf(), animate: false });
   hover(free, 55, 50);
-  expect([tipText(free), tipText(b.el)]).toEqual(['2024-01-03 | v: 3', null]);
+  expect([tipText(free), tipText(b.el)]).toEqual(['Jan 3, 2024 | v: 3', null]);
 });
 
 test('one spec on two charts at once, one synced and one not, sends only from the synced one, in either order, through update() and after either is destroyed', () => {
   const link = sync();
   const b = linkedLineOf(link, FOUR);
   const spec = lineChart.spec({ ...BARE, data: FOUR, x: 'd', y: 'v' } as never);
-  const SNAPPED = ['2024-01-03 | v: 3', '2024-01-03 | v: 3'];
-  const FREE = ['2024-01-03 | v: 3', null];
+  const SNAPPED = ['Jan 3, 2024 | v: 3', 'Jan 3, 2024 | v: 3'];
+  const FREE = ['Jan 3, 2024 | v: 3', null];
   for (const [door, more] of [
     [mount, { animate: false }],
     [mountBare, {}],
@@ -24479,7 +24597,7 @@ test('one spec on two charts at once, one synced and one not, sends only from th
         return got;
       };
       expect([titles(plain.el), titles(linked.el), titles(plain.el)]).toEqual([FREE, SNAPPED, FREE]);
-      expect(titles(linked.el, 45)).toEqual(['2024-01-02 | v: 2', '2024-01-02 | v: 2']);
+      expect(titles(linked.el, 45)).toEqual(['Jan 2, 2024 | v: 2', 'Jan 2, 2024 | v: 2']);
       plain.c.update({ sync: link } as never);
       linked.c.update({ sync: undefined } as never);
       expect([titles(plain.el), titles(linked.el)]).toEqual([SNAPPED, FREE]);
@@ -25611,7 +25729,7 @@ test("mountBare reads the mode of a tooltip given in use: a nearest one shows th
 test('acceptance: sync of one key links each pair of a time, a linear and a band axis, each an easy chart, at the same key or not at all, and a chart with no x axis refuses it', () => {
   const iso = (n: number) => `2024-01-0${n}`;
   const X_KINDS = {
-    time: [lineChart, iso, '2024-01-02 | v: 2'],
+    time: [lineChart, iso, 'Jan 2, 2024 | v: 2'],
     linear: [scatterChart, (n: number) => day(n), 'v: 1,704,153,600,000, 2'],
     band: [barChart, iso, '2024-01-02 | v: 2'],
   } as const;
@@ -26317,7 +26435,7 @@ test.each([
     expect([tipText(b.el), pixel(b.el, 37, 90)]).toEqual(['2024-01-02 · v: 2', LIT]);
   } else {
     hover(b.el, 62, 90);
-    expect([crossAt(a.el), tipText(a.el)]).toEqual([67, '2024-01-03 | v: 3']);
+    expect([crossAt(a.el), tipText(a.el)]).toEqual([67, 'Jan 3, 2024 | v: 3']);
   }
 });
 
@@ -28236,8 +28354,8 @@ test('a lineChart of whole numbers reads the nearest row between two days, not a
     hover(el, internalsOf(c).xPx(Date.UTC(2024, 0, 1) + (day - 1) * 864e5), 50),
     tipRows(el)
   );
-  expect(at(1.4)).toEqual(['2024-01-01', 'v: 1']);
-  expect(at(1.6)).toEqual(['2024-01-02', 'v: 4']);
+  expect(at(1.4)).toEqual(['Jan 1, 2024', 'v: 1']);
+  expect(at(1.6)).toEqual(['Jan 2, 2024', 'v: 4']);
 });
 
 const WHOLE = [1, 4, 2].map((v, t) => ({ t, v }));

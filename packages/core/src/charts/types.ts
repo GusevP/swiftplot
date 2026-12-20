@@ -317,8 +317,8 @@ export type Base = {
    * The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip
    * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on
    * ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as
-   * `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as
-   * YYYY-MM-DD elsewhere.
+   * `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the
+   * tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];
   /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
