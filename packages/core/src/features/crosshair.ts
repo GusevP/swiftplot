@@ -2,6 +2,7 @@ import type { Feature } from '../types.js';
 import { kinded, without } from './kinds.js';
 import { follows } from './pointing.js';
 import { reachOf } from './pointer.js';
+import { readDots } from './readDots.js';
 import type { Grouped } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
@@ -20,7 +21,7 @@ export function crosshair(options: CrosshairOptions = {}): Feature {
 
 /**
  * crosshair(), and with `box` an easy chart's: the line stands at the x the text `options` snaps to, as its tooltip
- * reads it, and goes with the box past its reach or out of the plot.
+ * reads it, with a dot where each line is read there, and goes with the box past its reach or out of the plot.
  */
 export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Feature {
   if (options.mode === 'nearest') return without('crosshair');
@@ -31,6 +32,7 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
       cross.style.borderLeftColor = chart.theme().muted;
     };
     restyle();
+    const dots = box && readDots(chart);
     const show = (px: number) => {
       const { top, bottom } = chart.margin();
       Object.assign(cross.style, {
@@ -42,6 +44,7 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
     };
     const hide = () => {
       cross.style.display = 'none';
+      dots?.hide();
     };
     const following = follows(
       chart,
@@ -57,7 +60,11 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
               const end = chart.size().width - right;
               // A row on the plot's edge can land an ulp past it.
               if (px < left - 1e-6 || px > end + 1e-6) hide();
-              else show(Math.min(Math.max(px, left), end));
+              else {
+                const kept = Math.min(Math.max(px, left), end);
+                show(kept);
+                dots!.show(at, kept);
+              }
             },
             hide,
           }
@@ -72,6 +79,7 @@ export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Fe
       destroy() {
         following.destroy();
         cross.remove();
+        dots?.destroy();
       },
     };
   });

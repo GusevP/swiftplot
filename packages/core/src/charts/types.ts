@@ -497,7 +497,7 @@ export type Loupe = {
   loupe?: boolean | LoupeProps;
 };
 export type Crosshair = {
-  /** A dashed line down the plot at the row the tooltip reads, with the tooltip or without it. @default true */
+  /** A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away. @default true */
   crosshair?: boolean;
 };
 type Sparkline = {

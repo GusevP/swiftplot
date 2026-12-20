@@ -133,7 +133,7 @@ Every chart takes:
 | `y2` | field name, accessor, `{ field, label }`, or a list of them | more series, drawn against an axis on the right. Never guessed; not with `series` or `errorBars` |
 | `y2Axis` | as `yAxis`, plus `align` | settings of the right-hand axis, drawn only with `y2`. `align: 'zero'` puts zero at the same height on both axes, and does not go with `yAxis.ticks` or `y2Axis.ticks` |
 | `series` | field name or accessor | for long data: one series per distinct value |
-| `crosshair` | `boolean` | line, area and combo: a dashed line down the plot at the row the tooltip reads, with the tooltip or without it. Default `true` |
+| `crosshair` | `boolean` | line, area and combo: a dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away. Default `true` |
 | `curve` | `'linear' \| 'step' \| 'smooth'` | line and area, and a combo's lines |
 | `join` | `boolean` | line and area, and a combo's lines: draw across missing values |
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |

@@ -465,6 +465,40 @@ test('a dashed line and one dashed from an x are made and updated without a canv
   expect(seen).toEqual([]);
 });
 
+test.each(
+  (['no canvas', 'a canvas mock'] as const).flatMap(env =>
+    (
+      [
+        ['lineChart', lineChart, { data: ramp(5), y: ['a', 'b'] }],
+        ['areaChart', areaChart, { data: ramp(5), y: ['a', 'b'], stack: true }],
+        ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
+      ] as const
+    ).map(([name, chart, given]) => [name, env, chart, given] as const),
+  ),
+)(
+  'a %s with %s is pointed at, updated and destroyed with its read dots at finite places',
+  (_, env, chart, given) => {
+    if (env === 'a canvas mock') {
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    }
+    const seen = errors();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given });
+    const root = el.firstElementChild!;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    c.update({ hidden: ['a'] });
+    const dots = [...root.querySelectorAll<HTMLElement>('div > div')].filter(d => d.style.width === '10px');
+    expect(dots.length).toBeGreaterThan(0);
+    expect(dots.every(d => /^-?[\d.]+px$/.test(d.style.left) && /^-?[\d.]+px$/.test(d.style.top))).toBe(true);
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
+
 test('a line with nearestOnLine, and a lineChart, are made, updated and pointed at without a canvas or layout', () => {
   const seen = errors();
   const el = host();

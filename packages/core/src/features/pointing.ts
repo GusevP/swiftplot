@@ -1,6 +1,6 @@
 import { NEAREST_PX } from '../shared.js';
-import type { Feature, Hit, Internals, Mark } from '../types.js';
-import { atX, sampled, xsOf, type Samples } from './describe.js';
+import type { Feature, Hit, Internals, Mark, Sample } from '../types.js';
+import { atX, kept, sampled, sampleOf, xsOf, type Samples } from './describe.js';
 import { owns, pick, position, released, strayed } from './pointer.js';
 import type { Grouped, TooltipSeries } from './tooltip.js';
 
@@ -80,6 +80,12 @@ export const withFocus = (chart: Internals, focus: Mark, k: Mark) => {
     (key !== undefined && chart.origin(k).arrange?.key === key)
   );
 };
+
+/** A sample's height: a filled mark's top. */
+export const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
+/** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
+export const sampleAt = (p: Along, k: Mark) =>
+  kept(p.key?.mark === k ? sampleOf(k, p.key.row) : p.samples.get(k));
 
 /** Whether a row of the box can be bold: one of a bar read by its interval. */
 export const bolds = ({ samples }: Along) => {

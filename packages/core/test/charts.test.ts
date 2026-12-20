@@ -48,6 +48,7 @@ import { xy } from '../src/charts/xy.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
 import { kindsOf } from '../src/features/kinds.js';
+import { unprinted } from '../src/features/unprinted.js';
 import { GAP } from '../src/place.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
 import '../src/loupe.js';
@@ -28517,6 +28518,197 @@ test('a hidden series leaves the box at the same rows; series on rows of their o
   const c = lineChart(el, { ...BOX, legend: false, data, x: 't', y: 'v', series: 's', hidden: ['b'] });
   hover(el, internalsOf(c).xPx(0.8), 50);
   expect(tipRows(el)).toEqual(['1', 'a: 2']);
+});
+
+const asStyled = (css: string) => {
+  const e = document.createElement('div');
+  e.style.color = css;
+  return e.style.color;
+};
+/** The dots shown where the lines are read: each one's place, rounded, and its fill. */
+const readDotsIn = (el: HTMLElement) =>
+  [...el.firstElementChild!.querySelectorAll<HTMLElement>('div > div')]
+    .filter(d => d.style.borderRadius === '50%' && d.style.width === '10px' && d.style.display !== 'none')
+    .map(d => [
+      Math.round(parseFloat(d.style.left)),
+      Math.round(parseFloat(d.style.top)),
+      d.style.backgroundColor,
+    ]);
+const dotAt = (chart: Internals, x: number, y: number, color: string, axis?: 'y2') => [
+  Math.round(chart.xPx(x)),
+  Math.round(chart.yPx(y, axis)),
+  asStyled(color),
+];
+
+test.each(ROW_KINDS)(
+  '%s puts a dot in its colour, ringed in the surface, on the line at the row read, with the keys and without the box',
+  async (...kind) => {
+    const { el, chart } = rowChart(kind, { colors: [RED], width: 300, height: 200 });
+    hover(el, chart.xPx(0.6), 50);
+    expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 4, RED)]);
+    const dot = [...el.firstElementChild!.querySelectorAll<HTMLElement>('div > div')].find(
+      d => d.style.borderRadius === '50%' && d.style.width === '10px',
+    )!;
+    expect(dot.style.borderColor).toBe(asStyled(chart.theme().surface));
+    expect(unprinted.has(dot.parentElement!)).toBe(true);
+    out(el);
+    expect(readDotsIn(el)).toEqual([]);
+    groupOf(el).focus();
+    await keys('{Home}', '{ArrowRight}', '{ArrowRight}');
+    expect(readDotsIn(el)).toEqual([dotAt(chart, 2, 2, RED)]);
+    const quiet = rowChart(kind, { colors: [RED], tooltip: false });
+    hover(quiet.el, quiet.chart.xPx(1.3), 50);
+    expect(readDotsIn(quiet.el)).toEqual([dotAt(quiet.chart, 1, 4, RED)]);
+    const none = rowChart(kind, { crosshair: false });
+    hover(none.el, none.chart.xPx(1), 50);
+    expect([tipRows(none.el), readDotsIn(none.el)]).toEqual([['1', 'v: 4'], []]);
+  },
+);
+
+test('a step line has its dot on the level its row starts', () => {
+  const { el, chart } = rowChart(ROW_KINDS[0], { colors: [RED], curve: 'step' });
+  hover(el, chart.xPx(0.9), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 4, RED)]);
+});
+
+test('stacked areas have a dot at the top of each layer, none on a missing row though a zero has one', () => {
+  const el = host();
+  const data = [
+    { t: 0, a: 1, b: 1 },
+    { t: 1, a: 2, b: null },
+    { t: 2, a: 3, b: 0 },
+  ];
+  const c = areaChart(el, {
+    ...BOX,
+    legend: false,
+    data,
+    x: 't',
+    y: ['a', 'b'],
+    stack: true,
+    colors: [RED, BLUE],
+  });
+  const chart = internalsOf(c);
+  hover(el, chart.xPx(0), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 0, 1, RED), dotAt(chart, 0, 2, BLUE)]);
+  hover(el, chart.xPx(1), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 2, RED)]);
+  hover(el, chart.xPx(2), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 2, 3, RED), dotAt(chart, 2, 3, BLUE)]);
+  c.update({ hidden: ['a'] });
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 2, 0, BLUE)]);
+  hover(el, chart.xPx(1), 50);
+  expect(readDotsIn(el)).toEqual([]);
+});
+
+test('a line on y2 has its dot on its own axis, and a gap or a value off the plot has none', () => {
+  const el = host();
+  const data = [
+    { t: 0, a: 1, b: 100 },
+    { t: 1, a: null, b: 300 },
+    { t: 2, a: 9, b: 200 },
+  ];
+  const c = lineChart(el, {
+    ...BOX,
+    legend: false,
+    data,
+    x: 't',
+    y: 'a',
+    y2: 'b',
+    colors: [RED, BLUE],
+    yAxis: { domain: [0, 5] },
+  });
+  const chart = internalsOf(c);
+  hover(el, chart.xPx(0), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 0, 1, RED), dotAt(chart, 0, 100, BLUE, 'y2')]);
+  hover(el, chart.xPx(1), 50);
+  expect([tipRows(el), readDotsIn(el)]).toEqual([
+    ['1', 'a: –', 'b: 300'],
+    [dotAt(chart, 1, 300, BLUE, 'y2')],
+  ]);
+  hover(el, chart.xPx(2), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 2, 200, BLUE, 'y2')]);
+});
+
+test("a combo has a dot on its line and none on its bars, a rule, a zone or a line's error bar", () => {
+  const el = host();
+  const data = WHOLE.map(r => ({ ...r, w: r.v * 2, lo: r.v - 1, hi: r.v + 1 }));
+  const c = comboChart(el, {
+    ...BOX,
+    legend: false,
+    data,
+    x: 't',
+    bars: 'w',
+    lines: 'v',
+    colors: [RED, BLUE],
+    rules: [{ y: 3 }],
+    zones: [{ x: [0, 2] }],
+  });
+  const chart = internalsOf(c);
+  hover(el, chart.xPx(1), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 4, RED)]);
+  const spread = host();
+  const line = lineChart(spread, {
+    ...BOX,
+    legend: false,
+    data,
+    x: 't',
+    y: 'v',
+    errorBars: { low: 'lo', high: 'hi' },
+    colors: [RED],
+  });
+  hover(spread, internalsOf(line).xPx(1), 50);
+  expect([tipRows(spread), readDotsIn(spread)]).toEqual([
+    ['1', 'v: 4 (3 – 5)'],
+    [dotAt(internalsOf(line), 1, 4, RED)],
+  ]);
+});
+
+test('a series hidden by update() under a pointer that does not move loses its dot, and gets it back', () => {
+  const el = host();
+  const p = {
+    ...BOX,
+    legend: false,
+    data: WHOLE.map(r => ({ ...r, w: r.v * 2 })),
+    x: 't' as const,
+    y: ['v' as const, 'w' as const],
+    colors: [RED, BLUE],
+  };
+  const c = lineChart(el, p);
+  const chart = internalsOf(c);
+  hover(el, chart.xPx(1), 50);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 4, RED), dotAt(chart, 1, 8, BLUE)]);
+  c.update({ ...p, hidden: ['w'] });
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 4, RED)]);
+  c.update({ ...p, hidden: [] });
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 4, RED), dotAt(chart, 1, 8, BLUE)]);
+});
+
+test("a line synced to another has a dot at the other's row; the dots go with the easy crosshair; mount() draws none", () => {
+  const link = sync();
+  const [a, b] = [host(), host()];
+  const p = {
+    ...BOX,
+    legend: false,
+    data: WHOLE,
+    x: 't' as const,
+    y: 'v' as const,
+    colors: [RED],
+    sync: link,
+  };
+  const one = internalsOf(lineChart(a, p));
+  const other = internalsOf(lineChart(b, p));
+  hover(a, one.xPx(0.9), 50);
+  expect(readDotsIn(b)).toEqual([dotAt(other, 1, 4, RED)]);
+  const el = host();
+  mount(el, { ...explicit(), tooltip: tipFrom('p') });
+  hover(el, 100, 50);
+  expect([crossAt(el), readDotsIn(el)]).toEqual([100, []]);
+  const nearest = rowChart(ROW_KINDS[0], { colors: [RED], use: [crosshair({ mode: 'nearest' })] });
+  hover(nearest.el, nearest.chart.xPx(1), 50);
+  expect([crossAt(nearest.el), readDotsIn(nearest.el)]).toEqual([
+    Math.round(nearest.chart.xPx(1)),
+    [dotAt(nearest.chart, 1, 4, RED)],
+  ]);
 });
 
 test("a line's loupe reads the row the box reads", () => {

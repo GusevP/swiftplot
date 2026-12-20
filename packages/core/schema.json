@@ -1812,7 +1812,7 @@
           ]
         },
         "crosshair": {
-          "description": "A dashed line down the plot at the row the tooltip reads, with the tooltip or without it.",
+          "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
           "type": "boolean"
         },
         "loupe": {
@@ -4418,7 +4418,7 @@
           ]
         },
         "crosshair": {
-          "description": "A dashed line down the plot at the row the tooltip reads, with the tooltip or without it.",
+          "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
           "type": "boolean"
         },
         "loupe": {
@@ -18015,7 +18015,7 @@
           ]
         },
         "crosshair": {
-          "description": "A dashed line down the plot at the row the tooltip reads, with the tooltip or without it.",
+          "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
           "type": "boolean"
         },
         "loupe": {
