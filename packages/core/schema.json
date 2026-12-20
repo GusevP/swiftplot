@@ -4510,7 +4510,7 @@
           ]
         },
         "stack": {
-          "description": "Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent.",
+          "description": "Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges.",
           "type": "boolean"
         },
         "cumulative": {

@@ -26,7 +26,7 @@ export default example({
   ],
   notes: [
     'series names the column whose values each become an area; the dates are x and the one number column y.',
-    'Unstacked, the areas overlap, half transparent, each filled down to zero.',
+    'Unstacked, the areas overlap, see-through under their edges, each filled down to zero.',
     'Each of zones shades a band between two x values, or two y values, under the data.',
     'The times are made up for this page.',
   ],

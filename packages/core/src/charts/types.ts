@@ -584,7 +584,7 @@ export type AreaProps<D> = {
   Curve &
   Points &
   Sparkline & {
-    /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
+    /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges. @default false */
     stack?: boolean;
     /** Draws each series as its running total in x order, a missing value adding zero, before stack lays them on each other; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;

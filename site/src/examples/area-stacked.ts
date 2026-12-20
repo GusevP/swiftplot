@@ -17,6 +17,6 @@ export default example({
   ],
   notes: [
     'A stacked area counts a missing value as zero, so it has no gap where an unstacked one would.',
-    'Turn Stack off and the areas overlap instead, half transparent.',
+    'Turn Stack off and the areas overlap instead, see-through under their edges.',
   ],
 });

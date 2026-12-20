@@ -581,6 +581,8 @@ function sampled(
 
 const BAR_TEXT = ['format', 'at', 'rotate', 'overlap'];
 const LINE_WIDTH = 2;
+const ONE_AREA = gradient(0.5, 0.12);
+const OVERLAPPING = gradient(0.35, 0.35);
 const NUMBER_KEY =
   /^(style|currency\w*|unit\w*|(min|max)imum\w+|notation|compactDisplay|signDisplay|useGrouping|rounding\w+|trailingZeroDisplay|localeMatcher|numberingSystem)$/;
 
@@ -1079,8 +1081,13 @@ export function xy(
           : area(
               defined({
                 ...o,
-                stack: stacked ? 'stack' : undefined,
-                alpha: (!stacked || assigned.y2) && ys.length >= 2 ? 0.5 : undefined,
+                ...(stacked
+                  ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
+                  : {
+                      fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
+                      stroke: colors[i]!,
+                      strokeWidth: LINE_WIDTH,
+                    }),
               }),
             );
         const own = {

@@ -2249,29 +2249,114 @@ const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16
 const tall = (column: number[][], color: string) => column.filter(p => near(p, [...rgb(color), 255])).length;
 const areaOptions = (m: Mark) => m.options as { x: Col; y: Col; alpha?: number; stack?: string };
 
-test('areaChart fills one y from zero, and two y overlap at half alpha', () => {
-  const one = host();
-  areaChart(one, { data: days(5, () => ({ v: 0.5 })), ...BOX, yAxis: { domain: [0, 1] } });
-  expect(pixel(one, 50, 75)).toEqual([...rgb(palette[0]!), 255]);
-  expect(pixel(one, 50, 95)).toEqual([...rgb(palette[0]!), 255]);
-  expect(pixel(one, 50, 25)[3]).toBe(0);
+test('one areaChart fades from its edge to zero, either side of it, under a 2 px edge, on light and dark', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    const up = host();
+    areaChart(up, {
+      ...BOX,
+      theme,
+      colors: [RED],
+      legend: false,
+      data: days(5, () => ({ v: 0.5 })),
+      yAxis: { domain: [0, 1] },
+    });
+    expect(pixel(up, 50, 50), theme).toEqual([255, 0, 0, 255]);
+    expect(pixel(up, 50, 53)[3]).toBeGreaterThan(110);
+    expect(pixel(up, 50, 53)[3]).toBeLessThan(130);
+    expect(pixel(up, 50, 97)[3]).toBeGreaterThan(28);
+    expect(pixel(up, 50, 97)[3]).toBeLessThan(42);
+    expect(pixel(up, 50, 25)[3]).toBe(0);
+  }
+  const down = host();
+  areaChart(down, { ...BOX, colors: [RED], data: days(5, () => ({ v: -0.5 })), yAxis: { domain: [-1, 0] } });
+  expect(pixel(down, 50, 50)).toEqual([255, 0, 0, 255]);
+  expect(pixel(down, 50, 47)[3]).toBeGreaterThan(110);
+  expect(pixel(down, 50, 3)[3]).toBeLessThan(42);
+  expect(pixel(down, 50, 75)[3]).toBe(0);
+});
 
+test('an areaChart with no rows, one row, zeros, gaps, steps or join builds and draws its edge where it has one', () => {
+  for (const data of [[], [3], [0, 0, 0], [1, null, 2, 3], [-1, 2, -3]]) {
+    for (const extra of [{}, { curve: 'step' as const }, { join: true }]) {
+      const el = host();
+      expect(
+        () => areaChart(el, { ...BOX, colors: [RED], data, ...extra }),
+        JSON.stringify([data, extra]),
+      ).not.toThrow();
+    }
+  }
+  const el = host();
+  areaChart(el, { ...BOX, colors: [RED], data: [1, null, 1, 1], join: false, yAxis: { domain: [0, 2] } });
+  expect(columnOf(el, 90).some(p => isColor(p, RED))).toBe(true);
+});
+
+test('overlapping areas fill flat at 0.35 under a full 2 px edge; stacked ones stay solid with no edge; the legend keeps the plain colour', () => {
   const data = days(5, () => ({ a: 0.75, b: 0.25 }));
-  const two = host();
-  areaChart(two, {
-    data,
+  const props = {
     ...BOX,
     grid: false,
-    legend: false,
     colors: [RED, BLUE],
-    yAxis: { domain: [0, 1] },
-  });
-  expect(near(pixel(two, 50, 40), [255, 0, 0, 128])).toBe(true);
-  expect(near(pixel(two, 50, 90), [85, 0, 170, 191])).toBe(true);
-  expect(areaChart.spec({ data }).marks.map(m => areaOptions(m).alpha)).toEqual([0.5, 0.5]);
-  expect(areaChart.spec({ data, y: 'a' }).marks.map(m => areaOptions(m).alpha)).toEqual([undefined]);
+    data,
+    yAxis: { domain: [0, 1] as [number, number] },
+  };
+  const two = host();
+  areaChart(two, { ...props, legend: false });
+  expect(pixel(two, 50, 25)).toEqual([255, 0, 0, 255]);
+  expect(pixel(two, 50, 75)).toEqual([0, 0, 255, 255]);
+  expect(near(pixel(two, 50, 30), [255, 0, 0, 89])).toBe(true);
+  expect(near(pixel(two, 50, 70), [255, 0, 0, 89])).toBe(true);
+  expect(pixel(two, 50, 90)[3]).toBeGreaterThan(89);
+  expect(pixel(two, 50, 90)[3]).toBeLessThan(255);
+
+  const stacked = host();
+  areaChart(stacked, { ...props, legend: false, stack: true });
+  const column = columnOf(stacked, 50);
+  expect(column.filter(p => p[3]! > 0 && p[3]! < 250)).toEqual([]);
   // @ts-expect-error stacking is for areas
   lineChart.spec({ data, stack: true });
+
+  const legend = host();
+  areaChart(legend, props);
+  expect(entriesOf(legend).map(e => getComputedStyle(e.firstElementChild!).backgroundColor)).toEqual([
+    'rgb(255, 0, 0)',
+    'rgb(0, 0, 255)',
+  ]);
+});
+
+test('areaChart update between one and two areas, and to stacked and back, draws each as built fresh', () => {
+  const start = {
+    ...BOX,
+    data: days(5, i => ({ a: 0.25 + i / 10, b: 0.25 })),
+    y: 'a',
+    yAxis: { domain: [0, 1] },
+  };
+  const fresh = (p: object) => {
+    const f = host();
+    areaChart(f, p as never);
+    return drawn(f);
+  };
+  const el = host();
+  const c = areaChart(el, start as never);
+  let props: Record<string, unknown> = start;
+  for (const change of [
+    { y: ['a', 'b'] },
+    { y: 'a' },
+    { y: ['a', 'b'], stack: true },
+    { stack: undefined },
+    { y: 'a' },
+  ]) {
+    c.update(change as never);
+    props = { ...props, ...change };
+    expect(drawn(el), JSON.stringify(change)).toBe(fresh(props));
+  }
+});
+
+test('an areaChart fits its y axis to include zero, positive, negative and as a sparkline', () => {
+  const y = (p: object) => internalsOf(areaChart(host(), { ...BOX, ...p } as never)).domain().y;
+  for (const sparkline of [false, true]) {
+    expect(y({ data: [2, 5, 3], sparkline })[0]).toBeLessThanOrEqual(0);
+    expect(y({ data: [-2, -5, -3], sparkline })[1]).toBeGreaterThanOrEqual(0);
+  }
 });
 
 test('areaChart stack: true lays the second on the first, hiding the first re-lays it, and the tooltip shows own values', () => {

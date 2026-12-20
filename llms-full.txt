@@ -1692,7 +1692,7 @@ On `areaChart`:
 | Chart.js | swiftplot | Note |
 | --- | --- | --- |
 | `datasets[].fill: 'origin'` | not needed | `areaChart` fills each series down to zero. |
-| `scales.y.stacked` | `stack` | Stacks every series of an axis; unstacked areas overlap, half transparent. |
+| `scales.y.stacked` | `stack` | Stacks every series of an axis; unstacked areas overlap, see-through under their edges. |
 | `datasets[].borderColor, backgroundColor` | `colors` | One colour per series, for its line and its fill. |
 | `datasets[].tension` | `curve` | `'smooth'`. |
 | `datasets[].pointRadius` | `points` |  |

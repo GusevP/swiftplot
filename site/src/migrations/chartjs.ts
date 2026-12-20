@@ -325,7 +325,7 @@ export const chartjs: Migration = {
         {
           theirs: 'scales.y.stacked',
           ours: ['stack'],
-          note: 'Stacks every series of an axis; unstacked areas overlap, half transparent.',
+          note: 'Stacks every series of an axis; unstacked areas overlap, see-through under their edges.',
         },
         {
           theirs: 'datasets[].borderColor, backgroundColor',
