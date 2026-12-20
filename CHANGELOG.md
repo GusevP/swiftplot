@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.18.1 - 2026-12-20
+
+### Fixed
+
+- The easy charts read a large table faster. Field conversion and the gathering of each series' columns use plain loops, and a repeated category of a text field is not tested as a date again. With the CPU slowed 4×, `scatterChart` with 100,000 rows in five series and a radius field draws in about 95 ms where it took 147, and `lineChart` with 100,000 rows in 110 ms where it took 133. `cdn/swiftplot.charts.js` grows by 26 B and `cdn/swiftplot.charts.global.js` by 30 B, and their budgets with them.
+- `lineChart`, `areaChart`, `comboChart` and `scatterChart` tell two rows of one minute apart on a time x in the tooltip, the live region and the table: rows at 12:00:01 and 12:00:45 were both written "12:00", and are now written with their seconds, and the two times of one wall time where the clocks go back with their UTC offsets, as `mount()` and `candlestickChart` write them. The text is made on its first read, so the first draw does not pay for it.
+- A rule's text keeps its gap from the edge of a line wider than 1 px, on `rule()` and the easy charts' `rules`: a wide line covered the start of its own text.
+- A zone's `y` or `y2` that is not a pair throws `zones[i].y takes a pair [from, to]`, as `x` does since 0.18; `zones: [{ y: 3 }]` read undefined ends. `y: 0` gets this message too, where it was told to give x, y or y2.
+- These three add 14 B to `cdn/swiftplot.js`, 66 B to `cdn/swiftplot.charts.js` and 48 B to `cdn/swiftplot.charts.global.js`, and their budgets rise with them; `plot-line` is unchanged.
+
 ## 0.18.0 - 2026-12-18
 
 ### Behaviour that changes

@@ -226,6 +226,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
   'x takes a number, a string or a Date': () => ({ zones: [{ x: [{}, 3] }] }),
   'x takes a pair [from, to]': () => ({ zones: [{ x: {} }] }),
+  'y takes a pair [from, to]': () => ({ zones: [{ y: 3 }] }),
   'takes dash, not dashed': () => ({ rules: [{ y: 1, dashed: true }] }),
   'width takes a number above 0': () => ({ rules: [{ y: 1, width: 0 }] }),
   'text takes a string or { value, align, color }': () => ({

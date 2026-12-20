@@ -64,6 +64,7 @@ import {
   numberOptions,
   numbersIn,
   perSeries,
+  lazy,
   timeTitle,
   topDown,
   valueText,
@@ -376,15 +377,22 @@ function overlays(
       const what = `zones[${i}]`;
       const o = { key: `zone:${i}`, text: z.text, hatch: z.hatch, color: z.color ?? theme.muted };
       let on;
+      const pair = (k: 'x' | 'y' | 'y2') => {
+        if (lying && k !== 'x') flat(what);
+        if (!Array.isArray(z[k]) || z[k].length !== 2)
+          throw new Error(`${name}: ${what}.${k} takes a pair [from, to]`);
+      };
       if (z.x != null) {
-        if (!Array.isArray(z.x) || z.x.length !== 2)
-          throw new Error(`${name}: ${what}.x takes a pair [from, to]`);
+        pair('x');
         const [a, b] = [at(z.x[0], what), at(z.x[1], what)];
         const half = onBand ? 0.5 : 0;
         on = { x1: Math.min(a, b) - half, x2: Math.max(a, b) + half };
-      } else if (z.y) on = lying ? flat(what) : { y1: edge(z.y[0]), y2: edge(z.y[1]) };
-      else if (z.y2) {
+      } else if (z.y != null) {
+        pair('y');
+        on = { y1: edge(z.y[0]), y2: edge(z.y[1]) };
+      } else if (z.y2 != null) {
         const a = second(what);
+        pair('y2');
         on = { y1: edge(z.y2[0], a), y2: edge(z.y2[1], a), yAxis: 'y2' as const };
       } else return neither(what);
       return named(what, () => zone(defined({ ...o, ...on })));
@@ -1131,7 +1139,7 @@ export function xy(
     const titled =
       !bars && ax.kind === 'time'
         ? memo('timeTitle', [ys, keyed, String(p.locale), p.xAxis?.unit], () =>
-            timeTitle([...new Set(ys.map(r => r.x))], zone, false, p.locale, p.xAxis?.unit),
+            lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, p.locale, p.xAxis?.unit)),
           )
         : number;
     const union = (rows: readonly Placed[]) => {

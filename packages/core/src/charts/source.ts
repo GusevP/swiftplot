@@ -236,7 +236,10 @@ function convert<R>(
   scan: (read: Read) => Kind | 'unplottable' | undefined,
   clock: () => Calendar,
 ): Column {
-  const raw = Array.from({ length }, (_, i) => read(i));
+  const raw: unknown[] = [];
+  // An array-like's length may be fractional, or too long for an array: that throws here, before a row is read.
+  raw.length = Math.trunc(length) || 0;
+  for (let i = 0; i < raw.length; i++) raw[i] = read(i);
   const kind = scan(i => raw[i]) ?? 'number';
   if (kind === 'unplottable') {
     const name = typeof field === 'string' ? `Field "${field}"` : 'The accessor';
@@ -246,9 +249,12 @@ function convert<R>(
   if (kind === 'text') {
     const index = new Map<string, number>();
     raw.forEach((v, i) => {
-      if (typeof v !== 'string' || kindOf(v) !== 'text') return;
+      if (typeof v !== 'string') return;
       let k = index.get(v);
-      if (k === undefined) index.set(v, (k = index.size));
+      if (k === undefined) {
+        if (kindOf(v) !== 'text') return;
+        index.set(v, (k = index.size));
+      }
       values[i] = k;
     });
     return { kind, values, categories: [...index.keys()] };

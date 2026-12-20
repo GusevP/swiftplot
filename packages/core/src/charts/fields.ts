@@ -316,7 +316,12 @@ export function assign<R>(
   const kept: number[] = [];
   for (let i = 0; i < s.length; i++)
     if (Number.isFinite(xs[i]) && (!rColumn || Number.isFinite(rColumn[i]))) kept.push(i);
-  const at = (c: Col, rows: number[]) => (rows.length === s.length ? c : Float64Array.from(rows, i => c[i]!));
+  const at = (c: Col, rows: number[]) => {
+    if (rows.length === s.length) return c;
+    const out = new Float64Array(rows.length);
+    for (let j = 0; j < rows.length; j++) out[j] = c[rows[j]!]!;
+    return out;
+  };
   const series = (id: string, rows: number[], y: Col, label?: string): Series => ({
     name: id,
     ...(label !== undefined && { label }),
