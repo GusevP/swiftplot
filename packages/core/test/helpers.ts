@@ -332,6 +332,15 @@ export const lineOfRow = (row: HTMLElement) =>
     : row.textContent;
 /** The tooltip's rows, each as one line. */
 export const tipLines = (el: ParentNode) => tipRowsOf(el).map(lineOfRow);
+/** The dots shown where an easy chart's lines are read: each one's place, rounded, and its fill. */
+export const readDotsIn = (root: ParentNode) =>
+  [...root.querySelectorAll<HTMLElement>('div > div')]
+    .filter(d => d.style.borderRadius === '50%' && d.style.width === '10px' && d.style.display !== 'none')
+    .map(d => [
+      Math.round(parseFloat(d.style.left)),
+      Math.round(parseFloat(d.style.top)),
+      d.style.backgroundColor,
+    ]);
 /** The tooltip's row that reads text. */
 export const tipRow = (el: ParentNode, text: string) => tipRowsOf(el).find(r => lineOfRow(r) === text);
 /** The swatch of the series' colour before a tooltip row's text, if it has one. */

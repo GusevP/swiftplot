@@ -73,6 +73,8 @@ import {
   tipLines,
   tipRowsOf,
 } from '../helpers.js';
+import { captures } from '../../src/chart.js';
+import type { Internals } from '../../src/types.js';
 import { isDark, rgbaOf } from '../../src/paint.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -1385,6 +1387,37 @@ test.each([
     });
     expect(boxes.map(b => b.style.borderRadius)).toEqual(['8px', '8px', '8px']);
     expect(boxes.map(shadowAlphas)).toEqual(want);
+  },
+);
+
+test.each([
+  ['mount', mount],
+  ['mountBare', mountBare],
+] as const)(
+  "%s() with explicit marks takes the light and the dark theme and the tooltip's box, and draws its marks as given",
+  (_, door) => {
+    for (const [theme, shadow] of [
+      [light, LIGHT_SHADOW],
+      [dark, DARK_SHADOW],
+    ] as const) {
+      const el = host();
+      const marks = [
+        line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: 'red' }),
+        bar({ key: 'b', label: 'b', x: [2], y: [0.5], color: 'blue' }),
+      ];
+      door(el, { ...SIZE, ...AXES, theme, marks, tooltip: { mode: 'x', title: String, value: String } });
+      const chart = captures.get(el.firstElementChild as never)!(true) as Internals;
+      const box = tipBoxOf(el)!;
+      const border = el.appendChild(document.createElement('i'));
+      border.style.color = theme.border;
+      expect([chart.theme(), box.style.borderRadius, box.style.borderColor, shadowAlphas(box)]).toEqual([
+        theme,
+        '8px',
+        border.style.color,
+        shadow,
+      ]);
+      expect(chart.marks().map((m, i) => m === marks[i])).toEqual([true, true]);
+    }
   },
 );
 

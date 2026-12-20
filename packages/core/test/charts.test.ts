@@ -147,6 +147,7 @@ import {
   tipBoxOf,
   tipBoxesOf,
   tipLines,
+  readDotsIn,
   tipRowsOf,
   twoFrames,
   wheel,
@@ -11131,6 +11132,73 @@ test.each(LOCALE_KINDS)(
       expect(internalsOf(c).theme()).toBe(theme);
       c.destroy();
     }
+  },
+);
+
+const hex6 = (c: string) => c.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3');
+/** What each theme token colours in a chart: its own text by name, whether its grid is painted, and its tooltip's box. */
+const tokensIn = (el: HTMLElement, theme: Theme) => {
+  const names = new Map<string, string>([
+    [asStyled(theme.muted), 'muted'],
+    [asStyled(theme.text), 'text'],
+  ]);
+  const texts = [...el.firstElementChild!.querySelectorAll<HTMLElement>('*')]
+    .filter(e => [...e.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
+    .filter(e => e.checkVisibility())
+    .map(e => getComputedStyle(e).color);
+  const seen = [...new Set(texts.map(c => names.get(c) ?? c))].sort();
+  let box: HTMLElement | undefined;
+  for (let y = 5; y < 200 && !box; y += 5)
+    for (let x = 5; x < 300 && !box; x += 5) {
+      hover(el, x, y);
+      if (tipBoxOf(el) && tipOf(el)()) box = tipBoxOf(el);
+    }
+  return {
+    text: seen,
+    grid: shows(el, hex6(theme.grid)),
+    box: box && [
+      box.style.borderColor === asStyled(theme.border),
+      box.style.backgroundColor === asStyled(theme.surface),
+    ],
+  };
+};
+const WHITE_INK = 'rgb(255, 255, 255)';
+// Each kind's text by token or colour, and whether it paints a grid; the same on both themes.
+const THEMED: Record<string, [text: string[], grid: boolean]> = {
+  lineChart: [['text'], true],
+  areaChart: [['text'], true],
+  barChart: [['text'], true],
+  scatterChart: [['text'], true],
+  comboChart: [['text'], true],
+  pieChart: [[WHITE_INK, 'text'], false],
+  funnelChart: [[WHITE_INK, 'text'], false],
+  radialBarChart: [['text'], false],
+  radarChart: [['muted', 'text'], true],
+  heatmapChart: [['text'], true],
+  histogramChart: [['text'], true],
+  boxPlotChart: [['text'], true],
+  candlestickChart: [['text'], true],
+  sankeyChart: [['text'], false],
+  treemapChart: [[WHITE_INK], false],
+  sunburstChart: [[WHITE_INK], false],
+};
+
+test.each(LOCALE_KINDS.filter(([name]) => name.endsWith('Chart')))(
+  "%s writes its text, paints its grid and draws its tooltip's box in the light and the dark theme's tokens",
+  (name, chart, props) => {
+    const got = [light, dark].map(theme => {
+      const el = host();
+      (chart as unknown as Loose)(el, {
+        width: 300,
+        height: 200,
+        animate: false,
+        ...props,
+        theme: theme === dark ? 'dark' : 'light',
+      });
+      return tokensIn(el, theme);
+    });
+    const [text, grid] = THEMED[name]!;
+    expect(got).toEqual([light, dark].map(() => ({ text, grid, box: [true, true] })));
   },
 );
 
@@ -23247,6 +23315,38 @@ test('mount() and plot() with an explicit line() draw it 1.5 px, straight and un
   }
 });
 
+test.each(DOORS)(
+  '%s with an explicit line has no read dot, and its crosshair follows the pointer between rows',
+  (_, door) => {
+    const el = host();
+    const m = door(el, {
+      ...BOX,
+      x: { domain: [0, 10], label: '' },
+      y: { domain: [0, 1], label: '' },
+      marks: [line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: RED })],
+      tooltip: { mode: 'x', title: String, value: String },
+    });
+    const chart = internalsOf(m);
+    hover(el, chart.xPx(3.7), 50);
+    expect([tipOf(el)(), crossAt(el), readDotsIn(el)]).toEqual([true, Math.round(chart.xPx(3.7)), []]);
+  },
+);
+
+test("mount()'s own tooltip titles a date row as on 0.18.1, not in the easy charts' words", () => {
+  const el = host();
+  const day = Date.UTC(2026, 10, 6);
+  const x = [day, day + 864e5, day + 2 * 864e5];
+  const m = mount(el, {
+    ...BOX,
+    animate: false,
+    x: time({ label: '' }),
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ key: 'a', label: 'a', x, y: [0.2, 0.8, 0.4], color: RED })],
+  });
+  hover(el, internalsOf(m).xPx(x[1]!), 50);
+  expect(tipLines(el)).toEqual(['2026-11-07', 'a: 0.8']);
+});
+
 const CAPPED_SPREAD = [
   { q: 'one', s: 'a', v: 4, low: 2, high: 8 },
   { q: 'one', s: 'b', v: 4, low: 2, high: 8 },
@@ -28772,15 +28872,6 @@ const asStyled = (css: string) => {
   e.style.color = css;
   return e.style.color;
 };
-/** The dots shown where the lines are read: each one's place, rounded, and its fill. */
-const readDotsIn = (el: HTMLElement) =>
-  [...el.firstElementChild!.querySelectorAll<HTMLElement>('div > div')]
-    .filter(d => d.style.borderRadius === '50%' && d.style.width === '10px' && d.style.display !== 'none')
-    .map(d => [
-      Math.round(parseFloat(d.style.left)),
-      Math.round(parseFloat(d.style.top)),
-      d.style.backgroundColor,
-    ]);
 const dotAt = (chart: Internals, x: number, y: number, color: string, axis?: 'y2') => [
   Math.round(chart.xPx(x)),
   Math.round(chart.yPx(y, axis)),

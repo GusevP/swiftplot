@@ -91,10 +91,12 @@ import {
   nextFrame,
   other,
   pixel,
+  readDotsIn,
   render,
   runOf,
   texts,
   themeIn,
+  tipBoxOf,
   tipBoxesOf,
   tipLines,
   tipOf,
@@ -473,6 +475,40 @@ test('Plot with an explicit line() draws it 1.5 px and straight, as on 0.18.1, w
   expect(given).toBe(shot({ curve: 'linear', width: 1.5 }));
   expect(given).not.toBe(shot({ curve: monotoneX }));
   expect(given).not.toBe(shot({ width: 2 }));
+});
+
+test("Plot and BarePlot with an explicit line take the theme and the tooltip's box, and have no read dot and a crosshair at the pointer", () => {
+  const marks = [line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: '#ff0000' })];
+  const frame = {
+    width: 300,
+    height: 200,
+    animate: false,
+    margin: ZERO,
+    axes: 'none' as const,
+    x: { domain: [0, 10] as [number, number], label: '' },
+  };
+  const tip = { mode: 'x', title: String, value: String } as const;
+  for (const [C, theme] of [
+    [Plot, light],
+    [Plot, dark],
+    [BarePlot, dark],
+  ] as const) {
+    const r = mount(C, () => ({ ...frame, marks, theme, tooltip: tip }));
+    hover(r.el, 111, 100);
+    const box = tipBoxOf(r.el)!;
+    const cross = [...r.el.querySelectorAll<HTMLElement>('div')].find(
+      d => d.style.borderLeftStyle === 'dashed',
+    )!;
+    const probe = r.el.appendChild(document.createElement('i'));
+    probe.style.color = theme.border;
+    expect([
+      tipOf(r.el)(),
+      box.style.borderRadius,
+      box.style.borderColor,
+      Math.round(parseFloat(cross.style.left)),
+      readDotsIn(r.el),
+    ]).toEqual([true, '8px', probe.style.color, 111, []]);
+  }
 });
 
 test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and an onHover that pins an arm keeps it lit until pin is left out', async () => {
@@ -1832,6 +1868,60 @@ test('BarChart and ComboChart take radius as a prop, and leaving it out again gi
   await nextTick();
   expect(urls()).toEqual(plain);
   for (const c of charts) expect(c.el.querySelector('[radius]')).toBeNull();
+});
+
+test('LineChart and BarChart with no options draw the easy defaults, and the tooltip and a dot per line read the nearest row', () => {
+  const data = [
+    { x: 0, a: 1, b: 2 },
+    { x: 1, a: 3, b: 1 },
+    { x: 2, a: 2, b: 3 },
+    { x: 3, a: 4, b: 2 },
+  ];
+  const bars = data.map(r => ({ ...r, c: `c${r.x}` }));
+  const box = {
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false as const,
+    xAxis: false as const,
+    yAxis: false as const,
+    margin: ZERO,
+  };
+  const core = (chart: typeof lineChart | typeof barChart, props: object) => {
+    const div = document.body.appendChild(document.createElement('div'));
+    const c = (chart as typeof lineChart)(div, { ...box, ...props } as never);
+    const url = canvasOf(div).toDataURL();
+    c.destroy();
+    div.remove();
+    return url;
+  };
+  const one = { data, x: 'x', y: 'a' } as const;
+  const two = { data, x: 'x', y: ['a', 'b'] } as const;
+  const bar = { data: bars, x: 'c', y: 'a' } as const;
+  const cases = [
+    [
+      lineChart,
+      () => mount(LineChart, () => ({ ...box, ...one })),
+      { ...one, curve: 'smooth', lineWidth: 2, fill: true },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }, { fill: false }],
+    ],
+    [
+      lineChart,
+      () => mount(LineChart, () => ({ ...box, ...two })),
+      { ...two, curve: 'smooth', lineWidth: 2, fill: false },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }],
+    ],
+    [barChart, () => mount(BarChart, () => ({ ...box, ...bar })), { ...bar, radius: 4 }, [{ radius: 0 }]],
+  ] as const;
+  for (const [chart, made, spelled, offs] of cases) {
+    const want = core(chart, spelled);
+    expect(canvasOf(made().el).toDataURL()).toBe(want);
+    for (const off of offs) expect(core(chart, { ...spelled, ...off }), JSON.stringify(off)).not.toBe(want);
+  }
+  const r = mount(LineChart, () => ({ ...box, ...two }));
+  hover(r.el, 140, 100);
+  expect(tipLines(r.el)[0]).toBe('1');
+  expect(readDotsIn(r.el).map(([x]) => x)).toEqual([100, 100]);
 });
 
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {
