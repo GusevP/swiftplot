@@ -2275,7 +2275,7 @@ test('one areaChart fades from its edge to zero, either side of it, under a 2 px
   expect(pixel(down, 50, 75)[3]).toBe(0);
 });
 
-test('an areaChart keeps its whole 2 px edge where it meets the end of its domain, as a sparkline too', () => {
+test('an areaChart edge is cut by the canvas only: whole past a margin at its domain ends, while a sparkline fills to every canvas edge', () => {
   const edge = (el: HTMLElement) => tall(columnOf(el, 50), RED) / devicePixelRatio;
   const props = { ...BOX, colors: [RED], legend: false };
   const top = host();
@@ -2303,7 +2303,40 @@ test('an areaChart keeps its whole 2 px edge where it meets the end of its domai
     colors: [RED],
     data: [3, 3, 3],
   });
-  expect(edge(spark)).toBe(2);
+  expect(edge(spark)).toBe(1);
+  expect(Math.min(pixel(spark, 0, 99)[3]!, pixel(spark, 99, 99)[3]!)).toBeGreaterThan(0);
+  const corners = (el: HTMLElement, y: number) => [pixel(el, 0, y)[3]!, pixel(el, 119, y)[3]!];
+  const cases: [(el: HTMLElement) => unknown, number][] = [
+    [el => areaChart(el, { ...TILE, sparkline: true, data: [2, 5, 3] }), 31],
+    [el => areaChart(el, { ...TILE, sparkline: true, data: [-2, -5, -3] }), 0],
+    [el => areaChart(el, { ...TILE, sparkline: true, data: [0, 5, 0] }), 31],
+    [el => areaChart(el, { ...TILE, sparkline: true, data: SPARK, x: 'x', y: ['a', 'b'] }), 31],
+  ];
+  for (const [make, y] of cases) {
+    const el = host();
+    make(el);
+    const { box, edges } = inkOf(el);
+    expect(box, String(make)).toEqual(edges);
+    expect(Math.min(...corners(el, y)), String(make)).toBeGreaterThan(0);
+  }
+  // The last dot still keeps its own margin, so it stays whole.
+  const dotted = host();
+  areaChart(dotted, { ...TILE, data: [2, 5, 3], sparkline: { last: true } });
+  expect(inkOf(dotted).box).toEqual([3, 3, 119, 28]);
+  const stacked = host();
+  areaChart(stacked, { ...TILE, sparkline: true, data: SPARK, x: 'x', y: ['a', 'b'], stack: true });
+  expect(Math.min(...corners(stacked, 31))).toBeGreaterThan(0);
+  const toggled = host();
+  const c = areaChart(toggled, {
+    ...props,
+    margin: { ...ZERO, top: 10 },
+    data: days(5, () => ({ v: 1 })),
+    yAxis: { domain: [0, 1] },
+  });
+  c.update({ sparkline: true });
+  expect(edge(toggled)).toBe(1);
+  c.update({ sparkline: false });
+  expect(edge(toggled)).toBe(2);
 });
 
 test('an areaChart with no rows, one row, zeros, gaps, steps or join builds and draws its edge where it has one', () => {

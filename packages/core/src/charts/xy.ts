@@ -947,6 +947,7 @@ export function xy(
       dashFrom,
       lined && p.hit !== false,
       lined && lineWidth,
+      kind === 'area' && !!p.sparkline,
       capping && p.maxBarWidth,
       hoverColor,
       cmp,
@@ -1078,25 +1079,24 @@ export function xy(
               // Keyed by the fill as a prop, not the paint made of it: an update keeps the mark as it did on 0.12.
               return { ...made, options: defined({ ...made.options, fill, dash, dashFrom: fromX }) };
             })
-          : {
-              ...area(
-                defined({
-                  ...o,
-                  ...(stacked
-                    ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
-                    : {
-                        fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
-                        stroke: colors[i]!,
-                        strokeWidth: LINE_WIDTH,
-                      }),
-                }),
-              ),
-              // Here, not in area(): an explicit area() keeps the clip it had on 0.18.
-              ...(!stacked && { overhang: LINE_WIDTH / 2 }),
-            };
+          : area(
+              defined({
+                ...o,
+                ...(stacked
+                  ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
+                  : {
+                      fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
+                      stroke: colors[i]!,
+                      strokeWidth: LINE_WIDTH,
+                    }),
+              }),
+            );
         const own = {
           ...(cmp && { atRows: true as const }),
           ...(pts && pts.shape !== 'circle' && !dashes[i] && { swatch: { shape: pts.shape } }),
+          // Here, not in area(): an explicit area() keeps the clip it had on 0.18. A compact chart would turn the
+          // overhang into a margin, and a sparkline's fill reaches the canvas edges as on 0.18.1, cutting the edge there.
+          ...(!lined && !stacked && !p.sparkline && { overhang: LINE_WIDTH / 2 }),
         };
         // In the options too, which decide whether an update keeps the mark it replaces.
         return Object.keys(own).length ? { ...drawn, ...own, options: { ...drawn.options, ...own } } : drawn;
