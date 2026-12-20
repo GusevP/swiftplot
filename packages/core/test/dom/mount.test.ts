@@ -60,7 +60,7 @@ import {
 import { timeTitle } from '../../src/charts/defaults.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
-import { MockContext, contextMock, errors } from './errors.js';
+import { KeptContext, MockContext, contextMock, errors } from './errors.js';
 import { shows, swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -1011,51 +1011,38 @@ test.each([
 });
 
 test.each(['rgba(255, 0, 0, 0.5)', 'color(display-p3 1 0 0)', ''])(
-  'with a canvas mock that reads a colour back as given, a line of one series tinted in %j draws without an error',
+  'with a canvas mock that reads a colour back as given, a line of one series tinted and a blended funnel in %j draw without an error',
   color => {
-    class Context {
-      kept = '';
-      get fillStyle() {
-        return this.kept;
-      }
-      set fillStyle(v: string) {
-        this.kept = v;
-      }
-      get strokeStyle() {
-        return this.kept;
-      }
-      set strokeStyle(v: string) {
-        this.kept = v;
-      }
-    }
-    // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context, as vitest-canvas-mock does
-    const mock: any = new Proxy(new Context(), {
-      get: (target, k, me) =>
-        k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
+    const rest = contextMock();
+    // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
+    const mock: any = new Proxy(new KeptContext(), {
+      get: (target, k, me) => (k in target ? Reflect.get(target, k, me) : rest[k]),
     });
-    // oxlint-disable-next-line typescript/no-explicit-any -- as above
-    const rest: any = new Proxy(function () {}, {
-      get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
-      apply: () => rest,
-      construct: () => rest,
-    });
-    vi.stubGlobal('CanvasRenderingContext2D', Context);
+    vi.stubGlobal('CanvasRenderingContext2D', KeptContext);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
     const seen = errors();
     const c = lineChart(host(), { ...SIZE, data: ramp(3), y: 'a', colors: [color], animate: false });
     c.update({ data: ramp(4) });
     c.destroy();
+    const fill = gradient('#06b6d4', 0.2);
+    funnelChart(host(), {
+      ...SIZE,
+      data: fruit(),
+      value: 'visits',
+      label: 'name',
+      colors: [color],
+      fill,
+      animate: false,
+    });
     expect(seen).toEqual([]);
   },
 );
 
-test('with no OffscreenCanvas context, rgba reads rgb() and rgba() as written and anything else as opaque black', () => {
+test('rgba reads a colour a canvas gives back as #rrggbb, and throws for any other where no canvas paints one', () => {
   const ctx = { fillStyle: '' } as unknown as CanvasRenderingContext2D;
-  expect(rgba(ctx, 'rgba(255, 0, 0, 0.5)')).toEqual([1, 0, 0, 0.5]);
-  expect(rgba(ctx, 'rgb(0, 51, 255)')).toEqual([0, 0.2, 1, 1]);
-  expect(rgba(ctx, 'rgba(0, 0, 0, 0)')).toEqual([0, 0, 0, 0]);
-  expect(rgba(ctx, '')).toEqual([0, 0, 0, 1]);
   expect(rgba(ctx, '#ff0000')).toEqual([1, 0, 0, 1]);
+  for (const color of ['rgba(255, 0, 0, 0.5)', 'rgb(0, 51, 255)', 'color(display-p3 1 0 0)', '', 'none'])
+    expect(() => rgba(ctx, color)).toThrow();
 });
 
 test('onLayout is called with the given size', () => {

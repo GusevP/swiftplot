@@ -89,7 +89,13 @@ const css = ([red, green, blue, a]: number[]) =>
  */
 function ramp(ctx: CanvasRenderingContext2D, paint: Gradient, color: string) {
   const upright = paint.toward === 'down' || paint.toward === 'up';
-  const [plain, based] = [false, true].map(given => stops(ctx, paint, color, given));
+  let plain: number[][], based: number[][];
+  try {
+    [plain, based] = [false, true].map(given => stops(ctx, paint, color, given)) as [number[][], number[][]];
+  } catch {
+    // Where no canvas paints a colour back for rgba(), a blend is drawn in its plain colour.
+    return undefined;
+  }
   return ([l, t, r, b]: number[], turn?: number): [boolean, number, number, [number, number[]][]] => [
     upright,
     upright ? t! : l!,
@@ -118,6 +124,7 @@ export function painter(ctx: CanvasRenderingContext2D, paint: Paint | undefined,
 
 function blend(ctx: CanvasRenderingContext2D, g: Gradient, color: string) {
   const ramped = ramp(ctx, g, color);
+  if (!ramped) return () => color;
   return (box: number[], turn?: number) => {
     const [upright, from, to, list] = ramped(box, turn);
     // A box that is not a number, such as a bar at zero on a log axis, draws nothing, and a gradient for it would throw.
@@ -134,6 +141,7 @@ function blend(ctx: CanvasRenderingContext2D, g: Gradient, color: string) {
 export function paintedAt(ctx: CanvasRenderingContext2D, paint: Paint | undefined, color: string) {
   if (paint === undefined || typeof paint === 'string') return () => paint ?? color;
   const blend = ramp(ctx, paint, color);
+  if (!blend) return () => color;
   return (box: number[], x: number, y: number, turn?: number) => {
     const [upright, from, to, list] = blend(box, turn);
     const u = Math.min(1, Math.max(0, ((upright ? y : x) - from) / (to - from || 1)));

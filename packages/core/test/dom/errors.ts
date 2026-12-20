@@ -28,6 +28,23 @@ export class MockContext {
   set strokeStyle(_: unknown) {}
 }
 
+/** A MockContext that reads back whatever colour it was last given, as some mocks do. */
+export class KeptContext extends MockContext {
+  kept: unknown = '';
+  override get fillStyle(): unknown {
+    return this.kept;
+  }
+  override set fillStyle(v: unknown) {
+    this.kept = v;
+  }
+  override get strokeStyle(): unknown {
+    return this.kept;
+  }
+  override set strokeStyle(v: unknown) {
+    this.kept = v;
+  }
+}
+
 /** A 2D context that answers everything, as vitest-canvas-mock gives. */
 export const contextMock = () => {
   // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does
