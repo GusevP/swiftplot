@@ -1133,7 +1133,7 @@ test('a mark whose reach gives no solve, given while the host has no size, throw
 });
 
 const [DARK, WHITE] = [
-  ['rgb(68, 68, 68)', '#444'],
+  ['rgb(102, 102, 119)', '#667'],
   ['rgb(255, 255, 255)', '#fff'],
 ];
 // What a label inside a bar or slice of each colour is written in, '' for the theme's text.

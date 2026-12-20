@@ -18650,7 +18650,7 @@ test('barChart and pieChart write inside a light bar or slice in a dark ink and 
     [...el.querySelectorAll('div')]
       .filter(d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute')
       .map(d => [d.textContent, d.style.color]);
-  const [pale, navy, dark, white] = ['#fde68a', '#1e3a8a', 'rgb(68, 68, 68)', 'rgb(255, 255, 255)'];
+  const [pale, navy, dark, white] = ['#fde68a', '#1e3a8a', 'rgb(102, 102, 119)', 'rgb(255, 255, 255)'];
   for (const [color, ink] of [
     [pale, dark],
     [navy, white],
@@ -20381,7 +20381,7 @@ test('barChart color with series stacked, alone or in groups, paints each member
 });
 
 test("barChart color inks a stack's total for the row colour of the member it ends in, and a dodged bar's label for its own", () => {
-  const [pale, navy, darkInk, white] = ['#fde68a', '#1e3a8a', 'rgb(68, 68, 68)', 'rgb(255, 255, 255)'];
+  const [pale, navy, darkInk, white] = ['#fde68a', '#1e3a8a', 'rgb(102, 102, 119)', 'rgb(255, 255, 255)'];
   const inks = (el: HTMLElement) =>
     [...el.querySelectorAll('div')]
       .filter(d => !d.children.length && d.style.lineHeight === '16px' && d.style.position === 'absolute')
@@ -23724,7 +23724,7 @@ test('comboChart with several rows out of order lights by key the bar it reads',
 });
 
 test('barChart inks the value inside the hovered bar for its hoverColor, and for its own again once let go', async () => {
-  const [pale, navy, dark_] = ['#fde68a', '#1e3a8a', 'rgb(68, 68, 68)'];
+  const [pale, navy, dark_] = ['#fde68a', '#1e3a8a', 'rgb(102, 102, 119)'];
   for (const animate of [false, true])
     for (const stack of [false, true]) {
       const el = host();

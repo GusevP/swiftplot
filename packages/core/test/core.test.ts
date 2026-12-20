@@ -10274,7 +10274,7 @@ test("a radar's rings and scale labels, a radial bar's track and a ringed point'
   expect(night.spoke[0]).toBeLessThan(80);
   expect(night.spoke[3]).toBeGreaterThan(100);
   expect([day.label, night.label]).toEqual([rgb(light.muted), rgb(dark.muted)]);
-  expect(day.track[0]).toBeLessThan(100);
+  expect(day.track[0]).toBeLessThan(120);
   expect(night.track[0]).toBeGreaterThan(160);
   expect(night.track[3]).toBe(day.track[3]);
   expect(night.track[3]).toBeGreaterThan(0);
@@ -10284,7 +10284,7 @@ test("a radar's rings and scale labels, a radial bar's track and a ringed point'
   ]);
 });
 
-test('the dark theme and its palette keep their contrast on the dark surface', () => {
+test('the themes and the dark palette keep their contrast on their surface', () => {
   const luminance = (hex: string) => {
     const [r, g, b] = channels(hex).map(c => {
       const s = c / 255;
@@ -10299,7 +10299,9 @@ test('the dark theme and its palette keep their contrast on the dark surface', (
   expect(paletteDark).toHaveLength(8);
   for (const c of paletteDark) expect(contrast(c, dark.surface)).toBeGreaterThanOrEqual(3);
   expect(contrast(dark.text, dark.surface)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(dark.muted, dark.surface)).toBeGreaterThanOrEqual(3);
+  expect(contrast(dark.muted, dark.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(light.text, light.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(light.muted, light.surface)).toBeGreaterThanOrEqual(3.54);
 });
 
 function windowed(options: Partial<Options>) {
@@ -14533,7 +14535,7 @@ test('a clicked tip is let go by an update of the marks and not by one of the po
   document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
 });
 
-const INK = [68, 68, 68, 255];
+const INK = [102, 102, 119, 255];
 const twoBars = () => [
   bar({ x1: [0, 2, 4], x2: [1, 3, 5], y: [0.5, 0.5, 0.5], color: RED, label: 'a' }),
   bar({ x1: [6, 8], x2: [7, 9], y: [0.5, 0.5], color: RED, label: 'b' }),
@@ -16231,8 +16233,8 @@ const pictureRuns = (png: Awaited<ReturnType<typeof decode>>, at: number, k: num
   const n = down ? png.height : png.width;
   for (let j = 0, s = -1; j <= n; j++) {
     const p = j < n ? png.at(down ? at : j, down ? j : at) : [255, 255, 255];
-    // Bluer than grey: any part of a blue rule, and not the grid.
-    const lit = p[2]! > p[0]!;
+    // Bluer than the grid, whose grey leans a little blue: any part of a blue rule.
+    const lit = p[2]! - p[0]! > 8;
     if (lit && s < 0) s = j;
     else if (!lit && s >= 0) [runs[runs.length], s] = [[s / k, j / k], -1];
   }
@@ -24388,7 +24390,7 @@ test('a bar label is white only when its text width by 16 px fits the drawn bar,
   for (const [name, o, color] of cases) expect([name, label(o)]).toEqual([name, [color]]);
 });
 
-const DARK_INK = 'rgb(68, 68, 68)';
+const DARK_INK = 'rgb(102, 102, 119)';
 const PALE = '#fde68a';
 const NAVY = '#1e3a8a';
 const insideBar = (
@@ -24412,8 +24414,8 @@ test('a label inside a bar is dark on a light fill and white on a dark one, upri
     ['a dark colour', { color: NAVY }, WHITE_TEXT],
     ['white', { color: '#fff' }, DARK_INK],
     ['black', { color: '#000' }, WHITE_TEXT],
-    ['the darkest grey that stays white', { color: '#919191' }, WHITE_TEXT],
-    ['the lightest grey that turns dark', { color: '#929292' }, DARK_INK],
+    ['the darkest grey that stays white', { color: '#a8a8a8' }, WHITE_TEXT],
+    ['the lightest grey that turns dark', { color: '#a9a9a9' }, DARK_INK],
     ['a light colour the canvas reads as no hex', { color: 'rgba(253, 230, 138, 0.5)' }, DARK_INK],
     ['a light colour outside sRGB syntax', { color: 'color(display-p3 1 0.95 0.6)' }, DARK_INK],
     ['a variable that resolves light', { color: 'var(--pale)' }, DARK_INK],
@@ -24465,7 +24467,7 @@ test("with theme 'dark' a label inside a light bar is the dark ink, and one insi
   for (const color of ['transparent', 'none']) {
     const { el, colors } = insideBar({ color }, { theme: dark });
     expect(colors()).toEqual(['']);
-    expect(getComputedStyle(labelsOf(el)[0]!).color).toBe('rgb(212, 212, 212)');
+    expect(getComputedStyle(labelsOf(el)[0]!).color).toBe('rgb(170, 178, 192)');
   }
 });
 
@@ -24621,10 +24623,10 @@ test('a label inside a slice, a funnel stage, a treemap cell and a sunburst ring
     for (const [text, color] of seen)
       expect([text, color]).toEqual([text, text === 'B' ? WHITE_TEXT : DARK_INK]);
   }
-  // A lone root is grey, #999, which takes the dark ink.
+  // A lone root is grey, #999, on which white has more contrast than the dark ink.
   const lone = fromTree({ name: 'All', children: [{ name: 'X', value: 1 }] });
   expect(inks({ frame: 'polar', marks: [sunburst({ ...lone, colors: [NAVY] })] })).toEqual([
-    ['All', DARK_INK],
+    ['All', WHITE_TEXT],
     ['X', WHITE_TEXT],
   ]);
 });
@@ -24725,12 +24727,12 @@ test("a deep sunburst's faded outer rings take the ink of the colour they are pa
     return Object.fromEntries(labelsOf(el).map(d => [d.textContent, d.style.color]));
   };
   // Rings painted at 1, 0.85, 0.7 and 0.55: over #1a1a1a only the last is dark enough for white.
-  expect(inks([PALE], { theme: dark })).toEqual({ A: DARK_INK, B: DARK_INK, C: DARK_INK, D: WHITE_TEXT });
-  // The lone root is grey. Over white the last palette colour fades from one white reads on to a tint the dark ink does.
-  expect(inks([palette[7]!])).toEqual({ A: DARK_INK, B: WHITE_TEXT, C: WHITE_TEXT, D: DARK_INK });
+  expect(inks([PALE], { theme: dark })).toEqual({ A: WHITE_TEXT, B: DARK_INK, C: DARK_INK, D: WHITE_TEXT });
+  // The lone root is grey. Over white the first palette colour fades from one white reads on to a tint the dark ink does.
+  expect(inks([palette[0]!])).toEqual({ A: WHITE_TEXT, B: WHITE_TEXT, C: WHITE_TEXT, D: DARK_INK });
   // A shade replaces the fade: the disc at the centre is full, the outer ring near the rim faint.
   expect(inks([PALE], { theme: dark, shade: 0.2 })).toEqual({
-    A: DARK_INK,
+    A: WHITE_TEXT,
     B: DARK_INK,
     C: WHITE_TEXT,
     D: WHITE_TEXT,
@@ -25833,7 +25835,7 @@ test.each([
 );
 
 test.each([
-  ['canvas', 3, 0, [242, 114, 114, 255], [121, 57, 185, 255], [185, 57, 121, 255]],
+  ['canvas', 3, 0, [246, 120, 121, 255], [123, 60, 188, 255], [187, 60, 124, 255]],
   ['WebGL', 10_000, 1, [255, 0, 0, 128], [85, 0, 170, 192], [170, 0, 85, 192]],
 ])(
   'bars of many colours that overlap on the %s show the later row on top, selected too, and a run of one colour paints a pixel once',
@@ -30576,7 +30578,7 @@ const inkAt = (el: HTMLElement, x: number, is: (p: number[]) => boolean = reddis
   return p < 0 ? undefined : (p + q - 1) / 2;
 };
 const redInk = (p: number[]) => p[0]! > p[2]! && p[3]! > 0;
-const blueInk = (p: number[]) => p[2]! > p[0]! && p[3]! > 0;
+const blueInk = (p: number[]) => p[2]! - p[0]! > 32 && p[3]! > 0;
 const nearRow = (got: number | undefined, want: number, by = 1.5) => {
   expect(got).toBeDefined();
   expect(Math.abs(got! - want), `${got} for ${want}`).toBeLessThanOrEqual(by);

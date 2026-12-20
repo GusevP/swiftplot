@@ -686,7 +686,7 @@ lineChart(el, { data: rows, points: true, lineWidth: 2, xAxis: { ticks: [0, 15, 
 comboChart(el, { data: rows, lines: 'temperature', y2Bars: 'rain', rules: [{ y2: 80, text: '80 mm' }] }); // a rule on the second y axis
 ```
 
-A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is white, or the light theme's text `#444`
+A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is white, or the light theme's text `#667`
 where that reads better, judged on the shape's colour as painted, so it reads inside a light colour too.
 
 ### Keyboard and screen readers
