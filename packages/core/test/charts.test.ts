@@ -2275,7 +2275,7 @@ test('one areaChart fades from its edge to zero, either side of it, under a 2 px
   expect(pixel(down, 50, 75)[3]).toBe(0);
 });
 
-test("an areaChart edge keeps its outer half past a margin at its domain ends; a sparkline keeps 0.18.1's plot, filled to every canvas edge, its edge cut at the plot", () => {
+test("an areaChart edge keeps its outer half past a margin at its domain ends; a plain sparkline keeps 0.18.1's plot, filled to every canvas edge, its edge cut at the plot, and one with room keeps it whole", () => {
   const edge = (el: HTMLElement) => tall(columnOf(el, 50), RED) / devicePixelRatio;
   const props = { ...BOX, colors: [RED], legend: false };
   const top = host();
@@ -2305,6 +2305,29 @@ test("an areaChart edge keeps its outer half past a margin at its domain ends; a
   });
   expect(edge(spark)).toBe(1);
   expect(Math.min(pixel(spark, 0, 99)[3]!, pixel(spark, 99, 99)[3]!)).toBeGreaterThan(0);
+  // Where the plot already has room, from a margin on every side or a dot of 1 px or more, the edge is whole.
+  const sparked = {
+    width: 100,
+    height: 100,
+    animate: false,
+    sparkline: true,
+    colors: [RED],
+    data: [3, 3, 3],
+  };
+  const at25 = (el: HTMLElement) => tall(columnOf(el, 25), RED) / devicePixelRatio;
+  for (const [extra, want] of [
+    [{ margin: { ...ZERO, top: 10 } }, 2],
+    [{ margin: ZERO }, 1],
+    [{ margin: { top: 10 } }, 1],
+    [{ sparkline: { last: true } }, 2],
+    [{ sparkline: { last: false } }, 1],
+    [{ points: { r: 1 } }, 2],
+    [{ points: { r: 0 } }, 1],
+  ] as const) {
+    const el = host();
+    areaChart(el, { ...sparked, ...extra });
+    expect(at25(el), JSON.stringify(extra)).toBe(want);
+  }
   const corners = (el: HTMLElement, y: number) => [pixel(el, 0, y)[3]!, pixel(el, 119, y)[3]!];
   const cases: [(el: HTMLElement) => unknown, number][] = [
     [el => areaChart(el, { ...TILE, sparkline: true, data: [2, 5, 3] }), 31],
@@ -2319,10 +2342,10 @@ test("an areaChart edge keeps its outer half past a margin at its domain ends; a
     expect(box, String(make)).toEqual(edges);
     expect(Math.min(...corners(el, y)), String(make)).toBeGreaterThan(0);
   }
-  // The last dot still keeps its own margin, so it stays whole.
+  // The last dot keeps its own margin and stays whole; the plot stays where the dot puts it, and the edge reaches past it.
   const dotted = host();
   areaChart(dotted, { ...TILE, data: [2, 5, 3], sparkline: { last: true } });
-  expect(inkOf(dotted).box).toEqual([3, 3, 119, 28]);
+  expect(inkOf(dotted).box).toEqual([2, 2, 119, 28]);
   const stacked = host();
   areaChart(stacked, { ...TILE, sparkline: true, data: SPARK, x: 'x', y: ['a', 'b'], stack: true });
   expect(Math.min(...corners(stacked, 31))).toBeGreaterThan(0);
@@ -2334,9 +2357,32 @@ test("an areaChart edge keeps its outer half past a margin at its domain ends; a
     yAxis: { domain: [0, 1] },
   });
   c.update({ sparkline: true });
-  expect(edge(toggled)).toBe(1);
+  expect(edge(toggled)).toBe(2);
   c.update({ sparkline: false });
   expect(edge(toggled)).toBe(2);
+  const fresh = (p: object) => {
+    const f = host();
+    areaChart(f, p as never);
+    return drawn(f);
+  };
+  const live = host();
+  const s = areaChart(live, sparked);
+  let now: Record<string, unknown> = sparked;
+  for (const change of [
+    { margin: { ...ZERO, top: 10 } },
+    { margin: undefined },
+    { sparkline: { last: true } },
+    { sparkline: true },
+    { points: { r: 1 } },
+    { points: { r: 0 } },
+    { points: undefined },
+    { sparkline: false },
+    { sparkline: true },
+  ]) {
+    s.update(change as never);
+    now = { ...now, ...change };
+    expect(drawn(live), JSON.stringify(change)).toBe(fresh(now));
+  }
 });
 
 test('an areaChart with no rows, one row, zeros, gaps, steps or join builds and draws its edge where it has one', () => {

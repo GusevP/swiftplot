@@ -925,6 +925,14 @@ export function xy(
     // A compare chart counts as several series even with no earlier rows to draw.
     const fill =
       p.fill ?? ((kind === 'line' && ys.length === 1 && !compare && p.lineWidth !== 0) || undefined);
+    const spark = (kind === 'line' || kind === 'area') && p.sparkline;
+    // A sparkline's own margins are only what its marks overhang, so its edge would take them from the fill; a margin
+    // given on every side, or a dot that reserves as much, leaves the plot where it is.
+    const cut =
+      kind === 'area' &&
+      !!spark &&
+      !(['top', 'right', 'bottom', 'left'] as const).every(s => p.margin?.[s] !== undefined) &&
+      !(pts ? pts.r >= LINE_WIDTH / 2 : typeof spark === 'object' && spark.last);
     const deps = [
       ys,
       stacked,
@@ -947,7 +955,7 @@ export function xy(
       dashFrom,
       lined && p.hit !== false,
       lined && lineWidth,
-      kind === 'area' && !!p.sparkline,
+      cut,
       capping && p.maxBarWidth,
       hoverColor,
       cmp,
@@ -1094,9 +1102,8 @@ export function xy(
         const own = {
           ...(cmp && { atRows: true as const }),
           ...(pts && pts.shape !== 'circle' && !dashes[i] && { swatch: { shape: pts.shape } }),
-          // Here, not in area(): an explicit area() keeps the clip it had on 0.18. A compact chart would turn the
-          // overhang into a margin, and a sparkline's fill reaches the canvas edges as on 0.18.1, cutting the edge there.
-          ...(!lined && !stacked && !p.sparkline && { overhang: LINE_WIDTH / 2 }),
+          // Here, not in area(): an explicit area() keeps the clip it had on 0.18.
+          ...(!lined && !stacked && !cut && { overhang: LINE_WIDTH / 2 }),
         };
         // In the options too, which decide whether an update keeps the mark it replaces.
         return Object.keys(own).length ? { ...drawn, ...own, options: { ...drawn.options, ...own } } : drawn;
@@ -1148,7 +1155,6 @@ export function xy(
       return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];
     });
 
-    const spark = (kind === 'line' || kind === 'area') && p.sparkline;
     const ends =
       typeof spark === 'object' && spark.last && !pts
         ? memo('last', [ys, stacked, ...colors], () => lastDots(prior ? ys.slice(0, 1) : ys, colors, stacked))
