@@ -98,7 +98,7 @@ import type {
 } from '../src/index.js';
 import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
-import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
+import { columns, extent, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
 import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
@@ -9745,6 +9745,46 @@ test("a blended area's fade reads only its finite values, as its outline does", 
   expect(draw([0.5, 0.5, null as never, undefined as never, -0.5, -0.5])).toEqual(gapped);
   expect(draw([NaN, NaN, NaN, NaN, NaN, NaN]).every(p => p[3] === 0)).toBe(true);
   expect(draw([])).toEqual(draw([NaN, NaN, NaN, NaN, NaN, NaN]));
+  const above = draw([0.25, 0.25, NaN, NaN, 0.75, 0.75]);
+  expect(draw([0.25, 0.25, null as never, undefined as never, 0.75, 0.75])).toEqual(above);
+  expect(draw([0.25, 0.25, Infinity, -Infinity, 0.75, 0.75])).toEqual(above);
+});
+
+test("a tinted line's fade reads only its finite values, so a missing one never lifts it to zero", () => {
+  const draw = (y: number[]) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x: bare([0, 10]),
+      y: bare([-1, 1]),
+      marks: [line({ x: [0, 2, 4, 6, 8, 10], y, color: RED, fill: gradient(1, 0) })],
+    });
+    return [10, 50, 90].flatMap(px => [5, 25, 45, 55, 75, 95].map(py => pixel(el, px, py)));
+  };
+  const below = draw([-0.25, -0.25, NaN, NaN, -0.75, -0.75]);
+  expect(below.some(p => p[3]! > 0)).toBe(true);
+  expect(draw([-0.25, -0.25, null as never, undefined as never, -0.75, -0.75])).toEqual(below);
+  expect(draw([-0.25, -0.25, Infinity, -Infinity, -0.75, -0.75])).toEqual(below);
+});
+
+test('extent is the least and greatest f(value) over the rows where f of every column is finite', () => {
+  expect(extent([[3, NaN, -2, Infinity, -Infinity, null as never, undefined as never, 7]])).toEqual([-2, 7]);
+  expect(extent([[NaN, null as never, Infinity]])).toEqual([Infinity, -Infinity]);
+  expect(extent([[]])).toEqual([Infinity, -Infinity]);
+  expect(extent([[5, 5]])).toEqual([5, 5]);
+  expect(
+    extent([
+      [1, 9, 4],
+      [2, NaN, 3],
+    ]),
+  ).toEqual([1, 4]);
+  expect(
+    extent([
+      [1, 2],
+      [3, null as never],
+    ]),
+  ).toEqual([1, 3]);
+  expect(extent([[1, 1e308, 2]], v => v * 10)).toEqual([10, 20]);
 });
 
 test('below the baseline or on a reversed axis a fade and a blend still run from the value end to the baseline', () => {
