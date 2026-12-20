@@ -258,11 +258,12 @@ const laidIn = (
     } as Laid;
   });
   const n = values[0]?.length ?? 0;
+  const ends = stacked && (!!text || shaped.some(o => o.radius));
   // Per row, the last member above zero and the last below, -1 for none: the stack's outer ends.
-  const [over, under] = [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)];
+  const [over, under] = ends ? [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)] : [];
+  const [at, value] = text ? [new Float64Array(n), new Float64Array(n)] : [];
   let said: Said | undefined;
-  if (stacked) {
-    const [at, value] = [new Float64Array(n), new Float64Array(n)];
+  if (over && under) {
     for (let i = 0; i < n; i++) {
       let up = 0;
       let down = 0;
@@ -275,10 +276,11 @@ const laidIn = (
         else up += v;
         if (v > 0) over[i] = k;
       }
+      if (!at || !value) continue;
       value[i] = shown ? up + down : NaN;
       at[i] = value[i]! < 0 ? down : up;
     }
-    if (text) {
+    if (text && at && value) {
       const k = Uint32Array.from(value, (v, i) => {
         const end = v < 0 ? under[i]! : over[i]!;
         return end < 0 ? members.length - 1 : end;
@@ -301,7 +303,9 @@ const laidIn = (
           o,
           values[i],
           i === members.length - 1 ? said : undefined,
-          Uint8Array.from(over, (k, j) => +(k === i || under[j] === i)),
+          over && under && o.radius
+            ? Uint8Array.from(over, (k, j) => +(k === i || under[j] === i))
+            : undefined,
         )
       : make(o)),
     ...(!lying && { places: [members[i]!.x] }),
