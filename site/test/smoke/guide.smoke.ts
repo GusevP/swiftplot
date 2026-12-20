@@ -97,6 +97,7 @@ const guides = [
   'interaction',
   'updates-and-animation',
   'themes-and-colours',
+  'default-look',
   'react-and-vue',
   'large-data',
   'mantine',
@@ -114,6 +115,7 @@ const guides = [
   'from-chartjs',
 ];
 const chartless = new Set([
+  'default-look',
   'migrating',
   'mantine',
   'chakra',

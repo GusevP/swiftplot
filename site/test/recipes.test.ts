@@ -23,7 +23,7 @@ import { catalog, registry } from './recipes/json-render';
 const recipes = {
   'json-render': ['json-render.tsx'],
   'ai-sdk': ['show-chart.ts', 'chart-part.tsx', 'messages.tsx'],
-  dashboard: ['dashboard.tsx'],
+  dashboard: ['dashboard.tsx', 'tile.tsx'],
 };
 const kinds = { LineChart: 'line', AreaChart: 'area', BarChart: 'bar', PieChart: 'pie' } as const;
 type Json = { [key: string]: unknown };

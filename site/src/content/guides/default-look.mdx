@@ -1,0 +1,127 @@
+---
+title: The default look
+summary: What a chart looks like with no options, which prop or CSS variable changes each part of it, what has no option and how to do it instead, a tile, the look of 0.18, and a design of your own.
+llms: What an easy chart looks like with no options, so pass a prop only to change the look, and the prop or CSS variable that changes each part - the curve, the line width, the tint under one line, the dots, the bar corners, the grid, the colours, the fonts and the tooltip - and what has no option.
+order: 5.5
+---
+
+## With no options
+
+A chart made with its data alone is already styled, so a prop is needed only to change it:
+
+- **Lines** are 2 px wide and smooth: the curve never passes above or below the rows. A `lineChart` of one series has a
+  faint tint of its colour under the line; two or more series, a `compare` and a second y axis have none.
+- **Areas**: one area fades from its line down to its baseline under a 2 px edge. Overlapping areas have a flat fill
+  under their edges, and stacked areas are solid, so each band matches its legend swatch.
+- **Bars** have their value ends rounded 4 px; a stack is rounded at its outer ends only, and an end the plot's edge
+  cuts stays square. The bars of a chart of one series take 0.62 of their category, so there is air between them;
+  dodged and stacked bars share 0.8.
+- **The grid and the tick text** are light grey, in the light and the dark theme, and on `plot()` too.
+- **The tooltip** of a line, area or combo chart reads the row nearest the pointer, a dot marks each line there, and
+  a date title is written as "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
+- **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
+  between cells of 8 px or more.
+
+On the dark theme every part takes the theme's own colours: the ramp runs from dark to light, and the tooltip's shadow
+is darker.
+
+## Changing a part
+
+Each part is a prop of the charts that have it, or a CSS variable read at the chart's element:
+
+| Part                               | Prop or variable                                                      | Left out                                   |
+| ---------------------------------- | --------------------------------------------------------------------- | ------------------------------------------ |
+| The line's shape                   | `curve`: `'smooth'`, `'linear'`, `'step'`                             | `'smooth'`                                 |
+| The line's width                   | `lineWidth`, px                                                       | 2                                          |
+| The tint under a line              | `fill`: `true`, `false` or a `gradient()`                             | on for one series                          |
+| Dots on the rows                   | `points`                                                              | none                                       |
+| The line and dots read             | `crosshair: false` takes both away                                    | shown                                      |
+| Bar corners                        | `radius`, px                                                          | 4                                          |
+| Bar width                          | `maxBarWidth`, px                                                     | no cap                                     |
+| Grid lines                         | `grid`: `true`, `false`, `'x'`, `'y'`, `'both'`                       | the value axis' lines                      |
+| Axes                               | `xAxis: false`, `yAxis: false`                                        | shown                                      |
+| Series colours                     | `colors`, `--swiftplot-color-1` to `-8`                               | `palette`, `paletteDark` on the dark theme |
+| Text, grid and the box             | `theme`, `--swiftplot-text`, `-muted`, `-grid`, `-surface`, `-border` | `'auto'`, light or dark                    |
+| Fonts                              | `font`, `--swiftplot-font-*` and a variable per kind of text          | 12 px at 400 in the page's family          |
+| The others while one is pointed at | `dim`                                                                 | 0.3                                        |
+| Heatmap colours                    | `color`, a `sequential()` scale                                       | from the first series colour               |
+| The tooltip's text                 | `tooltip: { title, value }` or `{ text }`, and `locale`               | a bold title and a row per series          |
+| A tooltip of your own              | `tooltip: false` and `onHover`                                        | the built-in box                           |
+
+[Themes and colours](/guides/themes-and-colours) has every variable and the fonts per kind of text, and each chart's page
+in the [reference](/reference) its props and their defaults.
+
+## What has no option
+
+- **An area's fill and edge.** `areaChart` has no `fill` or `lineWidth`. For another fill, draw `area()` with its
+  `fill`, `stroke` and `strokeWidth` on `mount()` or `plot()`, or use a `lineChart` with `fill`.
+- **The tooltip** of a line, area or combo chart reads the row nearest the pointer, a dot marks each line there, and
+  a date title is written as "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
+- **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
+  between cells of 8 px or more.
+
+On the dark theme every part takes the theme's own colours: the ramp runs from dark to light, and the tooltip's shadow
+is darker.
+
+## Changing a part
+
+Each part is a prop of the charts that have it, or a CSS variable read at the chart's element:
+
+| Part                               | Prop or variable                                                      | Left out                                   |
+| ---------------------------------- | --------------------------------------------------------------------- | ------------------------------------------ |
+| The line's shape                   | `curve`: `'smooth'`, `'linear'`, `'step'`                             | `'smooth'`                                 |
+| The line's width                   | `lineWidth`, px                                                       | 2                                          |
+| The tint under a line              | `fill`: `true`, `false` or a `gradient()`                             | on for one series                          |
+| Dots on the rows                   | `points`                                                              | none                                       |
+| The line and dots read             | `crosshair: false` takes both away                                    | shown                                      |
+| Bar corners                        | `radius`, px                                                          | 4                                          |
+| Bar width                          | `maxBarWidth`, px                                                     | no cap                                     |
+| Grid lines                         | `grid`: `true`, `false`, `'x'`, `'y'`, `'both'`                       | the value axis' lines                      |
+| Axes                               | `xAxis: false`, `yAxis: false`                                        | shown                                      |
+| Series colours                     | `colors`, `--swiftplot-color-1` to `-8`                               | `palette`, `paletteDark` on the dark theme |
+| Text, grid and the box             | `theme`, `--swiftplot-text`, `-muted`, `-grid`, `-surface`, `-border` | `'auto'`, light or dark                    |
+| Fonts                              | `font`, `--swiftplot-font-*` and a variable per kind of text          | 12 px at 400 in the page's family          |
+| The others while one is pointed at | `dim`                                                                 | 0.3                                        |
+| Heatmap colours                    | `color`, a `sequential()` scale                                       | from the first series colour               |
+| The tooltip's text                 | `tooltip: { title, value }` or `{ text }`, and `locale`               | a bold title and a row per series          |
+| A tooltip of your own              | `tooltip: false` and `onHover`                                        | the built-in box                           |
+
+[Themes and colours](/guides/themes-and-colours) has every variable and the fonts per kind of text, and each chart's page
+in the [reference](/reference) its props and their defaults.
+
+## What has no option
+
+- **An area's fill and edge.** `areaChart` has no `fill` or `lineWidth`. For another fill, draw `area({ fill, stroke,
+strokeWidth })` with `mount()` or `plot()`, or use a `lineChart` with `fill`.
+- **The tooltip's box**, its corners, hairline and shadow. Its colours are the theme's `surface`, `border` and `text`.
+  For another box, pass `tooltip: false` and place your own from `onHover`, as
+  [Interaction](/guides/interaction) shows.
+- **The heatmap's gap**, in `heatmap()` on `plot()` too. Cells smaller than 8 px touch.
+- **The width of one series' bars.** `maxBarWidth` caps it in pixels; `bar({ width })` with `mount()` or `plot()` sets
+  the share of the category.
+
+## A tile
+
+`sparkline: true` on `lineChart` or `areaChart` is the look of a small tile: no axes, grid or legend, and the line
+out to the edges, smooth and 2 px with its tint like any other. Put it in a card of your own with the figure beside it;
+[A dashboard in Next.js](/guides/dashboard#a-tile) has the recipe.
+
+## The look of 0.18
+
+`curve: 'linear'`, `lineWidth: 1.5` and `fill: false` on a line chart, and `radius: 0` on a bar chart, give back the
+straight lines and square bars of 0.18:
+
+```js
+lineChart(el, { data: rows, curve: 'linear', lineWidth: 1.5, fill: false });
+barChart(other, { data: rows, radius: 0 });
+```
+
+The areas' fill and edge, the quieter colours, the tooltip's box and what it reads, and the heatmap's ramp and gap
+have no way back but those above: `theme` gives other colours, `color` another ramp, and `tooltip: { snap: x => x }`
+reads at the pointer again.
+
+## A design of your own
+
+[A design of your own](/examples/own-design) applies named designs, and a Random one, to a line, three lines and bars,
+and shows the props of each. A design is a plain object of the props above. Keep the text, `theme.text` and
+`theme.muted`, at a contrast of 4.5:1 or more on `theme.surface`, and each series colour at 3:1 or more on it.

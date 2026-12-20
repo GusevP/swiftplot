@@ -169,7 +169,7 @@ export const scripted: readonly ScriptedExample[] = [
     followsTheme: true,
     title: 'A design of your own',
     summary:
-      'Made-up monthly visits, signups and orders as a line, three lines and bars, with buttons for named designs and a Random one that draws a design of its own.',
+      'Made-up monthly visits, signups and orders as a line, three lines and bars, with buttons for named designs and a Random one: every part of the look, the colours, the curve, the line width, the tint, the dots, the bar corners and the grid, is a prop.',
     notes: [
       'A design is a plain object of props: theme gives the five colours of the text, ticks, grid, surface and border, colors those of the series, curve, lineWidth, fill and points shape the lines, radius and maxBarWidth the bars, grid picks the grid lines and dim the fade of the series not pointed at.',
       'Default passes none of them. 0.18 gives back the look of 0.18: straight lines 1.5 px wide with no tint, and square bars. Tile is sparkline: true, which the bars do not take, so they keep their axes.',

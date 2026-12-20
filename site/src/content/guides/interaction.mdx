@@ -184,8 +184,8 @@ category, the table has a column per series and a row per category, a click anyw
 `reach`, beside it. Bars with `horizontal` show what is nearest. [Grouped and stacked bars](/examples/bar-grouped) has
 a switch between the two.
 
-A `lineChart` with `errorBars` snaps to its rows and writes a row's ends after its value, `7 (5 – 8)`; between rows
-there are no ends to write. `tooltip: { snap: x => x }` reads between the rows again, the value alone there. A row
+A `lineChart` with `errorBars` writes the ends of the row it reads after its value, `7 (5 – 8)`. `tooltip: { snap: x =>
+x }` reads between the rows again, the value alone there, as there are no ends to write. A row
 of a line or an upright bar with both ends the axis can draw and no value reads `mean: – (5 – 8)`, `missing` before
 the ends, the ends alone with `missing: null`, and the keys stop on it. The table gives each series with error bars a
 low and a high column, on a line, bar or scatter chart. In the nearest mode `missing` is the value of a radar's spoke

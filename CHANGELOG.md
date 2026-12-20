@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+A chart made with no options looks designed: the easy charts' defaults below, and the themes, `bar()`'s corners, `heatmap()`'s gap and the tooltip's box on `plot()`, `mount()` and `<Plot>` too. Each item gives its way back, or "none".
+
+- `lineChart`, `comboChart`: lines are 2 px wide, where they were 1.5, and smooth, where they were straight. `curve: 'linear'` and `lineWidth: 1.5` give the old line.
+- `lineChart` of one series: a faint tint of its colour under the line, the fade of `fill: true`. A chart of two or more series, a `compare` chart, a chart with `y2` and `lineWidth: 0` have none. `fill: false` removes it.
+- `areaChart`: smooth. One area fades from its line down to its baseline under a new 2 px edge; overlapping areas have a flat 0.35 fill under the edge, where they were half transparent; stacked areas stay solid. `curve: 'linear'` gives straight edges. Way back for the fill and the edge: none.
+- `barChart`, `comboChart`: the value ends are rounded 4 px, `radius: 0` for square bars (see Added). The bars of one series on categories take 0.62 of their category, where they took 0.8: none.
+- `bar()` with `radius`, in `plot()` too: in a stack only the outer end of the outermost segment on each side of zero is rounded, where every segment that did not start at zero was rounded at all four corners, and an end cut by the domain is square.
+- The line, area and combo tooltip, crosshair, live region and loupe read the row nearest the pointer, where they read between the rows, and `onHover` and `onClick` report it; with a finite `reach` a row farther than the reach reads nothing. `tooltip: { snap: x => x }` reads at the pointer again. On a step line the nearest row can be the next step's while `hit` reports the level drawn under the pointer; zoomed in, the nearest row can lie outside the view, where the box reads it and the crosshair hides, as the cumulative and compared charts do on 0.18.1.
+- A date title with no `locale` reads "Nov 6, 2026" in the tooltip, the live region and the loupe's caption, where it read `2026-11-06`; `locale` or a `title` function writes another. The table is unchanged.
+- A dot on each line and area at the row read, in its colour; it goes with `crosshair: false`.
+- The tooltip's and the loupe's box, on `plot()` with `tooltip()` or `loupe()` too: 8 px corners, a hairline in the theme's `border` and a soft shadow, darker on a dark surface. None.
+- `heatmapChart`: the default ramp runs from near the surface through the first series colour (`colors`, `--swiftplot-color-1` where set) to a deep step of it, and on a dark surface from dark to light, where it ran from pale to dark blue; `color` gives another. `heatmap()`, in `plot()` too: a 1 px gap between cells whose sides are both 8 px or more: none.
+- `light` and `dark` are quieter: light text `#667` (was `#444`), grid `#eef0f2` (`#e5e5e5`), border `#dde` (`#ccc`), muted `#888` as before; dark text `#aab2c0` (`#d4d4d4`), muted `#8a93a3` (`#8f8f8f`), grid `#23262e` (`#333333`), border `#2c303a` (`#444444`). They are on `plot()` too, and with them a radar's tick text, a donut's caption, the crosshair, a zone's default colour and the legend's outline. Tick text keeps a contrast of 4.5:1 or more on its surface. `theme` or the CSS variables give others. The dark ink of a label inside a light bar, slice, funnel stage, sunburst ring or treemap cell is the new light text colour.
+- `plot-line` is unchanged at 14,619 B. The easy charts' entries carry the new defaults: `line-chart` 83.9 → 85.2 KB, `all-charts` 107.3 → 109.2, `react-line-chart` 85.9 → 87.3, `vue-line-chart` 86.6 → 88.1, `element-line` 85.5 → 86.9, `element-all` 115.0 → 116.8, `vue-bare-plot` 38.4 → 38.5; `plot-line-features` is 24.7 → 25.1. The CDN files are 87.7, 122.4 and 122.4 KB gzipped (`swiftplot.js`, `swiftplot.charts.js`, `swiftplot.charts.global.js`), where they were 86.9, 120.6 and 120.6, and CI's budgets are raised to 89,754, 125,356 and 125,386 B.
+
+### Added
+
+- `radius` on `barChart` and `comboChart`, in a JSON spec, on the element and in React and Vue: the value end of each bar rounded by so many px, at most half its width and length, 4 when left out, `0` for square. A stack rounds only its outer end on each side of zero; bars drawn by WebGL stay square. A radius that is negative, infinite or not a number throws `<chart>: radius takes 0 or more`, at build and at `update()`.
+
+### Docs
+
+- A guide, The default look: what a chart looks like with no options, which prop or CSS variable changes each part, what has no option and how to do it instead, a tile, the look of 0.18 and a design of your own. `llms-full.txt` has the same as "Changing the look", with three whole designs, and two more mistakes to avoid: passing the props that are now defaults, and looking for `fill` or `lineWidth` on `areaChart`.
+- A dashboard in Next.js has a tile of its own: a card with `sparkline`, which needs no prop for its look.
+- Examples: A design of your own, a line, three lines and bars with buttons for named designs, Default, 0.18, Tile, Night and Print, and a Random one. The landing page's charts are drawn in the same look.
+
 ## 0.18.1 - 2026-12-20
 
 ### Fixed

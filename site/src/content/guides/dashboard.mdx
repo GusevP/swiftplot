@@ -160,3 +160,30 @@ A colour given as `var(--brand)` is read at the chart's element, so the app's de
 switch of the `dark` class on `<html>` or `<body>` is followed with no update: the charts read their variables again
 and repaint. [Themes and colours](/guides/themes-and-colours) has every variable, and
 [React and Vue](/guides/react-and-vue#server-rendering) the rest of server rendering.
+
+## A tile
+
+A tile of a figure and its last thirty days, a card of the app's own with a chart in it, needs no prop for its look:
+
+```tsx
+'use client';
+
+import { LineChart } from '@swiftplot/react';
+
+export type Day = { date: string; orders: number };
+
+export function Tile({ title, days }: { title: string; days: Day[] }) {
+  return (
+    <figure className="tile">
+      <figcaption>
+        {title} <strong>{days.at(-1)?.orders}</strong>
+      </figcaption>
+      <LineChart className="tile-chart" data={days} x="date" y="orders" sparkline />
+    </figure>
+  );
+}
+```
+
+`sparkline` takes away the axes, the grid, the legend and the margins, and the line keeps what every line chart has:
+smooth, 2 px wide, with the tint of its colour under it, as one series. `fill={false}` takes the tint away, and
+`sparkline={{ last: true }}` puts a dot on the newest day. The `.tile-chart` class above gives it its 120 × 32 px.
