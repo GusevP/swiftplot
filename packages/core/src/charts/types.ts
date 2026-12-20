@@ -514,7 +514,7 @@ type LineWidth = {
   lineWidth?: number;
 };
 type Radius = {
-  /** Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square, as do the bars of a chart with 10,000 or more, which WebGL draws. 0 leaves the bars square; a radius that is negative, infinite or not a number throws. @default 4 */
+  /** Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square, as do the bars when WebGL draws them (see the large-data guide). 0 leaves the bars square; a radius that is negative, infinite or not a number throws. @default 4 */
   radius?: number;
 };
 type MaxBarWidth = {
