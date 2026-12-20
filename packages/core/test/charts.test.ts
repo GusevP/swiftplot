@@ -50,6 +50,7 @@ import { calendar } from '../src/zone.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { unprinted } from '../src/features/unprinted.js';
 import { GAP } from '../src/place.js';
+import { channels } from '../src/scales/color.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
 import '../src/loupe.js';
 import { nearTexts } from '../src/features/tooltip.js';
@@ -125,7 +126,10 @@ import {
   hover,
   leaderRuns,
   loupeBits,
+  DARK_SHADOW,
+  LIGHT_SHADOW,
   loupeBox,
+  shadowAlphas,
   loupeTexts,
   middleOf,
   nextFrame,
@@ -11116,6 +11120,106 @@ test("the tooltip's box takes --swiftplot-text, -surface and -border", () => {
     'rgb(171, 205, 239)',
   ]);
 });
+
+test.each([
+  ['the light theme', '', {}, LIGHT_SHADOW],
+  ['the dark theme', '', { theme: 'dark' }, DARK_SHADOW],
+  [
+    'a dark --swiftplot-surface as rgb() on the light theme',
+    '--swiftplot-surface: rgb(20 20 30)',
+    {},
+    DARK_SHADOW,
+  ],
+  [
+    'a light --swiftplot-surface on the dark theme',
+    '--swiftplot-surface: #f8f8f8',
+    { theme: 'dark' },
+    LIGHT_SHADOW,
+  ],
+  [
+    'a transparent --swiftplot-surface on the dark theme',
+    '--swiftplot-surface: transparent',
+    { theme: 'dark' },
+    LIGHT_SHADOW,
+  ],
+  ['a Theme object with a dark surface', '', { theme: { ...light, surface: '#202024' } }, DARK_SHADOW],
+  ['a copy of the dark theme', '', { theme: { ...dark } }, DARK_SHADOW],
+] as [string, string, { theme?: 'dark' | Theme }, string[]][])(
+  "on %s the tooltip's and the loupe's boxes have 8 px corners, a hairline in the theme's border and the surface's shadow",
+  (_, css, props, want) => {
+    const el = under(css);
+    const c = lineChart(el, {
+      width: 300,
+      height: 200,
+      animate: false,
+      data: pair(),
+      y: ['a', 'b'],
+      loupe: true,
+      ...props,
+    });
+    hover(el, 150, 100);
+    const border = `rgb(${channels(internalsOf(c).theme().border).join(', ')})`;
+    const [tip, lens] = [tipBoxOf(el)!, loupeBox(el)!].map(e => {
+      const s = getComputedStyle(e);
+      return [
+        s.borderTopLeftRadius,
+        s.borderBottomRightRadius,
+        s.borderTopWidth,
+        s.borderTopColor,
+        s.padding,
+        shadowAlphas(e),
+      ];
+    });
+    expect(tip).toEqual(['8px', '8px', '1px', border, '8px 11px', want]);
+    expect(lens).toEqual(['8px', '8px', '1px', border, '0px', want]);
+  },
+);
+
+test("the tooltip's and the loupe's shadow follow the surface through update({ theme }) and a refresh() that reads a new --swiftplot-surface", () => {
+  const el = under('');
+  const c = lineChart(el, {
+    width: 300,
+    height: 200,
+    animate: false,
+    data: pair(),
+    y: ['a', 'b'],
+    loupe: true,
+  });
+  const shadows = () => (hover(el, 150, 100), [tipBoxOf(el)!, loupeBox(el)!].map(shadowAlphas));
+  expect(shadows()).toEqual([LIGHT_SHADOW, LIGHT_SHADOW]);
+  c.update({ theme: 'dark' });
+  expect(shadows()).toEqual([DARK_SHADOW, DARK_SHADOW]);
+  c.update({ theme: undefined });
+  expect(shadows()).toEqual([LIGHT_SHADOW, LIGHT_SHADOW]);
+  el.parentElement!.style.setProperty('--swiftplot-surface', '#111');
+  c.refresh();
+  expect(shadows()).toEqual([DARK_SHADOW, DARK_SHADOW]);
+  el.parentElement!.style.removeProperty('--swiftplot-surface');
+  c.refresh();
+  expect(shadows()).toEqual([LIGHT_SHADOW, LIGHT_SHADOW]);
+});
+
+test.each([120, 300])(
+  "a %i px wide line chart's tooltip box fits inside it at each row, and keeps off the row it reads where there is room",
+  width => {
+    const el = host();
+    const c = lineChart(el, { width, height: 120, animate: false, data: pair(), y: ['a', 'b'] });
+    const chart = internalsOf(c);
+    const frame = el.firstElementChild!.getBoundingClientRect();
+    for (let row = 0; row <= 10; row++) {
+      const x = chart.xPx(row);
+      hover(el, x, 60);
+      const box = tipBoxOf(el)!.getBoundingClientRect();
+      expect([box.left, box.top]).toEqual([Math.max(box.left, frame.left), Math.max(box.top, frame.top)]);
+      expect([box.right, box.bottom]).toEqual([
+        Math.min(box.right, frame.right),
+        Math.min(box.bottom, frame.bottom),
+      ]);
+      const room = Math.max(x, width - x) >= box.width + GAP;
+      if (room) expect(box.left - frame.left > x || box.right - frame.left < x).toBe(true);
+    }
+  },
+);
 
 test('--swiftplot-color-2 alone colours the second series on the canvas, in the legend and in the tooltip', () => {
   const el = under('--swiftplot-color-2: #ff00ff');

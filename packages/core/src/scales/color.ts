@@ -8,7 +8,7 @@ export type ColorScale = {
   table: Uint32Array;
 };
 
-const channels = (hex: string) => {
+export const channels = (hex: string) => {
   const h = hex.length === 4 ? hex.replace(/[^#]/g, c => c + c) : hex;
   return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 };

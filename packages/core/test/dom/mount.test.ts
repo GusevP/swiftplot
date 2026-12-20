@@ -7,6 +7,7 @@ import {
   band,
   bar,
   brand,
+  dark,
   dashed,
   dots,
   focusing,
@@ -61,7 +62,18 @@ import { timeTitle } from '../../src/charts/defaults.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { KeptContext, MockContext, contextMock, errors } from './errors.js';
-import { shows, swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
+import {
+  DARK_SHADOW,
+  LIGHT_SHADOW,
+  shadowAlphas,
+  shows,
+  swatchOf,
+  tipBoxOf,
+  tipBoxesOf,
+  tipLines,
+  tipRowsOf,
+} from '../helpers.js';
+import { isDark, rgbaOf } from '../../src/paint.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
@@ -1276,6 +1288,71 @@ test.each([
       expect(seen.length).toBeGreaterThan(0);
       expect([color, seen.filter(s => !ink.includes(s))]).toEqual([color, []]);
     }
+  },
+);
+
+test.each([
+  ['#1a1a1a', true],
+  ['#111', true],
+  ['#757575', true],
+  ['#767676', false],
+  ['#fff', false],
+  ['#FFFFFF', false],
+  ['rgb(0, 0, 0)', false],
+  ['#12', false],
+  ['', false],
+])('with no canvas, isDark() reads %s as hex alone: %s', (color, want) => {
+  expect(isDark(undefined, color)).toBe(want);
+});
+
+test('rgbaOf() reads no colour from a stand-in that answers with no string or no number', () => {
+  expect(rgbaOf(contextMock(), '#000')).toBeUndefined();
+  expect(rgbaOf(new MockContext() as never, '#000')).toBeUndefined();
+  expect(rgbaOf(new KeptContext() as never, '#1a1a1a')).toEqual([26 / 255, 26 / 255, 26 / 255, 1]);
+  expect(rgbaOf(undefined, '#1a1a1a')).toEqual(rgbaOf(new KeptContext() as never, '#1a1a1a'));
+});
+
+test.each([
+  ['no canvas', () => {}, [LIGHT_SHADOW, DARK_SHADOW, DARK_SHADOW]],
+  [
+    'a canvas mock that answers everything',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+    [LIGHT_SHADOW, LIGHT_SHADOW, LIGHT_SHADOW],
+  ],
+  [
+    'a canvas mock that keeps the colours it is given',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', KeptContext);
+      const rest = contextMock();
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        () =>
+          new Proxy(new KeptContext(), {
+            get: (target, k, me) => (k in target ? Reflect.get(target, k, me) : rest),
+          }) as never,
+      );
+    },
+    [LIGHT_SHADOW, DARK_SHADOW, DARK_SHADOW],
+  ],
+] as const)(
+  "with %s, the tooltip's box has its corners and the shadow of the light theme, the dark one and a dark Theme object",
+  (_, given, want) => {
+    given();
+    const boxes = [light, dark, { ...light, surface: '#202024' }].map(theme => {
+      const el = host();
+      plot(el, {
+        ...SIZE,
+        ...AXES,
+        theme,
+        marks: RED_LINE,
+        use: [tooltip({ mode: 'x', title: String, value: String })],
+      });
+      return tipBoxOf(el)!;
+    });
+    expect(boxes.map(b => b.style.borderRadius)).toEqual(['8px', '8px', '8px']);
+    expect(boxes.map(shadowAlphas)).toEqual(want);
   },
 );
 

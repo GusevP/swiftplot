@@ -1,4 +1,5 @@
 import { rgba } from './gl.js';
+import { channels } from './scales/color.js';
 import { light } from './theme.js';
 
 /**
@@ -160,17 +161,40 @@ const luminance = (rgb: number[]) =>
   }, 0);
 
 /**
+ * A CSS colour as red, green, blue and opacity from 0 to 1, as `ctx` paints it; with no canvas, #rgb and #rrggbb
+ * alone. Undefined where it reads none: no canvas and another colour, or a stand-in for a canvas that reads back
+ * no colour or no number for it (a mock that keeps a colour as given, no pixel for rgba() to read).
+ */
+export function rgbaOf(ctx: CanvasRenderingContext2D | undefined, color: string) {
+  if (!ctx)
+    return /^#(?:[\da-f]{3}){1,2}$/i.test(color) ? [...channels(color).map(c => c / 255), 1] : undefined;
+  let read: number[];
+  try {
+    read = rgba(ctx, color);
+  } catch {
+    return undefined;
+  }
+  // A stand-in may read back a colour as no string, which rgba() still turns into numbers.
+  return typeof ctx.fillStyle === 'string' && read.every(Number.isFinite) ? read : undefined;
+}
+
+/**
+ * Whether a CSS colour, such as a theme's surface, is dark: black on it has less contrast than white. Its own colour
+ * is read, by rgbaOf(), not one blended with what is behind it; false where rgbaOf() reads none, and for a colour of
+ * no opacity.
+ */
+export function isDark(ctx: CanvasRenderingContext2D | undefined, color: string) {
+  const c = rgbaOf(ctx, color);
+  return !!c?.[3] && (luminance(c) + 0.05) ** 2 < 0.0525;
+}
+
+/**
  * What a label inside a shape is written in, by the shape's colour painted at `opacity` over `surface`: white,
  * or the light theme's text where that has the higher contrast; undefined, the theme's text, for a shape with
  * no fill. Known per call.
  */
 export function inkOn(ctx: CanvasRenderingContext2D, surface: string) {
-  const ink = luminance(
-    light.text
-      .slice(1)
-      .split('')
-      .map(h => parseInt(h + h, 16) / 255),
-  );
+  const ink = luminance(rgbaOf(undefined, light.text)!);
   const known = new Map<string, string | undefined>();
   const judge = (color: string, opacity: number) => {
     // A colour the canvas cannot read, such as 'none', leaves the fill before it in place.
@@ -179,15 +203,9 @@ export function inkOn(ctx: CanvasRenderingContext2D, surface: string) {
     if (css !== read('#fff')) return undefined;
     // A stand-in for a canvas (jsdom, happy-dom, a mock) may read back no colour, or have no pixel for rgba() to read.
     if (typeof css !== 'string') return '#fff';
-    let own: number[];
-    let back: number[];
-    try {
-      [own, back] = [rgba(ctx, color), rgba(ctx, surface)];
-    } catch {
-      return '#fff';
-    }
+    const [own, back] = [rgbaOf(ctx, color), rgbaOf(ctx, surface)];
     // A mock that keeps a colour as given returns '#fff' from fillStyle, which rgba() reads as no number.
-    if (![...own, ...back].every(Number.isFinite)) return '#fff';
+    if (!own || !back) return '#fff';
     const a = own[3]! * opacity;
     if (!a) return undefined;
     const l = luminance(own.map((c, i) => c * a + back[i]! * (1 - a)));

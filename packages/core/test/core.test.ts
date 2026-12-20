@@ -153,6 +153,10 @@ import {
   tipLines,
   tipBoxOf,
   tipBoxesOf,
+  shadowAlphas,
+  DARK_SHADOW,
+  LIGHT_SHADOW,
+  loupeBox,
   lineOfRow,
   boldRows,
   isBold,
@@ -10274,8 +10278,8 @@ test("the x tooltip's title is bold across both columns, and each row is a label
   expect([getComputedStyle(title!).fontWeight, span.left - box.left, box.right - span.right]).toEqual([
     '700',
     // The box's border and padding.
-    9,
-    9,
+    12,
+    12,
   ]);
   expect(rows.map(r => [...r.children].map(c => c.textContent))).toEqual([
     ['A', '100.75'],
@@ -18056,7 +18060,7 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
   expect(text).toHaveBeenCalledWith('dot', 5, 25, 0);
   const tip = tipRow(near.el, 'tip')!.getBoundingClientRect();
   const top = near.el.getBoundingClientRect().top;
-  expect(Math.min(Math.abs(tip.top - top - 75), Math.abs(tip.bottom - top - 75))).toBeLessThan(20);
+  expect(Math.min(Math.abs(tip.top - top - 75), Math.abs(tip.bottom - top - 75))).toBeLessThan(24);
   expect(onPointerChange).toHaveBeenLastCalledWith({ x: 5, y: 10, y2: 25 });
   click(near.el, 50, 75);
   const [hit, at] = onClick.mock.calls[0]!;
@@ -30173,6 +30177,31 @@ test("loupe()'s window stops at the edge of the plot, and is the whole plot wher
   const read = (x: number) => reddish(pixel(wide, x, 20, loupeNth(wide)));
   expect([180, 220, 780, 820].map(read)).toEqual([false, true, true, false]);
 });
+
+test.each([
+  ['light', light, LIGHT_SHADOW],
+  ['dark', dark, DARK_SHADOW],
+] as const)(
+  "plot()'s tooltip() and loupe() boxes on the %s theme have 8 px corners, a hairline in its border and its shadow",
+  (_, theme, want) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      theme,
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a' })],
+      use: [tooltip({ mode: 'x', title: String, value: String }), loupe({ size: [80, 40] })],
+    });
+    hover(el, 50, 50);
+    const boxes = [tipBoxOf(el)!, loupeBox(el)!].map(e => {
+      const s = getComputedStyle(e);
+      return [s.borderTopLeftRadius, s.borderTopColor, s.padding, shadowAlphas(e)];
+    });
+    expect(boxes).toEqual([
+      ['8px', rgb(theme.border), '8px 11px', want],
+      ['8px', rgb(theme.border), '0px', want],
+    ]);
+  },
+);
 
 test("loupe() resolves a mark's CSS variable colour as the chart does", async () => {
   const el = host();

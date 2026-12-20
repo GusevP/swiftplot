@@ -307,6 +307,14 @@ export const tipBoxesOf = (el: ParentNode) =>
   [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
 /** The tooltip's box, if the chart has one. */
 export const tipBoxOf = (el: ParentNode) => tipBoxesOf(el)[0];
+/** The opacities of a box's two shadows, as set on it. */
+export const shadowAlphas = (e: HTMLElement) =>
+  [...e.style.boxShadow.matchAll(/rgba\(0,\s*0,\s*0,\s*([\d.]+)\)/g)].map(m => m[1]);
+/** shadowAlphas() of the tooltip's and the loupe's box on a light surface and on a dark one. */
+export const [LIGHT_SHADOW, DARK_SHADOW] = [
+  ['0.06', '0.1'],
+  ['0.3', '0.5'],
+];
 /** The tooltip's rows, in order; empty when it has none. */
 export const tipRowsOf = (el: ParentNode) => [...(tipBoxOf(el)?.children ?? [])] as HTMLElement[];
 /** Whether a tooltip row's shown cells are bold. */

@@ -1,3 +1,5 @@
+import { context } from '../blank.js';
+import { isDark } from '../paint.js';
 import { before, GAP } from '../place.js';
 import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
@@ -195,6 +197,22 @@ export const beside = (x: number, y: number, width: number, height: number) => {
   return `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
 };
 
+/** The tooltip's and the loupe's box, less its colours and the tooltip's padding. */
+export const BOX = 'border:1px solid;border-radius:8px';
+const PAD = 11;
+const shadows = new WeakMap<Internals, [surface: string, shadow: string]>();
+/** The box's shadow on the chart's surface: darker where the surface is dark, where the hairline carries the edge. */
+export const shadowOf = (chart: Internals) => {
+  const { surface } = chart.theme();
+  let known = shadows.get(chart);
+  if (known?.[0] !== surface) {
+    const a = isDark(context(chart.canvas) ?? undefined, surface) ? [0.3, 0.5] : [0.06, 0.1];
+    known = [surface, `0 1px 2px rgba(0,0,0,${a[0]}),0 4px 12px rgba(0,0,0,${a[1]})`];
+    shadows.set(chart, known);
+  }
+  return known[1];
+};
+
 const given = new WeakMap<Feature, TooltipOptions>();
 /** The feature, which `tipOf` then gives this text for. */
 export const tipped = (feature: Feature, t: TooltipOptions): Feature => {
@@ -213,12 +231,17 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     const { doc } = chart;
     const tip = chart.layer(
       'div',
-      'display:none;left:0;top:0;border:1px solid;padding:4px 8px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100;font-weight:var(--swiftplot-tooltip-font-weight);font-size:var(--swiftplot-tooltip-font-size);font-style:var(--swiftplot-tooltip-font-style)',
+      `display:none;left:0;top:0;${BOX};padding:8px ${PAD}px;box-sizing:border-box;width:max-content;max-width:100%;max-height:100%;overflow:hidden;white-space:normal;overflow-wrap:anywhere;grid-template-columns:auto auto;column-gap:1em;align-items:baseline;z-index:100;font-weight:var(--swiftplot-tooltip-font-weight);font-size:var(--swiftplot-tooltip-font-size);font-style:var(--swiftplot-tooltip-font-style)`,
     );
     unprinted.add(tip);
     const restyle = () => {
       const { text, surface, border } = chart.theme();
-      Object.assign(tip.style, { color: text, background: surface, borderColor: border });
+      Object.assign(tip.style, {
+        color: text,
+        background: surface,
+        borderColor: border,
+        boxShadow: shadowOf(chart),
+      });
     };
     restyle();
     const { style } = tip;
@@ -254,7 +277,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
               first.append(String(r.label));
               const value = doc.createElement('div');
               // break-word keeps a number whole; a length, not a percentage, caps its column 3em short of the box's content.
-              value.style.cssText = `text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:calc(${width - 18}px - 3em)`;
+              value.style.cssText = `text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:break-word;max-width:calc(${width - 2 * (PAD + 1)}px - 3em)`;
               value.append(String(r.value ?? ''));
               if (bold) first.style.fontWeight = value.style.fontWeight = 'bold';
               return [at(first, '1'), at(value, '2')];

@@ -41,7 +41,7 @@ import {
   type Source,
 } from './pointing.js';
 import { along, before, GAP } from '../place.js';
-import { beside, nearTexts, pairs, type Grouped, type Pair } from './tooltip.js';
+import { beside, BOX, nearTexts, pairs, shadowOf, type Grouped, type Pair } from './tooltip.js';
 import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 
 /**
@@ -767,7 +767,7 @@ export function loupeOf(
       const theme = chart.theme();
       if (!box) {
         box = wrapOf().appendChild(doc.createElement('div'));
-        box.style.cssText = 'position:relative;flex:none;border:1px solid;z-index:99;overflow:hidden';
+        box.style.cssText = `position:relative;flex:none;${BOX};z-index:99;overflow:hidden`;
         canvas = box.appendChild(doc.createElement('canvas'));
         const ctx = context(canvas);
         if (ctx) extend(ctx, css => (typeof css === 'string' ? chart.color(css) : css));
@@ -862,7 +862,12 @@ export function loupeOf(
           transform: `translateX(clamp(0px, ${u}px - 50%, ${w}px - 100%))`,
         });
       }
-      Object.assign(box.style, { color: theme.text, background: theme.surface, borderColor: theme.border });
+      Object.assign(box.style, {
+        color: theme.text,
+        background: theme.surface,
+        borderColor: theme.border,
+        boxShadow: shadowOf(chart),
+      });
       anchor = hit ? [chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark))] : [p.px, chart.margin().top];
       if (slow && moved) {
         stop();
