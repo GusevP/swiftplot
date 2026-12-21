@@ -368,11 +368,11 @@ function overlays(
   const flat = (what: string): never => {
     throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
   };
-  const at = (v: XValue, what: string) => {
+  const at = (vs: readonly XValue[], what: string) => {
     // Upright, null and undefined are let through as 0.17 did: they place nothing.
-    if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
-    if (lying) return typeof v === 'number' ? v : flat(what);
-    return xAt(v);
+    for (const v of vs)
+      if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
+    return vs.map(v => (lying ? (typeof v === 'number' ? v : flat(what)) : xAt(v)));
   };
   const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
   const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
@@ -398,7 +398,7 @@ function overlays(
       };
       if (z.x != null) {
         pair('x');
-        const [a, b] = [at(z.x[0], what), at(z.x[1], what)];
+        const [a, b] = at([z.x[0], z.x[1]], what) as [number, number];
         const half = onBand ? 0.5 : 0;
         on = { x1: Math.min(a, b) - half, x2: Math.max(a, b) + half };
       } else if (z.y != null) {
@@ -416,7 +416,7 @@ function overlays(
       const { x, y, y2, color, text, dash, width, dashed } = r as typeof r & { dashed?: unknown };
       const on =
         x !== undefined
-          ? { x: at(x, what) }
+          ? { x: at([x], what)[0]! }
           : y !== undefined
             ? lying
               ? flat(what)

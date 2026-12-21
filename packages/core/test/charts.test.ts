@@ -20109,7 +20109,14 @@ test('with horizontal, a y rule or zone and a category as x throw, and update() 
   // A lying chart takes only numbers: null, undefined, text and a Date keep its own message.
   for (const v of [null, 'a', '', new Date(0)]) for (const props of placed(v)) throws(props, flat);
   for (const props of placed(undefined).slice(1)) throws(props, flat);
-  throws({ zones: [{ x: ['a', {}] }] }, flat);
+  for (const x of [
+    ['a', {}],
+    [null, []],
+    [new Date(0), true],
+  ]) {
+    throws({ zones: [{ x }] }, end);
+    expect(() => barChart.spec({ ...base, horizontal: false, zones: [{ x }] } as never)).toThrow(end);
+  }
   const rules: Rule[] = [{ x: 0 }, { x: -2.5 }];
   const zones: Zone[] = [{ x: [0, 1] }];
   expect(() => barChart(host(), { ...base, ...BOX, rules, zones })).not.toThrow();

@@ -279,7 +279,7 @@ export type Base = {
   dataVersion?: number;
   /**
    * Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
-   * where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`.
+   * where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`.
    * By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
    */
   colors?: PerSeries<string>;
@@ -490,7 +490,7 @@ type Curve = {
 type Dashed = {
   /** Dashes every line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
   dash?: true | number[];
-  /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. */
+  /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3`; any other id already taken is numbered, as `v (2)`. */
   dashes?: PerSeries<number[]>;
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
@@ -692,7 +692,7 @@ export type ScatterProps<D> = {
     shape?: 'dot' | 'tick' | DotShape;
     /** The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half. @default 1 */
     tickWidth?: number;
-    /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. */
+    /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3`; any other id already taken is numbered, as `v (2)`. */
     shapes?: PerSeries<DotShape>;
     /** The dot radius in CSS pixels, or a field of radii, where a row with a missing r is dropped; how far a tick reaches above and below its point. @default 4 */
     r?: number | SeriesField<D>;
