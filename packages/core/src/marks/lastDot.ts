@@ -14,6 +14,8 @@ export type LastDotOptions = {
   r?: number;
   /** The y axis the line is drawn on. @default 'y' */
   yAxis?: 'y' | 'y2';
+  /** The line's group, or its label where it has no group, so the dot is focused, dimmed and hidden with it. */
+  group?: string;
 };
 
 /** The last row whose y is a finite number, or -1 for none. */
@@ -28,9 +30,9 @@ export const lastAt = (y: Col) => {
  * answers no pointer and is no row of a series. With no row that has a value it draws nothing.
  */
 export function lastDot(o: LastDotOptions): Mark {
-  const { x, y, color, r = 3, yAxis } = o;
+  const { x, y, color, r = 3, yAxis, group } = o;
   const at = lastAt(y);
   const one = (c: Col) => (at < 0 ? [] : [c[at]!]);
-  const { gl: _, ...m } = dots({ x: one(x), y: one(y), r: [r], color, yAxis });
+  const { gl: _, ...m } = dots({ x: one(x), y: one(y), r: [r], color, yAxis, group });
   return { ...quiet(m), options: o };
 }

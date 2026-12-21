@@ -35393,6 +35393,31 @@ test('lastDot() answers no pointer: onHover over it reports the line row under i
   expect(read([dot])).toBe(null);
 });
 
+test("lastDot() with its line's group is hidden, focused and dimmed with the line, by focused and by hoverFocus", () => {
+  const marks = [
+    line({ x: [0, 8], y: [0.25, 0.25], color: GREEN, label: 'A' }),
+    line({ x: [0, 8], y: [0.75, 0.75], color: BLUE, label: 'B' }),
+    lastDot({ x: [0, 8], y: [0.25, 0.25], color: RED, group: 'A' }),
+  ];
+  const el = host();
+  const chart = plot(el, { ...frame, dim: 0.3, focused: 'A', marks });
+  expect(pixel(el, 80, 75)).toEqual(RED_PIXEL);
+  chart.update({ focused: 'B' });
+  expect(pixel(el, 80, 75)[3]).toBe(77);
+  chart.update({ focused: null, hidden: ['A'] });
+  expect([reddish(pixel(el, 80, 75)), reddish(pixel(el, 78, 75))]).toEqual([false, false]);
+  chart.update({ hidden: ['B'] });
+  expect(dotAt(el, 80, 75)).toBe(true);
+
+  const hovered = host();
+  plot(hovered, { ...frame, dim: 0.3, marks, use: [hoverFocus()] });
+  hover(hovered, 40, 75);
+  expect(pixel(hovered, 80, 75)).toEqual(RED_PIXEL);
+  expect(pixel(hovered, 40, 25)[3]).toBeLessThan(100);
+  hover(hovered, 40, 25);
+  expect(pixel(hovered, 80, 75)[3]).toBe(77);
+});
+
 test('lastDot() on y2 sits on the second axis', () => {
   const el = host();
   const [x, y] = [

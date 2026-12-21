@@ -1092,7 +1092,7 @@ sunburst({ ...fromTree(tree), colors })                // frame: 'polar'
 rule({ y: 50, color })                                 // a reference line; or { x }; yAxis: 'y2' on the second axis; dash: true or [4, 2]; width; text: a string or { value, align: 'start' | 'center' | 'end', color }
 zone({ x1: 10, x2: 20, color })                        // a shaded band between two values; or { y1, y2 }; alpha; text: a string or { value, align, verticalAlign: 'top' | 'middle' | 'bottom', color }; hatch: true or { angle: 45, gap: 6, width: 1 }
 ticks({ x, y, size, color })                           // width in px, default 1
-lastDot({ x, y, color })                               // a dot on the line's last row with a finite y, answering no pointer; r: radius in px, default 3; yAxis: 'y2'
+lastDot({ x, y, color })                               // a dot on the line's last row with a finite y, answering no pointer; r: radius in px, default 3; yAxis: 'y2'; group: the line's group or label, to dim and hide with it
 noHit(bar({ x, y, color }))                            // any mark, answering no pointer: no hit for onHover, onClick or the cursor, no hoverColor or focus where the pointer is; a tooltip by x, the legend, the table and the keys still give its rows; in a stack or dodge that member alone
 ```
 
