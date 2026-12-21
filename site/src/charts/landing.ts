@@ -263,10 +263,13 @@ const tiles: Record<string, (el: HTMLElement) => void> = {
 };
 
 export function tile(el: HTMLElement): void {
-  const { example, state, tile: id } = el.dataset;
+  const { example, state, props, tile: id } = el.dataset;
   if (example) {
     void load(example).then(definition =>
-      mountExample(el, definition, JSON.parse(state ?? '{}') as State, { legend: false }),
+      mountExample(el, definition, JSON.parse(state ?? '{}') as State, {
+        legend: false,
+        props: props ? (JSON.parse(props) as Record<string, unknown>) : undefined,
+      }),
     );
     return;
   }

@@ -21,6 +21,7 @@ type Tile = {
   example: string;
   tile?: string;
   state?: Record<string, unknown>;
+  props?: Record<string, unknown>;
   span?: true;
   caption?: { count: string; text: string };
 };
@@ -54,7 +55,7 @@ const wall: Tile[] = [
   { label: 'Funnel', tile: 'funnel', example: 'funnel' },
   { label: 'Band', tile: 'band', example: 'line-band', state: { curve: true } },
   { label: 'Error bars', tile: 'error', example: 'error-bars' },
-  { label: 'Combo', example: 'combo-stacked' },
+  { label: 'Combo', example: 'combo-stacked', props: { yAxis: { label: false } } },
   { label: 'Candlestick', example: 'candlesticks' },
   {
     label: 'Line',
@@ -122,6 +123,7 @@ const fromRows = examples.get('line-from-rows')!;
                 data-tile={t.tile}
                 data-example={t.tile ? undefined : t.example}
                 data-state={t.state && JSON.stringify(t.state)}
+                data-props={t.props && JSON.stringify(t.props)}
                 inert
               />
               <span class="kind">{t.label}</span>
