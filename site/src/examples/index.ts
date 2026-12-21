@@ -11,6 +11,7 @@ import barRotated from './bar-rotated';
 import barTimeTarget from './bar-time-target';
 import barTurnedLabels from './bar-turned-labels';
 import candlesticksZoom from './candlesticks-zoom';
+import comboLinesAnswer from './combo-lines-answer';
 import comboStacked from './combo-stacked';
 import heatmapColours from './heatmap-colours';
 import lineBand from './line-band';
@@ -60,6 +61,7 @@ import migrateArea from './migrate-area';
 import migrateLine from './migrate-line';
 import migrateStackedBar from './migrate-stacked-bar';
 import pieDonut from './pie-donut';
+import plotLastDot from './plot-last-dot';
 import pieBinary from './pie-binary';
 import pieOutsideLabels from './pie-outside-labels';
 import radar from './radar';
@@ -95,6 +97,7 @@ export const examples = registry([
   lineCompare,
   lineLoupe,
   sparkline,
+  plotLastDot,
   timeZone,
   twoYAxes,
   areaStacked,
@@ -116,6 +119,7 @@ export const examples = registry([
   barHorizontal,
   barRotated,
   comboStacked,
+  comboLinesAnswer,
   scatterLarge,
   bubbles,
   scatterGroups,

@@ -443,7 +443,11 @@ export type Axis = {
    * while there is one and y has no window of its own.
    */
   fit?: 'shown' | 'all' | 'window';
-  /** The text of each tick, on the built-in scale and on time(); define it once, not anew in each update. */
+  /**
+   * The text of each tick, on the built-in scale and on time(); define it once, not anew in each update. It also writes
+   * the axis' values in the default tooltip of `mount()` and `<Plot>` and the x in the loupe's caption, where a number
+   * left without it is written in full, `0.657084188911704`, not rounded.
+   */
   format?: (value: number) => string;
   /** A transformed axis, such as log(): a real value in the space the marks' columns are in, and back. */
   to?(real: number, axis: Axis): number;

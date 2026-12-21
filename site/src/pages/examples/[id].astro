@@ -50,6 +50,7 @@ const sidebar = [
   })),
   { label: 'More', links: [{ href: '/examples', label: 'All examples' }] },
 ];
+const seeAlso = (shown.see ?? []).flatMap(id => all.filter(e => e.id === id));
 const siblings = all.filter(e => e.group === shown.group);
 const at = siblings.indexOf(shown);
 const previous = siblings[at - 1];
@@ -95,6 +96,11 @@ const sections = [
         <ul>
           {shown.notes.map(n => (
             <li>{n}</li>
+          ))}
+          {seeAlso.map(e => (
+            <li>
+              See also <a href={`/examples/${e.id}`}>{e.title}</a>.
+            </li>
           ))}
           {hand?.guide && (
             <li>

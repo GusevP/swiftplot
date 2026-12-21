@@ -94,7 +94,11 @@ export type LoupeOptions = {
    * top of the line; `'window'`, an outline on the chart of what the loupe shows. @default all six
    */
   parts?: readonly ('line' | 'dot' | 'grid' | 'caption' | 'badge' | 'window')[];
-  /** The caption's text for the x read, in real units, in place of the tooltip's title; `null` shows none. */
+  /**
+   * The caption's text for the x read, in real units, in place of the tooltip's title; `null` shows none. Left out, the
+   * caption is the tooltip's title, the default one with the tooltip off too, which the x axis' `format` writes; with
+   * neither, on `plot()`, `mount()` and `<Plot>` a number is written in full, `0.657084188911704`.
+   */
   caption?: (x: number) => string | null;
   /**
    * The badge's text in place of the tooltip's value, given what is read in real units: the hit, or along x the focus'

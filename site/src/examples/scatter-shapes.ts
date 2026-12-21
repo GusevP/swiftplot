@@ -30,6 +30,22 @@ export default example({
   },
   switches: [
     {
+      id: 'glyph',
+      label: 'Glyph of B',
+      kind: 'choice',
+      values: ['triangle', 'square', 'star', 'star4'],
+      value: 'triangle',
+      sets: Object.fromEntries(
+        (['triangle', 'square', 'star', 'star4'] as const).map(g => [
+          g,
+          [
+            { prop: 'shapes.B control', value: g },
+            { prop: 'shapes.B treated', value: g },
+          ],
+        ]),
+      ),
+    },
+    {
       prop: 'grid',
       label: 'Grid',
       kind: 'choice',
@@ -41,7 +57,7 @@ export default example({
   notes: [
     'series splits the rows into four series, one per cohort and arm.',
     'shapes and colors take an object by series id, so each series gets its glyph and colour by name, whatever order the rows come in; a series left out keeps its slot of the palette.',
-    "The glyphs are 'circle', 'square', 'triangle' and 'star', each drawn inside the circle of radius r, on the canvas and on WebGL alike; the legend shows them.",
+    "The glyphs are 'circle', 'square', 'triangle', 'star' and 'star4', a star of four points, each drawn inside the circle of radius r, on the canvas and on WebGL alike; the legend shows them.",
     "grid takes 'x' for the vertical lines at the x ticks, 'y' for the horizontal ones, 'both', or false for none.",
     'The patients are made up for this page.',
   ],

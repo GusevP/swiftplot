@@ -336,6 +336,100 @@ export const SPECIMENS_18_TEXT: readonly Specimen[] = [
     { ...parts, inner: 0.6, center: { value: '7', caption: 'users' } },
   ],
 ];
+const PADDED = [
+  ['line', 'line', { ...counted, y2: 'w' }, ['xAxis', 'yAxis', 'y2Axis']],
+  ['area', 'area', { ...counted, y2: 'w' }, ['xAxis', 'yAxis', 'y2Axis']],
+  ['bar', 'bar', { ...counted, x: 'c', y2: 'w' }, ['xAxis', 'yAxis', 'y2Axis']],
+  ['bar', 'lying bar', { ...counted, x: 'c', horizontal: true }, ['xAxis', 'yAxis']],
+  ['scatter', 'scatter', { ...counted, y2: 'w' }, ['xAxis', 'yAxis', 'y2Axis']],
+  [
+    'combo',
+    'combo',
+    { ...shown, data: counts, x: 'x', lines: 'v', y2Lines: 'w' },
+    ['xAxis', 'yAxis', 'y2Axis'],
+  ],
+  ['histogram', 'histogram', BASES.histogram, ['xAxis', 'yAxis']],
+  ['boxPlot', 'boxPlot', BASES.boxPlot, ['xAxis', 'yAxis']],
+  ['candlestick', 'candlestick', BASES.candlestick, ['xAxis', 'yAxis']],
+  ['heatmap', 'heatmap', { ...BASES.heatmap, margin: {} }, ['xAxis', 'yAxis']],
+] as const;
+/** The padding SPECIMENS_20 gives one axis a specimen, 12 px more than the 8 px left out. */
+export const PADDING = 20;
+const spread = <R extends { a: number }>(list: readonly R[]) =>
+  list.map(r => ({ ...r, lo: r.a - 1, hi: r.a + 1 }));
+const whiskers = { low: 'lo', high: 'hi' };
+const ERRORED = {
+  line: { ...shown, data: spread(rows), x: 'x', y: 'a', errorBars: whiskers },
+  bar: { ...shown, data: spread(bars), x: 'c', y: 'a', errorBars: whiskers },
+  scatter: { ...shown, data: spread(rows), x: 'x', y: 'a', errorBars: whiskers },
+} as const;
+/** The series a specimen silences, the one under the points answers() points to. */
+const silenced = { field: 'b', label: 'B', hit: false };
+const single = { ...shown, data: rows, x: 'x' };
+/** A series entry with hit: false on each prop of each kind that takes one, beside the same entry without it. */
+const ENTRIES = [
+  ['line', 'y', { ...single, y: ['a', silenced] }],
+  ['line', 'y2', { ...single, y: 'a', y2: silenced }],
+  ['area', 'y', { ...single, y: ['a', silenced] }],
+  ['area', 'y2', { ...single, y: 'a', y2: silenced }],
+  ['bar', 'y', { ...shown, data: bars, x: 'c', y: [silenced, 'a'] }],
+  ['bar', 'y2', { ...shown, data: bars, x: 'c', y: 'a', y2: silenced }],
+  ['scatter', 'y', { ...single, y: silenced, y2: 'a' }],
+  ['scatter', 'y2', { ...single, y: 'a', y2: silenced }],
+  ['combo', 'lines', { ...single, lines: silenced, bars: 'a' }],
+  ['combo', 'bars', { ...single, lines: 'a', bars: silenced }],
+  ['combo', 'y2Lines', { ...single, bars: 'a', y2Lines: silenced }],
+  ['combo', 'y2Bars', { ...single, lines: 'a', y2Bars: silenced }],
+] as const;
+const answering = (p: object): object =>
+  JSON.parse(JSON.stringify(p, (k, v: unknown) => (k === 'hit' ? undefined : v))) as object;
+/**
+ * tickPadding on each axis of each kind, errorBars' colour and a percent cap, 'star4' in each list of shapes and hit:
+ * false on each chart and series entry that takes it, beside the same chart without; all of it JSON.
+ */
+export const SPECIMENS_20: readonly Specimen[] = [
+  ...PADDED.flatMap(([kind, name, p, axes]) =>
+    axes.map((a): Specimen => [kind, `${name} ${a}.tickPadding`, { ...p, [a]: { tickPadding: PADDING } }, p]),
+  ),
+  ...(['line', 'bar', 'scatter'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} errorBars.color`,
+    { ...ERRORED[kind], errorBars: { ...whiskers, color: 'rgba(255, 0, 0, 0.6)' } },
+    ERRORED[kind],
+  ]),
+  ['bar', 'bar errorBars.cap', { ...ERRORED.bar, errorBars: { ...whiskers, cap: '50%' } }, ERRORED.bar],
+  [
+    'scatter',
+    'scatter shape star4',
+    { ...BASES.scatter, shape: 'star4' },
+    { ...BASES.scatter, shape: 'star' },
+  ],
+  [
+    'scatter',
+    'scatter shapes list star4',
+    { ...BASES.scatter, shapes: ['star4', 'circle'] },
+    { ...BASES.scatter, shapes: ['star', 'circle'] },
+  ],
+  [
+    'scatter',
+    'scatter shapes object star4',
+    { ...BASES.scatter, shapes: { a: 'star4' } },
+    { ...BASES.scatter, shapes: { a: 'star' } },
+  ],
+  ...(['line', 'area', 'combo'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} points star4`,
+    { ...BASES[kind], points: { r: 5, shape: 'star4' } },
+    { ...BASES[kind], points: { r: 5, shape: 'star' } },
+  ]),
+  ...(['line', 'area', 'bar', 'scatter', 'combo'] as const).map((kind): Specimen => [
+    kind,
+    `${kind} hit`,
+    { ...BASES[kind], hit: false },
+    BASES[kind],
+  ]),
+  ...ENTRIES.map(([kind, prop, p]): Specimen => [kind, `${kind} ${prop} entry hit`, p, answering(p)]),
+];
 export const ALL_SPECIMENS = [
   ...SPECIMENS,
   ...SPECIMENS_14,
@@ -344,6 +438,7 @@ export const ALL_SPECIMENS = [
   ...SPECIMENS_17,
   ...SPECIMENS_18,
   ...SPECIMENS_18_TEXT,
+  ...SPECIMENS_20,
 ];
 
 /** The chart function of each specimen's kind. */

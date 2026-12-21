@@ -101,6 +101,8 @@ type Page = {
   group: string;
   tags: readonly string[];
   notes: readonly string[];
+  /** Listed examples the notes end on, by id, each naming this one back. */
+  see?: readonly string[];
 };
 
 export type EasyExample = Page & {

@@ -12,6 +12,7 @@ import {
   type Example,
   type Switch,
 } from '../src/examples/define';
+import { listed } from '../src/examples/index';
 import { call, col, contents, fn, omit, type Rows } from '../src/examples/tree';
 import { easyCombo, easyLine, easyLive, easyTree, live } from './plot-definitions';
 
@@ -269,6 +270,13 @@ test('checkedStates() gives every combination of up to four switches, else each 
     { e: true },
     { a: 'x', b: true, c: true, d: true, e: true },
   ]);
+});
+
+test('each example an example sees is listed and sees it back', () => {
+  const seen = listed.filter(e => e.see?.length);
+  expect(seen.map(e => e.id)).toEqual(expect.arrayContaining(['sparkline', 'plot-last-dot']));
+  for (const e of seen)
+    for (const id of e.see!) expect(listed.find(o => o.id === id)?.see, `${e.id} sees ${id}`).toContain(e.id);
 });
 
 test('referencePath() gives the kebab-case reference URL', () => {

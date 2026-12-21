@@ -327,6 +327,22 @@ for the values it writes on a horizontal bar chart's group. It
 adds nothing to the live region, the table, `toBlob()` or a print. A redraw that takes longer than a frame leaves the
 box blank while the mouse moves and draws once it rests for 100 ms.
 
+### A long number in the tooltip or the loupe
+
+The loupe's caption is the tooltip's title: on `mount()` and `<Plot>` the default one, which they build with
+`tooltip: false` too, and on `plot()` with `loupe()` and no tooltip the x axis' own text. Either writes the x in the
+x axis' `format`; with none, a number is written in full, `0.657084188911704` where a chart from data writes `0.66`.
+The default tooltip of `mount()` and `<Plot>` writes its title and values so, up to 15 significant digits. Give the
+axis a `format` to shorten them all. The charts from data write two decimals and take `xAxis.valueFormat` for the
+tooltip and the caption, beside `xAxis.format` for the ticks.
+
+```js
+mount(el, { x: { label: 'Months' }, marks, loupe: true });
+// the caption reads 0.657084188911704
+mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true });
+// the caption reads 0.7
+```
+
 ## Numbers in a locale
 
 `locale`, a language tag such as `'de-DE'` or a list of them as `Intl.NumberFormat` takes it, writes a chart's numbers
@@ -408,8 +424,8 @@ where what was hit stands for no single row, such as a histogram bin or a stack'
 leave it out. [Click to pin](/examples/click-pin) names each cafe by `source` and picks it out by `row`.
 
 The lines of `lineChart` and `comboChart` answer the pointer: `onHover`, `onClick`, the cursor and a nearest tooltip
-get the row of the line within `reach`. `hit: false` turns that off, and in `plot()` a `line()` answers only given
-`hit: nearestOnLine`, imported from `swiftplot`. On a step line the row is the one whose level the step holds there, on
+get the row of the line within `reach`. In `plot()` a `line()` answers only given `hit: nearestOnLine`, imported
+from `swiftplot`. On a step line the row is the one whose level the step holds there, on
 another line the nearer end of the segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still
 reads the row nearest the pointer's x. In [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its
 share and the number at risk.
@@ -438,6 +454,36 @@ A tooltip that reads by x, `tooltip({ mode: 'x' })`, lists a row for each bar se
 histogram bin, holds the pointer's x, and none where no bar does, never a neighbour's. `hoverFocus()` in that mode
 lights that bar over its whole column, in its `hoverColor`, unless a line within 30 px, or `reach`, is lit first. That
 is `plot()`, `mount()`, `comboChart` and an upright `barChart`, which reads its whole column.
+
+### A series the pointer passes by
+
+Every mark answers the pointer the same way, and a mark can opt out. `hit: false` on `lineChart`, `areaChart`,
+`barChart`, `scatterChart` or `comboChart` silences every series of the chart, and on a series entry,
+`{ field, label, hit: false }`, that series alone, an entry's own winning over the chart's; a chart split by a
+`series` field takes the chart's `hit` only, and a `hit` that is not `true` or `false` throws. On `plot()`,
+`noHit(mark)`, imported from `swiftplot`, gives the mark back answering nothing; in a stack or a dodge it silences
+that member alone.
+
+A silenced series loses what the pointer gives: it is no hit in what `onHover` and `onClick` report, it brings no
+pointer cursor, it takes no `hoverColor`, and `hoverFocus()` does not light it where the pointer is; its error bars go
+quiet with it. It keeps everything else: its row in a tooltip that reads by x, though never the bold one, its read
+dot, the legend, the table, and a keyboard stop on every row, read out in the live region as before. So the keys still
+reach every value, and `hit` is about the pointer alone.
+
+Silenced bars under a line are the usual case: the pointer inside a bar reads the line instead. With `reach: Infinity`
+the line answers anywhere in the plot, so a tooltip or `onHover` of your own always has its row:
+
+```js
+comboChart(el, {
+  data: rows,
+  lines: 'temperature',
+  y2Bars: { field: 'rain', label: 'Rain', hit: false },
+  reach: Infinity,
+});
+plot(el, { marks: [noHit(bar({ x1, x2, y, color })), line({ x, y: t, color, hit: nearestOnLine })] });
+```
+
+[A line that answers over bars](/examples/combo-lines-answer) switches the bars' `hit` and the reach.
 
 `pointer: { x, y }` makes `hover()` and each of its three parts show what they do as if the user's pointer were there, and
 `onPointerChange` reports the user's, with `null` as it leaves. On `plot()` it is a feature, `onPointerChange(cb)` in `use`, as `onClick(cb)`,
@@ -497,9 +543,10 @@ corner.
 - `onHover(hover)` gets `{ px, py, hit }` as the pointer moves over the plot, and again when a zoom, new data or a resize
   changes what is under it at rest. `hit` is the one `onClick` gets at the same `reach`, with the `px` and `py` it is
   anchored at, such as a dot's centre; it is `null` with nothing within `reach` (20 px by default) and no dot the pointer
-  is inside. A line answers by default on `lineChart` and `comboChart` (`hit: false` turns it off) and on `line()` given
+  is inside. A line answers by default on `lineChart` and `comboChart` and on `line()` given
   `hit: nearestOnLine`, and within 20 px it answers ahead of a bar or another filled shape the pointer is inside; an
-  area answers no pointer. `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
+  area answers no pointer. A series given `hit: false`, or a mark wrapped in `noHit()`, answers none
+  ([A series the pointer passes by](#a-series-the-pointer-passes-by)). `onHover(null)` comes once as the pointer leaves the plot or a drag starts.
 - `onHover(cb, { mode: 'x' })` and `onClick(cb, { mode: 'x' })` add `rows`, the list `after()` is given, read at the x
   a tooltip by x reads: to the hover, and to a click's second argument beside x and y. Left out, nothing more is
   read. The charts from data, `mount()`, `<Plot>`, the element, React and Vue have no place for the option and add

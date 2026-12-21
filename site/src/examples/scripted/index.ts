@@ -250,4 +250,19 @@ export const scripted: readonly ScriptedExample[] = [
       'In Vue, tell the compiler the tag is an element: compilerOptions.isCustomElement = tag => tag === "swift-plot".',
     ],
   },
+  {
+    kind: 'scripted',
+    group: 'Bar',
+    tags: ['compare'],
+    id: 'axis-tick-padding',
+    title: 'Room under the axis',
+    summary:
+      'Five made-up regions and their sales, with a symbol for each trend between the axis and its labels, placed from onLayout.',
+    notes: [
+      "xAxis.tickPadding is the gap in CSS pixels from the plot's edge to the tick labels, 8 when left out, scaled with the font; here 26 leaves a row for the symbols. yAxis and y2Axis take it too, and 0 puts the labels at the edge.",
+      'The margin is fitted with it, so the plot shrinks by what the padding adds; a margin you set is kept as given, and the labels still move.',
+      'onLayout gives height and margin, so the bottom of the plot is height - margin.bottom, and xPx gives each category its middle: category i is at xPx(i).',
+      'The sales are made up for this page.',
+    ],
+  },
 ];

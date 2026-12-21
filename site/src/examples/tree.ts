@@ -25,12 +25,14 @@ import {
   heatmap,
   hover,
   hoverFocus,
+  lastDot,
   legend,
   light,
   line,
   log,
   loupe,
   monotoneX,
+  nearestOnLine,
   palette,
   paletteDark,
   radar,
@@ -64,6 +66,7 @@ const marks = {
   errorBars,
   funnel,
   heatmap,
+  lastDot,
   line,
   radar,
   radialBars,
@@ -90,7 +93,7 @@ const features = {
 };
 const scales = { linear: (o: Axis): Axis => o, time, log, band, bare };
 const helpers = { bands, bin, fiveNumbers, fromLinks, fromTree, gradient, sequential, stack };
-const refs = { brand, dark, light, monotoneX, palette, paletteDark };
+const refs = { brand, dark, light, monotoneX, nearestOnLine, palette, paletteDark };
 
 export type MarkName = keyof typeof marks;
 export const markNames = Object.keys(marks) as MarkName[];

@@ -25,5 +25,7 @@ export default example({
     "sparkline is for a tile as small as 120 × 32 px: it hides the axes, the grid and the legend, fits each axis to the data and runs the plot out to the edges, short of half the line's width.",
     '{ last: true } puts a dot on the last point with a value, which answers no pointer. The tooltip and the keys stay.',
     'An axis, grid, legend or margin given is kept, with room for its labels. areaChart takes sparkline too.',
+    'On plot() the dot is lastDot(), beside a line() mark.',
   ],
+  see: ['plot-last-dot'],
 });
