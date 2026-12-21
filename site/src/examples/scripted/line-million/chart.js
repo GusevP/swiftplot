@@ -4,7 +4,7 @@ import { lineChart } from 'swiftplot/charts';
  * A random walk of n steps: x is the step, y where the walk has got to.
  * @param {number} n
  */
-export function walk(n) {
+function walk(n) {
   const x = new Float64Array(n);
   const y = new Float64Array(n);
   for (let i = 0, v = 0; i < n; i++) {
@@ -15,10 +15,12 @@ export function walk(n) {
   return { x, y };
 }
 
+export const steps = walk(1_000_000);
+
 /** @param {HTMLElement} el */
 export function mount(el) {
   const chart = lineChart(el, {
-    data: walk(1_000_000),
+    data: steps,
     x: 'x',
     y: 'y',
     xAxis: { label: 'Step' },

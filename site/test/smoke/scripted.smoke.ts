@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { scripted } from '../../src/examples/index';
-import { hover, inWords, loupeOf, tooltipOf, watch } from './charts';
+import { hover, inWords, loupeOf, tooltipOf, watch, xTicks, zoomIn } from './charts';
 
 const demo = (page: Page) => page.locator('[data-scripted] .chart');
 
@@ -283,6 +283,35 @@ test('/examples/hover-own-tooltip shows its card by the bar pointed at, and its 
   expect(await painted(demo(page), amber)).toBe(0);
   await page.mouse.move(0, 0);
   await expect(card).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('/examples/line-million keeps its zoom and its walk through a theme switch', async ({ page }) => {
+  const errors = watch(page);
+  const canvas = await open(page, 'line-million');
+  const chart = demo(page);
+  const whole = await xTicks(chart);
+  await zoomIn(page, chart);
+  await expect.poll(() => xTicks(chart)).not.toEqual(whole);
+  await page.waitForTimeout(600);
+  const zoomed = await xTicks(chart);
+  const read = async () => {
+    await page.mouse.move(0, 0);
+    await hover(page, chart);
+    await expect(tooltipOf(chart)).toBeVisible();
+    return tooltipOf(chart).textContent();
+  };
+  const before = await read();
+  await page.mouse.move(0, 0);
+  await canvas.evaluate(c => Object.assign(window, { walkCanvas: c }));
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.waitForTimeout(300);
+  expect(await canvas.evaluate(c => c === (window as unknown as { walkCanvas: unknown }).walkCanvas)).toBe(
+    true,
+  );
+  expect(await xTicks(chart)).toEqual(zoomed);
+  expect(await read()).toBe(before);
   expect(errors).toEqual([]);
 });
 

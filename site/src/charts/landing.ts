@@ -70,10 +70,9 @@ function draw(el: HTMLElement, build: Build, fixed: Omit<Options, 'marks'> = {})
 
 type Walk = { x: Float64Array; y: Float64Array };
 const lineMillion = Object.values(
-  import.meta.glob<{ walk: (n: number) => Walk }>('../examples/scripted/line-million/chart.js'),
+  import.meta.glob<{ steps: Walk }>('../examples/scripted/line-million/chart.js'),
 )[0]!;
-let millionWalk: Promise<Walk> | undefined;
-const aMillion = () => (millionWalk ??= lineMillion().then(m => m.walk(1_000_000)));
+const aMillion = () => lineMillion().then(m => m.steps);
 
 const t = seq(40, i => i);
 const columns = 10;
@@ -275,8 +274,8 @@ export async function million(
   count: HTMLElement,
   sizes: readonly HTMLButtonElement[],
 ): Promise<void> {
-  const { walk } = await lineMillion();
-  let shown = await aMillion();
+  const all = await aMillion();
+  let shown = all;
   const build: Build = ({ c }) => ({
     marks: [line({ ...shown, color: c[0]!, label: 'Walk', width: 2, fill: gradient(0.18, 0) })],
     description: `A random walk of ${whole(shown.x.length)} points`,
@@ -287,9 +286,9 @@ export async function million(
     use: [zoom({ wheel: 'plain' }), hover({ mode: 'x', title: whole, value: v => v.toFixed(2) })],
   });
   for (const button of sizes)
-    button.addEventListener('click', async () => {
+    button.addEventListener('click', () => {
       const n = Number(button.dataset.n);
-      shown = n === 1_000_000 ? await aMillion() : walk(n);
+      shown = { x: all.x.subarray(0, n), y: all.y.subarray(0, n) };
       chart.update({ ...build(look()), view: {} });
       count.textContent = `${whole(n)} points`;
       for (const other of sizes) other.setAttribute('aria-pressed', String(other === button));

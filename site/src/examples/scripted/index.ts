@@ -98,6 +98,7 @@ export const scripted: readonly ScriptedExample[] = [
     group: 'Line',
     tags: ['large', 'zoom'],
     id: 'line-million',
+    followsTheme: true,
     title: 'A line of a million points',
     summary: 'A random walk of a million steps as one line that stays quick to zoom and pan.',
     notes: [

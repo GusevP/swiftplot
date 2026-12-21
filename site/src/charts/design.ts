@@ -27,6 +27,7 @@ function start(section: HTMLElement, host: HTMLElement, { months, randomDesign, 
   const swatches = [...section.querySelectorAll<HTMLElement>('.swatch')];
   const toggle = section.querySelector<HTMLButtonElement>('[data-design="toggle"]')!;
   const next = section.querySelector<HTMLButtonElement>('[data-design="next"]')!;
+  const copy = section.querySelector<HTMLButtonElement>('[data-copy]')!;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   const site = () => {
@@ -48,7 +49,7 @@ function start(section: HTMLElement, host: HTMLElement, { months, randomDesign, 
 
   let design: Design | undefined;
   const show = (colors: readonly string[]) => {
-    code.textContent = JSON.stringify(design ? propsOf(design, keys.line) : {}, null, 2);
+    code.textContent = JSON.stringify(design ? propsOf(design, keys.line) : site(), null, 2);
     swatches.forEach((s, i) => (s.style.background = colors[i] ?? ''));
   };
   const draw = () => {
@@ -60,7 +61,7 @@ function start(section: HTMLElement, host: HTMLElement, { months, randomDesign, 
   };
 
   let paused = false;
-  let hovered = false;
+  let hovered = host.matches(':hover');
   let selecting = false;
   const sync = everyWhileVisible(panel, every, draw, () => paused || hovered || selecting);
   const pause = (on: boolean) => {
@@ -74,13 +75,16 @@ function start(section: HTMLElement, host: HTMLElement, { months, randomDesign, 
   };
   motion();
   reduced.addEventListener('change', motion);
+  next.disabled = copy.disabled = false;
+  const focused = document.activeElement;
+  if (focused && section.contains(focused) && focused.matches(':focus-visible')) pause(true);
 
   toggle.addEventListener('click', () => pause(!paused));
   next.addEventListener('click', () => {
     pause(true);
     draw();
   });
-  section.querySelector('[data-copy]')!.addEventListener('click', () => pause(true));
+  copy.addEventListener('click', () => pause(true));
   host.addEventListener('pointerenter', () => {
     hovered = true;
     sync();

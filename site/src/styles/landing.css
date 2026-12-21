@@ -669,11 +669,7 @@
   }
 }
 
-@media (max-width: 560px) {
-  .lead h1 {
-    font-size: 19vw;
-  }
-
+@media (max-width: 600px) {
   .wall {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -686,6 +682,12 @@
   .wall .chart:is([data-tile='donut'], [data-tile='radar'], [data-tile='sunburst'], [data-tile='radial']) {
     margin: 6px 0;
     height: 108px;
+  }
+}
+
+@media (max-width: 560px) {
+  .lead h1 {
+    font-size: 19vw;
   }
 
   .big3 {
