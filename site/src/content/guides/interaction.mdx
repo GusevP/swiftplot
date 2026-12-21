@@ -332,11 +332,14 @@ box blank while the mouse moves and draws once it rests for 100 ms.
 The loupe's caption is the tooltip's title: on `mount()` and `<Plot>` the default one, which they build with
 `tooltip: false` too, and on `plot()` with `loupe()` and no tooltip the x axis' own text. Either writes the x in the
 x axis' `format`; with none, a number is written in full, `0.657084188911704` where a chart from data writes `0.66`.
-The default tooltip of `mount()` and `<Plot>` writes its title and values so, up to 15 significant digits. Give the
+The default tooltip of `mount()` and `<Plot>` writes its title and values so, up to 15 significant digits, dropping only
+a rounding error such as that of `0.1 + 0.2`; the x axis' own text of `plot()` is the locale's number, `String` with
+no locale, that error and all. Give the
 axis a `format` to shorten them all. The charts from data write two decimals and take `xAxis.valueFormat` for the
 tooltip and the caption, beside `xAxis.format` for the ticks.
 
 ```js
+import 'swiftplot/loupe'; // once in the app, or the chart draws no loupe
 mount(el, { x: { label: 'Months' }, marks, loupe: true });
 // the caption reads 0.657084188911704
 mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true });
@@ -457,7 +460,7 @@ is `plot()`, `mount()`, `comboChart` and an upright `barChart`, which reads its 
 
 ### A series the pointer passes by
 
-Every mark answers the pointer the same way, and a mark can opt out. `hit: false` on `lineChart`, `areaChart`,
+Every mark that answers the pointer can opt out the same way. `hit: false` on `lineChart`, `areaChart`,
 `barChart`, `scatterChart` or `comboChart` silences every series of the chart, and on a series entry,
 `{ field, label, hit: false }`, that series alone, an entry's own winning over the chart's; a chart split by a
 `series` field takes the chart's `hit` only, and a `hit` that is not `true` or `false` throws. On `plot()`,

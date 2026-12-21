@@ -97,7 +97,8 @@ export type LoupeOptions = {
   /**
    * The caption's text for the x read, in real units, in place of the tooltip's title; `null` shows none. Left out, the
    * caption is the tooltip's title, the default one with the tooltip off too, which the x axis' `format` writes; with
-   * neither, on `plot()`, `mount()` and `<Plot>` a number is written in full, `0.657084188911704`.
+   * neither, `mount()` and `<Plot>` write a number in up to 15 significant digits, `0.657084188911704`, and `plot()`
+   * with no tooltip the locale's number, `String` with no locale, rounding errors and all.
    */
   caption?: (x: number) => string | null;
   /**

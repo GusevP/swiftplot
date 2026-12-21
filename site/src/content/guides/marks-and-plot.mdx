@@ -66,13 +66,16 @@ the focus dims.
 ## A long number in the tooltip or the loupe
 
 With no `format`, `mount()` and `<Plot>` write a number in the default tooltip in full, up to 15 significant digits,
-`0.657084188911704`, by design: they do not know the data's precision. The loupe's caption is that tooltip's title,
-with `tooltip: false` too, and on `plot()` with `loupe()` and no tooltip the x axis' own text, so it reads the same.
+`0.657084188911704`, by design: they do not know the data's precision. Only a rounding error is dropped, so
+`0.1 + 0.2` reads `0.3`. The loupe's caption is that tooltip's title, with `tooltip: false` too; on `plot()` with
+`loupe()` and no tooltip it is the x axis' own text, a number in the locale's digits, `String` with no locale, where
+`0.1 + 0.2` reads `0.30000000000000004`.
 An axis' `format` writes its ticks, the tooltip's title or values and the caption at once. The charts from data write
 two decimals, `0.66`, and take `xAxis.valueFormat` for the tooltip and the caption alone, beside `xAxis.format` for
 the ticks; more in [the loupe](/guides/interaction#a-closer-look-the-loupe).
 
 ```js
+import 'swiftplot/loupe'; // once in the app, or the chart draws no loupe
 mount(el, { x: { label: 'Months' }, marks, loupe: true }); // the caption reads 0.657084188911704
 mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true }); // 0.7
 ```
@@ -497,16 +500,7 @@ room it leaves is the app's: `onLayout` gives `height` and `margin`, so the plot
 `height - margin.bottom`, and `xPx(i)` is the middle of category `i`. [Room under the axis](/examples/axis-tick-padding)
 puts a symbol for each region's trend there:
 
-```js
-const chart = barChart(el, { data: rows, x: 'region', y: 'sales', xAxis: { tickPadding: 26 } });
-chart.update({
-  onLayout({ height, margin, xPx }) {
-    marks.forEach((m, i) =>
-      Object.assign(m.style, { left: `${xPx(i)}px`, top: `${height - margin.bottom + 6}px` }),
-    );
-  },
-});
-```
+<GuideExample id="axis-tick-padding" />
 
 An easy chart hides an axis with `xAxis: false` or `yAxis: false`: no ticks, tick text or title, and the same domain
 as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the

@@ -208,6 +208,13 @@ describe('resolve()', () => {
     expect(resolve(on, { 'xAxis.label': false })).toEqual({ data: rows, x: 'day' });
   });
 
+  test("A line that answers over bars gives reach 20 at '20 px' and Infinity at 'Infinity'", () => {
+    const shown = listed.find(e => e.id === 'combo-lines-answer') as EasyExample;
+    expect(resolve(shown, {}).reach).toBe(20);
+    expect(resolve(shown, { reach: '20 px' }).reach).toBe(20);
+    expect(resolve(shown, { reach: 'Infinity' }).reach).toBe(Infinity);
+  });
+
   test('one easy switch with sets changes two props and leaves a third out', () => {
     expect(switchKey(easyCombo.switches[0]!)).toBe('y2');
     expect(resolve(easyCombo, {})).toMatchObject({ y2Bars: 'n', yAxis: { label: 'v' } });

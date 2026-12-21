@@ -93,7 +93,8 @@ return <Plot y={y} marks={marks} tooltip={tip} a11y={tip} table={{ tip, x: 'Day'
 With no `format`, `Plot` writes a number in its default tooltip in full, up to 15 significant digits,
 `0.657084188911704`, by design, and the loupe's caption, which is that tooltip's title with `tooltip={false}` too,
 reads the same. An axis' `format` writes the ticks, the tooltip and the caption at once; the easy charts' components
-write two decimals and take `xAxis.valueFormat`.
+write two decimals and take `xAxis.valueFormat`. The loupe needs `import 'swiftplot/loupe'` once in the app, beside
+the components' import, or the chart draws none:
 
 ```tsx
 <Plot x={{ label: 'Months', format: (v: number) => v.toFixed(1) }} marks={marks} loupe /> // the caption reads 0.7

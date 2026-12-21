@@ -26,6 +26,21 @@ test('/guides/getting-started draws both charts, the second with the one field i
   expect(errors).toEqual([]);
 });
 
+test('/guides/marks-and-plot draws Room under the axis, a symbol under each bar between the axis and its labels', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await page.goto('/guides/marks-and-plot');
+  const chart = page.locator('.doc [data-scripted="axis-tick-padding"] .chart');
+  await expectChartDrawn(page, chart);
+  const symbols = chart.locator('span', { hasText: /^[▲▼●]$/ });
+  await expect(symbols).toHaveCount(5);
+  const plot = (await chart.locator('canvas').first().boundingBox())!;
+  for (const box of await Promise.all((await symbols.all()).map(s => s.boundingBox())))
+    expect(box!.y).toBeGreaterThan(plot.y + plot.height * 0.6);
+  expect(errors).toEqual([]);
+});
+
 test('the framework select changes every code block and every framework-specific sentence', async ({
   page,
 }) => {
@@ -177,11 +192,11 @@ test("on marks-and-plot, a switch on one example leaves the other's chart and co
   expect(errors).toEqual([]);
 });
 
-test('every chart on marks-and-plot is a Plot in its React and Vue code, showing what the guide describes', async ({
+test('every chart from a definition on marks-and-plot is a Plot in its React and Vue code, showing what the guide describes', async ({
   page,
 }) => {
   await page.goto('/guides/marks-and-plot');
-  const scopes = await page.locator('.doc [data-scope]').all();
+  const scopes = await page.locator('.doc [data-scope]:not(:has([data-scripted]))').all();
   expect(scopes).toHaveLength(4);
   for (const fw of ['react', 'vue']) {
     await page.getByLabel('Framework').selectOption(fw);

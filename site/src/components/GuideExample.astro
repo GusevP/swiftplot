@@ -1,8 +1,11 @@
 ---
-import { defaults } from '../codegen/index';
+import { defaults, frameworks } from '../codegen/index';
+import { tokenize } from '../codegen/tokens';
 import { fixtures } from '../examples/fixtures';
-import { findExample } from '../examples/index';
+import { findExample, scripted } from '../examples/index';
+import { scriptedCode } from '../examples/scripted/code';
 import { reference } from '../reference/index';
+import Code from './Code.astro';
 import DataDownload from './DataDownload.astro';
 import Example from './Example.astro';
 import ExampleCode from './ExampleCode.astro';
@@ -13,14 +16,37 @@ interface Props {
 }
 
 const { id, prefix } = Astro.props;
-const definition = findExample(id) ?? fixtures.find(e => e.id === id);
-if (!definition) throw new Error(`the guide embeds "${id}", which is not an example`);
-const chartDefaults = definition.kind === 'plot' ? {} : defaults(reference[definition.chart]);
-const { file } = definition.data;
+const hand = scripted.find(e => e.id === id);
+const definition = hand ? undefined : (findExample(id) ?? fixtures.find(e => e.id === id));
+if (!hand && !definition) throw new Error(`the guide embeds "${id}", which is not an example`);
+const chartDefaults = !definition || definition.kind === 'plot' ? {} : defaults(reference[definition.chart]);
 ---
 
-<div data-scope>
-  <ExampleCode definition={definition} defaults={chartDefaults} live prefix={prefix} />
-  <p><DataDownload file={file} />, the {definition.data.kind === 'json' ? 'data' : 'rows'} the code imports.</p>
-  <Example definition={definition} defaults={chartDefaults} small />
-</div>
+{
+  definition ? (
+    <div data-scope>
+      <ExampleCode definition={definition} defaults={chartDefaults} live prefix={prefix} />
+      <p>
+        <DataDownload file={definition.data.file} />, the {definition.data.kind === 'json' ? 'data' : 'rows'} the code
+        imports.
+      </p>
+      <Example definition={definition} defaults={chartDefaults} small />
+    </div>
+  ) : (
+    <div data-scope>
+      {(Object.keys(frameworks) as (keyof typeof frameworks)[]).map(fw => (
+        <Code label={frameworks[fw].file} tokens={tokenize(scriptedCode[id]![fw])} for={fw} />
+      ))}
+      <div class="demo small" data-scripted={id}>
+        <div class="chart" />
+      </div>
+    </div>
+  )
+}
+
+<script>
+  import { loadScripted } from '../charts/mount';
+
+  for (const demo of document.querySelectorAll<HTMLElement>('.doc [data-scripted]'))
+    void loadScripted(demo.dataset.scripted!).then(mount => mount(demo.querySelector<HTMLElement>('.chart')!));
+</script>

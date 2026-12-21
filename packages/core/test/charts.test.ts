@@ -27655,7 +27655,50 @@ test("acceptance: the specimens of 0.18 give rules and zones their dash, width, 
   }
 });
 
-test('acceptance: the specimens of 0.20 give tickPadding to every kind and axis the schema gives it, errorBars a colour and a percent cap, star4 to every list of shapes and hit to every chart and entry that take them, each shown', () => {
+/** Draws each specimen of SPECIMENS_20 that `which` takes with its prop and without, and checks the difference it makes. */
+const showsSpecimens = (which: (name: string) => boolean) => {
+  const pointed = (p: object, kind: keyof typeof CHARTS, swept: boolean) => {
+    const el = host();
+    const calls = { onHover: vi.fn(), onLayout: vi.fn() };
+    (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls });
+    if (swept) for (let x = 5; x < 300; x += 10) for (let y = 5; y < 200; y += 10) hover(el, x, y);
+    const hits = calls.onHover.mock.calls.flatMap(([h]) => (h as Hover | null)?.hit ?? []);
+    return { el, layout: calls.onLayout.mock.lastCall![0] as Layout, labels: hits.map(h => h.mark.label) };
+  };
+  const sides = { x: 'bottom', y: 'left', y2: 'right' } as const;
+  for (const [kind, name, props, without] of SPECIMENS_20.filter(([, name]) => which(name))) {
+    const [on, off] = [props, without].map(p => pointed(p, kind, name.endsWith(' hit'))) as [
+      ReturnType<typeof pointed>,
+      ReturnType<typeof pointed>,
+    ];
+    if (name.endsWith('.tickPadding'))
+      for (const a of AXES.filter(a => `${a}Axis` in props))
+        expect(on.layout.margin[sides[a]] - off.layout.margin[sides[a]], `${name} ${a}`).toBeCloseTo(
+          PADDING - 8,
+          6,
+        );
+    else if (kind === 'area' && name.endsWith(' hit')) {
+      // An area answers no pointer either way: what it gives up is the focus where the pointer is.
+      expect([on.labels, off.labels], name).toEqual([[], []]);
+      const [lit, unlit] = [props, without].map(
+        p => answered((el, calls) => areaChart(el, { ...p, ...calls } as never)).seen.lit,
+      );
+      expect(lit, name).not.toEqual(unlit);
+    } else if (name.endsWith(' entry hit')) {
+      expect(off.labels, name).toContain('B');
+      expect(on.labels, name).not.toContain('B');
+      expect(on.labels.length, name).toBeGreaterThan(0);
+    } else if (name.endsWith(' hit')) {
+      expect(off.labels.length, name).toBeGreaterThan(0);
+      expect(on.labels, name).toEqual([]);
+    } else {
+      const drawn = (r: typeof on) => [...r.el.querySelectorAll('canvas')].map(c => c.toDataURL());
+      expect(drawn(on), name).not.toEqual(drawn(off));
+    }
+  }
+};
+
+test('acceptance: the specimens of 0.20 give tickPadding to every kind and axis the schema gives it, errorBars a colour and a percent cap, star4 to every list of shapes and hit to every chart and entry that take them', () => {
   const named = (end: string) => SPECIMENS_20.filter(([, name]) => name.endsWith(end));
   const covered = new Map<string, Set<string>>();
   for (const [kind, , props] of named('.tickPadding'))
@@ -27705,46 +27748,14 @@ test('acceptance: the specimens of 0.20 give tickPadding to every kind and axis 
       .map(([kind, name]) => `${kind} ${name.split(' ')[1]}`)
       .sort(),
   ).toEqual(props(q => !!q.enum?.includes('star4')).sort());
+});
 
-  const pointed = (p: object, kind: keyof typeof CHARTS) => {
-    const el = host();
-    const calls = { onHover: vi.fn(), onLayout: vi.fn() };
-    (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls });
-    for (let x = 5; x < 300; x += 10) for (let y = 5; y < 200; y += 10) hover(el, x, y);
-    const hits = calls.onHover.mock.calls.flatMap(([h]) => (h as Hover | null)?.hit ?? []);
-    return { el, layout: calls.onLayout.mock.lastCall![0] as Layout, labels: hits.map(h => h.mark.label) };
-  };
-  const sides = { x: 'bottom', y: 'left', y2: 'right' } as const;
-  for (const [kind, name, props, without] of SPECIMENS_20) {
-    const [on, off] = [props, without].map(p => pointed(p, kind)) as [
-      ReturnType<typeof pointed>,
-      ReturnType<typeof pointed>,
-    ];
-    if (name.endsWith('.tickPadding'))
-      for (const a of AXES.filter(a => `${a}Axis` in props))
-        expect(on.layout.margin[sides[a]] - off.layout.margin[sides[a]], `${name} ${a}`).toBeCloseTo(
-          PADDING - 8,
-          6,
-        );
-    else if (kind === 'area' && name.endsWith(' hit')) {
-      // An area answers no pointer either way: what it gives up is the focus where the pointer is.
-      expect([on.labels, off.labels], name).toEqual([[], []]);
-      const [lit, unlit] = [props, without].map(
-        p => answered((el, calls) => areaChart(el, { ...p, ...calls } as never)).seen.lit,
-      );
-      expect(lit, name).not.toEqual(unlit);
-    } else if (name.endsWith(' entry hit')) {
-      expect(off.labels, name).toContain('B');
-      expect(on.labels, name).not.toContain('B');
-      expect(on.labels.length, name).toBeGreaterThan(0);
-    } else if (name.endsWith(' hit')) {
-      expect(off.labels.length, name).toBeGreaterThan(0);
-      expect(on.labels, name).toEqual([]);
-    } else {
-      const drawn = (r: typeof on) => [...r.el.querySelectorAll('canvas')].map(c => c.toDataURL());
-      expect(drawn(on), name).not.toEqual(drawn(off));
-    }
-  }
+test('acceptance: each specimen of 0.20 that is no hit is shown, tickPadding in the margin it adds and the rest in the pixels', () => {
+  showsSpecimens(name => !name.endsWith(' hit'));
+});
+
+test('acceptance: each hit specimen of 0.20 takes the series or the chart out of what the pointer answers', () => {
+  showsSpecimens(name => name.endsWith(' hit'));
 });
 
 const STRUCTURED = { title: 'T', rows: [{ label: 'L', value: 'V' }] };

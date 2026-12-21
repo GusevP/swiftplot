@@ -1189,10 +1189,13 @@ read once, and a `tooltip()` or `hover()` there stands in place of the prop.
 ### A long number in the tooltip or the loupe
 
 With no `format`, `mount()` and `<Plot>` write a number in the default tooltip in full, up to 15 significant digits,
-`0.657084188911704`, by design: they do not know the data's precision. The loupe's caption is that tooltip's title,
-with `tooltip: false` too, and on `plot()` with `loupe()` and no tooltip the x axis' own text, so it reads the same.
+`0.657084188911704`, by design: they do not know the data's precision. Only a rounding error is dropped, so
+`0.1 + 0.2` reads `0.3`. The loupe's caption is that tooltip's title, with `tooltip: false` too; on `plot()` with
+`loupe()` and no tooltip it is the x axis' own text, a number in the locale's digits, `String` with no locale, where
+`0.1 + 0.2` reads `0.30000000000000004`.
 An axis' `format` writes its ticks, the tooltip's title or values and the caption at once:
-`mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true })` writes `0.7`. The easy charts
+`mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true })`, with
+`import 'swiftplot/loupe'` once in the app, writes `0.7`. The easy charts
 write two decimals, `0.66`, and take `xAxis.valueFormat` for the tooltip and the caption alone, beside `xAxis.format`
 for the ticks.
 
