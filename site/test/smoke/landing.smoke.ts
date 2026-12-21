@@ -213,6 +213,11 @@ test('every wall tile links to a page that exists', async ({ page }) => {
   await page.locator('.wall a', { hasText: 'Stacked bars' }).click();
   await expect(page).toHaveURL(/\/examples\/bar-grouped\?stack=true$/);
   await expect(page.getByLabel('Stack')).toBeChecked();
+
+  await page.goto('/');
+  await page.locator('.wall a', { hasText: 'Band' }).click();
+  await expect(page).toHaveURL(/\/examples\/line-band\?curve=true$/);
+  await expect(page.getByLabel('Smooth')).toBeChecked();
 });
 
 test('a wall tile reached by keyboard shows its focus outline', async ({ page }) => {

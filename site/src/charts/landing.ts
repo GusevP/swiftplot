@@ -157,7 +157,11 @@ const tiles: Record<string, Build> = {
   }),
   box: ({ c }) => ({ marks: [box({ x: seq(6, i => i), ...five, color: c[0]! })] }),
   sankey: ({ c }) => ({ frame: 'blank', marks: [sankey({ ...links, colors: c, blend: true })] }),
-  treemap: ({ c }) => ({ frame: 'blank', marks: [treemap({ ...fromTree(branches), colors: c })] }),
+  treemap: ({ c }) => ({
+    frame: 'blank',
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    marks: [treemap({ ...fromTree(branches), colors: c })],
+  }),
   sunburst: ({ c }) => ({ frame: 'polar', marks: [sunburst({ ...fromTree(branches), colors: c })] }),
   hist: ({ c }) => ({ marks: [bar({ ...binned, color: c[1]!, gap: 2 })] }),
   radial: ({ c }) => ({
