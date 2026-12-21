@@ -34893,6 +34893,7 @@ const paddedChart = (options: Partial<Options>, css = '') => {
   return {
     el,
     chart,
+    onLayout,
     margin: () => onLayout.mock.lastCall![0].margin,
     xLabels: () => tickText('translate(-50%,0)'),
     xs: () => tickText('translate(-50%,0)').map(d => parseFloat(d.style.top)),
@@ -35028,17 +35029,21 @@ test('a hidden axis lays out as without tickPadding', () => {
   expect(wide.el.innerHTML).toBe(base.el.innerHTML);
 });
 
-test('update() with an equal tickPadding lays out nothing; a new one moves the labels under a pinned margin', () => {
+test('update() with an equal tickPadding keeps the axis text and reports no layout; a new one moves the labels under a pinned margin', () => {
   const margin = { top: 10, right: 10, bottom: 30, left: 30 };
   const c = paddedChart({ margin, x: { ...PADDED.x, tickPadding: 12 } });
   const [label] = c.xLabels();
   expect(label).toBeDefined();
+  const reports = c.onLayout.mock.calls.length;
+  expect(reports).toBeGreaterThan(0);
   c.chart.update({ margin: { ...margin }, x: { ...PADDED.x, tickPadding: 12 } });
   expect(label!.isConnected).toBe(true);
+  expect(c.onLayout).toHaveBeenCalledTimes(reports);
   c.chart.update({ margin, x: { ...PADDED.x, tickPadding: 20 } });
   expect(label!.isConnected).toBe(false);
   expect(c.margin()).toEqual(margin);
   atPx(c.xs(), 200 - 30 + 20);
+  expect(c.onLayout.mock.calls.length).toBeGreaterThan(reports);
 });
 
 test('toBlob draws the x labels where tickPadding puts them in the DOM', async () => {

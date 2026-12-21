@@ -29341,6 +29341,7 @@ test('a sparkline given an x axis with tickPadding moves its labels; one without
   const padded = bottomOf({ xAxis: { tickPadding: 20 } });
   expect(plain.tops.length).toBeGreaterThan(0);
   for (const t of plain.tops) expect(t).toBeCloseTo(8, 2);
+  expect(padded.tops.length).toBe(plain.tops.length);
   for (const t of padded.tops) expect(t).toBeCloseTo(20, 2);
   expect(padded.margin.bottom).toBeCloseTo(plain.margin.bottom + 12, 6);
   expect(bottomOf({}).tops).toEqual([]);
