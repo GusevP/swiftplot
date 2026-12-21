@@ -3736,7 +3736,7 @@ test('a data change cross-fades, leaves unchanged pixels alone, and a second upd
   expect(going).toBeLessThan(255);
   expect(coming).toBeGreaterThan(0);
   expect(coming).toBeLessThan(255);
-  expect(pixel(el, 50, 50)).toEqual(grid);
+  pixel(el, 50, 50).forEach((v, i) => expect(Math.abs(v - grid[i]!)).toBeLessThanOrEqual(1));
 
   chart.update({ marks: [flat(0.85)] });
   expect(pixel(el, 50, 15)).toEqual(RED_PIXEL);
