@@ -9,6 +9,7 @@ import Code from './Code.astro';
 import DataDownload from './DataDownload.astro';
 import Example from './Example.astro';
 import ExampleCode from './ExampleCode.astro';
+import ScriptedDemo from './ScriptedDemo.astro';
 
 interface Props {
   id: string;
@@ -38,16 +39,8 @@ const chartDefaults = !definition || definition.kind === 'plot' ? {} : defaults(
         {(Object.keys(frameworks) as (keyof typeof frameworks)[]).map(fw => (
           <Code label={frameworks[fw].file} tokens={tokenize(scriptedCode[id]![fw])} for={fw} />
         ))}
-        <div class="demo small" data-scripted={id}>
-          <div class="chart" />
-        </div>
+        <ScriptedDemo id={id} small />
       </>
     )
   }
-  <script>
-    import { loadScripted } from '../charts/mount';
-
-    for (const demo of document.querySelectorAll<HTMLElement>('.doc [data-scripted]'))
-      void loadScripted(demo.dataset.scripted!).then(mount => mount(demo.querySelector<HTMLElement>('.chart')!));
-  </script>
 </div>

@@ -932,9 +932,8 @@ export function xy(
       return f === number || madeFromOptions.has(f as never) ? (f as (v: number) => string) : undefined;
     };
     const ids = ys.map(r => r.name);
-    const entryHits = new Map(assigned.ys.map(r => [r.name, r.hit]));
     // The earlier series of a compare answers as its series does.
-    const hits = ys.map((r, i) => (entryHits.get(prior && i ? ids[0]! : r.name) ?? p.hit) !== false);
+    const hits = ys.map((_, i) => (assigned.ys[prior ? 0 : i]!.hit ?? p.hit) !== false);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));

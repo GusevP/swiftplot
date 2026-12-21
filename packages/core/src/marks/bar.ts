@@ -565,8 +565,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   const flat = lies(o);
-  const gaps = (dpr: number, gap = o.gap) => gapsOf(o, dpr, gap);
-  const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
+  const laid = (of: Bounds, view: View) => boxes(of, view, gapsOf(o, view.dpr));
   // Kept while the view's scale across the bars is, so a pan does not cut them again.
   let fit: [k: number, dpr: number, Bounds] | undefined;
   const fitted = (view: View) => {
@@ -642,7 +641,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
           }
         : undefined;
     const theirs = said?.on?.members.map(m =>
-      m === o ? box : boxes(cut(m, bounds(m), view), view, gaps(view.dpr, m.gap ?? 0)),
+      m === o ? box : boxes(cut(m, bounds(m), view), view, gapsOf(o, view.dpr, m.gap ?? 0)),
     );
     for (let i = 0, j = 0; said && i < n; i++, j += 4) {
       const m = said.on ? said.on.members[said.on.k[i]!]! : o;

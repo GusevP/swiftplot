@@ -24959,16 +24959,20 @@ const takers = (option: string) => {
   });
 };
 
+/** Each kind with the axes its specimens set, as takers writes them. */
+const coveredAxes = (specimens: readonly (readonly [string, string, object, ...unknown[]])[]) => {
+  const covered = new Map<string, Set<string>>();
+  for (const [kind, , props] of specimens)
+    covered.set(kind, new Set([...(covered.get(kind) ?? []), ...AXES.filter(a => `${a}Axis` in props)]));
+  return [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
+};
+
 test('acceptance: the specimens of 0.14 cover every kind and axis the schema gives each option', () => {
   for (const option of ['crosshair', 'hoverColor', 'integer', 'maxTicks']) {
-    const covered = new Map<string, Set<string>>();
-    for (const [kind, name, props] of SPECIMENS_14.filter(([, name]) => name.endsWith(option))) {
-      const axes = AXES.filter(a => `${a}Axis` in props);
-      if (axes.length) expect(name).toMatch(/integer|maxTicks/);
-      covered.set(kind, new Set([...(covered.get(kind) ?? []), ...axes]));
-    }
-    const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
-    expect(rows.sort(), option).toEqual(takers(option).sort());
+    const specimens = SPECIMENS_14.filter(([, name]) => name.endsWith(option));
+    for (const [, name, props] of specimens)
+      if (AXES.some(a => `${a}Axis` in props)) expect(name).toMatch(/integer|maxTicks/);
+    expect(coveredAxes(specimens).sort(), option).toEqual(takers(option).sort());
   }
 });
 
@@ -27537,11 +27541,9 @@ test('the easy charts, mount(), mountBare() and a spec report rows to onHover an
 });
 
 test('acceptance: the specimens of 0.16 give valueFormat to every kind and axis the schema gives it, and each shows what its option does', () => {
-  const covered = new Map<string, Set<string>>();
-  for (const [kind, , props] of SPECIMENS_16.filter(([, name]) => name.endsWith(' valueFormat')))
-    covered.set(kind, new Set([...(covered.get(kind) ?? []), ...AXES.filter(a => `${a}Axis` in props)]));
-  const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
-  expect(rows.sort()).toEqual(takers('valueFormat').sort());
+  expect(coveredAxes(SPECIMENS_16.filter(([, name]) => name.endsWith(' valueFormat'))).sort()).toEqual(
+    takers('valueFormat').sort(),
+  );
   for (const [kind, name, props, without] of SPECIMENS_16) {
     const [on, off] = [props, without].map(p =>
       answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls })),
@@ -27700,11 +27702,7 @@ const showsSpecimens = (which: (name: string) => boolean) => {
 
 test('acceptance: the specimens of 0.20 give tickPadding to every kind and axis the schema gives it, errorBars a colour and a percent cap, star4 to every list of shapes and hit to every chart and entry that take them', () => {
   const named = (end: string) => SPECIMENS_20.filter(([, name]) => name.endsWith(end));
-  const covered = new Map<string, Set<string>>();
-  for (const [kind, , props] of named('.tickPadding'))
-    covered.set(kind, new Set([...(covered.get(kind) ?? []), ...AXES.filter(a => `${a}Axis` in props)]));
-  const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
-  expect(rows.sort()).toEqual(takers('tickPadding').sort());
+  expect(coveredAxes(named('.tickPadding')).sort()).toEqual(takers('tickPadding').sort());
   expect(
     named(' errorBars.color')
       .map(([kind]) => kind)
@@ -27716,7 +27714,13 @@ test('acceptance: the specimens of 0.20 give tickPadding to every kind and axis 
       .map(([kind]) => kind)
       .sort(),
   ).toEqual(takers('hit').sort());
-  type Part = { properties?: Record<string, Part>; anyOf?: Part[]; items?: Part; enum?: unknown[] };
+  type Part = {
+    properties?: Record<string, Part>;
+    anyOf?: Part[];
+    items?: Part;
+    additionalProperties?: Part | boolean;
+    enum?: unknown[];
+  };
   const within = (p: Part | undefined, found: (q: Part) => boolean): Part[] =>
     !p
       ? []
@@ -27726,10 +27730,8 @@ test('acceptance: the specimens of 0.20 give tickPadding to every kind and axis 
             ...Object.values(p.properties ?? {}),
             ...(p.anyOf ?? []),
             ...(p.items ? [p.items] : []),
+            ...(typeof p.additionalProperties === 'object' ? [p.additionalProperties] : []),
           ].flatMap(q => within(q, found)),
-          ...(typeof (p as { additionalProperties?: unknown }).additionalProperties === 'object'
-            ? within((p as { additionalProperties: Part }).additionalProperties, found)
-            : []),
         ];
   const props = (option: (q: Part) => boolean) =>
     Object.entries(schema.$defs as unknown as Record<string, Part>).flatMap(([kind, def]) =>

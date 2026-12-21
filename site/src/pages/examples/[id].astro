@@ -6,6 +6,7 @@ import Install from '../../components/Install.astro';
 import Pager from '../../components/Pager.astro';
 import Prose from '../../components/Prose.astro';
 import Code from '../../components/Code.astro';
+import ScriptedDemo from '../../components/ScriptedDemo.astro';
 import { defaults, frameworks } from '../../codegen/index';
 import { tokenize } from '../../codegen/tokens';
 import { scriptedCode } from '../../examples/scripted/code';
@@ -72,9 +73,7 @@ const sections = [
       definition ? (
         <ExampleDemo definition={definition} defaults={chartDefaults} />
       ) : (
-        <div class="demo" data-scripted={shown.id}>
-          <div class="chart" />
-        </div>
+        <ScriptedDemo id={shown.id} />
       )
     }
 
@@ -151,10 +150,3 @@ const sections = [
     next={next && { href: `/examples/${next.id}`, title: next.title }}
   />
 </Docs>
-
-<script>
-  import { loadScripted } from '../../charts/mount';
-
-  for (const demo of document.querySelectorAll<HTMLElement>('[data-scripted]'))
-    void loadScripted(demo.dataset.scripted!).then(mount => mount(demo.querySelector<HTMLElement>('.chart')!));
-</script>
