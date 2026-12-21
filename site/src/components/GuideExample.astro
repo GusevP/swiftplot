@@ -22,31 +22,32 @@ if (!hand && !definition) throw new Error(`the guide embeds "${id}", which is no
 const chartDefaults = !definition || definition.kind === 'plot' ? {} : defaults(reference[definition.chart]);
 ---
 
-{
-  definition ? (
-    <div data-scope>
-      <ExampleCode definition={definition} defaults={chartDefaults} live prefix={prefix} />
-      <p>
-        <DataDownload file={definition.data.file} />, the {definition.data.kind === 'json' ? 'data' : 'rows'} the code
-        imports.
-      </p>
-      <Example definition={definition} defaults={chartDefaults} small />
-    </div>
-  ) : (
-    <div data-scope>
-      {(Object.keys(frameworks) as (keyof typeof frameworks)[]).map(fw => (
-        <Code label={frameworks[fw].file} tokens={tokenize(scriptedCode[id]![fw])} for={fw} />
-      ))}
-      <div class="demo small" data-scripted={id}>
-        <div class="chart" />
-      </div>
-    </div>
-  )
-}
+<div data-scope>
+  {
+    definition ? (
+      <>
+        <ExampleCode definition={definition} defaults={chartDefaults} live prefix={prefix} />
+        <p>
+          <DataDownload file={definition.data.file} />, the {definition.data.kind === 'json' ? 'data' : 'rows'} the code
+          imports.
+        </p>
+        <Example definition={definition} defaults={chartDefaults} small />
+      </>
+    ) : (
+      <>
+        {(Object.keys(frameworks) as (keyof typeof frameworks)[]).map(fw => (
+          <Code label={frameworks[fw].file} tokens={tokenize(scriptedCode[id]![fw])} for={fw} />
+        ))}
+        <div class="demo small" data-scripted={id}>
+          <div class="chart" />
+        </div>
+      </>
+    )
+  }
+  <script>
+    import { loadScripted } from '../charts/mount';
 
-<script>
-  import { loadScripted } from '../charts/mount';
-
-  for (const demo of document.querySelectorAll<HTMLElement>('.doc [data-scripted]'))
-    void loadScripted(demo.dataset.scripted!).then(mount => mount(demo.querySelector<HTMLElement>('.chart')!));
-</script>
+    for (const demo of document.querySelectorAll<HTMLElement>('.doc [data-scripted]'))
+      void loadScripted(demo.dataset.scripted!).then(mount => mount(demo.querySelector<HTMLElement>('.chart')!));
+  </script>
+</div>
