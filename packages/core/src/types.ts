@@ -418,6 +418,11 @@ export type Axis = {
   /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick; on x only. @default 0 */
   rotate?: number;
   /**
+   * The gap in CSS pixels between the plot's edge and the tick text, 0 included; a fitted margin grows with it and a
+   * given one stays. Left out, 8 px scaled with the chart's font size.
+   */
+  tickPadding?: number;
+  /**
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
