@@ -1,5 +1,4 @@
 import { arranger } from '../arrange.js';
-import { extent as bounds } from '../scale.js';
 import { stack } from '../transforms.js';
 import type { Col, Mark } from '../types.js';
 import { painter, type Paint } from '../paint.js';
@@ -75,7 +74,7 @@ function shape(o: AreaOptions, lower: boolean): Mark {
   const given: [Col] | [Col, Col] = 'y' in o ? [o.y] : [o.y2, o.y1];
   const [[x, y2, y1], cuts] = o.join ? joined(o.x, ...given) : [[o.x, ...given]];
   const outlines = y1 ? [y2, y1] : [y2];
-  const ys = o.fill ? (y1 ? extent(outlines) : bounds(outlines, [Infinity, -Infinity])) : undefined;
+  const ys = o.fill ? extent(outlines) : undefined;
   return {
     ...base('area', o, [o.x], [given[1] ?? (o.x.length ? [0] : []), given[0]], [o.x]),
     oneShape: true,
