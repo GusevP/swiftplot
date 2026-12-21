@@ -8195,6 +8195,22 @@ test('a cumulative wide chart snaps to the x column its series share without bui
   expect(tipRows(el)).toEqual(['1', 'a: 1 (+1)', 'b: 1 (+1)']);
 });
 
+test('an unsynced long lineChart snaps to the nearest x of its series apart without sorting a union of them', () => {
+  const el = host();
+  const data = [
+    { x: 0, s: 'a', v: 1 },
+    { x: 10, s: 'a', v: 2 },
+    { x: 4, s: 'b', v: 3 },
+    { x: 7, s: 'b', v: 4 },
+  ];
+  lineChart(el, { data, x: 'x', y: 'v', series: 's', ...BOX });
+  const sort = vi.spyOn(Float64Array.prototype, 'sort');
+  const read = (px: number) => (hover(el, px, 50), tipRows(el)![0]);
+  expect([20, 24, 52, 56, 84, 88, 200].map(read)).toEqual(['0', '4', '4', '7', '7', '10', '10']);
+  expect(sort).not.toHaveBeenCalled();
+  sort.mockRestore();
+});
+
 test('turning cumulative on and off with update keeps the tooltip on rows and adds the change only while on', () => {
   const el = host();
   const c = lineChart(el, { data: days(3, i => ({ v: [1205, 35, 10][i]! })), ...BOX, curve: 'linear' });

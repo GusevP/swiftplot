@@ -1189,12 +1189,6 @@ export function xy(
       rowed && listed !== number && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
     const titleOf = (time: (x: number) => string) =>
       banded || lying ? (v: number) => bandTitle(categories, v) : (xa.valueFormat ?? time);
-    const union = (rows: readonly Placed[]) => {
-      const xs = [...new Set(rows.map(r => r.x))];
-      return xs.length === 1 ? xs[0]! : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
-    };
-    // Made on the first read, not at build.
-    const rowXs = memo('rowXs', [ys, !!cmp], () => ({}) as { xs?: Col });
     const slots = new Map<string, string[]>();
     if (lying && !down)
       ids.forEach((id, i) => {
@@ -1213,8 +1207,18 @@ export function xy(
       rowKey: v => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        const xs = (rowXs.xs ??= union(cmp ? ys.slice(0, 1) : ys));
-        return xs[nearest(xs, v)];
+        let best: number | undefined;
+        for (const { x } of cmp ? ys.slice(0, 1) : ys) {
+          const own = x[nearest(x, v)];
+          if (
+            own !== undefined &&
+            (best === undefined ||
+              Math.abs(own - v) < Math.abs(best - v) ||
+              (Math.abs(own - v) === Math.abs(best - v) && own < best))
+          )
+            best = own;
+        }
+        return best;
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
