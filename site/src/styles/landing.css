@@ -212,8 +212,8 @@
 
 .wall {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 34px 20px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
   margin-top: 56px;
 }
 
@@ -221,24 +221,63 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  color: var(--muted);
+  padding: 10px 10px 12px;
+  background: var(--surface);
+  color: var(--ink);
   font-size: var(--step-ui);
-  transition:
-    color 0.15s,
-    transform 0.2s;
 }
 
-.wall a:hover {
-  color: var(--ink);
-  transform: translateY(-4px);
+.wall .wide {
+  grid-column: span 2;
 }
 
 .wall .chart {
-  height: clamp(110px, 11vw, 160px);
+  height: clamp(165px, 13vw, 190px);
 }
 
-.wall a > span {
-  padding-top: 10px;
+.wall .chart:is([data-tile='donut'], [data-tile='radar'], [data-tile='sunburst'], [data-tile='radial']) {
+  margin: 10px 0;
+  height: calc(clamp(165px, 13vw, 190px) - 20px);
+}
+
+.wall .kind {
+  position: relative;
+  align-self: flex-start;
+  margin-top: 10px;
+  font-weight: 500;
+}
+
+.wall .kind::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 1.5rem;
+  height: 2px;
+  background: var(--c1);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.15s;
+}
+
+.wall a:is(:hover, :focus-visible) .kind::after {
+  transform: scaleX(1);
+}
+
+.wall .fact {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+
+.wall .count {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall .kind::after {
+    transition: none;
+  }
 }
 
 .stagebox {
@@ -499,7 +538,15 @@
   }
 
   .wall {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .wall .chart {
+    height: 150px;
+  }
+
+  .wall .chart:is([data-tile='donut'], [data-tile='radar'], [data-tile='sunburst'], [data-tile='radial']) {
+    height: 130px;
   }
 
   .big3 b {
@@ -532,8 +579,17 @@
   }
 
   .wall {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 22px 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .wall .chart {
+    height: 120px;
+  }
+
+  .wall .chart:is([data-tile='donut'], [data-tile='radar'], [data-tile='sunburst'], [data-tile='radial']) {
+    margin: 6px 0;
+    height: 108px;
   }
 
   .big3 {

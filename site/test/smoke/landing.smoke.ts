@@ -180,8 +180,10 @@ test('the wall, the million points, the first-draw chart and the two code demos 
   const tiles = page.locator('.wall a');
   await expect(tiles).toHaveCount(21);
   for (const href of await tiles.evaluateAll(as => as.map(a => a.getAttribute('href')!)))
-    expect(href).toMatch(/^\/examples(\/[a-z-]+(\?[\w.=&]+)?)?$/);
-  await expect(page.locator('.wall a[href^="/examples/"]')).toHaveCount(19);
+    expect(href).toMatch(/^\/examples\/[a-z-]+(\?[\w.=&]+)?$/);
+  await expect(page.locator('.wall a[href^="/examples/"]')).toHaveCount(21);
+  for (const kind of ['Candlestick', 'Combo'])
+    await expect(page.locator('.wall .kind', { hasText: kind })).toHaveCount(1);
 
   for (const chart of [
     ...(await page.locator('.wall .chart').all()),
@@ -205,11 +207,54 @@ test('every wall tile links to a page that exists', async ({ page }) => {
   for (const href of links) expect((await page.request.get(href)).status(), href).toBe(200);
   expect(links).toContain('/examples/line-zoom?curve=step');
   expect(links).toContain('/examples/pie-donut?inner=0.6');
+  expect(links).toContain('/examples/line-band?curve=true');
+  expect(links).toContain('/examples/line-zoom?curve=linear');
 
   await page.locator('.wall a', { hasText: 'Stacked bars' }).click();
   await expect(page).toHaveURL(/\/examples\/bar-grouped\?stack=true$/);
   await expect(page.getByLabel('Stack')).toBeChecked();
 });
+
+test('a wall tile reached by keyboard shows its focus outline', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#charts h2').click();
+  await page.keyboard.press('Tab');
+  const focused = page.locator('.wall a:focus-visible');
+  await expect(focused).toHaveCount(1);
+  expect(await focused.evaluate(a => getComputedStyle(a).outlineStyle)).not.toBe('none');
+});
+
+for (const theme of ['light', 'dark'] as const)
+  for (const width of [360, 768, 1001, 1280])
+    test(`at ${width} px in ${theme} the wall fills every row and its labels fit`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await page.locator('.wall').evaluate(wall => {
+        const edge = document.documentElement.clientWidth;
+        const rows = new Map<number, { left: number; right: number }>();
+        for (const a of wall.querySelectorAll('a')) {
+          const box = a.getBoundingClientRect();
+          const top = Math.round(box.top);
+          const row = rows.get(top) ?? { left: box.left, right: box.right };
+          rows.set(top, { left: Math.min(row.left, box.left), right: Math.max(row.right, box.right) });
+        }
+        const frame = wall.getBoundingClientRect();
+        const labels = [...wall.querySelectorAll<HTMLElement>('.kind, .fact')];
+        return {
+          scrolls: document.documentElement.scrollWidth > edge,
+          ragged: [...rows.values()].filter(r => r.left - frame.left > 1 || frame.right - r.right > 1).length,
+          clipped: labels.filter(l => l.scrollWidth > l.clientWidth || l.getBoundingClientRect().right > edge)
+            .length,
+          faint: labels.filter(
+            l => getComputedStyle(l).color === getComputedStyle(l.closest('a')!).backgroundColor,
+          ).length,
+        };
+      });
+      expect(layout).toEqual({ scrolls: false, ragged: 0, clipped: 0, faint: 0 });
+    });
 
 test('each code demo links the data its code imports, as a download of valid JSON', async ({ page }) => {
   await page.goto('/');

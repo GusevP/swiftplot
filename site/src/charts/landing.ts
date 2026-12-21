@@ -132,17 +132,13 @@ const binned = bin(
   22,
 );
 const mid = seq(40, i => 5 + 2 * Math.sin(i / 6));
-const bubbles = [
-  seq(36, () => random() * 10),
-  seq(36, () => random() * 10),
-  seq(36, () => 4 + random() * 12),
-];
 const ex = seq(10, i => i);
 const ey = seq(10, i => 3 + Math.sin(i / 2) * 2 + i * 0.2);
 const spread = [seq(10, i => ey[i]! - 0.6 - random()), seq(10, i => ey[i]! + 0.6 + random())];
 
 const tiles: Record<string, Build> = {
   heat: ({ dark }) => ({
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
     marks: [heatmap({ values: grid, columns: 16, color: dark ? heat.dark : heat.light })],
   }),
   radar: ({ c }) => ({
@@ -164,9 +160,6 @@ const tiles: Record<string, Build> = {
   treemap: ({ c }) => ({ frame: 'blank', marks: [treemap({ ...fromTree(branches), colors: c })] }),
   sunburst: ({ c }) => ({ frame: 'polar', marks: [sunburst({ ...fromTree(branches), colors: c })] }),
   hist: ({ c }) => ({ marks: [bar({ ...binned, color: c[1]!, gap: 2 })] }),
-  bubble: ({ c }) => ({
-    marks: [dots({ x: bubbles[0]!, y: bubbles[1]!, r: bubbles[2]!, color: c[2]!, alpha: 0.6 })],
-  }),
   radial: ({ c }) => ({
     frame: 'polar',
     marks: [radialBars({ values: [82, 64, 47, 30], max: 100, colors: c })],
@@ -185,7 +178,6 @@ const tiles: Record<string, Build> = {
     ],
   }),
   funnel: ({ c }) => ({ frame: 'blank', marks: [funnel({ values: [100, 72, 45, 24, 12], colors: c })] }),
-  pie: ({ c }) => ({ frame: 'polar', marks: [arcs({ values: [4, 3, 2, 2, 1], colors: c })] }),
   error: ({ c }) => ({
     marks: [
       errorBars({ x: ex, y1: spread[0]!, y2: spread[1]!, color: c[1]! }),
