@@ -28038,6 +28038,8 @@ test("a loupe over lying bars shows all of x and whole category groups up y, mov
     for (const [px, py] of points) {
       hover(el, px, py);
       await nextFrame();
+      // A paint slower than a frame, as on a loaded machine, keeps the window hidden until the mouse rests.
+      await vi.waitFor(() => expect(plotted().style.display).not.toBe('none'));
       const r = plotted().firstElementChild!.getBoundingClientRect();
       const box = loupeBox(el)!;
       const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
