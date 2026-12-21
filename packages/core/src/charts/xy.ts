@@ -369,9 +369,9 @@ function overlays(
     throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
   };
   const at = (v: XValue, what: string) => {
-    if (lying) return typeof v === 'number' ? v : flat(what);
-    // null and undefined are let through as 0.17 did: they place nothing.
+    // Upright, null and undefined are let through as 0.17 did: they place nothing.
     if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
+    if (lying) return typeof v === 'number' ? v : flat(what);
     return xAt(v);
   };
   const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);

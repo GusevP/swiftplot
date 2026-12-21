@@ -16,12 +16,14 @@ import {
   type EasyChart as PublicChart,
   type LineChartProps,
   type PlotOptions,
+  type Rule,
   type ScaledY2AxisProps,
   type ScaledYAxisProps,
   type ScatterChartProps,
   type XAxisProps,
   type Y2AxisProps,
   type YAxisProps,
+  type Zone,
 } from '../src/charts/index.js';
 import {
   sankeyBuild,
@@ -14687,6 +14689,15 @@ test('hidden and the legend go by the field name of a labelled series', () => {
   expect([shows(toggled, RED), shows(toggled, BLUE)]).toEqual([false, true]);
 });
 
+test('colors by id go by the field of a { field, label } series, not by its label', () => {
+  const colorOf = (colors: Record<string, string>) =>
+    lineChart.spec({ data: DAU, y: [labelled, 'mau'], colors }).marks.find(m => m.group === 'dau')!.color;
+  const slot = colorOf({});
+  expect(slot).not.toBe(RED);
+  expect(colorOf({ dau: RED })).toBe(RED);
+  expect(colorOf({ DAU: RED })).toBe(slot);
+});
+
 test('a labelled series reads its own values: running totals, a log axis and y2 give the text they give unlabelled', () => {
   const rename = (rows: (string | null)[] | undefined, from: string, to: string) =>
     rows?.map(r => r?.replace(`${from}:`, `${to}:`));
@@ -20078,11 +20089,30 @@ test('with horizontal, a y rule or zone and a category as x throw, and update() 
     expect(() => c.update(props as never)).toThrow(message);
     expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).not.toThrow();
   }
-  for (const props of [{ rules: [{ x: {} }] }, { zones: [{ x: [{}, 3] }] }]) {
-    const flat = /^barChart: (rules|zones)\[0\] takes only x, in numbers, on a horizontal chart$/;
-    expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(flat);
-    expect(() => barChart(host(), { ...base, ...BOX }).update(props as never)).toThrow(flat);
+  const end = /^barChart: (rules|zones)\[0\]\.x takes a number, a string or a Date$/;
+  const flat = /^barChart: (rules|zones)\[0\] takes only x, in numbers, on a horizontal chart$/;
+  const placed = (v: unknown) => [
+    { rules: [{ x: v }] },
+    { zones: [{ x: [v, 3] }] },
+    { zones: [{ x: [3, v] }] },
+  ];
+  const throws = (props: object, message: RegExp) => {
+    expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(message);
+    expect(() => barChart(host(), { ...base, ...BOX }).update(props as never)).toThrow(message);
+  };
+  for (const v of [{}, [], [1], true, false]) {
+    for (const props of placed(v)) {
+      throws(props, end);
+      expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).toThrow(end);
+    }
   }
+  // A lying chart takes only numbers: null, undefined, text and a Date keep its own message.
+  for (const v of [null, 'a', '', new Date(0)]) for (const props of placed(v)) throws(props, flat);
+  for (const props of placed(undefined).slice(1)) throws(props, flat);
+  throws({ zones: [{ x: ['a', {}] }] }, flat);
+  const rules: Rule[] = [{ x: 0 }, { x: -2.5 }];
+  const zones: Zone[] = [{ x: [0, 1] }];
+  expect(() => barChart(host(), { ...base, ...BOX, rules, zones })).not.toThrow();
   for (const x of [{}, 3, [1], 'ab', 0, false, '']) {
     const pair = /^barChart: zones\[0\]\.x takes a pair \[from, to\]$/;
     expect(() => barChart.spec({ ...base, zones: [{ x }] } as never)).toThrow(pair);
@@ -28921,6 +28951,40 @@ test('a lineChart with tooltip: false and loupe: true writes the caption and bad
   expect(tipBoxOf(el)).toBeUndefined();
   expect(boxShows(loupeBox(el))).toBe(true);
   expect(loupeTexts(el)).toEqual(['b', '8']);
+});
+
+const formatted = {
+  width: 400,
+  height: 300,
+  x: { label: '', domain: [0, 1] as [number, number], format: (v: number) => `day ${v.toFixed(1)}` },
+  y: { label: '', domain: [0, 2] as [number, number] },
+  marks: [dots({ label: 'a', x: [0.1 + 0.2], y: [1], r: [4], color: RED })],
+};
+
+test("with x: { format }, mount's default title is the formatted x, and its loupe's caption the same with the tooltip off", () => {
+  const shown = (tooltip: boolean) => {
+    const el = host();
+    let chart!: Internals;
+    const off = tooltip ? {} : { tooltip: false as const };
+    mount(el, { ...formatted, ...off, loupe: true, use: [c => ((chart = c), { destroy() {} })] });
+    hover(el, chart.xPx(0.1 + 0.2), chart.yPx(1));
+    return el;
+  };
+  const on = shown(true);
+  expect(tipBoxOf(on)!.textContent).toBe('day 0.3 · a: 1');
+  expect(loupeTexts(on)).toEqual(['day 0.3', '1']);
+  const off = shown(false);
+  expect(tipBoxOf(off)).toBeFalsy();
+  expect(loupeTexts(off)).toEqual(['day 0.3', '1']);
+});
+
+test("a bare plot() with loupe() and x: { format } has no tooltip and writes the formatted x as the loupe's caption", () => {
+  const el = host();
+  let chart!: Internals;
+  plot(el, { ...formatted, use: [loupe(), c => ((chart = c), { destroy() {} })] });
+  hover(el, chart.xPx(0.1 + 0.2), chart.yPx(1));
+  expect(tipBoxOf(el)).toBeFalsy();
+  expect(loupeTexts(el)[0]).toBe('day 0.3');
 });
 
 const LOUPE_MAKERS = [

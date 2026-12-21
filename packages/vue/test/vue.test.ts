@@ -88,6 +88,7 @@ import {
   host,
   hover,
   loupeBox,
+  loupeTexts,
   middleOf,
   nextFrame,
   other,
@@ -353,6 +354,31 @@ test('loupe reaches LineChart and Plot, bare or as options, takes new options an
   given.value = {};
   await nextTick();
   expect(widths()).toEqual([undefined, undefined]);
+});
+
+test('a Plot with x: { format } writes the formatted x as the tooltip\'s title, and as the loupe\'s caption with :tooltip="false"', () => {
+  let layout!: Layout;
+  const shown = (tooltip?: false) => {
+    const r = mount(Plot, () => ({
+      width: 400,
+      height: 300,
+      animate: false,
+      x: { label: '', domain: [0, 1], format: (v: number) => `day ${v.toFixed(1)}` },
+      y: { label: '', domain: [0, 2] },
+      marks: [dots({ label: 'a', x: [0.1 + 0.2], y: [1], r: [4], color: '#ff0000' })],
+      tooltip,
+      loupe: true,
+      onLayout: (l: Layout) => (layout = l),
+    }));
+    hover(r.el, layout.xPx!(0.1 + 0.2), layout.yPx!(1));
+    return r.el;
+  };
+  const on = shown();
+  expect(tipBoxOf(on)!.textContent).toBe('day 0.3 · a: 1');
+  expect(loupeTexts(on)).toEqual(['day 0.3', '1']);
+  const off = shown(false);
+  expect(tipBoxOf(off)).toBeFalsy();
+  expect(loupeTexts(off)).toEqual(['day 0.3', '1']);
 });
 
 test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges with no text, and an object adds the dot', () => {

@@ -42,11 +42,13 @@ import { bind, type HostProps, type Mount } from './bind.js';
 export { place, sync } from 'swiftplot';
 export type { HostProps };
 export type {
+  Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,
   XAxisProps,
   Y2AxisProps,
   YAxisProps,
+  Zone,
 } from 'swiftplot/charts';
 export type LineChartProps<D = undefined> = LineProps<D> & HostProps;
 export type AreaChartProps<D = undefined> = AreaProps<D> & HostProps;

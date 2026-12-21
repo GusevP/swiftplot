@@ -21,11 +21,13 @@ import {
   type LineChartProps,
   type PieChartProps,
   type PlotProps,
+  type Rule,
   type ScatterChartProps,
   type ScaledYAxisProps,
   type TreemapChartProps,
   type Y2AxisProps,
   type YAxisProps,
+  type Zone,
 } from '../../src/index.js';
 
 type Row = { date: string; api: number; note: string };
@@ -35,6 +37,8 @@ const pairs: [number, number][] = [];
 const countAxis: YAxisProps = { domain: [0, 'nice'] };
 const rightAxis: Y2AxisProps = { domain: ['data', 100], align: 'zero' };
 const logAxis: ScaledYAxisProps = { domain: [1, 1000], scale: 'log' };
+const limits: Rule[] = [{ y: 1, dash: true }, { x: 'a' }];
+const bands: Zone[] = [{ x: [1, 2] }, { y: [0, 1], hatch: true }];
 const view = ref<{ x?: [number, number]; y?: [number, number] }>();
 const hidden = ref<string[]>([]);
 const tree = { name: 'all', children: [{ name: 'a', value: 1 }] };
@@ -190,6 +194,7 @@ const hosts = [
   <ComboChart :data="rows" x="date" lines="api" y2-lines="api" :zones="[{ x: [1, 2], y2: [1, 2] }]" />
   <BarChart :data="rows" y="api" :y-axis="countAxis" />
   <LineChart :data="rows" y="api" :y-axis="logAxis" />
+  <LineChart :data="rows" y="api" :rules="limits" :zones="bands" />
   <LineChart
     :data="rows"
     x="date"

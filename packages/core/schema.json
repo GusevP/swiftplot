@@ -842,7 +842,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -1891,7 +1891,7 @@
           ]
         },
         "dashes": {
-          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
+          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`.",
           "anyOf": [
             {
               "type": "array",
@@ -3531,7 +3531,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -6028,7 +6028,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -8816,7 +8816,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -9840,7 +9840,7 @@
           "type": "number"
         },
         "shapes": {
-          "description": "A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`.",
+          "description": "A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`.",
           "anyOf": [
             {
               "type": "array",
@@ -10769,7 +10769,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -11307,7 +11307,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -11789,7 +11789,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -12248,7 +12248,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -18373,7 +18373,7 @@
           ]
         },
         "dashes": {
-          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
+          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`.",
           "anyOf": [
             {
               "type": "array",

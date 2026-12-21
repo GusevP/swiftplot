@@ -232,7 +232,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes x, y or y2': () => ({ rules: [{}] }),
   'takes y2 on a chart with a second y axis': () => ({ zones: [{ y2: [1, 2] }] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
-  'x takes a number, a string or a Date': () => ({ zones: [{ x: [{}, 3] }] }),
+  'x takes a number, a string or a Date': c => ({
+    ...(c === 'barChart' && { horizontal: true }),
+    zones: [{ x: [{}, 3] }],
+  }),
   'x takes a pair [from, to]': () => ({ zones: [{ x: {} }] }),
   'y takes a pair [from, to]': () => ({ zones: [{ y: 3 }] }),
   'takes dash, not dashed': () => ({ rules: [{ y: 1, dashed: true }] }),

@@ -42,11 +42,13 @@ import { bool, choice, flag, plotProps } from './props.js';
 
 export { place, sync } from 'swiftplot';
 export type {
+  Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,
   XAxisProps,
   Y2AxisProps,
   YAxisProps,
+  Zone,
 } from 'swiftplot/charts';
 /** The chart's change callbacks arrive as Vue listeners: `@click`, `@layout`, `@hover`, `@error` and `v-model:view`, `:hidden`, `:pointer`. */
 export type Listeners = {

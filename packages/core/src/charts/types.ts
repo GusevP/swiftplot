@@ -128,7 +128,7 @@ export type BarText = {
   /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, labels that would meet are written all at one angle or not at all; the chart's edge and a rule's or a zone's text still leave a single label out. */
   overlap?: 'drop';
 };
-type Rule = {
+export type Rule = {
   /** Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule. */
   text?: string | Omit<AnnotationText, 'verticalAlign'>;
   /** Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out. */
@@ -157,7 +157,7 @@ type Rule = {
       y?: never;
     }
 );
-type Zone = {
+export type Zone = {
   /** Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all. */
   text?: string | AnnotationText;
   /** Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`. */
@@ -279,7 +279,8 @@ export type Base = {
   dataVersion?: number;
   /**
    * Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
-   * where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
+   * where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`.
+   * By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
    */
   colors?: PerSeries<string>;
   /**
@@ -489,7 +490,7 @@ type Curve = {
 type Dashed = {
   /** Dashes every line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
   dash?: true | number[];
-  /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. */
+  /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. */
   dashes?: PerSeries<number[]>;
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
@@ -691,7 +692,7 @@ export type ScatterProps<D> = {
     shape?: 'dot' | 'tick' | DotShape;
     /** The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half. @default 1 */
     tickWidth?: number;
-    /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. */
+    /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y1`, `y2` and on; an id already taken is numbered, as `v (2)`. */
     shapes?: PerSeries<DotShape>;
     /** The dot radius in CSS pixels, or a field of radii, where a row with a missing r is dropped; how far a tick reaches above and below its point. @default 4 */
     r?: number | SeriesField<D>;

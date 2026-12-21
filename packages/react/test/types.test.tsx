@@ -47,6 +47,7 @@ import {
   type LineChartProps,
   type PieChartProps,
   type PlotProps,
+  type Rule,
   type ScaledY2AxisProps,
   type ScaledYAxisProps,
   type ScatterChartProps,
@@ -54,6 +55,7 @@ import {
   type XAxisProps,
   type Y2AxisProps,
   type YAxisProps,
+  type Zone,
 } from '../src/index.js';
 
 type Row = { date: string; api: number; note: string };
@@ -555,6 +557,21 @@ test('types: an axis constant typed with the exported axis types keeps its open 
     <LineChart data={[] as Row[]} y="api" yAxis={logY} y2Axis={logY2} />,
   ];
   expectTypeOf(elements).toBeArray();
+});
+
+test('types: rules and zones typed with the exported Rule and Zone reach a chart', () => {
+  const rules: Rule[] = [{ y: 1, dash: true }, { x: 'a' }];
+  const zones: Zone[] = [{ x: [1, 2] }, { y: [0, 1], hatch: true }];
+  // @ts-expect-error a rule stands on one axis
+  const both: Rule = { x: 1, y: 1 };
+  // @ts-expect-error a zone's x is a pair
+  const lone: Zone = { x: 1 };
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" rules={rules} zones={zones} />,
+    <BarChart data={[] as Row[]} y="api" rules={rules} zones={zones} />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf([both, lone]).toBeArray();
 });
 
 test('types: an axis label is a string or false', () => {

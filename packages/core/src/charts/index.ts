@@ -28,9 +28,11 @@ export type {
   ScatterProps as ScatterChartProps,
   SunburstProps as SunburstChartProps,
   TreemapProps as TreemapChartProps,
+  Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,
   XAxisProps,
   Y2AxisProps,
   YAxisProps,
+  Zone,
 } from './types.js';
