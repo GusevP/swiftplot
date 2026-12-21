@@ -96,6 +96,11 @@ const sections = [
           {shown.notes.map(n => (
             <li>{n}</li>
           ))}
+          {hand?.guide && (
+            <li>
+              More in the guide <a href={hand.guide.href}>{hand.guide.label}</a>.
+            </li>
+          )}
         </ul>
       </>
     )

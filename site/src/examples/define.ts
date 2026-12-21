@@ -130,6 +130,8 @@ export type ScriptedExample = Page & {
   kind: 'scripted';
   /** Its charts follow the page's theme by themselves, so a theme switch keeps the mount and the state it holds. */
   followsTheme?: true;
+  /** A guide the notes end on, as a link. */
+  guide?: { href: string; label: string };
 };
 
 export type State = Record<string, unknown>;

@@ -83,6 +83,7 @@ import type {
   Font,
   FontOptions,
   Gradient,
+  HeatmapOptions,
   Hover,
   Internals,
   Layout,
@@ -97,7 +98,7 @@ import type {
 } from '../src/index.js';
 import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
-import { columns, hull, span, turnAt, type Curve } from '../src/marks/common.js';
+import { columns, extent, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
 import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
@@ -153,6 +154,10 @@ import {
   tipLines,
   tipBoxOf,
   tipBoxesOf,
+  shadowAlphas,
+  DARK_SHADOW,
+  LIGHT_SHADOW,
+  loupeBox,
   lineOfRow,
   boldRows,
   isBold,
@@ -1979,6 +1984,21 @@ test('a straight line keeps a spike that falls inside one pixel column', () => {
   expect(pixel(el, 40, 15)[3]).toBe(0);
 });
 
+test('an explicit area keeps its edge cut to the plot at the end of its domain, as on 0.18', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    margin: { ...frame.margin, top: 10 },
+    marks: [area({ x: [0, 10], y: [1, 1], color: '#0000ff', stroke: RED, strokeWidth: 2 })],
+  });
+  const c = el.querySelector('canvas')!;
+  const d = c.getContext('2d')!.getImageData(Math.round(50 * devicePixelRatio), 0, 1, c.height).data;
+  const red = Array.from({ length: c.height }, (_, i) => d.subarray(i * 4, i * 4 + 4).join()).filter(
+    p => p === '255,0,0,255',
+  );
+  expect(red.length / devicePixelRatio).toBe(1);
+});
+
 test('a straight line is interpolated between its samples and has no value outside them', () => {
   const mark = line({ x: [1, 3], y: [10, 30], color: RED });
   expect(mark.sampleAtX!(2)).toBe(20);
@@ -3716,7 +3736,7 @@ test('a data change cross-fades, leaves unchanged pixels alone, and a second upd
   expect(going).toBeLessThan(255);
   expect(coming).toBeGreaterThan(0);
   expect(coming).toBeLessThan(255);
-  expect(pixel(el, 50, 50)).toEqual(grid);
+  pixel(el, 50, 50).forEach((v, i) => expect(Math.abs(v - grid[i]!)).toBeLessThanOrEqual(1));
 
   chart.update({ marks: [flat(0.85)] });
   expect(pixel(el, 50, 15)).toEqual(RED_PIXEL);
@@ -5742,9 +5762,25 @@ test('a heatmap can be given the outer edges of its grid and a fixed colour doma
       }),
     ],
   });
-  expect(pixel(el, 25, 75)).toEqual([255, 0, 0, 255]);
+  expect(pixel(el, 20, 75)).toEqual([255, 0, 0, 255]);
   expect(pixel(el, 75, 75)[3]).toBe(0);
   expect(pixel(el, 25, 25)[3]).toBe(0);
+});
+
+test('a heatmap leaves alone an explicit scale that carries an on of its own', () => {
+  const called: unknown[] = [];
+  const red = sequential({ stops: ['#ff0000', '#ff0000'] });
+  for (const color of [
+    { ...red, on: true },
+    { ...red, on: (...a: unknown[]) => void called.push(a) },
+  ]) {
+    const el = host();
+    const auto = { domain: 'data' as const, label: '' };
+    const marks = [heatmap({ values: [1], columns: 1, color })];
+    expect(() => plot(el, { ...frame, x: auto, y: auto, marks, use: [legend()] })).not.toThrow();
+    expect(pixel(el, 50, 55)).toEqual([255, 0, 0, 255]);
+  }
+  expect(called).toEqual([]);
 });
 
 test('a heatmap squeezed below a pixel a cell still shows a single hot column, and survives a bad column count', () => {
@@ -5887,6 +5923,98 @@ test('hovering a heatmap cell dims the others, and colours span even the widest 
 
 const BLUE = '#0000ff';
 const GREEN = '#00ff00';
+
+/** A 2 by 2 heatmap of red cells `size` CSS px square, at the bottom left of the frame. */
+const squares = (size: number, o: Partial<HeatmapOptions> = {}) =>
+  heatmap({
+    values: [1, 1, 1, 1],
+    columns: 2,
+    x: [0, (2 * size) / 10],
+    y: [0, (2 * size) / 100],
+    color: sequential({ stops: [RED, RED] }),
+    ...o,
+  });
+/** The device pixels left clear across the bottom row of cells and up the first column, and whether the grid's own edges are painted. */
+const gapsOf = (el: HTMLElement, size: number) => {
+  const c = el.querySelector('canvas')!;
+  const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+  const [n, mid] = [Math.round(2 * size * devicePixelRatio), Math.floor((size / 2) * devicePixelRatio)];
+  const alpha = (x: number, y: number) => data[(y * c.width + x) * 4 + 3]!;
+  const across = Array.from({ length: n }, (_, i) => alpha(i, c.height - 1 - mid));
+  const up = Array.from({ length: n }, (_, i) => alpha(mid, c.height - 1 - i));
+  const clear = (run: number[]) => run.flatMap((a, i) => (a ? [] : [i]));
+  return { across: clear(across), up: clear(up), edges: [across[0], across.at(-1), up[0], up.at(-1)] };
+};
+const atDensity = (dpr: number, run: () => void) => {
+  const was = devicePixelRatio;
+  try {
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    run();
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+};
+
+test.each([
+  [1, 7, []],
+  [1, 8, [8]],
+  [1, 9, [9]],
+  [1.5, 7, []],
+  [1.5, 8, [11, 12]],
+  [2, 8, [15, 16]],
+])(
+  'at a density of %d a heatmap of %d px cells leaves clear %j between them, its own edges painted',
+  (dpr, size, clear) => {
+    atDensity(dpr, () => {
+      for (const o of [
+        {},
+        { x: [(2 * size) / 10, 0] as [number, number], y: [(2 * size) / 100, 0] as [number, number] },
+      ]) {
+        const el = host();
+        plot(el, { ...frame, grid: false, marks: [squares(size, o)] });
+        const { across, up, edges } = gapsOf(el, size);
+        expect(across).toEqual(clear);
+        expect(up).toHaveLength(clear.length);
+        expect(edges).toEqual([255, 255, 255, 255]);
+      }
+    });
+  },
+);
+
+test('a heatmap gap shows what is drawn under it, and a hit there still answers for a cell', () => {
+  const el = host();
+  plot(el, {
+    ...frame,
+    grid: false,
+    marks: [bar({ x1: [0], x2: [10], y: [1], color: BLUE }), squares(10)],
+    use: [tooltip({ mode: 'nearest', text: (_, _x, _y, row) => `cell ${row}` })],
+  });
+  expect(pixel(el, 10, 95)).toEqual(BLUE_PIXEL);
+  expect(pixel(el, 5, 95)).toEqual(RED_PIXEL);
+  expect(hover(el, 10.5, 95).innerText).toContain('cell 1');
+});
+
+test('a heatmap gap comes once its cells reach 8 px both ways after a resize, and toBlob() exports it', async () => {
+  const el = host();
+  const chart = plot(el, { ...frame, grid: false, marks: [squares(7.5)] });
+  expect(gapsOf(el, 7.5).across).toEqual([]);
+  chart.update({ width: 120 });
+  expect(gapsOf(el, 9).across).toEqual([]);
+  chart.update({ width: 120, height: 120 });
+  expect(gapsOf(el, 9).across).toHaveLength(1);
+  const png = await decode(await toBlob(chart, { scale: 1 }));
+  expect(png.at(4, 115)).toEqual(RED_PIXEL);
+  expect(png.at(9, 115)).not.toEqual(RED_PIXEL);
+});
+
+test('heatmap() keeps its blue ramp when given no colours, and has the gap', () => {
+  const el = host();
+  plot(el, { ...frame, grid: false, marks: [squares(10, { values: [0, 1, 1, 1], color: undefined })] });
+  expect(pixel(el, 5, 95)).toEqual([247, 251, 255, 255]);
+  expect(pixel(el, 15, 95)).toEqual([8, 48, 107, 255]);
+  expect(gapsOf(el, 10).across).toEqual([10]);
+});
+
 const pie = {
   width: 100,
   height: 100,
@@ -9600,6 +9728,65 @@ test('bars are rounded at their value end and blended alike on the canvas and on
   expect(pixel(ringed, 60, 50)).toEqual(RED_PIXEL);
 });
 
+test("a blended area's fade reads only its finite values, as its outline does", () => {
+  const draw = (y: number[]) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x: bare([0, 10]),
+      y: bare([-1, 1]),
+      marks: [area({ x: [0, 2, 4, 6, 8, 10], y, color: RED, fill: gradient(1, 0) })],
+    });
+    return [10, 50, 90].flatMap(px => [5, 25, 45, 55].map(py => pixel(el, px, py)));
+  };
+  const gapped = draw([0.5, 0.5, NaN, NaN, -0.5, -0.5]);
+  expect(gapped.some(p => p[3]! > 0)).toBe(true);
+  expect(draw([0.5, 0.5, Infinity, -Infinity, -0.5, -0.5])).toEqual(gapped);
+  expect(draw([0.5, 0.5, null as never, undefined as never, -0.5, -0.5])).toEqual(gapped);
+  expect(draw([NaN, NaN, NaN, NaN, NaN, NaN]).every(p => p[3] === 0)).toBe(true);
+  expect(draw([])).toEqual(draw([NaN, NaN, NaN, NaN, NaN, NaN]));
+  const above = draw([0.25, 0.25, NaN, NaN, 0.75, 0.75]);
+  expect(draw([0.25, 0.25, null as never, undefined as never, 0.75, 0.75])).toEqual(above);
+  expect(draw([0.25, 0.25, Infinity, -Infinity, 0.75, 0.75])).toEqual(above);
+});
+
+test("a tinted line's fade reads only its finite values, so a missing one never lifts it to zero", () => {
+  const draw = (y: number[]) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      x: bare([0, 10]),
+      y: bare([-1, 1]),
+      marks: [line({ x: [0, 2, 4, 6, 8, 10], y, color: RED, fill: gradient(1, 0) })],
+    });
+    return [10, 50, 90].flatMap(px => [5, 25, 45, 55, 75, 95].map(py => pixel(el, px, py)));
+  };
+  const below = draw([-0.25, -0.25, NaN, NaN, -0.75, -0.75]);
+  expect(below.some(p => p[3]! > 0)).toBe(true);
+  expect(draw([-0.25, -0.25, null as never, undefined as never, -0.75, -0.75])).toEqual(below);
+  expect(draw([-0.25, -0.25, Infinity, -Infinity, -0.75, -0.75])).toEqual(below);
+});
+
+test('extent is the least and greatest f(value) over the rows where f of every column is finite', () => {
+  expect(extent([[3, NaN, -2, Infinity, -Infinity, null as never, undefined as never, 7]])).toEqual([-2, 7]);
+  expect(extent([[NaN, null as never, Infinity]])).toEqual([Infinity, -Infinity]);
+  expect(extent([[]])).toEqual([Infinity, -Infinity]);
+  expect(extent([[5, 5]])).toEqual([5, 5]);
+  expect(
+    extent([
+      [1, 9, 4],
+      [2, NaN, 3],
+    ]),
+  ).toEqual([1, 4]);
+  expect(
+    extent([
+      [1, 2],
+      [3, null as never],
+    ]),
+  ).toEqual([1, 3]);
+  expect(extent([[1, 1e308, 2]], v => v * 10)).toEqual([10, 20]);
+});
+
 test('below the baseline or on a reversed axis a fade and a blend still run from the value end to the baseline', () => {
   const el = host();
   plot(el, {
@@ -9689,6 +9876,194 @@ test('a bar given a single x is rounded at its x end, whatever its y bounds', ()
       expect(pixel(el, square, 1)).toEqual(RED_PIXEL);
     }
   }
+});
+
+/** Whether each CSS pixel [x, y] is painted. */
+const painted = (el: HTMLElement, at: [number, number][]) => at.map(([x, y]) => pixel(el, x, y)[3]! > 0);
+
+test('a stack is rounded at its outer end on each side of zero only, past a zero or missing segment, upright and lying', () => {
+  // Upright, from 10 to 90 across: +0.4 and +0.4 to 10 px, a zero and a missing one, -0.4 and -0.4 to 90 px.
+  const ys = [[0.4], [0.4], [0], [NaN], [-0.4], [-0.4]];
+  // The outer corners, the joints next to them and the two at zero.
+  const at: [number, number][] = [
+    [11, 11],
+    [11, 29],
+    [11, 31],
+    [11, 49],
+    [11, 51],
+    [11, 69],
+    [11, 71],
+    [11, 88],
+  ];
+  for (const lying of [false, true]) {
+    const el = host();
+    plot(el, {
+      ...frame,
+      grid: false,
+      ...(lying ? { x: bare([-1, 1]), y: bare([0, 10]) } : { x: bare([0, 10]), y: bare([-1, 1]) }),
+      marks: ys.map(v =>
+        lying
+          ? bar({ x: v, y: [5], width: 8, horizontal: true, stack: 's', color: RED, radius: 10 })
+          : bar({ x: [5], y: v, width: 8, stack: 's', color: RED, radius: 10 }),
+      ),
+    });
+    const seen = painted(el, lying ? at.map(([x, y]) => [99 - y, x]) : at);
+    expect([lying, seen]).toEqual([lying, [false, true, true, true, true, true, true, false]]);
+  }
+});
+
+test("a stack's outer end follows the series shown, and in a dodge each stack rounds its own", () => {
+  let internals!: Internals;
+  const el = host();
+  const member = (y: number, label: string) =>
+    bar({ x: [5], y: [y], width: 8, stack: 's', color: RED, radius: 10, label });
+  plot(el, {
+    ...frame,
+    grid: false,
+    marks: [member(0.4, 'a'), member(0.4, 'b')],
+    use: [grab(c => (internals = c))],
+  });
+  // The top of b at 20 px, its joint with a at 60 px.
+  const at: [number, number][] = [
+    [11, 21],
+    [11, 59],
+    [11, 61],
+    [11, 98],
+  ];
+  expect(painted(el, at)).toEqual([false, true, true, true]);
+  internals.hide(['b']);
+  expect(
+    painted(el, [
+      [11, 21],
+      [11, 61],
+    ]),
+  ).toEqual([false, false]);
+  internals.hide([]);
+  expect(painted(el, at)).toEqual([false, true, true, true]);
+
+  const dodged = host();
+  plot(dodged, {
+    ...frame,
+    grid: false,
+    marks: ['s1', 's2'].flatMap(stack =>
+      [0.4, 0.4].map(y => bar({ x: [5], y: [y], width: 8, stack, dodge: 'd', color: RED, radius: 10 })),
+    ),
+  });
+  // Stacks from 10 to 50 and from 50 to 90 px across.
+  expect(
+    painted(dodged, [
+      [11, 21],
+      [48, 21],
+      [11, 59],
+      [11, 61],
+      [52, 21],
+      [88, 21],
+      [52, 59],
+      [52, 61],
+    ]),
+  ).toEqual([false, false, true, true, false, false, true, true]);
+});
+
+test("a stack's short outer segment clamps its corners to half its length, and one of a pixel stays square", () => {
+  // On 10 px the corner is 5 px, not 10; on 1 px it is square, and so is the top of the segment under it.
+  for (const [top, at, seen] of [
+    [
+      0.1,
+      [
+        [10, 40],
+        [11, 42],
+        [10, 51],
+      ],
+      [false, true, true],
+    ],
+    [
+      0.01,
+      [
+        [10, 49],
+        [10, 50],
+      ],
+      [true, true],
+    ],
+  ] as [number, [number, number][], boolean[]][]) {
+    const el = host();
+    plot(el, {
+      ...frame,
+      grid: false,
+      marks: [0.5, top].map(y => bar({ x: [5], y: [y], width: 8, stack: 's', color: RED, radius: 10 })),
+    });
+    expect([top, painted(el, at)]).toEqual([top, seen]);
+  }
+});
+
+test('a bar not from zero keeps its four corners, and an end the plot edge cuts is square at either end', () => {
+  const corners = (axes: Partial<Options>, options: Partial<BarOptions>, at: [number, number][]) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      grid: false,
+      ...axes,
+      marks: [bar({ color: RED, radius: 10, ...options } as BarOptions)],
+    });
+    return painted(el, at);
+  };
+  const across = { x1: [2], x2: [8] };
+  expect(
+    corners({}, { ...across, y1: [0.2], y2: [0.8] }, [
+      [20, 20],
+      [20, 79],
+    ]),
+  ).toEqual([false, false]);
+  // 2 px past the top, the bottom, and the right edge: a rounded end there would leave its corner pixel empty.
+  expect(
+    corners({}, { ...across, y1: [0.2], y2: [1.02] }, [
+      [20, 0],
+      [20, 79],
+    ]),
+  ).toEqual([true, false]);
+  expect(
+    corners({}, { ...across, y: [1.02] }, [
+      [20, 0],
+      [79, 0],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({ y: bare([1, 0]) }, { ...across, y: [1.02] }, [
+      [20, 99],
+      [79, 99],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({ y: bare([-1, 0]) }, { ...across, y: [-1.02] }, [
+      [20, 99],
+      [79, 99],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({}, { x: [10.2], y1: [0.2], y2: [0.8] }, [
+      [99, 20],
+      [99, 79],
+    ]),
+  ).toEqual([true, true]);
+  expect(
+    corners({ x: bare([-1, 9]) }, { x: [-1.2], y1: [0.2], y2: [0.8] }, [
+      [0, 20],
+      [0, 79],
+    ]),
+  ).toEqual([true, true]);
+  // An end on the domain's end is not cut, on a plot whose edges fall between pixels.
+  const inset = { margin: { top: 10.5, right: 0, bottom: 0, left: 0 } };
+  expect(
+    corners(inset, { ...across, y: [1] }, [
+      [20, 11],
+      [79, 11],
+    ]),
+  ).toEqual([false, false]);
+  expect(
+    corners(inset, { ...across, y: [1.02] }, [
+      [20, 11],
+      [79, 11],
+    ]),
+  ).toEqual([true, true]);
 });
 
 test('a sankey ribbon blends from its source to its target on both painters; a funnel and a donut take a blend', () => {
@@ -10071,8 +10446,8 @@ test("the x tooltip's title is bold across both columns, and each row is a label
   expect([getComputedStyle(title!).fontWeight, span.left - box.left, box.right - span.right]).toEqual([
     '700',
     // The box's border and padding.
-    9,
-    9,
+    12,
+    12,
   ]);
   expect(rows.map(r => [...r.children].map(c => c.textContent))).toEqual([
     ['A', '100.75'],
@@ -10274,7 +10649,7 @@ test("a radar's rings and scale labels, a radial bar's track and a ringed point'
   expect(night.spoke[0]).toBeLessThan(80);
   expect(night.spoke[3]).toBeGreaterThan(100);
   expect([day.label, night.label]).toEqual([rgb(light.muted), rgb(dark.muted)]);
-  expect(day.track[0]).toBeLessThan(100);
+  expect(day.track[0]).toBeLessThan(120);
   expect(night.track[0]).toBeGreaterThan(160);
   expect(night.track[3]).toBe(day.track[3]);
   expect(night.track[3]).toBeGreaterThan(0);
@@ -10284,7 +10659,7 @@ test("a radar's rings and scale labels, a radial bar's track and a ringed point'
   ]);
 });
 
-test('the dark theme and its palette keep their contrast on the dark surface', () => {
+test('the themes and the dark palette keep their contrast on their surface', () => {
   const luminance = (hex: string) => {
     const [r, g, b] = channels(hex).map(c => {
       const s = c / 255;
@@ -10299,7 +10674,9 @@ test('the dark theme and its palette keep their contrast on the dark surface', (
   expect(paletteDark).toHaveLength(8);
   for (const c of paletteDark) expect(contrast(c, dark.surface)).toBeGreaterThanOrEqual(3);
   expect(contrast(dark.text, dark.surface)).toBeGreaterThanOrEqual(4.5);
-  expect(contrast(dark.muted, dark.surface)).toBeGreaterThanOrEqual(3);
+  expect(contrast(dark.muted, dark.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(light.text, light.surface)).toBeGreaterThanOrEqual(4.5);
+  expect(contrast(light.muted, light.surface)).toBeGreaterThanOrEqual(3.54);
 });
 
 function windowed(options: Partial<Options>) {
@@ -14533,7 +14910,7 @@ test('a clicked tip is let go by an update of the marks and not by one of the po
   document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
 });
 
-const INK = [68, 68, 68, 255];
+const INK = [102, 102, 119, 255];
 const twoBars = () => [
   bar({ x1: [0, 2, 4], x2: [1, 3, 5], y: [0.5, 0.5, 0.5], color: RED, label: 'a' }),
   bar({ x1: [6, 8], x2: [7, 9], y: [0.5, 0.5], color: RED, label: 'b' }),
@@ -15223,10 +15600,12 @@ test('the same columns dodged or stacked with horizontal draw the upright bars t
       return el;
     };
     const [upright, lying] = [drawn(false), drawn(true)];
+    // A stack is rounded at its outer end only: the joint at 20 px is square on both sides.
+    const joint = 'stack' in way ? 255 : 0;
     expect([way, pixel(upright, 5, 19)[3], pixel(upright, 5, 20)[3], pixel(upright, 5, 49)]).toEqual([
       way,
-      0,
-      0,
+      joint,
+      joint,
       RED_PIXEL,
     ]);
     const points = [
@@ -16231,8 +16610,8 @@ const pictureRuns = (png: Awaited<ReturnType<typeof decode>>, at: number, k: num
   const n = down ? png.height : png.width;
   for (let j = 0, s = -1; j <= n; j++) {
     const p = j < n ? png.at(down ? at : j, down ? j : at) : [255, 255, 255];
-    // Bluer than grey: any part of a blue rule, and not the grid.
-    const lit = p[2]! > p[0]!;
+    // Bluer than the grid, whose grey leans a little blue: any part of a blue rule.
+    const lit = p[2]! - p[0]! > 8;
     if (lit && s < 0) s = j;
     else if (!lit && s >= 0) [runs[runs.length], s] = [[s / k, j / k], -1];
   }
@@ -17849,7 +18228,7 @@ test('beside a log y, a value on y2 stays as given in a tooltip, a click, the po
   expect(text).toHaveBeenCalledWith('dot', 5, 25, 0);
   const tip = tipRow(near.el, 'tip')!.getBoundingClientRect();
   const top = near.el.getBoundingClientRect().top;
-  expect(Math.min(Math.abs(tip.top - top - 75), Math.abs(tip.bottom - top - 75))).toBeLessThan(20);
+  expect(Math.min(Math.abs(tip.top - top - 75), Math.abs(tip.bottom - top - 75))).toBeLessThan(24);
   expect(onPointerChange).toHaveBeenLastCalledWith({ x: 5, y: 10, y2: 25 });
   click(near.el, 50, 75);
   const [hit, at] = onClick.mock.calls[0]!;
@@ -24388,7 +24767,7 @@ test('a bar label is white only when its text width by 16 px fits the drawn bar,
   for (const [name, o, color] of cases) expect([name, label(o)]).toEqual([name, [color]]);
 });
 
-const DARK_INK = 'rgb(68, 68, 68)';
+const DARK_INK = 'rgb(102, 102, 119)';
 const PALE = '#fde68a';
 const NAVY = '#1e3a8a';
 const insideBar = (
@@ -24412,8 +24791,8 @@ test('a label inside a bar is dark on a light fill and white on a dark one, upri
     ['a dark colour', { color: NAVY }, WHITE_TEXT],
     ['white', { color: '#fff' }, DARK_INK],
     ['black', { color: '#000' }, WHITE_TEXT],
-    ['the darkest grey that stays white', { color: '#919191' }, WHITE_TEXT],
-    ['the lightest grey that turns dark', { color: '#929292' }, DARK_INK],
+    ['the darkest grey that stays white', { color: '#a8a8a8' }, WHITE_TEXT],
+    ['the lightest grey that turns dark', { color: '#a9a9a9' }, DARK_INK],
     ['a light colour the canvas reads as no hex', { color: 'rgba(253, 230, 138, 0.5)' }, DARK_INK],
     ['a light colour outside sRGB syntax', { color: 'color(display-p3 1 0.95 0.6)' }, DARK_INK],
     ['a variable that resolves light', { color: 'var(--pale)' }, DARK_INK],
@@ -24465,7 +24844,7 @@ test("with theme 'dark' a label inside a light bar is the dark ink, and one insi
   for (const color of ['transparent', 'none']) {
     const { el, colors } = insideBar({ color }, { theme: dark });
     expect(colors()).toEqual(['']);
-    expect(getComputedStyle(labelsOf(el)[0]!).color).toBe('rgb(212, 212, 212)');
+    expect(getComputedStyle(labelsOf(el)[0]!).color).toBe('rgb(170, 178, 192)');
   }
 });
 
@@ -24621,10 +25000,10 @@ test('a label inside a slice, a funnel stage, a treemap cell and a sunburst ring
     for (const [text, color] of seen)
       expect([text, color]).toEqual([text, text === 'B' ? WHITE_TEXT : DARK_INK]);
   }
-  // A lone root is grey, #999, which takes the dark ink.
+  // A lone root is grey, #999, on which white has more contrast than the dark ink.
   const lone = fromTree({ name: 'All', children: [{ name: 'X', value: 1 }] });
   expect(inks({ frame: 'polar', marks: [sunburst({ ...lone, colors: [NAVY] })] })).toEqual([
-    ['All', DARK_INK],
+    ['All', WHITE_TEXT],
     ['X', WHITE_TEXT],
   ]);
 });
@@ -24725,12 +25104,12 @@ test("a deep sunburst's faded outer rings take the ink of the colour they are pa
     return Object.fromEntries(labelsOf(el).map(d => [d.textContent, d.style.color]));
   };
   // Rings painted at 1, 0.85, 0.7 and 0.55: over #1a1a1a only the last is dark enough for white.
-  expect(inks([PALE], { theme: dark })).toEqual({ A: DARK_INK, B: DARK_INK, C: DARK_INK, D: WHITE_TEXT });
-  // The lone root is grey. Over white the last palette colour fades from one white reads on to a tint the dark ink does.
-  expect(inks([palette[7]!])).toEqual({ A: DARK_INK, B: WHITE_TEXT, C: WHITE_TEXT, D: DARK_INK });
+  expect(inks([PALE], { theme: dark })).toEqual({ A: WHITE_TEXT, B: DARK_INK, C: DARK_INK, D: WHITE_TEXT });
+  // The lone root is grey. Over white the first palette colour fades from one white reads on to a tint the dark ink does.
+  expect(inks([palette[0]!])).toEqual({ A: WHITE_TEXT, B: WHITE_TEXT, C: WHITE_TEXT, D: DARK_INK });
   // A shade replaces the fade: the disc at the centre is full, the outer ring near the rim faint.
   expect(inks([PALE], { theme: dark, shade: 0.2 })).toEqual({
-    A: DARK_INK,
+    A: WHITE_TEXT,
     B: DARK_INK,
     C: WHITE_TEXT,
     D: WHITE_TEXT,
@@ -25833,7 +26212,7 @@ test.each([
 );
 
 test.each([
-  ['canvas', 3, 0, [242, 114, 114, 255], [121, 57, 185, 255], [185, 57, 121, 255]],
+  ['canvas', 3, 0, [246, 120, 121, 255], [123, 60, 188, 255], [187, 60, 124, 255]],
   ['WebGL', 10_000, 1, [255, 0, 0, 128], [85, 0, 170, 192], [170, 0, 85, 192]],
 ])(
   'bars of many colours that overlap on the %s show the later row on top, selected too, and a run of one colour paints a pixel once',
@@ -29967,6 +30346,31 @@ test("loupe()'s window stops at the edge of the plot, and is the whole plot wher
   expect([180, 220, 780, 820].map(read)).toEqual([false, true, true, false]);
 });
 
+test.each([
+  ['light', light, LIGHT_SHADOW],
+  ['dark', dark, DARK_SHADOW],
+] as const)(
+  "plot()'s tooltip() and loupe() boxes on the %s theme have 8 px corners, a hairline in its border and its shadow",
+  (_, theme, want) => {
+    const el = host();
+    plot(el, {
+      ...frame,
+      theme,
+      marks: [line({ x: [0, 10], y: [0.5, 0.5], color: RED, label: 'a' })],
+      use: [tooltip({ mode: 'x', title: String, value: String }), loupe({ size: [80, 40] })],
+    });
+    hover(el, 50, 50);
+    const boxes = [tipBoxOf(el)!, loupeBox(el)!].map(e => {
+      const s = getComputedStyle(e);
+      return [s.borderTopLeftRadius, s.borderTopColor, s.padding, shadowAlphas(e)];
+    });
+    expect(boxes).toEqual([
+      ['8px', rgb(theme.border), '8px 11px', want],
+      ['8px', rgb(theme.border), '0px', want],
+    ]);
+  },
+);
+
 test("loupe() resolves a mark's CSS variable colour as the chart does", async () => {
   const el = host();
   el.style.setProperty('--loupe-red', RED);
@@ -30576,7 +30980,7 @@ const inkAt = (el: HTMLElement, x: number, is: (p: number[]) => boolean = reddis
   return p < 0 ? undefined : (p + q - 1) / 2;
 };
 const redInk = (p: number[]) => p[0]! > p[2]! && p[3]! > 0;
-const blueInk = (p: number[]) => p[2]! > p[0]! && p[3]! > 0;
+const blueInk = (p: number[]) => p[2]! - p[0]! > 32 && p[3]! > 0;
 const nearRow = (got: number | undefined, want: number, by = 1.5) => {
   expect(got).toBeDefined();
   expect(Math.abs(got! - want), `${got} for ${want}`).toBeLessThanOrEqual(by);

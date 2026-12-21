@@ -192,6 +192,14 @@ export async function zoomIn(page: Page, chart: Locator) {
 }
 
 const shown = ':not([style*="visibility: hidden"]):not([style*="visibility: hidden"] > div)';
+/** A YYYY-MM-DD day as a line's tooltip writes it with no locale, "Nov 2, 2026". */
+export const inWords = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
 /** The tooltip's box; one fading out, or in a loupe's layer fading out, is left out. */
 export const tooltipOf = (chart: Locator) => chart.locator(`div[style*="z-index: 100"]${shown}`);
 /** A loupe's box, left out as the tooltip's. */

@@ -1,6 +1,8 @@
 import type { Feature } from '../types.js';
 import { kinded, without } from './kinds.js';
-import { follows } from './pointing.js';
+import { follows, pxAt } from './pointing.js';
+import { reachOf } from './pointer.js';
+import type { Grouped } from './tooltip.js';
 import { unprinted } from './unprinted.js';
 
 export type CrosshairOptions = {
@@ -13,6 +15,14 @@ export type CrosshairOptions = {
  * the point a11y()'s keys chose. It needs no `tooltip()`.
  */
 export function crosshair(options: CrosshairOptions = {}): Feature {
+  return crossing(options);
+}
+
+/**
+ * crosshair(), and with `box` an easy chart's: the line stands at the x the text `options` snaps to, as its tooltip
+ * reads it, with a dot where each line is read there, and goes with the box past its reach or out of the plot.
+ */
+export function crossing(options: CrosshairOptions | Grouped, box?: Grouped): Feature {
   if (options.mode === 'nearest') return without('crosshair');
   return kinded('crosshair', chart => {
     const cross = chart.layer('div', 'display:none;border-left:1px dashed');
@@ -21,21 +31,43 @@ export function crosshair(options: CrosshairOptions = {}): Feature {
       cross.style.borderLeftColor = chart.theme().muted;
     };
     restyle();
-    const following = follows(chart, {
-      mode: 'plot',
-      show(px) {
-        const { top, bottom } = chart.margin();
-        Object.assign(cross.style, {
-          display: '',
-          left: `${px}px`,
-          top: `${top}px`,
-          height: `${chart.size().height - top - bottom}px`,
-        });
-      },
-      hide() {
-        cross.style.display = 'none';
-      },
-    });
+    const dots = box?.mode === 'x' ? box.dots?.(chart) : undefined;
+    const show = (px: number) => {
+      const { top, bottom } = chart.margin();
+      Object.assign(cross.style, {
+        display: '',
+        left: `${px}px`,
+        top: `${top}px`,
+        height: `${chart.size().height - top - bottom}px`,
+      });
+    };
+    const hide = () => {
+      cross.style.display = 'none';
+      dots?.hide();
+    };
+    const following = follows(
+      chart,
+      box
+        ? {
+            mode: 'x',
+            from: options as { snap?: (x: number) => number },
+            reach: () => reachOf(chart, box.reach),
+            show(at) {
+              const px = pxAt(chart, at);
+              const { left, right } = chart.margin();
+              const end = chart.size().width - right;
+              // A row on the plot's edge can land an ulp past it.
+              if (px < left - 1e-6 || px > end + 1e-6) hide();
+              else {
+                const kept = Math.min(Math.max(px, left), end);
+                show(kept);
+                dots?.show(at, kept);
+              }
+            },
+            hide,
+          }
+        : { mode: 'plot', show, hide },
+    );
     return {
       ...following,
       update() {
@@ -45,6 +77,7 @@ export function crosshair(options: CrosshairOptions = {}): Feature {
       destroy() {
         following.destroy();
         cross.remove();
+        dots?.destroy();
       },
     };
   });

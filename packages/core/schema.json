@@ -974,7 +974,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -1205,7 +1205,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -1226,7 +1226,7 @@
           ]
         },
         "tooltip": {
-          "description": "The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "description": "The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
             {
               "type": "boolean"
@@ -1250,7 +1250,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -1812,7 +1812,7 @@
           ]
         },
         "crosshair": {
-          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
           "type": "boolean"
         },
         "loupe": {
@@ -1859,7 +1859,7 @@
           ]
         },
         "curve": {
-          "description": "How the points are joined: straight, stepped or smooth.",
+          "description": "How the points are joined: straight, stepped or smooth, which never passes above or below the rows.",
           "enum": ["linear", "step", "smooth"]
         },
         "join": {
@@ -1916,7 +1916,7 @@
           ]
         },
         "hit": {
-          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x, or at the row it sends under `sync`. `false` leaves the lines answering nothing.",
+          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing.",
           "type": "boolean"
         },
         "lineWidth": {
@@ -1975,7 +1975,7 @@
           "additionalProperties": false
         },
         "fill": {
-          "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient.",
+          "description": "Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it.",
           "anyOf": [
             {
               "type": "boolean"
@@ -3607,7 +3607,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -3838,7 +3838,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -3859,7 +3859,7 @@
           ]
         },
         "tooltip": {
-          "description": "The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "description": "The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
             {
               "type": "boolean"
@@ -3883,7 +3883,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -4418,7 +4418,7 @@
           ]
         },
         "crosshair": {
-          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
           "type": "boolean"
         },
         "loupe": {
@@ -4465,7 +4465,7 @@
           ]
         },
         "curve": {
-          "description": "How the points are joined: straight, stepped or smooth.",
+          "description": "How the points are joined: straight, stepped or smooth, which never passes above or below the rows.",
           "enum": ["linear", "step", "smooth"]
         },
         "join": {
@@ -4510,7 +4510,7 @@
           ]
         },
         "stack": {
-          "description": "Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent.",
+          "description": "Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges.",
           "type": "boolean"
         },
         "cumulative": {
@@ -6056,7 +6056,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -6287,7 +6287,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -6332,7 +6332,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -6990,6 +6990,10 @@
         },
         "maxBarWidth": {
           "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
+          "type": "number"
+        },
+        "radius": {
+          "description": "Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square, as do the bars when WebGL draws them (see the large-data guide). 0 leaves the bars square; a radius that is negative, infinite or not a number throws.",
           "type": "number"
         },
         "stack": {
@@ -8764,7 +8768,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -8995,7 +8999,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -10673,7 +10677,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -11211,7 +11215,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -11693,7 +11697,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -12152,7 +12156,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -12702,7 +12706,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -12900,7 +12904,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -13567,7 +13571,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -13765,7 +13769,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -14350,7 +14354,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -14548,7 +14552,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -15825,7 +15829,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -16023,7 +16027,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -17715,7 +17719,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -17946,7 +17950,7 @@
           "type": "number"
         },
         "sync": {
-          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
+          "description": "Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here, they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view` does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order; another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey, treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.",
           "anyOf": [
             {
               "type": "string"
@@ -17967,7 +17971,7 @@
           ]
         },
         "tooltip": {
-          "description": "The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "description": "The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
             {
               "type": "boolean"
@@ -17991,7 +17995,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -18011,7 +18015,7 @@
           ]
         },
         "crosshair": {
-          "description": "A dashed line down the plot at the pointer's x, with the tooltip or without it.",
+          "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
           "type": "boolean"
         },
         "loupe": {
@@ -18058,7 +18062,7 @@
           ]
         },
         "curve": {
-          "description": "How the points are joined: straight, stepped or smooth.",
+          "description": "How the points are joined: straight, stepped or smooth, which never passes above or below the rows.",
           "enum": ["linear", "step", "smooth"]
         },
         "join": {
@@ -18119,7 +18123,7 @@
           "type": "string"
         },
         "hit": {
-          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x, or at the row it sends under `sync`. `false` leaves the lines answering nothing.",
+          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing.",
           "type": "boolean"
         },
         "lineWidth": {
@@ -18149,6 +18153,10 @@
               "additionalProperties": false
             }
           ]
+        },
+        "radius": {
+          "description": "Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square, as do the bars when WebGL draws them (see the large-data guide). 0 leaves the bars square; a radius that is negative, infinite or not a number throws.",
+          "type": "number"
         },
         "stack": {
           "description": "Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side.",
@@ -18734,7 +18742,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -19217,7 +19225,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -19645,7 +19653,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"

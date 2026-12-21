@@ -1,5 +1,6 @@
 ---
 import DataDownload from '../components/DataDownload.astro';
+import DesignDemo from '../components/DesignDemo.astro';
 import ExampleCode from '../components/ExampleCode.astro';
 import InstallLine from '../components/InstallLine.astro';
 import ManagerPick from '../components/ManagerPick.astro';
@@ -7,40 +8,67 @@ import Switches from '../components/Switches.astro';
 import Base from '../layouts/Base.astro';
 import { defaults, frameworks as install } from '../codegen/index';
 import { exampleHref } from '../examples/define';
-import { examples } from '../examples/index';
+import { storage } from '../examples/data/storage';
+import { examples, listed } from '../examples/index';
 import features from '../examples/landing-features';
 import { reference } from '../reference/index';
 import { firstDraw, machine, pan, shipped, source } from '../data/measured';
 import { frameworks } from '../scripts/preferences';
 import '../styles/landing.css';
 
-type Tile = { label: string; tile?: string; example?: string; state?: Record<string, unknown> };
+type Tile = {
+  label: string;
+  example: string;
+  tile?: string;
+  state?: Record<string, unknown>;
+  props?: Record<string, unknown>;
+  tint?: 2;
+  span?: true;
+  caption?: { count: string; text: string };
+};
 const wall: Tile[] = [
-  { label: 'Line', example: 'line-from-rows' },
-  { label: 'Stacked area', example: 'area-stacked' },
-  { label: 'Grouped bars', example: 'bar-grouped' },
-  { label: 'Scatter, 40,000 points', example: 'scatter-large' },
-  { label: 'Heatmap', tile: 'heat', example: 'heatmap' },
-  { label: 'Radar', tile: 'radar', example: 'radar' },
+  {
+    label: 'Stacked area',
+    example: 'area-stacked',
+    span: true,
+    caption: { count: String(storage.length), text: 'weeks of storage' },
+  },
   { label: 'Donut', tile: 'donut', example: 'pie-donut', state: { inner: '0.6' } },
-  { label: 'Box plot', tile: 'box', example: 'box-plot' },
-  { label: 'Sankey', tile: 'sankey', example: 'sankey' },
+  { label: 'Grouped bars', example: 'bar-grouped' },
+  { label: 'Radar', tile: 'radar', example: 'radar' },
+  { label: 'Scatter', example: 'scatter-large' },
+  { label: 'Heatmap', tile: 'heat', example: 'heatmap' },
+  { label: 'Box plot', tile: 'box', example: 'box-plot', tint: 2 },
+  {
+    label: 'Sankey',
+    tile: 'sankey',
+    example: 'sankey',
+    span: true,
+    caption: { count: '2 of 10', text: 'visits paid' },
+  },
   { label: 'Treemap', tile: 'treemap', example: 'treemap' },
   { label: 'Sunburst', tile: 'sunburst', example: 'sunburst' },
-  { label: 'Step line', example: 'line-zoom', state: { curve: 'step' } },
-  { label: 'Histogram', tile: 'hist', example: 'histogram' },
-  { label: 'Bubbles', tile: 'bubble', example: 'bubbles' },
+  { label: 'Line', example: 'line-from-rows' },
+  { label: 'Histogram', tile: 'hist', example: 'histogram', tint: 2 },
   { label: 'Radial bars', tile: 'radial', example: 'radial-bars' },
   { label: 'Stacked bars', example: 'bar-grouped', state: { stack: true } },
-  { label: 'Band', tile: 'band' },
+  { label: 'Step line', example: 'line-zoom', state: { curve: 'step' } },
   { label: 'Funnel', tile: 'funnel', example: 'funnel' },
-  { label: 'Pie', tile: 'pie', example: 'pie-donut' },
+  { label: 'Band', tile: 'band', example: 'line-band', state: { curve: true } },
   { label: 'Error bars', tile: 'error', example: 'error-bars' },
-  { label: 'Line, 1,000,000 points', tile: 'big' },
+  { label: 'Combo', example: 'combo-stacked', props: { yAxis: { label: false } }, tint: 2 },
+  { label: 'Candlestick', example: 'candlesticks' },
+  {
+    label: 'Line',
+    tile: 'big',
+    example: 'line-million',
+    span: true,
+    caption: { count: '1,000,000', text: 'points' },
+  },
 ];
 for (const { example } of wall)
-  if (example && !examples.has(example)) throw new Error(`the wall links to "${example}", which is not an example`);
-const href = ({ example, state }: Tile) => (example ? exampleHref(example, state) : '/examples');
+  if (!listed.some(e => e.id === example)) throw new Error(`the wall links to "${example}", which is not an example`);
+const href = ({ example, state }: Tile) => exampleHref(example, state);
 
 const sizes = [10_000, 100_000, 1_000_000];
 const ms = (v: number) => `${v.toFixed(1)} ms`;
@@ -83,21 +111,29 @@ const fromRows = examples.get('line-from-rows')!;
       <div class="wallhead">
         <h2>Every kind of chart.</h2>
         <p class="lede">
-          Twenty-one of them below, each drawn by swiftplot on this page. Hover one; most open to their code.
+          Explore 16 chart types in 21 live examples.
         </p>
       </div>
       <div class="wall">
         {
           wall.map(t => (
-            <a href={href(t)}>
+            <a href={href(t)} class:list={{ wide: t.span }} data-tint={t.tint}>
               <div
                 class="chart"
                 data-tile={t.tile}
                 data-example={t.tile ? undefined : t.example}
                 data-state={t.state && JSON.stringify(t.state)}
+                data-props={t.props && JSON.stringify(t.props)}
                 inert
               />
-              <span>{t.label}</span>
+              <span class="foot">
+                <span class="kind">{t.label}</span>
+                {t.caption && (
+                  <span class="fact">
+                    <span class="count">{t.caption.count}</span> {t.caption.text}
+                  </span>
+                )}
+              </span>
             </a>
           ))
         }
@@ -156,6 +192,7 @@ const fromRows = examples.get('line-from-rows')!;
         </ul>
       </div>
     </section>
+    <DesignDemo />
     <section class="part" id="features">
       <h2>Switch things on. One prop each.</h2>
       <p class="lede">
@@ -244,6 +281,7 @@ const fromRows = examples.get('line-from-rows')!;
 <script>
   import '../scripts/copy';
   import '../scripts/example';
+  import { designDemo } from '../charts/design';
   import { firstDrawChart, million, tile } from '../charts/landing';
   import { load, mountExample } from '../charts/mount';
   import { swarm } from '../charts/swarm';
@@ -273,6 +311,7 @@ const fromRows = examples.get('line-from-rows')!;
   );
   const perf = document.getElementById('first-draw')!;
   whenNear(perf, () => firstDrawChart(perf));
+  designDemo(document.getElementById('design')!);
   const out = document.getElementById('out-chart')!;
   whenNear(out, () => void load('line-from-rows').then(definition => mountExample(out, definition, {})));
 

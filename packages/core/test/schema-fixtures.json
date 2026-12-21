@@ -1385,6 +1385,26 @@
       "chart": "bar",
       "props": {
         "data": [1, 2],
+        "radius": 0
+      }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [
+          {
+            "x": 0,
+            "b": 2
+          }
+        ],
+        "bars": "b",
+        "radius": 6
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
         "hoverColor": "#d97706"
       }
     },
@@ -2239,6 +2259,27 @@
       "props": {
         "data": [1, 2],
         "maxBarWidth": "40"
+      }
+    },
+    "radius on a line": {
+      "chart": "line",
+      "props": {
+        "data": [1, 2],
+        "radius": 4
+      }
+    },
+    "radius on a histogram": {
+      "chart": "histogram",
+      "props": {
+        "data": [1, 2],
+        "radius": 4
+      }
+    },
+    "radius as a string": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "radius": "4"
       }
     },
     "ticks on a heatmap axis": {

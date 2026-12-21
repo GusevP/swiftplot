@@ -81,6 +81,16 @@ describe('llms()', () => {
   });
 });
 
+test('the links an assistant reads for the look say that every part of it is a prop', () => {
+  const line = (path: string) => text.split('\n').find(l => l.includes(`(https://swiftplot.dev${path}): `))!;
+  for (const path of ['/guides/default-look', '/examples/own-design']) {
+    expect(line(path), path).toMatch(/\bprop\b/);
+    for (const part of ['curve', 'line width', 'tint', 'bar corners'])
+      expect(line(path), path).toContain(part);
+  }
+  expect(line('/guides/default-look')).toContain('pass a prop only to change the look');
+});
+
 test('llms-full.txt points to the weather story before its first section', () => {
   const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   expect(full.split('\n## ')[0]).toContain('https://swiftplot.dev/stories/weather');

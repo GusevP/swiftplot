@@ -90,9 +90,9 @@ export const chartjs: Migration = {
         {
           theirs: 'datasets[].tension',
           ours: ['curve'],
-          note: "Any `tension` above 0 is `curve: 'smooth'`, a monotone curve that does not overshoot the points; its bend is fixed.",
+          note: "Any `tension` above 0 is `curve: 'smooth'`, the default, a monotone curve that does not overshoot the points; its bend is fixed. `tension: 0`, Chart.js's default, is `curve: 'linear'`.",
         },
-        { theirs: "cubicInterpolationMode: 'monotone'", ours: ['curve'], note: "`'smooth'`." },
+        { theirs: "cubicInterpolationMode: 'monotone'", ours: ['curve'], note: "`'smooth'`, the default." },
         {
           theirs: 'datasets[].stepped',
           ours: ['curve'],
@@ -204,12 +204,12 @@ export const chartjs: Migration = {
         {
           theirs: "interaction: { mode: 'index', intersect: false }",
           ours: ['tooltip'],
-          note: "What a line's tooltip does already: it lists every series at the x under the pointer.",
+          note: "What a line's tooltip does already: it lists every series at the row nearest the pointer's x.",
         },
         {
           theirs: "interaction: { mode: 'nearest' }",
           ours: ['hit'],
-          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the pointer's x.",
+          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x.",
         },
         {
           theirs: 'plugins.tooltip',
@@ -325,14 +325,18 @@ export const chartjs: Migration = {
         {
           theirs: 'scales.y.stacked',
           ours: ['stack'],
-          note: 'Stacks every series of an axis; unstacked areas overlap, half transparent.',
+          note: 'Stacks every series of an axis; unstacked areas overlap, see-through under their edges.',
         },
         {
           theirs: 'datasets[].borderColor, backgroundColor',
           ours: ['colors'],
           note: 'One colour per series, for its line and its fill.',
         },
-        { theirs: 'datasets[].tension', ours: ['curve'], note: "`'smooth'`." },
+        {
+          theirs: 'datasets[].tension',
+          ours: ['curve'],
+          note: "Above 0 is `'smooth'`, the default; `0`, Chart.js's default, is `curve: 'linear'`.",
+        },
         { theirs: 'datasets[].pointRadius', ours: ['points'] },
         { theirs: 'scales.y.beginAtZero', ours: false, note: 'Areas start at zero.' },
       ],

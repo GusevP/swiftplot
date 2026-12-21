@@ -196,7 +196,7 @@ ends to measure the widest label, so it is given beside `text` only where it wri
 easy chart gives it for a built-in format alone, never for the app's function, which it would call with numbers that
 are not in the data.
 
-A label written inside a bar is white on a dark colour and the light theme's text, `#444`, on a light one, judged on
+A label written inside a bar is white on a dark colour and the light theme's text, `#667`, on a light one, judged on
 the bar's own colour as painted; so are the labels inside a slice, a funnel stage, a treemap cell and a sunburst ring.
 In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis and the grid are hidden;
 its Stack switch shows one total a quarter:
@@ -268,8 +268,8 @@ barChart(el, {
 
 ## The width of a bar
 
-A bar is a share of its category: 0.8 of it on `barChart`, dodged bars sharing that, and on `comboChart` over a
-number or date x 0.6 of the smallest gap between rows. `maxBarWidth` on `barChart` and on the bars of `comboChart`
+A bar is a share of its category: on `barChart` 0.62 of it for a chart of one series and 0.8 for several, dodged bars
+sharing that, and on `comboChart` over a number or date x 0.6 of the smallest gap between rows. `maxBarWidth` on `barChart` and on the bars of `comboChart`
 caps each bar in CSS pixels, across the bar, its height when it lies. A wider bar shrinks about its own middle, and bars
 side by side shrink together about the middle of their category, so they stay touching; a stack is one bar. The cap
 holds while zooming, a bar keeps a device pixel, and error bars stay on their bars. `plot()` takes it as
@@ -295,9 +295,9 @@ stacked area the dots stand on the top of each layer. They are decoration: they 
 `hit` read the line as before, and they hide and dim with their series. A glyph other than a circle is the legend
 swatch of an area, or of a line with no `dash`.
 
-`lineWidth` on `lineChart` and the lines of `comboChart` is each line's width in CSS pixels, 1.5 when left out; 0
-draws no line and keeps its `fill`, its points, the tooltip and `hit`. `areaChart` draws no outline, so it takes
-none. In `plot()` it is `line({ width })`, and points are a `dots()` mark of their own. Points and Line width in
+`lineWidth` on `lineChart` and the lines of `comboChart` is each line's width in CSS pixels, 2 when left out; 0
+draws no line and keeps its `fill`, its points, the tooltip and `hit`. `areaChart` draws each area's edge 2 px wide
+and takes no width. In `plot()` it is `line({ width })`, and points are a `dots()` mark of their own. Points and Line width in
 [Line across gaps](/examples/line-gaps) show both:
 
 ```js

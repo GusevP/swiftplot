@@ -1,6 +1,7 @@
 import { onTestFinished } from 'vitest';
 
 import { captures } from '../src/chart.js';
+import { barChart, lineChart } from '../src/charts/index.js';
 import type { Internals } from '../src/types.js';
 
 export function host() {
@@ -307,6 +308,14 @@ export const tipBoxesOf = (el: ParentNode) =>
   [...el.querySelectorAll('div')].filter(d => d.style.zIndex === '100');
 /** The tooltip's box, if the chart has one. */
 export const tipBoxOf = (el: ParentNode) => tipBoxesOf(el)[0];
+/** The opacities of a box's two shadows, as set on it. */
+export const shadowAlphas = (e: HTMLElement) =>
+  [...e.style.boxShadow.matchAll(/rgba\(0,\s*0,\s*0,\s*([\d.]+)\)/g)].map(m => m[1]);
+/** shadowAlphas() of the tooltip's and the loupe's box on a light surface and on a dark one. */
+export const [LIGHT_SHADOW, DARK_SHADOW] = [
+  ['0.06', '0.1'],
+  ['0.3', '0.5'],
+];
 /** The tooltip's rows, in order; empty when it has none. */
 export const tipRowsOf = (el: ParentNode) => [...(tipBoxOf(el)?.children ?? [])] as HTMLElement[];
 /** Whether a tooltip row's shown cells are bold. */
@@ -324,6 +333,62 @@ export const lineOfRow = (row: HTMLElement) =>
     : row.textContent;
 /** The tooltip's rows, each as one line. */
 export const tipLines = (el: ParentNode) => tipRowsOf(el).map(lineOfRow);
+/** The dots shown where an easy chart's lines are read: each one's place, rounded, and its fill. */
+export const readDotsIn = (root: ParentNode) =>
+  [...root.querySelectorAll<HTMLElement>('div > div')]
+    .filter(d => d.style.borderRadius === '50%' && d.style.width === '10px' && d.style.display !== 'none')
+    .map(d => [
+      Math.round(parseFloat(d.style.left)),
+      Math.round(parseFloat(d.style.top)),
+      d.style.backgroundColor,
+    ]);
+/**
+ * What a wrapper's LineChart and BarChart with no options are checked against: the rows, the frame, and per case the
+ * props it is given, the defaults spelled out and the props that each move off them, with draw() for core's canvas.
+ */
+export const easyDefaults = () => {
+  const data = [
+    { x: 0, a: 1, b: 2 },
+    { x: 1, a: 3, b: 1 },
+    { x: 2, a: 2, b: 3 },
+    { x: 3, a: 4, b: 2 },
+  ];
+  const bars = data.map(r => ({ ...r, c: `c${r.x}` }));
+  const box = {
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false as const,
+    xAxis: false as const,
+    yAxis: false as const,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  };
+  const one = { data, x: 'x', y: 'a' } as const;
+  const two = { data, x: 'x', y: ['a', 'b'] } as const;
+  const bar = { data: bars, x: 'c', y: 'a' } as const;
+  const cases = [
+    [
+      lineChart,
+      { ...one, curve: 'smooth', lineWidth: 2, fill: true },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }, { fill: false }],
+    ],
+    [
+      lineChart,
+      { ...two, curve: 'smooth', lineWidth: 2, fill: false },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }],
+    ],
+    [barChart, { ...bar, radius: 4 }, [{ radius: 0 }]],
+  ] as const;
+  const draw = (chart: typeof lineChart | typeof barChart, props: object) => {
+    const div = document.body.appendChild(document.createElement('div'));
+    const c = (chart as typeof lineChart)(div, { ...box, ...props } as never);
+    const url = div.querySelector('canvas')!.toDataURL();
+    c.destroy();
+    div.remove();
+    return url;
+  };
+  return { data, bars, box, one, two, bar, cases, draw };
+};
 /** The tooltip's row that reads text. */
 export const tipRow = (el: ParentNode, text: string) => tipRowsOf(el).find(r => lineOfRow(r) === text);
 /** The swatch of the series' colour before a tooltip row's text, if it has one. */

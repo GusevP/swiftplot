@@ -154,7 +154,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       mix(t);
       ctx.restore();
     };
-    // Additive, so a pixel that is the same in both pictures keeps its value throughout.
+    // Additive, so a pixel that is the same in both pictures keeps its value throughout, to a step of rounding.
     const fade = blend(t => {
       ctx.globalAlpha = 1 - t;
       ctx.drawImage(from, 0, 0);

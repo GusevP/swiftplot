@@ -1,5 +1,6 @@
 import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
+import { readDots } from '../features/readDots.js';
 import {
   bracketed,
   categoryAt,
@@ -118,6 +119,7 @@ type XyProps = Axes &
     tickWidth?: number;
     lineWidth?: number;
     maxBarWidth?: number;
+    radius?: number;
     hoverColor?: string;
     yAxis?: ScatterProps<undefined>['yAxis'];
     text?: BarProps<undefined>['text'];
@@ -133,13 +135,22 @@ type Text = {
   /** The title of the axis the rows are placed along (y on lying bars), which heads that column in a row's cells. */
   xLabel: string;
   title: (x: number) => string;
+  /** The table's title: with no locale it writes a date as YYYY-MM-DD, where the tooltip writes it in words. */
+  listTitle: (x: number) => string;
   snap: (x: number) => number;
   /** The x of the row nearest x, undefined with none: the key linked() sends. */
   rowKey: (x: number) => number | undefined;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
-  added?: (id: string, row: number, paired?: (group: string) => number | undefined) => string;
+  /** Whether a series' row has a value of its own, which a running total or a stack lays as zero, that its axis can plot. */
+  valued: (id: string, row: number) => boolean;
+  added?: (
+    id: string,
+    row: number,
+    paired?: (group: string) => number | undefined,
+    title?: (x: number) => string,
+  ) => string;
   row: (id: string, x: number) => number;
   axis: (id: string) => 'y' | 'y2';
   /** The series' label: error bars carry none. */
@@ -580,6 +591,11 @@ function sampled(
 }
 
 const BAR_TEXT = ['format', 'at', 'rotate', 'overlap'];
+const LINE_WIDTH = 2;
+const BAR_RADIUS = 4;
+const LONE_BAR = 0.62;
+const ONE_AREA = gradient(0.5, 0.12);
+const OVERLAPPING = gradient(0.35, 0.35);
 const NUMBER_KEY =
   /^(style|currency\w*|unit\w*|(min|max)imum\w+|notation|compactDisplay|signDisplay|useGrouping|rounding\w+|trailingZeroDisplay|localeMatcher|numberingSystem)$/;
 
@@ -600,7 +616,7 @@ export function xy(
   name: string,
   kind: 'line' | 'area' | 'bar' | 'scatter' | 'combo' = 'line',
 ): Build<Shown<XyProps>> {
-  return (p, { source: s, theme, palette, memo, zoneMoves, local, synced }) => {
+  return (p, { source: s, theme, palette, memo, zoneMoves, local }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
     const keyed = zoneKey(zone, zoneMoves);
     const scatter = kind === 'scatter';
@@ -652,6 +668,7 @@ export function xy(
     const combo = kind === 'combo';
     const capping = (kind === 'bar' || combo) && p.maxBarWidth !== undefined;
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
+    if ((kind === 'bar' || combo) && p.radius !== undefined) asChart(name, () => widthOf('radius', p.radius));
     const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
     hoverColorOf(name, hoverColor);
     const barSaid: unknown = kind === 'bar' ? p.text : undefined;
@@ -779,6 +796,10 @@ export function xy(
       p.barred?.includes(true) && !bars
         ? memo('spacing', [placed], () => spacing(placed[0]?.x ?? [], ax.kind === 'time' ? DAY : 1))
         : undefined;
+    const barWidth =
+      room?.width ??
+      (bars && !stacked && placed.filter((_, i) => barred(i)).length === 1 ? LONE_BAR : undefined);
+    const barRadius = p.radius ?? BAR_RADIUS;
     const given = p.xAxis ?? {};
     const xa = room?.lone && !Array.isArray(given.domain) ? { ...given, domain: room.lone } : given;
     const ya = p.yAxis ?? {};
@@ -917,13 +938,26 @@ export function xy(
         : bySeries(typeof group === 'object' ? group : undefined, ids, i => ys[i]!.inGroup).map((g, i) =>
             g === undefined ? `series:${ids[i]}` : `group:${g}`,
           );
+    const curve = p.curve ?? 'smooth';
+    const lineWidth = p.lineWidth ?? LINE_WIDTH;
+    // A compare chart counts as several series even with no earlier rows to draw.
+    const fill =
+      p.fill ?? ((kind === 'line' && ys.length === 1 && !compare && p.lineWidth !== 0) || undefined);
+    const spark = (kind === 'line' || kind === 'area') && p.sparkline;
+    // A sparkline's own margins are only what its marks overhang, so its edge would take them from the fill; a margin
+    // given on every side, or a dot that reserves as much, leaves the plot where it is.
+    const cut =
+      kind === 'area' &&
+      !!spark &&
+      !(['top', 'right', 'bottom', 'left'] as const).every(s => p.margin?.[s] !== undefined) &&
+      !(pts ? pts.r >= LINE_WIDTH / 2 : typeof spark === 'object' && spark.last);
     const deps = [
       ys,
       stacked,
       ...(stacks ?? []),
-      p.curve,
+      curve,
       p.join,
-      p.fill,
+      fill,
       ticked ? radius : radii,
       p.alpha,
       p.ring,
@@ -938,7 +972,8 @@ export function xy(
       ),
       dashFrom,
       lined && p.hit !== false,
-      lined && p.lineWidth,
+      lined && lineWidth,
+      cut,
       capping && p.maxBarWidth,
       hoverColor,
       cmp,
@@ -947,7 +982,8 @@ export function xy(
       cap,
       width,
       bars && theme.text,
-      room?.width,
+      barWidth,
+      barRadius,
       labels,
       lying,
       ...(labels ? [valued.format, p.y2Axis?.format, p.locale, !shaped, textAt, rotate, overlap] : []),
@@ -963,7 +999,7 @@ export function xy(
     };
     const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
-      const fill = p.fill === true ? gradient(0.18, 0) : blended(p.fill || undefined);
+      const shade = fill === true ? gradient(0.18, 0) : blended(fill || undefined);
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
         if (scatter) {
@@ -992,7 +1028,7 @@ export function xy(
           x: r.x,
           y: r.y,
           color: colors[i]!,
-          curve: p.curve === 'smooth' ? monotoneX : p.curve,
+          curve: curve === 'smooth' ? monotoneX : curve,
           join: p.join,
           ...(r.yAxis && { yAxis: r.yAxis }),
         };
@@ -1015,7 +1051,8 @@ export function xy(
             color: colors[i]!,
             ...(tint && { colors: tint }),
             ...(r.yAxis && { yAxis: r.yAxis }),
-            ...(room && { width: room.width }),
+            ...(barWidth !== undefined && { width: barWidth }),
+            radius: barRadius,
             ...(capping && { maxWidth: p.maxBarWidth }),
             ...(hoverColor !== undefined && { hoverColor }),
             ...(stacks
@@ -1058,28 +1095,35 @@ export function xy(
               const made = line(
                 defined({
                   ...o,
-                  fill,
+                  fill: shade,
                   dash:
                     dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
                   hit: p.hit === false ? undefined : nearestOnLine,
                   alpha: fade(i),
-                  width: p.lineWidth,
-                  ...(p.lineWidth === 0 && { stroke: 'transparent' }),
+                  width: lineWidth,
+                  ...(lineWidth === 0 && { stroke: 'transparent' }),
                 }),
               );
-              // Keyed by the props as given, as when line() took them: an update keeps the mark as it did on 0.12.
-              return { ...made, options: defined({ ...made.options, fill: p.fill, dash, dashFrom: fromX }) };
+              // Keyed by the fill as a prop, not the paint made of it: an update keeps the mark as it did on 0.12.
+              return { ...made, options: defined({ ...made.options, fill, dash, dashFrom: fromX }) };
             })
           : area(
               defined({
                 ...o,
-                stack: stacked ? 'stack' : undefined,
-                alpha: (!stacked || assigned.y2) && ys.length >= 2 ? 0.5 : undefined,
+                ...(stacked
+                  ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
+                  : {
+                      fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
+                      stroke: colors[i]!,
+                      strokeWidth: LINE_WIDTH,
+                    }),
               }),
             );
         const own = {
           ...(cmp && { atRows: true as const }),
           ...(pts && pts.shape !== 'circle' && !dashes[i] && { swatch: { shape: pts.shape } }),
+          // Here, not in area(): an explicit area() keeps the clip it had on 0.18.
+          ...(!lined && !stacked && !cut && { overhang: LINE_WIDTH / 2 }),
         };
         // In the options too, which decide whether an update keeps the mark it replaces.
         return Object.keys(own).length ? { ...drawn, ...own, options: { ...drawn.options, ...own } } : drawn;
@@ -1131,27 +1175,20 @@ export function xy(
       return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];
     });
 
-    const spark = (kind === 'line' || kind === 'area') && p.sparkline;
     const ends =
       typeof spark === 'object' && spark.last && !pts
         ? memo('last', [ys, stacked, ...colors], () => lastDots(prior ? ys.slice(0, 1) : ys, colors, stacked))
         : [];
+    const rowed = kind === 'line' || kind === 'area' || combo;
+    const timed = (key: string, locale: Base['locale']) =>
+      memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
+        lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, locale, p.xAxis?.unit)),
+      );
+    const listed = !bars && ax.kind === 'time' ? timed('timeTitle', p.locale) : number;
     const titled =
-      !bars && ax.kind === 'time'
-        ? memo('timeTitle', [ys, keyed, String(p.locale), p.xAxis?.unit], () =>
-            lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, p.locale, p.xAxis?.unit)),
-          )
-        : number;
-    const union = (rows: readonly Placed[]) => {
-      const xs = [...new Set(rows.map(r => r.x))];
-      return xs.length === 1 ? xs[0]! : Float64Array.from(new Set(xs.flatMap(x => Array.from(x)))).sort();
-    };
-    const snapped =
-      kind !== 'bar' && (combo || cumulative || cmp || (kind === 'line' && spread))
-        ? memo('snapped', [ys, !!cmp], () => union(cmp ? ys.slice(0, 1) : ys))
-        : undefined;
-    // Made on the first send of linked(), not at build.
-    let rowXs: Col | undefined;
+      rowed && listed !== number && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
+    const titleOf = (time: (x: number) => string) =>
+      banded || lying ? (v: number) => bandTitle(categories, v) : (xa.valueFormat ?? time);
     const slots = new Map<string, string[]>();
     if (lying && !down)
       ids.forEach((id, i) => {
@@ -1163,14 +1200,25 @@ export function xy(
       ...(slots.size && { order: [...slots.values()].reverse().flat() }),
       xLabel: label,
       x: (v: number) => (banded ? text.title : (valueText(xa) ?? text.title))(v),
-      title: banded || lying ? v => bandTitle(categories, v) : (xa.valueFormat ?? titled),
+      title: titleOf(titled),
+      listTitle: titleOf(listed),
       // A column is read from the pointer's own x, which a reach can then never find too far.
-      snap: v => (!column && (snapped || synced?.()) ? (text.rowKey(v) ?? v) : v),
+      snap: v => (column ? v : (text.rowKey(v) ?? v)),
       rowKey: v => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        const xs = snapped ?? (rowXs ??= union(ys));
-        return xs[nearest(xs, v)];
+        let best: number | undefined;
+        for (const { x } of cmp ? ys.slice(0, 1) : ys) {
+          const own = x[nearest(x, v)];
+          if (
+            own !== undefined &&
+            (best === undefined ||
+              Math.abs(own - v) < Math.abs(best - v) ||
+              (Math.abs(own - v) === Math.abs(best - v) && own < best))
+          )
+            best = own;
+        }
+        return best;
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
@@ -1195,10 +1243,14 @@ export function xy(
         }),
       // A value its axis cannot plot, such as 0 on a log scale, is a gap, as a missing one.
       at: (id, row) => {
-        const i = totals.findIndex(r => r.name === id);
+        const i = ids.indexOf(id);
         const own = totals[i]?.y[row ?? -1];
         if (own === undefined) return [];
         return [Number.isFinite(ys[i]!.y[row!]) ? own : NaN];
+      },
+      valued: (id, row) => {
+        const i = ids.indexOf(id);
+        return Number.isFinite(placed[i]?.y[row]) && Number.isFinite(ys[i]?.y[row]);
       },
       ...(cumulative && {
         added: (id: string, row: number) => {
@@ -1210,7 +1262,12 @@ export function xy(
         },
       }),
       ...(prior && {
-        added: (id: string, row: number, paired?: (group: string) => number | undefined) => {
+        added: (
+          id: string,
+          row: number,
+          paired?: (group: string) => number | undefined,
+          title: (x: number) => string = text.title,
+        ) => {
           const was = prior.y[row];
           if (id !== PREVIOUS || was === undefined) return '';
           const name = placed[0]!.name;
@@ -1220,7 +1277,7 @@ export function xy(
               ? Math.round(((now - was) / Math.abs(was)) * 100) / 100 || 0
               : Number.NaN;
           const by = Number.isFinite(change) ? `, ${change > 0 ? '+' : ''}${percent(p.locale)(change)}` : '';
-          return ` (${text.title(cmp!.from![row]!)}${by})`;
+          return ` (${title(cmp!.from![row]!)}${by})`;
         },
       }),
       row: (id, x) => {
@@ -1230,12 +1287,12 @@ export function xy(
       },
       axis: id => ys.find(r => r.name === id)?.yAxis ?? 'y',
       name: id => {
-        const i = ys.findIndex(r => r.name === id);
+        const i = ids.indexOf(id);
         return i < 0 ? id : labelOf(ys[i]!, i);
       },
       // From the data, not the axis' column: an end a log y cannot plot is still written as the number it is.
       span: (id, row) => {
-        const i = spread ? totals.findIndex(r => r.name === id) : -1;
+        const i = spread ? ids.indexOf(id) : -1;
         const r = totals[i];
         const [lo, hi] = [r?.low?.[row ?? -1], r?.high?.[row ?? -1]];
         if (!Number.isFinite(lo) || !Number.isFinite(hi)) return undefined;
@@ -1259,6 +1316,7 @@ export function xy(
     const features = {
       ...shown,
       ...(column && { crosshair: false, columns: true }),
+      ...(rowed && { rows: true }),
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
@@ -1299,6 +1357,25 @@ export function xy(
       value: own(id, valueAt(id, row, v), row),
       added: ref.current!.added?.(id, row!) ?? '',
     });
+    const readX = (table: boolean): Grouped => {
+      const title = () => (table ? ref.current!.listTitle : ref.current!.title);
+      return {
+        mode: 'x',
+        xLabel: () => ref.current!.xLabel,
+        snap: v => ref.current!.snap(v),
+        title: v => title()((shownX = v)),
+        note: v => void (shownX = v),
+        plain,
+        value: (v, axis, _label, id, at, paired) => {
+          const { added, row } = ref.current!;
+          const shown = plain(v, axis);
+          return added ? shown + added(id, at ?? row(id, shownX), paired, title()) : shown;
+        },
+        spans: (k, i) => ref.current!.span((k.group ?? k.label)!, i),
+        interval: () => ref.current!.interval,
+        dots: chart => readDots(chart, (id, row) => ref.current!.valued(id, row)),
+      };
+    };
     const said: Grouped = scatter
       ? {
           mode: 'nearest',
@@ -1336,21 +1413,7 @@ export function xy(
             key: (_x, row) => row!,
             lying: () => ref.current!.lying,
           }
-        : {
-            mode: 'x',
-            xLabel: () => ref.current!.xLabel,
-            snap: v => ref.current!.snap(v),
-            title: v => ref.current!.title((shownX = v)),
-            note: v => void (shownX = v),
-            plain,
-            value: (v, axis, _label, id, at, paired) => {
-              const { added, row } = ref.current!;
-              const shown = plain(v, axis);
-              return added ? shown + added(id, at ?? row(id, shownX), paired) : shown;
-            },
-            spans: (k, i) => ref.current!.span((k.group ?? k.label)!, i),
-            interval: () => ref.current!.interval,
-          };
+        : readX(false);
     return {
       options: {
         ...sizeOf(p),
@@ -1379,7 +1442,12 @@ export function xy(
       adopt,
       use: () => {
         adopt();
-        const drawn = install(features, said, () => ref.current!.order);
+        const drawn = install(
+          features,
+          said,
+          () => ref.current!.order,
+          features.table && said.mode === 'x' ? readX(true) : undefined,
+        );
         if (features.brush)
           drawn.push(
             brush({

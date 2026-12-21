@@ -186,7 +186,13 @@ function mountPlot(el: HTMLElement, definition: PlotExample, state: State, legen
   };
 }
 
-function mountEasy(el: HTMLElement, definition: EasyExample, state: State, legend: boolean): Mounted {
+function mountEasy(
+  el: HTMLElement,
+  definition: EasyExample,
+  state: State,
+  legend: boolean,
+  own: Props = {},
+): Mounted {
   let stepped = contents(definition.data);
   let ordered: [unknown, unknown, unknown] = [undefined, undefined, undefined];
   const reorder = (data: unknown, locale: unknown) => {
@@ -205,6 +211,7 @@ function mountEasy(el: HTMLElement, definition: EasyExample, state: State, legen
       data: definition.live ? stepped : reorder(data, painted.locale),
       theme,
       ...(!legend && { legend: false }),
+      ...own,
     };
   };
   let shown = props();
@@ -265,9 +272,9 @@ export function mountExample(
   el: HTMLElement,
   definition: Example,
   state: State,
-  { legend = true }: { legend?: boolean } = {},
+  { legend = true, props }: { legend?: boolean; props?: Props } = {},
 ): Mounted {
   return definition.kind === 'plot'
     ? mountPlot(el, definition, state, legend)
-    : mountEasy(el, definition, state, legend);
+    : mountEasy(el, definition, state, legend, props);
 }

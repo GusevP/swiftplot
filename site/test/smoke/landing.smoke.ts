@@ -6,6 +6,7 @@ import {
   hover,
   liveWebgl,
   seriesPixels,
+  settled,
   tooltipOf,
   watch,
   xTicks,
@@ -170,7 +171,7 @@ for (const [width, shown] of [
   });
 }
 
-test('the wall, the million points, the first-draw chart and the two code demos all draw, within eight WebGL contexts', async ({
+test('the wall, the million points, the first-draw chart, the design demo and the two code demos all draw, within eight WebGL contexts', async ({
   page,
 }) => {
   const errors = watch(page);
@@ -180,13 +181,16 @@ test('the wall, the million points, the first-draw chart and the two code demos 
   const tiles = page.locator('.wall a');
   await expect(tiles).toHaveCount(21);
   for (const href of await tiles.evaluateAll(as => as.map(a => a.getAttribute('href')!)))
-    expect(href).toMatch(/^\/examples(\/[a-z-]+(\?[\w.=&]+)?)?$/);
-  await expect(page.locator('.wall a[href^="/examples/"]')).toHaveCount(19);
+    expect(href).toMatch(/^\/examples\/[a-z-]+(\?[\w.=&]+)?$/);
+  await expect(page.locator('.wall a[href^="/examples/"]')).toHaveCount(21);
+  for (const kind of ['Candlestick', 'Combo'])
+    await expect(page.locator('.wall .kind', { hasText: kind })).toHaveCount(1);
 
   for (const chart of [
     ...(await page.locator('.wall .chart').all()),
     page.locator('#million-chart'),
     page.locator('#first-draw'),
+    page.locator('#design-chart'),
     page.locator('#features .chart'),
     page.locator('#out-chart'),
   ])
@@ -205,11 +209,64 @@ test('every wall tile links to a page that exists', async ({ page }) => {
   for (const href of links) expect((await page.request.get(href)).status(), href).toBe(200);
   expect(links).toContain('/examples/line-zoom?curve=step');
   expect(links).toContain('/examples/pie-donut?inner=0.6');
+  expect(links).toContain('/examples/line-band?curve=true');
+  expect(links).toContain('/examples/line-million');
 
   await page.locator('.wall a', { hasText: 'Stacked bars' }).click();
   await expect(page).toHaveURL(/\/examples\/bar-grouped\?stack=true$/);
   await expect(page.getByLabel('Stack')).toBeChecked();
+
+  await page.goto('/');
+  await page.locator('.wall a', { hasText: 'Band' }).click();
+  await expect(page).toHaveURL(/\/examples\/line-band\?curve=true$/);
+  await expect(page.getByLabel('Smooth')).toBeChecked();
 });
+
+test('a wall tile reached by keyboard shows its focus outline', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#charts h2').click();
+  await page.keyboard.press('Tab');
+  const focused = page.locator('.wall a:focus-visible');
+  await expect(focused).toHaveCount(1);
+  expect(await focused.evaluate(a => getComputedStyle(a).outlineStyle)).not.toBe('none');
+});
+
+for (const theme of ['light', 'dark'] as const)
+  for (const width of [360, 582, 601, 768, 1001, 1280])
+    test(`at ${width} px in ${theme} the wall fills every row and its labels fit`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await page.evaluate(() => document.fonts.ready);
+      const layout = await page.locator('.wall').evaluate(wall => {
+        const edge = document.documentElement.clientWidth;
+        const rows = new Map<number, { left: number; right: number }>();
+        for (const a of wall.querySelectorAll('a')) {
+          const box = a.getBoundingClientRect();
+          const top = Math.round(box.top);
+          const row = rows.get(top) ?? { left: box.left, right: box.right };
+          rows.set(top, { left: Math.min(row.left, box.left), right: Math.max(row.right, box.right) });
+        }
+        const frame = wall.getBoundingClientRect();
+        const labels = [...wall.querySelectorAll<HTMLElement>('.kind, .fact')];
+        return {
+          scrolls: document.documentElement.scrollWidth > edge,
+          ragged: [...rows.values()].filter(r => r.left - frame.left > 1 || frame.right - r.right > 1).length,
+          clipped: labels.filter(l => l.scrollWidth > l.clientWidth || l.getBoundingClientRect().right > edge)
+            .length,
+          wrapped: labels.filter(l => {
+            const range = document.createRange();
+            range.selectNodeContents(l);
+            return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size > 1;
+          }).length,
+          faint: labels.filter(
+            l => getComputedStyle(l).color === getComputedStyle(l.closest('a')!).backgroundColor,
+          ).length,
+        };
+      });
+      expect(layout).toEqual({ scrolls: false, ragged: 0, clipped: 0, wrapped: 0, faint: 0 });
+    });
 
 test('each code demo links the data its code imports, as a download of valid JSON', async ({ page }) => {
   await page.goto('/');
@@ -270,6 +327,30 @@ test('the size buttons change the point count shown and the chart', async ({ pag
   await page.getByRole('button', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(canvas).toHaveAttribute('aria-label', 'A random walk of 10,000 points');
+});
+
+test('the size buttons show one walk: a size picked again, or after another, draws the same values', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const chart = page.locator('#million-chart');
+  await expectChartDrawn(page, chart);
+  const pick = async (name: string) => {
+    await page.getByRole('button', { name, exact: true }).click();
+    await page.mouse.move(0, 0);
+    await hover(page, chart);
+    const tip = tooltipOf(chart);
+    await expect(tip).toBeVisible();
+    return tip.textContent();
+  };
+  const tenK = await pick('10k');
+  expect(await pick('10k')).toBe(tenK);
+  const hundredK = await pick('100k');
+  expect(hundredK).not.toBe(tenK);
+  expect(await pick('100k')).toBe(hundredK);
+  expect(await pick('10k')).toBe(tenK);
+  const million = await pick('1M');
+  expect(await pick('1M')).toBe(million);
 });
 
 const pixelsOverFrames = (page: Page, label: string) =>
@@ -410,4 +491,290 @@ test('the package manager picked rewrites every install line, is what Copy copie
   await expect(install.getByRole('button', { name: 'pnpm' })).toHaveAttribute('aria-pressed', 'true');
   await install.getByRole('button', { name: 'bun' }).click();
   await expect(install.locator('code')).toHaveText('bun add swiftplot', { useInnerText: true });
+});
+
+const seededRandom = (page: Page) =>
+  page.addInitScript(() => {
+    let seed = 7;
+    Math.random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
+
+/** The landing with a seeded Math.random and a clock the test moves on, scrolled to the design demo once it has drawn. */
+async function openDesign(page: Page) {
+  const errors = watch(page);
+  await seededRandom(page);
+  await page.clock.install();
+  await page.goto('/');
+  const demo = page.locator('#design');
+  const chart = page.locator('#design-chart');
+  await expectChartDrawn(page, chart);
+  await page.mouse.move(0, 0);
+  const props = demo.locator('pre code');
+  const toggle = demo.locator('[data-design="toggle"]');
+  const shown = async () => (await props.textContent())!;
+  return { errors, demo, chart, props, toggle, shown, first: await shown() };
+}
+
+const august = async (page: Page, chart: Locator) => {
+  const box = (await chart.locator('canvas').first().boundingBox())!;
+  await page.mouse.move(box.x + box.width - 40, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width - 30, box.y + box.height / 2);
+  const tip = tooltipOf(chart);
+  await expect(tip).toBeVisible();
+  return tip.textContent();
+};
+
+test('the design demo draws a new design after 5 s and again after 10 s, on one canvas, with August read the same', async ({
+  page,
+}) => {
+  const { errors, chart, props, shown } = await openDesign(page);
+  await chart
+    .locator('canvas')
+    .first()
+    .evaluate(c => Object.assign(window, { designCanvas: c }));
+  const canvases = await chart.locator('canvas').count();
+  const firstTip = await august(page, chart);
+  for (const value of ['204', '108', '58']) expect(firstTip).toContain(value);
+  await page.mouse.move(0, 0);
+
+  const live = () => page.locator('#design [aria-live]').allTextContents();
+  const said = await live();
+  let before = await settled(chart);
+  let was = await shown();
+  for (const step of [1, 2]) {
+    await august(page, chart);
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(3000);
+    expect(await shown(), `step ${step}, at 3 s`).toBe(was);
+    await page.clock.fastForward(2100);
+    await expect(props).not.toHaveText(was);
+    const design = JSON.parse(await shown());
+    expect(design.colors).toHaveLength(3);
+    expect(Object.keys(design)).toEqual(expect.arrayContaining(['theme', 'colors', 'curve', 'lineWidth']));
+    const swatches = await page
+      .locator('#design .swatch')
+      .evaluateAll(s => s.map(e => getComputedStyle(e).backgroundColor));
+    const rgb = (hex: string) => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+    expect(swatches).toEqual(design.colors.map(rgb));
+    await expect.poll(async () => (await chart.screenshot()).equals(before)).toBe(false);
+    expect(await chart.locator('canvas').count()).toBe(canvases);
+    expect(
+      await chart
+        .locator('canvas')
+        .first()
+        .evaluate(c => c === (window as unknown as { designCanvas: unknown }).designCanvas),
+    ).toBe(true);
+    expect(await live()).toEqual(said);
+    expect(await august(page, chart)).toBe(firstTip);
+    before = await settled(chart);
+    was = await shown();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('Pause holds the design, Next draws one and stays paused, Copy copies what is shown and pauses, Resume waits a fresh 5 s', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { errors, demo, props, toggle, shown, first } = await openDesign(page);
+  await toggle.click();
+  await expect(toggle).toHaveText('Resume');
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(first);
+
+  await demo.getByRole('button', { name: 'Next design' }).click();
+  await expect(props).not.toHaveText(first);
+  await expect(toggle).toHaveText('Resume');
+  const next = await shown();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+
+  await toggle.click();
+  await expect(toggle).toHaveText('Pause');
+  await demo.getByRole('button', { name: 'Copy' }).click();
+  await expect(toggle).toHaveText('Resume');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(JSON.parse(copied)).toEqual(JSON.parse(next));
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+
+  await toggle.click();
+  await page.clock.fastForward(3000);
+  expect(await shown()).toBe(next);
+  await page.clock.fastForward(2100);
+  await expect(props).not.toHaveText(next);
+  expect(errors).toEqual([]);
+});
+
+test('Copy on the first design view gives the colours and theme the chart is drawn in', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { errors, demo, chart, toggle, first } = await openDesign(page);
+  const props = JSON.parse(first);
+  const site = await page.evaluate(() =>
+    ['--c1', '--c2', '--c3'].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim()),
+  );
+  expect(props).toEqual({ colors: site, theme: 'light' });
+  await demo.getByRole('button', { name: 'Copy' }).click();
+  await expect(toggle).toHaveText('Resume');
+  expect(JSON.parse(await page.evaluate(() => navigator.clipboard.readText()))).toEqual(props);
+  const rgb = (hex: string) => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+  expect(
+    await demo.locator('.swatch').evaluateAll(s => s.map(e => getComputedStyle(e).backgroundColor)),
+  ).toEqual(props.colors.map(rgb));
+  await page.mouse.move(0, 0);
+  for (const hex of props.colors as string[]) {
+    const want = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const drawn = await chart.locator('canvas').evaluateAll(
+      (canvases: HTMLCanvasElement[], want) =>
+        canvases.some(c => {
+          const data = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+          for (let i = 0; i < data.length; i += 4)
+            if (data[i + 3] === 255 && want.every((v, k) => Math.abs(data[i + k]! - v) <= 4)) return true;
+          return false;
+        }),
+      want,
+    );
+    expect(drawn, hex).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the design demo waits while it is scrolled away or its tab is hidden', async ({ page }) => {
+  const { errors, props, shown, first } = await openDesign(page);
+  const frames = () =>
+    page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.evaluate(() => scrollTo(0, 0));
+  await frames();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(first);
+  await page.locator('#design-chart').scrollIntoViewIfNeeded();
+  await frames();
+  await page.clock.fastForward(5100);
+  await expect(props).not.toHaveText(first);
+
+  const was = await shown();
+  const hide = (hidden: boolean) =>
+    page.evaluate(hidden => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await hide(true);
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(was);
+  await hide(false);
+  await page.clock.fastForward(5100);
+  await expect(props).not.toHaveText(was);
+  expect(errors).toEqual([]);
+});
+
+test('under reduced motion the design demo starts paused and Next still works; turning it on stops the rotation', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors, demo, props, toggle, shown, first } = await openDesign(page);
+  await expect(toggle).toHaveText('Resume');
+  await expect(toggle).toBeDisabled();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(first);
+  await demo.getByRole('button', { name: 'Next design' }).click();
+  await expect(props).not.toHaveText(first);
+  const next = await shown();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveText('Pause');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(toggle).toHaveText('Resume');
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+  expect(errors).toEqual([]);
+});
+
+test('each design is dark on the dark site and light on the light one, and a theme switch draws one in the new family', async ({
+  page,
+}) => {
+  const { errors, demo, props, shown, first } = await openDesign(page);
+  const panelDark = () =>
+    demo.locator('.panel').evaluate(p => {
+      const [r, g, b] = getComputedStyle(p).backgroundColor.match(/\d+/g)!.map(Number) as [
+        number,
+        number,
+        number,
+      ];
+      return (r + g + b) / 3 < 128;
+    });
+  await demo.getByRole('button', { name: 'Next design' }).click();
+  await expect(props).not.toHaveText(first);
+  expect(await panelDark()).toBe(false);
+  const light = await shown();
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await expect(props).not.toHaveText(light);
+  expect(await panelDark()).toBe(true);
+  for (let i = 0; i < 3; i++) {
+    const was = await shown();
+    await demo.getByRole('button', { name: 'Next design' }).click();
+    await expect(props).not.toHaveText(was);
+    expect(await panelDark()).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('keyboard focus into the design demo pauses it, and its buttons work from the keyboard', async ({
+  page,
+}) => {
+  const { errors, demo, props, toggle, first } = await openDesign(page);
+  await demo.locator('h2').click();
+  await page.keyboard.press('Tab');
+  await expect(toggle).toHaveText('Resume');
+  await page.clock.fastForward(12_000);
+  await expect(props).toHaveText(first);
+  for (
+    let i = 0;
+    i < 20 &&
+    !(await demo.getByRole('button', { name: 'Next design' }).evaluate(b => b === document.activeElement));
+    i++
+  )
+    await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(props).not.toHaveText(first);
+  await page.keyboard.press('Shift+Tab');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveText('Pause');
+  expect(errors).toEqual([]);
+});
+
+test('at 360 px the design demo stacks chart, controls and code, and nothing scrolls sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/');
+  const demo = page.locator('#design');
+  await demo.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  const [chart, controls, code] = await Promise.all(
+    ['.panel', '.controls', '.snip'].map(async s => (await demo.locator(s).boundingBox())!),
+  );
+  expect(chart.y < controls.y && controls.y < code.y).toBe(true);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+  ).toBe(true);
+  const over = await demo.evaluate(d =>
+    [...d.querySelectorAll('*')]
+      .map(e => e.getBoundingClientRect().right - document.documentElement.clientWidth)
+      .filter(x => x > 0.5),
+  );
+  expect(over).toEqual([]);
 });

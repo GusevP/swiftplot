@@ -16,6 +16,35 @@ export function errors(dom = (globalThis as { jsdom?: Jsdom }).jsdom) {
   return seen;
 }
 
+/** CanvasRenderingContext2D as vitest-canvas-mock defines it, its colours with a getter as well as a setter. */
+export class MockContext {
+  get fillStyle(): unknown {
+    return '';
+  }
+  set fillStyle(_: unknown) {}
+  get strokeStyle(): unknown {
+    return '';
+  }
+  set strokeStyle(_: unknown) {}
+}
+
+/** A MockContext that reads back whatever colour it was last given, as some mocks do. */
+export class KeptContext extends MockContext {
+  kept: unknown = '';
+  override get fillStyle(): unknown {
+    return this.kept;
+  }
+  override set fillStyle(v: unknown) {
+    this.kept = v;
+  }
+  override get strokeStyle(): unknown {
+    return this.kept;
+  }
+  override set strokeStyle(v: unknown) {
+    this.kept = v;
+  }
+}
+
 /** A 2D context that answers everything, as vitest-canvas-mock gives. */
 export const contextMock = () => {
   // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole context, as vitest-canvas-mock does

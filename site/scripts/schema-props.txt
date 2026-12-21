@@ -41,6 +41,7 @@ dashFrom line combo
 hit line combo
 lineWidth line combo
 maxBarWidth bar combo
+radius bar combo
 hoverColor bar combo
 points line area combo
 sparkline line area

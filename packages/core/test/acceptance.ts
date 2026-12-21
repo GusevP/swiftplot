@@ -37,7 +37,7 @@ const lines = { ...shown, data: rows, x: 'x', y: ['a', 'b'] };
  * All of it is JSON, so the element takes it as an attribute.
  */
 export const SPECIMENS = [
-  ['line', "curve: 'smooth'", { ...lines, curve: 'smooth' }, lines],
+  ['line', "curve: 'smooth'", { ...lines, curve: 'smooth' }, { ...lines, curve: 'linear' }],
   ['line', 'dash', { ...lines, dash: [6, 6] }, lines],
   ['line', 'dashFrom', { ...lines, dash: [6, 6], dashFrom: 4 }, { ...lines, dash: [6, 6] }],
   ['line', 'hit: true', { ...lines, hit: true }, { ...lines, hit: false }],

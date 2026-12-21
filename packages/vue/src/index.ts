@@ -159,6 +159,7 @@ export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>,
   horizontal: bool,
   color: null,
   maxBarWidth: null,
+  radius: null,
   hoverColor: null,
 })) as unknown as <D = undefined>(props: BarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
@@ -275,6 +276,7 @@ export const ComboChart = /*#__PURE__*/ bind(comboChart as Mount<ComboProps<unkn
   hit: bool,
   lineWidth: null,
   maxBarWidth: null,
+  radius: null,
   hoverColor: null,
   points: flag,
 })) as unknown as <D = undefined>(props: ComboChartProps<D> & HostProps, ctx?: Context) => VNode;

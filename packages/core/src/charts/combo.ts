@@ -32,6 +32,7 @@ type ComboInput = Axes &
     | 'lineWidth'
     | 'maxBarWidth'
     | 'points'
+    | 'radius'
   > & {
     data?: unknown;
   };

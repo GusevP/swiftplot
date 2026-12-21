@@ -409,14 +409,23 @@ export function span(x: Col, ox: number, kx: number, lo: number, hi: number, kee
 export function extent(ys: Col[], f = (v: number) => v): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
-  rows: for (let i = 0; i < ys[0]!.length; i++) {
-    for (const y of ys) if (!Number.isFinite(f(y[i]!))) continue rows;
-    for (const y of ys) {
-      const v = f(y[i]!);
+  const [col, two] = ys;
+  if (!two)
+    for (let i = 0; i < col!.length; i++) {
+      const v = f(col![i]!);
+      if (!Number.isFinite(v)) continue;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
-  }
+  else
+    rows: for (let i = 0; i < col!.length; i++) {
+      for (const y of ys) if (!Number.isFinite(f(y[i]!))) continue rows;
+      for (const y of ys) {
+        const v = f(y[i]!);
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
   return [lo, hi];
 }
 

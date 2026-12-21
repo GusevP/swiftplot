@@ -184,8 +184,8 @@ category, the table has a column per series and a row per category, a click anyw
 `reach`, beside it. Bars with `horizontal` show what is nearest. [Grouped and stacked bars](/examples/bar-grouped) has
 a switch between the two.
 
-A `lineChart` with `errorBars` snaps to its rows and writes a row's ends after its value, `7 (5 – 8)`; between rows
-there are no ends to write. `tooltip: { snap: x => x }` reads between the rows again, the value alone there. A row
+A `lineChart` with `errorBars` writes the ends of the row it reads after its value, `7 (5 – 8)`. `tooltip: { snap: x =>
+x }` reads between the rows again, the value alone there, as there are no ends to write. A row
 of a line or an upright bar with both ends the axis can draw and no value reads `mean: – (5 – 8)`, `missing` before
 the ends, the ends alone with `missing: null`, and the keys stop on it. The table gives each series with error bars a
 low and a high column, on a line, bar or scatter chart. In the nearest mode `missing` is the value of a radar's spoke
@@ -411,7 +411,7 @@ The lines of `lineChart` and `comboChart` answer the pointer: `onHover`, `onClic
 get the row of the line within `reach`. `hit: false` turns that off, and in `plot()` a `line()` answers only given
 `hit: nearestOnLine`, imported from `swiftplot`. On a step line the row is the one whose level the step holds there, on
 another line the nearer end of the segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still
-reads at the pointer's x, or at the row it sends under `sync`. In [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its
+reads the row nearest the pointer's x. In [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its
 share and the number at risk.
 
 Where marks overlap, a dot or a line within 20 px of the pointer, or `reach` if smaller, answers first; then the bar or
@@ -449,8 +449,8 @@ state of your own; `pointer` is for an app that moves the pointer itself.
 
 Charts given the same `sync` key share the pointer: what the pointer, a tap or the keys show on one, the others show at
 the same row, their tooltip, crosshair and the dim included, and `onHover` reports it there with `synced: true`. The
-chart pointed at reads its own tooltip at that row too, the row nearest the pointer, where without `sync` a line's
-tooltip reads at the pointer's x.
+chart pointed at reads its own tooltip at that row too, the row nearest the pointer, as a line's tooltip reads
+without `sync` too.
 
 ```js
 lineChart(top, { data: days, x: 'date', y: 'visits', sync: 'traffic' });

@@ -28,7 +28,7 @@ import { Path } from '../blank.js';
 export type BarOptions = Common & {
   /** Fills the bars with something other than their colour; a blend runs over each bar, and an upright one on an unstacked `y` bar from its value end to the baseline. */
   fill?: Paint;
-  /** Rounds by so many CSS pixels the value end of a bar from zero, or every corner; WebGL bars stay square. */
+  /** Rounds by so many CSS pixels the value end of a bar from zero, or every corner of any other; in a stack, only the outer end of its last member on each side of zero. An end the plot's edge cuts stays square, and so do WebGL bars. */
   radius?: number;
   /** Takes so many CSS pixels off the side of each bar, to set touching bars apart; a bar keeps a pixel. */
   gap?: number;
@@ -257,28 +257,39 @@ const laidIn = (
       slot: { at, slot, of, width, step: () => step(at) },
     } as Laid;
   });
-  let said: Said | undefined;
-  if (text) {
-    const n = values[0]!.length;
-    const [at, value] = [new Float64Array(n), new Float64Array(n)];
-    const k = new Uint32Array(n);
+  const n = values[0]?.length ?? 0;
+  const [at, value] = text ? [new Float64Array(n), new Float64Array(n)] : [];
+  let ends: [Int32Array, Int32Array] | undefined;
+  // Per row, the last member above zero and the last below, -1 for none: the stack's outer ends. Made at the first
+  // read, as WebGL bars, which stay square, read none.
+  const scan = () => {
+    if (ends) return ends;
+    const [over, under] = (ends = [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)]);
     for (let i = 0; i < n; i++) {
       let up = 0;
       let down = 0;
       let shown = 0;
-      let [over, under] = [members.length - 1, members.length - 1];
-      for (const [k, m] of values.entries()) {
-        const v = m[i]!;
+      for (let k = 0; k < values.length; k++) {
+        const v = values[k]![i]!;
         if (!Number.isFinite(v)) continue;
         shown++;
-        if (v < 0) [down, under] = [down + v, k];
+        if (v < 0) [down, under[i]] = [down + v, k];
         else up += v;
-        if (v > 0) over = k;
+        if (v > 0) over[i] = k;
       }
+      if (!at || !value) continue;
       value[i] = shown ? up + down : NaN;
       at[i] = value[i]! < 0 ? down : up;
-      k[i] = value[i]! < 0 ? under : over;
     }
+    return ends;
+  };
+  let said: Said | undefined;
+  if (text && at && value) {
+    const [over, under] = scan();
+    const k = Uint32Array.from(value, (v, i) => {
+      const end = v < 0 ? under[i]! : over[i]!;
+      return end < 0 ? members.length - 1 : end;
+    });
     said = {
       text,
       at,
@@ -291,7 +302,19 @@ const laidIn = (
     };
   }
   return shaped.map((o, i) => ({
-    ...(stacked ? make(o, values[i], i === members.length - 1 ? said : undefined) : make(o)),
+    ...(stacked
+      ? make(
+          o,
+          values[i],
+          i === members.length - 1 ? said : undefined,
+          o.radius
+            ? (j: number) => {
+                const [over, under] = scan();
+                return over[j] === i || under[j] === i;
+              }
+            : undefined,
+        )
+      : make(o)),
     ...(!lying && { places: [members[i]!.x] }),
   }));
 };
@@ -327,6 +350,9 @@ const cut = (
   if (b === (flat ? own.y2 : own.x2)) return own;
   return flat ? { ...own, y1: a, y2: b } : { ...own, x1: a, x2: b };
 };
+
+// A value at a domain end can land a float error past the plot's edge.
+const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v > from + size + 1e-6;
 
 // ponytail: a morph rebuilds every bar each frame, so beyond this many they cross-fade instead.
 const MORPH_MAX = 2000;
@@ -470,7 +496,8 @@ export function bar(o: BarOptions): Mark {
   };
 }
 
-function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
+/** `outer`: for a member of a stack, whether a row's segment ends the stack on its side of zero. */
+function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) => boolean): Mark {
   const { color, colors, alpha = 1 } = o;
   const own = bounds(o);
   const { x1, x2, y2 } = own;
@@ -536,8 +563,6 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     const font = view.fontFor('dataLabel');
     const s = font.size / 12;
     const half = 8 * s * dpr;
-    // A value at a domain end can land a float error past the plot's edge.
-    const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v > from + size + 1e-6;
     const pos = (v: number) => (flat ? view.ox + v * view.kx : view.oy - v * view.ky);
     const [lo, size, first, last] = flat
       ? [left, width, top, top + height]
@@ -644,16 +669,29 @@ function make(o: BarOptions, value?: Col, stacked?: Said): Mark {
     }
     return labels;
   };
-  const trace = (path: CanvasPath, box: Float64Array, i: number, { dpr, kx, ky }: View) => {
+  const trace = (path: CanvasPath, box: Float64Array, i: number, view: View) => {
+    const { dpr, kx, ky, ox, oy } = view;
     const j = i * 4;
     const [l, t, w, h] = [box[j]!, box[j + 1]!, box[j + 2]! - box[j]!, box[j + 3]! - box[j + 1]!];
     const r = Math.min(corner * dpr, w / 2, h / 2);
     if (!(r >= 1)) return path.rect(l, t, w, h);
-    // Top left, top right, bottom right, bottom left: the value end of a bar that starts at zero.
-    const up = y2[i]! >= 0 === ky >= 0 ? [r, r, 0, 0] : [0, 0, r, r];
-    const along = x2[i]! >= 0 === kx >= 0 ? [0, r, r, 0] : [r, 0, 0, r];
-    const grounded = ((flat ? x1 : own.y1)?.[i] ?? 0) === 0;
-    path.roundRect(l, t, w, h, grounded ? (flat ? along : up) : r);
+    const [near, far] = [(flat ? x1 : own.y1)?.[i] ?? 0, (flat ? x2 : y2)[i]!];
+    // From the data, not the box: its edges are rounded, and mid-morph not yet where the bar ends.
+    const end = (v: number, rounded: boolean) =>
+      rounded &&
+      !(flat ? beyond(ox + v * kx, view.left, view.width) : beyond(oy - v * ky, view.top, view.height))
+        ? r
+        : 0;
+    const [a, b] = [end(near, !outer && near !== 0), end(far, outer ? outer(i) : true)];
+    if (!a && !b) return path.rect(l, t, w, h);
+    // Top left, top right, bottom right, bottom left.
+    if (flat) {
+      const [lo, hi] = far >= near === kx >= 0 ? [a, b] : [b, a];
+      path.roundRect(l, t, w, h, [lo, hi, hi, lo]);
+    } else {
+      const [hi, lo] = far >= near === ky >= 0 ? [b, a] : [a, b];
+      path.roundRect(l, t, w, h, [hi, hi, lo, lo]);
+    }
   };
   const shaped = (box: Float64Array, view: View): [string, Path2D][] =>
     runs.map(([at, length, c]) => {

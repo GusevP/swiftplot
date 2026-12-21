@@ -150,7 +150,7 @@ export function stop(ctx: CanvasRenderingContext2D, color: string) {
   return ctx.fillStyle as string;
 }
 
-/** A CSS colour as red, green, blue and opacity from 0 to 1. */
+/** A CSS colour as red, green, blue and opacity from 0 to 1, as a canvas paints it; throws where none can (jsdom, happy-dom, a mock). */
 export function rgba(ctx: CanvasRenderingContext2D, color: string) {
   ctx.fillStyle = color;
   const css = ctx.fillStyle as string;

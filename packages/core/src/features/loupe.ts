@@ -7,12 +7,11 @@ import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText, type Font } from '../text.js';
-import type { Axis, Feature, Hit, Internals, Label, Mark, Prepared, Sample, View } from '../types.js';
+import type { Axis, Feature, Hit, Internals, Label, Mark, Prepared, View } from '../types.js';
 import {
   categoriesOf,
   categoryAt,
   heldRow,
-  kept,
   reading,
   realHit,
   rowAt,
@@ -31,8 +30,10 @@ import {
   litAt,
   loupes,
   readAt,
+  sampleAt,
   withFocus,
   xTexts,
+  yOf,
   type Along,
   type ByX,
   type Near,
@@ -40,7 +41,7 @@ import {
   type Source,
 } from './pointing.js';
 import { along, before, GAP } from '../place.js';
-import { beside, nearTexts, pairs, type Grouped, type Pair } from './tooltip.js';
+import { beside, BOX, nearTexts, pairs, shadowOf, type Grouped, type Pair } from './tooltip.js';
 import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 
 /**
@@ -119,8 +120,6 @@ const REST = 100;
 
 const finite = (v: unknown): v is number => Number.isFinite(v);
 const ordered = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a]);
-/** Where a sample stands in y: its value, or a band's top. */
-const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
 /**
  * The row read along x, as chart.row() numbers it: the one the keys chose on this mark, else its row at x; none where
  * that row has no value, as where a line joins across it.
@@ -131,8 +130,6 @@ const rowOf = (chart: Internals, p: Along, k: Mark) => {
   const has = typeof s === 'number' ? finite(s) : !!s && finite(s.y1) && finite(s.y2);
   return has ? { row: k.rows?.row?.(i) ?? i } : undefined;
 };
-/** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
-const sampleAt = (p: Along, k: Mark) => kept(p.key?.mark === k ? sampleOf(k, p.key.row) : p.samples.get(k));
 
 /** How much nearer the pointer another line must be before the focus leaves the one it holds. */
 const NEARER_PX = 6;
@@ -770,7 +767,7 @@ export function loupeOf(
       const theme = chart.theme();
       if (!box) {
         box = wrapOf().appendChild(doc.createElement('div'));
-        box.style.cssText = 'position:relative;flex:none;border:1px solid;z-index:99;overflow:hidden';
+        box.style.cssText = `position:relative;flex:none;${BOX};z-index:99;overflow:hidden`;
         canvas = box.appendChild(doc.createElement('canvas'));
         const ctx = context(canvas);
         if (ctx) extend(ctx, css => (typeof css === 'string' ? chart.color(css) : css));
@@ -865,7 +862,12 @@ export function loupeOf(
           transform: `translateX(clamp(0px, ${u}px - 50%, ${w}px - 100%))`,
         });
       }
-      Object.assign(box.style, { color: theme.text, background: theme.surface, borderColor: theme.border });
+      Object.assign(box.style, {
+        color: theme.text,
+        background: theme.surface,
+        borderColor: theme.border,
+        boxShadow: shadowOf(chart),
+      });
       anchor = hit ? [chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark))] : [p.px, chart.margin().top];
       if (slow && moved) {
         stop();

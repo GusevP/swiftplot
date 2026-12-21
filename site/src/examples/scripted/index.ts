@@ -96,6 +96,20 @@ export const scripted: readonly ScriptedExample[] = [
   {
     kind: 'scripted',
     group: 'Line',
+    tags: ['large', 'zoom'],
+    id: 'line-million',
+    followsTheme: true,
+    title: 'A line of a million points',
+    summary: 'A random walk of a million steps as one line that stays quick to zoom and pan.',
+    notes: [
+      'data is an object of two typed arrays, x and y, so no row object is made for any of the million points.',
+      'The line is cut to one minimum and maximum per pixel column of the chart, so a pan or a zoom redraws a path as wide as the plot, not a million points.',
+      'Hold Ctrl or Cmd and scroll over the plot to zoom, or pinch on a touch screen; drag to pan.',
+    ],
+  },
+  {
+    kind: 'scripted',
+    group: 'Line',
     tags: ['click'],
     id: 'line-hit',
     title: 'How far the pointer reaches',
@@ -105,6 +119,7 @@ export const scripted: readonly ScriptedExample[] = [
       "A line answers the pointer: onHover and onClick get the row of the line within reach, and its mark's label names the line. hit: false turns that off.",
       'On a step line the row is the one whose level the step holds there, so the text matches the plateau pointed at; source is its index in data, to read the other columns by.',
       'reach is in CSS pixels, 20 when left out. A line is measured to its stroke and a bin to its drawn edge, 0 inside, so a bin two pixels wide answers from beside it. 0 answers only on contact, and Infinity anywhere in the plot.',
+      'The crosshair and its dots stand on the row nearest the pointer only within the same reach of it: at 0 they show only with the pointer on the x of a row, here every second month, and at Infinity anywhere in the plot.',
     ],
   },
   {
@@ -159,6 +174,24 @@ export const scripted: readonly ScriptedExample[] = [
       'A changed variable is seen once theme is replaced with another object, even one of the same colours.',
       'In React keep the theme objects outside the component: one made in each render has the variables read each time.',
     ],
+  },
+  {
+    kind: 'scripted',
+    group: 'Line',
+    tags: ['time'],
+    id: 'own-design',
+    followsTheme: true,
+    title: 'A design of your own',
+    summary:
+      'Made-up monthly visits, signups and orders as a line, three lines and bars, with buttons for named designs and a Random one: every part of the look, the colours, the curve, the line width, the tint, the dots, the bar corners and the grid, is a prop.',
+    notes: [
+      'A design is a plain object of props: theme gives the five colours of the text, ticks, grid, surface and border, colors those of the series, curve, lineWidth, fill and points shape the lines, radius and maxBarWidth the bars, grid picks the grid lines and dim the fade of the series not pointed at.',
+      'Default passes none of them. 0.18 gives back the look of 0.18: straight lines 1.5 px wide with no tint, and square bars. Tile is sparkline: true, which the bars do not take, so they keep their axes.',
+      'The face and the size of the text come from CSS on the box: font-family, and --swiftplot-font-size, which refresh() reads again.',
+      'A click makes one update() per chart, so the charts move to the new design by their own animation. update() keeps what it is not given, so a key the new design leaves out is passed as undefined.',
+      'Random draws each part from bounded choices: a light or dark surface, text at 4.5:1 or more on it, series colours of hues spread round the wheel at 3:1 or more, a curve, a width, a tint, a radius and a grid.',
+    ],
+    guide: { href: '/guides/themes-and-colours', label: 'Themes and colours' },
   },
   {
     kind: 'scripted',

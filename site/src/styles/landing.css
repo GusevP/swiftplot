@@ -211,34 +211,88 @@
 }
 
 .wall {
+  --swiftplot-color-1: var(--c1);
+  --swiftplot-color-2: var(--c2);
+  --swiftplot-color-3: var(--c3);
+  --swiftplot-color-4: var(--c4);
+  --swiftplot-color-5: var(--c5);
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 34px 20px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
   margin-top: 56px;
 }
 
 .wall a {
+  --tint: var(--c1);
   display: flex;
   flex-direction: column;
   min-width: 0;
-  color: var(--muted);
+  padding: 10px 10px 12px;
+  background: var(--surface);
+  color: var(--ink);
   font-size: var(--step-ui);
-  transition:
-    color 0.15s,
-    transform 0.2s;
 }
 
-.wall a:hover {
-  color: var(--ink);
-  transform: translateY(-4px);
+.wall [data-tint='2'] {
+  --tint: var(--c2);
+}
+
+.wall .wide {
+  grid-column: span 2;
 }
 
 .wall .chart {
-  height: clamp(110px, 11vw, 160px);
+  height: clamp(165px, 13vw, 190px);
 }
 
-.wall a > span {
-  padding-top: 10px;
+.wall .chart:is([data-tile='donut'], [data-tile='radar'], [data-tile='sunburst'], [data-tile='radial']) {
+  margin: 10px 0;
+  height: calc(clamp(165px, 13vw, 190px) - 20px);
+}
+
+.wall .foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.wall .kind {
+  position: relative;
+  font-weight: 500;
+}
+
+.wall .kind::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 1.5rem;
+  height: 2px;
+  background: var(--tint);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.15s;
+}
+
+.wall a:is(:hover, :focus-visible) .kind::after {
+  transform: scaleX(1);
+}
+
+.wall .fact {
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+
+.wall .count {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall .kind::after {
+    transition: none;
+  }
 }
 
 .stagebox {
@@ -367,6 +421,87 @@
   font-size: 1.1875rem;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.design {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px 32px;
+  margin-top: 48px;
+}
+
+.design .panel {
+  padding: 16px;
+  background: var(--surface);
+}
+
+#design-chart {
+  height: 300px;
+}
+
+.design .controls {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.design .controls button {
+  border: 0;
+  padding: 0.55rem 0.85rem;
+  background: var(--tone);
+  color: var(--ink);
+  font: 500 var(--step-small) / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.design .controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.design .snip {
+  display: flex;
+  flex-direction: column;
+  height: 332px;
+  margin-top: 0;
+}
+
+.design .snip header {
+  gap: 10px;
+}
+
+.design .swatches {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.design .swatch {
+  width: 12px;
+  height: 12px;
+}
+
+.design pre {
+  flex: 1;
+  min-height: 0;
+}
+
+.design .note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+
+.design .note a {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+@media (max-width: 1000px) {
+  .design {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .feat,
@@ -499,7 +634,15 @@
   }
 
   .wall {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .wall .chart {
+    height: 150px;
+  }
+
+  .wall .chart:is([data-tile='donut'], [data-tile='radar'], [data-tile='sunburst'], [data-tile='radial']) {
+    height: 130px;
   }
 
   .big3 b {
@@ -526,14 +669,25 @@
   }
 }
 
+@media (max-width: 600px) {
+  .wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .wall .chart {
+    height: 120px;
+  }
+
+  .wall .chart:is([data-tile='donut'], [data-tile='radar'], [data-tile='sunburst'], [data-tile='radial']) {
+    margin: 6px 0;
+    height: 108px;
+  }
+}
+
 @media (max-width: 560px) {
   .lead h1 {
     font-size: 19vw;
-  }
-
-  .wall {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 22px 12px;
   }
 
   .big3 {

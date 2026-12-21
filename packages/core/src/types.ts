@@ -292,9 +292,9 @@ export type Mark = {
   release?(layer: GlLayer | null): void;
   /**
    * For a mark coloured by value: the colours, as the pixels of a ColorScale's table, and the
-   * values that get the first and the last of them. A legend draws it as a strip.
+   * values that get the first and the last of them, as `ctx`, the chart's canvas, paints them. A legend draws it as a strip.
    */
-  ramp?(): { table: Uint32Array; lo: number; hi: number };
+  ramp?(ctx?: CanvasRenderingContext2D | null): { table: Uint32Array; lo: number; hi: number };
   /** Drawn at full strength whatever is focused, and always on the canvas: a grid behind other marks, say. */
   backdrop?: true;
   /**

@@ -44,11 +44,12 @@ describe('extract()', () => {
   test('reads the declared type, the description and the default', () => {
     expect(entry('lineChart', 'curve')).toEqual({
       name: 'curve',
-      default: "'linear'",
+      default: "'smooth'",
       lines: [
         {
           type: "'linear' | 'step' | 'smooth'",
-          description: 'How the points are joined: straight, stepped or smooth.',
+          description:
+            'How the points are joined: straight, stepped or smooth, which never passes above or below the rows.',
         },
       ],
     });

@@ -44,7 +44,8 @@ A prop wins over a variable, and a variable over the built-in default:
 - `theme` as an object is used as given, and the five theme variables are not read. `'auto'`, `'light'` and `'dark'`
   pick the light or dark theme, and the variables replace the colours they set.
 - `colors`, given, is used as given. Left out, the colour slots are read whatever `theme` is.
-- A heatmap's colour scale is its `color`, which the variables do not change.
+- A heatmap's colour scale is its `color`, which the variables do not change. Left out, its ramp is made from the
+  first colour slot and the surface, so `--swiftplot-color-1` and `--swiftplot-surface` change it.
 
 `Plot` and `mount()` read the five theme variables too; their marks' colours are the app's. `plot()` reads none of the
 colour variables; of the font's it reads `--swiftplot-font-size` and the tooltip's, and the others of
@@ -308,7 +309,8 @@ const marks = [area({ x: day, y: used, color: '#0891b2', label: 'Used', fill: gr
 
 A heatmap colours its cells through a colour scale, `sequential({ stops, domain })`. The values run through the stops,
 which are `#rgb` or `#rrggbb` colours, pale to dark blue when left out, from the smallest value to the largest unless
-`domain` fixes the ends. `heatmapChart` takes the scale as `color`, and its `legend` shows it as a strip of its colours
+`domain` fixes the ends. `heatmapChart` left without one runs from near the surface through the first series colour
+to a deep step of it, darker on a light surface and lighter on a dark one. `heatmapChart` takes the scale as `color`, and its `legend` shows it as a strip of its colours
 between the ends of its domain; in `plot()` it is the `color` of `heatmap()`, and `legend()` shows the strip. Create the
 scale of a `heatmap()` once, outside the update, or every update repaints the grid; `heatmapChart` compares it by value.
 

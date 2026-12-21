@@ -245,9 +245,9 @@ type Ended = {
 export type XTooltipIntervalProps = XTooltipProps & Ended;
 /** NearestTooltipProps on a chart with error bars, which also takes the words round their ends. */
 export type NearestTooltipIntervalProps = NearestTooltipProps & Ended;
-/** An easy chart's tooltip that reads every series at the pointer's x: what is given replaces the chart's own. */
+/** An easy chart's tooltip that reads every series at the row nearest the pointer's x: what is given replaces the chart's own. */
 export type XTooltipProps = TooltipBase & {
-  /** Reads every series at the pointer's x, as the chart does without it. */
+  /** Reads every series at the row nearest the pointer's x, as the chart does without it. */
   mode?: 'x';
   /**
    * The first line, for the x read: a function, given on a band axis the index of the column and its category, or
@@ -256,7 +256,7 @@ export type XTooltipProps = TooltipBase & {
   title?: ((x: number, category?: string) => string) | { prefix: string };
   /** A series' value as text, after its label, for its y on the axis it is drawn against, in place of the axis' `valueFormat`; `null` leaves its row out of the box and the live region. */
   value?: (y: number, axis: 'y' | 'y2', label: string) => string | null;
-  /** The x to read the series at, from the one at the pointer, both in the marks' space; also the row `sync` sends. */
+  /** The x to read the series at, from the one at the pointer, both in the marks' space; also the row `sync` sends. Without it a line, an area and a combo read the row nearest the pointer; `x => x` reads at the pointer. */
   snap?: (x: number) => number;
   /** Rows put under the series', such as a total, given x as the title is and every series read there, its row shown or left out. Anything but a list adds none. */
   after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
@@ -317,8 +317,8 @@ export type Base = {
    * The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip
    * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on
    * ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as
-   * `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and as
-   * YYYY-MM-DD elsewhere.
+   * `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the
+   * tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];
   /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
@@ -368,9 +368,8 @@ export type Base = {
   /**
    * Shares the pointer with the other charts given the same key: what the user's pointer, a tap or the keys show here,
    * they show at the row of the same x as the app sees it, ms on a time axis or a category's value, and a chart with
-   * no such row shows nothing. Its own tooltip along x reads the row it sends, where without `sync` it reads at the
-   * pointer's x. A string names a link shared by the page; a link from `sync()` is shared by the charts
-   * given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own
+   * no such row shows nothing. Its own tooltip along x reads the row it sends. A string names a link shared by the
+   * page; a link from `sync()` is shared by the charts given it, and takes `by`. `pointer` wins over what the link shows, and `onPointerChange` hears the user's own
    * pointer only. `{ key, view: true }` shares the window on x too, with the others given `view`: a zoom, pan, brush
    * or reset shows the same span of x on them, which call `onViewChange` as for their own, and one made later takes the
    * last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view`
@@ -382,12 +381,12 @@ export type Base = {
 };
 /** The tooltip of the charts that read it by x. */
 type ByX = {
-  /** The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  /** The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
   tooltip?: boolean | XTooltipProps;
 };
 /** The tooltip of a line chart, which reads it by x and writes its error bars' ends. */
 type LineTip = {
-  /** The hover tooltip, a row per series at the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  /** The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
   tooltip?: boolean | XTooltipIntervalProps;
 };
 
@@ -478,7 +477,7 @@ export type Props<D> = { data?: D | null } & (0 extends 1 & D
           : LooseProps);
 
 type Curve = {
-  /** How the points are joined: straight, stepped or smooth. @default 'linear' */
+  /** How the points are joined: straight, stepped or smooth, which never passes above or below the rows. @default 'smooth' */
   curve?: 'linear' | 'step' | 'smooth';
   /** Draws straight across a missing value instead of leaving a gap. @default false */
   join?: boolean;
@@ -498,7 +497,7 @@ export type Loupe = {
   loupe?: boolean | LoupeProps;
 };
 export type Crosshair = {
-  /** A dashed line down the plot at the pointer's x, with the tooltip or without it. @default true */
+  /** A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away. @default true */
   crosshair?: boolean;
 };
 type Sparkline = {
@@ -510,8 +509,12 @@ type Points = {
   points?: boolean | { r?: number; shape?: DotShape };
 };
 type LineWidth = {
-  /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 1.5 */
+  /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 2 */
   lineWidth?: number;
+};
+type Radius = {
+  /** Rounds the value end of each bar by so many CSS pixels, at most half its width and its length; a stack rounds only its outer end on each side of zero, and an end the plot's edge cuts stays square, as do the bars when WebGL draws them (see the large-data guide). 0 leaves the bars square; a radius that is negative, infinite or not a number throws. @default 4 */
+  radius?: number;
 };
 type MaxBarWidth = {
   /** The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws. */
@@ -526,7 +529,7 @@ type Compare = {
   compare?: { days: number; label?: string };
 };
 type LineHit = {
-  /** The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x, or at the row it sends under `sync`. `false` leaves the lines answering nothing. @default true */
+  /** The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing. @default true */
   hit?: boolean;
 };
 export type ErrorBars<F> = {
@@ -562,7 +565,7 @@ export type LineProps<D> = {
   Points &
   Sparkline &
   Compare & {
-    /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. @default false */
+    /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it. @default one series */
     fill?: boolean | Gradient;
     /** Draws each series as its running total in x order, a missing value adding zero, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
@@ -584,7 +587,7 @@ export type AreaProps<D> = {
   Curve &
   Points &
   Sparkline & {
-    /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, half transparent. @default false */
+    /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges. @default false */
     stack?: boolean;
     /** Draws each series as its running total in x order, a missing value adding zero, before stack lays them on each other; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
@@ -621,7 +624,8 @@ export type BarProps<D> = Untipped<D> &
   Overlays &
   Loupe &
   HoverColor &
-  MaxBarWidth & {
+  MaxBarWidth &
+  Radius & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
     stack?: boolean;
     /** Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour. */
@@ -846,7 +850,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
         ? HeatmapColumnProps<D>
         : LooseHeatmapProps) &
   Gridded & {
-    /** The colours the values run through; from pale to dark blue over the values drawn when left out. */
+    /** The colours the values run through, over the values drawn. Left out, from near the surface through the first series colour (`--swiftplot-color-1` where set) to a deep step of it: darker on a light surface, lighter on a dark one. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
     colors?: readonly string[];
@@ -1032,7 +1036,8 @@ type ComboBase = Axes &
   LineHit &
   LineWidth &
   MaxBarWidth &
-  Points & {
+  Points &
+  Radius & {
     /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
     colors?: PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */

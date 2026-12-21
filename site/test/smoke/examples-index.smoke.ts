@@ -54,9 +54,12 @@ test('a filter hides the cards without its tag and the groups left empty', async
     'aria-pressed',
     'true',
   );
-  await expect(page.locator(`${cards}:visible b`)).toHaveText(['Scatter of 40,000 points']);
-  await expect(page.locator('.group:visible h2')).toHaveText(['Scatter']);
-  await expect(page.locator('.side a[href^="#"]:visible')).toHaveText(['Scatter']);
+  await expect(page.locator(`${cards}:visible b`)).toHaveText([
+    'A line of a million points',
+    'Scatter of 40,000 points',
+  ]);
+  await expect(page.locator('.group:visible h2')).toHaveText(['Line', 'Scatter']);
+  await expect(page.locator('.side a[href^="#"]:visible')).toHaveText(['Line', 'Scatter']);
 
   await page.getByRole('button', { name: 'Stacked', exact: true }).click();
   await expect(page.locator(`${cards}:visible b`)).toHaveText([

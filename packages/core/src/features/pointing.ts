@@ -1,6 +1,6 @@
 import { NEAREST_PX } from '../shared.js';
-import type { Feature, Hit, Internals, Mark } from '../types.js';
-import { atX, sampled, xsOf, type Samples } from './describe.js';
+import type { Feature, Hit, Internals, Mark, Sample } from '../types.js';
+import { atX, kept, sampled, sampleOf, xsOf, type Samples } from './describe.js';
 import { owns, pick, position, released, strayed } from './pointer.js';
 import type { Grouped, TooltipSeries } from './tooltip.js';
 
@@ -81,6 +81,12 @@ export const withFocus = (chart: Internals, focus: Mark, k: Mark) => {
   );
 };
 
+/** A sample's height: a filled mark's top. */
+export const yOf = (s: number | Sample | undefined) => (typeof s === 'number' ? s : s?.y2);
+/** What k shows at a place: the keyed row's own, so rows at one x read apart, else its sample at x. */
+export const sampleAt = (p: Along, k: Mark) =>
+  kept(p.key?.mark === k ? sampleOf(k, p.key.row) : p.samples.get(k));
+
 /** Whether a row of the box can be bold: one of a bar read by its interval. */
 export const bolds = ({ samples }: Along) => {
   for (const k of samples.keys()) if (k.rows?.holding) return true;
@@ -94,6 +100,9 @@ export const litAt = (chart: Internals, at: Along, focus: Mark | null | undefine
     : undefined;
 };
 
+/** The pixel of the x a place reads: the pointer's own where the x is its own, which xPx(xValue(px)) can miss by an ulp. */
+export const pxAt = (chart: Internals, at: Along) => (at.x === chart.xValue(at.px) ? at.px : chart.xPx(at.x));
+
 /** The text at a place, read once for all who ask by the same text; with a loupe, every line holds its mark. */
 export const readAt = (chart: Internals, text: XText, at: Along) => {
   if (at.read?.[0] !== text)
@@ -104,8 +113,6 @@ export const readAt = (chart: Internals, text: XText, at: Along) => {
 const charts = new WeakMap<Internals, Pointing>();
 /** Reads the chart's pointer again where it is, as when the chart updates. */
 export const reread = (chart: Internals) => charts.get(chart)?.update();
-/** The chart whose pointer a snap reads, set only during the call: one spec's text, on several charts, is given only x. */
-export let reading: Internals | undefined;
 
 /** Where one placement reads: by snap, the x it reads, and by x, what each mark shows there, each made once. */
 function placing(
@@ -145,13 +152,7 @@ function placing(
       let x = key ? xsOf(key.mark)[key.row]! : (exact ?? snapped.get(from));
       if (x === undefined) {
         const free = (at.free = chart.xValue(px));
-        const was = reading;
-        reading = chart;
-        try {
-          x = from.snap?.(free) ?? free;
-        } finally {
-          reading = was;
-        }
+        x = from.snap?.(free) ?? free;
         snapped.set(from, x);
       }
       const had = read.get(x);

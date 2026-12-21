@@ -6,6 +6,7 @@ import {
   drawing,
   expectChartDrawn,
   hover,
+  inWords,
   loupeOf,
   settled,
   tooltipOf,
@@ -747,7 +748,7 @@ test("the year-on-year lines are drawn, and Home puts the tooltip on the newest 
   const chart = page.locator('[data-example="weather-year-on-year"] .chart');
   await expectChartDrawn(page, chart);
   const dayOf = (k: number) => new Date(Date.parse(daily.start) + k * 86_400_000).toISOString().slice(0, 10);
-  const [first, before] = [dayOf(daily.max.length - 365), dayOf(daily.max.length - 730)];
+  const [first, before] = [inWords(dayOf(daily.max.length - 365)), inWords(dayOf(daily.max.length - 730))];
   await chart.locator('[role="group"][aria-roledescription="chart"]').focus();
   await page.keyboard.press('Home');
   const tooltip = tooltipOf(chart);

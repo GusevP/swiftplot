@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { scripted } from '../../src/examples/index';
-import { hover, loupeOf, tooltipOf, watch } from './charts';
+import { hover, inWords, loupeOf, tooltipOf, watch, xTicks, zoomIn } from './charts';
 
 const demo = (page: Page) => page.locator('[data-scripted] .chart');
 
@@ -106,7 +106,9 @@ test('/examples/linked-crosshairs shows the day pointed at in both charts', asyn
   for (let i = 0; i <= 10; i++) {
     await page.mouse.move(box.x + box.width * (0.45 + i / 100), box.y + box.height / 2);
     await expect(tips).toHaveCount(2);
-    const [first, second] = (await tips.allTextContents()).map(t => t.match(/\d{4}-\d\d-\d\d/)?.[0]);
+    const [first, second] = (await tips.allTextContents()).map(
+      t => t.match(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)?.[0],
+    );
     expect(first).toBeDefined();
     expect(second).toBe(first);
     days.add(first!);
@@ -125,8 +127,12 @@ test('/examples/linked-line-bars shows the day of the bar pointed at on the line
   await page.mouse.move(box.x + at.x + 4, box.y + at.y + 20);
   const tips = tooltipOf(demo(page));
   await expect(tips).toHaveCount(2);
-  const day = (text: string) => text.match(/\d{4}-\d\d-\d\d/)?.[0];
-  const [line, bar] = (await tips.allTextContents()).map(day);
+  const days = async () => {
+    const [line, bars] = await tips.allTextContents();
+    const iso = bars!.match(/\d{4}-\d\d-\d\d/)?.[0];
+    return [line!.match(/[A-Z][a-z]{2} \d{1,2}, \d{4}/)?.[0], iso && inWords(iso)];
+  };
+  const [line, bar] = await days();
   expect(bar).toBeDefined();
   expect(line).toBe(bar);
   const lineBox = (await demo(page).locator('canvas').first().boundingBox())!;
@@ -135,7 +141,7 @@ test('/examples/linked-line-bars shows the day of the bar pointed at on the line
   for (let i = 0; i <= 10; i++) {
     await page.mouse.move(lineBox.x + lineBox.width * (0.3 + i / 25), lineBox.y + lineBox.height / 2);
     await expect(tips).toHaveCount(2);
-    const [onLine, onBars] = (await tips.allTextContents()).map(day);
+    const [onLine, onBars] = await days();
     expect(onLine).toBeDefined();
     expect(onBars).toBe(onLine);
     lit.add(onLine!);
@@ -280,6 +286,35 @@ test('/examples/hover-own-tooltip shows its card by the bar pointed at, and its 
   expect(errors).toEqual([]);
 });
 
+test('/examples/line-million keeps its zoom and its walk through a theme switch', async ({ page }) => {
+  const errors = watch(page);
+  const canvas = await open(page, 'line-million');
+  const chart = demo(page);
+  const whole = await xTicks(chart);
+  await zoomIn(page, chart);
+  await expect.poll(() => xTicks(chart)).not.toEqual(whole);
+  await page.waitForTimeout(600);
+  const zoomed = await xTicks(chart);
+  const read = async () => {
+    await page.mouse.move(0, 0);
+    await hover(page, chart);
+    await expect(tooltipOf(chart)).toBeVisible();
+    return tooltipOf(chart).textContent();
+  };
+  const before = await read();
+  await page.mouse.move(0, 0);
+  await canvas.evaluate(c => Object.assign(window, { walkCanvas: c }));
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.waitForTimeout(300);
+  expect(await canvas.evaluate(c => c === (window as unknown as { walkCanvas: unknown }).walkCanvas)).toBe(
+    true,
+  );
+  expect(await xTicks(chart)).toEqual(zoomed);
+  expect(await read()).toBe(before);
+  expect(errors).toEqual([]);
+});
+
 test('/examples/css-variables repaints its bars and text from the variables changed', async ({ page }) => {
   const errors = watch(page);
   const canvas = await open(page, 'css-variables');
@@ -421,6 +456,32 @@ test('/examples/loupe-own-badge shows a loupe beside the tooltip, its badge the 
         ];
       })
       .toEqual([true, true]);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('/examples/own-design draws each chart in the series colour of each of three random designs', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'own-design');
+  const inColour = (name: string, hex: string) =>
+    demo(page)
+      .locator(`[data-chart="${name}"] canvas`)
+      .first()
+      .evaluate((c: HTMLCanvasElement, hex) => {
+        const want = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+        const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+        let n = 0;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i + 3]! > 0 && want.every((v, k) => Math.abs(data[i + k]! - v) <= 16)) n++;
+        return n;
+      }, hex);
+  for (let i = 0; i < 3; i++) {
+    await demo(page).getByRole('button', { name: 'Random' }).click();
+    const [first] = JSON.parse((await demo(page).locator('pre[data-props="line"]').textContent())!).colors;
+    for (const name of ['one', 'three', 'bars'])
+      await expect.poll(() => inColour(name, first), `${name}, design ${i + 1}`).toBeGreaterThan(20);
   }
   expect(errors).toEqual([]);
 });

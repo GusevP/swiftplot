@@ -91,7 +91,7 @@ Every chart takes:
 | `dim` | `number \| false` | default `0.3`: the opacity of everything else while one series, or one part of a single series, is pointed at. `false` leaves it |
 | `a11y` | `boolean` | default on: Tab focuses the plot, the arrow keys step through the points and a live region reads the tooltip's text (see Keyboard and screen readers) |
 | `table` | `boolean` | default off: a View data button, hidden until it has focus, that shows the values as a table |
-| `locale` | `string \| string[]` | numbers (ticks, tooltip values, bin edges, shares) and dates (time ticks, tooltip titles, date categories) in that locale, such as `'de-DE'`; left out, ticks as `String` writes them, the rest as `'en-US'` and dates as `Nov 2` on ticks and `2026-11-02` elsewhere. A `format` function you pass is left alone; a `format` of options is written in it |
+| `locale` | `string \| string[]` | numbers (ticks, tooltip values, bin edges, shares) and dates (time ticks, tooltip titles, date categories) in that locale, such as `'de-DE'`; left out, ticks as `String` writes them, the rest as `'en-US'` and dates as `Nov 2` on ticks, `Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere, the table included. A `format` function you pass is left alone; a `format` of options is written in it |
 | `width`, `height` | `number` (px) | default: follow the container |
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
@@ -133,16 +133,17 @@ Every chart takes:
 | `y2` | field name, accessor, `{ field, label }`, or a list of them | more series, drawn against an axis on the right. Never guessed; not with `series` or `errorBars` |
 | `y2Axis` | as `yAxis`, plus `align` | settings of the right-hand axis, drawn only with `y2`. `align: 'zero'` puts zero at the same height on both axes, and does not go with `yAxis.ticks` or `y2Axis.ticks` |
 | `series` | field name or accessor | for long data: one series per distinct value |
-| `crosshair` | `boolean` | line, area and combo: a dashed line down the plot at the pointer's x, with the tooltip or without it. Default `true` |
-| `curve` | `'linear' \| 'step' \| 'smooth'` | line and area, and a combo's lines |
+| `crosshair` | `boolean` | line, area and combo: a dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away. Default `true` |
+| `curve` | `'linear' \| 'step' \| 'smooth'` | line and area, and a combo's lines: `'smooth'` (default) curves through the rows and never passes above or below them, `'linear'` joins them straight |
 | `join` | `boolean` | line and area, and a combo's lines: draw across missing values |
-| `fill` | `boolean \| gradient(...)` | line only: shade the area under each line |
+| `fill` | `boolean \| gradient(...)` | line only: shade the area under each line, `true` a faint fade of its colour. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
 | `group` | `{ [seriesId]: string }`, or with `series` a field name | bar only, with `stack`: the stacks of the groups stand side by side in each category, one per group; a series in no group stacks alone. Not with `errorBars` or `y2`; with `color` each bar keeps its row's colour; a series whose rows name two groups throws |
 | `text` | `boolean \| (value, source) => string \| { format, at, rotate, overlap }` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. An upright bar's labels too wide for their room are all turned -90, and where even that has no room none is written; a lying bar's are level, or none where a line is taller than the room: never one left out for a neighbour; with a built-in format the widest label is the wider of the value axis' two ends and the labels written, with a function the labels written alone. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none. An object writes as `true` does, with what it gives: `format`, a function of the value alone or number-format options written in the `locale`, else in en-US, as an axis' `format` takes; `at: 'cap'`, each label beyond the end of its bar's error bar farther from zero, a row without both ends and a chart without `errorBars` writing at the bar's end; `rotate`, from -90 to 90 degrees clockwise, a quarter turn standing on the bar's middle and another angle starting at the bar's end, or cap, and running away from it, one that would leave the chart written inside its bar, every label at that angle, 0 included, or none where two would meet; and `overlap: 'drop'`, the smaller value's label of two that meet left out, as on 0.17. Any other key throws, number-format options among them, which go under `format` |
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, not several y stacked; a series' legend swatch is the colour more than half of its bars show (a bar without its own counting as the series'), else an empty square outlined in the theme's `muted`; one series lists no legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top (from the bottom with `yAxis.reverse`, which turns the dodged series over too, and the legend lists them as they then stand from the top), and up and down arrows step the categories the way they point. Not with `y2` |
 | `maxBarWidth` | `number` | bar only, and a combo's bars: the most a bar may be across in px, its height when it lies; a wider one shrinks about the middle of its category, bars side by side together, so they stay touching and their error bars stay on them. A bar keeps a pixel |
+| `radius` | `number` | bar only, and a combo's bars: rounds each bar's value end by so many px, at most half its width and length; a stack only at its outer end on each side of zero; square when WebGL draws the bars (see the large-data guide); `0` for square (default 4) |
 | `hoverColor` | `string` | bar only, and a combo's bars: a CSS colour for the bar under the pointer, or the one the keys chose, one for every series; in a stack that member alone. The other bars dim as without it. It shows with `tooltip: false` and `dim: false` too; `toBlob()` leaves it out (a cross-fade from an `update()` that dropped it may still show it: `await whenSettled(chart)` first) |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
 | `errorBars` | `{ low, high, cap?, width? }`, on a scatter also `axis?` | line, bar and scatter: an upright bar between two fields. `low` and `high` are values on the y axis, not distances from y. With one `y`; not on stacked series. On a scatter `axis: 'x'` lays the bars down, `low` and `high` then being values on a number x; a text y implies it. An error bar answers the pointer within 4 px of its stem or caps with its row, as its point does. The tooltip and the live region write its ends after the value, in the format of the axis it runs along: `Mean: some, 7 (5 – 8)` upright, `dose: 7 (5 – 8), some` lying, `one · a: 7 (5 – 8)` on bars; a missing end writes the value alone. The table gives a series with error bars a `low` and a `high` column beside its value, which its cell holds alone. On a scatter whose bars lie along x the table has a row per point, series after series. A line chart with error bars snaps its tooltip to its rows (`tooltip: { snap: x => x }` reads between them) and writes the ends at a row only; on a line chart and an upright bar chart a row with both ends and no value reads `a: – (5 – 8)`, and the keys and the table stop on it |
@@ -155,8 +156,8 @@ Every chart takes:
 | `dash` | `true \| number[]` | line only, and a combo's lines: dashes every line, `true` for `[6, 6]`, or lengths of dash and gap in px with round caps, so `[0, 6]` is dots |
 | `dashes` | a list of dashes, or `{ [id]: number[] }` | line only, and a combo's lines: a dash per series, by place or by series id, as `colors` takes colours; one left out takes `dash` |
 | `dashFrom` | an x value | line only, and a combo's lines: each line solid where x is below it and dashed above it, in its dash or else `[6, 6]` |
-| `hit` | `boolean` | line only, and a combo's lines: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads at the pointer's x, or at the row it sends under `sync`. `false` leaves the lines answering nothing. Default `true` |
-| `lineWidth` | `number` | line only, and a combo's lines: each line's width in px (default 1.5); `0` draws none and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap |
+| `hit` | `boolean` | line only, and a combo's lines: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing. Default `true` |
+| `lineWidth` | `number` | line only, and a combo's lines: each line's width in px (default 2); `0` draws none and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap |
 | `points` | `boolean \| { r?: number, shape?: 'circle' \| 'square' \| 'triangle' \| 'star' }` | line and area only, and a combo's lines: a dot on each row with a value, in its series' colour, of radius `r` in px (default 3), on the top of its layer on stacked areas; the dots answer no pointer, hide and dim with their series, and a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. With `sparkline: { last: true }` the last row keeps its one dot. Default `false` |
 | `sparkline` | `boolean \| { last?: boolean }` | line and area only: a chart for a small tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `last: true` puts a dot on each series' last point with a value, which answers no pointer. Default `false` |
 | `compare` | `{ days: number, label?: string }` | line only: the `days` before the newest `days` drawn under them as the series `previous`, each earlier row moved forward by `days`, dashed and in the series' colour faded unless `colors` names `previous`; the x axis shows the newest `days`, and the tooltip, the live region and the table add the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it, else "Previous" |
@@ -179,11 +180,11 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 | `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
 | `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
-| `heatmapChart` | `x`, `y`, `value` | the first two text or date fields, in order; the only number field left | `color` (a `sequential()` scale) |
+| `heatmapChart` | `x`, `y`, `value` | the first two text or date fields, in order; the only number field left | `color` (a `sequential()` scale; left out, from near the surface through the first series colour to a deep step of it) |
 | `histogramChart` | `x` (the values counted) | the only number field | `bins` (a count, or ascending edges), `cumulative` (`true` for running counts, `'share'` for their share from 0 to 1) |
 | `boxPlotChart` | `y` (the values), `x` (a box per group) | the only number field; the only text field, if its values repeat. `x: null` is one box | `fill` (a colour or a `gradient()`) |
 | `candlestickChart` | `x`, `open`, `high`, `low`, `close` | the first date field, else text; the fields of those full names, in any case | `up`, `down` (colours; `colors[0]` by default) |
-| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `group` (with `stack`, stacks of the bars side by side, an object by series id; not with `y2Bars`), `cumulative` (running totals), `crosshair`, `curve`, `join`, `dash`, `dashes`, `dashFrom`, `hit`, `lineWidth` and `points` (the lines, as on a line chart; `dashes` by place in the order of `colors`), `maxBarWidth` and `hoverColor` (the bars, as on a bar chart; a line within 30 px of the pointer is lit in the bar's place) |
+| `comboChart` | `x`, and `lines`, `bars`, `y2Lines`, `y2Bars`: a field, `{ field, label }` or a list each | `x` as on a line chart; the other four never: give at least one | `y2Axis`, `stack` (the bars, on one axis), `group` (with `stack`, stacks of the bars side by side, an object by series id; not with `y2Bars`), `cumulative` (running totals), `crosshair`, `curve`, `join`, `dash`, `dashes`, `dashFrom`, `hit`, `lineWidth` and `points` (the lines, as on a line chart; `dashes` by place in the order of `colors`), `maxBarWidth`, `radius` and `hoverColor` (the bars, as on a bar chart; a line within 30 px of the pointer is lit in the bar's place) |
 | `sankeyChart` | `source`, `target`, `value` | the first two text fields, in order; the only number field left | `blend`, `text` (default true, the names; `'value'` writes each node's total, `'share'` its total over the first column's, the nodes no link reaches, as a percent, and a function gets `{ name, value, share }`, `share` 1 for the whole first column and undefined when it weighs 0); `colors` as a list colours the nodes in the order the links first name them, as an object by node name; `order`, a list of node names, puts those nodes in that order at the top of their columns, above the nodes it leaves out; `labels`, an object by node id (the name the links give a node), writes another name for that node on the chart, in the tooltip and the table, so two nodes can show one name; `colors` and `order` still go by id. Pointing at a node or a link keeps all that flows into it and out of it, however many nodes away, and dims the rest at `dim`. A link of 0, a negative one or one not a number draws no ribbon, answers no pointer and carries no path |
 | `treemapChart`, `sunburstChart` | none: `data` is a tree | | `shade`, `text` (default true) |
 
@@ -283,6 +284,107 @@ chart's element and kept. After changing a variable, call `chart.refresh()` (not
 `chart.update({ theme: { ...theme } })`. An easy chart reads its variables again by itself when an attribute of `<html>`
 or `<body>` changes, such as a theme switch's class. Only `dark` itself brings `paletteDark`: with a copy of it, give an easy chart `colors: paletteDark` or your own `colors`. A variable with no value draws in the theme's `muted` and warns on
 the console. `sequential()` takes hex stops only, and a custom mark's own `addColorStop` takes no variable or `light-dark()`.
+
+### Changing the look
+
+With no options a chart already has its look, so give a prop only to change it. A `lineChart` draws smooth lines
+2 px wide, and a chart of one series has a faint tint of its colour under the line. One area fades from its line down to
+its baseline under a 2 px edge; overlapping areas have a flat fill under their edges; stacked areas are solid. Bars have
+value ends rounded 4 px, a stack at its outer ends only, and the bars of a chart of one series take 0.62 of their
+category. The grid and the tick text are light grey, on `plot()` too. On a line, area or combo chart the
+tooltip reads the row nearest the pointer, a dot marks each line there and a date title reads "Nov 6, 2026"; every
+tooltip's box has round corners and a shadow. A heatmap runs
+from near the surface through the first series colour, with a 1 px gap between cells of 8 px or more. The dark theme has
+the same look in its own colours.
+
+| Part | Prop or variable | Default | Takes | Charts |
+|---|---|---|---|---|
+| Line shape | `curve` | `'smooth'`, which never passes above or below the rows | `'linear'`, `'step'`, `'smooth'` | `lineChart`, `areaChart`, `comboChart` |
+| Line width | `lineWidth` | `2` | px, 0 or more; `0` draws no line | `lineChart`, `comboChart` |
+| Tint under a line | `fill` | on for one series; off for two or more, with `compare`, with `y2` and with `lineWidth: 0` | `true`, `false`, `gradient(from, to)` | `lineChart` |
+| Dots on the rows | `points` | `false` | `true`, `{ r, shape }` | `lineChart`, `areaChart`, `comboChart` |
+| Line and dots where the tooltip reads | `crosshair` | `true` | `false` takes both away | `lineChart`, `areaChart`, `comboChart` |
+| Bar corners | `radius` | `4` | px, 0 or more; `0` for square | `barChart`, `comboChart` |
+| Bar width | `maxBarWidth` | none: 0.62 of the category for one series, 0.8 shared by several; on a `comboChart` over a number or date x, 0.6 of the smallest gap between rows | px, the most a bar is across | `barChart`, `comboChart` |
+| Grid lines | `grid` | `true`, the lines of the value axis | `true`, `false`, `'x'`, `'y'`, `'both'` | `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart`, `comboChart`, `boxPlotChart`, `heatmapChart` |
+| Axes | `xAxis`, `yAxis` | shown | `false` hides one, its ticks, title and grid | `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart`, `comboChart`, `boxPlotChart`, `heatmapChart` |
+| A tile | `sparkline` | `false` | `true`, `{ last: true }` | `lineChart`, `areaChart` |
+| Legend | `legend` | on with two or more series | `true`, `false` | every chart |
+| Series colours | `colors`, `--swiftplot-color-1` to `--swiftplot-color-8` | `palette`, `paletteDark` on the dark theme | a list, or an object by series id; a list only on `histogramChart`, `boxPlotChart` and `candlestickChart`, of one colour; on `heatmapChart` a list too, which its ramp does not read: it starts from `--swiftplot-color-1`, and `color` gives another | every chart |
+| The chart's own colours | `theme`, `--swiftplot-text`, `--swiftplot-muted`, `--swiftplot-grid`, `--swiftplot-surface`, `--swiftplot-border` | `'auto'`: light is text `#667`, muted `#888`, grid `#eef0f2`, surface `#fff`, border `#dde`; dark is text `#aab2c0`, muted `#8a93a3`, grid `#23262e`, surface `#1a1a1a`, border `#2c303a` | `'auto'`, `'light'`, `'dark'`, a `Theme` object of those five | every chart |
+| Fonts | `font`, `--swiftplot-font-{weight,size,style}`, `--swiftplot-{tick,axis-title,data-label,legend,annotation}-font-{weight,size,style}`, a donut centre's `--swiftplot-pie-center-font-{weight,size,style}`, `--swiftplot-tooltip-font-{weight,size,style}`, `--swiftplot-tooltip-title-font-{weight,size,style}` | 12 px at 400, upright, in the page's family | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | every chart |
+| Fade of the series not pointed at | `dim` | `0.3` | 0 to 1, `false` | every chart |
+| Heatmap colours | `color` | from near the surface through `--swiftplot-color-1`, or `palette`'s first, to a deep step of it | a `sequential()` scale | `heatmapChart` |
+| The tooltip's text | `tooltip`, `locale` | a bold title, a date as "Nov 6, 2026", and a row per series | `{ title, value }` on line, area, combo and upright bars, `{ text }` elsewhere, functions; `locale` writes numbers and dates | every chart |
+| A tooltip of your own | `tooltip`, `onHover` | the built-in box | `tooltip: false`, and your own element placed from `onHover` (see Your own DOM over the chart) | every chart |
+
+Some parts have no option:
+
+- **An area's fill and its edge.** `areaChart` has no `fill` or `lineWidth` prop. For another fill draw `area({ fill,
+  stroke, strokeWidth })` with `mount()` or `plot()`, or use a `lineChart` with `fill`.
+- **The tooltip's box**, its corners, hairline and shadow. Its colours are the theme's `surface`, `border` and `text`;
+  for another box pass `tooltip: false` and draw your own from `onHover`.
+- **The heatmap's gap** between cells of 8 px or more, in `heatmap()` on `plot()` too. Smaller cells touch.
+- **The width of one series' bars**, 0.62 of the category: `maxBarWidth` caps it in px, and `bar({ width })` with
+  `mount()` or `plot()` sets the share.
+
+Three whole designs, as the example [A design of your own](https://swiftplot.dev/examples/own-design) applies them.
+Each line chart takes the line props and each bar chart the bar props:
+
+```ts
+// 0.18's look: straight lines 1.5 px wide with no tint, and square bars
+import { barChart, lineChart } from 'swiftplot/charts';
+
+const rows = [
+  { month: '2026-01-01', visits: 120, orders: 31 },
+  { month: '2026-02-01', visits: 134, orders: 36 },
+];
+const design = { curve: 'linear', lineWidth: 1.5, fill: false, radius: 0 } as const;
+const { radius, ...line } = design;
+lineChart(document.getElementById('visits')!, { data: rows, x: 'month', y: 'visits', ...line });
+barChart(document.getElementById('orders')!, { data: rows, x: 'month', y: 'orders', radius });
+```
+
+```ts
+// A tile: no axes or grid, the lines out to the edges of a small box
+import { lineChart } from 'swiftplot/charts';
+
+const rows = [
+  { month: '2026-01-01', visits: 120, signups: 64 },
+  { month: '2026-02-01', visits: 134, signups: 70 },
+];
+const design = { sparkline: true, legend: true } as const;
+lineChart(document.getElementById('tile')!, { data: rows, x: 'month', y: ['visits', 'signups'], ...design });
+```
+
+```ts
+// A dark brand: its own five colours, bright series, thicker lines with dots, rounder and narrower bars
+import { barChart, lineChart } from 'swiftplot/charts';
+
+const rows = [
+  { month: '2026-01-01', visits: 120, orders: 31 },
+  { month: '2026-02-01', visits: 134, orders: 36 },
+];
+const design = {
+  theme: { text: '#d6dbe4', muted: '#9aa3b2', grid: '#1d2330', surface: '#0d1117', border: '#2a3242' },
+  colors: ['#38bdf8', '#f472b6', '#a3e635'],
+  lineWidth: 2.5,
+  points: true,
+  radius: 6,
+  maxBarWidth: 28,
+  dim: 0.2,
+};
+const { radius, maxBarWidth, lineWidth, points, ...both } = design;
+lineChart(document.getElementById('visits')!, { data: rows, x: 'month', y: 'visits', lineWidth, points, ...both });
+barChart(document.getElementById('orders')!, { data: rows, x: 'month', y: 'orders', radius, maxBarWidth, ...both });
+// The canvas is transparent: the page behind it must be the theme's surface.
+for (const id of ['visits', 'orders']) document.getElementById(id)!.style.background = design.theme.surface;
+```
+
+`legend: true` in the tile keeps the key of a chart of several lines, which `sparkline` takes away; leave it out
+for a tile of one line. For a design of your own keep the text, `theme.text` and `theme.muted`, at a contrast of
+4.5:1 or more on `theme.surface`, and each series colour at 3:1 or more on it. The built-in light theme's `muted`,
+`#888`, is 3.5:1 on white, for the quieter text of a radar's ticks or a donut's caption.
 
 ### Data
 
@@ -430,6 +532,7 @@ the fields with their kinds and says which prop to pass.
 | combo | `curve takes 'linear', 'step' or 'smooth'` | another `curve`, with rows or without | pass one of those, or leave out `curve` |
 | line, combo | `lineWidth takes 0 or more` | a negative or infinite `lineWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `maxBarWidth takes 0 or more` | a negative or infinite `maxBarWidth`, or one that is not a number, with rows or without | pass 0 or more |
+| bar, combo | `radius takes 0 or more` | a negative or infinite `radius`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `hoverColor takes a colour` | a `hoverColor` that is not a string, with rows or without | pass a CSS colour, or leave it out |
 | bar | `text takes true, false, a function or { format, at, rotate, overlap }` | a `text` that is a non-empty string, a number other than 0 or `NaN`, a list or another value, with rows or without; `''`, 0 and `NaN` write no labels | pass one of those, or leave it out |
 | bar | `text takes number-format options under format` | a number-format option, such as `maximumFractionDigits`, given in `text` itself, as 0.17 took it, with rows or without | move it under `format`: `text: { format: { maximumFractionDigits: 0 } }` |
@@ -618,8 +721,8 @@ const chart = lineChart(el, {
 ```
 
 A line answers within `reach` (20 px by default), and within 20 px ahead of a bar or another filled shape the pointer
-is inside; `onClick` gets the same row. `hit: false` turns it off, and the built-in tooltip reads at the pointer's x
-either way. Error bars and `shape: 'tick'` answer
+is inside; `onClick` gets the same row. `hit: false` turns it off, and the built-in tooltip reads the row nearest the
+pointer's x either way. Error bars and `shape: 'tick'` answer
 with their rows too, so a forest plot's interval and its marker both reach `onHover`.
 
 ### Compare with the previous period
@@ -682,11 +785,11 @@ barChart(el, { data: rows, horizontal: true, text: true }); // inside a bar wher
 barChart(el, { data: rows, text: { format: { maximumFractionDigits: 0 } } }); // options under format: written in the locale, else en-US
 barChart(el, { data: rows, y: 'sales', color: 'colour' }); // a colour per bar: a field of CSS colours, or (row, i) => string
 barChart(el, { data: rows, x: 'quarter', y: 'sales', series: 'region', color: r => (r.quarter === 'Q4' ? '#d97706' : null), maxBarWidth: 24 }); // Q4 amber in every series; bars at most 24 px across
-lineChart(el, { data: rows, points: true, lineWidth: 2, xAxis: { ticks: [0, 15, 30, 45, 60] } }); // a dot on each row, a 2 px line, a tick at each listed value
+lineChart(el, { data: rows, points: true, lineWidth: 3, xAxis: { ticks: [0, 15, 30, 45, 60] } }); // a dot on each row, a 3 px line, a tick at each listed value
 comboChart(el, { data: rows, lines: 'temperature', y2Bars: 'rain', rules: [{ y2: 80, text: '80 mm' }] }); // a rule on the second y axis
 ```
 
-A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is white, or the light theme's text `#444`
+A label inside a bar, slice, funnel stage, treemap cell or sunburst ring is white, or the light theme's text `#667`
 where that reads better, judged on the shape's colour as painted, so it reads inside a light colour too.
 
 ### Keyboard and screen readers
@@ -1107,6 +1210,11 @@ read once, and a `tooltip()` or `hover()` there stands in place of the prop.
   `:key="disabled ? 'inline' : targetId"`.
 - Calling `plot()` or an easy chart on the server. Importing is safe; drawing needs a browser.
 - Stacking on a log axis, or `bar({ x, y })` on a log axis (give both ends).
+- Passing `curve: 'smooth'`, `lineWidth: 2`, or `fill: true` on a `lineChart` of one series: since 0.19 they are the
+  defaults (see Changing the look). Give a prop only to change the look; `curve: 'linear'`, `lineWidth: 1.5` and
+  `fill: false` give the line of 0.18.
+- Looking for `fill` or `lineWidth` on `areaChart`: it has neither. One area fades under a 2 px edge and
+  overlapping areas have a flat fill under theirs; for another fill draw `area()` with `mount()` or `plot()`.
 - Inventing props. If a prop is not in this file or the package's types, it does not exist.
 
 ## 7. Testing
@@ -1175,7 +1283,7 @@ export function Chart() {
   return <LineChart data={rows} x="month" y={[
     { field: 'desktop', label: 'Desktop' },
     { field: 'mobile', label: 'Mobile' },
-  ]} curve="smooth" />;
+  ]} />;
 }
 ```
 
@@ -1230,7 +1338,7 @@ export function Chart() {
   return <BarChart data={rows} x="quarter" y={[
     { field: 'online', label: 'Online' },
     { field: 'retail', label: 'Retail' },
-  ]} stack />;
+  ]} stack radius={0} />;
 }
 ```
 
@@ -1283,7 +1391,7 @@ import { AreaChart } from '@swiftplot/react';
 import rows from './sessions.json';
 
 export function Chart() {
-  return <AreaChart data={rows} x="date" y={{ field: 'sessions', label: 'Sessions' }} curve="smooth" />;
+  return <AreaChart data={rows} x="date" y={{ field: 'sessions', label: 'Sessions' }} />;
 }
 ```
 
@@ -1310,7 +1418,7 @@ On `lineChart`:
 | `<Tooltip formatter>` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `<Tooltip labelFormatter>` | `tooltip`, `locale` | `tooltip: { title: x => … }` writes the title, or `{ prefix: 'Week ' }` goes before the chart's own; dates are written in the chart's `locale`. |
 | `<Tooltip content>` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it. |
-| `<Tooltip cursor>` | `crosshair` | The line at the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
+| `<Tooltip cursor>` | `crosshair` | The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
 | `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
 | `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
 | `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot. |
@@ -1324,7 +1432,7 @@ On `lineChart`:
 | `<XAxis angle>` | `xAxis.rotate` |  |
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `<YAxis yAxisId orientation="right">` | `y2`, `y2Axis` | The fields in `y2` go on a second axis on the right. |
-| `<Line type>` | `curve` | `'monotone'` is `'smooth'` and `'stepAfter'` is `'step'`; the other d3 curves are not taken. |
+| `<Line type>` | `curve` | `'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`, and `'stepAfter'` is `'step'`; the other d3 curves are not taken. |
 | `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. |
 | `<Line connectNulls>` | `join` |  |
 | `<Line strokeWidth>` | `lineWidth` |  |
@@ -1355,7 +1463,7 @@ On `areaChart`:
 | Recharts | swiftplot | Note |
 | --- | --- | --- |
 | `<Area stackId>` | `stack` | Stacks every series of an axis. |
-| `<Area type>` | `curve` |  |
+| `<Area type>` | `curve` | `'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`. |
 | `<Area stroke fill>` | `colors` | One colour per series. |
 
 #### What Recharts does that swiftplot does not
@@ -1437,7 +1545,6 @@ if (el) {
       { field: 'desktop', label: 'Desktop' },
       { field: 'mobile', label: 'Mobile' },
     ],
-    curve: 'smooth',
   });
 }
 ```
@@ -1502,6 +1609,7 @@ if (el) {
       { field: 'retail', label: 'Retail' },
     ],
     stack: true,
+    radius: 0,
   });
 }
 ```
@@ -1590,7 +1698,6 @@ if (el) {
     data: rows,
     x: 'date',
     y: { field: 'sessions', label: 'Sessions' },
-    curve: 'smooth',
   });
 }
 ```
@@ -1627,8 +1734,8 @@ On `lineChart`:
 | `datasets[].borderDash` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |
 | `datasets[].pointRadius` | `points` | Chart.js draws a point of radius 3 on each value; swiftplot draws none until `points: true`, or `{ r }` for another radius. |
 | `datasets[].pointStyle` | `points` | `{ shape }`: `'circle'`, `'square'`, `'triangle'` or `'star'`. |
-| `datasets[].tension` | `curve` | Any `tension` above 0 is `curve: 'smooth'`, a monotone curve that does not overshoot the points; its bend is fixed. |
-| `cubicInterpolationMode: 'monotone'` | `curve` | `'smooth'`. |
+| `datasets[].tension` | `curve` | Any `tension` above 0 is `curve: 'smooth'`, the default, a monotone curve that does not overshoot the points; its bend is fixed. `tension: 0`, Chart.js's default, is `curve: 'linear'`. |
+| `cubicInterpolationMode: 'monotone'` | `curve` | `'smooth'`, the default. |
 | `datasets[].stepped` | `curve` | `true` and `'before'`, which hold each value until the next point, are `'step'`; `'after'` and `'middle'` are not taken. |
 | `datasets[].spanGaps` | `join` | `true` only: a number, the longest gap to span, is not taken. |
 | `datasets[].fill` | `fill` | `fill: true` here shades down to the bottom of the plot, as `'start'` does. Down to zero (`'origin'`, or `true` in Chart.js) is `areaChart`, as in the area above. |
@@ -1653,8 +1760,8 @@ On `lineChart`:
 | `scales.x.grid.display` | `grid` | swiftplot draws the horizontal lines, where Chart.js draws both: `'both'` adds the vertical ones, `false` leaves them out. |
 | `scales.x.display: false` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `scales.y.type: 'logarithmic'` | `yAxis.scale` | `'log'`. |
-| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the x under the pointer. |
-| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the pointer's x. |
+| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the row nearest the pointer's x. |
+| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x. |
 | `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns the box off, and `dim: false` and `crosshair: false` what else the pointer shows. |
 | `plugins.tooltip.callbacks.label` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `plugins.tooltip.external` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it. |
@@ -1694,9 +1801,9 @@ On `areaChart`:
 | Chart.js | swiftplot | Note |
 | --- | --- | --- |
 | `datasets[].fill: 'origin'` | not needed | `areaChart` fills each series down to zero. |
-| `scales.y.stacked` | `stack` | Stacks every series of an axis; unstacked areas overlap, half transparent. |
+| `scales.y.stacked` | `stack` | Stacks every series of an axis; unstacked areas overlap, see-through under their edges. |
 | `datasets[].borderColor, backgroundColor` | `colors` | One colour per series, for its line and its fill. |
-| `datasets[].tension` | `curve` | `'smooth'`. |
+| `datasets[].tension` | `curve` | Above 0 is `'smooth'`, the default; `0`, Chart.js's default, is `curve: 'linear'`. |
 | `datasets[].pointRadius` | `points` |  |
 | `scales.y.beginAtZero` | not needed | Areas start at zero. |
 

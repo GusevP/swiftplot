@@ -26,6 +26,7 @@ import {
   light,
   line,
   hoverFocus,
+  monotoneX,
   sync,
   ticked,
   toBlob,
@@ -83,6 +84,7 @@ import {
   callsWith,
   click,
   decode,
+  easyDefaults,
   failingOnB,
   fake,
   host,
@@ -91,10 +93,12 @@ import {
   nextFrame,
   other,
   pixel,
+  readDotsIn,
   render,
   runOf,
   texts,
   themeIn,
+  tipBoxOf,
   tipBoxesOf,
   tipLines,
   tipOf,
@@ -304,6 +308,61 @@ test('focused reaches the chart as a LineChart prop and a Plot option, and null 
   const plot = (focused?: string) =>
     h(Plot, { width: 100, height: 100, animate: false, dim: 0.3, marks, focused });
   expect(shot(mount(plot('a')).el)).not.toBe(shot(mount(plot()).el));
+});
+
+test('Plot with an explicit line() draws it 1.5 px and straight, as on 0.18.1, with none of the easy defaults', () => {
+  const shot = (o: Partial<Parameters<typeof line>[0]> = {}) => {
+    const marks = [line({ x: [0, 5, 10], y: [1, 3, 1], color: '#ff0000', ...o })];
+    return canvasOf(mount(h(Plot, { width: 100, height: 100, animate: false, marks })).el).toDataURL();
+  };
+  const given = shot();
+  expect(given).toBe(shot({ curve: 'linear', width: 1.5 }));
+  expect(given).not.toBe(shot({ curve: monotoneX }));
+  expect(given).not.toBe(shot({ width: 2 }));
+});
+
+test('Plot with an explicit bar() draws it square, as on 0.18.1, not with the easy 4 px radius', () => {
+  const shot = (o: { radius?: number } = {}) => {
+    const marks = [bar({ x1: [2], x2: [8], y: [3], color: '#ff0000', ...o })];
+    return canvasOf(mount(h(Plot, { width: 100, height: 100, animate: false, marks })).el).toDataURL();
+  };
+  const given = shot();
+  expect(given).toBe(shot({ radius: 0 }));
+  expect(given).not.toBe(shot({ radius: 4 }));
+});
+
+test("Plot and BarePlot with an explicit line take the theme and the tooltip's box, and have no read dot and a crosshair at the pointer", () => {
+  const marks = [line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: '#ff0000' })];
+  const frame = {
+    width: 300,
+    height: 200,
+    animate: false,
+    margin: ZERO,
+    axes: 'none' as const,
+    x: { domain: [0, 10] as [number, number], label: '' },
+  };
+  const tip = { mode: 'x', title: String, value: String } as const;
+  for (const [C, theme] of [
+    [Plot, light],
+    [Plot, dark],
+    [BarePlot, dark],
+  ] as const) {
+    const r = mount(h(C, { ...frame, marks, theme, tooltip: tip }));
+    hover(r.el, 111, 100);
+    const box = tipBoxOf(r.el)!;
+    const cross = [...r.el.querySelectorAll<HTMLElement>('div')].find(
+      d => d.style.borderLeftStyle === 'dashed',
+    )!;
+    const probe = r.el.appendChild(document.createElement('i'));
+    probe.style.color = theme.border;
+    expect([
+      tipOf(r.el)(),
+      box.style.borderRadius,
+      box.style.borderColor,
+      Math.round(parseFloat(cross.style.left)),
+      readDotsIn(r.el),
+    ]).toEqual([true, '8px', probe.style.color, 111, []]);
+  }
 });
 
 test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and an onHover that pins an arm keeps it lit until a rerender leaves pin out', () => {
@@ -744,6 +803,42 @@ test('horizontal reaches the chart as a BarChart prop, and false stands the bars
   expect(r.el.textContent).toContain(help);
   r.rerender(bars(false));
   expect(r.el.textContent).not.toContain(help);
+});
+
+test('radius reaches BarChart and ComboChart, and leaving it out again gives the default corners', () => {
+  const data = [
+    { c: 'a', v: 3 },
+    { c: 'b', v: 1 },
+  ];
+  const box = { data, x: 'c' as const, width: 100, height: 100, legend: false, ...look };
+  for (const chart of [
+    (radius?: number) => h(BarChart<typeof data>, { ...box, y: 'v', radius }),
+    (radius?: number) => h(ComboChart<typeof data>, { ...box, bars: 'v', radius }),
+  ]) {
+    const plain = canvasOf(mount(chart()).el).toDataURL();
+    const r = mount(chart(0));
+    expect(canvasOf(r.el).toDataURL()).not.toBe(plain);
+    r.rerender(chart());
+    expect(canvasOf(r.el).toDataURL()).toBe(plain);
+  }
+});
+
+test('LineChart and BarChart with no options draw the easy defaults, and the tooltip and a dot per line read the nearest row', () => {
+  const { data, bars, box, one, two, bar, cases, draw } = easyDefaults();
+  const nodes = [
+    h(LineChart<typeof data>, { ...box, ...one }),
+    h(LineChart<typeof data>, { ...box, ...two }),
+    h(BarChart<typeof bars>, { ...box, ...bar }),
+  ];
+  for (const [i, [chart, spelled, offs]] of cases.entries()) {
+    const want = draw(chart, spelled);
+    expect(canvasOf(mount(nodes[i]!).el).toDataURL()).toBe(want);
+    for (const off of offs) expect(draw(chart, { ...spelled, ...off }), JSON.stringify(off)).not.toBe(want);
+  }
+  const r = mount(h(LineChart<typeof data>, { ...box, ...two }));
+  hover(r.el, 140, 100);
+  expect(tipLines(r.el)[0]).toBe('1');
+  expect(readDotsIn(r.el).map(([x]) => x)).toEqual([100, 100]);
 });
 
 test('text reaches the chart as a BarChart prop, true or a function', () => {

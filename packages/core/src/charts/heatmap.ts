@@ -1,5 +1,8 @@
 import type { Grouped } from '../features/tooltip.js';
-import { heatmap } from '../marks/heatmap.js';
+import { heatmap, readOn } from '../marks/heatmap.js';
+import { isDark, overWhite, palette as builtIn, rgbaOf } from '../paint.js';
+import { sequential, type ColorScale } from '../scales/color.js';
+import { light } from '../theme.js';
 import { band } from '../scales/band.js';
 import type { Col } from '../types.js';
 import {
@@ -14,7 +17,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { formatNumber, listOnly, namesOf, numbersIn, topDown } from './defaults.js';
+import { colorsFor, formatNumber, listOnly, namesOf, numbersIn, topDown } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
 import type { Base, HeatmapProps } from './types.js';
@@ -37,6 +40,45 @@ const NAME = 'heatmapChart';
 const MAX_CELLS = 10_000_000;
 
 export const fits = (columns: number, rows: number) => columns * rows <= MAX_CELLS;
+
+const hex = (rgb: number[]) =>
+  `#${rgb
+    .map(v =>
+      Math.round(v * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i]! - v) * t);
+
+/**
+ * From near the surface through the first colour to a deep step of it, toward black on a light surface and white on
+ * a dark one. A colour `ctx` cannot read is the built-in palette's first, or the light surface.
+ * ponytail: mixes with the surface and black or white, so a very pale colour gives a short ramp; `color` is the way out.
+ */
+function rampOf(ctx: CanvasRenderingContext2D | undefined, first: string, surface: string): ColorScale {
+  const read = (css: string, or: string) => rgbaOf(ctx, css) ?? rgbaOf(undefined, or)!;
+  const [s, c] = [read(surface, light.surface), read(first, builtIn[0]!)];
+  const back = overWhite(s);
+  const own = mix(back, c.slice(0, 3), c[3]!);
+  const deep = +isDark(undefined, hex(back));
+  return sequential({ stops: [hex(mix(back, own, 0.1)), hex(own), hex(mix(own, [deep, deep, deep], 0.45))] });
+}
+
+/** The default ramp: made at once from colours of hex, else read on the canvas of each chart that draws it. */
+function defaultRamp(first: string, surface: string): ColorScale {
+  const plain = rampOf(undefined, first, surface);
+  if (rgbaOf(undefined, first) && rgbaOf(undefined, surface)) return plain;
+  const made = new WeakMap<CanvasRenderingContext2D, { key: string; ramp: ColorScale }>();
+  readOn.set(plain, ctx => {
+    // Keyed by the colours as resolved: a CSS variable changes its value and not its text.
+    const key = [first, surface].map(c => ((ctx.fillStyle = c), String(ctx.fillStyle))).join();
+    let got = made.get(ctx);
+    if (got?.key !== key) made.set(ctx, (got = { key, ramp: rampOf(ctx, first, surface) }));
+    return got.ramp;
+  });
+  return plain;
+}
 
 function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Picked | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, NAME);
@@ -106,7 +148,7 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Pic
   };
 }
 
-export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo }) => {
+export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette, memo }) => {
   listOnly(NAME, p.colors, 'the cells take their colours from color');
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
@@ -116,11 +158,13 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, memo })
   const picked = memo('fields', [s, p.x, p.y, p.value, String(p.locale)], () => pick(s, p, p.locale));
   const { color: scale } = p;
   // By value, not identity: a scale made inline is new on every render.
-  const color = memo(
+  const chosen = memo(
     'color',
     scale ? [...(scale.domain ?? []), ...scale.stops, ...scale.table] : [],
     () => scale,
   );
+  const first = colorsFor(theme, undefined, 1, palette)[0]!;
+  const color = chosen ?? memo('ramp', [first, theme.surface], () => defaultRamp(first, theme.surface));
   const axis = (side: Side | undefined, label: string | false | undefined, reverse?: boolean) =>
     band(
       defined({

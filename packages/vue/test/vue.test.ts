@@ -8,6 +8,7 @@ import {
   light,
   hoverFocus,
   line,
+  monotoneX,
   sync as coreSync,
   ticked,
   toBlob,
@@ -80,6 +81,7 @@ import {
   click,
   decode,
   drag,
+  easyDefaults,
   entriesOf,
   failingOnB,
   fake,
@@ -90,10 +92,12 @@ import {
   nextFrame,
   other,
   pixel,
+  readDotsIn,
   render,
   runOf,
   texts,
   themeIn,
+  tipBoxOf,
   tipBoxesOf,
   tipLines,
   tipOf,
@@ -355,12 +359,12 @@ test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges
   const words = (el: HTMLElement) =>
     [...el.querySelectorAll('div')].filter(d => !d.children.length && !d.hidden && d.textContent);
   const data = rows(x => x / 10);
-  const tile = { data, width: 120, height: 32, animate: false, colors: ['#ff0000'] };
+  const tile = { data, width: 120, height: 32, animate: false, colors: ['#ff0000'], fill: false };
   const line = mount(LineChart, () => ({ ...tile, sparkline: '' }));
   const area = mount(AreaChart, () => ({ ...tile, sparkline: '' }));
   const dotted = mount(LineChart, () => ({ ...tile, sparkline: { last: true } }));
   for (const { el } of [line, area, dotted]) expect(words(el)).toEqual([]);
-  expect(red(pixel(line.el, 119, 0))).toBe(true);
+  expect(red(pixel(line.el, 118, 0))).toBe(true);
   expect(red(pixel(area.el, 100, 31))).toBe(true);
   expect(red(pixel(dotted.el, 117, 3))).toBe(true);
   expect(red(pixel(line.el, 117, 3))).toBe(false);
@@ -459,6 +463,65 @@ test('focused reaches the chart as a LineChart prop and a Plot option, and null 
   const plot = (lit?: string) =>
     mount(Plot, () => ({ width: 100, height: 100, dim: 0.3, marks, focused: lit })).el;
   expect(shot(plot('a'))).not.toBe(shot(plot()));
+});
+
+test('Plot with an explicit line() draws it 1.5 px and straight, as on 0.18.1, with none of the easy defaults', () => {
+  const shot = (o: Partial<Parameters<typeof line>[0]> = {}) => {
+    const marks = [line({ x: [0, 5, 10], y: [1, 3, 1], color: '#ff0000', ...o })];
+    return mount(Plot, () => ({ width: 100, height: 100, animate: false, marks }))
+      .el.querySelector('canvas')!
+      .toDataURL();
+  };
+  const given = shot();
+  expect(given).toBe(shot({ curve: 'linear', width: 1.5 }));
+  expect(given).not.toBe(shot({ curve: monotoneX }));
+  expect(given).not.toBe(shot({ width: 2 }));
+});
+
+test('Plot with an explicit bar() draws it square, as on 0.18.1, not with the easy 4 px radius', () => {
+  const shot = (o: { radius?: number } = {}) => {
+    const marks = [bar({ x1: [2], x2: [8], y: [3], color: '#ff0000', ...o })];
+    return mount(Plot, () => ({ width: 100, height: 100, animate: false, marks }))
+      .el.querySelector('canvas')!
+      .toDataURL();
+  };
+  const given = shot();
+  expect(given).toBe(shot({ radius: 0 }));
+  expect(given).not.toBe(shot({ radius: 4 }));
+});
+
+test("Plot and BarePlot with an explicit line take the theme and the tooltip's box, and have no read dot and a crosshair at the pointer", () => {
+  const marks = [line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: '#ff0000' })];
+  const frame = {
+    width: 300,
+    height: 200,
+    animate: false,
+    margin: ZERO,
+    axes: 'none' as const,
+    x: { domain: [0, 10] as [number, number], label: '' },
+  };
+  const tip = { mode: 'x', title: String, value: String } as const;
+  for (const [C, theme] of [
+    [Plot, light],
+    [Plot, dark],
+    [BarePlot, dark],
+  ] as const) {
+    const r = mount(C, () => ({ ...frame, marks, theme, tooltip: tip }));
+    hover(r.el, 111, 100);
+    const box = tipBoxOf(r.el)!;
+    const cross = [...r.el.querySelectorAll<HTMLElement>('div')].find(
+      d => d.style.borderLeftStyle === 'dashed',
+    )!;
+    const probe = r.el.appendChild(document.createElement('i'));
+    probe.style.color = theme.border;
+    expect([
+      tipOf(r.el)(),
+      box.style.borderRadius,
+      box.style.borderColor,
+      Math.round(parseFloat(cross.style.left)),
+      readDotsIn(r.el),
+    ]).toEqual([true, '8px', probe.style.color, 111, []]);
+  }
 });
 
 test('focused takes a list and { ids, pin } on LineChart, Plot and BarePlot, and an onHover that pins an arm keeps it lit until pin is left out', async () => {
@@ -589,7 +652,7 @@ test('grid reaches the chart on every component with axes and Plot, and an absen
     ],
   ];
   const lines = (el: HTMLElement) =>
-    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(p => String(p) === '229,229,229,255')
+    Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(p => String(p) === '238,240,242,255')
       .length;
   for (const [chart, props] of charts) {
     expect(lines(mount(chart, () => ({ ...props, ...sized })).el)).toBeGreaterThan(0);
@@ -608,7 +671,7 @@ test('compact reaches a Plot: a hidden axis keeps its grid lines, and a change t
     compact: compact.value,
   }));
   const lines = () =>
-    Array.from({ length: 100 }, (_, y) => pixel(r.el, 1, y)).filter(p => String(p) === '229,229,229,255')
+    Array.from({ length: 100 }, (_, y) => pixel(r.el, 1, y)).filter(p => String(p) === '238,240,242,255')
       .length;
   expect(lines()).toBeGreaterThan(0);
   compact.value = undefined;
@@ -653,7 +716,7 @@ test("grid='x' reaches every component with axes and Plot as a string, and a bar
       { y: { domain: [0, 1], label: '' }, marks: [line({ x: [0, 1], y: [0.9, 0.9], color: '#ff0000' })] },
     ],
   ];
-  const isGrid = (p: number[]) => String(p) === '229,229,229,255';
+  const isGrid = (p: number[]) => String(p) === '238,240,242,255';
   const down = (el: HTMLElement) =>
     Array.from({ length: 100 }, (_, y) => pixel(el, 1, y)).filter(isGrid).length;
   const across = (el: HTMLElement) =>
@@ -1760,7 +1823,7 @@ test('LineChart and ComboChart take curve, join, dash, dashes, dashFrom and line
   lined.value = bumpy;
   await nextTick();
   const gapped = urls();
-  lined.value = { ...bumpy, curve: 'smooth' };
+  lined.value = { ...bumpy, curve: 'linear' };
   await nextTick();
   expect(urls().map((u, i) => u !== gapped[i])).toEqual([true, true]);
   lined.value = { ...bumpy, join: '' };
@@ -1799,6 +1862,43 @@ test('BarChart and ComboChart take maxBarWidth and hoverColor as props and redra
   expect(urls().map((u, i) => u !== wide[i])).toEqual([true, true]);
   for (const c of charts)
     expect(c.el.querySelector('[maxbarwidth], [max-bar-width], [hovercolor], [hover-color]')).toBeNull();
+});
+
+test('BarChart and ComboChart take radius as a prop, and leaving it out again gives the default corners', async () => {
+  const given = ref<{ radius?: number }>({ radius: 0 });
+  const box = { data: [{ c: 'a', v: 1 }], x: 'c', width: 100, height: 100, legend: false, ...look };
+  const charts = [
+    mount(BarChart, () => ({ ...box, y: 'v', ...given.value })),
+    mount(ComboChart, () => ({ ...box, bars: 'v', ...given.value })),
+  ];
+  const plain = [
+    mount(BarChart, () => ({ ...box, y: 'v' })),
+    mount(ComboChart, () => ({ ...box, bars: 'v' })),
+  ].map(c => canvasOf(c.el).toDataURL());
+  const urls = () => charts.map(c => canvasOf(c.el).toDataURL());
+  expect(urls().map((u, i) => u !== plain[i])).toEqual([true, true]);
+  given.value = {};
+  await nextTick();
+  expect(urls()).toEqual(plain);
+  for (const c of charts) expect(c.el.querySelector('[radius]')).toBeNull();
+});
+
+test('LineChart and BarChart with no options draw the easy defaults, and the tooltip and a dot per line read the nearest row', () => {
+  const { box, one, two, bar, cases, draw } = easyDefaults();
+  const mounts = [
+    () => mount(LineChart, () => ({ ...box, ...one })),
+    () => mount(LineChart, () => ({ ...box, ...two })),
+    () => mount(BarChart, () => ({ ...box, ...bar })),
+  ];
+  for (const [i, [chart, spelled, offs]] of cases.entries()) {
+    const want = draw(chart, spelled);
+    expect(canvasOf(mounts[i]!().el).toDataURL()).toBe(want);
+    for (const off of offs) expect(draw(chart, { ...spelled, ...off }), JSON.stringify(off)).not.toBe(want);
+  }
+  const r = mount(LineChart, () => ({ ...box, ...two }));
+  hover(r.el, 140, 100);
+  expect(tipLines(r.el)[0]).toBe('1');
+  expect(readDotsIn(r.el).map(([x]) => x)).toEqual([100, 100]);
 });
 
 test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a prop of their own', async () => {

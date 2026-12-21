@@ -23,6 +23,9 @@ export type HeatmapOptions = Omit<Common, 'color' | 'yAxis'> & {
   color?: ColorScale;
 };
 
+/** A scale read anew on each canvas it is drawn on: a ramp of CSS variables, whose values each surface resolves. */
+export const readOn = new WeakMap<ColorScale, (ctx: CanvasRenderingContext2D) => ColorScale>();
+
 export function heatmap(o: HeatmapOptions): Mark {
   const { values, alpha = 1, color = sequential() } = o;
   const columns = Number.isFinite(o.columns) ? Math.max(1, Math.floor(o.columns)) : 1;
@@ -31,6 +34,9 @@ export function heatmap(o: HeatmapOptions): Mark {
   const [y0, y1] = o.y ?? [-0.5, rows - 0.5];
   // Found when first asked for, by the legend or the first paint, whichever comes first.
   let found: [number, number] | undefined;
+  // A default ramp of CSS variables is read on the canvas it is drawn on: one spec may be mounted on several charts.
+  const scale = (ctx?: CanvasRenderingContext2D | null) =>
+    (ctx && ctx !== blank && readOn.get(color)?.(ctx)) || color;
   const domain = () => (found ??= color.domain ?? extent([values]));
   const cell = (row: number, distance: number) => ({
     x: x0 + (((row % columns) + 0.5) / columns) * (x1 - x0),
@@ -50,12 +56,15 @@ export function heatmap(o: HeatmapOptions): Mark {
     points: values.length,
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
     places: [Array.from({ length: Math.min(columns, values.length) }, (_, c) => cell(c, 0).x)],
-    ramp() {
+    ramp(ctx) {
       const [lo, hi] = domain();
-      return { table: color.table, lo, hi };
+      return { table: scale(ctx).table, lo, hi };
     },
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky, left, top, width, height } = view;
+      const own = scale(ctx);
+      const hitAt = (row: number, distance: number) =>
+        own === color ? cell(row, distance) : { ...cell(row, distance), color: own.stops.at(-1) };
       // Column c starts at ax + c * bx in device pixels, row r at ay + r * by.
       const [ax, bx] = [ox + x0 * kx, ((x1 - x0) / columns) * kx];
       const [ay, by] = [oy - y0 * ky, (-(y1 - y0) / (rows || 1)) * ky];
@@ -109,18 +118,40 @@ export function heatmap(o: HeatmapOptions): Mark {
         // Halved before subtracting only where the plain difference overflows: for a tiny domain
         // the halves would both round to zero.
         const [span, half] = [hi - lo, hi / 2 - lo / 2];
+        const { table } = own;
         shows.forEach((i, p) => {
           if (i < 0) return;
           const v = values[i]!;
           const t = !span ? 0 : Number.isFinite(span) ? (v - lo) / span : (v / 2 - lo / 2) / half;
-          pixels[p] = color.table[Math.round(Math.max(0, Math.min(1, t)) * 255)]!;
+          pixels[p] = table[Math.round(Math.max(0, Math.min(1, t)) * 255)]!;
         });
         c.putImageData(image, 0, 0);
       }
+      // A gap of a CSS pixel, in whole device pixels, between cells of 8 CSS px or more each way; the grid's own edges stay.
+      const gap = Math.max(1, Math.round(dpr));
+      const strips = (a: number, b: number, n: number, lo: number, hi: number, across: boolean) => {
+        const path = new Path();
+        for (let i = lo; i <= hi; i++) {
+          const [s, e] = [a + i * b, a + (i + 1) * b];
+          const [first, last] = b > 0 ? [i === 0, i === n - 1] : [i === n - 1, i === 0];
+          const from = first ? Math.min(s, e) - 1 : Math.round(Math.min(s, e) - gap / 2) + gap;
+          const to = last ? Math.max(s, e) + 1 : Math.round(Math.max(s, e) - gap / 2);
+          if (across) path.rect(from, 0, to - from, ctx.canvas.height);
+          else path.rect(0, from, ctx.canvas.width, to - from);
+        }
+        return path;
+      };
+      const cut =
+        picture && Math.abs(bx) >= 8 * dpr && Math.abs(by) >= 8 * dpr
+          ? [strips(ax, bx, columns, c0, c1, true), strips(ay, by, rows, r0, r1, false)]
+          : [];
       const draw = (k: number) => {
+        ctx.save();
+        for (const path of cut) ctx.clip(path);
         ctx.globalAlpha = alpha * k;
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(picture!, dl, dt, dw, dh);
+        ctx.restore();
       };
       return {
         paint(k, row, rest = 1) {
@@ -155,7 +186,7 @@ export function heatmap(o: HeatmapOptions): Mark {
           if (hx < left || hx > left + width || hy < top || hy > top + height) return null;
           if (!picture || hx < dl || hx > dl + dw || hy < dt || hy > dt + dh) return null;
           const row = shows[pixel(hy, dt, dh, h) * w + pixel(hx, dl, dw, w)]!;
-          return row < 0 ? null : cell(row, reach);
+          return row < 0 ? null : hitAt(row, reach);
         },
         // A cell is drawn where it is the one its pixel of the picture shows.
         row(i) {
@@ -165,7 +196,7 @@ export function heatmap(o: HeatmapOptions): Mark {
           if (shows[v * w + u] !== i) return null;
           const [l, t] = [dl + (u * dw) / w, dt + (v * dh) / h];
           const at = inside(view, l, t, l + dw / w, t + dh / h);
-          return at && { ...cell(i, 0), ...at };
+          return at && { ...hitAt(i, 0), ...at };
         },
       };
     },

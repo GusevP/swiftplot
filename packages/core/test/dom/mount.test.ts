@@ -7,6 +7,7 @@ import {
   band,
   bar,
   brand,
+  dark,
   dashed,
   dots,
   focusing,
@@ -58,9 +59,23 @@ import {
   treemapChart,
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
+import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
-import { contextMock, errors } from './errors.js';
-import { shows, swatchOf, tipBoxOf, tipBoxesOf, tipLines, tipRowsOf } from '../helpers.js';
+import { KeptContext, MockContext, contextMock, errors } from './errors.js';
+import {
+  DARK_SHADOW,
+  LIGHT_SHADOW,
+  shadowAlphas,
+  shows,
+  swatchOf,
+  tipBoxOf,
+  tipBoxesOf,
+  tipLines,
+  tipRowsOf,
+} from '../helpers.js';
+import { captures } from '../../src/chart.js';
+import type { Internals } from '../../src/types.js';
+import { isDark, rgbaOf } from '../../src/paint.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
 
@@ -361,7 +376,7 @@ test.each([
   (_, mocked) => {
     const calls: string[] = [];
     const el = host();
-    if (mocked) vi.stubGlobal('CanvasRenderingContext2D', class {});
+    if (mocked) vi.stubGlobal('CanvasRenderingContext2D', MockContext);
     if (mocked)
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
         this: HTMLCanvasElement,
@@ -406,7 +421,7 @@ test.each([
   (_, mocked) => {
     const clips: number[] = [];
     if (mocked) {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
         const mock = contextMock();
         return new Proxy(mock, { get: (t, k) => (k === 'clip' ? () => void clips.push(1) : t[k]) });
@@ -463,6 +478,40 @@ test('a dashed line and one dashed from an x are made and updated without a canv
   c.destroy();
   expect(seen).toEqual([]);
 });
+
+test.each(
+  (['no canvas', 'a canvas mock'] as const).flatMap(env =>
+    (
+      [
+        ['lineChart', lineChart, { data: ramp(5), y: ['a', 'b'] }],
+        ['areaChart', areaChart, { data: ramp(5), y: ['a', 'b'], stack: true }],
+        ['comboChart', comboChart, { data: ramp(5), lines: 'a', bars: 'b' }],
+      ] as const
+    ).map(([name, chart, given]) => [name, env, chart, given] as const),
+  ),
+)(
+  'a %s with %s is pointed at, updated and destroyed with its read dots at finite places',
+  (_, env, chart, given) => {
+    if (env === 'a canvas mock') {
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
+    }
+    const seen = errors();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...SIZE, ...given });
+    const root = el.firstElementChild!;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    c.update({ hidden: ['a'] });
+    const dots = [...root.querySelectorAll<HTMLElement>('div > div')].filter(d => d.style.width === '10px');
+    expect(dots.length).toBeGreaterThan(0);
+    expect(dots.every(d => /^-?[\d.]+px$/.test(d.style.left) && /^-?[\d.]+px$/.test(d.style.top))).toBe(true);
+    root.dispatchEvent(new MouseEvent('pointerleave'));
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    expect(seen).toEqual([]);
+  },
+);
 
 test('a line with nearestOnLine, and a lineChart, are made, updated and pointed at without a canvas or layout', () => {
   const seen = errors();
@@ -612,7 +661,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(contextMock());
     },
   ],
@@ -737,14 +786,14 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
     },
   ],
   [
     'a canvas mock and matchMedia stubbed, as a jsdom setup does',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
       vi.stubGlobal('matchMedia', () => ({
         matches: false,
@@ -921,7 +970,7 @@ test.each([
   [
     'no context from getContext',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     },
   ],
@@ -944,7 +993,7 @@ test('with a 2D context from a canvas mock whenSettled resolves at once for a ch
     construct: () => mock,
     set: () => true,
   });
-  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.stubGlobal('CanvasRenderingContext2D', MockContext);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
   await expect(
     whenSettled(lineChart(host(), { ...SIZE, data: ramp(3), animate: false })),
@@ -1009,6 +1058,41 @@ test.each([
   expect(r).toBeLessThan(92);
 });
 
+test.each(['rgba(255, 0, 0, 0.5)', 'color(display-p3 1 0 0)', ''])(
+  'with a canvas mock that reads a colour back as given, a line of one series tinted and a blended funnel in %j draw without an error',
+  color => {
+    const rest = contextMock();
+    // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
+    const mock: any = new Proxy(new KeptContext(), {
+      get: (target, k, me) => (k in target ? Reflect.get(target, k, me) : rest[k]),
+    });
+    vi.stubGlobal('CanvasRenderingContext2D', KeptContext);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+    const seen = errors();
+    const c = lineChart(host(), { ...SIZE, data: ramp(3), y: 'a', colors: [color], animate: false });
+    c.update({ data: ramp(4) });
+    c.destroy();
+    const fill = gradient('#06b6d4', 0.2);
+    funnelChart(host(), {
+      ...SIZE,
+      data: fruit(),
+      value: 'visits',
+      label: 'name',
+      colors: [color],
+      fill,
+      animate: false,
+    });
+    expect(seen).toEqual([]);
+  },
+);
+
+test('rgba reads a colour a canvas gives back as #rrggbb, and throws for any other where no canvas paints one', () => {
+  const ctx = { fillStyle: '' } as unknown as CanvasRenderingContext2D;
+  expect(rgba(ctx, '#ff0000')).toEqual([1, 0, 0, 1]);
+  for (const color of ['rgba(255, 0, 0, 0.5)', 'rgb(0, 51, 255)', 'color(display-p3 1 0 0)', '', 'none'])
+    expect(() => rgba(ctx, color)).toThrow();
+});
+
 test('onLayout is called with the given size', () => {
   const onLayout = vi.fn();
   lineChart(host(), { ...SIZE, data: ramp(5), onLayout });
@@ -1028,7 +1112,7 @@ test('dots wider than the chart lay out without a canvas, their margins finite a
 
 test('with CanvasRenderingContext2D but no context from getContext the chart is the same', () => {
   const seen = errors();
-  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.stubGlobal('CanvasRenderingContext2D', MockContext);
   const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   const el = host();
   const onLayout = vi.fn();
@@ -1049,7 +1133,7 @@ test('without a canvas, a host sized by its inline style takes that size', () =>
 });
 
 test('with a 2D context from a canvas mock, a host sized by its inline style takes that size', () => {
-  vi.stubGlobal('CanvasRenderingContext2D', class {});
+  vi.stubGlobal('CanvasRenderingContext2D', MockContext);
   const get = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
@@ -1074,7 +1158,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -1132,8 +1216,40 @@ test('a mark whose reach gives no solve, given while the host has no size, throw
   expect(() => c.update({})).toThrow('Mark.reach gives { edges, solve }');
 });
 
+/** As vitest-canvas-mock does: a colour it cannot parse leaves the one before, and it has no pixels to read. */
+function keepColors() {
+  class Context {
+    kept = '#000000';
+    get fillStyle() {
+      return this.kept;
+    }
+    set fillStyle(v: string) {
+      if (v !== 'none') this.kept = v;
+    }
+    get strokeStyle() {
+      return this.kept;
+    }
+    set strokeStyle(v: string) {
+      this.fillStyle = v;
+    }
+  }
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context
+  const mock: any = new Proxy(new Context(), {
+    get: (target, k, me) =>
+      k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
+  });
+  // oxlint-disable-next-line typescript/no-explicit-any -- as above
+  const rest: any = new Proxy(function () {}, {
+    get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
+    apply: () => rest,
+    construct: () => rest,
+  });
+  vi.stubGlobal('CanvasRenderingContext2D', Context);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+}
+
 const [DARK, WHITE] = [
-  ['rgb(68, 68, 68)', '#444'],
+  ['rgb(102, 102, 119)', '#667'],
   ['rgb(255, 255, 255)', '#fff'],
 ];
 // What a label inside a bar or slice of each colour is written in, '' for the theme's text.
@@ -1161,37 +1277,7 @@ test.each([
 ])(
   'with %s, labels inside bars and slices take the ink a stand-in for a canvas lets them',
   (_, mocked, theme, want) => {
-    if (mocked) {
-      // As vitest-canvas-mock does: a colour it cannot parse leaves the one before, and it has no pixels to read.
-      class Context {
-        kept = '#000000';
-        get fillStyle() {
-          return this.kept;
-        }
-        set fillStyle(v: string) {
-          if (v !== 'none') this.kept = v;
-        }
-        get strokeStyle() {
-          return this.kept;
-        }
-        set strokeStyle(v: string) {
-          this.fillStyle = v;
-        }
-      }
-      // oxlint-disable-next-line typescript/no-explicit-any -- stands in for the rest of a 2D context
-      const mock: any = new Proxy(new Context(), {
-        get: (target, k, me) =>
-          k in target ? Reflect.get(target, k, me) : k === Symbol.toPrimitive ? () => 0 : rest,
-      });
-      // oxlint-disable-next-line typescript/no-explicit-any -- as above
-      const rest: any = new Proxy(function () {}, {
-        get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : rest),
-        apply: () => rest,
-        construct: () => rest,
-      });
-      vi.stubGlobal('CanvasRenderingContext2D', Context);
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
-    }
+    if (mocked) keepColors();
     const inks = (el: HTMLElement) =>
       [...el.querySelectorAll('div')]
         .filter(d => !d.children.length && d.style.lineHeight && d.style.position === 'absolute')
@@ -1205,6 +1291,132 @@ test.each([
       const seen = [...inks(bars), ...inks(pie)];
       expect(seen.length).toBeGreaterThan(0);
       expect([color, seen.filter(s => !ink.includes(s))]).toEqual([color, []]);
+    }
+  },
+);
+
+test.each([
+  ['no canvas', false],
+  ['a canvas mock that keeps the colours it is given', true],
+])("with %s, a heatmap's ramp from an rgb() --swiftplot-color-1 is the built-in palette's", (_, mocked) => {
+  if (mocked) {
+    keepColors();
+    // The mark paints its cells through an OffscreenCanvas, which neither DOM has.
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext = () => ({
+          createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+          putImageData: () => {},
+        });
+      },
+    );
+  }
+  const el = host();
+  el.style.setProperty('--swiftplot-color-1', 'rgb(255, 0, 0)');
+  heatmapChart(el, {
+    ...SIZE,
+    data: [
+      { d: 'mon', h: 'am', v: 1 },
+      { d: 'tue', h: 'am', v: 2 },
+    ],
+    animate: false,
+  });
+  const strip = [...el.querySelectorAll('span')].find(s => s.style.backgroundImage.includes('gradient'));
+  expect(strip!.style.backgroundImage.replaceAll(' ', '')).toContain('rgb(4,80,98)');
+});
+test.each([
+  ['#1a1a1a', true],
+  ['#111', true],
+  ['#757575', true],
+  ['#767676', false],
+  ['#fff', false],
+  ['#FFFFFF', false],
+  ['rgb(0, 0, 0)', false],
+  ['#12', false],
+  ['', false],
+])('with no canvas, isDark() reads %s as hex alone: %s', (color, want) => {
+  expect(isDark(undefined, color)).toBe(want);
+});
+
+test('rgbaOf() reads no colour from a stand-in that answers with no string or no number', () => {
+  expect(rgbaOf(contextMock(), '#000')).toBeUndefined();
+  expect(rgbaOf(new MockContext() as never, '#000')).toBeUndefined();
+  expect(rgbaOf(new KeptContext() as never, '#1a1a1a')).toEqual([26 / 255, 26 / 255, 26 / 255, 1]);
+  expect(rgbaOf(undefined, '#1a1a1a')).toEqual(rgbaOf(new KeptContext() as never, '#1a1a1a'));
+});
+
+test.each([
+  ['no canvas', () => {}, [LIGHT_SHADOW, DARK_SHADOW, DARK_SHADOW]],
+  [
+    'a canvas mock that answers everything',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+    [LIGHT_SHADOW, LIGHT_SHADOW, LIGHT_SHADOW],
+  ],
+  [
+    'a canvas mock that keeps the colours it is given',
+    () => {
+      vi.stubGlobal('CanvasRenderingContext2D', KeptContext);
+      const rest = contextMock();
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+        () =>
+          new Proxy(new KeptContext(), {
+            get: (target, k, me) => (k in target ? Reflect.get(target, k, me) : rest),
+          }) as never,
+      );
+    },
+    [LIGHT_SHADOW, DARK_SHADOW, DARK_SHADOW],
+  ],
+] as const)(
+  "with %s, the tooltip's box has its corners and the shadow of the light theme, the dark one and a dark Theme object",
+  (_, given, want) => {
+    given();
+    const boxes = [light, dark, { ...light, surface: '#202024' }].map(theme => {
+      const el = host();
+      plot(el, {
+        ...SIZE,
+        ...AXES,
+        theme,
+        marks: RED_LINE,
+        use: [tooltip({ mode: 'x', title: String, value: String })],
+      });
+      return tipBoxOf(el)!;
+    });
+    expect(boxes.map(b => b.style.borderRadius)).toEqual(['8px', '8px', '8px']);
+    expect(boxes.map(shadowAlphas)).toEqual(want);
+  },
+);
+
+test.each([
+  ['mount', mount],
+  ['mountBare', mountBare],
+] as const)(
+  "%s() with explicit marks takes the light and the dark theme and the tooltip's box, and draws its marks as given",
+  (_, door) => {
+    for (const [theme, shadow] of [
+      [light, LIGHT_SHADOW],
+      [dark, DARK_SHADOW],
+    ] as const) {
+      const el = host();
+      const marks = [
+        line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: 'red' }),
+        bar({ key: 'b', label: 'b', x: [2], y: [0.5], color: 'blue' }),
+      ];
+      door(el, { ...SIZE, ...AXES, theme, marks, tooltip: { mode: 'x', title: String, value: String } });
+      const chart = captures.get(el.firstElementChild as never)!(true) as Internals;
+      const box = tipBoxOf(el)!;
+      const border = el.appendChild(document.createElement('i'));
+      border.style.color = theme.border;
+      expect([chart.theme(), box.style.borderRadius, box.style.borderColor, shadowAlphas(box)]).toEqual([
+        theme,
+        '8px',
+        border.style.color,
+        shadow,
+      ]);
+      expect(chart.marks().map((m, i) => m === marks[i])).toEqual([true, true]);
     }
   },
 );
@@ -1403,7 +1615,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -1456,7 +1668,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -1494,7 +1706,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(contextMock);
     },
   ],
@@ -2109,7 +2321,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
     },
   ],
@@ -2177,7 +2389,7 @@ test.each([
   [
     'a 2D context from a canvas mock',
     () => {
-      vi.stubGlobal('CanvasRenderingContext2D', class {});
+      vi.stubGlobal('CanvasRenderingContext2D', MockContext);
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
     },
   ],

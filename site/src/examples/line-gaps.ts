@@ -20,7 +20,7 @@ export default example({
   },
   switches: [
     { prop: 'join', label: 'Join across gaps', kind: 'boolean', value: false },
-    { prop: 'curve', label: 'Curve', kind: 'choice', values: ['linear', 'smooth', 'step'], value: 'linear' },
+    { prop: 'curve', label: 'Curve', kind: 'choice', values: ['smooth', 'linear', 'step'], value: 'smooth' },
     { prop: 'points', label: 'Points', kind: 'boolean', value: false },
     {
       prop: 'tooltip',
@@ -34,9 +34,9 @@ export default example({
       prop: 'lineWidth',
       label: 'Line width',
       kind: 'choice',
-      values: ['1.5', '3'],
-      value: '1.5',
-      puts: { '1.5': omit, '3': 3 },
+      values: ['2', '3'],
+      value: '2',
+      puts: { '2': omit, '3': 3 },
     },
   ],
   notes: [
@@ -45,7 +45,7 @@ export default example({
     "tooltip: { missing } is what the tooltip and the live region write for a gap, '–' when left out; null leaves the row out, so the box holds the minute alone.",
     'Four readings are lost alone and three more in a row. Minute 8 stands alone between two gaps, so no line reaches it: Points puts a dot on each reading, and it shows.',
     'points takes true, or { r, shape } for the radius in pixels, 3 when left out, and a circle, square, triangle or star. The dots answer no pointer: the tooltip reads the line as before.',
-    'lineWidth is the width of the line in pixels, 1.5 when left out; 0 draws no line and keeps the points.',
+    'lineWidth is the width of the line in pixels, 2 when left out; 0 draws no line and keeps the points.',
     'The readings are made up for this page.',
   ],
 });

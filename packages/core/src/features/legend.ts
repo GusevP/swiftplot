@@ -1,3 +1,4 @@
+import { context } from '../blank.js';
 import { corners } from '../marks/common.js';
 import { fontInto, numberText } from '../text.js';
 import type { Feature, Swatch } from '../types.js';
@@ -79,7 +80,8 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
             part: [at, row],
           }),
         );
-        if (k.ramp && (id === undefined || !hidden.includes(id))) ramps.push({ label: k.label, ...k.ramp() });
+        if (k.ramp && (id === undefined || !hidden.includes(id)))
+          ramps.push({ label: k.label, ...k.ramp(context(chart.canvas)) });
         if (k.entries || k.ramp || k.label === undefined || id === undefined || listed.has(id)) return;
         listed.add(id);
         entries.push({

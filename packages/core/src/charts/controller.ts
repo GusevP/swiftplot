@@ -30,11 +30,7 @@ export type Context = {
   zoneMoves?: number;
   /** Told when the build reads a value in the system's zone off the x axis, as a date on an axis of numbers. */
   local?: () => void;
-  /** Whether `sync` is given now: a tooltip along x then reads the row it sends. */
-  synced?: () => boolean;
 };
-/** Whether each chart an easy chart holds is given `sync` now, which a spec mount() was given reads for its own chart. */
-export const syncedOn = new WeakMap<Internals, () => boolean>();
 type Passed =
   | 'view'
   | 'hidden'
@@ -191,7 +187,7 @@ export function create<P extends ControllerProps>(
   let local = false;
   const context = (c: Pick<Context, 'source' | 'theme' | 'palette'>): Context => {
     local = false;
-    return { ...c, memo, zoneMoves, local: () => (local = true), synced: () => syncing };
+    return { ...c, memo, zoneMoves, local: () => (local = true) };
   };
   const zoneOf = (b: Built) => (local || zoneOfAxis(b.options.x) === false ? systemZone() : undefined);
   const moved = () => {
@@ -252,13 +248,11 @@ export function create<P extends ControllerProps>(
   };
   const links: Feature = c => {
     linkOn = c;
-    syncedOn.set(c, () => syncing);
     install();
     return {
       update: () => linking?.update?.(),
       letGo: () => linking?.letGo?.(),
       destroy() {
-        syncedOn.delete(c);
         const was = linking;
         linking = linkOn = undefined;
         was?.destroy();

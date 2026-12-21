@@ -28,8 +28,10 @@ import {
   loupeTexts,
   middleOf,
   other,
+  readDotsIn,
   shows,
   tipBoxOf,
+  tipLines,
   tipOf,
   wheel,
 } from './helpers.js';
@@ -1165,7 +1167,7 @@ test('text in a bar spec writes the labels the chart function writes', () => {
   expect(inner(el).textContent).not.toContain('7');
 });
 
-test("the element's crosshair stands at the pointer, down its plot", () => {
+test("the element's crosshair stands on the row the pointer reads, down its plot", () => {
   define({ line: lineChart });
   const el = element();
   el.style.margin = '30px 0 0 70px';
@@ -1177,7 +1179,8 @@ test("the element's crosshair stands at the pointer, down its plot", () => {
   const cross = [...el.shadowRoot!.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed')!;
   const { left, top, height } = cross.getBoundingClientRect();
   const m = chart.margin();
-  expect([left, top]).toEqual([clientX, box.top + m.top]);
+  expect(left).toBeCloseTo(box.left + chart.xPx(1), 1);
+  expect(top).toBe(box.top + m.top);
   expect(height).toBe(300 - m.top - m.bottom);
 });
 
@@ -1389,6 +1392,60 @@ test('xAxis.ticks, maxBarWidth, points, lineWidth and a { y2 } zone in a JSON sp
   ticked.spec = line({ xAxis: { ticks: [1.75] } });
   expect(labels()).toContain('1.75');
   expect(labels()).not.toContain('0.25');
+});
+
+test('a spec with radius 0 draws square bars, and the next spec without it has the default corners again', () => {
+  define({ bar: barChart });
+  const props = { data: rows.map((r, i) => ({ ...r, c: `c${i}` })), x: 'c', y: 'a', animate: false };
+  const el = element();
+  el.setAttribute('spec', JSON.stringify({ chart: 'bar', props: { ...props, radius: 0 } }));
+  expect(drawn(el)).toBe(reference(barChart, { ...props, radius: 0 }));
+  expect(drawn(el)).not.toBe(reference(barChart, props));
+  el.setAttribute('spec', JSON.stringify({ chart: 'bar', props }));
+  expect(drawn(el)).toBe(reference(barChart, props));
+});
+
+test('a spec with no options draws the easy defaults, and the tooltip, the crosshair and a dot per line read the nearest row', () => {
+  define({ line: lineChart, bar: barChart });
+  const bars = { data: rows.map((r, i) => ({ ...r, c: `c${i}` })), x: 'c', y: 'a', animate: false };
+  const cases = [
+    [
+      lineChart,
+      'line',
+      { ...base, y: 'a' },
+      { curve: 'smooth', lineWidth: 2, fill: true },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }, { fill: false }],
+    ],
+    [
+      lineChart,
+      'line',
+      base,
+      { curve: 'smooth', lineWidth: 2, fill: false },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }],
+    ],
+    [barChart, 'bar', bars, { radius: 4 }, [{ radius: 0 }]],
+  ] as const;
+  for (const [chart, kind, props, spelled, offs] of cases) {
+    const el = element();
+    el.setAttribute('spec', JSON.stringify({ chart: kind, props }));
+    const want = reference(chart as never, { ...props, ...spelled });
+    expect(drawn(el), kind).toBe(want);
+    for (const off of offs)
+      expect(reference(chart as never, { ...props, ...off }), JSON.stringify(off)).not.toBe(want);
+    el.remove();
+  }
+  const el = element();
+  el.spec = line();
+  const chart = captures.get(inner(el).firstElementChild!)!(true) as Internals;
+  sendUnder(el, 'pointermove', Math.round(chart.xPx(1.4)), 140);
+  const cross = [...el.shadowRoot!.querySelectorAll('div')].find(d => d.style.borderLeftStyle === 'dashed')!;
+  const row = Math.round(chart.xPx(1));
+  expect(tipLines(el.shadowRoot!)[0]).toBe('1');
+  expect(Math.round(cross.getBoundingClientRect().left - el.getBoundingClientRect().left)).toBe(row);
+  expect(readDotsIn(el.shadowRoot!).map(([x, y]) => [x, y])).toEqual([
+    [row, Math.round(chart.yPx(3))],
+    [row, Math.round(chart.yPx(1))],
+  ]);
 });
 
 test('a spec attribute with font styles the chart, and the next spec without it is back to the default font', () => {

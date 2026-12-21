@@ -10,4 +10,5 @@ packages/core/llms-full.txt
 site/.astro
 site/.codegen-check
 site/.recipes-check
+site/.look-check
 site/test-results
