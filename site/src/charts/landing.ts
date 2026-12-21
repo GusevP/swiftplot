@@ -84,11 +84,11 @@ let millionWalk: ReturnType<typeof walk> | undefined;
 const aMillion = () => (millionWalk ??= walk(1_000_000));
 
 const t = seq(40, i => i);
-const columns = 16;
-const grid = Array.from({ length: columns * 9 }, (_, i) => ({
+const columns = 10;
+const grid = Array.from({ length: columns * 7 }, (_, i) => ({
   column: i % columns,
   row: Math.floor(i / columns),
-  value: Math.sin((i % columns) / 3) + Math.cos(Math.floor(i / columns) / 2),
+  value: Math.sin((i % columns) / 1.9) + Math.cos(Math.floor(i / columns) / 1.5),
 }));
 const links = [
   { source: 'Visits', target: 'Sign-ups', value: 6 },
