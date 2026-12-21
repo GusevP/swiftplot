@@ -513,12 +513,16 @@ test('the design demo draws a new design after 5 s and again after 10 s, on one 
   for (const value of ['204', '108', '58']) expect(first).toContain(value);
   await page.mouse.move(0, 0);
 
+  const live = () => page.locator('#design [aria-live]').allTextContents();
+  const said = await live();
   let before = await settled(chart);
   let was = await shown();
   for (const step of [1, 2]) {
-    await page.clock.fastForward(4000);
-    expect(await shown(), `step ${step}, at 4 s`).toBe(was);
-    await page.clock.fastForward(1100);
+    await august(page, chart);
+    await page.mouse.move(0, 0);
+    await page.clock.fastForward(3000);
+    expect(await shown(), `step ${step}, at 3 s`).toBe(was);
+    await page.clock.fastForward(2100);
     await expect(props).not.toHaveText(was);
     const design = JSON.parse(await shown());
     expect(design.colors).toHaveLength(3);
@@ -536,6 +540,7 @@ test('the design demo draws a new design after 5 s and again after 10 s, on one 
         .first()
         .evaluate(c => c === (window as unknown as { designCanvas: unknown }).designCanvas),
     ).toBe(true);
+    expect(await live()).toEqual(said);
     expect(await august(page, chart)).toBe(first);
     before = await settled(chart);
     was = await shown();
@@ -571,9 +576,9 @@ test('Pause holds the design, Next draws one and stays paused, Copy copies what 
   expect(await shown()).toBe(next);
 
   await toggle.click();
-  await page.clock.fastForward(4000);
+  await page.clock.fastForward(3000);
   expect(await shown()).toBe(next);
-  await page.clock.fastForward(1100);
+  await page.clock.fastForward(2100);
   await expect(props).not.toHaveText(next);
   expect(errors).toEqual([]);
 });
