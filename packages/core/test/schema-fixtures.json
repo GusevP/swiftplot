@@ -2534,6 +2534,43 @@
   "limits": {
     "valid": [
       {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "50%", "width": 2, "color": "rgba(0,0,0,0.6)" }
+        }
+      },
+      {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "100%" }
+        }
+      },
+      {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "horizontal": true,
+          "errorBars": { "low": "lo", "high": "hi", "cap": "12.5%" }
+        }
+      },
+      {
+        "chart": "line",
+        "props": {
+          "data": [{ "t": 1, "v": 2, "lo": 1, "hi": 3 }],
+          "x": "t",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": 0, "width": 0.5, "color": "#444" }
+        }
+      },
+      {
         "chart": "line",
         "props": {
           "data": [
@@ -2630,6 +2667,60 @@
       }
     ],
     "invalid": {
+      "an error bar cap over 100% on bars": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "150%" }
+        }
+      },
+      "an error bar cap as a percent with a space": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": " 50%" }
+        }
+      },
+      "a negative error bar cap on bars": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": -1 }
+        }
+      },
+      "an error bar cap as a percent on a line": {
+        "chart": "line",
+        "props": {
+          "data": [{ "t": 1, "v": 2, "lo": 1, "hi": 3 }],
+          "x": "t",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "50%" }
+        }
+      },
+      "an error bar cap as a percent on a scatter": {
+        "chart": "scatter",
+        "props": {
+          "data": [{ "x": 1, "v": 2, "lo": 1, "hi": 3 }],
+          "x": "x",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "50%" }
+        }
+      },
+      "an error bar width of 0": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "width": 0 }
+        }
+      },
       "a negative tickPadding on y": {
         "chart": "line",
         "props": { "data": [1, 2], "yAxis": { "tickPadding": -1 } }

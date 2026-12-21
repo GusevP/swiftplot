@@ -2504,3 +2504,38 @@ test.each([
     if (name === 'no canvas') expect(seen).toEqual([]);
   },
 );
+
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, a barChart whose error bars have a colour and a cap as a percent is made, changed and destroyed',
+  (name, given) => {
+    given();
+    const seen = errors();
+    const el = host();
+    const data = [
+      { c: 'a', v: 2, lo: 1, hi: 3 },
+      { c: 'b', v: 3, lo: 2, hi: 4 },
+    ];
+    const c = barChart(el, {
+      ...SIZE,
+      data,
+      x: 'c',
+      y: 'v',
+      errorBars: { low: 'lo', high: 'hi', cap: '50%', color: 'rgba(0,0,0,0.6)' },
+    });
+    c.update({ errorBars: { low: 'lo', high: 'hi', cap: '100%' }, horizontal: true, maxBarWidth: 10 });
+    expect(() => c.update({ errorBars: { low: 'lo', high: 'hi', cap: '150%' } } as never)).toThrow(
+      "barChart: errorBars.cap takes a number of pixels from 0 up, or a percent from '0%' to '100%'",
+    );
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);

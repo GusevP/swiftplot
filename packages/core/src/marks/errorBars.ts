@@ -3,6 +3,7 @@ import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, middle, toShown } from './common.js';
 import type { Common } from './common.js';
 import { gpuRows, type Part } from './rects.js';
+import type { laidBars } from './bar.js';
 import { Path } from '../blank.js';
 
 /** A line from y1 to y2 at each x with a cap at both ends, or from x1 to x2 at each y. */
@@ -34,60 +35,93 @@ export type ErrorBarsOptions = Common & {
       }
   );
 
+/** A cap as a share of its bar: digits, a decimal part if any, then %, from 0 to 100. */
+export const PERCENT = /^(?:100(?:\.0+)?|\d{1,2}(?:\.\d+)?)%$/;
+
+/** Throws unless `cap` is a finite number from 0 up and `width` one above 0, each where given; `at` starts the message. */
+export function strokes(at: string, cap: unknown, width: unknown, or = '') {
+  if (cap !== undefined && !(typeof cap === 'number' && cap >= 0 && cap < Infinity))
+    throw new RangeError(`${at}cap takes a number of pixels from 0 up${or}`);
+  if (width !== undefined && !(typeof width === 'number' && width > 0 && width < Infinity))
+    throw new RangeError(`${at}width takes a number of pixels above 0`);
+}
+
 export function errorBars(o: ErrorBarsOptions): Mark {
+  strokes('errorBars: ', o.cap, o.width);
   return standing(o);
 }
 
-/** Error bars moved, in each view, as many units along as `place` says, such as onto bars that shrink under a cap. */
+/**
+ * Error bars moved, in each view, as many units along as `place` says, such as onto bars that shrink under a cap. On
+ * `bars`, each stands on the middle of its bar as drawn and its cap is `share` of that bar's width, `cap` left aside.
+ */
 export function standing(
-  o: ErrorBarsOptions,
+  o: ErrorBarsOptions & { share?: number },
   place?: (view: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) => number,
+  bars?: ReturnType<typeof laidBars>,
 ): Mark {
-  const { color, alpha = 1, width = 1, cap = 4, point, hitColor } = o;
+  const { color, alpha = 1, width = 1, cap = 4, point, hitColor, share = 1 } = o;
   const upright = 'x' in o;
   // `at` is the position the bar stands on; `from` and `to` are its ends along the other axis.
   const [at, from, to] = upright ? [o.x, o.y1, o.y2] : [o.y, o.x1, o.x2];
-  const rows = upright ? gpuRows(new WeakMap(), [at], [from, to]) : gpuRows(new WeakMap(), [from, to], [at]);
+  const across = bars ? bars.ends : [at];
+  const rows = upright
+    ? gpuRows(new WeakMap(), across, [from, to])
+    : gpuRows(new WeakMap(), [from, to], across);
+  const overhang = bars ? width / 2 : Math.max(cap, width / 2);
+  // Where row i stands across and half its cap, in device pixels: on the middle of its bar's box, else moved `by` units.
+  const spot = (
+    { ox, kx, oy, ky, dpr }: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>,
+    box: Float64Array | undefined,
+    by: number,
+    i: number,
+  ) => {
+    if (!box) return [upright ? ox + (at[i]! + by) * kx : oy! - (at[i]! + by) * ky!, cap * dpr] as const;
+    const [a, b] = [box[i * 4 + +!upright]!, box[i * 4 + 2 + +!upright]!];
+    return [(a + b) / 2, (share * (b - a)) / 2] as const;
+  };
   const isWhole = (i: number) => Number.isFinite(at[i]) && Number.isFinite(from[i]) && Number.isFinite(to[i]);
-  const answers = (
-    { ox, kx, oy, ky, dpr, left, top, width: w, height: h }: View,
-    moved: number,
-  ): Pick<Prepared, 'hit'> => ({
-    hit(px, py, max) {
-      const [x, y] = [px * dpr, py * dpr];
-      if (x < left || x > left + w || y < top || y > top + h) return null;
-      // Along the bar is u, across it v, in CSS pixels.
-      const [u, v] = upright ? [py, px] : [px, py];
-      const across: [number, number] = [left / dpr, (left + w) / dpr];
-      const down: [number, number] = [top / dpr, (top + h) / dpr];
-      const [us, vs] = upright ? [down, across] : [across, down];
-      const along = (c: number) => (upright ? oy - c * ky : ox + c * kx) / dpr;
-      // Only this close to its strokes, so a bar or dot it stands on keeps the rest of its body.
-      const reach = Math.min(max, 4) + width / 2;
-      let best = Infinity;
-      let row = -1;
-      for (let i = 0; i < at.length; i++) {
-        if (!isWhole(i)) continue;
-        const s = (upright ? ox + (at[i]! + moved) * kx : oy - (at[i]! + moved) * ky) / dpr;
-        const [a, b] = [along(from[i]!), along(to[i]!)];
-        const capped = (e: number) => toShown(v, u, e, s - cap, s + cap, vs, us, width / 2);
-        const d = Math.min(toShown(u, v, s, a, b, us, vs, width / 2), capped(a), capped(b));
-        if (d <= reach && d < best) [best, row] = [d, i];
-      }
-      if (row < 0) return null;
-      const seen = point?.[row];
-      const value = Number.isFinite(seen) ? seen! : middle(from[row]!, to[row]!);
-      const tint = typeof hitColor === 'string' ? hitColor : hitColor?.[row];
-      return {
-        ...(upright
-          ? { x: at[row]! + moved, y: value }
-          : { x: value, y: at[row]! + moved, valueAxis: 'x' as const }),
-        distance: Math.max(0, best - width / 2),
-        row,
-        ...(tint !== undefined && { color: tint }),
-      };
-    },
-  });
+  const answers = (view: View, moved: number): Pick<Prepared, 'hit'> => {
+    const { ox, kx, oy, ky, dpr, left, top, width: w, height: h } = view;
+    const box = bars?.boxes(view);
+    return {
+      hit(px, py, max) {
+        const [x, y] = [px * dpr, py * dpr];
+        if (x < left || x > left + w || y < top || y > top + h) return null;
+        // Along the bar is u, across it v, in CSS pixels.
+        const [u, v] = upright ? [py, px] : [px, py];
+        const across: [number, number] = [left / dpr, (left + w) / dpr];
+        const down: [number, number] = [top / dpr, (top + h) / dpr];
+        const [us, vs] = upright ? [down, across] : [across, down];
+        const along = (c: number) => (upright ? oy - c * ky : ox + c * kx) / dpr;
+        // Only this close to its strokes, so a bar or dot it stands on keeps the rest of its body.
+        const reach = Math.min(max, 4) + width / 2;
+        let best = Infinity;
+        let row = -1;
+        for (let i = 0; i < at.length; i++) {
+          if (!isWhole(i)) continue;
+          const [p, c] = spot(view, box, moved, i);
+          const [s, half] = [p / dpr, c / dpr];
+          const [a, b] = [along(from[i]!), along(to[i]!)];
+          const capped = (e: number) => toShown(v, u, e, s - half, s + half, vs, us, width / 2);
+          const d = Math.min(toShown(u, v, s, a, b, us, vs, width / 2), capped(a), capped(b));
+          if (d <= reach && d < best) [best, row] = [d, i];
+        }
+        if (row < 0) return null;
+        const seen = point?.[row];
+        const value = Number.isFinite(seen) ? seen! : middle(from[row]!, to[row]!);
+        const tint = typeof hitColor === 'string' ? hitColor : hitColor?.[row];
+        return {
+          ...(upright
+            ? { x: at[row]! + moved, y: value }
+            : { x: value, y: at[row]! + moved, valueAxis: 'x' as const }),
+          distance: Math.max(0, best - width / 2),
+          row,
+          ...(tint !== undefined && { color: tint }),
+        };
+      },
+    };
+  };
   let moved = 0;
   let read: { places: Col[]; ends: Col[] } | undefined;
   const wholeRows = () => {
@@ -113,47 +147,48 @@ export function standing(
       return upright ? wholeRows().places : [];
     },
     ...(upright && {
-      drawnX({ kx, dpr }: Pick<View, 'ox' | 'kx' | 'dpr'>) {
-        const [shift, reach] = [place?.({ kx, dpr }) ?? 0, (Math.max(cap, width / 2) * dpr) / kx];
+      drawnX(view: Pick<View, 'ox' | 'kx' | 'dpr'>) {
+        const { ox, kx, dpr } = view;
+        const [shift, box] = [place?.({ kx, dpr }) ?? 0, bars?.boxes(view)];
         const [lo, hi] = [new Float64Array(at.length), new Float64Array(at.length)];
         for (let i = 0; i < at.length; i++) {
-          const s = isWhole(i) ? at[i]! + shift : NaN;
-          [lo[i], hi[i]] = [s - reach, s + reach];
+          const [p, c] = isWhole(i) ? spot(view, box, shift, i) : [NaN, 0];
+          const r = Math.max(c, (width * dpr) / 2);
+          [lo[i], hi[i]] = [(p - r - ox) / kx, (p + r - ox) / kx];
         }
         return [lo, hi];
       },
     }),
     oneShape: true,
-    overhang: Math.max(cap, width / 2),
+    overhang,
     stand: i => at[i]! + moved,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
       const shift = place?.(view) ?? 0;
       if (!view.aside) moved = shift;
-      const c = cap * dpr;
+      const box = bars?.boxes(view);
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
         // Canvas ignores a moveTo with a NaN in it, and the next lineTo would then join two rows.
         if (!isWhole(i)) continue;
+        const [p, c] = spot(view, box, shift, i);
         // A stem between the two ends, and a cap across each end.
         if (upright) {
-          const px = ox + (at[i]! + shift) * kx;
           const [a, b] = [oy - from[i]! * ky, oy - to[i]! * ky];
-          path.moveTo(px, a);
-          path.lineTo(px, b);
-          path.moveTo(px - c, a);
-          path.lineTo(px + c, a);
-          path.moveTo(px - c, b);
-          path.lineTo(px + c, b);
+          path.moveTo(p, a);
+          path.lineTo(p, b);
+          path.moveTo(p - c, a);
+          path.lineTo(p + c, a);
+          path.moveTo(p - c, b);
+          path.lineTo(p + c, b);
         } else {
-          const py = oy - (at[i]! + shift) * ky;
           const [a, b] = [ox + from[i]! * kx, ox + to[i]! * kx];
-          path.moveTo(a, py);
-          path.lineTo(b, py);
-          path.moveTo(a, py - c);
-          path.lineTo(a, py + c);
-          path.moveTo(b, py - c);
-          path.lineTo(b, py + c);
+          path.moveTo(a, p);
+          path.lineTo(b, p);
+          path.moveTo(a, p - c);
+          path.lineTo(a, p + c);
+          path.moveTo(b, p - c);
+          path.lineTo(b, p + c);
         }
       }
       return {
@@ -173,21 +208,36 @@ export function standing(
       prepare(view, { gl }) {
         moved = place?.(view) ?? 0;
         const shift: [number, number] = upright ? [moved * view.kx, 0] : [0, -moved * view.ky];
-        const { draw, once } = rows.on(view, gl, color, Math.max(cap, width / 2));
+        const { draw, once } = rows.on(view, gl, color, overhang);
         // A line keeps a device pixel of width and is fainter instead, or it would fall between pixels.
         const [half, c] = [Math.max(width * view.dpr, 1) / 2, cap * view.dpr];
         const thin = Math.min(width * view.dpr, 1);
-        const parts: Part[] = upright
-          ? [
-              { xa: 0, xb: 0, ya: 1, yb: 2, shift, pad: [half, 0] },
-              { xa: 0, xb: 0, ya: 1, yb: 1, shift, pad: [c, half] },
-              { xa: 0, xb: 0, ya: 2, yb: 2, shift, pad: [c, half] },
-            ]
-          : [
-              { xa: 0, xb: 1, ya: 2, yb: 2, shift, pad: [0, half] },
-              { xa: 0, xb: 0, ya: 2, yb: 2, shift, pad: [half, c] },
-              { xa: 1, xb: 1, ya: 2, yb: 2, shift, pad: [half, c] },
-            ];
+        // On bars, the bar's own part across, its columns its band's ends, shrunk to the stem or the cap.
+        const p = bars?.part(view);
+        const snap: [number, number] = upright ? [1, 0] : [0, 1];
+        const parts: Part[] = p
+          ? upright
+            ? [
+                { ...p, snap, share: [0, 1], pad: [half, 0] },
+                { ...p, yb: 2, snap, share: [share, 1], pad: [0, half] },
+                { ...p, ya: 3, snap, share: [share, 1], pad: [0, half] },
+              ]
+            : [
+                { ...p, snap, share: [1, 0], pad: [0, half] },
+                { ...p, xb: 0, snap, share: [1, share], pad: [half, 0] },
+                { ...p, xa: 1, snap, share: [1, share], pad: [half, 0] },
+              ]
+          : upright
+            ? [
+                { xa: 0, xb: 0, ya: 1, yb: 2, shift, pad: [half, 0] },
+                { xa: 0, xb: 0, ya: 1, yb: 1, shift, pad: [c, half] },
+                { xa: 0, xb: 0, ya: 2, yb: 2, shift, pad: [c, half] },
+              ]
+            : [
+                { xa: 0, xb: 1, ya: 2, yb: 2, shift, pad: [0, half] },
+                { xa: 0, xb: 0, ya: 2, yb: 2, shift, pad: [half, c] },
+                { xa: 1, xb: 1, ya: 2, yb: 2, shift, pad: [half, c] },
+              ];
         return {
           paint: a => once(() => parts.forEach(part => draw(part, alpha * a * thin))),
           ...answers(view, moved),

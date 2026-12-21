@@ -3457,6 +3457,420 @@ test('errorBars and alpha and ring: an equal copy sends nothing and a change red
   }
 });
 
+/** The runs of device pixels `is` picks along one device row of the nth canvas, or down one column: each its first and one past its last. */
+const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, down = false, nth = 0) => {
+  const source = el.querySelectorAll('canvas')[nth]!;
+  const copy = Object.assign(document.createElement('canvas'), {
+    width: source.width,
+    height: source.height,
+  });
+  const ctx = copy.getContext('2d')!;
+  ctx.drawImage(source, 0, 0);
+  const d = ctx.getImageData(0, 0, source.width, source.height).data;
+  const runs: number[][] = [];
+  for (let v = 0, n = down ? source.height : source.width; v < n; v++) {
+    const i = ((down ? v : at) * source.width + (down ? at : v)) * 4;
+    if (!is([...d.subarray(i, i + 4)])) continue;
+    if (runs.at(-1)?.[1] === v) runs.at(-1)![1] = v + 1;
+    else runs.push([v, v + 1]);
+  }
+  return runs;
+};
+const greenish = (p: number[]) => p[1]! > 128 && p[0]! < 128 && p[3]! > 128;
+const blackish = (p: number[]) => p[3]! > 128 && Math.max(p[0]!, p[1]!, p[2]!) < 60;
+const atDpr = async (dpr: number, run: () => unknown) => {
+  const was = devicePixelRatio;
+  Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+  try {
+    await run();
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+};
+/** One row per series in each category: bars from 0 to 4 of 10, their error bars from 6 to 8 above them. */
+const shared = (series: number, categories = 1) =>
+  Array.from({ length: categories }, (_, c) =>
+    ['a', 'b', 'c'].slice(0, series).map(s => ({ q: 'c' + c, s, v: 4, low: 6, high: 8 })),
+  ).flat();
+const shareProps = (horizontal: boolean, cap: string | number, more: object = {}) =>
+  ({
+    ...BOX,
+    x: 'q',
+    y: 'v',
+    series: 's',
+    legend: false,
+    grid: false,
+    radius: 0,
+    colors: [RED, BLUE, '#000000'],
+    errorBars: { ...SPREAD, cap, width: 2, color: PURE },
+    ...(horizontal
+      ? { horizontal, xAxis: { domain: [0, 10] as [number, number] }, yAxis: false as const }
+      : { yAxis: { domain: [0, 10] as [number, number] }, xAxis: false as const }),
+    ...more,
+  }) as Record<string, unknown>;
+/** Each bar's run across, read 1 of 10 from zero, and each cap's, read at 8 on its stem's side, in device pixels. */
+const barsAndCaps = (el: HTMLElement, horizontal: boolean, nth = 0, high = 8) => {
+  const bar = Math.round((horizontal ? 10 : 90) * devicePixelRatio);
+  const across = horizontal
+    ? Math.round(high * 10 * devicePixelRatio) - 1
+    : Math.floor((100 - high * 10) * devicePixelRatio);
+  return {
+    bars: [reddish, bluish, blackish]
+      .flatMap(is => deviceRuns(el, bar!, is, horizontal, nth))
+      .sort((a, b) => a[0]! - b[0]!),
+    caps: deviceRuns(el, across, greenish, horizontal, nth),
+  };
+};
+/** Each cap is `share` of its bar's width about the bar's middle, within the pixel its rounding takes; touching bars' whole caps touch too. */
+const sharesOf = (el: HTMLElement, horizontal: boolean, share: number, nth = 0, high = 8) => {
+  const { bars, caps } = barsAndCaps(el, horizontal, nth, high);
+  if (share === 1) {
+    const touching = bars.reduce<number[][]>(
+      (runs, [l, r]) => (runs.at(-1)?.[1] === l ? (runs.at(-1)![1] = r!) : runs.push([l!, r!]), runs),
+      [],
+    );
+    expect(caps).toEqual(touching);
+    return bars;
+  }
+  expect(caps).toHaveLength(bars.length);
+  bars.forEach(([l, r], i) => {
+    const [a, b] = caps[i]!;
+    expect(Math.abs((a! + b!) / 2 - (l! + r!) / 2)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(b! - a! - Math.max(share * (r! - l!), 2 * devicePixelRatio))).toBeLessThanOrEqual(1);
+  });
+  return bars;
+};
+
+test.each([false, true])(
+  "barChart errorBars cap '50%' and '100%' is that share of each bar as drawn, one series, a dodge of three and under maxBarWidth, at 1x and 2x, lying: %s",
+  async horizontal => {
+    for (const dpr of [1, 2])
+      await atDpr(dpr, () => {
+        for (const [series, more] of [
+          [1, {}],
+          [3, {}],
+          [1, { maxBarWidth: 20 }],
+          [3, { maxBarWidth: 15 }],
+        ] as const)
+          for (const [cap, share] of [
+            ['50%', 0.5],
+            ['100%', 1],
+            ['12.5%', 0.125],
+          ] as const) {
+            const el = host();
+            barChart(el, { data: shared(series), ...shareProps(horizontal, cap, more) } as never);
+            const bars = sharesOf(el, horizontal, share);
+            expect(bars, `${series} ${cap} ${JSON.stringify(more)} at ${dpr}x`).toHaveLength(series);
+          }
+      });
+  },
+);
+
+test.each([false, true])(
+  "barChart errorBars cap '0%' and cap 0 draw stems alone, and a stem stands on its bar's middle, lying: %s",
+  horizontal => {
+    for (const cap of ['0%', 0]) {
+      const el = host();
+      barChart(el, { data: shared(3), ...shareProps(horizontal, cap) } as never);
+      const { bars, caps } = barsAndCaps(el, horizontal);
+      expect(caps).toHaveLength(3);
+      for (const [a, b] of caps) expect(b! - a!).toBeLessThanOrEqual(2 * devicePixelRatio);
+      if (cap === '0%')
+        caps.forEach(([a, b], i) =>
+          expect(Math.abs((a! + b!) / 2 - (bars[i]![0]! + bars[i]![1]!) / 2)).toBeLessThanOrEqual(0.5),
+        );
+    }
+  },
+);
+
+test.each([false, true])(
+  "barChart errorBars cap '100%' and '50%' end on each bar's edges after a fractional pan that rounds neighbours apart, a zoom widens the caps with the bars, one series and a dodge, on canvas and WebGL, at 1x and 2x, lying: %s",
+  async horizontal => {
+    const axis = horizontal ? 'y' : 'x';
+    for (const dpr of [1, 2])
+      await atDpr(dpr, () => {
+        for (const [series, more] of [
+          [1, {}],
+          [3, {}],
+          [3, { maxBarWidth: 6 }],
+        ] as const)
+          for (const [categories, nth] of [
+            [4, 0],
+            [10_000 / series, 1],
+          ] as const) {
+            const widths: number[] = [];
+            for (const view of [
+              [-0.43, 3.57],
+              [-0.43, 2.57],
+            ])
+              for (const [cap, share] of [
+                ['100%', 1],
+                ['50%', 0.5],
+              ] as const) {
+                const el = host();
+                const props = shareProps(horizontal, cap, {
+                  ...more,
+                  ...(nth && { view: { [axis]: view } }),
+                });
+                const c = barChart(el, { data: shared(series, categories), ...(props as object) } as never);
+                if (!nth) c.update({ view: { [axis]: view } });
+                const at = `${series} series, ${categories} rows, ${cap}, ${dpr}x, view ${view.join()}`;
+                expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2'), at).toBe(!!nth);
+                const bars = sharesOf(el, horizontal, share, nth);
+                if (cap === '100%' && series === 1 && view[1] === 2.57)
+                  expect(new Set(bars.map(([l, r]) => r! - l!)).size, at).toBeGreaterThan(1);
+                widths.push(bars[0]![1]! - bars[0]![0]!);
+              }
+            if (!('maxBarWidth' in more))
+              expect(widths[2]!, `${series} series, ${categories} rows`).toBeGreaterThan(widths[0]!);
+          }
+      });
+  },
+);
+
+test("barChart errorBars cap '100%' on a bar one device pixel wide is that pixel, and on the first and the last category is not clipped", () => {
+  for (const categories of [3, 64]) {
+    const el = host();
+    // A 1 px line at 8.05 fills its row, as a 2 px stem would be wider than the bar.
+    const data = shared(1, categories).map(r => ({ ...r, high: 8.05 }));
+    const errorBars = { ...SPREAD, cap: '100%', width: 1, color: PURE };
+    barChart(el, { data, ...shareProps(false, '100%', { errorBars }) } as never);
+    const bars = sharesOf(el, false, 1, 0, 8.05);
+    if (categories === 64) expect(bars.some(([l, r]) => r! - l! === 1)).toBe(true);
+    else
+      expect([bars.length, bars[0]![0]! > 0, bars.at(-1)![1]! < 100 * devicePixelRatio]).toEqual([
+        3,
+        true,
+        true,
+      ]);
+  }
+});
+
+test("barChart errorBars: a change of cap or color by update() draws as a chart mounted with it, '25%' to '75%' and stack false, true, false at '100%' too", () => {
+  const painted = (el: HTMLElement) => {
+    const c = el.querySelector('canvas')!;
+    return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.join();
+  };
+  let props = { data: shared(1, 3), ...(shareProps(false, '25%') as object) };
+  const el = host();
+  const c = barChart(el, props as never);
+  for (const change of [
+    { errorBars: { ...SPREAD, cap: '75%', width: 2, color: PURE } },
+    { stack: true },
+    { stack: false },
+    { stack: true },
+    { errorBars: { ...SPREAD, cap: 3, width: 2, color: 'rgba(0,0,0,0.6)' } },
+    { errorBars: { ...SPREAD, cap: '100%', width: 2, color: PURE }, stack: false },
+  ]) {
+    c.update(change as never);
+    props = { ...props, ...change };
+    const fresh = host();
+    barChart(fresh, props as never);
+    expect(painted(el) === painted(fresh), JSON.stringify(change)).toBe(true);
+  }
+});
+
+test('errorBars color takes any CSS colour, its alpha on canvas, WebGL, toBlob and the loupe, and the hit keeps the bar colour', async () => {
+  const props = (rows: number) =>
+    ({
+      ...BOX,
+      data: shared(1, rows),
+      x: 'q',
+      y: 'v',
+      series: 's',
+      legend: false,
+      grid: false,
+      xAxis: false,
+      colors: [RED],
+      yAxis: { domain: [0, 10] as [number, number] },
+      errorBars: { ...SPREAD, width: 4, color: 'rgba(0,0,0,0.6)' },
+      // Three categories in view draw on WebGL where there are many.
+      view: { x: [-0.5, rows > 1 ? 2.5 : 0.5] as [number, number] },
+    }) as const;
+  // The stem of the first bar, from 6 to 8 of 10, over nothing.
+  for (const [rows, nth, x] of [
+    [1, 0, 50],
+    [10_000, 1, 16],
+  ] as const) {
+    const onHover = vi.fn();
+    const el = host();
+    const c = barChart(el, { ...props(rows), onHover });
+    expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2')).toBe(!!nth);
+    expect(pixel(el, x, 30, nth)[3], `${rows} rows`).toBeGreaterThanOrEqual(150);
+    expect(pixel(el, x, 30, nth)[3], `${rows} rows`).toBeLessThanOrEqual(156);
+    expect(pixel(el, x, 30, nth).slice(0, 3)).toEqual([0, 0, 0]);
+    if (nth) continue;
+    // The picture is on the theme's surface, which the whisker lets 0.4 of through.
+    const png = await decode(await toBlob(c, { scale: 1 }));
+    const ground = png.at(5, 5).slice(0, 3);
+    expect(
+      png
+        .at(50, 30)
+        .slice(0, 3)
+        .every((v, k) => Math.abs(v - ground[k]! * 0.4) <= 3),
+    ).toBe(true);
+    hover(el, 50, 30);
+    expect(lastHit(onHover)).toMatchObject({ mark: { type: 'errorBars' }, color: RED });
+  }
+  const el = host();
+  barChart(el, { ...props(1), width: 300, height: 200, loupe: { zoom: 2 } } as never);
+  hover(el, 150, 60);
+  const lens = loupeBox(el)!.firstElementChild as HTMLCanvasElement;
+  const d = lens.getContext('2d')!.getImageData(0, 0, lens.width, lens.height).data;
+  const ground = [...d.subarray(0, 3)];
+  let whisker = 0;
+  for (let i = 0; i < d.length; i += 4)
+    if (ground.every((g, k) => Math.abs(d[i + k]! - g * 0.4) <= 3)) whisker++;
+  expect(whisker).toBeGreaterThan(0);
+});
+
+test('errorBars color on a line and a scatter replaces the series colour, and left out keeps it', () => {
+  const line = lineChart.spec({
+    data: spans,
+    y: 'mean',
+    colors: [RED],
+    errorBars: { ...SPREAD, color: BLUE },
+  });
+  const dotted = scatterChart.spec({
+    data: spans,
+    x: 'dose',
+    colors: [RED],
+    errorBars: { ...SPREAD, color: BLUE },
+  });
+  const bars = barChart.spec({ data: spans, colors: [RED], errorBars: { ...SPREAD, color: BLUE } });
+  for (const spec of [line, dotted, bars])
+    expect(spec.marks.find(m => m.type === 'errorBars')!.color).toBe(BLUE);
+  expect(
+    scatterChart.spec({ data: spans, x: 'dose', colors: [RED], errorBars: SPREAD }).marks[0]!.color,
+  ).toBe(RED);
+});
+
+test("errorBars cap and width throw unless a number of pixels, a percent on bars alone, at build and at update(), leaving the chart as it was; 0.18's throws come first", () => {
+  const pixels = /takes a number of pixels from 0 up, or a percent from '0%' to '100%'$/;
+  for (const cap of [
+    NaN,
+    -1,
+    Infinity,
+    '50',
+    '150%',
+    ' 50%',
+    '+50%',
+    '50 %',
+    '1e1%',
+    '.5%',
+    '-0%',
+    true,
+    null,
+  ]) {
+    expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never), String(cap)).toThrow(
+      new RegExp(`^barChart: errorBars.cap ${pixels.source}`),
+    );
+    expect(
+      () => lineChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never),
+      String(cap),
+    ).toThrow(/^lineChart: errorBars.cap takes a number of pixels from 0 up$/);
+  }
+  for (const width of [NaN, -1, 0, Infinity, '2', true, null])
+    for (const [name, spec] of [
+      ['barChart', barChart.spec],
+      ['lineChart', lineChart.spec],
+      ['scatterChart', (p: object) => scatterChart.spec({ x: 'dose', ...p } as never)],
+    ] as const)
+      expect(() => spec({ data: spans, errorBars: { ...SPREAD, width } } as never), String(width)).toThrow(
+        `${name}: errorBars.width takes a number of pixels above 0`,
+      );
+  for (const cap of [0, 4, 12.5, '0%', '50%', '12.5%', '100%', '100.0%'])
+    expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never)).not.toThrow();
+  for (const [name, spec] of [
+    ['lineChart', lineChart.spec],
+    ['scatterChart', (p: object) => scatterChart.spec({ x: 'dose', ...p } as never)],
+    ['scatterChart', (p: object) => scatterChart.spec({ x: 'mean', y: 'dose', ...p } as never)],
+  ] as const)
+    expect(() => spec({ data: spans, errorBars: { ...SPREAD, cap: '50%' } } as never)).toThrow(
+      `${name}: errorBars.cap takes a percent only on bars`,
+    );
+  const two = spans.map(r => ({ ...r, other: 1 }));
+  expect(() =>
+    barChart.spec({
+      data: two,
+      y: ['mean', 'other'],
+      stack: true,
+      errorBars: { ...SPREAD, cap: '150%' },
+    } as never),
+  ).toThrow(/^barChart: with errorBars there is one y/);
+  expect(() =>
+    barChart.spec({
+      data: spans,
+      x: 'mean',
+      y: 'mean',
+      series: 'dose',
+      stack: true,
+      errorBars: { ...SPREAD, cap: '50%' },
+    }),
+  ).toThrow(/^barChart: errorBars do not apply to stacked bars/);
+  expect(() =>
+    barChart.spec({
+      data: spans,
+      stack: true,
+      group: { mean: 'a' },
+      errorBars: { ...SPREAD, cap: -1 },
+    } as never),
+  ).toThrow(/^barChart: group does not apply with errorBars/);
+  const el = host();
+  const c = barChart(el, { data: spans, ...BOX, errorBars: { ...SPREAD, cap: '50%' } });
+  const was = pixel(el, 50, 30).join();
+  for (const errorBars of [
+    { ...SPREAD, cap: '150%' },
+    { ...SPREAD, cap: NaN },
+    { ...SPREAD, width: 0 },
+    { ...SPREAD, cap: true },
+  ])
+    expect(() => c.update({ errorBars } as never)).toThrow(/^barChart: errorBars\./);
+  expect(pixel(el, 50, 30).join()).toBe(was);
+  const line = lineChart(host(), { data: spans, y: 'mean', ...BOX, errorBars: SPREAD });
+  expect(() => line.update({ errorBars: { ...SPREAD, cap: '50%' } } as never)).toThrow(
+    'lineChart: errorBars.cap takes a percent only on bars',
+  );
+});
+
+test("barChart errorBars cap '100%' on one series with stack: true is its bar's width, as wide as the stack lays it", () => {
+  const el = host();
+  barChart(el, { data: shared(1), ...shareProps(false, '100%', { stack: true }) } as never);
+  const [bar] = sharesOf(el, false, 1);
+  expect(bar![1]! - bar![0]!).toBe(Math.round(80 * devicePixelRatio));
+});
+
+test("errorBars cap as a percent: the stroke answers the pointer along the whole cap, its reach and overhang are the bar's, and text at 'cap' stands where a cap of pixels puts it", () => {
+  const onHover = vi.fn();
+  const el = host();
+  barChart(el, { data: shared(1), ...shareProps(false, '100%', { onHover }) } as never);
+  hover(el, 22, 20);
+  expect(lastHit(onHover)).toMatchObject({ mark: { type: 'errorBars' }, row: 0 });
+  const px = host();
+  barChart(px, { data: shared(1), ...shareProps(false, 4, { onHover }) } as never);
+  hover(px, 22, 20);
+  expect(lastHit(onHover)).toBeNull();
+  const spec = barChart.spec({ data: shared(1), ...shareProps(false, '100%') } as never);
+  const errors = spec.marks.find(m => m.type === 'errorBars')!;
+  expect(errors.overhang).toBe(1);
+  const [lo, hi] = errors.drawnX!({ ox: 0, kx: 100, dpr: 1 });
+  expect([lo![0], hi![0]]).toEqual([-0.31, 0.31]);
+  const labelled = (cap: string | number) => {
+    const el = host();
+    barChart(el, {
+      data: shared(1),
+      ...shareProps(false, cap, { text: { at: 'cap' } }),
+      errorBars: { ...SPREAD, cap, color: 'transparent' },
+    } as never);
+    const c = el.querySelector('canvas')!;
+    const ids = /swiftplot-\w+/g;
+    return (
+      el.innerHTML.replace(ids, '') + c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.join()
+    );
+  };
+  expect(labelled('50%') === labelled(4)).toBe(true);
+});
+
 test('scatterChart passes alpha and ring to the dots of every series', () => {
   const data = [
     { s: 'a', h: 2, w: 2 },

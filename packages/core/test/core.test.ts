@@ -9545,6 +9545,41 @@ test('error bars and a box are drawn by WebGL as on the canvas, under points on 
   expect(pixel(boxed, 20, 50, 1)).toEqual([0, 0, 0, 0]);
 });
 
+test("errorBars() takes a cap from 0 up and a width above 0, else throws, and its colour's alpha multiplies its own on canvas and WebGL", () => {
+  const at = { x: [5], y1: [0.2], y2: [0.8], color: RED };
+  for (const cap of [NaN, -1, Infinity, '4', '50%', null, true])
+    expect(() => errorBars({ ...at, cap } as never), String(cap)).toThrow(
+      /^errorBars: cap takes a number of pixels from 0 up$/,
+    );
+  for (const width of [NaN, -1, 0, Infinity, '1', null])
+    expect(() => errorBars({ ...at, width } as never), String(width)).toThrow(
+      /^errorBars: width takes a number of pixels above 0$/,
+    );
+  for (const cap of [0, 4.5]) expect(() => errorBars({ ...at, cap, width: 0.5 })).not.toThrow();
+  for (const [column, nth] of [
+    [(v: number) => [v], 0],
+    [padded, 1],
+  ] as const) {
+    const el = host();
+    plot(el, {
+      ...frame,
+      marks: [
+        errorBars({
+          x: column(5),
+          y1: column(0.2),
+          y2: column(0.8),
+          color: 'rgba(0, 0, 255, 0.6)',
+          alpha: 0.5,
+          width: 4,
+        }),
+      ],
+    });
+    const [red, , blue, alpha] = pixel(el, 50, 35, nth);
+    expect([red, blue], `on canvas ${nth}`).toEqual([0, 255]);
+    expect(Math.abs(alpha! - 0.3 * 255), `on canvas ${nth}`).toBeLessThanOrEqual(2);
+  }
+});
+
 test('bars too many for the pixels dim as one shape on WebGL, and are cut at the plot area beside error bars', () => {
   const n = 20_000;
   const el = host();

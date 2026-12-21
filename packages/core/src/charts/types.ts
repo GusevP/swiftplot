@@ -539,10 +539,16 @@ export type ErrorBars<F> = {
   low: F;
   /** The field of numbers each error bar ends at, as a value on the y axis. */
   high: F;
-  /** Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. @default 4 */
+  /** Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws. @default 4 */
   cap?: number;
-  /** The width of the lines in CSS pixels. @default 1 */
+  /** The width of the lines in CSS pixels. Anything but a finite number above 0 throws. @default 1 */
   width?: number;
+  /** A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. */
+  color?: string;
+};
+export type BarErrorBars<F> = Omit<ErrorBars<F>, 'cap'> & {
+  /** Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'`, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws. @default 4 */
+  cap?: number | `${number}%`;
 };
 export type ErrorBarsOn<F> = ErrorBars<F> & {
   /** The axis low and high are values on, the bars running along it. @default 'x' with a text y, else 'y' */
@@ -637,7 +643,7 @@ export type BarProps<D> = Untipped<D> &
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own. */
-    errorBars?: ErrorBars<SeriesField<D>>;
+    errorBars?: BarErrorBars<SeriesField<D>>;
     /** Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square. */
     color?: ColorField<D>;
     /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, or from the bottom with `yAxis.reverse`, and up and down arrows step the categories the way they point. Not with `y2`. @default false */

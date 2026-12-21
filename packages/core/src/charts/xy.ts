@@ -13,10 +13,10 @@ import {
 } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
-import { bar, byX, labelling } from '../marks/bar.js';
+import { bar, byX, labelling, laidBars } from '../marks/bar.js';
 import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
-import { errorBars, standing } from '../marks/errorBars.js';
+import { errorBars, PERCENT, standing, strokes } from '../marks/errorBars.js';
 import { hoverColorOf } from '../marks/hovered.js';
 import { DASH, dashed } from '../marks/dashed.js';
 import { line } from '../marks/line.js';
@@ -80,6 +80,7 @@ import type {
   ScaledAxes,
   BarProps,
   BarText,
+  BarErrorBars,
   ErrorBarsOn,
   NearestTooltipProps,
   ScatterProps,
@@ -111,7 +112,7 @@ type XyProps = Axes &
     stack?: boolean;
     group?: string | Readonly<Record<string, string>>;
     cumulative?: boolean;
-    errorBars?: ErrorBarsOn<Field<never>>;
+    errorBars?: Omit<ErrorBarsOn<Field<never>>, 'cap'> & { cap?: BarErrorBars<never>['cap'] };
     alpha?: number;
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
@@ -435,7 +436,25 @@ type Spread = {
   maxWidth?: number;
   point?: Col;
   hitColor?: string | readonly string[];
+  /** A cap as this share of its bar's width, on bars `band` of their category wide. */
+  share?: number;
+  band?: number;
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
+
+/** Error bars on the bars `bar()` lays at `at` in this slot, each cap its share of its bar where `o` gives one. */
+const onBars = (o: Spread, at: Col, slot: number, of: number, place?: Parameters<typeof standing>[1]) => {
+  const lying = 'y' in o;
+  return standing(
+    o,
+    place,
+    o.share === undefined
+      ? undefined
+      : laidBars(
+          { color: o.color, horizontal: lying, maxWidth: o.maxWidth },
+          { at, slot, of, width: o.band },
+        ),
+  );
+};
 
 /** The colour more than half of the drawn bars show, null where none does. */
 function majority(y: Col, colors: readonly string[]): string | null {
@@ -467,7 +486,13 @@ const dodged = (o: Spread): Mark => {
           // On the middle of its bar as drawn, which a cap moves towards the category's.
           const place = ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
             slid(own.maxWidth, lying ? ky! : kx, dpr, slot);
-          return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
+          return onBars(
+            { ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread,
+            at,
+            i,
+            members.length,
+            place,
+          );
         }),
       arranger,
     },
@@ -753,6 +778,15 @@ export function xy(
       );
     if (spread && stacked && assigned.ys.length > 1)
       throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
+    const byShare = typeof spread?.cap === 'string' && PERCENT.test(spread.cap);
+    if (byShare && kind !== 'bar') throw new Error(`${name}: errorBars.cap takes a percent only on bars`);
+    if (spread)
+      strokes(
+        `${name}: errorBars.`,
+        byShare ? undefined : spread.cap,
+        spread.width,
+        kind === 'bar' ? ", or a percent from '0%' to '100%'" : '',
+      );
     if (
       color !== undefined &&
       stacked &&
@@ -931,7 +965,8 @@ export function xy(
       scatter && !ticked
         ? memo('radii', [ys, radius], () => ys.map(r => r.r ?? new Float64Array(r.x.length).fill(radius)))
         : undefined;
-    const { cap, width } = spread ?? {};
+    const { cap, width, color: whiskers } = spread ?? {};
+    const share = byShare ? Number((cap as string).slice(0, -1)) / 100 : undefined;
     const stacks =
       group === undefined
         ? undefined
@@ -981,6 +1016,7 @@ export function xy(
       prior && labelOf(prior, 1),
       cap,
       width,
+      whiskers,
       bars && theme.text,
       barWidth,
       barRadius,
@@ -1157,9 +1193,11 @@ export function xy(
         const common = defined({
           key: `errorBars:${r.name}`,
           group: r.name,
-          color: bars ? theme.text : colors[i]!,
+          color: whiskers ?? (bars ? theme.text : colors[i]!),
           alpha: fade(i),
-          cap,
+          cap: share === undefined ? (cap as number | undefined) : undefined,
+          share,
+          band: share === undefined ? undefined : barWidth,
           width,
           maxWidth: capping ? p.maxBarWidth : undefined,
           // A hit on the stroke speaks in the colour of the bar it stands on.
@@ -1169,7 +1207,9 @@ export function xy(
         const o: Spread = lying
           ? { ...common, y: r.x, x1: r.low, x2: r.high, point: pointOf(r, i) }
           : { ...common, x: r.x, y1: r.low, y2: r.high, point: pointOf(r, i) };
-        return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
+        return [
+          bars && ys.length > 1 ? dodged(o) : share === undefined ? errorBars(o) : onBars(o, r.x, 0, 1),
+        ];
       });
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
       return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];

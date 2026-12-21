@@ -108,6 +108,20 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <BarChart data={rows} x="date" y="api" tooltip={{ text: label => label }} />,
     // @ts-expect-error a text and a title make no mode of the tooltip
     <BarChart data={rows} x="date" y="api" tooltip={{ text: label => label, title: { prefix: 'N: ' } }} />,
+    <BarChart
+      data={rows}
+      x="date"
+      y="api"
+      errorBars={{ low: 'api', high: 'api', cap: '50%', width: 2, color: 'rgba(0,0,0,0.6)' }}
+    />,
+    <BarChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: 4 }} />,
+    <LineChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: 0, color: 'red' }} />,
+    // @ts-expect-error a cap is a number of pixels or a percent
+    <BarChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: '50' }} />,
+    // @ts-expect-error a percent cap is a share of a bar
+    <LineChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: '50%' }} />,
+    // @ts-expect-error a percent cap is a share of a bar
+    <ScatterChart data={rows} x="api" y="api" errorBars={{ low: 'api', high: 'api', cap: '50%' }} />,
     // @ts-expect-error a number array has no fields to name
     <LineChart data={new Float32Array()} y="value" />,
     <LineChart data={[] as [number, number][]} zoom />,

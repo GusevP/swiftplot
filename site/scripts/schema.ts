@@ -42,6 +42,9 @@ const LIMITS: Record<string, Schema> = {
   'ZoneOptions.width': { type: 'number', exclusiveMinimum: 0 },
   'BarText.rotate': { type: 'number', minimum: -90, maximum: 90 },
   'AxisProps.tickPadding': { type: 'number', minimum: 0 },
+  'ErrorBars.cap': { type: 'number', minimum: 0 },
+  'ErrorBars.width': { type: 'number', exclusiveMinimum: 0 },
+  'BarErrorBars.cap': { type: 'number', minimum: 0 },
   'FontFace.weight': { type: 'number', minimum: 1, maximum: 1000 },
   'FontFace.size': { type: 'number', exclusiveMinimum: 0 },
 };
@@ -137,6 +140,9 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
       if (t.isUnion()) return union(t.types.map(m => json(m, where)));
       // `false & YAxisProps`, from intersecting two `false | …` props, has no value of its own.
       if (t.isIntersection() && t.types.some(m => m.flags & ts.TypeFlags.BooleanLiteral)) return NEVER;
+      // The grammar `errorBars()` reads a percent cap by, PERCENT in marks/errorBars.ts.
+      if (f & ts.TypeFlags.TemplateLiteral && checker.typeToString(t) === '`${number}%`')
+        return { type: 'string', pattern: '^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$' };
       if (!(f & ts.TypeFlags.Object) && !t.isIntersection()) fail(`${where} is ${checker.typeToString(t)}`);
       if (t.getCallSignatures().length) return undefined;
       const symbol = t.getSymbol()?.name ?? '';

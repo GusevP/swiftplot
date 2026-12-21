@@ -11,7 +11,7 @@ const programs = new WeakMap<WebGL2RenderingContext, ReturnType<typeof rectProgr
 function rectProgram(gl: WebGL2RenderingContext) {
   const p = program(
     gl,
-    'layout(location=0) in float xa;layout(location=1) in float xb;layout(location=2) in float ya;layout(location=3) in float yb;uniform vec4 m;uniform vec4 box;uniform vec4 cap;uniform vec2 gap;uniform vec2 size;uniform float snap;uniform vec2 ramp;out vec2 q;void main(){float x0=xa*m.x+m.y;float x1=xb*m.x+m.y;float y0=m.w-ya*m.z;float y1=m.w-yb*m.z;float t=min(x0,x1);x1=max(x0,x1);x0=t;t=min(y0,y1);y1=max(y0,y1);y0=t;if(x1-x0>cap.x&&cap.x>0.0){x0=(x0+x1-cap.x)*0.5+cap.y;x1=x0+cap.x;}if(y1-y0>cap.z&&cap.z>0.0){y0=(y0+y1-cap.z)*0.5+cap.w;y1=y0+cap.z;}if(snap>0.5){x0=floor(x0+0.5);y0=floor(y0+0.5);x1=max(floor(x1+0.5),x0+float(xa!=xb));y1=max(floor(y1+0.5),y0+float(ya!=yb));}x1-=max(0.0,min(gap.x,x1-x0-1.0));y1-=max(0.0,min(gap.y,y1-y0-1.0));x0+=box.x-box.z;x1=max(x1+box.x+box.z,x0);y0+=box.y-box.w;y1=max(y1+box.y+box.w,y0);vec2 p=vec2((gl_VertexID&1)==0?x0:x1,(gl_VertexID&2)==0?y0:y1);q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1));if(ramp.y>0.5&&(yb<ya)!=(m.z<0.0))q.y=1.0-q.y;gl_Position=isnan(xa+xb+ya+yb)?vec4(2,2,2,1):vec4(p.x/size.x*2.0-1.0,1.0-p.y/size.y*2.0,0,1);}',
+    'layout(location=0) in float xa;layout(location=1) in float xb;layout(location=2) in float ya;layout(location=3) in float yb;uniform vec4 m;uniform vec4 box;uniform vec4 cap;uniform vec2 gap;uniform vec2 size;uniform vec2 snap;uniform vec2 share;uniform vec2 ramp;out vec2 q;void main(){float x0=xa*m.x+m.y;float x1=xb*m.x+m.y;float y0=m.w-ya*m.z;float y1=m.w-yb*m.z;float t=min(x0,x1);x1=max(x0,x1);x0=t;t=min(y0,y1);y1=max(y0,y1);y0=t;if(x1-x0>cap.x&&cap.x>0.0){x0=(x0+x1-cap.x)*0.5+cap.y;x1=x0+cap.x;}if(y1-y0>cap.z&&cap.z>0.0){y0=(y0+y1-cap.z)*0.5+cap.w;y1=y0+cap.z;}if(snap.x>0.5){x0=floor(x0+0.5);x1=max(floor(x1+0.5),x0+float(xa!=xb));}if(snap.y>0.5){y0=floor(y0+0.5);y1=max(floor(y1+0.5),y0+float(ya!=yb));}x1-=max(0.0,min(gap.x,x1-x0-1.0));y1-=max(0.0,min(gap.y,y1-y0-1.0));t=(x1-x0)*(1.0-share.x)*0.5;x0+=t;x1-=t;t=(y1-y0)*(1.0-share.y)*0.5;y0+=t;y1-=t;x0+=box.x-box.z;x1=max(x1+box.x+box.z,x0);y0+=box.y-box.w;y1=max(y1+box.y+box.w,y0);vec2 p=vec2((gl_VertexID&1)==0?x0:x1,(gl_VertexID&2)==0?y0:y1);q=vec2(float(gl_VertexID&1),float((gl_VertexID>>1)&1));if(ramp.y>0.5&&(yb<ya)!=(m.z<0.0))q.y=1.0-q.y;gl_Position=isnan(xa+xb+ya+yb)?vec4(2,2,2,1):vec4(p.x/size.x*2.0-1.0,1.0-p.y/size.y*2.0,0,1);}',
     'precision highp float;uniform vec4 color;uniform vec4 far;uniform vec2 ramp;in vec2 q;out vec4 o;void main(){o=ramp.x<0.0?color:mix(color,far,ramp.x<0.5?q.x:q.y);}',
   );
   const at = (name: string) => gl.getUniformLocation(p, name);
@@ -23,6 +23,7 @@ function rectProgram(gl: WebGL2RenderingContext) {
     gap: at('gap'),
     size: at('size'),
     snap: at('snap'),
+    share: at('share'),
     color: at('color'),
     far: at('far'),
     ramp: at('ramp'),
@@ -137,8 +138,10 @@ export type Part = {
   cap?: [number, number, number, number];
   /** Device pixels off the far edge in x and in y once snapped, as long as a pixel is left. */
   gap?: [number, number];
-  /** Edges rounded to device pixels, and a pixel kept of any side that has a length. */
-  snap?: boolean;
+  /** Edges rounded to device pixels, and a pixel kept of any side that has a length; in x and in y alone as 1 and 0. */
+  snap?: boolean | [number, number];
+  /** The share of its width and of its height kept once snapped, about its middle. */
+  share?: [number, number];
   alpha?: number;
 };
 
@@ -227,7 +230,8 @@ export function gpuRows(
         gl.uniform4f(u.cap, ...(part.cap ?? [0, 0, 0, 0]));
         gl.uniform2f(u.gap, ...(part.gap ?? [0, 0]));
         gl.uniform2f(u.size, gl.canvas.width, gl.canvas.height);
-        gl.uniform1f(u.snap, +!!part.snap);
+        gl.uniform2f(u.snap, ...((part.snap === true ? [1, 1] : part.snap || [0, 0]) as [number, number]));
+        gl.uniform2f(u.share, ...(part.share ?? [1, 1]));
         const a = strength * (blend ? 1 : opacity) * (part.alpha ?? 1);
         const lit = ([r, g, b, alpha = 1]: number[]) =>
           [r! * alpha * a, g! * alpha * a, b! * alpha * a, alpha * a] as const;

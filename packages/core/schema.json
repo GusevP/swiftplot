@@ -2422,12 +2422,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "type": "string"
                 }
               },
               "required": ["low", "high"],
@@ -2829,12 +2835,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "type": "string"
                 }
               },
               "required": ["low", "high"],
@@ -7571,6 +7583,15 @@
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
+                "width": {
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "type": "string"
+                },
                 "low": {
                   "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
                   "type": "string"
@@ -7580,12 +7601,17 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
-                },
-                "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'`, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$"
+                    }
+                  ]
                 }
               },
               "required": ["low", "high"],
@@ -7993,6 +8019,15 @@
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
+                "width": {
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "type": "string"
+                },
                 "low": {
                   "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
                   "type": "string"
@@ -8002,12 +8037,17 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
-                },
-                "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'`, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$"
+                    }
+                  ]
                 }
               },
               "required": ["low", "high"],
@@ -10125,12 +10165,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "type": "string"
                 },
                 "axis": {
                   "description": "The axis low and high are values on, the bars running along it.",
@@ -10524,12 +10570,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "type": "string"
                 },
                 "axis": {
                   "description": "The axis low and high are values on, the bars running along it.",

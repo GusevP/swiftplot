@@ -91,6 +91,14 @@ const hosts = [
   <BarChart :data="rows" x="date" y="api" series="note" color="note" />
   <BarChart :data="rows" x="date" y="api" series="note" color="note" stack group="note" />
   <BarChart :data="rows" x="date" :y="['api', (d: Row) => d.api * 2]" color="note" />
+  <BarChart
+    :data="rows"
+    x="date"
+    y="api"
+    :error-bars="{ low: 'api', high: 'api', cap: '50%', color: 'red' }"
+  />
+  <!-- @vue-expect-error a percent cap is a share of a bar -->
+  <LineChart :data="rows" x="date" y="api" :errorBars="{ low: 'api', high: 'api', cap: '50%' }" />
   <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
   <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
   <AreaChart :data="rows" x="date" y="api" stack points />

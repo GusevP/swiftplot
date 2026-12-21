@@ -332,6 +332,11 @@ const bounds = (o: BarOptions): Bounds => ({
 export const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));
 export const lying = (k: Mark) => k.type === 'bar' && lies(k.options as Laid);
 
+const gapsOf = (o: BarOptions, dpr: number, gap = o.gap): [number, number] => {
+  const g = Math.round((gap ?? 0) * dpr);
+  return lies(o) ? [0, g] : [g, 0];
+};
+
 /** `own`, the bounds of `o`, within its `maxWidth` in this view; `own` itself where no bar is wider. A lying bar needs `ky`. */
 const cut = (
   o: BarOptions,
@@ -380,6 +385,48 @@ function boxes(
     box[j + 3] = b - Math.max(0, Math.min(gapY, b - t - 1));
   }
   return box;
+}
+
+/** Each bar's box across as drawn in this view, the value axis left at 0. A lying bar needs `oy` and `ky`. */
+const acrossBoxes = (o: BarOptions, own: Bounds, view: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>) =>
+  boxes(
+    cut(o, own, view),
+    lies(o) ? { ox: 0, kx: 0, oy: view.oy!, ky: view.ky! } : { ox: view.ox, kx: view.kx, oy: 0, ky: 0 },
+    gapsOf(o, view.dpr),
+  );
+
+/** What draws `o` on the GPU in this view, its four columns numbered x1, x2, y1, y2. */
+const barPart = (o: BarOptions, view: View): Part => {
+  const flat = lies(o);
+  const [l, s] = across(o.maxWidth, flat ? -view.ky : view.kx, view.dpr, (o as Laid).slot);
+  return {
+    xa: 0,
+    xb: 1,
+    ya: 2,
+    yb: 3,
+    snap: true,
+    gap: gapsOf(o, view.dpr),
+    cap: flat ? [0, 0, l, s] : [l, s, 0, 0],
+  };
+};
+
+/**
+ * The bars `bar()` lays in `slot`, across alone: each one's band, and in a view each one's box as drawn and the part
+ * that draws it on the GPU, for a mark that stands on them.
+ */
+export function laidBars(o: Pick<BarOptions, 'color' | 'horizontal' | 'maxWidth'>, slot: Slot) {
+  const ends = bands(slot.at, slot);
+  const l = {
+    ...o,
+    ...(o.horizontal ? { y1: ends[0], y2: ends[1], x: slot.at } : { x1: ends[0], x2: ends[1], y: slot.at }),
+    slot,
+  } as BarOptions & { slot: Slot };
+  const own = bounds(l);
+  return {
+    ends,
+    boxes: (view: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>) => acrossBoxes(l, own, view),
+    part: (view: View) => barPart(l, view),
+  };
 }
 
 /**
@@ -518,10 +565,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   const flat = lies(o);
-  const gaps = (dpr: number, gap = o.gap): [number, number] => {
-    const g = Math.round((gap ?? 0) * dpr);
-    return flat ? [0, g] : [g, 0];
-  };
+  const gaps = (dpr: number, gap = o.gap) => gapsOf(o, dpr, gap);
   const laid = (of: Bounds, view: View) => boxes(of, view, gaps(view.dpr));
   // Kept while the view's scale across the bars is, so a pan does not cut them again.
   let fit: [k: number, dpr: number, Bounds] | undefined;
@@ -750,8 +794,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
     ...base('bar', o, [x2, x1 ?? zero], [y2, own.y1 ?? zero], flat ? [] : [x2, x1 ?? zero]),
     ...(!flat && {
       ...byX(() => spansOf(o, own, value)),
-      drawnX: (view: Pick<View, 'ox' | 'kx' | 'dpr'>) =>
-        columns(boxes(cut(o, own, view), { ...view, oy: 0, ky: 0 }, gaps(view.dpr)), 4, 2, view),
+      drawnX: (view: Pick<View, 'ox' | 'kx' | 'dpr'>) => columns(acrossBoxes(o, own, view), 4, 2, view),
     }),
     ...(said && !flat && { above: 16 }),
     prepare(view, previous) {
@@ -860,16 +903,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
         const { once } = plain;
         const drawn = drawing(o, n);
         let box: Float64Array | undefined;
-        const [l, s] = across(o.maxWidth, flat ? -view.ky : view.kx, view.dpr, (o as Laid).slot);
-        const part: Part = {
-          xa: 0,
-          xb: 1,
-          ya: 2,
-          yb: 3,
-          snap: true,
-          gap: gaps(view.dpr),
-          cap: flat ? [0, 0, l, s] : [l, s, 0, 0],
-        };
+        const part = barPart(o, view);
         // Order is drawn as depth, each draw 256 steps of the buffer nearer than the last; it tells only so many
         // depths apart, so it is cleared every `batch` draws.
         const batch = 2 ** Math.max(0, gl.getParameter(gl.DEPTH_BITS) - 8);

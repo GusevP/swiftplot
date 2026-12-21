@@ -89,8 +89,8 @@ describe('extract()', () => {
       columns: 'Name<C> | { field: Name<C>; label: string }',
     });
     expect(types(entry('barChart', 'errorBars'))).toMatchObject({
-      rows: 'ErrorBars<NumberKey<R> | Accessor<R>>',
-      columns: 'ErrorBars<NumberColumn<C>>',
+      rows: 'BarErrorBars<NumberKey<R> | Accessor<R>>',
+      columns: 'BarErrorBars<NumberColumn<C>>',
     });
     expect(entry('scatterChart', 'y')!.lines[0]!.description).toMatch(/one y field/);
     expect(types(entry('scatterChart', 'r'))).toEqual({

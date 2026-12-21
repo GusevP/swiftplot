@@ -20,9 +20,11 @@ import {
   treemapChart,
 } from '../src/charts/index.js';
 import '../src/loupe.js';
+import { PERCENT } from '../src/marks/errorBars.js';
 import { dark, light } from '../src/theme.js';
 import { host, nextFrame } from './helpers.js';
 import fixtures from './schema-fixtures.json';
+import schema from '../schema.json';
 
 type Drawn = {
   (el: HTMLElement, props: object): { destroy(): void };
@@ -101,3 +103,15 @@ test.each(fixtures.valid.map(f => [`${f.chart} ${JSON.stringify(f.props).slice(0
     el.remove();
   },
 );
+
+test("the schema's percent cap is the grammar the bar chart reads", () => {
+  const patterns = [...JSON.stringify(schema).matchAll(/"pattern":"((?:[^"\\]|\\.)*)"/g)].map(m =>
+    JSON.parse(`"${m[1]}"`),
+  );
+  expect(patterns.length).toBeGreaterThan(0);
+  for (const p of patterns) expect(p).toBe(PERCENT.source);
+  const taken = ['0%', '50%', '12.5%', '100%', '100.0%', '05%'];
+  const refused = [' 50%', '+50%', '50 %', '1e1%', '150%', '100.5%', '.5%', '50.%', '50', '-0%', '%'];
+  for (const s of taken) expect(PERCENT.test(s), s).toBe(true);
+  for (const s of refused) expect(PERCENT.test(s), s).toBe(false);
+});
