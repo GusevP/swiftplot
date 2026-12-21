@@ -37,6 +37,7 @@ const rows = section
   .split('\n')
   .filter(l => l.startsWith('| ') && !l.startsWith('| Part |'))
   .map(l => l.slice(2, -2).split(' | '));
+const blocks = [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(m => m[1]!);
 const ticked = (cell: string) => [...cell.matchAll(/`([^`]+)`/g)].map(m => m[1]!);
 
 type Json = { [key: string]: unknown };
@@ -137,7 +138,6 @@ describe('"Changing the look" in llms-full.txt', () => {
         if (!depth) return text.slice(text.indexOf('{', from), i + 1).replace(/\s+/g, ' ');
       }
     };
-    const blocks = [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(m => m[1]!);
     expect(blocks).toHaveLength(3);
     ['0.18', 'Tile', 'Night'].forEach((name, i) => {
       const block = blocks[i]!;
@@ -151,7 +151,6 @@ describe('"Changing the look" in llms-full.txt', () => {
     const root = join(import.meta.dirname, '../.look-check/');
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root);
-    const blocks = [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(m => m[1]!);
     blocks.forEach((block, i) => writeFileSync(`${root}block-${i}.ts`, block));
     const takes = rows.find(([part]) => part === "The tooltip's text")![3]!;
     expect(takes).toContain(
@@ -246,19 +245,17 @@ const drawable = () => {
 
 describe('the code blocks of "Changing the look"', () => {
   drawable();
-  const blocks = [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(m => m[1]!);
   const dir = join(import.meta.dirname, '../.look-check/run/');
   const run = async (name: string, block: string) => {
     mkdirSync(dir, { recursive: true });
-    const hosts = [...block.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]!);
-    for (const id of new Set(hosts)) document.body.appendChild(document.createElement('div')).id = id;
+    const hosts = [...new Set([...block.matchAll(/getElementById\('([^']+)'\)/g)].map(m => m[1]!))];
+    for (const id of hosts) document.body.appendChild(document.createElement('div')).id = id;
     writeFileSync(`${dir}${name}.ts`, block);
     await import(/* @vite-ignore */ `${dir}${name}.ts`);
-    return [...new Set(hosts)].map(id => document.getElementById(id)!);
+    return hosts.map(id => document.getElementById(id)!);
   };
 
   test('builds the charts of each design in the hosts it names', async () => {
-    expect(blocks).toHaveLength(3);
     for (const [i, block] of blocks.entries()) {
       const hosts = await run(`block-${i}`, block);
       expect(hosts.length, block).toBeGreaterThan(0);

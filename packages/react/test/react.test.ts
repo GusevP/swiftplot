@@ -84,6 +84,7 @@ import {
   callsWith,
   click,
   decode,
+  easyDefaults,
   failingOnB,
   fake,
   host,
@@ -823,52 +824,16 @@ test('radius reaches BarChart and ComboChart, and leaving it out again gives the
 });
 
 test('LineChart and BarChart with no options draw the easy defaults, and the tooltip and a dot per line read the nearest row', () => {
-  const data = [
-    { x: 0, a: 1, b: 2 },
-    { x: 1, a: 3, b: 1 },
-    { x: 2, a: 2, b: 3 },
-    { x: 3, a: 4, b: 2 },
+  const { data, bars, box, one, two, bar, cases, draw } = easyDefaults();
+  const nodes = [
+    h(LineChart<typeof data>, { ...box, ...one }),
+    h(LineChart<typeof data>, { ...box, ...two }),
+    h(BarChart<typeof bars>, { ...box, ...bar }),
   ];
-  const bars = data.map(r => ({ ...r, c: `c${r.x}` }));
-  const box = {
-    width: 300,
-    height: 200,
-    animate: false,
-    legend: false as const,
-    xAxis: false as const,
-    yAxis: false as const,
-    margin: ZERO,
-  };
-  const core = (chart: typeof lineChart | typeof barChart, props: object) => {
-    const div = document.body.appendChild(document.createElement('div'));
-    const c = (chart as typeof lineChart)(div, { ...box, ...props } as never);
-    const url = canvasOf(div).toDataURL();
-    c.destroy();
-    div.remove();
-    return url;
-  };
-  const one = { data, x: 'x', y: 'a' } as const;
-  const two = { data, x: 'x', y: ['a', 'b'] } as const;
-  const bar = { data: bars, x: 'c', y: 'a' } as const;
-  const cases = [
-    [
-      lineChart,
-      h(LineChart<typeof data>, { ...box, ...one }),
-      { ...one, curve: 'smooth', lineWidth: 2, fill: true },
-      [{ curve: 'linear' }, { lineWidth: 1.5 }, { fill: false }],
-    ],
-    [
-      lineChart,
-      h(LineChart<typeof data>, { ...box, ...two }),
-      { ...two, curve: 'smooth', lineWidth: 2, fill: false },
-      [{ curve: 'linear' }, { lineWidth: 1.5 }],
-    ],
-    [barChart, h(BarChart<typeof bars>, { ...box, ...bar }), { ...bar, radius: 4 }, [{ radius: 0 }]],
-  ] as const;
-  for (const [chart, node, spelled, offs] of cases) {
-    const want = core(chart, spelled);
-    expect(canvasOf(mount(node).el).toDataURL()).toBe(want);
-    for (const off of offs) expect(core(chart, { ...spelled, ...off }), JSON.stringify(off)).not.toBe(want);
+  for (const [i, [chart, spelled, offs]] of cases.entries()) {
+    const want = draw(chart, spelled);
+    expect(canvasOf(mount(nodes[i]!).el).toDataURL()).toBe(want);
+    for (const off of offs) expect(draw(chart, { ...spelled, ...off }), JSON.stringify(off)).not.toBe(want);
   }
   const r = mount(h(LineChart<typeof data>, { ...box, ...two }));
   hover(r.el, 140, 100);

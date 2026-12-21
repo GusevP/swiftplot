@@ -51,9 +51,7 @@ export function heatmap(o: HeatmapOptions): Mark {
     key: o.key,
     label: o.label,
     group: o.group ?? o.label,
-    get color() {
-      return color.stops.at(-1)!;
-    },
+    color: color.stops.at(-1)!,
     options: o,
     points: values.length,
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },

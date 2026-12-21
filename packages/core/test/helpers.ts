@@ -1,6 +1,7 @@
 import { onTestFinished } from 'vitest';
 
 import { captures } from '../src/chart.js';
+import { barChart, lineChart } from '../src/charts/index.js';
 import type { Internals } from '../src/types.js';
 
 export function host() {
@@ -341,6 +342,53 @@ export const readDotsIn = (root: ParentNode) =>
       Math.round(parseFloat(d.style.top)),
       d.style.backgroundColor,
     ]);
+/**
+ * What a wrapper's LineChart and BarChart with no options are checked against: the rows, the frame, and per case the
+ * props it is given, the defaults spelled out and the props that each move off them, with draw() for core's canvas.
+ */
+export const easyDefaults = () => {
+  const data = [
+    { x: 0, a: 1, b: 2 },
+    { x: 1, a: 3, b: 1 },
+    { x: 2, a: 2, b: 3 },
+    { x: 3, a: 4, b: 2 },
+  ];
+  const bars = data.map(r => ({ ...r, c: `c${r.x}` }));
+  const box = {
+    width: 300,
+    height: 200,
+    animate: false,
+    legend: false as const,
+    xAxis: false as const,
+    yAxis: false as const,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  };
+  const one = { data, x: 'x', y: 'a' } as const;
+  const two = { data, x: 'x', y: ['a', 'b'] } as const;
+  const bar = { data: bars, x: 'c', y: 'a' } as const;
+  const cases = [
+    [
+      lineChart,
+      { ...one, curve: 'smooth', lineWidth: 2, fill: true },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }, { fill: false }],
+    ],
+    [
+      lineChart,
+      { ...two, curve: 'smooth', lineWidth: 2, fill: false },
+      [{ curve: 'linear' }, { lineWidth: 1.5 }],
+    ],
+    [barChart, { ...bar, radius: 4 }, [{ radius: 0 }]],
+  ] as const;
+  const draw = (chart: typeof lineChart | typeof barChart, props: object) => {
+    const div = document.body.appendChild(document.createElement('div'));
+    const c = (chart as typeof lineChart)(div, { ...box, ...props } as never);
+    const url = div.querySelector('canvas')!.toDataURL();
+    c.destroy();
+    div.remove();
+    return url;
+  };
+  return { data, bars, box, one, two, bar, cases, draw };
+};
 /** The tooltip's row that reads text. */
 export const tipRow = (el: ParentNode, text: string) => tipRowsOf(el).find(r => lineOfRow(r) === text);
 /** The swatch of the series' colour before a tooltip row's text, if it has one. */

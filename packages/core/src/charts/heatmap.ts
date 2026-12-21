@@ -165,8 +165,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
     () => scale,
   );
   const first = colorsFor(theme, undefined, 1, palette)[0]!;
-  const ramp = memo('ramp', [first, theme.surface], () => defaultRamp(first, theme.surface));
-  const color = chosen ?? ramp;
+  const color = chosen ?? memo('ramp', [first, theme.surface], () => defaultRamp(first, theme.surface));
   const axis = (side: Side | undefined, label: string | false | undefined, reverse?: boolean) =>
     band(
       defined({

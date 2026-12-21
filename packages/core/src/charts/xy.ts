@@ -1239,13 +1239,13 @@ export function xy(
         }),
       // A value its axis cannot plot, such as 0 on a log scale, is a gap, as a missing one.
       at: (id, row) => {
-        const i = totals.findIndex(r => r.name === id);
+        const i = ids.indexOf(id);
         const own = totals[i]?.y[row ?? -1];
         if (own === undefined) return [];
         return [Number.isFinite(ys[i]!.y[row!]) ? own : NaN];
       },
       valued: (id, row) => {
-        const i = placed.findIndex(r => r.name === id);
+        const i = ids.indexOf(id);
         return Number.isFinite(placed[i]?.y[row]) && Number.isFinite(ys[i]?.y[row]);
       },
       ...(cumulative && {
@@ -1283,12 +1283,12 @@ export function xy(
       },
       axis: id => ys.find(r => r.name === id)?.yAxis ?? 'y',
       name: id => {
-        const i = ys.findIndex(r => r.name === id);
+        const i = ids.indexOf(id);
         return i < 0 ? id : labelOf(ys[i]!, i);
       },
       // From the data, not the axis' column: an end a log y cannot plot is still written as the number it is.
       span: (id, row) => {
-        const i = spread ? totals.findIndex(r => r.name === id) : -1;
+        const i = spread ? ids.indexOf(id) : -1;
         const r = totals[i];
         const [lo, hi] = [r?.low?.[row ?? -1], r?.high?.[row ?? -1]];
         if (!Number.isFinite(lo) || !Number.isFinite(hi)) return undefined;
@@ -1312,7 +1312,7 @@ export function xy(
     const features = {
       ...shown,
       ...(column && { crosshair: false, columns: true }),
-      ...((kind === 'line' || kind === 'area' || combo) && { rows: true }),
+      ...(rowed && { rows: true }),
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
@@ -1410,7 +1410,6 @@ export function xy(
             lying: () => ref.current!.lying,
           }
         : readX(false);
-    const listing = said.mode === 'x' ? readX(true) : undefined;
     return {
       options: {
         ...sizeOf(p),
@@ -1439,7 +1438,12 @@ export function xy(
       adopt,
       use: () => {
         adopt();
-        const drawn = install(features, said, () => ref.current!.order, listing);
+        const drawn = install(
+          features,
+          said,
+          () => ref.current!.order,
+          features.table && said.mode === 'x' ? readX(true) : undefined,
+        );
         if (features.brush)
           drawn.push(
             brush({
