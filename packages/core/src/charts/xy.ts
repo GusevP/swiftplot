@@ -19,6 +19,7 @@ import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, PERCENT, standing, strokes } from '../marks/errorBars.js';
 import { hoverColorOf } from '../marks/hovered.js';
 import { DASH, dashed } from '../marks/dashed.js';
+import { lastAt } from '../marks/lastDot.js';
 import { line } from '../marks/line.js';
 import { monotoneX } from '../marks/monotoneX.js';
 import { nearestOnLine } from '../marks/nearestOnLine.js';
@@ -550,8 +551,7 @@ const decorOn = (o: Decor, stacked: boolean): Mark =>
 /** A dot on each series' last point with a value. */
 const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
   ys.flatMap((r, i) => {
-    let at = r.y.length - 1;
-    while (at >= 0 && !Number.isFinite(r.y[at])) at--;
+    const at = lastAt(r.y);
     if (at < 0) return [];
     const o: Decor = defined({
       key: `last:${stacked ? 'stack:' : ''}${r.name}`,

@@ -22300,6 +22300,23 @@ test.each([
   },
 );
 
+test('sparkline last keeps the place and radius of its dot, a trailing null passed over', () => {
+  const el = host();
+  lineChart(el, { ...TILE, data: [1, 2, 4, 4, null], colors: [RED], sparkline: { last: true } });
+  const at = snapshot(el);
+  const reds = (xs: number[], ys: number[]) => ys.map(y => xs.filter(x => reddish(at(x, y))));
+  const xs = Array.from({ length: 34 }, (_, i) => 86 + i);
+  expect(reds(xs, [0, 1, 2, 3, 4, 5, 6])).toEqual([
+    [87, 88, 89],
+    [86, 87, 88, 89, 90],
+    [86, 87, 88, 89, 90],
+    [86, 87, 88, 89, 90],
+    [86, 87, 88, 89, 90],
+    [87, 88, 89],
+    [],
+  ]);
+});
+
 test('a sparkline with no rows writes empty, and with one row draws its last dot whole', () => {
   const el = host();
   const c = lineChart(el, { ...TILE, data: [] as number[], sparkline: { last: true }, empty: 'No data' });

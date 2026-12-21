@@ -34,6 +34,7 @@ import {
   heatmap,
   hover as hoverOf,
   hoverFocus,
+  lastDot,
   legend,
   light,
   line,
@@ -35305,4 +35306,103 @@ test('noHit() on WebGL dots leaves them no hit, drawn on the layer still', () =>
     return (onHover.mock.lastCall![0] as Hover).hit?.mark.type ?? null;
   };
   expect([answer(false), answer(true)]).toEqual(['dots', null]);
+});
+
+/** Whether the canvas holds the red of a dot of radius 3 at (x, y) and no red just outside it, up, down and right. */
+const dotAt = (el: HTMLElement, x: number, y: number) => {
+  const at = snapshot(el);
+  return (
+    [at(x, y), at(x, y - 2), at(x, y + 2), at(x + 2, y)].every(reddish) &&
+    ![at(x, y - 5), at(x, y + 5), at(x + 5, y)].some(reddish)
+  );
+};
+
+test.each([false, true])(
+  'lastDot() sits on the last row with a y, a trailing NaN or Infinity passed over, WebGL dots beside it %s, and in toBlob',
+  async gl => {
+    for (const end of [NaN, Infinity, -Infinity]) {
+      const [x, y] = [
+        [0, 5, 8, 10],
+        [0.2, 0.5, 0.5, end],
+      ];
+      const el = host();
+      const chart = plot(el, {
+        ...frame,
+        marks: [
+          ...(gl ? [pile(30_000, BLUE)] : []),
+          line({ x, y, color: GREEN }),
+          lastDot({ x, y, color: RED }),
+        ],
+      });
+      expect(el.querySelectorAll('canvas')[1]?.style.display ?? 'none').toBe(gl ? '' : 'none');
+      expect(dotAt(el, 80, 50), String(end)).toBe(true);
+      const png = await decode(await toBlob(chart, { scale: 1 }));
+      expect(png.at(80, 50)).toEqual(RED_PIXEL);
+    }
+  },
+);
+
+test('lastDot() follows update(): a row appended, from no rows to one, and the radius', () => {
+  const el = host();
+  const marks = (x: number[], y: number[], r?: number) => [
+    line({ x, y, color: GREEN }),
+    lastDot({ x, y, color: RED, r }),
+  ];
+  const chart = plot(el, { ...frame, marks: marks([0, 5, 8], [0.2, 0.5, 0.5]) });
+  expect(dotAt(el, 80, 50)).toBe(true);
+  chart.update({ marks: marks([0, 5, 8, 9], [0.2, 0.5, 0.5, 0.8]) });
+  expect([dotAt(el, 90, 20), reddish(pixel(el, 80, 47))]).toEqual([true, false]);
+  chart.update({ marks: marks([], []) });
+  expect(reddish(pixel(el, 90, 20))).toBe(false);
+  chart.update({ marks: marks([5], [0.5]) });
+  expect(dotAt(el, 50, 50)).toBe(true);
+  chart.update({ marks: marks([5], [0.5], 6) });
+  expect([reddish(pixel(el, 50, 45)), reddish(pixel(el, 50, 42))]).toEqual([true, false]);
+});
+
+test('lastDot() draws nothing with no rows or no row with a value, and throws nothing', () => {
+  for (const [x, y] of [
+    [[], []],
+    [
+      [0, 5],
+      [NaN, NaN],
+    ],
+  ] as const) {
+    const el = host();
+    plot(el, { ...frame, marks: [lastDot({ x, y, color: RED })] });
+    const at = snapshot(el);
+    expect([at(0, 50), at(50, 50), at(100, 50)].some(reddish)).toBe(false);
+  }
+});
+
+test('lastDot() answers no pointer: onHover over it reports the line row under it, and nothing with no line', () => {
+  const [x, y] = [
+    [0, 5, 8],
+    [0.2, 0.5, 0.5],
+  ];
+  const read = (marks: Mark[]) => {
+    const onHover = vi.fn();
+    const el = host();
+    plot(el, { ...frame, marks, use: [onHoverOf(onHover)] });
+    hover(el, 80, 50);
+    const hit = (onHover.mock.lastCall![0] as Hover).hit;
+    return hit && [hit.mark.type, hit.row];
+  };
+  const dot = lastDot({ x, y, color: RED });
+  expect(read([line({ x, y, color: GREEN, hit: nearestOnLine }), dot])).toEqual(['line', 2]);
+  expect(read([dot])).toBe(null);
+});
+
+test('lastDot() on y2 sits on the second axis', () => {
+  const el = host();
+  const [x, y] = [
+    [0, 8],
+    [2, 5],
+  ];
+  plot(el, {
+    ...frame,
+    y2: { domain: [0, 10], label: '' },
+    marks: [line({ x, y, color: GREEN, yAxis: 'y2' }), lastDot({ x, y, color: RED, yAxis: 'y2' })],
+  });
+  expect(dotAt(el, 80, 50)).toBe(true);
 });
