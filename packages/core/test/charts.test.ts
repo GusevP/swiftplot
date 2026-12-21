@@ -3470,10 +3470,17 @@ const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, d
   });
   const ctx = copy.getContext('2d')!;
   ctx.drawImage(source, 0, 0);
-  const d = ctx.getImageData(0, 0, source.width, source.height).data;
+  return runsIn(ctx.getImageData(0, 0, source.width, source.height), at, is, down);
+};
+const runsIn = (
+  { data: d, width, height }: ImageData,
+  at: number,
+  is: (p: number[]) => boolean,
+  down = false,
+) => {
   const runs: number[][] = [];
-  for (let v = 0, n = down ? source.height : source.width; v < n; v++) {
-    const i = ((down ? v : at) * source.width + (down ? at : v)) * 4;
+  for (let v = 0, n = down ? height : width; v < n; v++) {
+    const i = ((down ? v : at) * width + (down ? at : v)) * 4;
     if (!is([...d.subarray(i, i + 4)])) continue;
     if (runs.at(-1)?.[1] === v) runs.at(-1)![1] = v + 1;
     else runs.push([v, v + 1]);
@@ -3528,6 +3535,9 @@ const barsAndCaps = (el: HTMLElement, horizontal: boolean, nth = 0, high = 8) =>
 /** Each cap is `share` of its bar's width about the bar's middle, within the pixel its rounding takes; touching bars' whole caps touch too. */
 const sharesOf = (el: HTMLElement, horizontal: boolean, share: number, nth = 0, high = 8) => {
   const { bars, caps } = barsAndCaps(el, horizontal, nth, high);
+  return sharesIn(bars, caps, share);
+};
+const sharesIn = (bars: number[][], caps: number[][], share: number) => {
   if (share === 1) {
     const touching = bars.reduce<number[][]>(
       (runs, [l, r]) => (runs.at(-1)?.[1] === l ? (runs.at(-1)![1] = r!) : runs.push([l!, r!]), runs),
@@ -3627,6 +3637,73 @@ test.each([false, true])(
               }
             if (!('maxBarWidth' in more))
               expect(widths[2]!, `${series} series, ${categories} rows`).toBeGreaterThan(widths[0]!);
+          }
+      });
+  },
+);
+
+/** The runs across of the loupe's bars wholly inside it, along the line most of them cross, and of their caps, along the line that crosses most green. */
+const lensBarsAndCaps = (el: HTMLElement, horizontal: boolean) => {
+  const lens = loupeBox(el)!.firstElementChild as HTMLCanvasElement;
+  const image = lens.getContext('2d')!.getImageData(0, 0, lens.width, lens.height);
+  const [across, along] = horizontal ? [lens.height, lens.width] : [lens.width, lens.height];
+  const widest = (is: (p: number[]) => boolean) => {
+    let best: number[][] = [];
+    for (let v = 0; v < along; v++) {
+      const runs = runsIn(image, v, is, horizontal);
+      if (runs.reduce((s, [a, b]) => s + b! - a!, 0) > best.reduce((s, [a, b]) => s + b! - a!, 0))
+        best = runs;
+    }
+    return best;
+  };
+  const bars = widest(reddish).filter(([l, r]) => l! > 0 && r! < across);
+  const caps = widest(greenish).filter(([a, b]) => bars.some(([l, r]) => a! < r! && b! > l!));
+  return { bars, caps };
+};
+
+test.each([false, true])(
+  "barChart errorBars cap '50%' and '100%' end on the magnified bar's edges in the loupe, over a chart on canvas and on WebGL, at 1x and 2x, as on the chart, and a cap of 4 pixels stays 8 wide, lying: %s",
+  async horizontal => {
+    const axis = horizontal ? 'y' : 'x';
+    for (const dpr of [1, 2])
+      await atDpr(dpr, async () => {
+        for (const [categories, nth] of [
+          [8, 0],
+          [10_000, 1],
+        ] as const)
+          for (const [cap, share] of [
+            ['50%', 0.5],
+            ['100%', 1],
+            [4, 0],
+          ] as const) {
+            const el = host();
+            barChart(el, {
+              data: shared(1, categories),
+              ...shareProps(horizontal, cap, {
+                width: 600,
+                height: 400,
+                loupe: { zoom: 2 },
+                view: { [axis]: [-0.5, 7.5] },
+              }),
+            } as never);
+            const at = `${categories} categories, cap ${cap}, ${dpr}x`;
+            expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2'), at).toBe(!!nth);
+            const main = deviceRuns(el, Math.round((horizontal ? 60 : 360) * dpr), reddish, horizontal, nth);
+            const across = Math.round((horizontal ? 480 : 80) * dpr) - (horizontal ? 1 : 0);
+            if (share) sharesIn(main, deviceRuns(el, across, greenish, horizontal, nth), share);
+            // The second category's bar, at 2 of 10.
+            const [x, y] = horizontal ? [120, 75] : [112, 320];
+            hover(el, x, y);
+            await nextFrame();
+            const { bars, caps } = lensBarsAndCaps(el, horizontal);
+            expect(main, at).toHaveLength(8);
+            expect(bars.length, at).toBeGreaterThan(0);
+            expect(bars[0]![1]! - bars[0]![0]!, at).toBeGreaterThan(1.5 * (main[1]![1]! - main[1]![0]!));
+            if (share) sharesIn(bars, caps, share);
+            else {
+              expect(caps.length, at).toBeGreaterThan(0);
+              for (const [a, b] of caps) expect(Math.abs(b! - a! - 2 * 4 * dpr), at).toBeLessThanOrEqual(1);
+            }
           }
       });
   },
