@@ -787,6 +787,7 @@ export function xy(
         spread.width,
         kind === 'bar' ? ", or a percent from '0%' to '100%'" : '',
       );
+    hoverColorOf(name, spread?.color, 'errorBars.color');
     if (
       color !== undefined &&
       stacked &&

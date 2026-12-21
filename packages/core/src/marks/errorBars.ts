@@ -81,9 +81,14 @@ export function standing(
     return [(a + b) / 2, (share * (b - a)) / 2] as const;
   };
   const isWhole = (i: number) => Number.isFinite(at[i]) && Number.isFinite(from[i]) && Number.isFinite(to[i]);
-  const answers = (view: View, moved: number): Pick<Prepared, 'hit'> => {
+  const stemsIn = (view: View, box: Float64Array | undefined) =>
+    box &&
+    ((i: number) => {
+      const p = spot(view, box, 0, i)[0];
+      return upright ? (p - view.ox) / view.kx : (view.oy - p) / view.ky;
+    });
+  const answers = (view: View, moved: number, box: Float64Array | undefined): Pick<Prepared, 'hit'> => {
     const { ox, kx, oy, ky, dpr, left, top, width: w, height: h } = view;
-    const box = bars?.boxes(view);
     return {
       hit(px, py, max) {
         const [x, y] = [px * dpr, py * dpr];
@@ -123,6 +128,7 @@ export function standing(
     };
   };
   let moved = 0;
+  let stood: ((i: number) => number) | undefined;
   let read: { places: Col[]; ends: Col[] } | undefined;
   const wholeRows = () => {
     if (read) return read;
@@ -161,12 +167,12 @@ export function standing(
     }),
     oneShape: true,
     overhang,
-    stand: i => at[i]! + moved,
+    stand: i => stood?.(i) ?? at[i]! + moved,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
       const shift = place?.(view) ?? 0;
-      if (!view.aside) moved = shift;
       const box = bars?.boxes(view);
+      if (!view.aside) [moved, stood] = [shift, stemsIn(view, box)];
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
         // Canvas ignores a moveTo with a NaN in it, and the next lineTo would then join two rows.
@@ -198,7 +204,7 @@ export function standing(
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        ...answers(view, shift),
+        ...answers(view, shift, box),
       };
     },
     gl: {
@@ -207,6 +213,8 @@ export function standing(
       under: true,
       prepare(view, { gl }) {
         moved = place?.(view) ?? 0;
+        const box = bars?.boxes(view);
+        if (!view.aside) stood = stemsIn(view, box);
         const shift: [number, number] = upright ? [moved * view.kx, 0] : [0, -moved * view.ky];
         const { draw, once } = rows.on(view, gl, color, overhang);
         // A line keeps a device pixel of width and is fainter instead, or it would fall between pixels.
@@ -240,7 +248,7 @@ export function standing(
               ];
         return {
           paint: a => once(() => parts.forEach(part => draw(part, alpha * a * thin))),
-          ...answers(view, moved),
+          ...answers(view, moved, box),
         };
       },
     },

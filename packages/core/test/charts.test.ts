@@ -3646,21 +3646,22 @@ test("barChart errorBars cap '100%' on a bar one device pixel wide is that pixel
   }
 });
 
+const painted = (el: HTMLElement) => {
+  const c = el.querySelector('canvas')!;
+  return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.join();
+};
+
 test("barChart errorBars: a change of cap or color by update() draws as a chart mounted with it, '25%' to '75%' and stack false, true, false at '100%' too", () => {
-  const painted = (el: HTMLElement) => {
-    const c = el.querySelector('canvas')!;
-    return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.join();
-  };
   let props = { data: shared(1, 3), ...(shareProps(false, '25%') as object) };
   const el = host();
   const c = barChart(el, props as never);
   for (const change of [
     { errorBars: { ...SPREAD, cap: '75%', width: 2, color: PURE } },
+    { errorBars: { ...SPREAD, cap: '75%', width: 2, color: 'rgba(0,0,0,0.6)' } },
+    { errorBars: { ...SPREAD, cap: '100%', width: 2, color: PURE } },
     { stack: true },
     { stack: false },
-    { stack: true },
     { errorBars: { ...SPREAD, cap: 3, width: 2, color: 'rgba(0,0,0,0.6)' } },
-    { errorBars: { ...SPREAD, cap: '100%', width: 2, color: PURE }, stack: false },
   ]) {
     c.update(change as never);
     props = { ...props, ...change };
@@ -3747,21 +3748,9 @@ test('errorBars color on a line and a scatter replaces the series colour, and le
 
 test("errorBars cap and width throw unless a number of pixels, a percent on bars alone, at build and at update(), leaving the chart as it was; 0.18's throws come first", () => {
   const pixels = /takes a number of pixels from 0 up, or a percent from '0%' to '100%'$/;
-  for (const cap of [
-    NaN,
-    -1,
-    Infinity,
-    '50',
-    '150%',
-    ' 50%',
-    '+50%',
-    '50 %',
-    '1e1%',
-    '.5%',
-    '-0%',
-    true,
-    null,
-  ]) {
+  const caps = [NaN, -1, Infinity, '50', '150%', ' 50%', '+50%', '50 %', '1e1%', '.5%', '-0%', true, null];
+  const widths = [NaN, -1, 0, Infinity, '2', true, null];
+  for (const cap of caps) {
     expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never), String(cap)).toThrow(
       new RegExp(`^barChart: errorBars.cap ${pixels.source}`),
     );
@@ -3770,7 +3759,7 @@ test("errorBars cap and width throw unless a number of pixels, a percent on bars
       String(cap),
     ).toThrow(/^lineChart: errorBars.cap takes a number of pixels from 0 up$/);
   }
-  for (const width of [NaN, -1, 0, Infinity, '2', true, null])
+  for (const width of widths)
     for (const [name, spec] of [
       ['barChart', barChart.spec],
       ['lineChart', lineChart.spec],
@@ -3816,21 +3805,43 @@ test("errorBars cap and width throw unless a number of pixels, a percent on bars
       errorBars: { ...SPREAD, cap: -1 },
     } as never),
   ).toThrow(/^barChart: group does not apply with errorBars/);
-  const el = host();
-  const c = barChart(el, { data: spans, ...BOX, errorBars: { ...SPREAD, cap: '50%' } });
-  const was = pixel(el, 50, 30).join();
-  for (const errorBars of [
-    { ...SPREAD, cap: '150%' },
-    { ...SPREAD, cap: NaN },
-    { ...SPREAD, width: 0 },
-    { ...SPREAD, cap: true },
-  ])
-    expect(() => c.update({ errorBars } as never)).toThrow(/^barChart: errorBars\./);
-  expect(pixel(el, 50, 30).join()).toBe(was);
-  const line = lineChart(host(), { data: spans, y: 'mean', ...BOX, errorBars: SPREAD });
-  expect(() => line.update({ errorBars: { ...SPREAD, cap: '50%' } } as never)).toThrow(
-    'lineChart: errorBars.cap takes a percent only on bars',
-  );
+  for (const [name, draw, own] of [
+    ['barChart', barChart, { errorBars: { ...SPREAD, cap: '50%', width: 4 } }],
+    ['lineChart', lineChart, { y: 'mean', errorBars: { ...SPREAD, width: 4 } }],
+    ['scatterChart', scatterChart, { x: 'dose', errorBars: { ...SPREAD, width: 4 } }],
+  ] as const) {
+    const el = host();
+    const c = (draw as typeof barChart)(el, { data: spans, ...BOX, ...own } as never);
+    const was = painted(el);
+    const rejected = (errorBars: object, thrown: string | RegExp) => {
+      expect(
+        () => c.update({ errorBars: { ...SPREAD, ...errorBars } } as never),
+        String(Object.values(errorBars)),
+      ).toThrow(thrown);
+      expect(painted(el), `${name} ${String(Object.values(errorBars))}`).toBe(was);
+    };
+    for (const cap of caps)
+      rejected(
+        { cap },
+        name === 'barChart'
+          ? new RegExp(`^barChart: errorBars.cap ${pixels.source}`)
+          : new RegExp(`^${name}: errorBars.cap takes a number of pixels from 0 up$`),
+      );
+    for (const width of widths)
+      rejected({ width }, `${name}: errorBars.width takes a number of pixels above 0`);
+    if (name !== 'barChart') rejected({ cap: '50%' }, `${name}: errorBars.cap takes a percent only on bars`);
+    for (const color of [5, true, null, {}, [PURE]]) {
+      const wrong = `${name}: errorBars.color takes a colour`;
+      expect(() => draw.spec({ data: spans, ...own, errorBars: { ...SPREAD, color } } as never)).toThrow(
+        wrong,
+      );
+      rejected({ color }, wrong);
+    }
+    for (const color of ['', 'no colour'])
+      expect(() =>
+        draw.spec({ data: spans, ...own, errorBars: { ...SPREAD, color } } as never),
+      ).not.toThrow();
+  }
 });
 
 test("barChart errorBars cap '100%' on one series with stack: true is its bar's width, as wide as the stack lays it", () => {
@@ -5116,6 +5127,57 @@ test('error bar ends on a dodged barChart: the keys stop on a category with ends
   await keys('{ArrowUp}');
   expect(said(el)).toEqual(['q', 'a: – (1 – 3)', 'b: – (2 – 4)']);
   expect(ringOf(el)[1]).toBe(70);
+  // With cap '100%' the stem stands on its bar's box as drawn, which snaps to the pixels, not on its fractional middle.
+  const rings = new Map<number, number[]>();
+  for (const gl of [false, true])
+    for (const [d, drawn] of [
+      [0.008, true],
+      [0.07, true],
+      [0.175, true],
+      [0.22, false],
+    ] as const) {
+      const el = host();
+      const rest = Array.from({ length: gl ? 10_000 : 5 }, (_, i) => ({
+        c: 'c' + i,
+        s: 'a',
+        v: 1,
+        lo: 0,
+        hi: 2,
+      }));
+      barChart(el, {
+        data: [
+          { c: 'p', s: 'a', v: 5, lo: 4, hi: 6 },
+          { c: 'p', s: 'b', v: 6, lo: 5, hi: 7 },
+          { c: 'q', s: 'a', v: null, lo: 1, hi: 3 },
+          { c: 'q', s: 'b', v: null, lo: 2, hi: 4 },
+          ...rest,
+        ],
+        x: 'c',
+        y: 'v',
+        series: 's',
+        errorBars: { ...ENDS, width: 2, cap: '100%' },
+        maxBarWidth: 10,
+        legend: false,
+        theme: { ...light, text: PURE },
+        ...BOX,
+        ...TEN,
+        view: { x: [1 + d, 4.5 + d] },
+      });
+      expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2')).toBe(gl);
+      const stem = [...Array(20).keys()].filter(x => near(pixel(el, x, 70, +gl), [...rgb(PURE), 255]));
+      groupOf(el).focus();
+      await keys('{Home}');
+      const at = `${d}, WebGL: ${gl}`;
+      if (!drawn) {
+        expect(said(el)[0], at).not.toBe('q');
+        if (!gl) expect(stem, at).toEqual([]);
+        continue;
+      }
+      expect(said(el)[0], at).toBe('q');
+      // A stem 2 px wide stands between its two columns, the first of them cut off at the plot's edge.
+      if (!gl) rings.set(d, [stem.at(-1)!, 70]);
+      expect(ringOf(el), at).toEqual(rings.get(d));
+    }
 });
 
 test('error bar ends: a series named low keeps its value and its own ends apart in the nearest table', async () => {

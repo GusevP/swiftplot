@@ -543,7 +543,7 @@ export type ErrorBars<F> = {
   cap?: number;
   /** The width of the lines in CSS pixels. Anything but a finite number above 0 throws. @default 1 */
   width?: number;
-  /** A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. */
+  /** A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws. */
   color?: string;
 };
 export type BarErrorBars<F> = Omit<ErrorBars<F>, 'cap'> & {

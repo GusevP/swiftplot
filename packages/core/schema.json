@@ -2432,7 +2432,7 @@
                   "exclusiveMinimum": 0
                 },
                 "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
                   "type": "string"
                 }
               },
@@ -2845,7 +2845,7 @@
                   "exclusiveMinimum": 0
                 },
                 "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
                   "type": "string"
                 }
               },
@@ -7589,7 +7589,7 @@
                   "exclusiveMinimum": 0
                 },
                 "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
                   "type": "string"
                 },
                 "low": {
@@ -8025,7 +8025,7 @@
                   "exclusiveMinimum": 0
                 },
                 "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
                   "type": "string"
                 },
                 "low": {
@@ -10175,7 +10175,7 @@
                   "exclusiveMinimum": 0
                 },
                 "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
                   "type": "string"
                 },
                 "axis": {
@@ -10580,7 +10580,7 @@
                   "exclusiveMinimum": 0
                 },
                 "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere.",
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
                   "type": "string"
                 },
                 "axis": {

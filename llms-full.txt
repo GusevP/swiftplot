@@ -524,6 +524,7 @@ the fields with their kinds and says which prop to pass.
 | line, bar | `errorBars.axis applies to scatterChart only` | `errorBars.axis` given | leave out `axis` |
 | line, bar, scatter | `cap takes a number of pixels from 0 up`, `width takes a number of pixels above 0` | an `errorBars.cap` that is negative, `NaN`, infinite or not a number, on a bar chart also not a percent from `'0%'` to `'100%'` written as digits and `%`; an `errorBars.width` of 0 or less, `NaN`, infinite or not a number; at build or in `update()`, and in `errorBars()` on `plot()` | pass a number of pixels, a cap from 0 and a width above 0, or on bars a percent such as `'50%'` |
 | line, scatter | `errorBars.cap takes a percent only on bars` | a percent such as `'50%'` as `errorBars.cap`, which has no bar to be a share of | pass a cap in pixels, such as 4 |
+| line, bar, scatter | `errorBars.color takes a colour` | an `errorBars.color` that is not a string, at build or in `update()` | pass a CSS colour, or leave it out |
 | scatter | `does not apply to shape 'tick'` | `ring`, `shapes` or a field of `r` with ticks | leave the prop out |
 | scatter | `tickWidth applies to shape 'tick' only` | `tickWidth` with another `shape`, or none | pass `shape: 'tick'`, or leave out `tickWidth` |
 | scatter | `tickWidth takes 0 or more` | a negative or infinite `tickWidth`, or one that is not a number | pass 0 or more |

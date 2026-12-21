@@ -187,6 +187,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'cap takes a number of pixels from 0 up': () => ({ errorBars: { ...spread, cap: -1 } }),
   'width takes a number of pixels above 0': () => ({ errorBars: { ...spread, width: 0 } }),
   'errorBars.cap takes a percent only on bars': () => ({ errorBars: { ...spread, cap: '50%' } }),
+  'errorBars.color takes a colour': () => ({ errorBars: { ...spread, color: 1 } }),
   "yAxis.scale 'log' does not apply to a text y": () => ({ y: 't', yAxis: { scale: 'log' } }),
   "y2Axis.align 'zero' does not apply to a text y": () => ({
     y: 't',

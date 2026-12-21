@@ -105,11 +105,14 @@ test.each(fixtures.valid.map(f => [`${f.chart} ${JSON.stringify(f.props).slice(0
 );
 
 test("the schema's percent cap is the grammar the bar chart reads", () => {
-  const patterns = [...JSON.stringify(schema).matchAll(/"pattern":"((?:[^"\\]|\\.)*)"/g)].map(m =>
-    JSON.parse(`"${m[1]}"`),
-  );
-  expect(patterns.length).toBeGreaterThan(0);
-  for (const p of patterns) expect(p).toBe(PERCENT.source);
+  type Cap = { anyOf: { type: string; pattern?: string }[] };
+  const branches = (
+    schema.$defs.bar as unknown as { anyOf: { properties: { errorBars?: { properties: { cap: Cap } } } }[] }
+  ).anyOf.flatMap(b => b.properties.errorBars ?? []);
+  const strings = branches.flatMap(b => b.properties.cap.anyOf.filter(c => c.type === 'string'));
+  expect(branches.length).toBeGreaterThan(0);
+  expect(strings).toHaveLength(branches.length);
+  for (const s of strings) expect(s.pattern).toBe(PERCENT.source);
   const taken = ['0%', '50%', '12.5%', '100%', '100.0%', '05%'];
   const refused = [' 50%', '+50%', '50 %', '1e1%', '150%', '100.5%', '.5%', '50.%', '50', '-0%', '%'];
   for (const s of taken) expect(PERCENT.test(s), s).toBe(true);
