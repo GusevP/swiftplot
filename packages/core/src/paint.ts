@@ -178,14 +178,16 @@ export function rgbaOf(ctx: CanvasRenderingContext2D | undefined, color: string)
   return typeof ctx.fillStyle === 'string' && read.every(Number.isFinite) ? read : undefined;
 }
 
+/** An rgbaOf() colour as red, green and blue painted over white, as a surface of no opacity is no dark one. */
+export const overWhite = (c: number[]) => c.slice(0, 3).map(v => v * c[3]! + 1 - c[3]!);
+
 /**
- * Whether a CSS colour, such as a theme's surface, is dark: black on it has less contrast than white. Its own colour
- * is read, by rgbaOf(), not one blended with what is behind it; false where rgbaOf() reads none, and for a colour of
- * no opacity.
+ * Whether a CSS colour, such as a theme's surface, is dark: black on it has less contrast than white. Its colour is
+ * read by rgbaOf() and painted over white; false where rgbaOf() reads none.
  */
 export function isDark(ctx: CanvasRenderingContext2D | undefined, color: string) {
   const c = rgbaOf(ctx, color);
-  return !!c?.[3] && (luminance(c) + 0.05) ** 2 < 0.0525;
+  return !!c && (luminance(overWhite(c)) + 0.05) ** 2 < 0.0525;
 }
 
 /**

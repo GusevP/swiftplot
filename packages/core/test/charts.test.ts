@@ -11393,6 +11393,28 @@ test.each([
   },
 );
 
+test("the tooltip's and the loupe's shadow read a translucent surface over white", () => {
+  for (const [surface, want] of [
+    ['rgba(0, 0, 0, 0.2)', LIGHT_SHADOW],
+    ['rgba(0, 0, 0, 0.8)', DARK_SHADOW],
+    ['rgba(0, 0, 0, 0)', LIGHT_SHADOW],
+    ['rgba(255, 255, 255, 0.5)', LIGHT_SHADOW],
+  ] as const) {
+    const el = under('');
+    lineChart(el, {
+      width: 300,
+      height: 200,
+      animate: false,
+      data: pair(),
+      y: ['a', 'b'],
+      loupe: true,
+      theme: { ...light, surface },
+    });
+    hover(el, 150, 100);
+    expect([tipBoxOf(el)!, loupeBox(el)!].map(shadowAlphas), surface).toEqual([want, want]);
+  }
+});
+
 test("the tooltip's and the loupe's shadow follow the surface through update({ theme }) and a refresh() that reads a new --swiftplot-surface", () => {
   const el = under('');
   const c = lineChart(el, {

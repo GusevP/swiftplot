@@ -1,6 +1,6 @@
 import type { Grouped } from '../features/tooltip.js';
 import { heatmap, readOn } from '../marks/heatmap.js';
-import { isDark, palette as builtIn, rgbaOf } from '../paint.js';
+import { isDark, overWhite, palette as builtIn, rgbaOf } from '../paint.js';
 import { sequential, type ColorScale } from '../scales/color.js';
 import { light } from '../theme.js';
 import { band } from '../scales/band.js';
@@ -59,8 +59,7 @@ const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i]! 
 function rampOf(ctx: CanvasRenderingContext2D | undefined, first: string, surface: string): ColorScale {
   const read = (css: string, or: string) => rgbaOf(ctx, css) ?? rgbaOf(undefined, or)!;
   const [s, c] = [read(surface, light.surface), read(first, builtIn[0]!)];
-  // Over white, as a surface of no opacity is no dark one.
-  const back = s.slice(0, 3).map(v => v * s[3]! + 1 - s[3]!);
+  const back = overWhite(s);
   const own = mix(back, c.slice(0, 3), c[3]!);
   const deep = +isDark(undefined, hex(back));
   return sequential({ stops: [hex(mix(back, own, 0.1)), hex(own), hex(mix(own, [deep, deep, deep], 0.45))] });
