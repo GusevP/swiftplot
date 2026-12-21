@@ -3795,15 +3795,20 @@ test('errorBars color takes any CSS colour, its alpha on canvas, WebGL, toBlob a
     expect(lastHit(onHover)).toMatchObject({ mark: { type: 'errorBars' }, color: RED });
   }
   const el = host();
-  barChart(el, { ...props(1), width: 300, height: 200, loupe: { zoom: 2 } } as never);
-  hover(el, 150, 60);
+  barChart(el, { ...props(1), width: 600, height: 400, loupe: { zoom: 2 } } as never);
+  hover(el, 300, 120);
+  await nextFrame();
+  expect(boxShows(loupeBox(el))).toBe(true);
   const lens = loupeBox(el)!.firstElementChild as HTMLCanvasElement;
   const d = lens.getContext('2d')!.getImageData(0, 0, lens.width, lens.height).data;
-  const ground = [...d.subarray(0, 3)];
-  let whisker = 0;
-  for (let i = 0; i < d.length; i += 4)
-    if (ground.every((g, k) => Math.abs(d[i + k]! - g * 0.4) <= 3)) whisker++;
-  expect(whisker).toBeGreaterThan(0);
+  // The lens is transparent off the marks, so a blank lens counts no whisker pixel.
+  let [whisker, bar] = [0, 0];
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b, alpha] = d.subarray(i, i + 4);
+    if (!r && !g && !b && alpha! >= 150 && alpha! <= 156) whisker++;
+    if (r === 255 && !g && !b && alpha === 255) bar++;
+  }
+  expect([whisker > 0, bar > 0]).toEqual([true, true]);
 });
 
 test('errorBars color on a line and a scatter replaces the series colour, and left out keeps it', () => {
