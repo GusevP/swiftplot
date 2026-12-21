@@ -21,6 +21,8 @@ import type { Accessor, Data } from './source.js';
 type AxisProps = {
   /** The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name. */
   label?: string | false;
+  /** The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size. */
+  tickPadding?: number;
 };
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it. */

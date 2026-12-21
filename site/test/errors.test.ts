@@ -344,6 +344,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'integer does not apply to a log scale': () => ({ yAxis: { scale: 'log', integer: true } }),
   'maxTicks does not apply to a log scale': () => ({ yAxis: { scale: 'log', maxTicks: 5 } }),
   'maxTicks takes a whole number, 2 or more': () => ({ yAxis: { maxTicks: 1 } }),
+  'tickPadding takes a number of pixels from 0 up': () => ({ xAxis: { tickPadding: -1 } }),
   'domain must be above zero and finite on a log scale': () => ({ yAxis: { scale: 'log', domain: [0, 1] } }),
   "y2Axis.align 'zero' does not apply to a log": c => ({
     ...(c === 'comboChart' ? { y2Lines: 'close' } : { y2: 'close', series: undefined }),

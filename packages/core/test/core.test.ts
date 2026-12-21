@@ -34872,3 +34872,188 @@ test('fonts({ weight: 700, size: 16 }) writes the tooltip, the loupe caption and
   el.querySelector('button')!.click();
   expect(face(el.querySelector('td')!)).toEqual(['700', '16px']);
 });
+
+const PADDED = {
+  width: 300,
+  height: 200,
+  x: { domain: [0, 100], label: '' },
+  y: { domain: [0, 1], label: '' },
+  y2: { domain: [0, 1000], label: '' },
+  grid: false,
+  marks: [],
+} satisfies Options;
+const paddedChart = (options: Partial<Options>, css = '') => {
+  const el = inFamily(UI, css);
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const chart = plot(el, { ...PADDED, ...options, use: [onLayoutOf(onLayout)] });
+  const tickText = (transform: string) =>
+    [...el.querySelectorAll('div')].filter(
+      d => !d.children.length && d.style.transform.replace(/\s|px/g, '') === transform,
+    );
+  return {
+    el,
+    chart,
+    margin: () => onLayout.mock.lastCall![0].margin,
+    xLabels: () => tickText('translate(-50%,0)'),
+    xs: () => tickText('translate(-50%,0)').map(d => parseFloat(d.style.top)),
+    ys: () => tickText('translate(-100%,-50%)').map(d => parseFloat(d.style.left)),
+    y2s: () => tickText('translate(0,-50%)').map(d => parseFloat(d.style.left)),
+    titles: () =>
+      Object.fromEntries(
+        [...el.querySelectorAll('div')]
+          .filter(d => ['across', 'up', 'right'].includes(d.textContent!))
+          .map(d => [d.textContent, [parseFloat(d.style.left), parseFloat(d.style.top)]]),
+      ),
+  };
+};
+const atPx = (got: number[], want: number) => {
+  expect(got.length).toBeGreaterThan(0);
+  for (const v of got) expect(v).toBeCloseTo(want, 2);
+};
+
+test('tickPadding puts the x labels that far under the plot, the bottom margin as much deeper, on a band, a number and a time axis', () => {
+  for (const x of [
+    band({ label: '', categories: ['a', 'b', 'c'] }),
+    { domain: [0, 100] as [number, number], label: '' },
+    time({ label: '', domain: [Date.UTC(2024, 0, 1), Date.UTC(2024, 11, 1)] }),
+  ]) {
+    const base = paddedChart({ x });
+    const wide = paddedChart({ x: { ...x, tickPadding: 26 } });
+    expect(wide.margin().bottom).toBeCloseTo(base.margin().bottom + 18, 6);
+    atPx(base.xs(), 200 - base.margin().bottom + 8);
+    atPx(wide.xs(), 200 - wide.margin().bottom + 26);
+  }
+});
+
+test('tickPadding on y and y2 moves their labels sideways and widens the left and right margins by the difference', () => {
+  const base = paddedChart({});
+  const wide = paddedChart({ y: { ...PADDED.y, tickPadding: 26 }, y2: { ...PADDED.y2, tickPadding: 30 } });
+  expect(wide.margin().left).toBeCloseTo(base.margin().left + 18, 6);
+  expect(wide.margin().right).toBeCloseTo(base.margin().right + 22, 6);
+  atPx(wide.ys(), wide.margin().left - 26);
+  atPx(wide.y2s(), 300 - wide.margin().right + 30);
+  atPx(base.ys(), base.margin().left - 8);
+  atPx(base.y2s(), 300 - base.margin().right + 8);
+});
+
+test('where a long first x label sets the left margin, a y tickPadding inside it leaves the margin and still moves the labels', () => {
+  const x = band({ label: '', categories: [wideLabel('first', 240), 'b'] });
+  const base = paddedChart({ x });
+  const wide = paddedChart({ x, y: { ...PADDED.y, tickPadding: 26 } });
+  expect(base.margin().left).toBeGreaterThan(14 + 18 + 40);
+  expect(wide.margin().left).toBe(base.margin().left);
+  atPx(wide.ys(), wide.margin().left - 26);
+});
+
+test('tickPadding 0 puts the labels at the plot edge and is not taken for the default', () => {
+  const base = paddedChart({});
+  const flush = paddedChart({
+    x: { ...PADDED.x, tickPadding: 0 },
+    y: { ...PADDED.y, tickPadding: 0 },
+    y2: { ...PADDED.y2, tickPadding: 0 },
+  });
+  const [b, f] = [base.margin(), flush.margin()];
+  expect([f.bottom, f.left, f.right]).toEqual(
+    [b.bottom - 8, b.left - 8, b.right - 8].map(v => expect.closeTo(v, 6)),
+  );
+  atPx(flush.xs(), 200 - f.bottom);
+  atPx(flush.ys(), f.left);
+  atPx(flush.y2s(), 300 - f.right);
+});
+
+test('at a 16px font the gap left out is scaled with it, and a tickPadding given is raw pixels', () => {
+  const BIG = '--swiftplot-font-size: 16px';
+  const base = paddedChart({}, BIG);
+  atPx(base.xs(), 200 - base.margin().bottom + (8 * 16) / 12);
+  atPx(base.ys(), base.margin().left - (8 * 16) / 12);
+  const raw = paddedChart({ x: { ...PADDED.x, tickPadding: 8 }, y: { ...PADDED.y, tickPadding: 8 } }, BIG);
+  atPx(raw.xs(), 200 - raw.margin().bottom + 8);
+  atPx(raw.ys(), raw.margin().left - 8);
+  expect(raw.margin().bottom).toBeCloseTo(base.margin().bottom - (8 * 16) / 12 + 8, 6);
+});
+
+test('turned x labels at -45 and -90 move out as one row, turned as without tickPadding', () => {
+  for (const rotate of [-45, -90]) {
+    const x = { ...band({ label: '', categories: ['alpha', 'beta', 'gamma'] }), rotate };
+    const row = (o: ReturnType<typeof paddedChart>) =>
+      [...o.el.querySelectorAll('div')]
+        .filter(d => d.textContent && d.style.transform.includes(`rotate(${rotate}deg)`))
+        .map(d => [parseFloat(d.style.top) + o.margin().bottom, d.style.transform]);
+    const base = paddedChart({ x });
+    const wide = paddedChart({ x: { ...x, tickPadding: 26 } });
+    expect(wide.margin().bottom).toBeCloseTo(base.margin().bottom + 18, 6);
+    const [b, w] = [row(base), row(wide)];
+    expect(b.length).toBe(3);
+    expect(w.map(([, t]) => t)).toEqual(b.map(([, t]) => t));
+    w.forEach(([top], i) => expect(top).toBeCloseTo((b[i]![0] as number) + 18, 6));
+  }
+});
+
+test('under a pinned margin tickPadding moves the labels and leaves the margin and the three titles where they were', () => {
+  const margin = { top: 10, right: 12, bottom: 10, left: 12 };
+  const titled = {
+    margin,
+    x: { ...PADDED.x, label: 'across' },
+    y: { ...PADDED.y, label: 'up' },
+    y2: { ...PADDED.y2, label: 'right' },
+  };
+  const base = paddedChart(titled);
+  const wide = paddedChart({
+    ...titled,
+    x: { ...titled.x, tickPadding: 40 },
+    y: { ...titled.y, tickPadding: 40 },
+    y2: { ...titled.y2, tickPadding: 40 },
+  });
+  expect(wide.margin()).toEqual(base.margin());
+  expect(Object.keys(wide.titles()).sort()).toEqual(['across', 'right', 'up']);
+  expect(wide.titles()).toEqual(base.titles());
+  atPx(wide.xs(), 200 - 10 + 40);
+  atPx(wide.ys(), 12 - 40);
+  atPx(wide.y2s(), 300 - 12 + 40);
+});
+
+test('a hidden axis lays out as without tickPadding', () => {
+  const hidden = {
+    x: { ...PADDED.x, hidden: true },
+    y: { ...PADDED.y, hidden: true },
+    y2: { ...PADDED.y2, hidden: true },
+  };
+  const base = paddedChart(hidden);
+  const wide = paddedChart({
+    x: { ...hidden.x, tickPadding: 40 },
+    y: { ...hidden.y, tickPadding: 40 },
+    y2: { ...hidden.y2, tickPadding: 40 },
+  });
+  expect(wide.margin()).toEqual(base.margin());
+  expect(wide.el.innerHTML).toBe(base.el.innerHTML);
+});
+
+test('update() with an equal tickPadding lays out nothing; a new one moves the labels under a pinned margin', () => {
+  const margin = { top: 10, right: 10, bottom: 30, left: 30 };
+  const c = paddedChart({ margin, x: { ...PADDED.x, tickPadding: 12 } });
+  const [label] = c.xLabels();
+  expect(label).toBeDefined();
+  c.chart.update({ margin: { ...margin }, x: { ...PADDED.x, tickPadding: 12 } });
+  expect(label!.isConnected).toBe(true);
+  c.chart.update({ margin, x: { ...PADDED.x, tickPadding: 20 } });
+  expect(label!.isConnected).toBe(false);
+  expect(c.margin()).toEqual(margin);
+  atPx(c.xs(), 200 - 30 + 20);
+});
+
+test('toBlob draws the x labels where tickPadding puts them in the DOM', async () => {
+  const margin = { top: 10, right: 20, bottom: 60, left: 30 };
+  const firstInk = async (tickPadding: number) => {
+    const c = paddedChart({ margin, x: { ...PADDED.x, tickPadding } });
+    const png = await decode(await toBlob(c.chart, { scale: 1 }));
+    const r = boxIn(c.el, c.xLabels()[1]!);
+    expect(r.top).toBeCloseTo(200 - 60 + tickPadding, 0);
+    // Below the tick marks, which stay at the plot's edge.
+    for (let y = 200 - 60 + 6; y < 200; y++)
+      if (inBox(png, { left: r.left, right: r.right, top: y, bottom: y + 1 }).some(inky)) return y - r.top;
+    return Infinity;
+  };
+  const [near, far] = [await firstInk(8), await firstInk(30)];
+  expect(far).toBeLessThan(8);
+  expect(far).toBeCloseTo(near, 0);
+});

@@ -248,6 +248,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -543,6 +548,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -2043,6 +2053,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -2444,6 +2459,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -2885,6 +2905,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -3180,6 +3205,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -4544,6 +4574,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -4917,6 +4952,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -5330,6 +5370,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -5625,6 +5670,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -7150,6 +7200,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -7566,6 +7621,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -8038,6 +8098,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -8333,6 +8398,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -9698,6 +9768,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -10091,6 +10166,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -13005,6 +13085,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -13033,6 +13118,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "reverse": {
                   "description": "Runs the categories of y up from the bottom, the first lowest, where a list of them reads from the top: for an ordered scale such as Low, Medium, High. Horizontal bars' categories and a text y take it; a y of numbers or dates and upright bars throw.",
@@ -13129,6 +13219,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -13906,6 +14001,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -14691,6 +14791,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -14719,6 +14824,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -15088,6 +15198,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -15383,6 +15498,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -16208,6 +16328,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -16503,6 +16628,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -16809,6 +16939,11 @@
                   "type": "string"
                 }
               ]
+            },
+            "tickPadding": {
+              "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+              "type": "number",
+              "minimum": 0
             },
             "step": {
               "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",

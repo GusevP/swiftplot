@@ -2462,3 +2462,45 @@ test.each([
     expect(el.childElementCount).toBe(0);
   },
 );
+
+test.each([
+  ['no canvas', (): void => {}],
+  [
+    'a 2D context from a canvas mock',
+    (): void => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    },
+  ],
+] as const)(
+  'with %s, tickPadding on mount(), mountBare() and an easy chart is made, changed and destroyed',
+  (name, given) => {
+    given();
+    const seen = errors();
+    for (const [, door] of DOORS) {
+      const el = host();
+      const c = door(el, {
+        ...SIZE,
+        x: { domain: [0, 1], label: 'across', tickPadding: 20 },
+        y: { domain: [0, 1], label: 'up', tickPadding: 0 },
+        marks: RED_LINE,
+      });
+      expect(text(el)).toContain('across');
+      c.update({ x: { domain: [0, 1], label: 'across', tickPadding: 0 } });
+      c.destroy();
+      expect(el.childElementCount).toBe(0);
+    }
+    const el = host();
+    const c = lineChart(el, {
+      ...SIZE,
+      data: ramp(5),
+      xAxis: { tickPadding: 20 },
+      yAxis: { tickPadding: 0 },
+    });
+    expect(() => c.update({ xAxis: { tickPadding: -1 } })).toThrow(
+      'lineChart: xAxis.tickPadding takes a number of pixels from 0 up',
+    );
+    c.update({ xAxis: { tickPadding: 4 } });
+    c.destroy();
+    if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);

@@ -193,6 +193,7 @@ describe('extract()', () => {
     expect(names).toEqual([
       'xAxis',
       'xAxis.label',
+      'xAxis.tickPadding',
       'xAxis.rotate',
       'xAxis.step',
       'xAxis.integer',

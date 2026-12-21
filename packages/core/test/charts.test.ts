@@ -29233,3 +29233,134 @@ test("a crosshair() of its own, and mount()'s, follow the pointer", () => {
     expect(crossAt(el)).toBe(33);
   }
 });
+
+test('the easy axes hand tickPadding to their axes: xAxis, yAxis and y2Axis, lying bars, a heatmap and a box plot', () => {
+  const data = [0, 1, 2].map(t => ({ t, v: t, w: t * 10 }));
+  const named = [0, 1, 2].map(t => ({ c: `c${t}`, v: t }));
+  const pads = (o: Options) => [o.x?.tickPadding, o.y?.tickPadding, o.y2?.tickPadding];
+  expect(
+    pads(
+      lineChart.spec({
+        data,
+        x: 't',
+        y: 'v',
+        y2: 'w',
+        xAxis: { tickPadding: 0 },
+        yAxis: { tickPadding: 12.5 },
+        y2Axis: { tickPadding: 30 },
+      }),
+    ),
+  ).toEqual([0, 12.5, 30]);
+  expect(pads(lineChart.spec({ data, x: 't', y: 'v' }))).toEqual([undefined, undefined, undefined]);
+  const lying = barChart.spec({
+    data: named,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    xAxis: { tickPadding: 4 },
+    yAxis: { tickPadding: 6 },
+  });
+  expect('categories' in lying.y!).toBe(true);
+  expect(pads(lying)).toEqual([4, 6, undefined]);
+  expect(
+    pads(
+      heatmapChart.spec({
+        data: named,
+        x: 'c',
+        y: 'c',
+        value: 'v',
+        xAxis: { tickPadding: 3 },
+        yAxis: { tickPadding: 0 },
+      }),
+    ),
+  ).toEqual([3, 0, undefined]);
+  expect(
+    pads(boxPlotChart.spec({ data: [1, 2, 3, 9], xAxis: { tickPadding: 2 }, yAxis: { tickPadding: 5 } })),
+  ).toEqual([2, 5, undefined]);
+});
+
+test('an easy chart with tickPadding puts its labels that far from the plot and deepens the bottom margin by the difference', () => {
+  const data = [0, 1, 2].map(t => ({ t, v: t, w: t * 10 }));
+  const laid = (props: Partial<LineChartProps<typeof data>>) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    lineChart(el, {
+      data,
+      x: 't',
+      y: 'v',
+      y2: 'w',
+      width: 300,
+      height: 200,
+      animate: false,
+      onLayout,
+      ...props,
+    });
+    const { margin } = onLayout.mock.lastCall![0];
+    const at = (transform: string, read: (d: HTMLElement) => number) =>
+      [...el.querySelectorAll('div')]
+        .filter(
+          d => !d.children.length && d.textContent && d.style.transform.replace(/\s|px/g, '') === transform,
+        )
+        .map(read);
+    return {
+      margin,
+      x: at('translate(-50%,0)', d => parseFloat(d.style.top) - (200 - margin.bottom)),
+      y: at('translate(-100%,-50%)', d => margin.left - parseFloat(d.style.left)),
+      y2: at('translate(0,-50%)', d => parseFloat(d.style.left) - (300 - margin.right)),
+    };
+  };
+  const base = laid({});
+  const wide = laid({ xAxis: { tickPadding: 26 }, yAxis: { tickPadding: 26 }, y2Axis: { tickPadding: 0 } });
+  expect(wide.margin.bottom).toBeCloseTo(base.margin.bottom + 18, 6);
+  for (const [o, want] of [
+    [base, [8, 8, 8]],
+    [wide, [26, 26, 0]],
+  ] as const)
+    (['x', 'y', 'y2'] as const).forEach((k, i) => {
+      expect(o[k].length).toBeGreaterThan(0);
+      for (const v of o[k]) expect(v).toBeCloseTo(want[i]!, 2);
+    });
+});
+
+test('a sparkline given an x axis with tickPadding moves its labels; one without an x axis draws as before', () => {
+  const data = [3, 1, 4, 1, 5];
+  const bottomOf = (props: Partial<LineChartProps<number[]>>) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    lineChart(el, { data, sparkline: true, width: 200, height: 80, animate: false, onLayout, ...props });
+    const labels = [...el.querySelectorAll('div')].filter(
+      d =>
+        !d.children.length &&
+        d.textContent &&
+        d.style.transform.replace(/\s|px/g, '') === 'translate(-50%,0)',
+    );
+    const { margin } = onLayout.mock.lastCall![0];
+    return { margin, tops: labels.map(d => parseFloat(d.style.top) - (80 - margin.bottom)) };
+  };
+  const plain = bottomOf({ xAxis: {} });
+  const padded = bottomOf({ xAxis: { tickPadding: 20 } });
+  expect(plain.tops.length).toBeGreaterThan(0);
+  for (const t of plain.tops) expect(t).toBeCloseTo(8, 2);
+  for (const t of padded.tops) expect(t).toBeCloseTo(20, 2);
+  expect(padded.margin.bottom).toBeCloseTo(plain.margin.bottom + 12, 6);
+  expect(bottomOf({}).tops).toEqual([]);
+});
+
+test.each(['xAxis', 'yAxis', 'y2Axis'] as const)(
+  'a %s.tickPadding that is negative, NaN, infinite or not a number throws at build and in update(), the chart left as it was',
+  k => {
+    const data = [0, 1, 2].map(t => ({ t, v: t, w: t * 10 }));
+    const props = { data, x: 't', y: 'v', y2: 'w', width: 300, height: 200, animate: false } as const;
+    const message = `lineChart: ${k}.tickPadding takes a number of pixels from 0 up`;
+    const el = host();
+    const chart = lineChart(el, { ...props, [k]: { tickPadding: 4 } });
+    const before = el.innerHTML;
+    for (const tickPadding of [-1, -0.001, NaN, Infinity, -Infinity, '8' as never, null as never]) {
+      expect(() => lineChart.spec({ ...props, [k]: { tickPadding } })).toThrow(message);
+      expect(() => chart.update({ [k]: { tickPadding } })).toThrow(message);
+      expect(el.innerHTML).toBe(before);
+    }
+    chart.update({ [k]: { tickPadding: 0 } });
+    expect(el.innerHTML).not.toBe(before);
+  },
+);
