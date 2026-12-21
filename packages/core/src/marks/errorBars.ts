@@ -81,13 +81,17 @@ export function standing(
     return [(a + b) / 2, (share * (b - a)) / 2] as const;
   };
   const isWhole = (i: number) => Number.isFinite(at[i]) && Number.isFinite(from[i]) && Number.isFinite(to[i]);
-  const stemsIn = (view: View, box: Float64Array | undefined) =>
-    box &&
+  const stemsIn = (view: View, box: () => Float64Array | undefined) =>
+    bars &&
     ((i: number) => {
-      const p = spot(view, box, 0, i)[0];
+      const p = spot(view, box(), 0, i)[0];
       return upright ? (p - view.ox) / view.kx : (view.oy - p) / view.ky;
     });
-  const answers = (view: View, moved: number, box: Float64Array | undefined): Pick<Prepared, 'hit'> => {
+  const answers = (
+    view: View,
+    moved: number,
+    boxOf: () => Float64Array | undefined,
+  ): Pick<Prepared, 'hit'> => {
     const { ox, kx, oy, ky, dpr, left, top, width: w, height: h } = view;
     return {
       hit(px, py, max) {
@@ -101,6 +105,7 @@ export function standing(
         const along = (c: number) => (upright ? oy - c * ky : ox + c * kx) / dpr;
         // Only this close to its strokes, so a bar or dot it stands on keeps the rest of its body.
         const reach = Math.min(max, 4) + width / 2;
+        const box = boxOf();
         let best = Infinity;
         let row = -1;
         for (let i = 0; i < at.length; i++) {
@@ -172,7 +177,7 @@ export function standing(
       const { ctx, dpr, ox, kx, oy, ky } = view;
       const shift = place?.(view) ?? 0;
       const box = bars?.boxes(view);
-      if (!view.aside) [moved, stood] = [shift, stemsIn(view, box)];
+      if (!view.aside) [moved, stood] = [shift, stemsIn(view, () => box)];
       const path = new Path();
       for (let i = 0; i < at.length; i++) {
         // Canvas ignores a moveTo with a NaN in it, and the next lineTo would then join two rows.
@@ -204,7 +209,7 @@ export function standing(
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        ...answers(view, shift, box),
+        ...answers(view, shift, () => box),
       };
     },
     gl: {
@@ -213,7 +218,8 @@ export function standing(
       under: true,
       prepare(view, { gl }) {
         moved = place?.(view) ?? 0;
-        const box = bars?.boxes(view);
+        let built: Float64Array | undefined;
+        const box = () => (built ??= bars?.boxes(view));
         if (!view.aside) stood = stemsIn(view, box);
         const shift: [number, number] = upright ? [moved * view.kx, 0] : [0, -moved * view.ky];
         const { draw, once } = rows.on(view, gl, color, overhang);

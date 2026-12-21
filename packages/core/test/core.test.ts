@@ -115,6 +115,8 @@ import { columns, extent, hull, span, turnAt, type Curve } from '../src/marks/co
 import { glLayer } from '../src/gl.js';
 import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
+import { laidBars } from '../src/marks/bar.js';
+import { standing } from '../src/marks/errorBars.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { estimated, fontFrom, fontOf, textWidth } from '../src/text.js';
@@ -30548,6 +30550,46 @@ test("a loupe frame leaves a capped dodge's error bars standing where they stood
   await nextFrame();
   expect(read()).toEqual(before);
 });
+
+test.each([false, true])(
+  "percent-capped error bars on WebGL build their bars' boxes for a hit or stand(), not for a pan, lying: %s",
+  async lying => {
+    const n = 10_000;
+    const at = Float64Array.from({ length: n }, (_, i) => i);
+    const [lo, hi] = [new Float64Array(n).fill(0.2), new Float64Array(n).fill(0.8)];
+    const laid = laidBars({ color: RED, horizontal: lying }, { at, slot: 0, of: 1 });
+    let built = 0;
+    const bars = { ...laid, boxes: (v: Parameters<typeof laid.boxes>[0]) => (built++, laid.boxes(v)) };
+    const ends = lying ? { y: at, x1: lo, x2: hi } : { x: at, y1: lo, y2: hi };
+    const k = standing({ ...ends, color: RED, share: 0.5 }, undefined, bars);
+    let onGl = 0;
+    const mark: Mark = { ...k, gl: { ...k.gl!, prepare: (v, gl) => (onGl++, k.gl!.prepare(v, gl)) } };
+    const [along, across] = lying ? (['x', 'y'] as const) : (['y', 'x'] as const);
+    let internals!: Internals;
+    plot(host(), {
+      ...frame,
+      [along]: { domain: [0, 1], label: '' },
+      [across]: { domain: [-0.5, n - 0.5], label: '' },
+      view: { [across]: [99.5, 119.5] },
+      marks: [mark],
+      use: [grab(c => (internals = c))],
+    });
+    for (const w of [
+      [109.5, 129.5],
+      [200.5, 210.5],
+    ] as const) {
+      internals.propose({ [across]: w });
+      await nextFrame();
+    }
+    expect(onGl).toBeGreaterThanOrEqual(3);
+    expect(built).toBe(0);
+    const hit = lying ? internals.hit(50, internals.yPx(205), 4) : internals.hit(internals.xPx(205), 50, 4);
+    expect(hit?.row).toBe(205);
+    expect(built).toBe(1);
+    expect(mark.stand!(205)).toBeCloseTo(205, 1);
+    expect(built).toBe(1);
+  },
+);
 
 test("a loupe frame leaves the strength a stack's total is inked at, which every member last drew at on the chart", async () => {
   const el = uiHost();
