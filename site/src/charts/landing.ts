@@ -180,7 +180,7 @@ const tiles: Record<string, (el: HTMLElement) => void> = {
     ),
   box: el =>
     easy(
-      ({ c }) => ({ data: boxes, colors: [c[0]!], ...flat }),
+      ({ c }) => ({ data: boxes, colors: [c[1]!], ...flat }),
       p => boxPlotChart(el, p),
     ),
   sankey: el =>

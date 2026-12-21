@@ -22,6 +22,7 @@ type Tile = {
   tile?: string;
   state?: Record<string, unknown>;
   props?: Record<string, unknown>;
+  tint?: 2;
   span?: true;
   caption?: { count: string; text: string };
 };
@@ -37,7 +38,7 @@ const wall: Tile[] = [
   { label: 'Radar', tile: 'radar', example: 'radar' },
   { label: 'Scatter', example: 'scatter-large' },
   { label: 'Heatmap', tile: 'heat', example: 'heatmap' },
-  { label: 'Box plot', tile: 'box', example: 'box-plot' },
+  { label: 'Box plot', tile: 'box', example: 'box-plot', tint: 2 },
   {
     label: 'Sankey',
     tile: 'sankey',
@@ -48,14 +49,14 @@ const wall: Tile[] = [
   { label: 'Treemap', tile: 'treemap', example: 'treemap' },
   { label: 'Sunburst', tile: 'sunburst', example: 'sunburst' },
   { label: 'Line', example: 'line-from-rows' },
-  { label: 'Histogram', tile: 'hist', example: 'histogram' },
+  { label: 'Histogram', tile: 'hist', example: 'histogram', tint: 2 },
   { label: 'Radial bars', tile: 'radial', example: 'radial-bars' },
   { label: 'Stacked bars', example: 'bar-grouped', state: { stack: true } },
   { label: 'Step line', example: 'line-zoom', state: { curve: 'step' } },
   { label: 'Funnel', tile: 'funnel', example: 'funnel' },
   { label: 'Band', tile: 'band', example: 'line-band', state: { curve: true } },
   { label: 'Error bars', tile: 'error', example: 'error-bars' },
-  { label: 'Combo', example: 'combo-stacked', props: { yAxis: { label: false } } },
+  { label: 'Combo', example: 'combo-stacked', props: { yAxis: { label: false } }, tint: 2 },
   { label: 'Candlestick', example: 'candlesticks' },
   {
     label: 'Line',
@@ -117,7 +118,7 @@ const fromRows = examples.get('line-from-rows')!;
       <div class="wall">
         {
           wall.map(t => (
-            <a href={href(t)} class:list={{ wide: t.span }}>
+            <a href={href(t)} class:list={{ wide: t.span }} data-tint={t.tint}>
               <div
                 class="chart"
                 data-tile={t.tile}

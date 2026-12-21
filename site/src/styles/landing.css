@@ -223,6 +223,7 @@
 }
 
 .wall a {
+  --tint: var(--c1);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -230,6 +231,10 @@
   background: var(--surface);
   color: var(--ink);
   font-size: var(--step-ui);
+}
+
+.wall [data-tint='2'] {
+  --tint: var(--c2);
 }
 
 .wall .wide {
@@ -265,7 +270,7 @@
   bottom: -3px;
   width: 1.5rem;
   height: 2px;
-  background: var(--c1);
+  background: var(--tint);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.15s;
