@@ -15703,12 +15703,12 @@ test.each([
     };
     const { el } = opened();
     expect(shows(el, RED)).toBe(false);
-    await vi.waitFor(() => expect(shows(el, RED)).toBe(true));
+    await expect.poll(() => shows(el, RED)).toBe(true);
     hover(el, px, py);
     expect(tipRows(el)).toEqual(text);
     expect(linesShown(el)).toBe(crossed ? 1 : 0);
     const blue = () => shows(el, BLUE);
-    await vi.waitFor(() => expect(blue()).toBe(false));
+    await expect.poll(blue).toBe(false);
     groupOf(el).focus();
     await keys('{ArrowRight}');
     expect(said(el).at(-1)).toContain('kg');
@@ -28282,7 +28282,7 @@ test("a loupe over lying bars shows all of x and whole category groups up y, mov
       hover(el, px, py);
       await nextFrame();
       // A paint slower than a frame, as on a loaded machine, keeps the window hidden until the mouse rests.
-      await vi.waitFor(() => expect(plotted().style.display).not.toBe('none'));
+      await expect.poll(() => plotted().style.display).not.toBe('none');
       const r = plotted().firstElementChild!.getBoundingClientRect();
       const box = loupeBox(el)!;
       const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
