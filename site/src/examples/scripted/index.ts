@@ -96,6 +96,19 @@ export const scripted: readonly ScriptedExample[] = [
   {
     kind: 'scripted',
     group: 'Line',
+    tags: ['large', 'zoom'],
+    id: 'line-million',
+    title: 'A line of a million points',
+    summary: 'A random walk of a million steps as one line that stays quick to zoom and pan.',
+    notes: [
+      'data is an object of two typed arrays, x and y, so no row object is made for any of the million points.',
+      'The line is cut to one minimum and maximum per pixel column of the chart, so a pan or a zoom redraws a path as wide as the plot, not a million points.',
+      'Hold Ctrl or Cmd and scroll over the plot to zoom, or pinch on a touch screen; drag to pan.',
+    ],
+  },
+  {
+    kind: 'scripted',
+    group: 'Line',
     tags: ['click'],
     id: 'line-hit',
     title: 'How far the pointer reaches',

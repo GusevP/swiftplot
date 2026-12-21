@@ -34,6 +34,7 @@ A chart made with no options looks designed: the easy charts' defaults below, an
 - A guide, The default look: what a chart looks like with no options, which prop or CSS variable changes each part, what has no option and how to do it instead, a tile, the look of 0.18 and a design of your own. `llms-full.txt` has the same as "Changing the look", with three whole designs, and two more mistakes to avoid: passing the props that are now defaults, and looking for `fill` or `lineWidth` on `areaChart`.
 - A dashboard in Next.js has a tile of its own: a card with `sparkline`, which needs no prop for its look.
 - Examples: A design of your own, a line, three lines and bars with buttons for named designs, Default, 0.18, Tile, Night and Print, and a Random one. The landing page's charts are drawn in the same look.
+- Examples: A line of a million points, a random walk given as two typed arrays, which the landing page's 1M tile links to.
 
 ## 0.18.1 - 2026-12-20
 

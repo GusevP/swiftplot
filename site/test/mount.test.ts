@@ -25,7 +25,7 @@ beforeEach(() => {
   chart.update.mockClear();
   chart.destroy.mockClear();
   plot.mockClear();
-  vi.stubGlobal('document', { documentElement: root });
+  vi.stubGlobal('document', { documentElement: root, getElementById: () => null });
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#000000' }));
   vi.stubGlobal(
     'MutationObserver',
@@ -367,7 +367,7 @@ test("the landing line, band and bars repeat the easy charts' look by hand", asy
     >;
 
   const easyLine = easy(charts.lineChart, 'line');
-  million({} as HTMLElement, {} as HTMLElement, []);
+  await million({} as HTMLElement, {} as HTMLElement, []);
   const walk = marks()[0]!.options;
   expect(walk.width).toBe(easyLine.width);
   type Drawn = { color: string; channels: { x: number[][]; y: number[][] }; prepare(view: object): unknown };

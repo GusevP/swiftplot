@@ -210,7 +210,7 @@ test('every wall tile links to a page that exists', async ({ page }) => {
   expect(links).toContain('/examples/line-zoom?curve=step');
   expect(links).toContain('/examples/pie-donut?inner=0.6');
   expect(links).toContain('/examples/line-band?curve=true');
-  expect(links).toContain('/examples/line-zoom?curve=linear');
+  expect(links).toContain('/examples/line-million');
 
   await page.locator('.wall a', { hasText: 'Stacked bars' }).click();
   await expect(page).toHaveURL(/\/examples\/bar-grouped\?stack=true$/);

@@ -50,6 +50,9 @@ import loupeJs from './loupe-own-badge/chart.js?raw';
 import designReact from './own-design/Chart.tsx?raw';
 import designVue from './own-design/Chart.vue?raw';
 import designJs from './own-design/chart.js?raw';
+import millionReact from './line-million/Chart.tsx?raw';
+import millionVue from './line-million/Chart.vue?raw';
+import millionJs from './line-million/chart.js?raw';
 
 /** The files of each hand-written example, as the page shows them. */
 export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, string>>>> = {
@@ -70,4 +73,5 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'line-hit': { js: hitJs, react: hitReact, vue: hitVue },
   'loupe-own-badge': { js: loupeJs, react: loupeReact, vue: loupeVue },
   'own-design': { js: designJs, react: designReact, vue: designVue },
+  'line-million': { js: millionJs, react: millionReact, vue: millionVue },
 };

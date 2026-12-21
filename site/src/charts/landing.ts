@@ -68,20 +68,12 @@ function draw(el: HTMLElement, build: Build, fixed: Omit<Options, 'marks'> = {})
   return chart;
 }
 
-function walk(n: number) {
-  const next = seeded(42);
-  const x = new Float64Array(n);
-  const y = new Float64Array(n);
-  for (let i = 0, v = 0; i < n; i++) {
-    v += next() - 0.5;
-    x[i] = i;
-    y[i] = v;
-  }
-  return { x, y };
-}
-
-let millionWalk: ReturnType<typeof walk> | undefined;
-const aMillion = () => (millionWalk ??= walk(1_000_000));
+type Walk = { x: Float64Array; y: Float64Array };
+const lineMillion = Object.values(
+  import.meta.glob<{ walk: (n: number) => Walk }>('../examples/scripted/line-million/chart.js'),
+)[0]!;
+let millionWalk: Promise<Walk> | undefined;
+const aMillion = () => (millionWalk ??= lineMillion().then(m => m.walk(1_000_000)));
 
 const t = seq(40, i => i);
 const columns = 10;
@@ -256,9 +248,11 @@ const tiles: Record<string, (el: HTMLElement) => void> = {
       p => scatterChart(el, p),
     ),
   big: el =>
-    easy(
-      ({ c }) => ({ data: aMillion(), sparkline: true, colors: [c[0]!] }),
-      p => lineChart(el, p),
+    void aMillion().then(data =>
+      easy(
+        ({ c }) => ({ data, sparkline: true, colors: [c[0]!] }),
+        p => lineChart(el, p),
+      ),
     ),
 };
 
@@ -276,8 +270,13 @@ export function tile(el: HTMLElement): void {
   tiles[id!]!(el);
 }
 
-export function million(el: HTMLElement, count: HTMLElement, sizes: readonly HTMLButtonElement[]): void {
-  let shown = aMillion();
+export async function million(
+  el: HTMLElement,
+  count: HTMLElement,
+  sizes: readonly HTMLButtonElement[],
+): Promise<void> {
+  const { walk } = await lineMillion();
+  let shown = await aMillion();
   const build: Build = ({ c }) => ({
     marks: [line({ ...shown, color: c[0]!, label: 'Walk', width: 2, fill: gradient(0.18, 0) })],
     description: `A random walk of ${whole(shown.x.length)} points`,
@@ -288,9 +287,9 @@ export function million(el: HTMLElement, count: HTMLElement, sizes: readonly HTM
     use: [zoom({ wheel: 'plain' }), hover({ mode: 'x', title: whole, value: v => v.toFixed(2) })],
   });
   for (const button of sizes)
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       const n = Number(button.dataset.n);
-      shown = n === 1_000_000 ? aMillion() : walk(n);
+      shown = n === 1_000_000 ? await aMillion() : walk(n);
       chart.update({ ...build(look()), view: {} });
       count.textContent = `${whole(n)} points`;
       for (const other of sizes) other.setAttribute('aria-pressed', String(other === button));
