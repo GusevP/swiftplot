@@ -258,18 +258,19 @@ const laidIn = (
     } as Laid;
   });
   const n = values[0]?.length ?? 0;
-  const ends = stacked && (!!text || shaped.some(o => o.radius));
-  // Per row, the last member above zero and the last below, -1 for none: the stack's outer ends.
-  const [over, under] = ends ? [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)] : [];
   const [at, value] = text ? [new Float64Array(n), new Float64Array(n)] : [];
-  let said: Said | undefined;
-  if (over && under) {
+  let ends: [Int32Array, Int32Array] | undefined;
+  // Per row, the last member above zero and the last below, -1 for none: the stack's outer ends. Made at the first
+  // read, as WebGL bars, which stay square, read none.
+  const scan = () => {
+    if (ends) return ends;
+    const [over, under] = (ends = [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)]);
     for (let i = 0; i < n; i++) {
       let up = 0;
       let down = 0;
       let shown = 0;
-      for (const [k, m] of values.entries()) {
-        const v = m[i]!;
+      for (let k = 0; k < values.length; k++) {
+        const v = values[k]![i]!;
         if (!Number.isFinite(v)) continue;
         shown++;
         if (v < 0) [down, under[i]] = [down + v, k];
@@ -280,22 +281,25 @@ const laidIn = (
       value[i] = shown ? up + down : NaN;
       at[i] = value[i]! < 0 ? down : up;
     }
-    if (text && at && value) {
-      const k = Uint32Array.from(value, (v, i) => {
-        const end = v < 0 ? under[i]! : over[i]!;
-        return end < 0 ? members.length - 1 : end;
-      });
-      said = {
-        text,
-        at,
-        value,
-        on: { k, members: shaped },
-        rotate: lead.textRotate,
-        drop: lead.textOverlap,
-        format: lead.textFormat,
-        ...(members.length === 1 && { cap: lead.textAt }),
-      };
-    }
+    return ends;
+  };
+  let said: Said | undefined;
+  if (text && at && value) {
+    const [over, under] = scan();
+    const k = Uint32Array.from(value, (v, i) => {
+      const end = v < 0 ? under[i]! : over[i]!;
+      return end < 0 ? members.length - 1 : end;
+    });
+    said = {
+      text,
+      at,
+      value,
+      on: { k, members: shaped },
+      rotate: lead.textRotate,
+      drop: lead.textOverlap,
+      format: lead.textFormat,
+      ...(members.length === 1 && { cap: lead.textAt }),
+    };
   }
   return shaped.map((o, i) => ({
     ...(stacked
@@ -303,8 +307,11 @@ const laidIn = (
           o,
           values[i],
           i === members.length - 1 ? said : undefined,
-          over && under && o.radius
-            ? Uint8Array.from(over, (k, j) => +(k === i || under[j] === i))
+          o.radius
+            ? (j: number) => {
+                const [over, under] = scan();
+                return over[j] === i || under[j] === i;
+              }
             : undefined,
         )
       : make(o)),
@@ -489,8 +496,8 @@ export function bar(o: BarOptions): Mark {
   };
 }
 
-/** `outer`: for a member of a stack, whether each row's segment ends the stack on its side of zero. */
-function make(o: BarOptions, value?: Col, stacked?: Said, outer?: Uint8Array): Mark {
+/** `outer`: for a member of a stack, whether a row's segment ends the stack on its side of zero. */
+function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) => boolean): Mark {
   const { color, colors, alpha = 1 } = o;
   const own = bounds(o);
   const { x1, x2, y2 } = own;
@@ -675,7 +682,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: Uint8Array): M
       !(flat ? beyond(ox + v * kx, view.left, view.width) : beyond(oy - v * ky, view.top, view.height))
         ? r
         : 0;
-    const [a, b] = [end(near, !outer && near !== 0), end(far, outer ? !!outer[i] : true)];
+    const [a, b] = [end(near, !outer && near !== 0), end(far, outer ? outer(i) : true)];
     if (!a && !b) return path.rect(l, t, w, h);
     // Top left, top right, bottom right, bottom left.
     if (flat) {

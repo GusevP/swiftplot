@@ -7748,6 +7748,20 @@ test('heatmapChart paints its default ramp on the light and the dark theme, and 
   expect([shows(black, '#ff7373'), shows(black, '#8c0000')]).toEqual([true, false]);
 });
 
+test("heatmapChart's default ramp on a translucent surface heads its deep step by that surface over white, as its low step", () => {
+  const ramp = (surface: string) => {
+    const el = host();
+    heatmapChart(el, { ...BOX, data: loads(), theme: { ...light, surface } });
+    return legendColors(el);
+  };
+  for (const [translucent, opaque] of [
+    ['rgba(0, 0, 0, 0.2)', '#ccc'],
+    ['rgba(0, 0, 0, 0.8)', '#333'],
+    ['rgba(0, 0, 0, 0)', '#fff'],
+  ])
+    expect(ramp(translucent!), translucent).toBe(ramp(opaque!));
+});
+
 test("heatmapChart's default ramp follows a surface's CSS variable after refresh(), and comes back when color is cleared", () => {
   const el = host();
   el.style.setProperty('--surface', '#fff');
@@ -23226,6 +23240,7 @@ const LOOKED = (o: Options) =>
 test('a lineChart of one series is 2 px, smooth and tinted by default; several series, y2, compare and lineWidth 0 have no tint; a combo and an area are smooth', () => {
   const one = { data: BOTH, y: 'sun' } as const;
   expect(LOOKED(lineChart.spec(one))).toEqual([['sun', 2, monotoneX, true]]);
+  expect(LOOKED(lineChart.spec({ ...one, fill: null as never }))).toEqual([['sun', 2, monotoneX, true]]);
   expect(LOOKED(lineChart.spec({ ...one, y: ['sun', 'rain'] }))).toEqual([
     ['sun', 2, monotoneX, undefined],
     ['rain', 2, monotoneX, undefined],

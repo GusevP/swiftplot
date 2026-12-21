@@ -62,7 +62,7 @@ function rampOf(ctx: CanvasRenderingContext2D | undefined, first: string, surfac
   // Over white, as a surface of no opacity is no dark one.
   const back = s.slice(0, 3).map(v => v * s[3]! + 1 - s[3]!);
   const own = mix(back, c.slice(0, 3), c[3]!);
-  const deep = +isDark(ctx, surface);
+  const deep = +isDark(undefined, hex(back));
   return sequential({ stops: [hex(mix(back, own, 0.1)), hex(own), hex(mix(own, [deep, deep, deep], 0.45))] });
 }
 
