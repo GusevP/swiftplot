@@ -1,25 +1,61 @@
-export function whileVisible(el: Element, step: (now: number) => void): void {
+/** Calls `sync` with whether `el` is on screen in a shown tab without reduced motion, each time any of the three changes. */
+function watchShown(el: Element, sync: (run: boolean) => void): void {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let shown = false;
+  const check = () => sync(shown && !document.hidden && !reduced.matches);
+  new IntersectionObserver(entries => {
+    shown = entries.at(-1)?.isIntersecting ?? false;
+    check();
+  }).observe(el);
+  document.addEventListener('visibilitychange', check);
+  reduced.addEventListener('change', check);
+}
+
+export function whileVisible(el: Element, step: (now: number) => void): void {
   let frame = 0;
   const loop = (now: number) => {
     step(now);
     frame = requestAnimationFrame(loop);
   };
-  const sync = () => {
-    const run = shown && !document.hidden && !reduced.matches;
+  watchShown(el, run => {
     if (run && !frame) frame = requestAnimationFrame(loop);
     if (!run && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
     }
+  });
+}
+
+/**
+ * Calls `tick` once `el` has been on screen, in a shown tab, without reduced motion and with `held()` false, for `ms`;
+ * then again `ms` later. Any stop drops the count, so a start counts a fresh `ms`. Call the returned `sync` when `held` may have changed.
+ */
+export function everyWhileVisible(
+  el: Element,
+  ms: number,
+  tick: () => void,
+  held: () => boolean,
+): () => void {
+  let run = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const sync = () => {
+    const go = run && !held();
+    if (go && !timer)
+      timer = setTimeout(() => {
+        timer = undefined;
+        tick();
+        sync();
+      }, ms);
+    if (!go && timer) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
   };
-  new IntersectionObserver(entries => {
-    shown = entries.at(-1)?.isIntersecting ?? false;
+  watchShown(el, shown => {
+    run = shown;
     sync();
-  }).observe(el);
-  document.addEventListener('visibilitychange', sync);
-  reduced.addEventListener('change', sync);
+  });
+  return sync;
 }
 
 const margin = 200;

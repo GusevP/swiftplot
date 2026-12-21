@@ -47,7 +47,7 @@ const random = seeded(7);
 const seq = (n: number, f: (i: number) => number) => Float64Array.from({ length: n }, (_, i) => f(i));
 const whole = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
-const look = (): Look => {
+export const look = (): Look => {
   const style = getComputedStyle(root);
   return {
     c: ['--c1', '--c2', '--c3', '--c4', '--c5'].map(name => style.getPropertyValue(name).trim()),

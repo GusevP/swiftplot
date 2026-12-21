@@ -408,6 +408,87 @@
   letter-spacing: -0.01em;
 }
 
+.design {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px 32px;
+  margin-top: 48px;
+}
+
+.design .panel {
+  padding: 16px;
+  background: var(--surface);
+}
+
+#design-chart {
+  height: 300px;
+}
+
+.design .controls {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.design .controls button {
+  border: 0;
+  padding: 0.55rem 0.85rem;
+  background: var(--tone);
+  color: var(--ink);
+  font: 500 var(--step-small) / 1 var(--font-sans);
+  cursor: pointer;
+}
+
+.design .controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.design .snip {
+  display: flex;
+  flex-direction: column;
+  height: 332px;
+  margin-top: 0;
+}
+
+.design .snip header {
+  gap: 10px;
+}
+
+.design .swatches {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+.design .swatch {
+  width: 12px;
+  height: 12px;
+}
+
+.design pre {
+  flex: 1;
+  min-height: 0;
+}
+
+.design .note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: var(--step-small);
+}
+
+.design .note a {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+@media (max-width: 1000px) {
+  .design {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .feat,
 .bench {
   display: grid;

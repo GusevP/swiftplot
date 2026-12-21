@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { whileNear, whileVisible } from '../src/charts/visible';
+import { everyWhileVisible, whileNear, whileVisible } from '../src/charts/visible';
 
 let queued: Map<number, FrameRequestCallback>;
 let seen: (shown: boolean) => void;
@@ -218,4 +218,70 @@ test('a dropped load asks the observer again, so a card that is back by then sti
   seen(true);
   await land();
   expect(mount).toHaveBeenCalledTimes(1);
+});
+
+test('a timed step comes after its time on screen, and each stop starts the count again', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const tick = vi.fn();
+  let held = false;
+  const sync = everyWhileVisible(el, 5000, tick, () => held);
+  vi.advanceTimersByTime(6000);
+  expect(tick).not.toHaveBeenCalled();
+
+  seen(true);
+  seen(true);
+  vi.advanceTimersByTime(4999);
+  expect(tick).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(tick).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(5000);
+  expect(tick).toHaveBeenCalledTimes(2);
+
+  vi.advanceTimersByTime(4000);
+  seen(false);
+  vi.advanceTimersByTime(20_000);
+  seen(true);
+  vi.advanceTimersByTime(4999);
+  expect(tick).toHaveBeenCalledTimes(2);
+  vi.advanceTimersByTime(1);
+  expect(tick).toHaveBeenCalledTimes(3);
+
+  vi.advanceTimersByTime(4000);
+  page.hidden = true;
+  page.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(20_000);
+  page.hidden = false;
+  page.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(4999);
+  expect(tick).toHaveBeenCalledTimes(3);
+  vi.advanceTimersByTime(1);
+  expect(tick).toHaveBeenCalledTimes(4);
+
+  vi.advanceTimersByTime(4000);
+  held = true;
+  sync();
+  vi.advanceTimersByTime(20_000);
+  held = false;
+  sync();
+  sync();
+  vi.advanceTimersByTime(4999);
+  expect(tick).toHaveBeenCalledTimes(4);
+  vi.advanceTimersByTime(1);
+  expect(tick).toHaveBeenCalledTimes(5);
+  expect(vi.getTimerCount()).toBe(1);
+  vi.useRealTimers();
+});
+
+test('a timed step never comes under reduced motion, and stops when it is turned on', () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const tick = vi.fn();
+  everyWhileVisible(el, 5000, tick, () => false);
+  seen(true);
+  vi.advanceTimersByTime(4000);
+  reduced = true;
+  motion.dispatchEvent(new Event('change'));
+  vi.advanceTimersByTime(20_000);
+  expect(tick).not.toHaveBeenCalled();
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
 });

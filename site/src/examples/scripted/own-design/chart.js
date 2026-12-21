@@ -99,13 +99,15 @@ const against = (
   }
 };
 
-/** A design drawn at random from bounded choices, so that every draw stays readable. @param {() => number} random @returns {Design} */
-export function randomDesign(random) {
+/**
+ * A design drawn at random from bounded choices, so that every draw stays readable.
+ * @param {() => number} random @param {boolean} [dark] a dark surface; left out, drawn at random too @returns {Design}
+ */
+export function randomDesign(random, dark = random() < 0.5) {
   /** @template T @param {readonly T[]} list @returns {T} */
   const pick = list => /** @type {T} */ (list[Math.floor(random() * list.length)]);
   const between = (/** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ step) =>
     +(from + Math.round((random() * (to - from)) / step) * step).toFixed(2);
-  const dark = random() < 0.5;
   const hue = Math.floor(random() * 360);
   const lightness = dark ? between(0.06, 0.16, 0.01) : between(0.94, 1, 0.01);
   const surface = hsl(hue, 0.25, lightness);

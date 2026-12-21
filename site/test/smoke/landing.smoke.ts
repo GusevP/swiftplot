@@ -6,6 +6,7 @@ import {
   hover,
   liveWebgl,
   seriesPixels,
+  settled,
   tooltipOf,
   watch,
   xTicks,
@@ -170,7 +171,7 @@ for (const [width, shown] of [
   });
 }
 
-test('the wall, the million points, the first-draw chart and the two code demos all draw, within eight WebGL contexts', async ({
+test('the wall, the million points, the first-draw chart, the design demo and the two code demos all draw, within eight WebGL contexts', async ({
   page,
 }) => {
   const errors = watch(page);
@@ -189,6 +190,7 @@ test('the wall, the million points, the first-draw chart and the two code demos 
     ...(await page.locator('.wall .chart').all()),
     page.locator('#million-chart'),
     page.locator('#first-draw'),
+    page.locator('#design-chart'),
     page.locator('#features .chart'),
     page.locator('#out-chart'),
   ])
@@ -460,4 +462,249 @@ test('the package manager picked rewrites every install line, is what Copy copie
   await expect(install.getByRole('button', { name: 'pnpm' })).toHaveAttribute('aria-pressed', 'true');
   await install.getByRole('button', { name: 'bun' }).click();
   await expect(install.locator('code')).toHaveText('bun add swiftplot', { useInnerText: true });
+});
+
+const seededRandom = (page: Page) =>
+  page.addInitScript(() => {
+    let seed = 7;
+    Math.random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
+
+/** The landing with a seeded Math.random and a clock the test moves on, scrolled to the design demo once it has drawn. */
+async function openDesign(page: Page) {
+  const errors = watch(page);
+  await seededRandom(page);
+  await page.clock.install();
+  await page.goto('/');
+  const demo = page.locator('#design');
+  const chart = page.locator('#design-chart');
+  await expectChartDrawn(page, chart);
+  await page.mouse.move(0, 0);
+  const props = demo.locator('pre code');
+  const toggle = demo.locator('[data-design="toggle"]');
+  return { errors, demo, chart, props, toggle, shown: async () => (await props.textContent())! };
+}
+
+const august = async (page: Page, chart: Locator) => {
+  const box = (await chart.locator('canvas').first().boundingBox())!;
+  await page.mouse.move(box.x + box.width - 40, box.y + box.height / 2);
+  await page.mouse.move(box.x + box.width - 30, box.y + box.height / 2);
+  const tip = tooltipOf(chart);
+  await expect(tip).toBeVisible();
+  return tip.textContent();
+};
+
+test('the design demo draws a new design after 5 s and again after 10 s, on one canvas, with August read the same', async ({
+  page,
+}) => {
+  const { errors, chart, props, shown } = await openDesign(page);
+  await chart
+    .locator('canvas')
+    .first()
+    .evaluate(c => Object.assign(window, { designCanvas: c }));
+  const canvases = await chart.locator('canvas').count();
+  expect(await shown()).toBe('{}');
+  const first = await august(page, chart);
+  for (const value of ['204', '108', '58']) expect(first).toContain(value);
+  await page.mouse.move(0, 0);
+
+  let before = await settled(chart);
+  let was = await shown();
+  for (const step of [1, 2]) {
+    await page.clock.fastForward(4000);
+    expect(await shown(), `step ${step}, at 4 s`).toBe(was);
+    await page.clock.fastForward(1100);
+    await expect(props).not.toHaveText(was);
+    const design = JSON.parse(await shown());
+    expect(design.colors).toHaveLength(3);
+    expect(Object.keys(design)).toEqual(expect.arrayContaining(['theme', 'colors', 'curve', 'lineWidth']));
+    const swatches = await page
+      .locator('#design .swatch')
+      .evaluateAll(s => s.map(e => getComputedStyle(e).backgroundColor));
+    const rgb = (hex: string) => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
+    expect(swatches).toEqual(design.colors.map(rgb));
+    await expect.poll(async () => (await chart.screenshot()).equals(before)).toBe(false);
+    expect(await chart.locator('canvas').count()).toBe(canvases);
+    expect(
+      await chart
+        .locator('canvas')
+        .first()
+        .evaluate(c => c === (window as unknown as { designCanvas: unknown }).designCanvas),
+    ).toBe(true);
+    expect(await august(page, chart)).toBe(first);
+    before = await settled(chart);
+    was = await shown();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('Pause holds the design, Next draws one and stays paused, Copy copies what is shown and pauses, Resume waits a fresh 5 s', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { errors, demo, props, toggle, shown } = await openDesign(page);
+  await toggle.click();
+  await expect(toggle).toHaveText('Resume');
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe('{}');
+
+  await demo.getByRole('button', { name: 'Next design' }).click();
+  await expect(props).not.toHaveText('{}');
+  await expect(toggle).toHaveText('Resume');
+  const next = await shown();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+
+  await toggle.click();
+  await expect(toggle).toHaveText('Pause');
+  await demo.getByRole('button', { name: 'Copy' }).click();
+  await expect(toggle).toHaveText('Resume');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(JSON.parse(copied)).toEqual(JSON.parse(next));
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+
+  await toggle.click();
+  await page.clock.fastForward(4000);
+  expect(await shown()).toBe(next);
+  await page.clock.fastForward(1100);
+  await expect(props).not.toHaveText(next);
+  expect(errors).toEqual([]);
+});
+
+test('the design demo waits while it is scrolled away or its tab is hidden', async ({ page }) => {
+  const { errors, props, shown } = await openDesign(page);
+  const frames = () =>
+    page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.evaluate(() => scrollTo(0, 0));
+  await frames();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe('{}');
+  await page.locator('#design-chart').scrollIntoViewIfNeeded();
+  await frames();
+  await page.clock.fastForward(5100);
+  await expect(props).not.toHaveText('{}');
+
+  const was = await shown();
+  const hide = (hidden: boolean) =>
+    page.evaluate(hidden => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  await hide(true);
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(was);
+  await hide(false);
+  await page.clock.fastForward(5100);
+  await expect(props).not.toHaveText(was);
+  expect(errors).toEqual([]);
+});
+
+test('under reduced motion the design demo starts paused and Next still works; turning it on stops the rotation', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { errors, demo, props, toggle, shown } = await openDesign(page);
+  await expect(toggle).toHaveText('Resume');
+  await expect(toggle).toBeDisabled();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe('{}');
+  await demo.getByRole('button', { name: 'Next design' }).click();
+  await expect(props).not.toHaveText('{}');
+  const next = await shown();
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect(toggle).toHaveText('Pause');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(toggle).toHaveText('Resume');
+  await page.clock.fastForward(12_000);
+  expect(await shown()).toBe(next);
+  expect(errors).toEqual([]);
+});
+
+test('each design is dark on the dark site and light on the light one, and a theme switch draws one in the new family', async ({
+  page,
+}) => {
+  const { errors, demo, props, shown } = await openDesign(page);
+  const panelDark = () =>
+    demo.locator('.panel').evaluate(p => {
+      const [r, g, b] = getComputedStyle(p).backgroundColor.match(/\d+/g)!.map(Number) as [
+        number,
+        number,
+        number,
+      ];
+      return (r + g + b) / 3 < 128;
+    });
+  await demo.getByRole('button', { name: 'Next design' }).click();
+  await expect(props).not.toHaveText('{}');
+  expect(await panelDark()).toBe(false);
+  const light = await shown();
+  await page.getByRole('button', { name: 'Dark' }).click();
+  await expect(props).not.toHaveText(light);
+  expect(await panelDark()).toBe(true);
+  for (let i = 0; i < 3; i++) {
+    const was = await shown();
+    await demo.getByRole('button', { name: 'Next design' }).click();
+    await expect(props).not.toHaveText(was);
+    expect(await panelDark()).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('keyboard focus into the design demo pauses it, and its buttons work from the keyboard', async ({
+  page,
+}) => {
+  const { errors, demo, props, toggle } = await openDesign(page);
+  await demo.locator('h2').click();
+  await page.keyboard.press('Tab');
+  await expect(toggle).toHaveText('Resume');
+  await page.clock.fastForward(12_000);
+  await expect(props).toHaveText('{}');
+  for (
+    let i = 0;
+    i < 20 &&
+    !(await demo.getByRole('button', { name: 'Next design' }).evaluate(b => b === document.activeElement));
+    i++
+  )
+    await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(props).not.toHaveText('{}');
+  await page.keyboard.press('Shift+Tab');
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(toggle).toHaveText('Pause');
+  expect(errors).toEqual([]);
+});
+
+test('at 360 px the design demo stacks chart, controls and code, and nothing scrolls sideways', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/');
+  const demo = page.locator('#design');
+  await demo.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  const [chart, controls, code] = await Promise.all(
+    ['.panel', '.controls', '.snip'].map(async s => (await demo.locator(s).boundingBox())!),
+  );
+  expect(chart.y < controls.y && controls.y < code.y).toBe(true);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+  ).toBe(true);
+  const over = await demo.evaluate(d =>
+    [...d.querySelectorAll('*')]
+      .map(e => e.getBoundingClientRect().right - document.documentElement.clientWidth)
+      .filter(x => x > 0.5),
+  );
+  expect(over).toEqual([]);
 });

@@ -1,5 +1,6 @@
 ---
 import DataDownload from '../components/DataDownload.astro';
+import DesignDemo from '../components/DesignDemo.astro';
 import ExampleCode from '../components/ExampleCode.astro';
 import InstallLine from '../components/InstallLine.astro';
 import ManagerPick from '../components/ManagerPick.astro';
@@ -187,6 +188,7 @@ const fromRows = examples.get('line-from-rows')!;
         </ul>
       </div>
     </section>
+    <DesignDemo />
     <section class="part" id="features">
       <h2>Switch things on. One prop each.</h2>
       <p class="lede">
@@ -275,6 +277,7 @@ const fromRows = examples.get('line-from-rows')!;
 <script>
   import '../scripts/copy';
   import '../scripts/example';
+  import { designDemo } from '../charts/design';
   import { firstDrawChart, million, tile } from '../charts/landing';
   import { load, mountExample } from '../charts/mount';
   import { swarm } from '../charts/swarm';
@@ -304,6 +307,7 @@ const fromRows = examples.get('line-from-rows')!;
   );
   const perf = document.getElementById('first-draw')!;
   whenNear(perf, () => firstDrawChart(perf));
+  designDemo(document.getElementById('design')!);
   const out = document.getElementById('out-chart')!;
   whenNear(out, () => void load('line-from-rows').then(definition => mountExample(out, definition, {})));
 
