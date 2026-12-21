@@ -35273,6 +35273,27 @@ test('plot().update from bar(o) to noHit(bar(o)) and back replaces the mark, the
   expect([answer(), drawn()]).toEqual([0, before]);
 });
 
+test('a mark whose own options name noHit answers and lights, and plot().update to noHit() of it and back changes that', () => {
+  const own = bar({ x1: [1], x2: [4], y: [0.8], color: RED, hoverColor: BLUE, noHit: true } as never);
+  const onHover = vi.fn();
+  const el = host();
+  const c = plot(el, { ...frame, marks: [own], use: [onHoverOf(onHover), hoverFocus()] });
+  const read = () => {
+    hover(el, 20, 50);
+    hover(el, 25, 50);
+    return [(onHover.mock.lastCall![0] as Hover).hit?.row ?? null, pixel(el, 25, 50)];
+  };
+  const lit = [0, [0, 0, 255, 255]];
+  expect((own.options as { noHit?: unknown }).noHit).toBe(true);
+  expect(read()).toEqual(lit);
+  c.update({ marks: [noHit(own)] });
+  expect(read()).toEqual([null, [255, 0, 0, 255]]);
+  c.update({ marks: [noHit(own)] });
+  expect(read()).toEqual([null, [255, 0, 0, 255]]);
+  c.update({ marks: [own] });
+  expect(read()).toEqual(lit);
+});
+
 test('noHit() on WebGL dots leaves them no hit, drawn on the layer still', () => {
   const answer = (quiet: boolean) => {
     const { mark } = magnified();

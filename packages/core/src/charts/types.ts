@@ -533,7 +533,7 @@ type Compare = {
   compare?: { days: number; label?: string };
 };
 type PointerHit = {
-  /** Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws. @default true */
+  /** Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own; with `series` the chart's alone applies. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws. @default true */
   hit?: boolean;
 };
 export type ErrorBars<F> = {

@@ -648,7 +648,7 @@ export function xy(
     const lined = kind === 'line' || kind === 'combo';
     for (const g of [p, ...list(p.y), ...list(p.y2)]) {
       const hit = typeof g === 'object' && g !== null ? (g as { hit?: unknown }).hit : undefined;
-      if (hit != null && typeof hit !== 'boolean') throw new Error(`${name}: hit takes true or false`);
+      if (hit !== undefined && typeof hit !== 'boolean') throw new Error(`${name}: hit takes true or false`);
     }
     if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
     const lying = kind === 'bar' && !!p.horizontal;

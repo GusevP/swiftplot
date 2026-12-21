@@ -22119,7 +22119,7 @@ test.each([
     expect(lastHit(onHover)!.mark.key).toBe(key);
     c.update({ hit: false });
     expect(read(1)).toEqual([undefined, undefined, '']);
-    for (const hit of [undefined, false, true, null]) {
+    for (const hit of [undefined, false, true]) {
       c.update({ hit });
       expect(read(1), String(hit)).toEqual(hit === false ? [undefined, undefined, ''] : [1, 1, 'pointer']);
     }
@@ -29965,14 +29965,49 @@ test('stacked areas with hit: false on one entry light nothing inside that layer
   expect(alphas(quiet, 3)).toEqual(alphas(quiet));
 });
 
+// Home, Right twice, Down to the other series, Left twice: b has no value at x 1.
 test.each([
-  ['barChart', barChart, { y: ['a', 'b'] }],
-  ['lineChart', lineChart, { y: ['a', 'b'] }],
-  ['comboChart', comboChart, { lines: 'a', bars: 'b' }],
-  ['scatterChart', scatterChart, { y: 'a' }],
+  [
+    'barChart',
+    barChart,
+    { y: ['a', 'b'] },
+    ['0 | a: 1 | b: 3', '1 | a: 2', '2 | a: 3 | b: 1', 'b | 2 | a: 3 | b: 1', '1 | a: 2', '0 | a: 1 | b: 3'],
+  ],
+  [
+    'lineChart',
+    lineChart,
+    { y: ['a', 'b'] },
+    [
+      '0 | a: 1 | b: 3',
+      '1 | a: 2 | b: –',
+      '2 | a: 3 | b: 1',
+      'b | 2 | a: 3 | b: 1',
+      '0 | a: 1 | b: 3',
+      '0 | a: 1 | b: 3',
+    ],
+  ],
+  [
+    'comboChart',
+    comboChart,
+    { lines: 'a', bars: 'b' },
+    [
+      '0 | b: 3 | a: 1',
+      '2 | b: 1 | a: 3',
+      '2 | b: 1 | a: 3',
+      'a | 2 | b: 1 | a: 3',
+      '1 | a: 2',
+      '0 | b: 3 | a: 1',
+    ],
+  ],
+  [
+    'scatterChart',
+    scatterChart,
+    { y: 'a' },
+    ['a: 0, 1', 'a: 1, 2', 'a: 2, 3', 'a: 2, 3', 'a: 1, 2', 'a: 0, 1'],
+  ],
 ] as const)(
   '%s with hit: false keeps its tooltip by x, legend, table and every key stop, read alike',
-  async (_, chart, fields) => {
+  async (_, chart, fields, stops) => {
     const read = async (hit?: boolean) => {
       const el = host();
       const c = (chart as unknown as Loose)(el, {
@@ -29990,16 +30025,22 @@ test.each([
       viewData(el).click();
       const table = dataOf(el);
       groupOf(el).focus();
-      await keys('{Home}');
-      const steps = [said(el)];
-      for (let k = 0; k < 5; k++) {
-        await keys('{ArrowRight}');
-        steps.push(said(el));
+      const steps = [];
+      for (const key of [
+        '{Home}',
+        '{ArrowRight}',
+        '{ArrowRight}',
+        '{ArrowDown}',
+        '{ArrowLeft}',
+        '{ArrowLeft}',
+      ]) {
+        await keys(key);
+        steps.push(said(el).join(' | '));
       }
       return { tip, legend, table, steps };
     };
     const plain = await read();
-    expect(new Set(plain.steps).size).toBeGreaterThan(2);
+    expect(plain.steps).toEqual(stops);
     const quiet = await read(false);
     // A scatter's tooltip shows what is nearest, which a silenced series no longer is.
     expect(quiet).toEqual(chart === scatterChart ? { ...plain, tip: [] } : plain);
@@ -30103,7 +30144,7 @@ test.each([
     const data = [{ t: 1, v: 2 }];
     const role = Object.keys(fields)[0]!;
     const wrong = new RegExp(`^${name}: hit takes true or false$`);
-    for (const hit of ['no', 0, 1, {}]) {
+    for (const hit of ['no', 0, 1, {}, null]) {
       const entry = { [role]: { field: 'v', label: 'V', hit } };
       expect(() => make.spec({ data, x: 't', ...fields, hit })).toThrow(wrong);
       expect(() => make.spec({ hit })).toThrow(wrong);
@@ -30116,7 +30157,7 @@ test.each([
       expect(() => c.update(entry)).toThrow(wrong);
       expect(el.querySelector('canvas')).toBe(canvas);
     }
-    for (const hit of [true, false, null, undefined])
+    for (const hit of [true, false, undefined])
       expect(() =>
         make.spec({ data, x: 't', ...fields, [role]: { field: 'v', label: 'V', hit }, hit }),
       ).not.toThrow();
@@ -30200,11 +30241,95 @@ test('a line with hit: false answers through none of its error bars, as a silenc
   expect([at(), at(false)]).toEqual(['errorBars', null]);
 });
 
+test.each([
+  ['an upright bar', barChart, { data: spans, x: 'dose', y: 'mean', errorBars: SPREAD }],
+  [
+    "an upright bar with cap '50%'",
+    barChart,
+    { data: spans, x: 'dose', y: 'mean', errorBars: { ...SPREAD, cap: '50%' } },
+  ],
+  [
+    'a dodged bar',
+    barChart,
+    {
+      data: [
+        { dose: 'none', g: 'p', mean: 5, low: 4, high: 6 },
+        { dose: 'none', g: 'q', mean: 3, low: 2, high: 4 },
+      ],
+      x: 'dose',
+      y: 'mean',
+      series: 'g',
+      errorBars: SPREAD,
+    },
+  ],
+  ['a lying bar', barChart, { data: spans, x: 'dose', y: 'mean', horizontal: true, errorBars: SPREAD }],
+  ['a dot', scatterChart, { data: spans, x: 'dose', y: 'mean', errorBars: SPREAD }],
+  [
+    'a dot with error bars along x',
+    scatterChart,
+    { data: [{ x: 5, y: 5, low: 3, high: 7 }], x: 'x', y: 'y', errorBars: { ...SPREAD, axis: 'x' } },
+  ],
+] as const)('the error bars of %s with hit: false answer no pointer at their end', (_, chart, props) => {
+  const at = (hit?: boolean) => {
+    const onHover = vi.fn();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, {
+      ...BOX,
+      ...props,
+      onHover,
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c as never);
+    const k = i.marks().find(m => m.key?.startsWith('series:'))!;
+    const { px, py } = i.row(k, 0)!;
+    const lying = 'horizontal' in props || ('axis' in props.errorBars && props.errorBars.axis === 'x');
+    const high = props.data[0]!.high;
+    hover(el, lying ? i.xPx(high) : px, lying ? py : i.yPx(high));
+    return lastHit(onHover)?.mark.type ?? null;
+  };
+  expect([at(), at(false)]).toEqual(['errorBars', null]);
+});
+
+test("a scatter's ticks with hit: false answer no pointer, and keep their key stops, read alike", async () => {
+  const read = async (hit?: boolean) => {
+    const onHover = vi.fn();
+    const el = host();
+    const c = scatterChart(el, {
+      ...A11Y_BOX,
+      ...DOMAINS,
+      data: [
+        { x: 2, y: 2 },
+        { x: 8, y: 6 },
+      ],
+      x: 'x',
+      y: 'y',
+      shape: 'tick',
+      onHover,
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c);
+    const k = i.marks().find(m => m.type === 'ticks')!;
+    const { px, py } = i.row(k, 1)!;
+    hover(el, px, py);
+    const answer = lastHit(onHover)?.mark.type ?? null;
+    groupOf(el).focus();
+    const steps = [];
+    for (const key of ['{Home}', '{ArrowRight}']) {
+      await keys(key);
+      steps.push(said(el).join(' | '));
+    }
+    return { answer, steps };
+  };
+  const plain = await read();
+  expect(plain).toEqual({ answer: 'ticks', steps: ['y: 2, 2', 'y: 8, 6'] });
+  expect(await read(false)).toEqual({ ...plain, answer: null });
+});
+
 test("compare's earlier series answers as its series does, and a series field takes the chart's hit alone", () => {
   const silenced = (o: Options) =>
     o.marks
       .filter(m => m.key?.startsWith('series:'))
-      .map(m => [m.key, (m.options as { noHit?: true }).noHit ?? false]);
+      .map(m => [m.key, (m.options as { noHit?: unknown }).noHit !== undefined]);
   const data = days(4, i => ({ v: i + 1 }));
   const rows = days(4, i => ({ v: i + 1, s: i % 2 ? 'a' : 'b' }));
   const compare = { days: 2 };
