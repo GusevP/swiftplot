@@ -126,12 +126,14 @@ const fromRows = examples.get('line-from-rows')!;
                 data-props={t.props && JSON.stringify(t.props)}
                 inert
               />
-              <span class="kind">{t.label}</span>
-              {t.caption && (
-                <span class="fact">
-                  <span class="count">{t.caption.count}</span> {t.caption.text}
-                </span>
-              )}
+              <span class="foot">
+                <span class="kind">{t.label}</span>
+                {t.caption && (
+                  <span class="fact">
+                    <span class="count">{t.caption.count}</span> {t.caption.text}
+                  </span>
+                )}
+              </span>
             </a>
           ))
         }

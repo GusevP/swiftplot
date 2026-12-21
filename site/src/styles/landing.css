@@ -245,10 +245,16 @@
   height: calc(clamp(165px, 13vw, 190px) - 20px);
 }
 
+.wall .foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 10px;
+}
+
 .wall .kind {
   position: relative;
-  align-self: flex-start;
-  margin-top: 10px;
   font-weight: 500;
 }
 
@@ -270,7 +276,6 @@
 }
 
 .wall .fact {
-  margin-top: 2px;
   color: var(--muted);
   font-size: var(--step-small);
 }
