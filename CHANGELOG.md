@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-21
+
 ### Behaviour that changes
 
 A chart made with no options looks designed: the easy charts' defaults below, and the themes, `bar()`'s corners, `heatmap()`'s gap and the tooltip's box on `plot()`, `mount()` and `<Plot>` too. Each item gives its way back, or "none".
