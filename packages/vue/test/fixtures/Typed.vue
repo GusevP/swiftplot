@@ -103,6 +103,7 @@ const hosts = [
   <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
   <AreaChart :data="rows" x="date" y="api" stack points />
   <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
+  <ScatterChart :data="rows" x="date" y="api" shape="star4" :shapes="{ api: 'star4' }" />
   <LineChart :data="rows" x="date" y="api" :crosshair="false" />
   <AreaChart :data="rows" x="date" y="api" crosshair />
   <ComboChart :data="rows" x="date" lines="api" :crosshair="false" />

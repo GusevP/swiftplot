@@ -96,7 +96,18 @@ import type {
   TooltipSeries,
   ZoneOptions,
 } from '../src/index.js';
-import type { Annotate, GlLayer, Hold, Margin, Prepared, Reach, Room, Span, View } from '../src/types.js';
+import type {
+  Annotate,
+  DotShape,
+  GlLayer,
+  Hold,
+  Margin,
+  Prepared,
+  Reach,
+  Room,
+  Span,
+  View,
+} from '../src/types.js';
 import { captures } from '../src/chart.js';
 import { columns, extent, hull, span, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
@@ -20701,7 +20712,7 @@ test.each([0, 20])(
 );
 
 test('a dot answers inside its ring and its fractional radius, and one of radius 0 or below never inside it', () => {
-  for (const shape of ['circle', 'square', 'triangle', 'star'] as const) {
+  for (const shape of ['circle', 'square', 'triangle', 'star', 'star4'] as const) {
     const { chart } = internalsOf({
       marks: [dots({ x: [9, 9], y: [0.5, 0.2], r: [0, -2], ring: 6, shape, color: RED, label: 'ringed' })],
     });
@@ -20727,7 +20738,7 @@ test('a dot answers inside its ring and its fractional radius, and one of radius
 test('a glyph bigger than the reach answers inside where it is drawn, not across the circle through its corners', () => {
   // 40 px below the middle is inside a circle of radius 50, but past the triangle's side and the star's inner
   // corner, 25 px down, and the square's side, 35.4 px away.
-  const hits = (shape: 'circle' | 'square' | 'triangle' | 'star') => {
+  const hits = (shape: DotShape) => {
     const { chart } = internalsOf({
       marks: [dots({ x: [5], y: [0.5], r: [50], shape, color: RED, label: shape })],
     });
@@ -20743,6 +20754,7 @@ test('a glyph bigger than the reach answers inside where it is drawn, not across
   expect(hits('square')).toEqual([null, null, 0, null, 0]);
   expect(hits('triangle')).toEqual([null, null, 0, 0, null]);
   expect(hits('star')).toEqual([null, null, 0, 0, null]);
+  expect(hits('star4')).toEqual([0, 0, 0, 0, null]);
 });
 
 test('a ringed star answers on its painted ring tip, which reaches past its radius plus half the ring', () => {
@@ -20752,6 +20764,12 @@ test('a ringed star answers on its painted ring tip, which reaches past its radi
   expect(chart.hit(100, 63, 20)).toMatchObject({ row: 0, distance: 37 });
   expect(chart.hit(100, 61.5, 0)).toMatchObject({ row: 0, distance: 38.5 });
   expect(chart.hit(100, 60, 20)).toBeNull();
+  const four = internalsOf({
+    marks: [dots({ x: [5], y: [0.5], r: [30], ring: 8, shape: 'star4', color: RED, label: 'star4' })],
+  }).chart;
+  expect(four.hit(100, 59.5, 0)).toMatchObject({ row: 0, distance: 40.5 });
+  expect(four.hit(100, 58.5, 0)).toBeNull();
+  expect(four.hit(115, 85, 0)).toBeNull();
 });
 
 test('under a window a dot centred just outside the plot answers on its painted part only', () => {
@@ -22674,6 +22692,21 @@ const GLYPH_SAMPLES = {
       [-8.82, -12.14],
     ],
   },
+  star4: {
+    inside: [
+      [0, 0],
+      [0, -14],
+      [14, 0],
+      [0, 14],
+      [-14, 0],
+    ],
+    outside: [
+      [8, -8],
+      [8, 8],
+      [-8, 8],
+      [-8, -8],
+    ],
+  },
 } as const;
 
 /** A dot of radius r at the middle of the frame, n times over, so 20,000 and more draw on WebGL. */
@@ -22750,7 +22783,7 @@ test('a glyph dot with r of 0, negative or fractional, or a missing row, draws w
     [r[0], r[1]] = [0, -2];
     const y = new Float64Array(n).fill(0.5);
     y[2] = NaN;
-    for (const shape of ['square', 'triangle', 'star'] as const) {
+    for (const shape of ['square', 'triangle', 'star', 'star4'] as const) {
       const el = host();
       expect(() =>
         plot(el, { ...frame, marks: [dots({ x: new Float64Array(n).fill(5), y, r, color: RED, shape })] }),
@@ -22775,13 +22808,7 @@ test.each([
       copy.drawImage(el.querySelectorAll('canvas')[nth]!, at, at, side, side, 0, 0, side, side);
       return [...copy.getImageData(0, 0, side, side).data];
     };
-    const picture = (
-      x: number,
-      r: number,
-      shape: 'circle' | 'square' | 'triangle' | 'star',
-      selected: boolean,
-      ring?: number,
-    ) => {
+    const picture = (x: number, r: number, shape: DotShape, selected: boolean, ring?: number) => {
       const el = host();
       plot(el, {
         ...frame,
@@ -22801,7 +22828,7 @@ test.each([
       return block(el);
     };
     for (const ring of n > 1 ? [undefined] : [undefined, 6])
-      for (const shape of ['circle', 'square', 'triangle', 'star'] as const)
+      for (const shape of ['circle', 'square', 'triangle', 'star', 'star4'] as const)
         for (const selected of [false, true]) {
           const blank = picture(100, 0, shape, selected, ring);
           for (const r of [0, -2])
@@ -22812,6 +22839,25 @@ test.each([
         }
   },
 );
+
+test('a four-point star of r 1 or 0.5 paints, on the canvas and on WebGL', () => {
+  for (const [n, nth] of [
+    [1, 0],
+    [20_000, 1],
+  ] as const)
+    for (const r of [1, 0.5]) {
+      const el = host();
+      plot(el, { ...frame, marks: [glyphs(n, { shape: 'star4' }, r)] });
+      const dpr = devicePixelRatio;
+      const [at, side] = [Math.floor(47 * dpr), Math.ceil(6 * dpr)];
+      const copy = document.createElement('canvas').getContext('2d')!;
+      copy.drawImage(el.querySelectorAll('canvas')[nth]!, at, at, side, side, 0, 0, side, side);
+      expect(
+        copy.getImageData(0, 0, side, side).data.some((v, i) => i % 4 === 3 && v > 0),
+        `${n} ${r}`,
+      ).toBe(true);
+    }
+});
 
 test('a ring follows the glyph, and its mitred corner is not cut at the edge of the plot', () => {
   const el = host();
@@ -22858,7 +22904,7 @@ test('40,000 ringed glyph dots paint on the canvas in well under a second', () =
 
 test.each(['dot', 'tick', 'Square', ''])('dots({ shape: %j }) throws', shape => {
   expect(() => dots({ x: [0], y: [0], r: [3], color: RED, shape: shape as 'square' })).toThrow(
-    "shape takes 'circle', 'square', 'triangle' or 'star'",
+    "shape takes 'circle', 'square', 'triangle', 'star' or 'star4'",
   );
 });
 
@@ -22876,6 +22922,25 @@ test('the legend swatch of a glyph dot is the glyph; a circle or no shape keeps 
   expect(swatch({ shape: 'square' })).toEqual(['rgb(255, 0, 0)', 16]);
   expect(swatch({ shape: 'triangle' })).toEqual(['rgb(255, 0, 0)', 12]);
   expect(swatch({ shape: 'star' })).toEqual(['rgb(255, 0, 0)', 20]);
+  expect(swatch({ shape: 'star4' })).toEqual(['rgb(255, 0, 0)', 16]);
+  const el = host();
+  plot(el, {
+    ...frame,
+    marks: [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'a', shape: 'star4' })],
+    use: [legend()],
+  });
+  const points = [
+    ...el
+      .querySelector<HTMLElement>('span > span')!
+      .style.clipPath.matchAll(/(-?[\d.e-]+)px (-?[\d.e-]+)px/g),
+  ];
+  const [top, notch, right] = points.map(([, x, y]) => [Number(x), Number(y)]);
+  expect(top![0]).toBeCloseTo(5);
+  expect(top![1]).toBeCloseTo(0);
+  expect(notch![0]).toBeCloseTo(5 + 2 * Math.SQRT1_2);
+  expect(notch![1]).toBeCloseTo(5 - 2 * Math.SQRT1_2);
+  expect(right![0]).toBeCloseTo(10);
+  expect(right![1]).toBeCloseTo(5);
   for (const o of [{}, { shape: 'circle' }]) expect(swatch(o)).toEqual(['rgb(255, 0, 0)', 0]);
 });
 

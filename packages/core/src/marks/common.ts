@@ -473,6 +473,7 @@ export const GLYPHS: Record<Exclude<DotShape, 'circle'>, [number, number, number
   square: [4, Math.SQRT1_2, -Math.PI / 4],
   triangle: [3, 0.5, -Math.PI / 2],
   star: [5, 0.5, -Math.PI / 2],
+  star4: [4, 0.4, -Math.PI / 2],
 };
 
 /** The corners of a glyph on a circle of radius 1, or none for the circle. */

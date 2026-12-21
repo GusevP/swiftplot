@@ -21228,8 +21228,10 @@ test("scatterChart: shape draws every dot's glyph, 'dot' a circle, and shapes go
     'square',
   ]);
   expect(glyphs({ shape: 'circle' })).toEqual(['circle', 'circle', 'circle']);
+  expect(glyphs({ shape: 'star4', shapes: { treated: 'star' } })).toEqual(['star4', 'star', 'star4']);
+  expect(glyphs({ shapes: { control: 'star4' } })).toEqual(['star4', undefined, undefined]);
   expect(() => scatterChart.spec({ data: ARMS, x: 't', y: 'v', shape: 'hexagon' as never })).toThrow(
-    "scatterChart: shape takes 'circle', 'square', 'triangle' or 'star'",
+    "scatterChart: shape takes 'circle', 'square', 'triangle', 'star' or 'star4'",
   );
 });
 
@@ -23435,7 +23437,7 @@ test.each([
       [{ r: Number.NaN }, 'points.r takes 0 or more'],
       [{ r: Infinity }, 'points.r takes 0 or more'],
       [{ r: '3' }, 'points.r takes 0 or more'],
-      [{ shape: 'hexagon' }, "points.shape takes 'circle', 'square', 'triangle' or 'star'"],
+      [{ shape: 'hexagon' }, "points.shape takes 'circle', 'square', 'triangle', 'star' or 'star4'"],
       ['false', 'points takes true, false or { r, shape }'],
       [2, 'points takes true, false or { r, shape }'],
       [[], 'points takes true, false or { r, shape }'],
@@ -23446,7 +23448,8 @@ test.each([
       const c = mount(host(), { ...BOX, data, x: 'x', ...fields });
       expect(() => c.update({ points })).toThrow(thrown);
     }
-    expect(() => spec({ data, x: 'x', ...fields, points: { r: 0, shape: 'star' } })).not.toThrow();
+    for (const shape of ['star', 'star4'])
+      expect(() => spec({ data, x: 'x', ...fields, points: { r: 0, shape } })).not.toThrow();
     expect(() =>
       mount(host(), {
         ...BOX,

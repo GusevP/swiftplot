@@ -197,7 +197,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "does not apply to shape 'tick'": () => ({ shape: 'tick', ring: 1 }),
   "tickWidth applies to shape 'tick' only": () => ({ tickWidth: 2 }),
   'tickWidth takes 0 or more': () => ({ shape: 'tick', tickWidth: -1 }),
-  "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
+  "shape takes 'circle', 'square', 'triangle', 'star' or 'star4'": () => ({ shapes: ['hexagon'] }),
   'dash takes lengths of 0 or more, not all 0': c =>
     c === 'lineChart' || c === 'comboChart' ? { dash: [] } : { rules: [{ y: 1, dash: [] }] },
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
@@ -214,7 +214,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'text.rotate takes -90 to 90': () => ({ text: { rotate: 91 } }),
   "text.overlap takes 'drop'": () => ({ text: { overlap: 'hide' } }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
-  "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
+  "points.shape takes 'circle', 'square', 'triangle', 'star' or 'star4'": () => ({
+    points: { shape: 'hexagon' },
+  }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),
   'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),

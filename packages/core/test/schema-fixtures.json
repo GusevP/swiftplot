@@ -1340,6 +1340,25 @@
       }
     },
     {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "shape": "star4",
+        "shapes": {
+          "y": "star4"
+        }
+      }
+    },
+    {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "points": {
+          "shape": "star4"
+        }
+      }
+    },
+    {
       "chart": "line",
       "props": {
         "data": [1, 2],
@@ -2166,6 +2185,13 @@
       "props": {
         "data": [[0, 1]],
         "points": true
+      }
+    },
+    "a five-point star named by its corners": {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "shape": "star5"
       }
     },
     "points with an unknown shape": {

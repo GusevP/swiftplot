@@ -150,7 +150,7 @@ Every chart takes:
 | `r` | `number` or a field | scatter only: radius in px (default 4) |
 | `alpha` | `number` | scatter only: opacity, 0 to 1 |
 | `ring` | `number` | scatter only: draw rings this many px wide |
-| `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers the tooltip and clicks within `reach` of its drawn stroke, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
+| `shape` | `'dot' \| 'tick' \| 'circle' \| 'square' \| 'triangle' \| 'star' \| 'star4'` | scatter only: the glyph of every dot, `'dot'` the circle; an upright tick answers the tooltip and clicks within `reach` of its drawn stroke, and takes no `ring`, no `shapes` and no field of `r` (a number `r` is its reach up and down) |
 | `tickWidth` | `number` | scatter only, with `shape: 'tick'`: the tick's width in px (default 1); a given width reaches half itself past the plot's edge, where a tick without one is cut in half. The pointer is answered within `reach` of the drawn stroke, 0 inside it |
 | `shapes` | a list of glyphs, or `{ [id]: glyph }` | scatter only: a glyph per series, by place or by series id, as `colors` takes colours; one left out takes `shape` |
 | `dash` | `true \| number[]` | line only, and a combo's lines: dashes every line, `true` for `[6, 6]`, or lengths of dash and gap in px with round caps, so `[0, 6]` is dots |
@@ -158,7 +158,7 @@ Every chart takes:
 | `dashFrom` | an x value | line only, and a combo's lines: each line solid where x is below it and dashed above it, in its dash or else `[6, 6]` |
 | `hit` | `boolean` | line only, and a combo's lines: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing. Default `true` |
 | `lineWidth` | `number` | line only, and a combo's lines: each line's width in px (default 2); `0` draws none and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap |
-| `points` | `boolean \| { r?: number, shape?: 'circle' \| 'square' \| 'triangle' \| 'star' }` | line and area only, and a combo's lines: a dot on each row with a value, in its series' colour, of radius `r` in px (default 3), on the top of its layer on stacked areas; the dots answer no pointer, hide and dim with their series, and a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. With `sparkline: { last: true }` the last row keeps its one dot. Default `false` |
+| `points` | `boolean \| { r?: number, shape?: 'circle' \| 'square' \| 'triangle' \| 'star' \| 'star4' }` | line and area only, and a combo's lines: a dot on each row with a value, in its series' colour, of radius `r` in px (default 3), on the top of its layer on stacked areas; the dots answer no pointer, hide and dim with their series, and a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. With `sparkline: { last: true }` the last row keeps its one dot. Default `false` |
 | `sparkline` | `boolean \| { last?: boolean }` | line and area only: a chart for a small tile, such as 120 × 32 px: no axis, grid or legend, each axis fitted to the data and the plot out to the edges, short of half the line's width; the tooltip and the keys stay. An axis, `grid`, `legend` or `margin` given is kept, with room for the axis' labels. `last: true` puts a dot on each series' last point with a value, which answers no pointer. Default `false` |
 | `compare` | `{ days: number, label?: string }` | line only: the `days` before the newest `days` drawn under them as the series `previous`, each earlier row moved forward by `days`, dashed and in the series' colour faded unless `colors` names `previous`; the x axis shows the newest `days`, and the tooltip, the live region and the table add the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it, else "Previous" |
 
@@ -528,11 +528,11 @@ the fields with their kinds and says which prop to pass.
 | scatter | `does not apply to shape 'tick'` | `ring`, `shapes` or a field of `r` with ticks | leave the prop out |
 | scatter | `tickWidth applies to shape 'tick' only` | `tickWidth` with another `shape`, or none | pass `shape: 'tick'`, or leave out `tickWidth` |
 | scatter | `tickWidth takes 0 or more` | a negative or infinite `tickWidth`, or one that is not a number | pass 0 or more |
-| scatter | `shape takes 'circle', 'square', 'triangle' or 'star'` | another string as `shape` or in `shapes` | pass one of those, or `'dot'` or `'tick'` as `shape` |
+| scatter | `shape takes 'circle', 'square', 'triangle', 'star' or 'star4'` | another string as `shape` or in `shapes` | pass one of those, or `'dot'` or `'tick'` as `shape` |
 | scatter | `Mark.reach gives { edges, solve }` | a mark of your own on `plot()` whose `reach` gives the hulls of 0.12 | give `{ edges, solve }`, as the `reach` of `dots()` does |
 | line, area, bar, scatter, combo | `dash takes lengths of 0 or more, not all 0` | a `dash` that is neither `true` nor a list, one in `dashes` or a list given to `dashed()` that is not a list, or any such list that is empty, a negative or infinite length, or all lengths 0; a rule's `dash` (in `rules` on every chart that takes them, or given to `rule()`) of `false` or such a list, and a `dash` of `true` in `dashes`, which takes lists only | pass a list of lengths of 0 or more, one above 0 |
 | line, combo, scatter | `takes a list, or an object by series id` | a `dashes` or `shapes` that is one value, not a list or an object | pass a list, or an object by series id |
-| line, area, combo | `points takes true, false or { r, shape }`, `points.r takes 0 or more`, `points.shape takes 'circle', 'square', 'triangle' or 'star'` | `points` that is neither a boolean nor an object, an `r` in it that is negative, infinite or not a number, or another `shape`, with rows or without | pass `true`, `false` or `{ r, shape }` with an `r` of 0 or more and one of those shapes |
+| line, area, combo | `points takes true, false or { r, shape }`, `points.r takes 0 or more`, `points.shape takes 'circle', 'square', 'triangle', 'star' or 'star4'` | `points` that is neither a boolean nor an object, an `r` in it that is negative, infinite or not a number, or another `shape`, with rows or without | pass `true`, `false` or `{ r, shape }` with an `r` of 0 or more and one of those shapes |
 | combo | `curve takes 'linear', 'step' or 'smooth'` | another `curve`, with rows or without | pass one of those, or leave out `curve` |
 | line, combo | `lineWidth takes 0 or more` | a negative or infinite `lineWidth`, or one that is not a number, with rows or without | pass 0 or more |
 | bar, combo | `maxBarWidth takes 0 or more` | a negative or infinite `maxBarWidth`, or one that is not a number, with rows or without | pass 0 or more |
@@ -1076,7 +1076,7 @@ Marks, each with its smallest call:
 line({ x, y, color })                                  // curve: 'step' | monotoneX, join; fill, stroke: a colour or gradient(); dash: dashed([4, 4], { fromX: x }); hit: nearestOnLine
 area({ x, y, color })                                  // or { x, y1, y2 }; stack: 'id'; stroke, strokeWidth for its edge
 bar({ x1, x2, y, color })                              // bounds from bands(n); or { x, y } with stack: 'id' or dodge: 'id' or both (each stack one place in the dodge), and width (in x, default 0.8); colors: a colour per row; maxWidth: the most a bar is across in px; hoverColor: the colour of the bar hoverFocus() or hover() lights; text: (i, value) => string; textFormat: value => string, which the crowded-label step may call with the value axis' ends; textAt: a column of each row's label place on the value axis; textRotate: -90 to 90; textOverlap: 'drop'
-dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star'
+dots({ x, y, r, color })                               // r is a column of radii in px; shape: 'square' | 'triangle' | 'star' | 'star4'
 errorBars({ x, y1, y2, color })                        // point: the observation its hit reports; hitColor: the hit's colour, or one per row
 box({ x, ...fiveNumbers(groups), color })
 candlestick({ x, open, high, low, close, color, up, down, width? })   // up: close >= open
@@ -1737,7 +1737,7 @@ On `lineChart`:
 | `datasets[].borderWidth` | `lineWidth` |  |
 | `datasets[].borderDash` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |
 | `datasets[].pointRadius` | `points` | Chart.js draws a point of radius 3 on each value; swiftplot draws none until `points: true`, or `{ r }` for another radius. |
-| `datasets[].pointStyle` | `points` | `{ shape }`: `'circle'`, `'square'`, `'triangle'` or `'star'`. |
+| `datasets[].pointStyle` | `points` | `{ shape }`: `'circle'`, `'square'`, `'triangle'`, `'star'` or `'star4'`. |
 | `datasets[].tension` | `curve` | Any `tension` above 0 is `curve: 'smooth'`, the default, a monotone curve that does not overshoot the points; its bend is fixed. `tension: 0`, Chart.js's default, is `curve: 'linear'`. |
 | `cubicInterpolationMode: 'monotone'` | `curve` | `'smooth'`, the default. |
 | `datasets[].stepped` | `curve` | `true` and `'before'`, which hold each value until the next point, are `'step'`; `'after'` and `'middle'` are not taken. |
@@ -1826,4 +1826,4 @@ On `areaChart`:
 - A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.
 - A title and a subtitle drawn on the chart (`plugins.title`, `plugins.subtitle`): a heading in the page names the chart, and `description` is what assistive technology reads.
 - Easing and per-property animations (`animation.easing`, `animations`): `animate` takes a `duration` and how the marks enter.
-- Point styles other than a circle, square, triangle or star, such as `'rectRot'`, `'cross'` or an image.
+- Point styles other than a circle, square, triangle, star or four-point star, such as `'rectRot'`, `'cross'` or an image.

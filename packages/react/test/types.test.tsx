@@ -249,6 +249,10 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     // @ts-expect-error an area has no groups
     <AreaChart data={rows} stack group={{ api: 'plan' }} />,
     <ScatterChart data={rows} shape="star" shapes={{ api: 'square' }} />,
+    <ScatterChart data={rows} shape="star4" shapes={{ api: 'star4' }} />,
+    <LineChart data={rows} points={{ shape: 'star4' }} />,
+    // @ts-expect-error a star is named by star or star4
+    <ScatterChart data={rows} shape="star5" />,
     <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
     // @ts-expect-error a tick is chart-wide, not a glyph of one series
     <ScatterChart data={rows} shapes={['tick']} />,

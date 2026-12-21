@@ -197,8 +197,8 @@ export type Webgl = (
  */
 export type Sample = { y1: number; y2: number; band?: boolean; value?: number };
 
-/** The glyph of a dot: a circle, or a square, triangle or star with its corners on that circle. */
-export type DotShape = 'circle' | 'square' | 'triangle' | 'star';
+/** The glyph of a dot: a circle, or a square, triangle, star or four-point star with its corners on that circle. */
+export type DotShape = 'circle' | 'square' | 'triangle' | 'star' | 'star4';
 
 /** A legend swatch drawn other than as a filled square. */
 export type Swatch = {
