@@ -41,6 +41,7 @@ export { heatmap } from './marks/heatmap.js';
 export { line } from './marks/line.js';
 export { dashed } from './marks/dashed.js';
 export { nearestOnLine } from './marks/nearestOnLine.js';
+export { noHit } from './marks/noHit.js';
 export { monotoneX } from './marks/monotoneX.js';
 export { fromLinks, sankey } from './marks/sankey.js';
 export { ticks } from './marks/ticks.js';

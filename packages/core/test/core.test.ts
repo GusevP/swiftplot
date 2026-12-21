@@ -42,6 +42,7 @@ import {
   loupe,
   monotoneX,
   nearestOnLine,
+  noHit,
   onClick as onClickOf,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
@@ -35161,4 +35162,126 @@ test('toBlob draws the x labels where tickPadding puts them in the DOM', async (
   const [near, far] = [await firstInk(8), await firstInk(30)];
   expect(far).toBeLessThan(8);
   expect(far).toBeCloseTo(near, 0);
+});
+
+const passed = (el: HTMLElement) => (el.firstElementChild as HTMLElement).style.cursor;
+
+test('noHit() leaves a mark no hit, cursor or hoverColor, the line under the pointer answering at its reach, and keeps its rows for the keys', () => {
+  const read = (marks: Mark[], reach?: number) => {
+    let chart!: Internals;
+    const [onHover, onClick] = [vi.fn(), vi.fn()];
+    const el = host();
+    plot(el, {
+      ...frame,
+      marks,
+      use: [
+        onHoverOf(onHover, { reach }),
+        onClickOf(onClick, { reach }),
+        hoverFocus(),
+        grab(c => (chart = c)),
+      ],
+    });
+    hover(el, 25, 50);
+    click(el, 25, 50);
+    const hit = (onHover.mock.lastCall![0] as Hover).hit;
+    return {
+      hit: hit && [hit.mark.type, hit.row],
+      clicked: onClick.mock.lastCall![0],
+      cursor: passed(el),
+      at: pixel(el, 25, 50),
+      chart,
+    };
+  };
+  const bars = () => bar({ label: 'b', x1: [1], x2: [4], y: [0.8], color: RED, hoverColor: BLUE });
+  const low = line({ label: 'l', x: [0, 10], y: [0.1, 0.1], color: GREEN, hit: nearestOnLine });
+  const plain = read([bars(), low]);
+  expect([plain.hit, plain.cursor, plain.at]).toEqual([['bar', 0], 'pointer', [0, 0, 255, 255]]);
+  const quiet = read([noHit(bars()), low]);
+  expect([quiet.hit, quiet.clicked, quiet.cursor, quiet.at]).toEqual([null, null, '', [255, 0, 0, 255]]);
+  const [k] = quiet.chart.marks();
+  expect(quiet.chart.row(k!, 0)).toMatchObject({ row: 0, x: 2.5, y: 0.8 });
+  for (const reach of [50, Infinity]) {
+    const far = read([noHit(bars()), low], reach);
+    expect([far.hit, far.cursor]).toEqual([['line', 0], 'pointer']);
+    expect(far.clicked).toMatchObject({ row: 0, mark: { type: 'line' } });
+  }
+  expect(read([bars(), low], Infinity).hit).toEqual(['bar', 0]);
+  expect(read([noHit(bars()), noHit(low)], Infinity).hit).toBe(null);
+});
+
+test.each([false, true])(
+  'noHit() on one of three bars dodged, stacked %s, silences that member alone, first, middle or last, and as the first shown',
+  stack => {
+    for (const quiet of [0, 1, 2]) {
+      let chart!: Internals;
+      const onHover = vi.fn();
+      const el = host();
+      const own = (i: number) => {
+        const m = bar({
+          key: `m${i}`,
+          label: `b${i}`,
+          x: [5],
+          y: [0.3],
+          width: 8,
+          dodge: 'd',
+          ...(stack && { stack: 's' }),
+          color: RED,
+        });
+        return i === quiet ? noHit(m) : m;
+      };
+      const c = plot(el, {
+        ...frame,
+        marks: [0, 1, 2].map(own),
+        use: [onHoverOf(onHover, { reach: 0 }), grab(g => (chart = g))],
+      });
+      const answers = () =>
+        chart.marks().map(k => {
+          const at = chart.row(k, 0)!;
+          hover(el, at.px, at.py);
+          return (onHover.mock.lastCall![0] as Hover).hit?.mark.key ?? null;
+        });
+      const want = (shown: number[]) => shown.map(i => (i === quiet ? null : `m${i}`));
+      expect(answers()).toEqual(want([0, 1, 2]));
+      for (const hidden of [0, 1]) {
+        c.update({ hidden: [`b${hidden}`] });
+        expect(answers(), `b${hidden} hidden`).toEqual(want([0, 1, 2].filter(i => i !== hidden)));
+      }
+      c.update({ hidden: [] });
+      expect(answers()).toEqual(want([0, 1, 2]));
+    }
+  },
+);
+
+test('plot().update from bar(o) to noHit(bar(o)) and back replaces the mark, the same pixels, and changes what answers', () => {
+  const o = { x1: [1], x2: [4], y: [0.8], color: RED };
+  const onHover = vi.fn();
+  const el = host();
+  const c = plot(el, { ...frame, marks: [bar(o)], use: [onHoverOf(onHover)] });
+  const answer = () => {
+    hover(el, 20, 50);
+    hover(el, 25, 50);
+    return (onHover.mock.lastCall![0] as Hover).hit?.row ?? null;
+  };
+  const drawn = () => el.querySelector('canvas')!.toDataURL();
+  const before = drawn();
+  expect(answer()).toBe(0);
+  c.update({ marks: [noHit(bar(o))] });
+  expect([answer(), drawn()]).toEqual([null, before]);
+  c.update({ marks: [noHit(bar(o))] });
+  expect(answer()).toBe(null);
+  c.update({ marks: [bar(o)] });
+  expect([answer(), drawn()]).toEqual([0, before]);
+});
+
+test('noHit() on WebGL dots leaves them no hit, drawn on the layer still', () => {
+  const answer = (quiet: boolean) => {
+    const { mark } = magnified();
+    const onHover = vi.fn();
+    const el = host();
+    plot(el, { ...frame, y: bare([0, 1]), marks: [quiet ? noHit(mark) : mark], use: [onHoverOf(onHover)] });
+    expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+    hover(el, 0, 100);
+    return (onHover.mock.lastCall![0] as Hover).hit?.mark.type ?? null;
+  };
+  expect([answer(false), answer(true)]).toEqual(['dots', null]);
 });

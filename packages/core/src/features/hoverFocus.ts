@@ -1,5 +1,6 @@
 import { captures } from '../chart.js';
 import { pickBar, recolours } from '../marks/hovered.js';
+import { silenced } from '../marks/noHit.js';
 import type { Feature, Internals, Mark } from '../types.js';
 import { reachIn } from '../shared.js';
 import { heldRow } from './describe.js';
@@ -41,6 +42,7 @@ function columnAt(chart: Internals, { px, py, samples }: Along & { py: number })
   let [across, along] = [Infinity, Infinity];
   const x = chart.xValue(px);
   for (const k of samples.keys()) {
+    if (silenced(k)) continue;
     const row = heldRow(chart, k, x);
     const at = row < 0 ? null : chart.row(k, row);
     if (!at) continue;
@@ -68,6 +70,7 @@ export function groupAt(
     // A link gives x alone: the first drawn series' bar of the column is lit.
     if (!columns) return [null];
     for (const k of samples.keys()) {
+      if (silenced(k)) continue;
       const row = heldRow(chart, k, along.x);
       if (row >= 0 && chart.row(k, row)) return [k.group ?? null, barOf({ mark: k, row })];
     }
@@ -85,7 +88,7 @@ export function groupAt(
   for (const [k, s] of samples) {
     const on = chart.yAxis(k);
     // Bars, read by their intervals, are lit by their column below.
-    if (s === undefined || k.group === undefined || k.rows?.holding) continue;
+    if (s === undefined || k.group === undefined || k.rows?.holding || silenced(k)) continue;
     if (typeof s === 'number') {
       const gap = Math.abs(chart.yPx(s, on) - py);
       if (gap < near) [near, line] = [gap, k.group];

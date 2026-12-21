@@ -10614,7 +10614,7 @@ test('comboChart bars of an unsorted x with gaps are clicked, selected and hover
   for (const stack of [false, true]) {
     const el = host();
     const onClick = vi.fn();
-    comboChart(el, { ...props, stack, lines: 'w', hit: false, onClick });
+    comboChart(el, { ...props, stack, lines: { field: 'w', label: 'w', hit: false }, onClick });
     for (const [px, row] of [
       [83, 1],
       [17, 2],
@@ -10629,6 +10629,11 @@ test('comboChart bars of an unsorted x with gaps are clicked, selected and hover
         `w: ${props.data.w[row]}`,
       ]);
     }
+    const quiet = host();
+    const nothing = vi.fn();
+    comboChart(quiet, { ...props, stack, lines: 'w', hit: false, onClick: nothing });
+    click(quiet, 83, 95);
+    expect(nothing.mock.lastCall![0]).toBe(null);
     const [plain, picked] = [host(), host()];
     comboChart(plain, { ...props, stack });
     comboChart(picked, { ...props, stack, dim: false, selected: [{ id: 'v', rows: [1] }] });
@@ -22133,11 +22138,21 @@ test.each([
   },
 );
 
-test('types: hit is for lines and a combo, not areas', () => {
+test('types: hit is on the xy charts and their series entries, not on a radar entry or a histogram', () => {
   lineChart.spec({ data: [1, 2], hit: true });
-  comboChart.spec({ data: [{ x: 1, a: 1 }], x: 'x', lines: 'a', hit: true });
-  // @ts-expect-error an area answers no pointer
-  areaChart.spec({ data: [1, 2], hit: true });
+  areaChart.spec({ data: [1, 2], hit: false });
+  barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: [{ field: 'v', label: 'V', hit: false }] });
+  scatterChart.spec({ data: [{ a: 1, v: 1 }], x: 'a', y: { field: 'v', label: 'V', hit: false }, hit: true });
+  comboChart.spec({
+    data: [{ x: 1, a: 1 }],
+    x: 'x',
+    lines: { field: 'a', label: 'A', hit: true },
+    hit: false,
+  });
+  // @ts-expect-error a radar's shapes have no hit of their own
+  radarChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: { field: 'v', label: 'V', hit: false } });
+  // @ts-expect-error a histogram takes noHit() on plot() instead
+  histogramChart.spec({ data: [1, 2], hit: false });
 });
 
 /** The device pixels the first canvas inks, as [left, top, right, bottom], and its size. */
@@ -29844,3 +29859,373 @@ test.each(['xAxis', 'yAxis', 'y2Axis'] as const)(
     expect(el.innerHTML).not.toBe(before);
   },
 );
+
+const QUIET = [
+  { x: 2, a: 9, b: 4 },
+  { x: 8, a: 1, b: 4 },
+];
+/** What the pointer inside comboChart's first bar gives: onHover's hit, onClick's, the cursor and the x tooltip. */
+const insideBar = (props: object) => {
+  const [onHover, onClick] = [vi.fn(), vi.fn()];
+  const el = host();
+  comboChart(el, {
+    data: QUIET,
+    x: 'x',
+    lines: 'a',
+    bars: { field: 'b', label: 'B', hit: false },
+    ...BOX,
+    ...DOMAINS,
+    onHover,
+    onClick,
+    ...props,
+  });
+  hover(el, 20, 95);
+  click(el, 20, 95);
+  const cursor = (el.firstElementChild as HTMLElement).style.cursor;
+  return { el, hit: lastHit(onHover) ?? null, clicked: onClick.mock.lastCall![0], cursor, tip: tipRows(el) };
+};
+
+test("comboChart bars with hit: false let the line's nearest row answer within reach, anywhere with reach: Infinity", () => {
+  const quiet = insideBar({});
+  expect([quiet.hit, quiet.clicked, quiet.cursor]).toEqual([null, null, '']);
+  expect(quiet.tip).toEqual(insideBar({ bars: 'b' }).tip!.map(r => r.replace('b:', 'B:')));
+  expect(entriesOf(quiet.el).map(e => e.textContent)).toEqual(['B', 'a']);
+  for (const reach of [60, Infinity]) {
+    const far = insideBar({ reach });
+    expect(far.hit).toMatchObject({ row: 1, source: 1, mark: { type: 'line' } });
+    expect([far.clicked?.row, far.cursor]).toEqual([1, 'pointer']);
+  }
+  expect(insideBar({ reach: 40 }).hit).toBe(null);
+  expect(insideBar({ bars: 'b', reach: Infinity }).hit).toMatchObject({ mark: { type: 'bar' }, distance: 0 });
+  expect(insideBar({ hit: false, reach: Infinity }).hit).toBe(null);
+  const own = insideBar({ hit: false, lines: { field: 'a', label: 'a', hit: true }, reach: Infinity });
+  expect(own.hit).toMatchObject({ mark: { type: 'line' } });
+});
+
+test.each([false, true])(
+  'barChart with stack %s silences the series whose entry has hit: false, first, middle or last, and as the first shown',
+  stack => {
+    const data = [{ c: 'a', p: 1, q: 2, r: 3 }];
+    for (const quiet of ['p', 'q', 'r']) {
+      const onHover = vi.fn();
+      const el = host();
+      const y = ['p', 'q', 'r'].map(f => (f === quiet ? { field: f, label: f, hit: false } : f));
+      const c = barChart(el, {
+        ...A11Y_BOX,
+        ...BARE,
+        width: 300,
+        height: 200,
+        yAxis: { domain: [0, 6] },
+        data,
+        x: 'c',
+        y: y as never,
+        stack,
+        onHover,
+        reach: 0,
+      });
+      const i = internalsOf(c);
+      const answers = () =>
+        i
+          .marks()
+          .filter(k => k.type === 'bar')
+          .map(k => {
+            const at = i.row(k, 0)!;
+            hover(el, at.px, at.py);
+            return [k.key, lastHit(onHover)?.mark.key ?? null];
+          });
+      const want = (ids: string[]) => ids.map(f => [`series:${f}`, f === quiet ? null : `series:${f}`]);
+      expect(answers()).toEqual(want(['p', 'q', 'r']));
+      for (const hidden of ['p', 'q']) {
+        c.update({ hidden: [hidden] });
+        expect(answers(), `${hidden} hidden`).toEqual(want(['p', 'q', 'r'].filter(f => f !== hidden)));
+      }
+      c.update({ hidden: [] });
+      expect(answers()).toEqual(want(['p', 'q', 'r']));
+    }
+  },
+);
+
+test('stacked areas with hit: false on one entry light nothing inside that layer, the other layer as before', () => {
+  const data = [
+    { t: 0, a: 2, b: 2 },
+    { t: 2, a: 2, b: 2 },
+  ];
+  const alphas = (y: unknown[], at?: number) => {
+    const el = host();
+    const c = areaChart(el, { ...BARE, xAxis: { domain: [0, 2] }, data, x: 't', y, stack: true } as never);
+    const i = internalsOf(c);
+    if (at !== undefined) hover(el, i.xPx(1), i.yPx(at));
+    return [pixel(el, 50, Math.round(i.yPx(1)))[3], pixel(el, 50, Math.round(i.yPx(3)))[3]];
+  };
+  const quiet = ['a', { field: 'b', label: 'b', hit: false }];
+  const [low, high] = [alphas(['a', 'b'], 1), alphas(['a', 'b'], 3)];
+  expect(low[0]).toBeGreaterThan(low[1]!);
+  expect(high[1]).toBeGreaterThan(high[0]!);
+  expect(alphas(quiet, 1)).toEqual(low);
+  expect(alphas(quiet, 3)).toEqual(alphas(quiet));
+});
+
+test.each([
+  ['barChart', barChart, { y: ['a', 'b'] }],
+  ['lineChart', lineChart, { y: ['a', 'b'] }],
+  ['comboChart', comboChart, { lines: 'a', bars: 'b' }],
+  ['scatterChart', scatterChart, { y: 'a' }],
+] as const)(
+  '%s with hit: false keeps its tooltip by x, legend, table and every key stop, read alike',
+  async (_, chart, fields) => {
+    const read = async (hit?: boolean) => {
+      const el = host();
+      const c = (chart as unknown as Loose)(el, {
+        ...A11Y_BOX,
+        table: true,
+        data: GAPPED,
+        x: 'x',
+        ...fields,
+        ...(hit !== undefined && { hit }),
+      });
+      const i = internalsOf(c as never);
+      hover(el, i.xPx(1), i.yPx(2));
+      const tip = tipRows(el);
+      const legend = entriesOf(el).map(e => e.textContent);
+      viewData(el).click();
+      const table = dataOf(el);
+      groupOf(el).focus();
+      await keys('{Home}');
+      const steps = [said(el)];
+      for (let k = 0; k < 5; k++) {
+        await keys('{ArrowRight}');
+        steps.push(said(el));
+      }
+      return { tip, legend, table, steps };
+    };
+    const plain = await read();
+    expect(new Set(plain.steps).size).toBeGreaterThan(2);
+    const quiet = await read(false);
+    // A scatter's tooltip shows what is nearest, which a silenced series no longer is.
+    expect(quiet).toEqual(chart === scatterChart ? { ...plain, tip: [] } : plain);
+  },
+);
+
+test('a silenced bar has no bold row in the box by x, and a silenced line keeps its read dot beside its sibling, none on a row with no value', () => {
+  const bold = (hit?: boolean) => {
+    const el = host();
+    const c = barChart(el, {
+      ...A11Y_BOX,
+      data: GAPPED,
+      x: 'x',
+      y: ['a', 'b'],
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c);
+    const at = i.row(
+      i.marks().find(k => k.key === 'series:a')!,
+      2,
+    )!;
+    hover(el, at.px, at.py);
+    return boldRows(el).length;
+  };
+  expect([bold(), bold(false)]).toEqual([1, 0]);
+  const dots = (y: unknown[], x: number) => {
+    const el = host();
+    const c = lineChart(el, { ...A11Y_BOX, colors: [RED, BLUE], data: GAPPED, x: 'x', y: y as never });
+    const i = internalsOf(c);
+    hover(el, i.xPx(x), 50);
+    return readDotsIn(el);
+  };
+  for (const x of [0, 1]) {
+    const plain = dots(['a', 'b'], x);
+    expect(plain).toHaveLength(x ? 1 : 2);
+    expect(dots([{ field: 'a', label: 'a', hit: false }, 'b'], x)).toEqual(plain);
+    expect(dots(['a', { field: 'b', label: 'b', hit: false }], x)).toEqual(plain);
+  }
+});
+
+test('a silenced line nearest the pointer is not focused, its answering sibling is', () => {
+  const data = [
+    { x: 0, a: 1, b: 3 },
+    { x: 2, a: 1, b: 3 },
+  ];
+  const alphas = (y: unknown[], py: number) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...BARE,
+      colors: [RED, BLUE],
+      xAxis: { domain: [0, 2] },
+      data,
+      x: 'x',
+      y: y as never,
+    });
+    const i = internalsOf(c);
+    hover(el, 50, py);
+    return [pixel(el, 50, Math.round(i.yPx(1)) - 1)[3], pixel(el, 50, Math.round(i.yPx(3)) - 1)[3]];
+  };
+  const [lit, dim] = alphas(['a', 'b'], 76);
+  expect(lit).toBeGreaterThan(dim!);
+  expect(alphas([{ field: 'a', label: 'a', hit: false }, 'b'], 76)).toEqual([lit, lit]);
+  expect(alphas([{ field: 'a', label: 'a', hit: false }, 'b'], 30)).toEqual([dim, lit]);
+});
+
+test('a silenced bar takes no hoverColor from the pointer or the keys, and dims with focused as a line does', async () => {
+  const one = host();
+  hoverBar(one, { ...HOVER, y: 'v', hit: false });
+  hover(one, 25, 50);
+  expect([pixel(one, 25, 50), pixel(one, 75, 50)]).toEqual([solid(RED), solid(RED)]);
+  const picked = (props: object) => {
+    const el = host();
+    hoverBar(el, { ...HOVER, y: ['w', 'v'], ...props });
+    return el;
+  };
+  const focused = picked({ hit: false, focused: 'w' });
+  expect([pixel(focused, 15, 75)[3], pixel(focused, 35, 75)[3]]).toEqual([255, 77]);
+  const keyed = async (props: object) => {
+    const el = picked(props);
+    groupOf(el).focus();
+    await keys('{Home}');
+    return [pixel(el, 15, 75), pixel(el, 35, 75)];
+  };
+  const [own, other] = await keyed({ hit: false });
+  expect(own).toEqual(solid(RED));
+  expect(other![3]).toBe(77);
+  expect(await keyed({ hit: false, hoverColor: undefined })).toEqual([own, other]);
+  expect((await keyed({}))[0]).toEqual(LIT);
+});
+
+test.each([
+  ['lineChart', lineChart, { y: 'v' }],
+  ['areaChart', areaChart, { y: 'v' }],
+  ['barChart', barChart, { y: 'v' }],
+  ['scatterChart', scatterChart, { y: 'v' }],
+  ['comboChart', comboChart, { bars: 'v' }],
+] as const)(
+  '%s hit takes true or false, on the chart and on an entry, at build with rows and without and on update',
+  (name, chart, fields) => {
+    const make = chart as unknown as Loose & { spec(p: object): Options };
+    const data = [{ t: 1, v: 2 }];
+    const role = Object.keys(fields)[0]!;
+    const wrong = new RegExp(`^${name}: hit takes true or false$`);
+    for (const hit of ['no', 0, 1, {}]) {
+      const entry = { [role]: { field: 'v', label: 'V', hit } };
+      expect(() => make.spec({ data, x: 't', ...fields, hit })).toThrow(wrong);
+      expect(() => make.spec({ hit })).toThrow(wrong);
+      expect(() => make.spec({ data, x: 't', ...entry })).toThrow(wrong);
+      expect(() => make.spec(entry)).toThrow(wrong);
+      const el = host();
+      const c = make(el, { ...BOX, data, x: 't', ...fields }) as unknown as { update(p: object): void };
+      const canvas = el.querySelector('canvas');
+      expect(() => c.update({ hit })).toThrow(wrong);
+      expect(() => c.update(entry)).toThrow(wrong);
+      expect(el.querySelector('canvas')).toBe(canvas);
+    }
+    for (const hit of [true, false, null, undefined])
+      expect(() =>
+        make.spec({ data, x: 't', ...fields, [role]: { field: 'v', label: 'V', hit }, hit }),
+      ).not.toThrow();
+  },
+);
+
+test('barChart update() of the chart hit and of one entry changes what answers and keeps the chart', () => {
+  const onHover = vi.fn();
+  const el = host();
+  const c = hoverBar(el, { ...HOVER, y: ['w', 'v'], onHover, reach: 0 });
+  const canvas = el.querySelector('canvas');
+  const answers = () =>
+    [15, 35].map(px => {
+      hover(el, px, 2);
+      hover(el, px, 75);
+      return lastHit(onHover)?.mark.key ?? null;
+    });
+  expect(answers()).toEqual(['series:w', 'series:v']);
+  c.update({ hit: false });
+  expect(answers()).toEqual([null, null]);
+  c.update({ y: [{ field: 'w', label: 'w', hit: true }, 'v'] });
+  expect(answers()).toEqual(['series:w', null]);
+  c.update({ hit: undefined, y: ['w', { field: 'v', label: 'v', hit: false }] });
+  expect(answers()).toEqual(['series:w', null]);
+  c.update({ y: ['w', 'v'] });
+  expect(answers()).toEqual(['series:w', 'series:v']);
+  expect(el.querySelector('canvas')).toBe(canvas);
+});
+
+test('a chart synced to one whose pointer is on a bar focuses no silenced bar, and its loupe still reads it', () => {
+  const linkedAlpha = (hit?: boolean) => {
+    const [a, b] = [host(), host()];
+    hoverBar(a, { ...HOVER, y: ['w', 'v'], sync: 'quiet' });
+    hoverBar(b, { ...HOVER, y: ['w', 'v'], sync: 'quiet', ...(hit !== undefined && { hit }) });
+    hover(a, 15, 75);
+    return [pixel(b, 15, 75)[3], pixel(b, 35, 75)[3]];
+  };
+  expect(linkedAlpha()).toEqual([255, 77]);
+  expect(linkedAlpha(false)).toEqual([255, 255]);
+  const louped = (hit?: boolean) => {
+    const el = host();
+    hoverBar(el, {
+      ...A11Y_BOX,
+      data: HOVERED,
+      x: 'c',
+      y: ['w', 'v'],
+      loupe: true,
+      ...(hit !== undefined && { hit }),
+    });
+    hover(el, 75, 150);
+    return [boxShows(loupeBox(el)), loupeTexts(el)];
+  };
+  // The loupe magnifies the column still, and writes the value of the bar the pointer lights, which none is.
+  expect([louped(), louped(false)]).toEqual([
+    [true, ['a', '3']],
+    [true, ['a', null]],
+  ]);
+});
+
+test('a line with hit: false answers through none of its error bars, as a silenced bar or dot does', () => {
+  const data = [
+    { t: 2, v: 5, lo: 1, hi: 9 },
+    { t: 8, v: 5, lo: 1, hi: 9 },
+  ];
+  const at = (hit?: boolean) => {
+    const onHover = vi.fn();
+    const el = host();
+    lineChart(el, {
+      ...BOX,
+      ...DOMAINS,
+      data,
+      x: 't',
+      y: 'v',
+      errorBars: { low: 'lo', high: 'hi' },
+      onHover,
+      ...(hit !== undefined && { hit }),
+    });
+    hover(el, 20, 85);
+    return lastHit(onHover)?.mark.type ?? null;
+  };
+  expect([at(), at(false)]).toEqual(['errorBars', null]);
+});
+
+test("compare's earlier series answers as its series does, and a series field takes the chart's hit alone", () => {
+  const silenced = (o: Options) =>
+    o.marks
+      .filter(m => m.key?.startsWith('series:'))
+      .map(m => [m.key, (m.options as { noHit?: true }).noHit ?? false]);
+  const data = days(4, i => ({ v: i + 1 }));
+  const rows = days(4, i => ({ v: i + 1, s: i % 2 ? 'a' : 'b' }));
+  const compare = { days: 2 };
+  expect(
+    silenced(lineChart.spec({ data, x: 'date', y: { field: 'v', label: 'V', hit: false }, compare })),
+  ).toEqual([
+    ['series:v', true],
+    ['series:previous', true],
+  ]);
+  expect(silenced(lineChart.spec({ data, x: 'date', y: 'v', compare, hit: false }))).toEqual([
+    ['series:v', true],
+    ['series:previous', true],
+  ]);
+  expect(silenced(lineChart.spec({ data, x: 'date', y: 'v', compare }))).toEqual([
+    ['series:v', false],
+    ['series:previous', false],
+  ]);
+  const long = { data: rows, x: 'date', series: 's', y: { field: 'v', label: 'V', hit: false } } as const;
+  expect(silenced(barChart.spec(long as never)).map(([, quiet]) => quiet)).toEqual([false, false]);
+  expect(silenced(barChart.spec({ ...long, hit: false } as never)).map(([, quiet]) => quiet)).toEqual([
+    true,
+    true,
+  ]);
+});

@@ -1926,7 +1926,7 @@
           ]
         },
         "hit": {
-          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing.",
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
           "type": "boolean"
         },
         "lineWidth": {
@@ -2331,6 +2331,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2351,6 +2354,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -2375,6 +2381,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2395,6 +2404,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -2744,6 +2756,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2764,6 +2779,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -2788,6 +2806,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2808,6 +2829,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -4514,6 +4538,10 @@
           "description": "Draws straight across a missing value instead of leaving a gap.",
           "type": "boolean"
         },
+        "hit": {
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
+          "type": "boolean"
+        },
         "points": {
           "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
           "anyOf": [
@@ -4860,6 +4888,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -4880,6 +4911,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -4904,6 +4938,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -4924,6 +4961,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -5239,6 +5279,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -5259,6 +5302,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -5283,6 +5329,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -5303,6 +5352,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7050,6 +7102,10 @@
           "description": "A CSS colour for the bar under the pointer, or the one the keys chose, in place of its own; the same for every series, and in a stack for that member alone. The other bars dim as without it; on a combo, a line within 30 px of the pointer is lit in the bar's place. Anything but a string throws.",
           "type": "string"
         },
+        "hit": {
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
+          "type": "boolean"
+        },
         "maxBarWidth": {
           "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
           "type": "number"
@@ -7486,6 +7542,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7506,6 +7565,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7530,6 +7592,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7550,6 +7615,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7922,6 +7990,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7942,6 +8013,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7966,6 +8040,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7986,6 +8063,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -9687,6 +9767,10 @@
             }
           ]
         },
+        "hit": {
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
+          "type": "boolean"
+        },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
@@ -10086,6 +10170,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -10106,6 +10193,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -10134,6 +10224,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -10491,6 +10584,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -10511,6 +10607,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -10539,6 +10638,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18310,7 +18412,7 @@
           "type": "string"
         },
         "hit": {
-          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing.",
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
           "type": "boolean"
         },
         "lineWidth": {
@@ -18391,6 +18493,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18411,6 +18516,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18435,6 +18543,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18455,6 +18566,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18479,6 +18593,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18499,6 +18616,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18523,6 +18643,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18543,6 +18666,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18583,6 +18709,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18603,6 +18732,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18627,6 +18759,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18647,6 +18782,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18671,6 +18809,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18691,6 +18832,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18715,6 +18859,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18735,6 +18882,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],

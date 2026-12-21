@@ -3903,3 +3903,47 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
   for (const C of [components.Plot, components.BarChart, components.PieChart])
     expect(Object.keys((C as unknown as { props: object }).props)).toContain('font');
 });
+
+test('AreaChart, BarChart and ScatterChart take hit as a prop: false answers no pointer and lights no area, and leaving it out again does', async () => {
+  const hit = ref<boolean | undefined>(false);
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const box = { width: 100, height: 100, legend: false, ...look, onHover };
+  const charts = [
+    mount(BarChart, () => ({ ...box, data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', hit: hit.value })),
+    mount(ScatterChart, () => ({
+      ...box,
+      data: [{ x: 0.5, v: 0.5 }],
+      x: 'x',
+      y: 'v',
+      xAxis: { domain: [0, 1] },
+      hit: hit.value,
+    })),
+  ];
+  const area = mount(AreaChart, () => ({
+    ...box,
+    colors: ['#ff0000', '#0000ff'],
+    data: [
+      { x: 0, a: 0.5, b: 0.5 },
+      { x: 1, a: 0.5, b: 0.5 },
+    ],
+    x: 'x',
+    y: ['a', 'b'],
+    stack: true,
+    hit: hit.value,
+  }));
+  const answers = async () => {
+    const got: unknown[] = [];
+    for (const { el } of charts) {
+      await point(el, 40, 50);
+      await point(el, 50, 50);
+      got.push(onHover.mock.lastCall?.[0]?.hit?.mark.type ?? null);
+    }
+    await point(area.el, 50, 75);
+    return [...got, pixel(area.el, 50, 25)[3]! < 255];
+  };
+  expect(await answers()).toEqual([null, null, false]);
+  hit.value = undefined;
+  await nextTick();
+  expect(await answers()).toEqual(['bar', 'dots', true]);
+  for (const c of [...charts, area]) expect(c.el.querySelector('[hit]')).toBeNull();
+});

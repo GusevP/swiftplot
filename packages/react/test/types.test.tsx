@@ -175,8 +175,14 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <AreaChart data={rows} dashes={[[4, 2]]} />,
     <LineChart data={rows} hit />,
     <ComboChart data={rows} x="date" lines="api" hit={false} />,
-    // @ts-expect-error an area answers no pointer
-    <AreaChart data={rows} hit />,
+    <AreaChart data={rows} hit={false} />,
+    <BarChart data={rows} x="date" y={[{ field: 'api', label: 'API', hit: false }]} hit />,
+    <ScatterChart data={rows} y={{ field: 'api', label: 'API', hit: false }} />,
+    <ComboChart data={rows} x="date" bars={{ field: 'api', label: 'API', hit: false }} />,
+    // @ts-expect-error hit takes true or false
+    <BarChart data={rows} x="date" y={{ field: 'api', label: 'API', hit: 'no' }} />,
+    // @ts-expect-error a radar's shapes answer by their own rule
+    <RadarChart data={rows} y={{ field: 'api', label: 'API', hit: false }} />,
     <LineChart data={rows} points={{ r: 4, shape: 'square' }} />,
     <AreaChart data={rows} stack points />,
     <ComboChart data={rows} x="date" lines="api" points={{ shape: 'star' }} />,

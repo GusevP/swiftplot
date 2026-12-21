@@ -86,6 +86,12 @@ const hosts = [
   <LineChart ref="chart" :data="rows" x="date" y="api" @click="save" />
   <Plot ref="chart" :marks="pie" @click="plain" />
   <AreaChart :data="rows" x="date" y="api" v-model:view="view" stack />
+  <AreaChart :data="rows" x="date" y="api" :hit="false" />
+  <BarChart :data="rows" x="date" :y="[{ field: 'api', label: 'API', hit: false }]" hit />
+  <ScatterChart :data="rows" :y="{ field: 'api', label: 'API', hit: false }" :hit="true" />
+  <ComboChart :data="rows" x="date" :bars="{ field: 'api', label: 'API', hit: false }" />
+  <!-- @vue-expect-error hit takes true or false -->
+  <LineChart :data="rows" x="date" :y="{ field: 'api', label: 'API', hit: 'no' }" />
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" series="note" stack group="note" />
   <BarChart :data="rows" x="date" y="api" series="note" color="note" />

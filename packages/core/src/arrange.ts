@@ -1,3 +1,4 @@
+import { noHit, silenced } from './marks/noHit.js';
 import type { Arranger, Mark } from './types.js';
 
 type Laid = Map<string, { members: Mark[]; drawn: Mark[] }>;
@@ -6,7 +7,8 @@ const same = (a: readonly Mark[], b: readonly Mark[]) =>
   a.length === b.length && a.every((k, i) => k === b[i]);
 
 /**
- * Lays out a chart's arranged marks: the shown members of each key together, by the first one's `lay`, in listed order.
+ * Lays out a chart's arranged marks: the shown members of each key together, by the first one's `lay`, in listed order;
+ * what a member noHit() made is drawn as noHit() draws it.
  * A mark with `arrange` gives this as `arrange.arranger`.
  */
 export const arranger: Arranger = () => {
@@ -24,7 +26,10 @@ export const arranger: Arranger = () => {
     }
     for (const [key, g] of next) {
       const was = laid.get(key);
-      g.drawn = was && same(was.members, g.members) ? was.drawn : g.members[0]!.arrange!.lay(g.members);
+      g.drawn =
+        was && same(was.members, g.members)
+          ? was.drawn
+          : g.members[0]!.arrange!.lay(g.members).map((d, i) => (silenced(g.members[i]!) ? noHit(d) : d));
     }
     const taken = new Map<string, number>();
     const list = shown.map(k => {

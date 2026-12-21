@@ -1,4 +1,5 @@
 import type { Mark } from '../types.js';
+import { silenced } from './noHit.js';
 
 type Picked = { of?: object; row?: number; drawn: boolean };
 /** Per chart's canvas, the bar hoverFocus() picked, known by its mark's options, which copies of a mark share. */
@@ -10,9 +11,9 @@ export function hoverColorOf(name: string, color: unknown, option = 'hoverColor'
     throw new TypeError(`${name}: ${option} takes a colour`);
 }
 
-/** Whether the mark's bars take a colour of their own under the pointer. */
+/** Whether the mark's bars take a colour of their own under the pointer; noHit()'s take none, under the keys too, as a line. */
 export const recolours = (k: Mark) =>
-  k.type === 'bar' && (k.options as { hoverColor?: string }).hoverColor !== undefined;
+  k.type === 'bar' && (k.options as { hoverColor?: string }).hoverColor !== undefined && !silenced(k);
 
 /** Picks the bar, if it takes a colour, or none; gives whether the bars have been painted as picked now. */
 export function pickBar(canvas: object, at?: { mark: Mark; row: number }): () => boolean {

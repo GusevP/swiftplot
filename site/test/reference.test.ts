@@ -78,16 +78,18 @@ describe('extract()', () => {
   });
 
   test("y takes one field or a list, each maybe labelled, and scatterChart's y one field", () => {
-    const rows = 'NumberKey<R> | Accessor<R> | { field: NumberKey<R> | Accessor<R>; label: string }';
-    const columns = 'NumberColumn<C> | { field: NumberColumn<C>; label: string }';
+    const rows =
+      'NumberKey<R> | Accessor<R> | { field: NumberKey<R> | Accessor<R>; label: string; hit?: boolean }';
+    const columns = 'NumberColumn<C> | { field: NumberColumn<C>; label: string; hit?: boolean }';
     expect(types(entry('lineChart', 'y'))).toEqual({
       rows: `${rows} | readonly (${rows})[]`,
       columns: `${columns} | readonly (${columns})[]`,
     });
     expect(types(entry('scatterChart', 'y'))).toEqual({
-      rows: 'Name<R> | Accessor<R> | { field: Name<R> | Accessor<R>; label: string }',
-      columns: 'Name<C> | { field: Name<C>; label: string }',
+      rows: 'Name<R> | Accessor<R> | { field: Name<R> | Accessor<R>; label: string; hit?: boolean }',
+      columns: 'Name<C> | { field: Name<C>; label: string; hit?: boolean }',
     });
+    expect(types(entry('radarChart', 'y'))!.rows).not.toMatch(/hit/);
     expect(types(entry('barChart', 'errorBars'))).toMatchObject({
       rows: 'BarErrorBars<NumberKey<R> | Accessor<R>>',
       columns: 'BarErrorBars<NumberColumn<C>>',

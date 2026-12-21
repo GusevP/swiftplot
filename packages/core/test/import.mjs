@@ -47,6 +47,7 @@ deepStrictEqual(
     'loupe',
     'monotoneX',
     'nearestOnLine',
+    'noHit',
     'onClick',
     'onHover',
     'onLayout',

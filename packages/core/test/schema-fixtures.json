@@ -1709,6 +1709,33 @@
     {
       "chart": "line",
       "props": { "data": [1, 2, 3], "dash": true }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [{ "x": 1, "a": 1, "b": 2 }],
+        "x": "x",
+        "lines": { "field": "a", "label": "A", "hit": true },
+        "bars": [{ "field": "b", "label": "B", "hit": false }],
+        "hit": false
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [{ "c": "a", "v": 2 }],
+        "x": "c",
+        "y": [{ "field": "v", "label": "V", "hit": false }],
+        "hit": true
+      }
+    },
+    {
+      "chart": "area",
+      "props": { "data": [1, 2], "hit": false }
+    },
+    {
+      "chart": "scatter",
+      "props": { "data": [{ "a": 1, "b": 2 }], "x": "a", "y": { "field": "b", "label": "B", "hit": false } }
     }
   ],
   "invalid": {
@@ -1898,11 +1925,33 @@
         "crosshair": "x"
       }
     },
-    "hit on an area": {
-      "chart": "area",
+    "hit on a histogram": {
+      "chart": "histogram",
       "props": {
         "data": [1, 2],
         "hit": true
+      }
+    },
+    "hit that is not a boolean": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "hit": "no"
+      }
+    },
+    "hit on a series entry that is not a boolean": {
+      "chart": "line",
+      "props": {
+        "data": [{ "x": 1, "a": 1 }],
+        "y": { "field": "a", "label": "A", "hit": 0 }
+      }
+    },
+    "hit on a radar's entry": {
+      "chart": "radar",
+      "props": {
+        "data": [{ "x": "a", "v": 1 }],
+        "x": "x",
+        "y": { "field": "v", "label": "V", "hit": false }
       }
     },
     "follow that is not a boolean": {
