@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-22
+
 ### Behaviour that changes
 
 - `errorBars()` refuses a `cap` that is not a finite number from 0 up and a `width` that is not a positive finite number, throwing `errorBars: cap takes a number of pixels from 0 up` and `errorBars: width takes a number of pixels above 0` when it is called; the easy charts' `errorBars` throw `<chart>: errorBars.cap takes …` and `<chart>: errorBars.width takes …` the same way, at build and at `update()`, a bar chart's `cap` also taking a percent (see Added). 0.19 checked neither and drew or failed late.
