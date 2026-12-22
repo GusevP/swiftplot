@@ -646,8 +646,10 @@ export function xy(
       asChart(name, () => widthOf('tickWidth', p.tickWidth));
     }
     const lined = kind === 'line' || kind === 'combo';
+    const hitOf = (g: unknown) =>
+      typeof g === 'object' && g !== null ? (g as { hit?: unknown }).hit : undefined;
     for (const g of [p, ...list(p.y), ...list(p.y2)]) {
-      const hit = typeof g === 'object' && g !== null ? (g as { hit?: unknown }).hit : undefined;
+      const hit = hitOf(g);
       if (hit !== undefined && typeof hit !== 'boolean') throw new Error(`${name}: hit takes true or false`);
     }
     if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
@@ -932,8 +934,15 @@ export function xy(
       return f === number || madeFromOptions.has(f as never) ? (f as (v: number) => string) : undefined;
     };
     const ids = ys.map(r => r.name);
+    // Read here and not by assign(), so a change of an entry's hit keeps the fields and their sort.
+    const ownHit = (i: number) => {
+      if (s.shape || p.series !== undefined) return undefined;
+      const [y, y2] = [list(p.y), list(p.y2)];
+      const n = assigned.ys.length - y2.length;
+      return hitOf(i < n ? y[i] : y2[i - n]);
+    };
     // The earlier series of a compare answers as its series does.
-    const hits = ys.map((_, i) => (assigned.ys[prior ? 0 : i]!.hit ?? p.hit) !== false);
+    const hits = ys.map((_, i) => (ownHit(prior ? 0 : i) ?? p.hit) !== false);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));

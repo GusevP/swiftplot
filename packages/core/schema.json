@@ -7669,7 +7669,7 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'`, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws.",
+                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws.",
                   "anyOf": [
                     {
                       "type": "number",
@@ -8117,7 +8117,7 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'`, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws.",
+                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws.",
                   "anyOf": [
                     {
                       "type": "number",
@@ -10211,7 +10211,7 @@
               "type": "string"
             },
             "y": {
-              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
+              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
               "anyOf": [
                 {
                   "type": "string"
@@ -10625,7 +10625,7 @@
               "type": "string"
             },
             "y": {
-              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
+              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
               "anyOf": [
                 {
                   "type": "string"

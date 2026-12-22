@@ -35,9 +35,21 @@ test('/guides/marks-and-plot draws Room under the axis, a symbol under each bar 
   await expectChartDrawn(page, chart);
   const symbols = chart.locator('span', { hasText: /^[▲▼●]$/ });
   await expect(symbols).toHaveCount(5);
-  const plot = (await chart.locator('canvas').first().boundingBox())!;
-  for (const box of await Promise.all((await symbols.all()).map(s => s.boundingBox())))
-    expect(box!.y).toBeGreaterThan(plot.y + plot.height * 0.6);
+  const ticks = await chart.evaluate(el => {
+    const tick = (move: RegExp, text: string) =>
+      [...el.querySelectorAll<HTMLElement>('div')]
+        .find(d => move.test(d.style.transform) && d.textContent === text)!
+        .getBoundingClientRect();
+    return {
+      zero: tick(/^translate\(-100%, -50%\)$/, '0'),
+      north: tick(/^translate\(-50%, 0(px)?\)$/, 'North'),
+    };
+  });
+  const axis = ticks.zero.y + ticks.zero.height / 2;
+  for (const box of await Promise.all((await symbols.all()).map(s => s.boundingBox()))) {
+    expect(box!.y).toBeGreaterThanOrEqual(axis);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(ticks.north.y);
+  }
   expect(errors).toEqual([]);
 });
 

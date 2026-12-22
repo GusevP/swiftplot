@@ -35,8 +35,6 @@ export type Series = {
   inGroup?: string;
   /** The row of the data each row comes from; NaN where none does. */
   rows: Col;
-  /** Its entry's own `hit`, which wins over the chart's. */
-  hit?: boolean;
 };
 export type Assigned = {
   x: { label: string; kind: Kind | 'index'; categories?: string[] };
@@ -60,7 +58,7 @@ const BARE = Symbol('bare');
 
 /** What a list of labelled fields gives a memo: field and label apart, as an inline object is new on every update. */
 export const keysOf = <F>(f: Entry<F> | readonly Entry<F>[] | undefined) =>
-  list(f).flatMap((g): unknown[] => (isLabelled(g) ? [g.field, g.label, g.hit] : [g, BARE]));
+  list(f).flatMap((g): unknown[] => (isLabelled(g) ? [g.field, g.label] : [g, BARE]));
 
 const isLabelled = <F>(f: Entry<F>): f is Exclude<Entry<F>, F> => typeof f === 'object' && f !== null;
 
@@ -188,11 +186,7 @@ export function reader<R>(s: Source<R>, name: string) {
         );
       return f.label;
     });
-    return {
-      fields: fs.map(f => (isLabelled(f) ? f.field : f)),
-      labels,
-      hits: fs.map(f => (isLabelled(f) ? (f.hit ?? undefined) : undefined)),
-    };
+    return { fields: fs.map(f => (isLabelled(f) ? f.field : f)), labels };
   };
   return { kinds, fail, check, noNumbers, sole, read, numeric, unlabel };
 }
@@ -212,12 +206,8 @@ export function assign<R>(
         : props;
   const { kinds, fail, check, noNumbers, read, numeric, unlabel } = reader(s, name);
   const role = (i: number, otherwise: string) => p.roles?.[i] ?? otherwise;
-  const { fields: named, labels, hits } = unlabel(list(p.y), i => role(i, 'y'));
-  const {
-    fields: named2,
-    labels: labels2,
-    hits: hits2,
-  } = unlabel(list(p.y2), i => role(named.length + i, 'y2'));
+  const { fields: named, labels } = unlabel(list(p.y), i => role(i, 'y'));
+  const { fields: named2, labels: labels2 } = unlabel(list(p.y2), i => role(named.length + i, 'y2'));
   const labelled = (fs: readonly Field<R>[], ls: readonly (string | undefined)[]) => {
     const own = fs.length === 1 ? ls[0] : undefined;
     return own === undefined
@@ -290,7 +280,6 @@ export function assign<R>(
   if (again !== undefined) fail(`${quote(again)} is named twice in y2`, 'it once');
   const yLabels = ys === named ? labels : ys.map(() => undefined);
   const shown = [...yLabels, ...labels2];
-  const own = [...(ys === named ? hits : ys.map(() => undefined)), ...hits2];
   const names = idsOf(drawn, shown, (i, taken) => {
     let n = i + 1;
     while (taken.has(`y${n}`)) n++;
@@ -349,7 +338,6 @@ export function assign<R>(
     out = names.map((n, i) => ({
       ...series(n, kept, yColumns[i]!.values, shown[i]),
       ...(i >= ys.length && { yAxis: 'y2' as const }),
-      ...(own[i] !== undefined && { hit: own[i] }),
     }));
   else {
     const by = read(p.series, 'the accessor series', 'series');

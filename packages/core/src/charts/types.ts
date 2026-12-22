@@ -550,8 +550,8 @@ export type ErrorBars<F> = {
   color?: string;
 };
 export type BarErrorBars<F> = Omit<ErrorBars<F>, 'cap'> & {
-  /** Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'`, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws. @default 4 */
-  cap?: number | `${number}%`;
+  /** Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws. @default 4 */
+  cap?: number | `${bigint}%` | `${bigint}.${number}%`;
 };
 export type ErrorBarsOn<F> = ErrorBars<F> & {
   /** The axis low and high are values on, the bars running along it. @default 'x' with a text y, else 'y' */
@@ -686,7 +686,7 @@ export type ScatterProps<D> = {
   PointerHit & {
     /** The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options. @default true */
     tooltip?: boolean | NearestTooltipIntervalProps;
-    /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`. */
+    /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`. */
     y?: Entry<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
     /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
     shape?: 'dot' | 'tick' | DotShape;

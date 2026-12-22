@@ -30557,7 +30557,7 @@ test.each([false, true])(
     const n = 10_000;
     const at = Float64Array.from({ length: n }, (_, i) => i);
     const [lo, hi] = [new Float64Array(n).fill(0.2), new Float64Array(n).fill(0.8)];
-    const laid = laidBars({ color: RED, horizontal: lying }, { at, slot: 0, of: 1 });
+    const laid = laidBars({ color: RED, horizontal: lying }, { at, slot: 1, of: 2 });
     let built = 0;
     const bars = { ...laid, boxes: (v: Parameters<typeof laid.boxes>[0]) => (built++, laid.boxes(v)) };
     const ends = lying ? { y: at, x1: lo, x2: hi } : { x: at, y1: lo, y2: hi };
@@ -30583,11 +30583,21 @@ test.each([false, true])(
     }
     expect(onGl).toBeGreaterThanOrEqual(3);
     expect(built).toBe(0);
-    const hit = lying ? internals.hit(50, internals.yPx(205), 4) : internals.hit(internals.xPx(205), 50, 4);
-    expect(hit?.row).toBe(205);
+    const stem = (i: number) => (laid.ends[0]![i]! + laid.ends[1]![i]!) / 2;
+    expect(stem(205)).not.toBeCloseTo(205, 1);
+    expect(mark.stand!(205)).toBeCloseTo(stem(205), 1);
     expect(built).toBe(1);
-    expect(mark.stand!(205)).toBeCloseTo(205, 1);
+    const hitAt = (v: number) =>
+      lying ? internals.hit(50, internals.yPx(v), 4) : internals.hit(internals.xPx(v), 50, 4);
+    expect(hitAt(stem(205))?.row).toBe(205);
     expect(built).toBe(1);
+    const drawn = onGl;
+    internals.propose({ [across]: [300.5, 310.5] });
+    await nextFrame();
+    expect(onGl).toBeGreaterThan(drawn);
+    expect(built).toBe(1);
+    expect(hitAt(stem(305))?.row).toBe(305);
+    expect(built).toBe(2);
   },
 );
 
@@ -30912,6 +30922,20 @@ test('without hoverFocus the focus is held until another line is 6 px nearer: 2 
   const at = (py: number) => (hover(el, 50, py), boldRows(el)[0]);
   // The lines are 30 and 70 px down; the middle is 50.
   expect([at(30), at(52), at(54), at(48), at(46), at(30)]).toEqual(['A', 'A', 'B', 'B', 'A', 'A']);
+});
+
+test('the loupe follows no line wrapped in noHit(), the nearest that answers instead, and none where none answers', () => {
+  const lines = () => [0.7, 0.3].map((y, i) => line({ x: [0, 10], y: [y, y], color: RED, label: 'AB'[i] }));
+  const bold = (marks: Mark[]) => {
+    const el = host();
+    plot(el, { ...frame, marks, use: [loupe(), tooltip(X_TIP)] });
+    hover(el, 50, 30);
+    return boldRows(el);
+  };
+  const [a, b] = lines();
+  expect(bold([a!, b!])).toEqual(['A']);
+  expect(bold([noHit(a!), b!])).toEqual(['B']);
+  expect(bold(lines().map(noHit))).toEqual([]);
 });
 
 /** Lines at 0.7 (A, 30 px down) and 0.3 (B, 70 px down), and Z at 0.9 (10 px down) before them when asked. */

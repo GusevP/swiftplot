@@ -141,7 +141,10 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
       // `false & YAxisProps`, from intersecting two `false | …` props, has no value of its own.
       if (t.isIntersection() && t.types.some(m => m.flags & ts.TypeFlags.BooleanLiteral)) return NEVER;
       // The grammar `errorBars()` reads a percent cap by, PERCENT in marks/errorBars.ts.
-      if (f & ts.TypeFlags.TemplateLiteral && checker.typeToString(t) === '`${number}%`')
+      if (
+        f & ts.TypeFlags.TemplateLiteral &&
+        ['`${bigint}%`', '`${bigint}.${number}%`'].includes(checker.typeToString(t))
+      )
         return { type: 'string', pattern: '^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$' };
       if (!(f & ts.TypeFlags.Object) && !t.isIntersection()) fail(`${where} is ${checker.typeToString(t)}`);
       if (t.getCallSignatures().length) return undefined;

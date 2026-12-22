@@ -66,6 +66,7 @@ import type {
   Axes,
   ComboProps,
   Base,
+  BarErrorBars,
   HeatmapProps,
   Input,
   PieProps,
@@ -3835,6 +3836,17 @@ test('errorBars color on a line and a scatter replaces the series colour, and le
 test("errorBars cap and width throw unless a number of pixels, a percent on bars alone, at build and at update(), leaving the chart as it was; 0.18's throws come first", () => {
   const pixels = /takes a number of pixels from 0 up, or a percent from '0%' to '100%'$/;
   const caps = [NaN, -1, Infinity, '50', '150%', ' 50%', '+50%', '50 %', '1e1%', '.5%', '-0%', true, null];
+  type Cap = BarErrorBars<never>['cap'];
+  const typed: Cap[] = [0, 4, '0%', '50%', '12.5%', '0.05%', '100%', '100.0%'];
+  // @ts-expect-error
+  const point: Cap = '.5%';
+  // @ts-expect-error
+  const exponent: Cap = '1e1%';
+  // @ts-expect-error
+  const bare: Cap = '50.%';
+  for (const cap of typed)
+    expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never)).not.toThrow();
+  expect([point, exponent, bare]).toHaveLength(3);
   const widths = [NaN, -1, 0, Infinity, '2', true, null];
   for (const cap of caps) {
     expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never), String(cap)).toThrow(
@@ -30326,6 +30338,25 @@ test.each([
   },
 );
 
+test("a lineChart's loupe bolds the line under the pointer, and none where every line has hit: false", () => {
+  const bold = (hit?: boolean) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...A11Y_BOX,
+      data: GAPPED,
+      x: 'x',
+      y: ['a', 'b'],
+      loupe: true,
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c);
+    hover(el, i.xPx(1), i.yPx(2));
+    return boldRows(el);
+  };
+  expect(bold()).toEqual(['a']);
+  expect(bold(false)).toEqual([]);
+});
+
 test('a silenced bar has no bold row in the box by x, and a silenced line keeps its read dot beside its sibling, none on a row with no value', () => {
   const bold = (hit?: boolean) => {
     const el = host();
@@ -30631,5 +30662,46 @@ test("compare's earlier series answers as its series does, and a series field ta
   expect(silenced(barChart.spec({ ...long, hit: false } as never)).map(([, quiet]) => quiet)).toEqual([
     true,
     true,
+  ]);
+});
+
+test("an entry's hit by update() keeps the sorted columns, and lands on its own series past a guessed y", () => {
+  const silenced = (o: Options) =>
+    o.marks
+      .filter(m => m.key?.startsWith('series:'))
+      .map(m => [m.key, (m.options as { noHit?: unknown }).noHit !== undefined]);
+  const data = days(4, i => ({ v: i + 1, w: 4 - i, z: i })).reverse();
+  const [v, w] = [
+    { field: 'v', label: 'v' },
+    { field: 'w', label: 'w' },
+  ];
+  const own = builds_({ data, y: [v, w] as never });
+  own.c.update({ y: [{ ...v, hit: false }, { ...w }] as never });
+  own.c.update({ y: [{ ...v }, { ...w, hit: false }] as never });
+  const [a, b, c] = own.seen;
+  expect([a, b, c].map(o => silenced(o!))).toEqual([
+    [
+      ['series:v', false],
+      ['series:w', false],
+    ],
+    [
+      ['series:v', true],
+      ['series:w', false],
+    ],
+    [
+      ['series:v', false],
+      ['series:w', true],
+    ],
+  ]);
+  for (const o of [b, c])
+    o!.marks.slice(0, 2).forEach((m, i) => {
+      expect(optionsOf(m).x).toBe(optionsOf(a!.marks[i]!).x);
+      expect(optionsOf(m).y).toBe(optionsOf(a!.marks[i]!).y);
+    });
+  const guessed = lineChart.spec({ data, x: 'date', y2: { field: 'z', label: 'z', hit: false } });
+  expect(silenced(guessed)).toEqual([
+    ['series:v', false],
+    ['series:w', false],
+    ['series:z', true],
   ]);
 });
