@@ -137,15 +137,19 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
       if (f & ts.TypeFlags.Boolean) return { type: 'boolean' };
       if (t.isStringLiteral() || t.isNumberLiteral()) return { const: t.value };
       if (f & ts.TypeFlags.BooleanLiteral) return { const: t === checker.getTrueType() };
+      // Percent in charts/types.ts, a percent cap: the grammar `errorBars()` reads it by, PERCENT in marks/errorBars.ts.
+      const percent = (m: ts.Type) =>
+        !!(m.flags & ts.TypeFlags.TemplateLiteral) && checker.typeToString(m).endsWith('%`');
+      if (t.isUnion() && t.types.some(percent))
+        return union([
+          ...t.types
+            .filter(m => !(m.flags & (ts.TypeFlags.TemplateLiteral | ts.TypeFlags.StringLiteral)))
+            .map(m => json(m, where)),
+          { type: 'string', pattern: '^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$' },
+        ]);
       if (t.isUnion()) return union(t.types.map(m => json(m, where)));
       // `false & YAxisProps`, from intersecting two `false | …` props, has no value of its own.
       if (t.isIntersection() && t.types.some(m => m.flags & ts.TypeFlags.BooleanLiteral)) return NEVER;
-      // The grammar `errorBars()` reads a percent cap by, PERCENT in marks/errorBars.ts.
-      if (
-        f & ts.TypeFlags.TemplateLiteral &&
-        ['`${bigint}%`', '`${bigint}.${number}%`'].includes(checker.typeToString(t))
-      )
-        return { type: 'string', pattern: '^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$' };
       if (!(f & ts.TypeFlags.Object) && !t.isIntersection()) fail(`${where} is ${checker.typeToString(t)}`);
       if (t.getCallSignatures().length) return undefined;
       const symbol = t.getSymbol()?.name ?? '';

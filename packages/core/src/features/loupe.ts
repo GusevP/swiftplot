@@ -164,10 +164,10 @@ const holding = (chart: Internals) => {
 };
 
 /**
- * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else, of
- * the marks that answer the pointer, the line nearest it up and down, held until another is NEARER_PX nearer, else the
- * filled mark or bar column the pointer is in; with no pointer y, the last chosen, else the first that answers. Only
- * shown marks with a group and a value there, within any pinned set, are chosen; null for none.
+ * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else the
+ * line nearest the pointer up and down, held until another is NEARER_PX nearer; else the filled mark or bar column the
+ * pointer is in; with no pointer y, the last chosen, else the first. Only shown marks with a group and a value there,
+ * within any pinned set, and, but for the keys, answering the pointer, are chosen; null for none.
  */
 function focusAt(chart: Internals, at: Along): Mark | null {
   if (at.focus !== undefined) return at.focus;
@@ -175,7 +175,10 @@ function focusAt(chart: Internals, at: Along): Mark | null {
   const samples = new Map(
     [...at.samples.keys()]
       .map(k => [k, sampleAt(at, k)] as const)
-      .filter(([k, s]) => s !== undefined && k.group !== undefined && (!pinned || pinned(k))),
+      .filter(
+        ([k, s]) =>
+          s !== undefined && k.group !== undefined && (!pinned || pinned(k)) && (!!at.key || !silenced(k)),
+      ),
   );
   const marks = [...samples.keys()];
   const gap = (k: Mark) => {
@@ -185,9 +188,9 @@ function focusAt(chart: Internals, at: Along): Mark | null {
       : Infinity;
   };
   const nearest = (ks: Mark[]) => ks.reduce((a, k) => (gap(k) < gap(a) ? k : a));
-  const named = ([group, bar]: ReturnType<typeof groupAt>, pool = marks) => {
-    if (bar && pool.includes(bar.mark)) return bar.mark;
-    const of = pool.filter(k => k.group === group);
+  const named = ([group, bar]: ReturnType<typeof groupAt>) => {
+    if (bar && samples.has(bar.mark)) return bar.mark;
+    const of = marks.filter(k => k.group === group);
     return of.length ? nearest(of) : undefined;
   };
   const was = holding(chart);
@@ -196,15 +199,14 @@ function focusAt(chart: Internals, at: Along): Mark | null {
     const lit = focusers.get(chart);
     const chosen = lit && named(groupAt(chart, at, lit.reach(), lit.columns));
     if (chosen) return chosen;
-    const heard = marks.filter(k => !silenced(k));
-    if (at.py === undefined) return was && samples.has(was) ? was : heard[0];
-    const lines = heard.filter(k => typeof samples.get(k) === 'number' && !k.rows?.holding);
+    if (at.py === undefined) return was && samples.has(was) ? was : marks[0];
+    const lines = marks.filter(k => typeof samples.get(k) === 'number' && !k.rows?.holding);
     if (lines.length) {
       const best = nearest(lines);
       return was && lines.includes(was) && gap(was) - gap(best) < NEARER_PX ? was : best;
     }
     // No line here: only the filled marks and bars, which groupAt finds with no reach.
-    return named(groupAt(chart, { ...at, samples }, 0, false), heard);
+    return named(groupAt(chart, { ...at, samples }, 0, false));
   };
   const focus = pick() ?? null;
   hold(chart, focus);

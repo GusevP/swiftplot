@@ -549,9 +549,12 @@ export type ErrorBars<F> = {
   /** A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws. */
   color?: string;
 };
+type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+type Whole = Digit | `${Digit}${Digit}`;
+type Percent = `${Whole | 100}${'' | `.${string}`}%`;
 export type BarErrorBars<F> = Omit<ErrorBars<F>, 'cap'> & {
-  /** Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws. @default 4 */
-  cap?: number | `${bigint}%` | `${bigint}.${number}%`;
+  /** Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws, and what follows the point is checked only then, not by the type. @default 4 */
+  cap?: number | Percent;
 };
 export type ErrorBarsOn<F> = ErrorBars<F> & {
   /** The axis low and high are values on, the bars running along it. @default 'x' with a text y, else 'y' */

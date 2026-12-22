@@ -3835,18 +3835,44 @@ test('errorBars color on a line and a scatter replaces the series colour, and le
 
 test("errorBars cap and width throw unless a number of pixels, a percent on bars alone, at build and at update(), leaving the chart as it was; 0.18's throws come first", () => {
   const pixels = /takes a number of pixels from 0 up, or a percent from '0%' to '100%'$/;
-  const caps = [NaN, -1, Infinity, '50', '150%', ' 50%', '+50%', '50 %', '1e1%', '.5%', '-0%', true, null];
   type Cap = BarErrorBars<never>['cap'];
-  const typed: Cap[] = [0, 4, '0%', '50%', '12.5%', '0.05%', '100%', '100.0%'];
-  // @ts-expect-error
-  const point: Cap = '.5%';
-  // @ts-expect-error
-  const exponent: Cap = '1e1%';
-  // @ts-expect-error
-  const bare: Cap = '50.%';
+  const typed: Cap[] = [
+    0,
+    4,
+    '0%',
+    '05%',
+    '50%',
+    '12.5%',
+    '0.05%',
+    '1.505%',
+    '99.999%',
+    '100%',
+    '100.0%',
+    '100.00%',
+  ];
+  const untyped: Cap[] = [
+    // @ts-expect-error
+    '.5%',
+    // @ts-expect-error
+    '1e1%',
+    // @ts-expect-error
+    '-0%',
+    // @ts-expect-error
+    '-5%',
+    // @ts-expect-error
+    '0x1%',
+    // @ts-expect-error
+    '150%',
+    // @ts-expect-error
+    '101%',
+    // @ts-expect-error
+    '+50%',
+  ];
+  // Past the point the type takes any text, as its JSDoc says: these throw only at build.
+  const decimals: Cap[] = ['50.%', '1.-5%', '1. 5%', '1.5e1%', '100.5%', '100.05%'];
+  const caps = [NaN, -1, Infinity, '50', ' 50%', '50 %', ...untyped, ...decimals, true, null];
   for (const cap of typed)
     expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never)).not.toThrow();
-  expect([point, exponent, bare]).toHaveLength(3);
   const widths = [NaN, -1, 0, Infinity, '2', true, null];
   for (const cap of caps) {
     expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never), String(cap)).toThrow(

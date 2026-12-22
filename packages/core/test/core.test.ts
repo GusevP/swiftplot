@@ -30938,6 +30938,35 @@ test('the loupe follows no line wrapped in noHit(), the nearest that answers ins
   expect(bold(lines().map(noHit))).toEqual([]);
 });
 
+test('no pointer path focuses a noHit() line: a group hoverFocus lights, a held line, a link with no y; the keys still may', async () => {
+  // A at 0.7 (30 px down) silenced, B at 0.6, 10 px under it, both of group g.
+  const pair = () => [
+    noHit(line({ x: [0, 10], y: [0.7, 0.7], color: RED, label: 'A', group: 'g' })),
+    line({ x: [0, 10], y: [0.6, 0.6], color: RED, label: 'B', group: 'g' }),
+  ];
+  for (const use of [[hoverFocus()], [hoverFocus({ reach: 0 })], []]) {
+    const el = host();
+    plot(el, { ...frame, marks: pair(), use: [...use, loupe(), tooltip(X_TIP)] });
+    hover(el, 50, 30);
+    expect(boldRows(el)).toEqual(['B']);
+  }
+  const el = host();
+  const chart = plot(el, {
+    ...frame,
+    marks: pair(),
+    use: [hoverFocus(), loupe(), tooltip(X_TIP), a11y(X_TIP)],
+  });
+  groupOf(el).focus();
+  await keys('{Home}');
+  expect(boldRows(el)).toEqual(['A']);
+  await keys('{Escape}');
+  chart.update({ pointer: { x: 5 } });
+  expect(boldRows(el)).toEqual(['B']);
+  await keys('{Home}');
+  hover(el, 50, 30);
+  expect(boldRows(el)).toEqual(['B']);
+});
+
 /** Lines at 0.7 (A, 30 px down) and 0.3 (B, 70 px down), and Z at 0.9 (10 px down) before them when asked. */
 const held = (o: { keys?: string[]; group?: string; z?: boolean; color?: string } = {}) =>
   [...(o.z ? [['Z', 0.9]] : []), ['A', 0.7], ['B', 0.3]].map(([label, y], i) =>
