@@ -30967,6 +30967,26 @@ test('no pointer path focuses a noHit() line: a group hoverFocus lights, a held 
   expect(boldRows(el)).toEqual(['B']);
 });
 
+test('the keys on a mark the loupe leaves out, one with no group or outside the pinned set, put no noHit() line in its place', async () => {
+  // C at 0.75 (25 px down), where the keys stand; A at 0.7 silenced, 5 px from it; B at 0.3.
+  const marks = (c: Mark) => [
+    c,
+    noHit(line({ x: [0, 10], y: [0.7, 0.7], color: RED, label: 'A' })),
+    line({ x: [0, 10], y: [0.3, 0.3], color: RED, label: 'B' }),
+  ];
+  const c = { x: [0, 10], y: [0.75, 0.75], color: RED };
+  for (const [name, c0, use] of [
+    ['no group', { ...line({ ...c, label: 'C' }), group: undefined }, []],
+    ['unpinned', line({ ...c, label: 'C' }), [focusing(['A', 'B'], { pin: true })]],
+  ] as const) {
+    const el = host();
+    plot(el, { ...frame, marks: marks(c0), use: [loupe(), tooltip(X_TIP), a11y(X_TIP), ...use] });
+    groupOf(el).focus();
+    await keys('{Home}');
+    expect(boldRows(el), name).toEqual(['B']);
+  }
+});
+
 /** Lines at 0.7 (A, 30 px down) and 0.3 (B, 70 px down), and Z at 0.9 (10 px down) before them when asked. */
 const held = (o: { keys?: string[]; group?: string; z?: boolean; color?: string } = {}) =>
   [...(o.z ? [['Z', 0.9]] : []), ['A', 0.7], ['B', 0.3]].map(([label, y], i) =>

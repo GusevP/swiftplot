@@ -167,7 +167,7 @@ const holding = (chart: Internals) => {
  * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else the
  * line nearest the pointer up and down, held until another is NEARER_PX nearer; else the filled mark or bar column the
  * pointer is in; with no pointer y, the last chosen, else the first. Only shown marks with a group and a value there,
- * within any pinned set, and, but for the keys, answering the pointer, are chosen; null for none.
+ * within any pinned set, and, but for the key's mark, answering the pointer, are chosen; null for none.
  */
 function focusAt(chart: Internals, at: Along): Mark | null {
   if (at.focus !== undefined) return at.focus;
@@ -177,7 +177,10 @@ function focusAt(chart: Internals, at: Along): Mark | null {
       .map(k => [k, sampleAt(at, k)] as const)
       .filter(
         ([k, s]) =>
-          s !== undefined && k.group !== undefined && (!pinned || pinned(k)) && (!!at.key || !silenced(k)),
+          s !== undefined &&
+          k.group !== undefined &&
+          (!pinned || pinned(k)) &&
+          (at.key?.mark === k || !silenced(k)),
       ),
   );
   const marks = [...samples.keys()];
