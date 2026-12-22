@@ -3,6 +3,7 @@ import { extend } from '../color.js';
 import { annotate, turned } from '../labels.js';
 import { bar, lying, type BarOptions } from '../marks/bar.js';
 import { extentIn } from '../marks/common.js';
+import { silenced } from '../marks/noHit.js';
 import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
@@ -94,7 +95,12 @@ export type LoupeOptions = {
    * top of the line; `'window'`, an outline on the chart of what the loupe shows. @default all six
    */
   parts?: readonly ('line' | 'dot' | 'grid' | 'caption' | 'badge' | 'window')[];
-  /** The caption's text for the x read, in real units, in place of the tooltip's title; `null` shows none. */
+  /**
+   * The caption's text for the x read, in real units, in place of the tooltip's title; `null` shows none. Left out, the
+   * caption is the tooltip's title, the default one with the tooltip off too, which the x axis' `format` writes; with
+   * neither, `mount()` and `<Plot>` write a number in up to 15 significant digits, `0.657084188911704`, and `plot()`
+   * with no tooltip the locale's number, `String` with no locale, rounding errors and all.
+   */
   caption?: (x: number) => string | null;
   /**
    * The badge's text in place of the tooltip's value, given what is read in real units: the hit, or along x the focus'
@@ -161,7 +167,7 @@ const holding = (chart: Internals) => {
  * The series the loupe follows at a place, chosen once there: the key's mark; else the one hoverFocus lights; else the
  * line nearest the pointer up and down, held until another is NEARER_PX nearer; else the filled mark or bar column the
  * pointer is in; with no pointer y, the last chosen, else the first. Only shown marks with a group and a value there,
- * within any pinned set, are chosen; null for none.
+ * within any pinned set, and, but for the key's mark, answering the pointer, are chosen; null for none.
  */
 function focusAt(chart: Internals, at: Along): Mark | null {
   if (at.focus !== undefined) return at.focus;
@@ -169,7 +175,13 @@ function focusAt(chart: Internals, at: Along): Mark | null {
   const samples = new Map(
     [...at.samples.keys()]
       .map(k => [k, sampleAt(at, k)] as const)
-      .filter(([k, s]) => s !== undefined && k.group !== undefined && (!pinned || pinned(k))),
+      .filter(
+        ([k, s]) =>
+          s !== undefined &&
+          k.group !== undefined &&
+          (!pinned || pinned(k)) &&
+          (at.key?.mark === k || !silenced(k)),
+      ),
   );
   const marks = [...samples.keys()];
   const gap = (k: Mark) => {

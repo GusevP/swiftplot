@@ -80,7 +80,7 @@ expect(spec.marks.map(m => m.label)).toEqual(['api', 'web']);
 
 `onLayout` reports the size given, the margins and the axes' domains and ticks, and converts between values and
 pixels, also without a layout. `onHover` reports the point the keys moved to as it reports the pointer: its pixel,
-and the shape there with its row on a chart drawn a shape per row (a line of `lineChart` or `comboChart` answers unless given `hit: false`, and a bare `line()` only with `hit: nearestOnLine`, else its `hit` is `null`; an error bar or a tick gives the row it stands for).
+and the shape there with its row on a chart drawn a shape per row (a line of `lineChart` or `comboChart` answers, and a bare `line()` only with `hit: nearestOnLine`, else its `hit` is `null`; a series given `hit: false` or a mark wrapped in `noHit()` is left out of the pointer's `hit`, which is `null` only where nothing else answers, while the keys still report the row they move to; an error bar or a tick gives the row it stands for).
 
 ## Pixels need a real browser
 

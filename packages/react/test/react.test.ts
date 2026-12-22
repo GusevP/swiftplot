@@ -90,6 +90,7 @@ import {
   host,
   hover,
   loupeBox,
+  loupeTexts,
   nextFrame,
   other,
   pixel,
@@ -519,6 +520,33 @@ test('loupe reaches the chart as a LineChart and a Plot prop, takes new options 
     r.rerender(node({}));
     expect(width()).toBeUndefined();
   }
+});
+
+test("a Plot with x: { format } writes the formatted x as the tooltip's title, and as the loupe's caption with tooltip={false}", () => {
+  let layout!: Layout;
+  const node = (tooltip?: false) =>
+    h(Plot, {
+      width: 400,
+      height: 300,
+      animate: false,
+      x: { label: '', domain: [0, 1], format: (v: number) => `day ${v.toFixed(1)}` },
+      y: { label: '', domain: [0, 2] },
+      marks: [dots({ label: 'a', x: [0.1 + 0.2], y: [1], r: [4], color: '#ff0000' })],
+      tooltip,
+      loupe: true,
+      onLayout: (l: Layout) => (layout = l),
+    });
+  const shown = (tooltip?: false) => {
+    const r = mount(node(tooltip));
+    act(() => void hover(r.el, layout.xPx!(0.1 + 0.2), layout.yPx!(1)));
+    return r.el;
+  };
+  const on = shown();
+  expect(tipBoxOf(on)!.textContent).toBe('day 0.3 · a: 1');
+  expect(loupeTexts(on)).toEqual(['day 0.3', '1']);
+  const off = shown(false);
+  expect(tipBoxOf(off)).toBeFalsy();
+  expect(loupeTexts(off)).toEqual(['day 0.3', '1']);
 });
 
 const group = (el: HTMLElement) => el.querySelector('[role=group]');

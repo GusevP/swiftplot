@@ -184,6 +184,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'errorBars.axis applies to scatterChart only': () => ({
     errorBars: { ...spread, axis: 'y' },
   }),
+  'cap takes a number of pixels from 0 up': () => ({ errorBars: { ...spread, cap: -1 } }),
+  'width takes a number of pixels above 0': () => ({ errorBars: { ...spread, width: 0 } }),
+  'errorBars.cap takes a percent only on bars': () => ({ errorBars: { ...spread, cap: '50%' } }),
+  'errorBars.color takes a colour': () => ({ errorBars: { ...spread, color: 1 } }),
   "yAxis.scale 'log' does not apply to a text y": () => ({ y: 't', yAxis: { scale: 'log' } }),
   "y2Axis.align 'zero' does not apply to a text y": () => ({
     y: 't',
@@ -193,7 +197,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "does not apply to shape 'tick'": () => ({ shape: 'tick', ring: 1 }),
   "tickWidth applies to shape 'tick' only": () => ({ tickWidth: 2 }),
   'tickWidth takes 0 or more': () => ({ shape: 'tick', tickWidth: -1 }),
-  "shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ shapes: ['hexagon'] }),
+  "shape takes 'circle', 'square', 'triangle', 'star' or 'star4'": () => ({ shapes: ['hexagon'] }),
   'dash takes lengths of 0 or more, not all 0': c =>
     c === 'lineChart' || c === 'comboChart' ? { dash: [] } : { rules: [{ y: 1, dash: [] }] },
   'dashFrom takes a finite x': () => ({ dashFrom: 'nowhere' }),
@@ -202,6 +206,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'maxBarWidth takes 0 or more': () => ({ maxBarWidth: -1 }),
   'radius takes 0 or more': () => ({ radius: -1 }),
   'hoverColor takes a colour': () => ({ hoverColor: 1 }),
+  'hit takes true or false': () => ({ hit: 'no' }),
   'text takes true, false, a function or { format, at, rotate, overlap }': () => ({ text: 'bad' }),
   'text takes number-format options under format': () => ({ text: { maximumFractionDigits: 1 } }),
   'text.<name> is not an option': () => ({ text: { colour: 1 } }),
@@ -210,7 +215,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'text.rotate takes -90 to 90': () => ({ text: { rotate: 91 } }),
   "text.overlap takes 'drop'": () => ({ text: { overlap: 'hide' } }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
-  "points.shape takes 'circle', 'square', 'triangle' or 'star'": () => ({ points: { shape: 'hexagon' } }),
+  "points.shape takes 'circle', 'square', 'triangle', 'star' or 'star4'": () => ({
+    points: { shape: 'hexagon' },
+  }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),
   'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
@@ -225,7 +232,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'takes x, y or y2': () => ({ rules: [{}] }),
   'takes y2 on a chart with a second y axis': () => ({ zones: [{ y2: [1, 2] }] }),
   'takes only x, in numbers, on a horizontal chart': () => ({ horizontal: true, rules: [{ y: 1 }] }),
-  'x takes a number, a string or a Date': () => ({ zones: [{ x: [{}, 3] }] }),
+  'x takes a number, a string or a Date': c => ({
+    ...(c === 'barChart' && { horizontal: true }),
+    zones: [{ x: [{}, 3] }],
+  }),
   'x takes a pair [from, to]': () => ({ zones: [{ x: {} }] }),
   'y takes a pair [from, to]': () => ({ zones: [{ y: 3 }] }),
   'takes dash, not dashed': () => ({ rules: [{ y: 1, dashed: true }] }),
@@ -344,6 +354,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'integer does not apply to a log scale': () => ({ yAxis: { scale: 'log', integer: true } }),
   'maxTicks does not apply to a log scale': () => ({ yAxis: { scale: 'log', maxTicks: 5 } }),
   'maxTicks takes a whole number, 2 or more': () => ({ yAxis: { maxTicks: 1 } }),
+  'tickPadding takes a number of pixels from 0 up': () => ({ xAxis: { tickPadding: -1 } }),
   'domain must be above zero and finite on a log scale': () => ({ yAxis: { scale: 'log', domain: [0, 1] } }),
   "y2Axis.align 'zero' does not apply to a log": c => ({
     ...(c === 'comboChart' ? { y2Lines: 'close' } : { y2: 'close', series: undefined }),

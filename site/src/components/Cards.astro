@@ -31,7 +31,7 @@ const { examples } = Astro.props;
         const id = el.dataset.id!;
         if (el.dataset.scripted !== undefined) return loadScripted(id);
         const definition = await load(id);
-        return (at: HTMLElement) => mountExample(at, definition, {}, { legend: false });
+        return (at: HTMLElement) => mountExample(at, definition, {}, { legend: false, props: { width: undefined } });
       },
       mount => mount(el),
     );

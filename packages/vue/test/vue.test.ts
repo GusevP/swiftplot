@@ -88,6 +88,7 @@ import {
   host,
   hover,
   loupeBox,
+  loupeTexts,
   middleOf,
   nextFrame,
   other,
@@ -353,6 +354,31 @@ test('loupe reaches LineChart and Plot, bare or as options, takes new options an
   given.value = {};
   await nextTick();
   expect(widths()).toEqual([undefined, undefined]);
+});
+
+test('a Plot with x: { format } writes the formatted x as the tooltip\'s title, and as the loupe\'s caption with :tooltip="false"', () => {
+  let layout!: Layout;
+  const shown = (tooltip?: false) => {
+    const r = mount(Plot, () => ({
+      width: 400,
+      height: 300,
+      animate: false,
+      x: { label: '', domain: [0, 1], format: (v: number) => `day ${v.toFixed(1)}` },
+      y: { label: '', domain: [0, 2] },
+      marks: [dots({ label: 'a', x: [0.1 + 0.2], y: [1], r: [4], color: '#ff0000' })],
+      tooltip,
+      loupe: true,
+      onLayout: (l: Layout) => (layout = l),
+    }));
+    hover(r.el, layout.xPx!(0.1 + 0.2), layout.yPx!(1));
+    return r.el;
+  };
+  const on = shown();
+  expect(tipBoxOf(on)!.textContent).toBe('day 0.3 · a: 1');
+  expect(loupeTexts(on)).toEqual(['day 0.3', '1']);
+  const off = shown(false);
+  expect(tipBoxOf(off)).toBeFalsy();
+  expect(loupeTexts(off)).toEqual(['day 0.3', '1']);
 });
 
 test('a bare sparkline attribute takes a LineChart and an AreaChart to the edges with no text, and an object adds the dot', () => {
@@ -3902,4 +3928,48 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
   expect(Object.keys((BarePlot as unknown as { props: object }).props)).not.toContain('font');
   for (const C of [components.Plot, components.BarChart, components.PieChart])
     expect(Object.keys((C as unknown as { props: object }).props)).toContain('font');
+});
+
+test('AreaChart, BarChart and ScatterChart take hit as a prop: false answers no pointer and lights no area, and leaving it out again does', async () => {
+  const hit = ref<boolean | undefined>(false);
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const box = { width: 100, height: 100, legend: false, ...look, onHover };
+  const charts = [
+    mount(BarChart, () => ({ ...box, data: [{ c: 'a', v: 1 }], x: 'c', y: 'v', hit: hit.value })),
+    mount(ScatterChart, () => ({
+      ...box,
+      data: [{ x: 0.5, v: 0.5 }],
+      x: 'x',
+      y: 'v',
+      xAxis: { domain: [0, 1] },
+      hit: hit.value,
+    })),
+  ];
+  const area = mount(AreaChart, () => ({
+    ...box,
+    colors: ['#ff0000', '#0000ff'],
+    data: [
+      { x: 0, a: 0.5, b: 0.5 },
+      { x: 1, a: 0.5, b: 0.5 },
+    ],
+    x: 'x',
+    y: ['a', 'b'],
+    stack: true,
+    hit: hit.value,
+  }));
+  const answers = async () => {
+    const got: unknown[] = [];
+    for (const { el } of charts) {
+      await point(el, 40, 50);
+      await point(el, 50, 50);
+      got.push(onHover.mock.lastCall?.[0]?.hit?.mark.type ?? null);
+    }
+    await point(area.el, 50, 75);
+    return [...got, pixel(area.el, 50, 25)[3]! < 255];
+  };
+  expect(await answers()).toEqual([null, null, false]);
+  hit.value = undefined;
+  await nextTick();
+  expect(await answers()).toEqual(['bar', 'dots', true]);
+  for (const c of [...charts, area]) expect(c.el.querySelector('[hit]')).toBeNull();
 });

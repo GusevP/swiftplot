@@ -1,0 +1,18 @@
+---
+interface Props {
+  id: string;
+  small?: boolean;
+}
+
+const { id, small } = Astro.props;
+---
+
+<div class:list={['demo', { small }]} data-scripted={id}>
+  <div class="chart" />
+</div>
+<script>
+  import { loadScripted } from '../charts/mount';
+
+  for (const demo of document.querySelectorAll<HTMLElement>('.demo[data-scripted]'))
+    void loadScripted(demo.dataset.scripted!).then(mount => mount(demo.querySelector<HTMLElement>('.chart')!));
+</script>

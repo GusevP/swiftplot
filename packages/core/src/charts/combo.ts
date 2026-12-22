@@ -2,7 +2,7 @@ import { easyChart, given, type Shown } from './build.js';
 import type { Build } from './controller.js';
 import { keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
-import type { Axes, Base, ComboProps, Labelled, Overlays, ScaledAxes, XTooltipProps } from './types.js';
+import type { Axes, Base, ComboProps, Entry, Overlays, ScaledAxes, XTooltipProps } from './types.js';
 import { xy } from './xy.js';
 
 const NAME = 'comboChart';
@@ -11,7 +11,7 @@ const LISTED = 'lines, bars, y2Lines and y2Bars';
 const CURVES: readonly unknown[] = ['linear', 'step', 'smooth'];
 
 type ComboFields<R> = { x?: Field<R> } & {
-  [K in (typeof ROLES)[number]]?: Labelled<Field<R>> | readonly Labelled<Field<R>>[];
+  [K in (typeof ROLES)[number]]?: Entry<Field<R>> | readonly Entry<Field<R>>[];
 };
 type ComboInput = Axes &
   ScaledAxes &

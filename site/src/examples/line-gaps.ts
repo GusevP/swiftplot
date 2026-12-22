@@ -44,7 +44,7 @@ export default example({
     'join draws straight across each gap, whatever the curve, and the tooltip reads the value on that line there, so missing applies only to the gaps left open.',
     "tooltip: { missing } is what the tooltip and the live region write for a gap, '–' when left out; null leaves the row out, so the box holds the minute alone.",
     'Four readings are lost alone and three more in a row. Minute 8 stands alone between two gaps, so no line reaches it: Points puts a dot on each reading, and it shows.',
-    'points takes true, or { r, shape } for the radius in pixels, 3 when left out, and a circle, square, triangle or star. The dots answer no pointer: the tooltip reads the line as before.',
+    'points takes true, or { r, shape } for the radius in pixels, 3 when left out, and a circle, square, triangle, star or four-point star. The dots answer no pointer: the tooltip reads the line as before.',
     'lineWidth is the width of the line in pixels, 2 when left out; 0 draws no line and keeps the points.',
     'The readings are made up for this page.',
   ],

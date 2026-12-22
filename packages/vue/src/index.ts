@@ -42,11 +42,13 @@ import { bool, choice, flag, plotProps } from './props.js';
 
 export { place, sync } from 'swiftplot';
 export type {
+  Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,
   XAxisProps,
   Y2AxisProps,
   YAxisProps,
+  Zone,
 } from 'swiftplot/charts';
 /** The chart's change callbacks arrive as Vue listeners: `@click`, `@layout`, `@hover`, `@error` and `v-model:view`, `:hidden`, `:pointer`. */
 export type Listeners = {
@@ -145,6 +147,7 @@ export const AreaChart = /*#__PURE__*/ bind(areaChart as Mount<AreaProps<unknown
   join: bool,
   stack: bool,
   cumulative: bool,
+  hit: bool,
   points: flag,
   sparkline: flag,
 })) as unknown as <D = undefined>(props: AreaChartProps<D> & HostProps, ctx?: Context) => VNode;
@@ -161,6 +164,7 @@ export const BarChart = /*#__PURE__*/ bind(barChart as Mount<BarProps<unknown>>,
   maxBarWidth: null,
   radius: null,
   hoverColor: null,
+  hit: bool,
 })) as unknown as <D = undefined>(props: BarChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProps<unknown>>, () => ({
   loupe: flag,
@@ -173,6 +177,7 @@ export const ScatterChart = /*#__PURE__*/ bind(scatterChart as Mount<ScatterProp
   shapes: null,
   tickWidth: null,
   errorBars: null,
+  hit: bool,
 })) as unknown as <D = undefined>(props: ScatterChartProps<D> & HostProps, ctx?: Context) => VNode;
 export const PieChart = /*#__PURE__*/ bind(pieChart as Mount<PieProps<unknown>>, () => ({
   ...oneMark,

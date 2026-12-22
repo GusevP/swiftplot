@@ -16,12 +16,14 @@ import {
   type EasyChart as PublicChart,
   type LineChartProps,
   type PlotOptions,
+  type Rule,
   type ScaledY2AxisProps,
   type ScaledYAxisProps,
   type ScatterChartProps,
   type XAxisProps,
   type Y2AxisProps,
   type YAxisProps,
+  type Zone,
 } from '../src/charts/index.js';
 import {
   sankeyBuild,
@@ -64,6 +66,7 @@ import type {
   Axes,
   ComboProps,
   Base,
+  BarErrorBars,
   HeatmapProps,
   Input,
   PieProps,
@@ -166,6 +169,8 @@ import {
   SPECIMENS_17,
   SPECIMENS_18,
   SPECIMENS_18_TEXT,
+  SPECIMENS_20,
+  PADDING,
   REACH_KINDS,
   answered,
   specOf,
@@ -3457,6 +3462,550 @@ test('errorBars and alpha and ring: an equal copy sends nothing and a change red
   }
 });
 
+/** The runs of device pixels `is` picks along one device row of the nth canvas, or down one column: each its first and one past its last. */
+const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, down = false, nth = 0) => {
+  const source = el.querySelectorAll('canvas')[nth]!;
+  const copy = Object.assign(document.createElement('canvas'), {
+    width: source.width,
+    height: source.height,
+  });
+  const ctx = copy.getContext('2d')!;
+  ctx.drawImage(source, 0, 0);
+  return runsIn(ctx.getImageData(0, 0, source.width, source.height), at, is, down);
+};
+const runsIn = (
+  { data: d, width, height }: ImageData,
+  at: number,
+  is: (p: number[]) => boolean,
+  down = false,
+) => {
+  const runs: number[][] = [];
+  for (let v = 0, n = down ? height : width; v < n; v++) {
+    const i = ((down ? v : at) * width + (down ? at : v)) * 4;
+    if (!is([...d.subarray(i, i + 4)])) continue;
+    if (runs.at(-1)?.[1] === v) runs.at(-1)![1] = v + 1;
+    else runs.push([v, v + 1]);
+  }
+  return runs;
+};
+const greenish = (p: number[]) => p[1]! > 128 && p[0]! < 128 && p[3]! > 128;
+const blackish = (p: number[]) => p[3]! > 128 && Math.max(p[0]!, p[1]!, p[2]!) < 60;
+const atDpr = async (dpr: number, run: () => unknown) => {
+  const was = devicePixelRatio;
+  Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+  try {
+    await run();
+  } finally {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  }
+};
+/** One row per series in each category: bars from 0 to 4 of 10, their error bars from 6 to 8 above them. */
+const shared = (series: number, categories = 1) =>
+  Array.from({ length: categories }, (_, c) =>
+    ['a', 'b', 'c'].slice(0, series).map(s => ({ q: 'c' + c, s, v: 4, low: 6, high: 8 })),
+  ).flat();
+const shareProps = (horizontal: boolean, cap: string | number, more: object = {}) =>
+  ({
+    ...BOX,
+    x: 'q',
+    y: 'v',
+    series: 's',
+    legend: false,
+    grid: false,
+    radius: 0,
+    colors: [RED, BLUE, '#000000'],
+    errorBars: { ...SPREAD, cap, width: 2, color: PURE },
+    ...(horizontal
+      ? { horizontal, xAxis: { domain: [0, 10] as [number, number] }, yAxis: false as const }
+      : { yAxis: { domain: [0, 10] as [number, number] }, xAxis: false as const }),
+    ...more,
+  }) as Record<string, unknown>;
+/** Each bar's run across, read 1 of 10 from zero, and each cap's, read at 8 on its stem's side, in device pixels. */
+const barsAndCaps = (el: HTMLElement, horizontal: boolean, nth = 0, high = 8) => {
+  const bar = Math.round((horizontal ? 10 : 90) * devicePixelRatio);
+  const across = horizontal
+    ? Math.round(high * 10 * devicePixelRatio) - 1
+    : Math.floor((100 - high * 10) * devicePixelRatio);
+  return {
+    bars: [reddish, bluish, blackish]
+      .flatMap(is => deviceRuns(el, bar!, is, horizontal, nth))
+      .sort((a, b) => a[0]! - b[0]!),
+    caps: deviceRuns(el, across, greenish, horizontal, nth),
+  };
+};
+/** Each cap is `share` of its bar's width about the bar's middle, within the pixel its rounding takes; touching bars' whole caps touch too. */
+const sharesOf = (el: HTMLElement, horizontal: boolean, share: number, nth = 0, high = 8) => {
+  const { bars, caps } = barsAndCaps(el, horizontal, nth, high);
+  return sharesIn(bars, caps, share);
+};
+const sharesIn = (bars: number[][], caps: number[][], share: number) => {
+  if (share === 1) {
+    const touching = bars.reduce<number[][]>(
+      (runs, [l, r]) => (runs.at(-1)?.[1] === l ? (runs.at(-1)![1] = r!) : runs.push([l!, r!]), runs),
+      [],
+    );
+    expect(caps).toEqual(touching);
+    return bars;
+  }
+  expect(caps).toHaveLength(bars.length);
+  bars.forEach(([l, r], i) => {
+    const [a, b] = caps[i]!;
+    expect(Math.abs((a! + b!) / 2 - (l! + r!) / 2)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(b! - a! - Math.max(share * (r! - l!), 2 * devicePixelRatio))).toBeLessThanOrEqual(1);
+  });
+  return bars;
+};
+
+test.each([false, true])(
+  "barChart errorBars cap '50%' and '100%' is that share of each bar as drawn, one series, a dodge of three and under maxBarWidth, at 1x and 2x, lying: %s",
+  async horizontal => {
+    for (const dpr of [1, 2])
+      await atDpr(dpr, () => {
+        for (const [series, more] of [
+          [1, {}],
+          [3, {}],
+          [1, { maxBarWidth: 20 }],
+          [3, { maxBarWidth: 15 }],
+        ] as const)
+          for (const [cap, share] of [
+            ['50%', 0.5],
+            ['100%', 1],
+            ['12.5%', 0.125],
+          ] as const) {
+            const el = host();
+            barChart(el, { data: shared(series), ...shareProps(horizontal, cap, more) } as never);
+            const bars = sharesOf(el, horizontal, share);
+            expect(bars, `${series} ${cap} ${JSON.stringify(more)} at ${dpr}x`).toHaveLength(series);
+          }
+      });
+  },
+);
+
+test.each([false, true])(
+  "barChart errorBars cap '0%' and cap 0 draw stems alone, and a stem stands on its bar's middle, lying: %s",
+  horizontal => {
+    for (const cap of ['0%', 0]) {
+      const el = host();
+      barChart(el, { data: shared(3), ...shareProps(horizontal, cap) } as never);
+      const { bars, caps } = barsAndCaps(el, horizontal);
+      expect(caps).toHaveLength(3);
+      for (const [a, b] of caps) expect(b! - a!).toBeLessThanOrEqual(2 * devicePixelRatio);
+      if (cap === '0%')
+        caps.forEach(([a, b], i) =>
+          expect(Math.abs((a! + b!) / 2 - (bars[i]![0]! + bars[i]![1]!) / 2)).toBeLessThanOrEqual(0.5),
+        );
+    }
+  },
+);
+
+test.each([false, true])(
+  "barChart errorBars cap '100%' and '50%' end on each bar's edges after a fractional pan that rounds neighbours apart, a zoom widens the caps with the bars, one series and a dodge, on canvas and WebGL, at 1x and 2x, lying: %s",
+  async horizontal => {
+    const axis = horizontal ? 'y' : 'x';
+    for (const dpr of [1, 2])
+      await atDpr(dpr, () => {
+        for (const [series, more] of [
+          [1, {}],
+          [3, {}],
+          [3, { maxBarWidth: 6 }],
+        ] as const)
+          for (const [categories, nth] of [
+            [4, 0],
+            [10_000 / series, 1],
+          ] as const) {
+            const widths: number[] = [];
+            for (const view of [
+              [-0.43, 3.57],
+              [-0.43, 2.57],
+            ])
+              for (const [cap, share] of [
+                ['100%', 1],
+                ['50%', 0.5],
+              ] as const) {
+                const el = host();
+                const props = shareProps(horizontal, cap, {
+                  ...more,
+                  ...(nth && { view: { [axis]: view } }),
+                });
+                const c = barChart(el, { data: shared(series, categories), ...(props as object) } as never);
+                if (!nth) c.update({ view: { [axis]: view } });
+                const at = `${series} series, ${categories} rows, ${cap}, ${dpr}x, view ${view.join()}`;
+                expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2'), at).toBe(!!nth);
+                const bars = sharesOf(el, horizontal, share, nth);
+                if (cap === '100%' && series === 1 && view[1] === 2.57)
+                  expect(new Set(bars.map(([l, r]) => r! - l!)).size, at).toBeGreaterThan(1);
+                widths.push(bars[0]![1]! - bars[0]![0]!);
+              }
+            if (!('maxBarWidth' in more))
+              expect(widths[2]!, `${series} series, ${categories} rows`).toBeGreaterThan(widths[0]!);
+          }
+      });
+  },
+);
+
+/** The runs across of the loupe's bars wholly inside it, along the line most of them cross, and of their caps, along the line that crosses most green. */
+const lensBarsAndCaps = (el: HTMLElement, horizontal: boolean) => {
+  const lens = loupeBox(el)!.firstElementChild as HTMLCanvasElement;
+  const image = lens.getContext('2d')!.getImageData(0, 0, lens.width, lens.height);
+  const [across, along] = horizontal ? [lens.height, lens.width] : [lens.width, lens.height];
+  const widest = (is: (p: number[]) => boolean) => {
+    let best: number[][] = [];
+    for (let v = 0; v < along; v++) {
+      const runs = runsIn(image, v, is, horizontal);
+      if (runs.reduce((s, [a, b]) => s + b! - a!, 0) > best.reduce((s, [a, b]) => s + b! - a!, 0))
+        best = runs;
+    }
+    return best;
+  };
+  const bars = widest(reddish).filter(([l, r]) => l! > 0 && r! < across);
+  const caps = widest(greenish).filter(([a, b]) => bars.some(([l, r]) => a! < r! && b! > l!));
+  return { bars, caps };
+};
+
+test.each([false, true])(
+  "barChart errorBars cap '50%' and '100%' end on the magnified bar's edges in the loupe, over a chart on canvas and on WebGL, at 1x and 2x, as on the chart, and a cap of 4 pixels stays 8 wide, lying: %s",
+  async horizontal => {
+    const axis = horizontal ? 'y' : 'x';
+    for (const dpr of [1, 2])
+      await atDpr(dpr, async () => {
+        for (const [categories, nth] of [
+          [8, 0],
+          [10_000, 1],
+        ] as const)
+          for (const [cap, share] of [
+            ['50%', 0.5],
+            ['100%', 1],
+            [4, 0],
+          ] as const) {
+            const el = host();
+            barChart(el, {
+              data: shared(1, categories),
+              ...shareProps(horizontal, cap, {
+                width: 600,
+                height: 400,
+                loupe: { zoom: 2 },
+                view: { [axis]: [-0.5, 7.5] },
+              }),
+            } as never);
+            const at = `${categories} categories, cap ${cap}, ${dpr}x`;
+            expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2'), at).toBe(!!nth);
+            const main = deviceRuns(el, Math.round((horizontal ? 60 : 360) * dpr), reddish, horizontal, nth);
+            const across = Math.round((horizontal ? 480 : 80) * dpr) - (horizontal ? 1 : 0);
+            if (share) sharesIn(main, deviceRuns(el, across, greenish, horizontal, nth), share);
+            // The second category's bar, at 2 of 10.
+            const [x, y] = horizontal ? [120, 75] : [112, 320];
+            hover(el, x, y);
+            await nextFrame();
+            const { bars, caps } = lensBarsAndCaps(el, horizontal);
+            expect(main, at).toHaveLength(8);
+            expect(bars.length, at).toBeGreaterThan(0);
+            expect(bars[0]![1]! - bars[0]![0]!, at).toBeGreaterThan(1.5 * (main[1]![1]! - main[1]![0]!));
+            if (share) sharesIn(bars, caps, share);
+            else {
+              expect(caps.length, at).toBeGreaterThan(0);
+              for (const [a, b] of caps) expect(Math.abs(b! - a! - 2 * 4 * dpr), at).toBeLessThanOrEqual(1);
+            }
+          }
+      });
+  },
+);
+
+test("barChart errorBars cap '100%' on a bar one device pixel wide is that pixel, and on the first and the last category is not clipped", () => {
+  for (const categories of [3, 64]) {
+    const el = host();
+    // A 1 px line at 8.05 fills its row, as a 2 px stem would be wider than the bar.
+    const data = shared(1, categories).map(r => ({ ...r, high: 8.05 }));
+    const errorBars = { ...SPREAD, cap: '100%', width: 1, color: PURE };
+    barChart(el, { data, ...shareProps(false, '100%', { errorBars }) } as never);
+    const bars = sharesOf(el, false, 1, 0, 8.05);
+    if (categories === 64) expect(bars.some(([l, r]) => r! - l! === 1)).toBe(true);
+    else
+      expect([bars.length, bars[0]![0]! > 0, bars.at(-1)![1]! < 100 * devicePixelRatio]).toEqual([
+        3,
+        true,
+        true,
+      ]);
+  }
+});
+
+const painted = (el: HTMLElement) => {
+  const c = el.querySelector('canvas')!;
+  return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.join();
+};
+
+test("barChart errorBars: a change of cap or color by update() draws as a chart mounted with it, '25%' to '75%' and stack false, true, false at '100%' too", () => {
+  let props = { data: shared(1, 3), ...(shareProps(false, '25%') as object) };
+  const el = host();
+  const c = barChart(el, props as never);
+  for (const change of [
+    { errorBars: { ...SPREAD, cap: '75%', width: 2, color: PURE } },
+    { errorBars: { ...SPREAD, cap: '75%', width: 2, color: 'rgba(0,0,0,0.6)' } },
+    { errorBars: { ...SPREAD, cap: '100%', width: 2, color: PURE } },
+    { stack: true },
+    { stack: false },
+    { errorBars: { ...SPREAD, cap: 3, width: 2, color: 'rgba(0,0,0,0.6)' } },
+  ]) {
+    c.update(change as never);
+    props = { ...props, ...change };
+    const fresh = host();
+    barChart(fresh, props as never);
+    expect(painted(el) === painted(fresh), JSON.stringify(change)).toBe(true);
+  }
+});
+
+test('errorBars color takes any CSS colour, its alpha on canvas, WebGL, toBlob and the loupe, and the hit keeps the bar colour', async () => {
+  const props = (rows: number) =>
+    ({
+      ...BOX,
+      data: shared(1, rows),
+      x: 'q',
+      y: 'v',
+      series: 's',
+      legend: false,
+      grid: false,
+      xAxis: false,
+      colors: [RED],
+      yAxis: { domain: [0, 10] as [number, number] },
+      errorBars: { ...SPREAD, width: 4, color: 'rgba(0,0,0,0.6)' },
+      // Three categories in view draw on WebGL where there are many.
+      view: { x: [-0.5, rows > 1 ? 2.5 : 0.5] as [number, number] },
+    }) as const;
+  // The stem of the first bar, from 6 to 8 of 10, over nothing.
+  for (const [rows, nth, x] of [
+    [1, 0, 50],
+    [10_000, 1, 16],
+  ] as const) {
+    const onHover = vi.fn();
+    const el = host();
+    const c = barChart(el, { ...props(rows), onHover });
+    expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2')).toBe(!!nth);
+    expect(pixel(el, x, 30, nth)[3], `${rows} rows`).toBeGreaterThanOrEqual(150);
+    expect(pixel(el, x, 30, nth)[3], `${rows} rows`).toBeLessThanOrEqual(156);
+    expect(pixel(el, x, 30, nth).slice(0, 3)).toEqual([0, 0, 0]);
+    if (nth) continue;
+    // The picture is on the theme's surface, which the whisker lets 0.4 of through.
+    const png = await decode(await toBlob(c, { scale: 1 }));
+    const ground = png.at(5, 5).slice(0, 3);
+    expect(
+      png
+        .at(50, 30)
+        .slice(0, 3)
+        .every((v, k) => Math.abs(v - ground[k]! * 0.4) <= 3),
+    ).toBe(true);
+    hover(el, 50, 30);
+    expect(lastHit(onHover)).toMatchObject({ mark: { type: 'errorBars' }, color: RED });
+  }
+  const el = host();
+  barChart(el, { ...props(1), width: 600, height: 400, loupe: { zoom: 2 } } as never);
+  hover(el, 300, 120);
+  await nextFrame();
+  expect(boxShows(loupeBox(el))).toBe(true);
+  const lens = loupeBox(el)!.firstElementChild as HTMLCanvasElement;
+  const d = lens.getContext('2d')!.getImageData(0, 0, lens.width, lens.height).data;
+  // The lens is transparent off the marks, so a blank lens counts no whisker pixel.
+  let [whisker, bar] = [0, 0];
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, b, alpha] = d.subarray(i, i + 4);
+    if (!r && !g && !b && alpha! >= 150 && alpha! <= 156) whisker++;
+    if (r === 255 && !g && !b && alpha === 255) bar++;
+  }
+  expect([whisker > 0, bar > 0]).toEqual([true, true]);
+});
+
+test('errorBars color on a line and a scatter replaces the series colour, and left out keeps it', () => {
+  const line = lineChart.spec({
+    data: spans,
+    y: 'mean',
+    colors: [RED],
+    errorBars: { ...SPREAD, color: BLUE },
+  });
+  const dotted = scatterChart.spec({
+    data: spans,
+    x: 'dose',
+    colors: [RED],
+    errorBars: { ...SPREAD, color: BLUE },
+  });
+  const bars = barChart.spec({ data: spans, colors: [RED], errorBars: { ...SPREAD, color: BLUE } });
+  for (const spec of [line, dotted, bars])
+    expect(spec.marks.find(m => m.type === 'errorBars')!.color).toBe(BLUE);
+  expect(
+    scatterChart.spec({ data: spans, x: 'dose', colors: [RED], errorBars: SPREAD }).marks[0]!.color,
+  ).toBe(RED);
+});
+
+test("errorBars cap and width throw unless a number of pixels, a percent on bars alone, at build and at update(), leaving the chart as it was; 0.18's throws come first", () => {
+  const pixels = /takes a number of pixels from 0 up, or a percent from '0%' to '100%'$/;
+  type Cap = BarErrorBars<never>['cap'];
+  const typed: Cap[] = [
+    0,
+    4,
+    '0%',
+    '05%',
+    '50%',
+    '12.5%',
+    '0.05%',
+    '1.505%',
+    '99.999%',
+    '100%',
+    '100.0%',
+    '100.00%',
+  ];
+  const untyped: Cap[] = [
+    // @ts-expect-error
+    '.5%',
+    // @ts-expect-error
+    '1e1%',
+    // @ts-expect-error
+    '-0%',
+    // @ts-expect-error
+    '-5%',
+    // @ts-expect-error
+    '0x1%',
+    // @ts-expect-error
+    '150%',
+    // @ts-expect-error
+    '101%',
+    // @ts-expect-error
+    '+50%',
+  ];
+  // Past the point the type takes any text, as its JSDoc says: these throw only at build.
+  const decimals: Cap[] = ['50.%', '1.-5%', '1. 5%', '1.5e1%', '100.5%', '100.05%'];
+  const caps = [NaN, -1, Infinity, '50', ' 50%', '50 %', ...untyped, ...decimals, true, null];
+  for (const cap of typed)
+    expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never)).not.toThrow();
+  const widths = [NaN, -1, 0, Infinity, '2', true, null];
+  for (const cap of caps) {
+    expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never), String(cap)).toThrow(
+      new RegExp(`^barChart: errorBars.cap ${pixels.source}`),
+    );
+    expect(
+      () => lineChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never),
+      String(cap),
+    ).toThrow(/^lineChart: errorBars.cap takes a number of pixels from 0 up$/);
+  }
+  for (const width of widths)
+    for (const [name, spec] of [
+      ['barChart', barChart.spec],
+      ['lineChart', lineChart.spec],
+      ['scatterChart', (p: object) => scatterChart.spec({ x: 'dose', ...p } as never)],
+    ] as const)
+      expect(() => spec({ data: spans, errorBars: { ...SPREAD, width } } as never), String(width)).toThrow(
+        `${name}: errorBars.width takes a number of pixels above 0`,
+      );
+  for (const cap of [0, 4, 12.5, '0%', '50%', '12.5%', '100%', '100.0%'])
+    expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never)).not.toThrow();
+  for (const [name, spec] of [
+    ['lineChart', lineChart.spec],
+    ['scatterChart', (p: object) => scatterChart.spec({ x: 'dose', ...p } as never)],
+    ['scatterChart', (p: object) => scatterChart.spec({ x: 'mean', y: 'dose', ...p } as never)],
+  ] as const)
+    expect(() => spec({ data: spans, errorBars: { ...SPREAD, cap: '50%' } } as never)).toThrow(
+      `${name}: errorBars.cap takes a percent only on bars`,
+    );
+  const two = spans.map(r => ({ ...r, other: 1 }));
+  expect(() =>
+    barChart.spec({
+      data: two,
+      y: ['mean', 'other'],
+      stack: true,
+      errorBars: { ...SPREAD, cap: '150%' },
+    } as never),
+  ).toThrow(/^barChart: with errorBars there is one y/);
+  expect(() =>
+    barChart.spec({
+      data: spans,
+      x: 'mean',
+      y: 'mean',
+      series: 'dose',
+      stack: true,
+      errorBars: { ...SPREAD, cap: '50%' },
+    }),
+  ).toThrow(/^barChart: errorBars do not apply to stacked bars/);
+  expect(() =>
+    barChart.spec({
+      data: spans,
+      stack: true,
+      group: { mean: 'a' },
+      errorBars: { ...SPREAD, cap: -1 },
+    } as never),
+  ).toThrow(/^barChart: group does not apply with errorBars/);
+  for (const [name, draw, own] of [
+    ['barChart', barChart, { errorBars: { ...SPREAD, cap: '50%', width: 4 } }],
+    ['lineChart', lineChart, { y: 'mean', errorBars: { ...SPREAD, width: 4 } }],
+    ['scatterChart', scatterChart, { x: 'dose', errorBars: { ...SPREAD, width: 4 } }],
+  ] as const) {
+    const el = host();
+    const c = (draw as typeof barChart)(el, { data: spans, ...BOX, ...own } as never);
+    const was = painted(el);
+    const rejected = (errorBars: object, thrown: string | RegExp) => {
+      expect(
+        () => c.update({ errorBars: { ...SPREAD, ...errorBars } } as never),
+        String(Object.values(errorBars)),
+      ).toThrow(thrown);
+      expect(painted(el), `${name} ${String(Object.values(errorBars))}`).toBe(was);
+    };
+    for (const cap of caps)
+      rejected(
+        { cap },
+        name === 'barChart'
+          ? new RegExp(`^barChart: errorBars.cap ${pixels.source}`)
+          : new RegExp(`^${name}: errorBars.cap takes a number of pixels from 0 up$`),
+      );
+    for (const width of widths)
+      rejected({ width }, `${name}: errorBars.width takes a number of pixels above 0`);
+    if (name !== 'barChart') rejected({ cap: '50%' }, `${name}: errorBars.cap takes a percent only on bars`);
+    for (const color of [5, true, null, {}, [PURE]]) {
+      const wrong = `${name}: errorBars.color takes a colour`;
+      expect(() => draw.spec({ data: spans, ...own, errorBars: { ...SPREAD, color } } as never)).toThrow(
+        wrong,
+      );
+      rejected({ color }, wrong);
+    }
+    for (const color of ['', 'no colour'])
+      expect(() =>
+        draw.spec({ data: spans, ...own, errorBars: { ...SPREAD, color } } as never),
+      ).not.toThrow();
+  }
+});
+
+test("barChart errorBars cap '100%' on one series with stack: true is its bar's width, as wide as the stack lays it", () => {
+  const el = host();
+  barChart(el, { data: shared(1), ...shareProps(false, '100%', { stack: true }) } as never);
+  const [bar] = sharesOf(el, false, 1);
+  expect(bar![1]! - bar![0]!).toBe(Math.round(80 * devicePixelRatio));
+});
+
+test("errorBars cap as a percent: the stroke answers the pointer along the whole cap, its reach and overhang are the bar's, and text at 'cap' stands where a cap of pixels puts it", () => {
+  const onHover = vi.fn();
+  const el = host();
+  barChart(el, { data: shared(1), ...shareProps(false, '100%', { onHover }) } as never);
+  hover(el, 22, 20);
+  expect(lastHit(onHover)).toMatchObject({ mark: { type: 'errorBars' }, row: 0 });
+  const px = host();
+  barChart(px, { data: shared(1), ...shareProps(false, 4, { onHover }) } as never);
+  hover(px, 22, 20);
+  expect(lastHit(onHover)).toBeNull();
+  const spec = barChart.spec({ data: shared(1), ...shareProps(false, '100%') } as never);
+  const errors = spec.marks.find(m => m.type === 'errorBars')!;
+  expect(errors.overhang).toBe(1);
+  const [lo, hi] = errors.drawnX!({ ox: 0, kx: 100, dpr: 1 });
+  expect([lo![0], hi![0]]).toEqual([-0.31, 0.31]);
+  const labelled = (cap: string | number) => {
+    const el = host();
+    barChart(el, {
+      data: shared(1),
+      ...shareProps(false, cap, { text: { at: 'cap' } }),
+      errorBars: { ...SPREAD, cap, color: 'transparent' },
+    } as never);
+    const c = el.querySelector('canvas')!;
+    const ids = /swiftplot-\w+/g;
+    return (
+      el.innerHTML.replace(ids, '') + c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.join()
+    );
+  };
+  expect(labelled('50%') === labelled(4)).toBe(true);
+});
+
 test('scatterChart passes alpha and ring to the dots of every series', () => {
   const data = [
     { s: 'a', h: 2, w: 2 },
@@ -4702,6 +5251,57 @@ test('error bar ends on a dodged barChart: the keys stop on a category with ends
   await keys('{ArrowUp}');
   expect(said(el)).toEqual(['q', 'a: – (1 – 3)', 'b: – (2 – 4)']);
   expect(ringOf(el)[1]).toBe(70);
+  // With cap '100%' the stem stands on its bar's box as drawn, which snaps to the pixels, not on its fractional middle.
+  const rings = new Map<number, number[]>();
+  for (const gl of [false, true])
+    for (const [d, drawn] of [
+      [0.008, true],
+      [0.07, true],
+      [0.175, true],
+      [0.22, false],
+    ] as const) {
+      const el = host();
+      const rest = Array.from({ length: gl ? 10_000 : 5 }, (_, i) => ({
+        c: 'c' + i,
+        s: 'a',
+        v: 1,
+        lo: 0,
+        hi: 2,
+      }));
+      barChart(el, {
+        data: [
+          { c: 'p', s: 'a', v: 5, lo: 4, hi: 6 },
+          { c: 'p', s: 'b', v: 6, lo: 5, hi: 7 },
+          { c: 'q', s: 'a', v: null, lo: 1, hi: 3 },
+          { c: 'q', s: 'b', v: null, lo: 2, hi: 4 },
+          ...rest,
+        ],
+        x: 'c',
+        y: 'v',
+        series: 's',
+        errorBars: { ...ENDS, width: 2, cap: '100%' },
+        maxBarWidth: 10,
+        legend: false,
+        theme: { ...light, text: PURE },
+        ...BOX,
+        ...TEN,
+        view: { x: [1 + d, 4.5 + d] },
+      });
+      expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2')).toBe(gl);
+      const stem = [...Array(20).keys()].filter(x => near(pixel(el, x, 70, +gl), [...rgb(PURE), 255]));
+      groupOf(el).focus();
+      await keys('{Home}');
+      const at = `${d}, WebGL: ${gl}`;
+      if (!drawn) {
+        expect(said(el)[0], at).not.toBe('q');
+        if (!gl) expect(stem, at).toEqual([]);
+        continue;
+      }
+      expect(said(el)[0], at).toBe('q');
+      // A stem 2 px wide stands between its two columns, the first of them cut off at the plot's edge.
+      if (!gl) rings.set(d, [stem.at(-1)!, 70]);
+      expect(ringOf(el), at).toEqual(rings.get(d));
+    }
 });
 
 test('error bar ends: a series named low keeps its value and its own ends apart in the nearest table', async () => {
@@ -10138,7 +10738,7 @@ test('comboChart bars of an unsorted x with gaps are clicked, selected and hover
   for (const stack of [false, true]) {
     const el = host();
     const onClick = vi.fn();
-    comboChart(el, { ...props, stack, lines: 'w', hit: false, onClick });
+    comboChart(el, { ...props, stack, lines: { field: 'w', label: 'w', hit: false }, onClick });
     for (const [px, row] of [
       [83, 1],
       [17, 2],
@@ -10153,6 +10753,11 @@ test('comboChart bars of an unsorted x with gaps are clicked, selected and hover
         `w: ${props.data.w[row]}`,
       ]);
     }
+    const quiet = host();
+    const nothing = vi.fn();
+    comboChart(quiet, { ...props, stack, lines: 'w', hit: false, onClick: nothing });
+    click(quiet, 83, 95);
+    expect(nothing.mock.lastCall![0]).toBe(null);
     const [plain, picked] = [host(), host()];
     comboChart(plain, { ...props, stack });
     comboChart(picked, { ...props, stack, dim: false, selected: [{ id: 'v', rows: [1] }] });
@@ -14206,6 +14811,15 @@ test('hidden and the legend go by the field name of a labelled series', () => {
   expect([shows(toggled, RED), shows(toggled, BLUE)]).toEqual([false, true]);
 });
 
+test('colors by id go by the field of a { field, label } series, not by its label', () => {
+  const colorOf = (colors: Record<string, string>) =>
+    lineChart.spec({ data: DAU, y: [labelled, 'mau'], colors }).marks.find(m => m.group === 'dau')!.color;
+  const slot = colorOf({});
+  expect(slot).not.toBe(RED);
+  expect(colorOf({ dau: RED })).toBe(RED);
+  expect(colorOf({ DAU: RED })).toBe(slot);
+});
+
 test('a labelled series reads its own values: running totals, a log axis and y2 give the text they give unlabelled', () => {
   const rename = (rows: (string | null)[] | undefined, from: string, to: string) =>
     rows?.map(r => r?.replace(`${from}:`, `${to}:`));
@@ -15127,12 +15741,12 @@ test.each([
     };
     const { el } = opened();
     expect(shows(el, RED)).toBe(false);
-    await vi.waitFor(() => expect(shows(el, RED)).toBe(true));
+    await expect.poll(() => shows(el, RED)).toBe(true);
     hover(el, px, py);
     expect(tipRows(el)).toEqual(text);
     expect(linesShown(el)).toBe(crossed ? 1 : 0);
     const blue = () => shows(el, BLUE);
-    await vi.waitFor(() => expect(blue()).toBe(false));
+    await expect.poll(blue).toBe(false);
     groupOf(el).focus();
     await keys('{ArrowRight}');
     expect(said(el).at(-1)).toContain('kg');
@@ -19597,11 +20211,37 @@ test('with horizontal, a y rule or zone and a category as x throw, and update() 
     expect(() => c.update(props as never)).toThrow(message);
     expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).not.toThrow();
   }
-  for (const props of [{ rules: [{ x: {} }] }, { zones: [{ x: [{}, 3] }] }]) {
-    const flat = /^barChart: (rules|zones)\[0\] takes only x, in numbers, on a horizontal chart$/;
-    expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(flat);
-    expect(() => barChart(host(), { ...base, ...BOX }).update(props as never)).toThrow(flat);
+  const end = /^barChart: (rules|zones)\[0\]\.x takes a number, a string or a Date$/;
+  const flat = /^barChart: (rules|zones)\[0\] takes only x, in numbers, on a horizontal chart$/;
+  const placed = (v: unknown) => [
+    { rules: [{ x: v }] },
+    { zones: [{ x: [v, 3] }] },
+    { zones: [{ x: [3, v] }] },
+  ];
+  const throws = (props: object, message: RegExp) => {
+    expect(() => barChart.spec({ ...base, ...props } as never)).toThrow(message);
+    expect(() => barChart(host(), { ...base, ...BOX }).update(props as never)).toThrow(message);
+  };
+  for (const v of [{}, [], [1], true, false]) {
+    for (const props of placed(v)) {
+      throws(props, end);
+      expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).toThrow(end);
+    }
   }
+  // A lying chart takes only numbers: null, undefined, text and a Date keep its own message.
+  for (const v of [null, 'a', '', new Date(0)]) for (const props of placed(v)) throws(props, flat);
+  for (const props of placed(undefined).slice(1)) throws(props, flat);
+  for (const x of [
+    ['a', {}],
+    [null, []],
+    [new Date(0), true],
+  ]) {
+    throws({ zones: [{ x }] }, end);
+    expect(() => barChart.spec({ ...base, horizontal: false, zones: [{ x }] } as never)).toThrow(end);
+  }
+  const rules: Rule[] = [{ x: 0 }, { x: -2.5 }];
+  const zones: Zone[] = [{ x: [0, 1] }];
+  expect(() => barChart(host(), { ...base, ...BOX, rules, zones })).not.toThrow();
   for (const x of [{}, 3, [1], 'ab', 0, false, '']) {
     const pair = /^barChart: zones\[0\]\.x takes a pair \[from, to\]$/;
     expect(() => barChart.spec({ ...base, zones: [{ x }] } as never)).toThrow(pair);
@@ -20752,8 +21392,10 @@ test("scatterChart: shape draws every dot's glyph, 'dot' a circle, and shapes go
     'square',
   ]);
   expect(glyphs({ shape: 'circle' })).toEqual(['circle', 'circle', 'circle']);
+  expect(glyphs({ shape: 'star4', shapes: { treated: 'star' } })).toEqual(['star4', 'star', 'star4']);
+  expect(glyphs({ shapes: { control: 'star4' } })).toEqual(['star4', undefined, undefined]);
   expect(() => scatterChart.spec({ data: ARMS, x: 't', y: 'v', shape: 'hexagon' as never })).toThrow(
-    "scatterChart: shape takes 'circle', 'square', 'triangle' or 'star'",
+    "scatterChart: shape takes 'circle', 'square', 'triangle', 'star' or 'star4'",
   );
 });
 
@@ -21636,7 +22278,7 @@ test.each([
     expect(lastHit(onHover)!.mark.key).toBe(key);
     c.update({ hit: false });
     expect(read(1)).toEqual([undefined, undefined, '']);
-    for (const hit of [undefined, false, true, null]) {
+    for (const hit of [undefined, false, true]) {
       c.update({ hit });
       expect(read(1), String(hit)).toEqual(hit === false ? [undefined, undefined, ''] : [1, 1, 'pointer']);
     }
@@ -21655,11 +22297,21 @@ test.each([
   },
 );
 
-test('types: hit is for lines and a combo, not areas', () => {
+test('types: hit is on the xy charts and their series entries, not on a radar entry or a histogram', () => {
   lineChart.spec({ data: [1, 2], hit: true });
-  comboChart.spec({ data: [{ x: 1, a: 1 }], x: 'x', lines: 'a', hit: true });
-  // @ts-expect-error an area answers no pointer
-  areaChart.spec({ data: [1, 2], hit: true });
+  areaChart.spec({ data: [1, 2], hit: false });
+  barChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: [{ field: 'v', label: 'V', hit: false }] });
+  scatterChart.spec({ data: [{ a: 1, v: 1 }], x: 'a', y: { field: 'v', label: 'V', hit: false }, hit: true });
+  comboChart.spec({
+    data: [{ x: 1, a: 1 }],
+    x: 'x',
+    lines: { field: 'a', label: 'A', hit: true },
+    hit: false,
+  });
+  // @ts-expect-error a radar's shapes have no hit of their own
+  radarChart.spec({ data: [{ c: 'a', v: 1 }], x: 'c', y: { field: 'v', label: 'V', hit: false } });
+  // @ts-expect-error a histogram takes noHit() on plot() instead
+  histogramChart.spec({ data: [1, 2], hit: false });
 });
 
 /** The device pixels the first canvas inks, as [left, top, right, bottom], and its size. */
@@ -21806,6 +22458,23 @@ test.each([
     expect(isColor(drawn([9])[0]!, RED)).toBe(true);
   },
 );
+
+test('sparkline last keeps the place and radius of its dot, a trailing null passed over', () => {
+  const el = host();
+  lineChart(el, { ...TILE, data: [1, 2, 4, 4, null], colors: [RED], sparkline: { last: true } });
+  const at = snapshot(el);
+  const reds = (xs: number[], ys: number[]) => ys.map(y => xs.filter(x => reddish(at(x, y))));
+  const xs = Array.from({ length: 34 }, (_, i) => 86 + i);
+  expect(reds(xs, [0, 1, 2, 3, 4, 5, 6])).toEqual([
+    [87, 88, 89],
+    [86, 87, 88, 89, 90],
+    [86, 87, 88, 89, 90],
+    [86, 87, 88, 89, 90],
+    [86, 87, 88, 89, 90],
+    [87, 88, 89],
+    [],
+  ]);
+});
 
 test('a sparkline with no rows writes empty, and with one row draws its last dot whole', () => {
   const el = host();
@@ -22959,7 +23628,7 @@ test.each([
       [{ r: Number.NaN }, 'points.r takes 0 or more'],
       [{ r: Infinity }, 'points.r takes 0 or more'],
       [{ r: '3' }, 'points.r takes 0 or more'],
-      [{ shape: 'hexagon' }, "points.shape takes 'circle', 'square', 'triangle' or 'star'"],
+      [{ shape: 'hexagon' }, "points.shape takes 'circle', 'square', 'triangle', 'star' or 'star4'"],
       ['false', 'points takes true, false or { r, shape }'],
       [2, 'points takes true, false or { r, shape }'],
       [[], 'points takes true, false or { r, shape }'],
@@ -22970,7 +23639,8 @@ test.each([
       const c = mount(host(), { ...BOX, data, x: 'x', ...fields });
       expect(() => c.update({ points })).toThrow(thrown);
     }
-    expect(() => spec({ data, x: 'x', ...fields, points: { r: 0, shape: 'star' } })).not.toThrow();
+    for (const shape of ['star', 'star4'])
+      expect(() => spec({ data, x: 'x', ...fields, points: { r: 0, shape } })).not.toThrow();
     expect(() =>
       mount(host(), {
         ...BOX,
@@ -24409,16 +25079,20 @@ const takers = (option: string) => {
   });
 };
 
+/** Each kind with the axes its specimens set, as takers writes them. */
+const coveredAxes = (specimens: readonly (readonly [string, string, object, ...unknown[]])[]) => {
+  const covered = new Map<string, Set<string>>();
+  for (const [kind, , props] of specimens)
+    covered.set(kind, new Set([...(covered.get(kind) ?? []), ...AXES.filter(a => `${a}Axis` in props)]));
+  return [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
+};
+
 test('acceptance: the specimens of 0.14 cover every kind and axis the schema gives each option', () => {
   for (const option of ['crosshair', 'hoverColor', 'integer', 'maxTicks']) {
-    const covered = new Map<string, Set<string>>();
-    for (const [kind, name, props] of SPECIMENS_14.filter(([, name]) => name.endsWith(option))) {
-      const axes = AXES.filter(a => `${a}Axis` in props);
-      if (axes.length) expect(name).toMatch(/integer|maxTicks/);
-      covered.set(kind, new Set([...(covered.get(kind) ?? []), ...axes]));
-    }
-    const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
-    expect(rows.sort(), option).toEqual(takers(option).sort());
+    const specimens = SPECIMENS_14.filter(([, name]) => name.endsWith(option));
+    for (const [, name, props] of specimens)
+      if (AXES.some(a => `${a}Axis` in props)) expect(name).toMatch(/integer|maxTicks/);
+    expect(coveredAxes(specimens).sort(), option).toEqual(takers(option).sort());
   }
 });
 
@@ -26987,11 +27661,9 @@ test('the easy charts, mount(), mountBare() and a spec report rows to onHover an
 });
 
 test('acceptance: the specimens of 0.16 give valueFormat to every kind and axis the schema gives it, and each shows what its option does', () => {
-  const covered = new Map<string, Set<string>>();
-  for (const [kind, , props] of SPECIMENS_16.filter(([, name]) => name.endsWith(' valueFormat')))
-    covered.set(kind, new Set([...(covered.get(kind) ?? []), ...AXES.filter(a => `${a}Axis` in props)]));
-  const rows = [...covered].map(([kind, axes]) => [kind, ...AXES.filter(a => axes.has(a))].join(' '));
-  expect(rows.sort()).toEqual(takers('valueFormat').sort());
+  expect(coveredAxes(SPECIMENS_16.filter(([, name]) => name.endsWith(' valueFormat'))).sort()).toEqual(
+    takers('valueFormat').sort(),
+  );
   for (const [kind, name, props, without] of SPECIMENS_16) {
     const [on, off] = [props, without].map(p =>
       answered((el, calls) => (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls })),
@@ -27103,6 +27775,109 @@ test("acceptance: the specimens of 0.18 give rules and zones their dash, width, 
     const text = written(el, name.endsWith('rules') ? 'goal' : 'band');
     expect(getComputedStyle(text).color, name).toBe('rgb(255, 0, 0)');
   }
+});
+
+/** Draws each specimen of SPECIMENS_20 that `which` takes with its prop and without, and checks the difference it makes. */
+const showsSpecimens = (which: (name: string) => boolean) => {
+  const pointed = (p: object, kind: keyof typeof CHARTS, swept: boolean) => {
+    const el = host();
+    const calls = { onHover: vi.fn(), onLayout: vi.fn() };
+    (CHARTS[kind] as unknown as Loose)(el, { ...p, ...calls });
+    if (swept) for (let x = 5; x < 300; x += 10) for (let y = 5; y < 200; y += 10) hover(el, x, y);
+    const hits = calls.onHover.mock.calls.flatMap(([h]) => (h as Hover | null)?.hit ?? []);
+    return { el, layout: calls.onLayout.mock.lastCall![0] as Layout, labels: hits.map(h => h.mark.label) };
+  };
+  const sides = { x: 'bottom', y: 'left', y2: 'right' } as const;
+  for (const [kind, name, props, without] of SPECIMENS_20.filter(([, name]) => which(name))) {
+    const [on, off] = [props, without].map(p => pointed(p, kind, name.endsWith(' hit'))) as [
+      ReturnType<typeof pointed>,
+      ReturnType<typeof pointed>,
+    ];
+    if (name.endsWith('.tickPadding'))
+      for (const a of AXES.filter(a => `${a}Axis` in props))
+        expect(on.layout.margin[sides[a]] - off.layout.margin[sides[a]], `${name} ${a}`).toBeCloseTo(
+          PADDING - 8,
+          6,
+        );
+    else if (kind === 'area' && name.endsWith(' hit')) {
+      // An area answers no pointer either way: what it gives up is the focus where the pointer is.
+      expect([on.labels, off.labels], name).toEqual([[], []]);
+      const [lit, unlit] = [props, without].map(
+        p => answered((el, calls) => areaChart(el, { ...p, ...calls } as never)).seen.lit,
+      );
+      expect(lit, name).not.toEqual(unlit);
+    } else if (name.endsWith(' entry hit')) {
+      expect(off.labels, name).toContain('B');
+      expect(on.labels, name).not.toContain('B');
+      expect(on.labels.length, name).toBeGreaterThan(0);
+    } else if (name.endsWith(' hit')) {
+      expect(off.labels.length, name).toBeGreaterThan(0);
+      expect(on.labels, name).toEqual([]);
+    } else {
+      const drawn = (r: typeof on) => [...r.el.querySelectorAll('canvas')].map(c => c.toDataURL());
+      expect(drawn(on), name).not.toEqual(drawn(off));
+    }
+  }
+};
+
+test('acceptance: the specimens of 0.20 give tickPadding to every kind and axis the schema gives it, errorBars a colour and a percent cap, star4 to every list of shapes and hit to every chart and entry that take them', () => {
+  const named = (end: string) => SPECIMENS_20.filter(([, name]) => name.endsWith(end));
+  expect(coveredAxes(named('.tickPadding')).sort()).toEqual(takers('tickPadding').sort());
+  expect(
+    named(' errorBars.color')
+      .map(([kind]) => kind)
+      .sort(),
+  ).toEqual(takers('errorBars').sort());
+  expect(
+    named(' hit')
+      .filter(([, name]) => !name.includes('entry'))
+      .map(([kind]) => kind)
+      .sort(),
+  ).toEqual(takers('hit').sort());
+  type Part = {
+    properties?: Record<string, Part>;
+    anyOf?: Part[];
+    items?: Part;
+    additionalProperties?: Part | boolean;
+    enum?: unknown[];
+  };
+  const within = (p: Part | undefined, found: (q: Part) => boolean): Part[] =>
+    !p
+      ? []
+      : [
+          ...(found(p) ? [p] : []),
+          ...[
+            ...Object.values(p.properties ?? {}),
+            ...(p.anyOf ?? []),
+            ...(p.items ? [p.items] : []),
+            ...(typeof p.additionalProperties === 'object' ? [p.additionalProperties] : []),
+          ].flatMap(q => within(q, found)),
+        ];
+  const props = (option: (q: Part) => boolean) =>
+    Object.entries(schema.$defs as unknown as Record<string, Part>).flatMap(([kind, def]) =>
+      [def, ...(def.anyOf ?? [])]
+        .flatMap(d => Object.entries(d.properties ?? {}))
+        .flatMap(([prop, p]) => within(p, option).map(() => `${kind} ${prop}`)),
+    );
+  const entries = new Set(props(q => 'field' in (q.properties ?? {}) && 'hit' in (q.properties ?? {})));
+  expect(
+    named(' entry hit')
+      .map(([kind, name]) => `${kind} ${name.split(' ')[1]}`)
+      .sort(),
+  ).toEqual([...entries].sort());
+  expect(
+    named(' star4')
+      .map(([kind, name]) => `${kind} ${name.split(' ')[1]}`)
+      .sort(),
+  ).toEqual(props(q => !!q.enum?.includes('star4')).sort());
+});
+
+test('acceptance: each specimen of 0.20 that is no hit is shown, tickPadding in the margin it adds and the rest in the pixels', () => {
+  showsSpecimens(name => !name.endsWith(' hit'));
+});
+
+test('acceptance: each hit specimen of 0.20 takes the series or the chart out of what the pointer answers', () => {
+  showsSpecimens(name => name.endsWith(' hit'));
 });
 
 const STRUCTURED = { title: 'T', rows: [{ label: 'L', value: 'V' }] };
@@ -27544,6 +28319,8 @@ test("a loupe over lying bars shows all of x and whole category groups up y, mov
     for (const [px, py] of points) {
       hover(el, px, py);
       await nextFrame();
+      // A paint slower than a frame, as on a loaded machine, keeps the window hidden until the mouse rests.
+      await expect.poll(() => plotted().style.display).not.toBe('none');
       const r = plotted().firstElementChild!.getBoundingClientRect();
       const box = loupeBox(el)!;
       const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
@@ -28410,6 +29187,40 @@ test('a lineChart with tooltip: false and loupe: true writes the caption and bad
   expect(loupeTexts(el)).toEqual(['b', '8']);
 });
 
+const formatted = {
+  width: 400,
+  height: 300,
+  x: { label: '', domain: [0, 1] as [number, number], format: (v: number) => `day ${v.toFixed(1)}` },
+  y: { label: '', domain: [0, 2] as [number, number] },
+  marks: [dots({ label: 'a', x: [0.1 + 0.2], y: [1], r: [4], color: RED })],
+};
+
+test("with x: { format }, mount's default title is the formatted x, and its loupe's caption the same with the tooltip off", () => {
+  const shown = (tooltip: boolean) => {
+    const el = host();
+    let chart!: Internals;
+    const off = tooltip ? {} : { tooltip: false as const };
+    mount(el, { ...formatted, ...off, loupe: true, use: [c => ((chart = c), { destroy() {} })] });
+    hover(el, chart.xPx(0.1 + 0.2), chart.yPx(1));
+    return el;
+  };
+  const on = shown(true);
+  expect(tipBoxOf(on)!.textContent).toBe('day 0.3 · a: 1');
+  expect(loupeTexts(on)).toEqual(['day 0.3', '1']);
+  const off = shown(false);
+  expect(tipBoxOf(off)).toBeFalsy();
+  expect(loupeTexts(off)).toEqual(['day 0.3', '1']);
+});
+
+test("a bare plot() with loupe() and x: { format } has no tooltip and writes the formatted x as the loupe's caption", () => {
+  const el = host();
+  let chart!: Internals;
+  plot(el, { ...formatted, use: [loupe(), c => ((chart = c), { destroy() {} })] });
+  hover(el, chart.xPx(0.1 + 0.2), chart.yPx(1));
+  expect(tipBoxOf(el)).toBeFalsy();
+  expect(loupeTexts(el)[0]).toBe('day 0.3');
+});
+
 const LOUPE_MAKERS = [
   [
     'lineChart',
@@ -29232,4 +30043,691 @@ test("a crosshair() of its own, and mount()'s, follow the pointer", () => {
     hover(el, 33, 50);
     expect(crossAt(el)).toBe(33);
   }
+});
+
+test('the easy axes hand tickPadding to their axes: xAxis, yAxis and y2Axis, lying bars, a heatmap and a box plot', () => {
+  const data = [0, 1, 2].map(t => ({ t, v: t, w: t * 10 }));
+  const named = [0, 1, 2].map(t => ({ c: `c${t}`, v: t }));
+  const pads = (o: Options) => [o.x?.tickPadding, o.y?.tickPadding, o.y2?.tickPadding];
+  expect(
+    pads(
+      lineChart.spec({
+        data,
+        x: 't',
+        y: 'v',
+        y2: 'w',
+        xAxis: { tickPadding: 0 },
+        yAxis: { tickPadding: 12.5 },
+        y2Axis: { tickPadding: 30 },
+      }),
+    ),
+  ).toEqual([0, 12.5, 30]);
+  expect(pads(lineChart.spec({ data, x: 't', y: 'v' }))).toEqual([undefined, undefined, undefined]);
+  const lying = barChart.spec({
+    data: named,
+    x: 'c',
+    y: 'v',
+    horizontal: true,
+    xAxis: { tickPadding: 4 },
+    yAxis: { tickPadding: 6 },
+  });
+  expect('categories' in lying.y!).toBe(true);
+  expect(pads(lying)).toEqual([4, 6, undefined]);
+  expect(
+    pads(
+      heatmapChart.spec({
+        data: named,
+        x: 'c',
+        y: 'c',
+        value: 'v',
+        xAxis: { tickPadding: 3 },
+        yAxis: { tickPadding: 0 },
+      }),
+    ),
+  ).toEqual([3, 0, undefined]);
+  expect(
+    pads(boxPlotChart.spec({ data: [1, 2, 3, 9], xAxis: { tickPadding: 2 }, yAxis: { tickPadding: 5 } })),
+  ).toEqual([2, 5, undefined]);
+});
+
+test('an easy chart with tickPadding puts its labels that far from the plot and deepens the bottom margin by the difference', () => {
+  const data = [0, 1, 2].map(t => ({ t, v: t, w: t * 10 }));
+  const laid = (props: Partial<LineChartProps<typeof data>>) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    lineChart(el, {
+      data,
+      x: 't',
+      y: 'v',
+      y2: 'w',
+      width: 300,
+      height: 200,
+      animate: false,
+      onLayout,
+      ...props,
+    });
+    const { margin } = onLayout.mock.lastCall![0];
+    const at = (transform: string, read: (d: HTMLElement) => number) =>
+      [...el.querySelectorAll('div')]
+        .filter(
+          d => !d.children.length && d.textContent && d.style.transform.replace(/\s|px/g, '') === transform,
+        )
+        .map(read);
+    return {
+      margin,
+      x: at('translate(-50%,0)', d => parseFloat(d.style.top) - (200 - margin.bottom)),
+      y: at('translate(-100%,-50%)', d => margin.left - parseFloat(d.style.left)),
+      y2: at('translate(0,-50%)', d => parseFloat(d.style.left) - (300 - margin.right)),
+    };
+  };
+  const base = laid({});
+  const wide = laid({ xAxis: { tickPadding: 26 }, yAxis: { tickPadding: 26 }, y2Axis: { tickPadding: 0 } });
+  expect(wide.margin.bottom).toBeCloseTo(base.margin.bottom + 18, 6);
+  for (const [o, want] of [
+    [base, [8, 8, 8]],
+    [wide, [26, 26, 0]],
+  ] as const)
+    (['x', 'y', 'y2'] as const).forEach((k, i) => {
+      expect(o[k].length).toBeGreaterThan(0);
+      for (const v of o[k]) expect(v).toBeCloseTo(want[i]!, 2);
+    });
+});
+
+test('a sparkline given an x axis with tickPadding moves its labels; one without an x axis draws as before', () => {
+  const data = [3, 1, 4, 1, 5];
+  const bottomOf = (props: Partial<LineChartProps<number[]>>) => {
+    const el = host();
+    const onLayout = vi.fn<(layout: Layout) => void>();
+    lineChart(el, { data, sparkline: true, width: 200, height: 80, animate: false, onLayout, ...props });
+    const labels = [...el.querySelectorAll('div')].filter(
+      d =>
+        !d.children.length &&
+        d.textContent &&
+        d.style.transform.replace(/\s|px/g, '') === 'translate(-50%,0)',
+    );
+    const { margin } = onLayout.mock.lastCall![0];
+    return { margin, tops: labels.map(d => parseFloat(d.style.top) - (80 - margin.bottom)) };
+  };
+  const plain = bottomOf({ xAxis: {} });
+  const padded = bottomOf({ xAxis: { tickPadding: 20 } });
+  expect(plain.tops.length).toBeGreaterThan(0);
+  for (const t of plain.tops) expect(t).toBeCloseTo(8, 2);
+  expect(padded.tops.length).toBe(plain.tops.length);
+  for (const t of padded.tops) expect(t).toBeCloseTo(20, 2);
+  expect(padded.margin.bottom).toBeCloseTo(plain.margin.bottom + 12, 6);
+  expect(bottomOf({}).tops).toEqual([]);
+});
+
+test.each(['xAxis', 'yAxis', 'y2Axis'] as const)(
+  'a %s.tickPadding that is negative, NaN, infinite or not a number throws at build and in update(), the chart left as it was',
+  k => {
+    const data = [0, 1, 2].map(t => ({ t, v: t, w: t * 10 }));
+    const props = { data, x: 't', y: 'v', y2: 'w', width: 300, height: 200, animate: false } as const;
+    const message = `lineChart: ${k}.tickPadding takes a number of pixels from 0 up`;
+    const el = host();
+    const chart = lineChart(el, { ...props, [k]: { tickPadding: 4 } });
+    const before = el.innerHTML;
+    for (const tickPadding of [-1, -0.001, NaN, Infinity, -Infinity, '8' as never, null as never]) {
+      expect(() => lineChart.spec({ ...props, [k]: { tickPadding } })).toThrow(message);
+      expect(() => chart.update({ [k]: { tickPadding } })).toThrow(message);
+      expect(el.innerHTML).toBe(before);
+    }
+    chart.update({ [k]: { tickPadding: 0 } });
+    expect(el.innerHTML).not.toBe(before);
+  },
+);
+
+const QUIET = [
+  { x: 2, a: 9, b: 4 },
+  { x: 8, a: 1, b: 4 },
+];
+/** What the pointer inside comboChart's first bar gives: onHover's hit, onClick's, the cursor and the x tooltip. */
+const insideBar = (props: object) => {
+  const [onHover, onClick] = [vi.fn(), vi.fn()];
+  const el = host();
+  comboChart(el, {
+    data: QUIET,
+    x: 'x',
+    lines: 'a',
+    bars: { field: 'b', label: 'B', hit: false },
+    ...BOX,
+    ...DOMAINS,
+    onHover,
+    onClick,
+    ...props,
+  });
+  hover(el, 20, 95);
+  click(el, 20, 95);
+  const cursor = (el.firstElementChild as HTMLElement).style.cursor;
+  return { el, hit: lastHit(onHover) ?? null, clicked: onClick.mock.lastCall![0], cursor, tip: tipRows(el) };
+};
+
+test("comboChart bars with hit: false let the line's nearest row answer within reach, anywhere with reach: Infinity", () => {
+  const quiet = insideBar({});
+  expect([quiet.hit, quiet.clicked, quiet.cursor]).toEqual([null, null, '']);
+  expect(quiet.tip).toEqual(insideBar({ bars: 'b' }).tip!.map(r => r.replace('b:', 'B:')));
+  expect(entriesOf(quiet.el).map(e => e.textContent)).toEqual(['B', 'a']);
+  for (const reach of [60, Infinity]) {
+    const far = insideBar({ reach });
+    expect(far.hit).toMatchObject({ row: 1, source: 1, mark: { type: 'line' } });
+    expect([far.clicked?.row, far.cursor]).toEqual([1, 'pointer']);
+  }
+  expect(insideBar({ reach: 40 }).hit).toBe(null);
+  expect(insideBar({ bars: 'b', reach: Infinity }).hit).toMatchObject({ mark: { type: 'bar' }, distance: 0 });
+  expect(insideBar({ hit: false, reach: Infinity }).hit).toBe(null);
+  const own = insideBar({ hit: false, lines: { field: 'a', label: 'a', hit: true }, reach: Infinity });
+  expect(own.hit).toMatchObject({ mark: { type: 'line' } });
+});
+
+test.each([false, true])(
+  'barChart with stack %s silences the series whose entry has hit: false, first, middle or last, and as the first shown',
+  stack => {
+    const data = [{ c: 'a', p: 1, q: 2, r: 3 }];
+    for (const quiet of ['p', 'q', 'r']) {
+      const onHover = vi.fn();
+      const el = host();
+      const y = ['p', 'q', 'r'].map(f => (f === quiet ? { field: f, label: f, hit: false } : f));
+      const c = barChart(el, {
+        ...A11Y_BOX,
+        ...BARE,
+        width: 300,
+        height: 200,
+        yAxis: { domain: [0, 6] },
+        data,
+        x: 'c',
+        y: y as never,
+        stack,
+        onHover,
+        reach: 0,
+      });
+      const i = internalsOf(c);
+      const answers = () =>
+        i
+          .marks()
+          .filter(k => k.type === 'bar')
+          .map(k => {
+            const at = i.row(k, 0)!;
+            hover(el, at.px, at.py);
+            return [k.key, lastHit(onHover)?.mark.key ?? null];
+          });
+      const want = (ids: string[]) => ids.map(f => [`series:${f}`, f === quiet ? null : `series:${f}`]);
+      expect(answers()).toEqual(want(['p', 'q', 'r']));
+      for (const hidden of ['p', 'q']) {
+        c.update({ hidden: [hidden] });
+        expect(answers(), `${hidden} hidden`).toEqual(want(['p', 'q', 'r'].filter(f => f !== hidden)));
+      }
+      c.update({ hidden: [] });
+      expect(answers()).toEqual(want(['p', 'q', 'r']));
+    }
+  },
+);
+
+test('stacked areas with hit: false on one entry light nothing inside that layer, the other layer as before', () => {
+  const data = [
+    { t: 0, a: 2, b: 2 },
+    { t: 2, a: 2, b: 2 },
+  ];
+  const alphas = (y: unknown[], at?: number) => {
+    const el = host();
+    const c = areaChart(el, { ...BARE, xAxis: { domain: [0, 2] }, data, x: 't', y, stack: true } as never);
+    const i = internalsOf(c);
+    if (at !== undefined) hover(el, i.xPx(1), i.yPx(at));
+    return [pixel(el, 50, Math.round(i.yPx(1)))[3], pixel(el, 50, Math.round(i.yPx(3)))[3]];
+  };
+  const quiet = ['a', { field: 'b', label: 'b', hit: false }];
+  const [low, high] = [alphas(['a', 'b'], 1), alphas(['a', 'b'], 3)];
+  expect(low[0]).toBeGreaterThan(low[1]!);
+  expect(high[1]).toBeGreaterThan(high[0]!);
+  expect(alphas(quiet, 1)).toEqual(low);
+  expect(alphas(quiet, 3)).toEqual(alphas(quiet));
+});
+
+// Home, Right twice, Down to the other series, Left twice: b has no value at x 1.
+test.each([
+  [
+    'barChart',
+    barChart,
+    { y: ['a', 'b'] },
+    ['0 | a: 1 | b: 3', '1 | a: 2', '2 | a: 3 | b: 1', 'b | 2 | a: 3 | b: 1', '1 | a: 2', '0 | a: 1 | b: 3'],
+  ],
+  [
+    'lineChart',
+    lineChart,
+    { y: ['a', 'b'] },
+    [
+      '0 | a: 1 | b: 3',
+      '1 | a: 2 | b: –',
+      '2 | a: 3 | b: 1',
+      'b | 2 | a: 3 | b: 1',
+      '0 | a: 1 | b: 3',
+      '0 | a: 1 | b: 3',
+    ],
+  ],
+  [
+    'comboChart',
+    comboChart,
+    { lines: 'a', bars: 'b' },
+    [
+      '0 | b: 3 | a: 1',
+      '2 | b: 1 | a: 3',
+      '2 | b: 1 | a: 3',
+      'a | 2 | b: 1 | a: 3',
+      '1 | a: 2',
+      '0 | b: 3 | a: 1',
+    ],
+  ],
+  [
+    'scatterChart',
+    scatterChart,
+    { y: 'a' },
+    ['a: 0, 1', 'a: 1, 2', 'a: 2, 3', 'a: 2, 3', 'a: 1, 2', 'a: 0, 1'],
+  ],
+] as const)(
+  '%s with hit: false keeps its tooltip by x, legend, table and every key stop, read alike',
+  async (_, chart, fields, stops) => {
+    const read = async (hit?: boolean) => {
+      const el = host();
+      const c = (chart as unknown as Loose)(el, {
+        ...A11Y_BOX,
+        table: true,
+        data: GAPPED,
+        x: 'x',
+        ...fields,
+        ...(hit !== undefined && { hit }),
+      });
+      const i = internalsOf(c as never);
+      hover(el, i.xPx(1), i.yPx(2));
+      const tip = tipRows(el);
+      const legend = entriesOf(el).map(e => e.textContent);
+      viewData(el).click();
+      const table = dataOf(el);
+      groupOf(el).focus();
+      const steps = [];
+      for (const key of [
+        '{Home}',
+        '{ArrowRight}',
+        '{ArrowRight}',
+        '{ArrowDown}',
+        '{ArrowLeft}',
+        '{ArrowLeft}',
+      ]) {
+        await keys(key);
+        steps.push(said(el).join(' | '));
+      }
+      return { tip, legend, table, steps };
+    };
+    const plain = await read();
+    expect(plain.steps).toEqual(stops);
+    const quiet = await read(false);
+    // A scatter's tooltip shows what is nearest, which a silenced series no longer is.
+    expect(quiet).toEqual(chart === scatterChart ? { ...plain, tip: [] } : plain);
+  },
+);
+
+test("a lineChart's loupe bolds the line under the pointer, and none where every line has hit: false", () => {
+  const bold = (hit?: boolean) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...A11Y_BOX,
+      data: GAPPED,
+      x: 'x',
+      y: ['a', 'b'],
+      loupe: true,
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c);
+    hover(el, i.xPx(1), i.yPx(2));
+    return boldRows(el);
+  };
+  expect(bold()).toEqual(['a']);
+  expect(bold(false)).toEqual([]);
+});
+
+test('a silenced bar has no bold row in the box by x, and a silenced line keeps its read dot beside its sibling, none on a row with no value', () => {
+  const bold = (hit?: boolean) => {
+    const el = host();
+    const c = barChart(el, {
+      ...A11Y_BOX,
+      data: GAPPED,
+      x: 'x',
+      y: ['a', 'b'],
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c);
+    const at = i.row(
+      i.marks().find(k => k.key === 'series:a')!,
+      2,
+    )!;
+    hover(el, at.px, at.py);
+    return boldRows(el).length;
+  };
+  expect([bold(), bold(false)]).toEqual([1, 0]);
+  const dots = (y: unknown[], x: number) => {
+    const el = host();
+    const c = lineChart(el, { ...A11Y_BOX, colors: [RED, BLUE], data: GAPPED, x: 'x', y: y as never });
+    const i = internalsOf(c);
+    hover(el, i.xPx(x), 50);
+    return readDotsIn(el);
+  };
+  for (const x of [0, 1]) {
+    const plain = dots(['a', 'b'], x);
+    expect(plain).toHaveLength(x ? 1 : 2);
+    expect(dots([{ field: 'a', label: 'a', hit: false }, 'b'], x)).toEqual(plain);
+    expect(dots(['a', { field: 'b', label: 'b', hit: false }], x)).toEqual(plain);
+  }
+});
+
+test('a silenced line nearest the pointer is not focused, its answering sibling is', () => {
+  const data = [
+    { x: 0, a: 1, b: 3 },
+    { x: 2, a: 1, b: 3 },
+  ];
+  const alphas = (y: unknown[], py: number) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...BARE,
+      colors: [RED, BLUE],
+      xAxis: { domain: [0, 2] },
+      data,
+      x: 'x',
+      y: y as never,
+    });
+    const i = internalsOf(c);
+    hover(el, 50, py);
+    return [pixel(el, 50, Math.round(i.yPx(1)) - 1)[3], pixel(el, 50, Math.round(i.yPx(3)) - 1)[3]];
+  };
+  const [lit, dim] = alphas(['a', 'b'], 76);
+  expect(lit).toBeGreaterThan(dim!);
+  expect(alphas([{ field: 'a', label: 'a', hit: false }, 'b'], 76)).toEqual([lit, lit]);
+  expect(alphas([{ field: 'a', label: 'a', hit: false }, 'b'], 30)).toEqual([dim, lit]);
+});
+
+test('a silenced bar takes no hoverColor from the pointer or the keys, and dims with focused as a line does', async () => {
+  const one = host();
+  hoverBar(one, { ...HOVER, y: 'v', hit: false });
+  hover(one, 25, 50);
+  expect([pixel(one, 25, 50), pixel(one, 75, 50)]).toEqual([solid(RED), solid(RED)]);
+  const picked = (props: object) => {
+    const el = host();
+    hoverBar(el, { ...HOVER, y: ['w', 'v'], ...props });
+    return el;
+  };
+  const focused = picked({ hit: false, focused: 'w' });
+  expect([pixel(focused, 15, 75)[3], pixel(focused, 35, 75)[3]]).toEqual([255, 77]);
+  const keyed = async (props: object) => {
+    const el = picked(props);
+    groupOf(el).focus();
+    await keys('{Home}');
+    return [pixel(el, 15, 75), pixel(el, 35, 75)];
+  };
+  const [own, other] = await keyed({ hit: false });
+  expect(own).toEqual(solid(RED));
+  expect(other![3]).toBe(77);
+  expect(await keyed({ hit: false, hoverColor: undefined })).toEqual([own, other]);
+  expect((await keyed({}))[0]).toEqual(LIT);
+});
+
+test.each([
+  ['lineChart', lineChart, { y: 'v' }],
+  ['areaChart', areaChart, { y: 'v' }],
+  ['barChart', barChart, { y: 'v' }],
+  ['scatterChart', scatterChart, { y: 'v' }],
+  ['comboChart', comboChart, { bars: 'v' }],
+] as const)(
+  '%s hit takes true or false, on the chart and on an entry, at build with rows and without and on update',
+  (name, chart, fields) => {
+    const make = chart as unknown as Loose & { spec(p: object): Options };
+    const data = [{ t: 1, v: 2 }];
+    const role = Object.keys(fields)[0]!;
+    const wrong = new RegExp(`^${name}: hit takes true or false$`);
+    for (const hit of ['no', 0, 1, {}, null]) {
+      const entry = { [role]: { field: 'v', label: 'V', hit } };
+      expect(() => make.spec({ data, x: 't', ...fields, hit })).toThrow(wrong);
+      expect(() => make.spec({ hit })).toThrow(wrong);
+      expect(() => make.spec({ data, x: 't', ...entry })).toThrow(wrong);
+      expect(() => make.spec(entry)).toThrow(wrong);
+      const el = host();
+      const c = make(el, { ...BOX, data, x: 't', ...fields }) as unknown as { update(p: object): void };
+      const canvas = el.querySelector('canvas');
+      expect(() => c.update({ hit })).toThrow(wrong);
+      expect(() => c.update(entry)).toThrow(wrong);
+      expect(el.querySelector('canvas')).toBe(canvas);
+    }
+    for (const hit of [true, false, undefined])
+      expect(() =>
+        make.spec({ data, x: 't', ...fields, [role]: { field: 'v', label: 'V', hit }, hit }),
+      ).not.toThrow();
+  },
+);
+
+test('barChart update() of the chart hit and of one entry changes what answers and keeps the chart', () => {
+  const onHover = vi.fn();
+  const el = host();
+  const c = hoverBar(el, { ...HOVER, y: ['w', 'v'], onHover, reach: 0 });
+  const canvas = el.querySelector('canvas');
+  const answers = () =>
+    [15, 35].map(px => {
+      hover(el, px, 2);
+      hover(el, px, 75);
+      return lastHit(onHover)?.mark.key ?? null;
+    });
+  expect(answers()).toEqual(['series:w', 'series:v']);
+  c.update({ hit: false });
+  expect(answers()).toEqual([null, null]);
+  c.update({ y: [{ field: 'w', label: 'w', hit: true }, 'v'] });
+  expect(answers()).toEqual(['series:w', null]);
+  c.update({ hit: undefined, y: ['w', { field: 'v', label: 'v', hit: false }] });
+  expect(answers()).toEqual(['series:w', null]);
+  c.update({ y: ['w', 'v'] });
+  expect(answers()).toEqual(['series:w', 'series:v']);
+  expect(el.querySelector('canvas')).toBe(canvas);
+});
+
+test('a chart synced to one whose pointer is on a bar focuses no silenced bar, and its loupe still reads it', () => {
+  const linkedAlpha = (hit?: boolean) => {
+    const [a, b] = [host(), host()];
+    hoverBar(a, { ...HOVER, y: ['w', 'v'], sync: 'quiet' });
+    hoverBar(b, { ...HOVER, y: ['w', 'v'], sync: 'quiet', ...(hit !== undefined && { hit }) });
+    hover(a, 15, 75);
+    return [pixel(b, 15, 75)[3], pixel(b, 35, 75)[3]];
+  };
+  expect(linkedAlpha()).toEqual([255, 77]);
+  expect(linkedAlpha(false)).toEqual([255, 255]);
+  const louped = (hit?: boolean) => {
+    const el = host();
+    hoverBar(el, {
+      ...A11Y_BOX,
+      data: HOVERED,
+      x: 'c',
+      y: ['w', 'v'],
+      loupe: true,
+      ...(hit !== undefined && { hit }),
+    });
+    hover(el, 75, 150);
+    return [boxShows(loupeBox(el)), loupeTexts(el)];
+  };
+  // The loupe magnifies the column still, and writes the value of the bar the pointer lights, which none is.
+  expect([louped(), louped(false)]).toEqual([
+    [true, ['a', '3']],
+    [true, ['a', null]],
+  ]);
+});
+
+test('a line with hit: false answers through none of its error bars, as a silenced bar or dot does', () => {
+  const data = [
+    { t: 2, v: 5, lo: 1, hi: 9 },
+    { t: 8, v: 5, lo: 1, hi: 9 },
+  ];
+  const at = (hit?: boolean) => {
+    const onHover = vi.fn();
+    const el = host();
+    lineChart(el, {
+      ...BOX,
+      ...DOMAINS,
+      data,
+      x: 't',
+      y: 'v',
+      errorBars: { low: 'lo', high: 'hi' },
+      onHover,
+      ...(hit !== undefined && { hit }),
+    });
+    hover(el, 20, 85);
+    return lastHit(onHover)?.mark.type ?? null;
+  };
+  expect([at(), at(false)]).toEqual(['errorBars', null]);
+});
+
+test.each([
+  ['an upright bar', barChart, { data: spans, x: 'dose', y: 'mean', errorBars: SPREAD }],
+  [
+    "an upright bar with cap '50%'",
+    barChart,
+    { data: spans, x: 'dose', y: 'mean', errorBars: { ...SPREAD, cap: '50%' } },
+  ],
+  [
+    'a dodged bar',
+    barChart,
+    {
+      data: [
+        { dose: 'none', g: 'p', mean: 5, low: 4, high: 6 },
+        { dose: 'none', g: 'q', mean: 3, low: 2, high: 4 },
+      ],
+      x: 'dose',
+      y: 'mean',
+      series: 'g',
+      errorBars: SPREAD,
+    },
+  ],
+  ['a lying bar', barChart, { data: spans, x: 'dose', y: 'mean', horizontal: true, errorBars: SPREAD }],
+  ['a dot', scatterChart, { data: spans, x: 'dose', y: 'mean', errorBars: SPREAD }],
+  [
+    'a dot with error bars along x',
+    scatterChart,
+    { data: [{ x: 5, y: 5, low: 3, high: 7 }], x: 'x', y: 'y', errorBars: { ...SPREAD, axis: 'x' } },
+  ],
+] as const)('the error bars of %s with hit: false answer no pointer at their end', (_, chart, props) => {
+  const at = (hit?: boolean) => {
+    const onHover = vi.fn();
+    const el = host();
+    const c = (chart as unknown as Loose)(el, {
+      ...BOX,
+      ...props,
+      onHover,
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c as never);
+    const k = i.marks().find(m => m.key?.startsWith('series:'))!;
+    const { px, py } = i.row(k, 0)!;
+    const lying = 'horizontal' in props || ('axis' in props.errorBars && props.errorBars.axis === 'x');
+    const high = props.data[0]!.high;
+    hover(el, lying ? i.xPx(high) : px, lying ? py : i.yPx(high));
+    return lastHit(onHover)?.mark.type ?? null;
+  };
+  expect([at(), at(false)]).toEqual(['errorBars', null]);
+});
+
+test("a scatter's ticks with hit: false answer no pointer, and keep their key stops, read alike", async () => {
+  const read = async (hit?: boolean) => {
+    const onHover = vi.fn();
+    const el = host();
+    const c = scatterChart(el, {
+      ...A11Y_BOX,
+      ...DOMAINS,
+      data: [
+        { x: 2, y: 2 },
+        { x: 8, y: 6 },
+      ],
+      x: 'x',
+      y: 'y',
+      shape: 'tick',
+      onHover,
+      ...(hit !== undefined && { hit }),
+    });
+    const i = internalsOf(c);
+    const k = i.marks().find(m => m.type === 'ticks')!;
+    const { px, py } = i.row(k, 1)!;
+    hover(el, px, py);
+    const answer = lastHit(onHover)?.mark.type ?? null;
+    groupOf(el).focus();
+    const steps = [];
+    for (const key of ['{Home}', '{ArrowRight}']) {
+      await keys(key);
+      steps.push(said(el).join(' | '));
+    }
+    return { answer, steps };
+  };
+  const plain = await read();
+  expect(plain).toEqual({ answer: 'ticks', steps: ['y: 2, 2', 'y: 8, 6'] });
+  expect(await read(false)).toEqual({ ...plain, answer: null });
+});
+
+test("compare's earlier series answers as its series does, and a series field takes the chart's hit alone", () => {
+  const silenced = (o: Options) =>
+    o.marks
+      .filter(m => m.key?.startsWith('series:'))
+      .map(m => [m.key, (m.options as { noHit?: unknown }).noHit !== undefined]);
+  const data = days(4, i => ({ v: i + 1 }));
+  const rows = days(4, i => ({ v: i + 1, s: i % 2 ? 'a' : 'b' }));
+  const compare = { days: 2 };
+  expect(
+    silenced(lineChart.spec({ data, x: 'date', y: { field: 'v', label: 'V', hit: false }, compare })),
+  ).toEqual([
+    ['series:v', true],
+    ['series:previous', true],
+  ]);
+  expect(silenced(lineChart.spec({ data, x: 'date', y: 'v', compare, hit: false }))).toEqual([
+    ['series:v', true],
+    ['series:previous', true],
+  ]);
+  expect(silenced(lineChart.spec({ data, x: 'date', y: 'v', compare }))).toEqual([
+    ['series:v', false],
+    ['series:previous', false],
+  ]);
+  const long = { data: rows, x: 'date', series: 's', y: { field: 'v', label: 'V', hit: false } } as const;
+  expect(silenced(barChart.spec(long as never)).map(([, quiet]) => quiet)).toEqual([false, false]);
+  expect(silenced(barChart.spec({ ...long, hit: false } as never)).map(([, quiet]) => quiet)).toEqual([
+    true,
+    true,
+  ]);
+});
+
+test("an entry's hit by update() keeps the sorted columns, and lands on its own series past a guessed y", () => {
+  const silenced = (o: Options) =>
+    o.marks
+      .filter(m => m.key?.startsWith('series:'))
+      .map(m => [m.key, (m.options as { noHit?: unknown }).noHit !== undefined]);
+  const data = days(4, i => ({ v: i + 1, w: 4 - i, z: i })).reverse();
+  const [v, w] = [
+    { field: 'v', label: 'v' },
+    { field: 'w', label: 'w' },
+  ];
+  const own = builds_({ data, y: [v, w] as never });
+  own.c.update({ y: [{ ...v, hit: false }, { ...w }] as never });
+  own.c.update({ y: [{ ...v }, { ...w, hit: false }] as never });
+  const [a, b, c] = own.seen;
+  expect([a, b, c].map(o => silenced(o!))).toEqual([
+    [
+      ['series:v', false],
+      ['series:w', false],
+    ],
+    [
+      ['series:v', true],
+      ['series:w', false],
+    ],
+    [
+      ['series:v', false],
+      ['series:w', true],
+    ],
+  ]);
+  for (const o of [b, c])
+    o!.marks.slice(0, 2).forEach((m, i) => {
+      expect(optionsOf(m).x).toBe(optionsOf(a!.marks[i]!).x);
+      expect(optionsOf(m).y).toBe(optionsOf(a!.marks[i]!).y);
+    });
+  const guessed = lineChart.spec({ data, x: 'date', y2: { field: 'z', label: 'z', hit: false } });
+  expect(silenced(guessed)).toEqual([
+    ['series:v', false],
+    ['series:w', false],
+    ['series:z', true],
+  ]);
 });

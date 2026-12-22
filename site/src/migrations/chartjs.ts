@@ -85,7 +85,7 @@ export const chartjs: Migration = {
         {
           theirs: 'datasets[].pointStyle',
           ours: ['points'],
-          note: "`{ shape }`: `'circle'`, `'square'`, `'triangle'` or `'star'`.",
+          note: "`{ shape }`: `'circle'`, `'square'`, `'triangle'`, `'star'` or `'star4'`.",
         },
         {
           theirs: 'datasets[].tension',
@@ -356,6 +356,6 @@ export const chartjs: Migration = {
     'A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.',
     'A title and a subtitle drawn on the chart (`plugins.title`, `plugins.subtitle`): a heading in the page names the chart, and `description` is what assistive technology reads.',
     'Easing and per-property animations (`animation.easing`, `animations`): `animate` takes a `duration` and how the marks enter.',
-    "Point styles other than a circle, square, triangle or star, such as `'rectRot'`, `'cross'` or an image.",
+    "Point styles other than a circle, square, triangle, star or four-point star, such as `'rectRot'`, `'cross'` or an image.",
   ],
 };

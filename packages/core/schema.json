@@ -248,6 +248,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -544,6 +549,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -832,7 +842,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -1881,7 +1891,7 @@
           ]
         },
         "dashes": {
-          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
+          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3`; any other id already taken is numbered, as `v (2)`.",
           "anyOf": [
             {
               "type": "array",
@@ -1916,7 +1926,7 @@
           ]
         },
         "hit": {
-          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing.",
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own; with `series` the chart's alone applies. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
           "type": "boolean"
         },
         "lineWidth": {
@@ -1936,7 +1946,7 @@
                   "type": "number"
                 },
                 "shape": {
-                  "enum": ["circle", "square", "triangle", "star"]
+                  "enum": ["circle", "square", "triangle", "star", "star4"]
                 }
               },
               "additionalProperties": false
@@ -2042,6 +2052,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -2316,6 +2331,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2336,6 +2354,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -2360,6 +2381,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2380,6 +2404,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -2407,12 +2434,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
                 }
               },
               "required": ["low", "high"],
@@ -2444,6 +2477,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -2718,6 +2756,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2738,6 +2779,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -2762,6 +2806,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -2782,6 +2829,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -2809,12 +2859,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
                 }
               },
               "required": ["low", "high"],
@@ -2884,6 +2940,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -3181,6 +3242,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -3465,7 +3531,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -4472,6 +4538,10 @@
           "description": "Draws straight across a missing value instead of leaving a gap.",
           "type": "boolean"
         },
+        "hit": {
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own; with `series` the chart's alone applies. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
+          "type": "boolean"
+        },
         "points": {
           "description": "A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws.",
           "anyOf": [
@@ -4485,7 +4555,7 @@
                   "type": "number"
                 },
                 "shape": {
-                  "enum": ["circle", "square", "triangle", "star"]
+                  "enum": ["circle", "square", "triangle", "star", "star4"]
                 }
               },
               "additionalProperties": false
@@ -4543,6 +4613,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -4813,6 +4888,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -4833,6 +4911,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -4857,6 +4938,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -4877,6 +4961,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -4917,6 +5004,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -5187,6 +5279,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -5207,6 +5302,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -5231,6 +5329,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -5251,6 +5352,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -5329,6 +5433,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -5626,6 +5735,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -5914,7 +6028,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -6988,6 +7102,10 @@
           "description": "A CSS colour for the bar under the pointer, or the one the keys chose, in place of its own; the same for every series, and in a stack for that member alone. The other bars dim as without it; on a combo, a line within 30 px of the pointer is lit in the bar's place. Anything but a string throws.",
           "type": "string"
         },
+        "hit": {
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own; with `series` the chart's alone applies. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
+          "type": "boolean"
+        },
         "maxBarWidth": {
           "description": "The most a bar may be across in CSS pixels, its height when it lies: a wider one shrinks about the middle of its category, and bars side by side shrink together, so they stay touching, as do their error bars. A bar keeps a pixel; a width that is negative, infinite or not a number throws.",
           "type": "number"
@@ -7149,6 +7267,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -7419,6 +7542,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7439,6 +7565,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7463,6 +7592,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7483,6 +7615,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7516,6 +7651,15 @@
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
+                "width": {
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
+                },
                 "low": {
                   "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
                   "type": "string"
@@ -7525,12 +7669,17 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
-                },
-                "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws, and what follows the point is checked only then, not by the type.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$"
+                    }
+                  ]
                 }
               },
               "required": ["low", "high"],
@@ -7566,6 +7715,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -7836,6 +7990,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7856,6 +8013,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7880,6 +8040,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -7900,6 +8063,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -7933,6 +8099,15 @@
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
+                "width": {
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
+                },
                 "low": {
                   "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
                   "type": "string"
@@ -7942,12 +8117,17 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
-                },
-                "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws, and what follows the point is checked only then, not by the type.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$"
+                    }
+                  ]
                 }
               },
               "required": ["low", "high"],
@@ -8037,6 +8217,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -8334,6 +8519,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
                   "type": "number"
@@ -8626,7 +8816,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -9577,6 +9767,10 @@
             }
           ]
         },
+        "hit": {
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own; with `series` the chart's alone applies. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
+          "type": "boolean"
+        },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
@@ -9639,26 +9833,26 @@
         },
         "shape": {
           "description": "The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`.",
-          "enum": ["tick", "dot", "circle", "square", "triangle", "star"]
+          "enum": ["tick", "dot", "circle", "square", "triangle", "star", "star4"]
         },
         "tickWidth": {
           "description": "The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half.",
           "type": "number"
         },
         "shapes": {
-          "description": "A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`.",
+          "description": "A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3`; any other id already taken is numbered, as `v (2)`.",
           "anyOf": [
             {
               "type": "array",
               "items": {
-                "enum": ["circle", "square", "triangle", "star"]
+                "enum": ["circle", "square", "triangle", "star", "star4"]
               }
             },
             {
               "type": "object",
               "properties": {},
               "additionalProperties": {
-                "enum": ["circle", "square", "triangle", "star"]
+                "enum": ["circle", "square", "triangle", "star", "star4"]
               }
             }
           ]
@@ -9697,6 +9891,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -9971,6 +10170,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -9991,6 +10193,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -10006,7 +10211,7 @@
               "type": "string"
             },
             "y": {
-              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
+              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
               "anyOf": [
                 {
                   "type": "string"
@@ -10019,6 +10224,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -10050,12 +10258,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
                 },
                 "axis": {
                   "description": "The axis low and high are values on, the bars running along it.",
@@ -10091,6 +10305,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -10365,6 +10584,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -10385,6 +10607,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -10400,7 +10625,7 @@
               "type": "string"
             },
             "y": {
-              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`.",
+              "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
               "anyOf": [
                 {
                   "type": "string"
@@ -10413,6 +10638,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -10444,12 +10672,18 @@
                   "type": "string"
                 },
                 "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar.",
-                  "type": "number"
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "width": {
-                  "description": "The width of the lines in CSS pixels.",
-                  "type": "number"
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
                 },
                 "axis": {
                   "description": "The axis low and high are values on, the bars running along it.",
@@ -10535,7 +10769,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -11073,7 +11307,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -11555,7 +11789,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -12014,7 +12248,7 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
             {
               "type": "array",
@@ -13005,6 +13239,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -13033,6 +13272,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "reverse": {
                   "description": "Runs the categories of y up from the bottom, the first lowest, where a list of them reads from the top: for an ordered scale such as Low, Medium, High. Horizontal bars' categories and a text y take it; a y of numbers or dates and upright bars throw.",
@@ -13129,6 +13373,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -13906,6 +14155,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
@@ -14691,6 +14945,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -14719,6 +14978,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -15088,6 +15352,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -15383,6 +15652,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -16208,6 +16482,11 @@
                     }
                   ]
                 },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
                 "rotate": {
                   "description": "Turns the tick text by this many degrees, -90 to 90, each label ending at its tick.",
                   "type": "number"
@@ -16503,6 +16782,11 @@
                       "type": "string"
                     }
                   ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
                 },
                 "step": {
                   "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -16809,6 +17093,11 @@
                   "type": "string"
                 }
               ]
+            },
+            "tickPadding": {
+              "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+              "type": "number",
+              "minimum": 0
             },
             "step": {
               "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
@@ -18084,7 +18373,7 @@
           ]
         },
         "dashes": {
-          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`.",
+          "description": "A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3`; any other id already taken is numbered, as `v (2)`.",
           "anyOf": [
             {
               "type": "array",
@@ -18123,7 +18412,7 @@
           "type": "string"
         },
         "hit": {
-          "description": "The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing.",
+          "description": "Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own; with `series` the chart's alone applies. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws.",
           "type": "boolean"
         },
         "lineWidth": {
@@ -18147,7 +18436,7 @@
                   "type": "number"
                 },
                 "shape": {
-                  "enum": ["circle", "square", "triangle", "star"]
+                  "enum": ["circle", "square", "triangle", "star", "star4"]
                 }
               },
               "additionalProperties": false
@@ -18204,6 +18493,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18224,6 +18516,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18248,6 +18543,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18268,6 +18566,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18292,6 +18593,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18312,6 +18616,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18336,6 +18643,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18356,6 +18666,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18396,6 +18709,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18416,6 +18732,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18440,6 +18759,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18460,6 +18782,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18484,6 +18809,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18504,6 +18832,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],
@@ -18528,6 +18859,9 @@
                     },
                     "label": {
                       "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
                     }
                   },
                   "required": ["field", "label"],
@@ -18548,6 +18882,9 @@
                           },
                           "label": {
                             "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
                           }
                         },
                         "required": ["field", "label"],

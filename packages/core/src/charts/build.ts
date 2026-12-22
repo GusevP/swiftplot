@@ -478,8 +478,13 @@ const withAxes =
         legend: legend ?? false,
       }),
     };
-    for (const k of ROLES)
-      checkMost(`${name}: ${k}.maxTicks`, (shown[k] as YAxisProps | undefined)?.maxTicks);
+    for (const k of ROLES) {
+      const a = shown[k] as YAxisProps | undefined;
+      checkMost(`${name}: ${k}.maxTicks`, a?.maxTicks);
+      const pad = a?.tickPadding;
+      if (pad !== undefined && !(Number.isFinite(pad) && pad >= 0))
+        throw new Error(`${name}: ${k}.tickPadding takes a number of pixels from 0 up`);
+    }
     const optioned = ROLES.flatMap(k =>
       FORMATS.filter(f => numberOptions((shown[k] as YAxisProps | undefined)?.[f])).map(f => [k, f] as const),
     );
@@ -515,9 +520,14 @@ const withAxes =
       options[at] = tickedAs(`${name}: ${k}.ticks`, a, values as number[]);
     }
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
-    const { y, y2 } = options;
+    const padded = (a: Axis | undefined, k: (typeof ROLES)[number]) => {
+      const tickPadding = (shown[k] as YAxisProps | undefined)?.tickPadding;
+      return a && tickPadding !== undefined ? { ...a, tickPadding } : a;
+    };
+    const y = padded(options.y, 'yAxis');
+    const y2 = padded(options.y2, 'y2Axis');
     const rotate = xAxis ? xAxis.rotate : undefined;
-    const x = options.x && rotate !== undefined ? { ...options.x, rotate } : options.x;
+    const x = padded(options.x && rotate !== undefined ? { ...options.x, rotate } : options.x, 'xAxis');
     return {
       ...b,
       options: defined({

@@ -12,6 +12,7 @@ import {
   type Example,
   type Switch,
 } from '../src/examples/define';
+import { listed } from '../src/examples/index';
 import { call, col, contents, fn, omit, type Rows } from '../src/examples/tree';
 import { easyCombo, easyLine, easyLive, easyTree, live } from './plot-definitions';
 
@@ -207,6 +208,13 @@ describe('resolve()', () => {
     expect(resolve(on, { 'xAxis.label': false })).toEqual({ data: rows, x: 'day' });
   });
 
+  test("A line that answers over bars gives reach 20 at '20 px' and Infinity at 'Infinity'", () => {
+    const shown = listed.find(e => e.id === 'combo-lines-answer') as EasyExample;
+    expect(resolve(shown, {}).reach).toBe(20);
+    expect(resolve(shown, { reach: '20 px' }).reach).toBe(20);
+    expect(resolve(shown, { reach: 'Infinity' }).reach).toBe(Infinity);
+  });
+
   test('one easy switch with sets changes two props and leaves a third out', () => {
     expect(switchKey(easyCombo.switches[0]!)).toBe('y2');
     expect(resolve(easyCombo, {})).toMatchObject({ y2Bars: 'n', yAxis: { label: 'v' } });
@@ -269,6 +277,13 @@ test('checkedStates() gives every combination of up to four switches, else each 
     { e: true },
     { a: 'x', b: true, c: true, d: true, e: true },
   ]);
+});
+
+test('each example an example sees is listed and sees it back', () => {
+  const seen = listed.filter(e => e.see?.length);
+  expect(seen.map(e => e.id)).toEqual(expect.arrayContaining(['sparkline', 'plot-last-dot']));
+  for (const e of seen)
+    for (const id of e.see!) expect(listed.find(o => o.id === id)?.see, `${e.id} sees ${id}`).toContain(e.id);
 });
 
 test('referencePath() gives the kebab-case reference URL', () => {

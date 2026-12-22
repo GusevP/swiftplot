@@ -88,7 +88,7 @@ describe('schema.json', () => {
       );
     expect(at('$defs/area/properties')).not.toHaveProperty('dash');
     expect(at('$defs/scatter/properties/shapes/anyOf/0/items')).toEqual({
-      enum: ['circle', 'square', 'triangle', 'star'],
+      enum: ['circle', 'square', 'triangle', 'star', 'star4'],
     });
   });
 

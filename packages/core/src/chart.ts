@@ -522,6 +522,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
         )
       : 0;
     const s = font.size / 12;
+    const [px, py, py2] = (['x', 'y', 'y2'] as const).map(k =>
+      axisOf(o, k).hidden ? 8 * s : (axisOf(o, k).tickPadding ?? 8 * s),
+    );
     const line = (16 * tick.size) / 12;
     const titled = (16 * title.size) / 12;
     let widest = 0;
@@ -534,11 +537,15 @@ export function plot(el: HTMLElement, options: Options): Chart {
       ? { top: given.top ?? 8, right: given.right ?? 8, bottom: given.bottom ?? 8, left: given.left ?? 8 }
       : {
           top: given.top ?? Math.max(12 * s, line / 2),
-          right: given.right ?? (ys2 ? 14 * s + Math.ceil(widest2) + (y2Label ? titled + 4 * s : 0) : 16),
+          right:
+            given.right ??
+            (ys2 ? 14 * s + (py2! - 8 * s) + Math.ceil(widest2) + (y2Label ? titled + 4 * s : 0) : 16),
           bottom:
             given.bottom ??
-            (xLabel ? 12 * s + titled : 10 * s) + Math.max(line, Math.ceil(wideX * sin + line * cos)),
-          left: given.left ?? 14 * s + Math.ceil(widest) + (yLabel ? titled + 4 * s : 0),
+            (xLabel ? 12 * s + titled : 10 * s) +
+              (px! - 8 * s) +
+              Math.max(line, Math.ceil(wideX * sin + line * cos)),
+          left: given.left ?? 14 * s + (py! - 8 * s) + Math.ceil(widest) + (yLabel ? titled + 4 * s : 0),
         };
     // Compact sides without labels keep only what the marks overhang; a y axis' end labels reach half a line past the plot.
     if (o.compact && !bare(o)) {
@@ -644,7 +651,24 @@ export function plot(el: HTMLElement, options: Options): Chart {
     axes.style.color = theme().text;
     uncover();
 
-    const key = JSON.stringify([W, H, m, xs, ys, ys2, xLabel, yLabel, y2Label, xs !== wx, deg, font, fonts]);
+    const key = JSON.stringify([
+      W,
+      H,
+      m,
+      xs,
+      ys,
+      ys2,
+      xLabel,
+      yLabel,
+      y2Label,
+      xs !== wx,
+      deg,
+      font,
+      fonts,
+      px,
+      py,
+      py2,
+    ]);
     if (key !== axesKey) {
       axesKey = key;
       // Axis text is DOM, not fillText: the first text drawn on a canvas cost ~20 ms at 4x CPU slowdown.
@@ -670,7 +694,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         text(
           t.label,
           x,
-          H - m.bottom + 8 * s + (deg && (line / 2) * cos),
+          H - m.bottom + px! + (deg && (line / 2) * cos),
           deg
             ? `translate(-50%,-50%) rotate(${deg}deg) translate(${deg < 0 ? -50 : 50}%,0)`
             : 'translate(-50%,0)',
@@ -678,9 +702,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
         );
       }
       for (const t of ys.ticks)
-        text(t.label, m.left - 8 * s, yPx(t.value), 'translate(-100%,-50%)', fonts.tick);
+        text(t.label, m.left - py!, yPx(t.value), 'translate(-100%,-50%)', fonts.tick);
       for (const t of ys2?.ticks ?? [])
-        text(t.label, W - m.right + 8 * s, yPx(t.value, 'y2'), 'translate(0,-50%)', fonts.tick);
+        text(t.label, W - m.right + py2!, yPx(t.value, 'y2'), 'translate(0,-50%)', fonts.tick);
       text(xLabel, m.left + width / dpr / 2, H - 2 * s, 'translate(-50%,-100%)', fonts.axisTitle);
       text(
         yLabel,

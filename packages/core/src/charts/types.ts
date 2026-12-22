@@ -21,6 +21,8 @@ import type { Accessor, Data } from './source.js';
 type AxisProps = {
   /** The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name. */
   label?: string | false;
+  /** The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size. */
+  tickPadding?: number;
 };
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it. */
@@ -126,7 +128,7 @@ export type BarText = {
   /** `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, labels that would meet are written all at one angle or not at all; the chart's edge and a rule's or a zone's text still leave a single label out. */
   overlap?: 'drop';
 };
-type Rule = {
+export type Rule = {
   /** Written beside the line, where it fits: a string, or `{ value, align, color }`, `align` its place along the line, by default the right end of a y rule and the top of an x rule. */
   text?: string | Omit<AnnotationText, 'verticalAlign'>;
   /** Dashes the line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. Solid when left out. */
@@ -155,7 +157,7 @@ type Rule = {
       y?: never;
     }
 );
-type Zone = {
+export type Zone = {
   /** Written in the band, where it fits: a string, or `{ value, align, verticalAlign, color }`, at the top left by default; a band too thin for it has it beside, on the side with more room in the plot, or not at all. */
   text?: string | AnnotationText;
   /** Lines across the band in its colour, over its faint fill: `true` for 45°, 1 px wide and 6 px apart, or `{ angle, gap, width }`. */
@@ -277,7 +279,8 @@ export type Base = {
   dataVersion?: number;
   /**
    * Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
-   * where a series left out keeps its slot. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
+   * where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`.
+   * By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
    */
   colors?: PerSeries<string>;
   /**
@@ -408,6 +411,8 @@ export type Field<R> = Name<R> | Accessor<R>;
 export type YField<R> = NumberKey<R> | Accessor<R>;
 /** A series' field, or the field with the label the legend, the tooltip and the axis title show for it. */
 export type Labelled<F> = F | { field: F; label: string };
+/** A series of an xy chart: a field, or `{ field, label, hit }`, where `hit` sets the chart's own `hit` for this series alone. */
+export type Entry<F> = F | { field: F; label: string; hit?: boolean };
 
 /** The pairs tuple lets an array literal of pairs be inferred as tuples rather than as rows. */
 export type Input = Data | readonly (readonly [unknown, unknown])[];
@@ -420,9 +425,9 @@ export type RowProps<R> = Axes &
     /** The x field, by name or as an accessor `(row, index) => value`; guessed when left out. */
     x?: Field<R>;
     /** The field or fields of numbers drawn, one series each, by name or accessor, or as `{ field, label }` to name the series; guessed when left out. */
-    y?: OneOrMore<Labelled<YField<R>>>;
+    y?: OneOrMore<Entry<YField<R>>>;
     /** The field or fields of numbers drawn against a right-hand axis, one more series each, by name or accessor, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`. */
-    y2?: OneOrMore<Labelled<YField<R>>>;
+    y2?: OneOrMore<Entry<YField<R>>>;
     /** For long data, the field whose distinct values each give a series. */
     series?: Field<R>;
   };
@@ -434,9 +439,9 @@ export type ColumnProps<C> = Axes &
     /** The x column, by name; guessed when left out. */
     x?: Name<C>;
     /** The column or columns of numbers drawn, one series each, or as `{ field, label }` to name the series; guessed when left out. */
-    y?: OneOrMore<Labelled<NumberColumn<C>>>;
+    y?: OneOrMore<Entry<NumberColumn<C>>>;
     /** The column or columns of numbers drawn against a right-hand axis, one more series each, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`. */
-    y2?: OneOrMore<Labelled<NumberColumn<C>>>;
+    y2?: OneOrMore<Entry<NumberColumn<C>>>;
     /** For long data, the column whose distinct values each give a series. */
     series?: Name<C>;
   };
@@ -459,8 +464,8 @@ type LooseProps = Axes &
   Base & {
     data?: null;
     x?: string;
-    y?: OneOrMore<Labelled<string>>;
-    y2?: OneOrMore<Labelled<string>>;
+    y?: OneOrMore<Entry<string>>;
+    y2?: OneOrMore<Entry<string>>;
     series?: string;
   };
 
@@ -485,7 +490,7 @@ type Curve = {
 type Dashed = {
   /** Dashes every line: `true` for `[6, 6]`, or lengths of dash and gap in CSS pixels, with round caps, so `[0, 6]` is dots. An empty list, a negative length or all 0 throws. */
   dash?: true | number[];
-  /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. */
+  /** A dash per line, as `colors` takes colours: a list in order, or an object by series id; a line left out takes `dash`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3`; any other id already taken is numbered, as `v (2)`. */
   dashes?: PerSeries<number[]>;
   /** Draws every line solid where x is below this value, a date, number or category as a rule's `x` takes it, and dashed where it is above, in its dash or else `[6, 6]`. */
   dashFrom?: number | string | Date;
@@ -528,8 +533,8 @@ type Compare = {
   /** Draws the `days` before the newest `days` under them, as a series with the id `previous`: each earlier row moved forward by `days`, dashed and in the series' colour faded, unless `colors` names `previous`. The x axis shows the newest `days`; the tooltip snaps to the series' rows and adds the earlier row's date and the change in percent. Takes dates as x and one y, without `series`, `y2` or `cumulative`; `label` names it in the legend and the tooltip, else "Previous". */
   compare?: { days: number; label?: string };
 };
-type LineHit = {
-  /** The pointer picks a line's rows: `onHover`, `onClick`, the cursor and a nearest tooltip get the row of the line within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. The tooltip still reads the row nearest the pointer's x. `false` leaves the lines answering nothing. @default true */
+type PointerHit = {
+  /** Whether the series answer the pointer: `false` leaves them out of the hit `onHover`, `onClick`, the cursor and a nearest tooltip get, and they take no `hoverColor`, and no focus from the pointer, while a tooltip that reads by x, the legend, the table and the keys still give their rows. A series given as `{ field, label, hit }` takes its own; with `series` the chart's alone applies. A line answers within `reach` of the pointer, a step's being the row whose level it holds there and another line's the nearer end of the segment; within 20 px it answers ahead of a bar or another filled shape the pointer is inside. Anything but true or false throws. @default true */
   hit?: boolean;
 };
 export type ErrorBars<F> = {
@@ -537,10 +542,19 @@ export type ErrorBars<F> = {
   low: F;
   /** The field of numbers each error bar ends at, as a value on the y axis. */
   high: F;
-  /** Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. @default 4 */
+  /** Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws. @default 4 */
   cap?: number;
-  /** The width of the lines in CSS pixels. @default 1 */
+  /** The width of the lines in CSS pixels. Anything but a finite number above 0 throws. @default 1 */
   width?: number;
+  /** A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws. */
+  color?: string;
+};
+type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+type Whole = Digit | `${Digit}${Digit}`;
+type Percent = `${Whole | 100}${'' | `.${string}`}%`;
+export type BarErrorBars<F> = Omit<ErrorBars<F>, 'cap'> & {
+  /** Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws, and what follows the point is checked only then, not by the type. @default 4 */
+  cap?: number | Percent;
 };
 export type ErrorBarsOn<F> = ErrorBars<F> & {
   /** The axis low and high are values on, the bars running along it. @default 'x' with a text y, else 'y' */
@@ -560,7 +574,7 @@ export type LineProps<D> = {
   Loupe &
   Curve &
   Dashed &
-  LineHit &
+  PointerHit &
   LineWidth &
   Points &
   Sparkline &
@@ -585,6 +599,7 @@ export type AreaProps<D> = {
   Crosshair &
   Loupe &
   Curve &
+  PointerHit &
   Points &
   Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges. @default false */
@@ -624,6 +639,7 @@ export type BarProps<D> = Untipped<D> &
   Overlays &
   Loupe &
   HoverColor &
+  PointerHit &
   MaxBarWidth &
   Radius & {
     /** Stacks the series, not with `y2`; unstacked bars stand side by side. @default false */
@@ -635,7 +651,7 @@ export type BarProps<D> = Untipped<D> &
     /** Draws each series as its running total in the order of its categories, a missing value adding zero, before stack lays them on each other, and takes no errorBars; the tooltip gives the total and then the row's own value. @default false */
     cumulative?: boolean;
     /** An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own. */
-    errorBars?: ErrorBars<SeriesField<D>>;
+    errorBars?: BarErrorBars<SeriesField<D>>;
     /** Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square. */
     color?: ColorField<D>;
     /** Lays the bars down: the categories of x run down the left, the first at the top, and the values of y along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top, or from the bottom with `yAxis.reverse`, and up and down arrows step the categories the way they point. Not with `y2`. @default false */
@@ -669,16 +685,17 @@ export type ScatterProps<D> = {
   Following &
   ScaledAxes &
   Overlays &
-  Loupe & {
+  Loupe &
+  PointerHit & {
     /** The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options. @default true */
     tooltip?: boolean | NearestTooltipIntervalProps;
-    /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label` and `reverse` from `yAxis`. */
-    y?: Labelled<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
+    /** The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`. */
+    y?: Entry<NonNullable<Exclude<Props<D>['x'], NotNumbersOrText<D>>>>;
     /** The glyph of every dot, `'dot'` being the circle; a tick is an upright line that answers the tooltip and clicks within `reach` of its drawn stroke but no selection, and takes no `ring`, no `shapes` and no field of `r`. @default 'dot' */
     shape?: 'dot' | 'tick' | DotShape;
     /** The width of each tick in CSS pixels, with `shape: 'tick'` only; a given width reaches half itself past the plot's edge, where a tick without one is cut in half. @default 1 */
     tickWidth?: number;
-    /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. */
+    /** A glyph per series, as `colors` takes colours: a list in order, or an object by series id; a series left out takes `shape`. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3`; any other id already taken is numbered, as `v (2)`. */
     shapes?: PerSeries<DotShape>;
     /** The dot radius in CSS pixels, or a field of radii, where a row with a missing r is dropped; how far a tick reaches above and below its point. @default 4 */
     r?: number | SeriesField<D>;
@@ -1033,7 +1050,7 @@ type ComboBase = Axes &
   Curve &
   Dashed &
   HoverColor &
-  LineHit &
+  PointerHit &
   LineWidth &
   MaxBarWidth &
   Points &
@@ -1059,13 +1076,13 @@ export type ComboRowProps<R> = ComboBase & {
   /** The x field, by name or as an accessor `(row, index) => value`; the first field of dates, else of text, else of numbers left, else the row index, when left out. */
   x?: Field<R>;
   /** The field or fields of numbers drawn as lines, by name or accessor, or as `{ field, label }` to name the series. */
-  lines?: OneOrMore<Labelled<YField<R>>>;
+  lines?: OneOrMore<Entry<YField<R>>>;
   /** The field or fields of numbers drawn as bars, by name or accessor, or as `{ field, label }` to name the series. */
-  bars?: OneOrMore<Labelled<YField<R>>>;
+  bars?: OneOrMore<Entry<YField<R>>>;
   /** The field or fields of numbers drawn as lines against a right-hand axis, by name or accessor, or as `{ field, label }` to name the series. */
-  y2Lines?: OneOrMore<Labelled<YField<R>>>;
+  y2Lines?: OneOrMore<Entry<YField<R>>>;
   /** The field or fields of numbers drawn as bars against a right-hand axis, by name or accessor, or as `{ field, label }` to name the series. */
-  y2Bars?: OneOrMore<Labelled<YField<R>>>;
+  y2Bars?: OneOrMore<Entry<YField<R>>>;
 };
 export type ComboColumnProps<C> = ComboBase & {
   /** An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame. */
@@ -1073,21 +1090,21 @@ export type ComboColumnProps<C> = ComboBase & {
   /** The x column; the first column of dates, else of text, else of numbers left, else the row index, when left out. */
   x?: Name<C>;
   /** The column or columns of numbers drawn as lines, or as `{ field, label }` to name the series. */
-  lines?: OneOrMore<Labelled<NumberColumn<C>>>;
+  lines?: OneOrMore<Entry<NumberColumn<C>>>;
   /** The column or columns of numbers drawn as bars, or as `{ field, label }` to name the series. */
-  bars?: OneOrMore<Labelled<NumberColumn<C>>>;
+  bars?: OneOrMore<Entry<NumberColumn<C>>>;
   /** The column or columns of numbers drawn as lines against a right-hand axis, or as `{ field, label }` to name the series. */
-  y2Lines?: OneOrMore<Labelled<NumberColumn<C>>>;
+  y2Lines?: OneOrMore<Entry<NumberColumn<C>>>;
   /** The column or columns of numbers drawn as bars against a right-hand axis, or as `{ field, label }` to name the series. */
-  y2Bars?: OneOrMore<Labelled<NumberColumn<C>>>;
+  y2Bars?: OneOrMore<Entry<NumberColumn<C>>>;
 };
 type LooseComboProps = ComboBase & {
   data?: readonly never[] | null;
   x?: string;
-  lines?: OneOrMore<Labelled<string>>;
-  bars?: OneOrMore<Labelled<string>>;
-  y2Lines?: OneOrMore<Labelled<string>>;
-  y2Bars?: OneOrMore<Labelled<string>>;
+  lines?: OneOrMore<Entry<string>>;
+  bars?: OneOrMore<Entry<string>>;
+  y2Lines?: OneOrMore<Entry<string>>;
+  y2Bars?: OneOrMore<Entry<string>>;
 };
 
 export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D

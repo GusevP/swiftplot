@@ -54,7 +54,7 @@ function pointProgram(gl: WebGL2RenderingContext) {
 
 export function checkShape(shape: string, name = 'shape') {
   if (!['circle', ...Object.keys(GLYPHS)].includes(shape))
-    throw new RangeError(`${name} takes 'circle', 'square', 'triangle' or 'star'`);
+    throw new RangeError(`${name} takes 'circle', 'square', 'triangle', 'star' or 'star4'`);
 }
 
 export function dots(o: DotsOptions): Mark {

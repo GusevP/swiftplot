@@ -21,11 +21,13 @@ import {
   type LineChartProps,
   type PieChartProps,
   type PlotProps,
+  type Rule,
   type ScatterChartProps,
   type ScaledYAxisProps,
   type TreemapChartProps,
   type Y2AxisProps,
   type YAxisProps,
+  type Zone,
 } from '../../src/index.js';
 
 type Row = { date: string; api: number; note: string };
@@ -35,6 +37,8 @@ const pairs: [number, number][] = [];
 const countAxis: YAxisProps = { domain: [0, 'nice'] };
 const rightAxis: Y2AxisProps = { domain: ['data', 100], align: 'zero' };
 const logAxis: ScaledYAxisProps = { domain: [1, 1000], scale: 'log' };
+const limits: Rule[] = [{ y: 1, dash: true }, { x: 'a' }];
+const bands: Zone[] = [{ x: [1, 2] }, { y: [0, 1], hatch: true }];
 const view = ref<{ x?: [number, number]; y?: [number, number] }>();
 const hidden = ref<string[]>([]);
 const tree = { name: 'all', children: [{ name: 'a', value: 1 }] };
@@ -86,15 +90,30 @@ const hosts = [
   <LineChart ref="chart" :data="rows" x="date" y="api" @click="save" />
   <Plot ref="chart" :marks="pie" @click="plain" />
   <AreaChart :data="rows" x="date" y="api" v-model:view="view" stack />
+  <AreaChart :data="rows" x="date" y="api" :hit="false" />
+  <BarChart :data="rows" x="date" :y="[{ field: 'api', label: 'API', hit: false }]" hit />
+  <ScatterChart :data="rows" :y="{ field: 'api', label: 'API', hit: false }" :hit="true" />
+  <ComboChart :data="rows" x="date" :bars="{ field: 'api', label: 'API', hit: false }" />
+  <!-- @vue-expect-error hit takes true or false -->
+  <LineChart :data="rows" x="date" :y="{ field: 'api', label: 'API', hit: 'no' }" />
   <BarChart :data="rows" x="date" y="api" v-model:view="view" stack />
   <BarChart :data="rows" x="date" y="api" series="note" stack group="note" />
   <BarChart :data="rows" x="date" y="api" series="note" color="note" />
   <BarChart :data="rows" x="date" y="api" series="note" color="note" stack group="note" />
   <BarChart :data="rows" x="date" :y="['api', (d: Row) => d.api * 2]" color="note" />
+  <BarChart
+    :data="rows"
+    x="date"
+    y="api"
+    :error-bars="{ low: 'api', high: 'api', cap: '50%', color: 'red' }"
+  />
+  <!-- @vue-expect-error a percent cap is a share of a bar -->
+  <LineChart :data="rows" x="date" y="api" :errorBars="{ low: 'api', high: 'api', cap: '50%' }" />
   <ComboChart :data="rows" x="date" bars="api" stack :group="{ api: 'plan' }" />
   <LineChart :data="rows" x="date" y="api" :points="{ r: 4, shape: 'square' }" />
   <AreaChart :data="rows" x="date" y="api" stack points />
   <ComboChart :data="rows" x="date" lines="api" :points="{ shape: 'star' }" />
+  <ScatterChart :data="rows" x="date" y="api" shape="star4" :shapes="{ api: 'star4' }" />
   <LineChart :data="rows" x="date" y="api" :crosshair="false" />
   <AreaChart :data="rows" x="date" y="api" crosshair />
   <ComboChart :data="rows" x="date" lines="api" :crosshair="false" />
@@ -175,6 +194,7 @@ const hosts = [
   <ComboChart :data="rows" x="date" lines="api" y2-lines="api" :zones="[{ x: [1, 2], y2: [1, 2] }]" />
   <BarChart :data="rows" y="api" :y-axis="countAxis" />
   <LineChart :data="rows" y="api" :y-axis="logAxis" />
+  <LineChart :data="rows" y="api" :rules="limits" :zones="bands" />
   <LineChart
     :data="rows"
     x="date"

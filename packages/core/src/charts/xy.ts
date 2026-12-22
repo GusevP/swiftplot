@@ -13,15 +13,17 @@ import {
 } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
-import { bar, byX, labelling } from '../marks/bar.js';
+import { bar, byX, labelling, laidBars } from '../marks/bar.js';
 import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
-import { errorBars, standing } from '../marks/errorBars.js';
+import { errorBars, PERCENT, standing, strokes } from '../marks/errorBars.js';
 import { hoverColorOf } from '../marks/hovered.js';
 import { DASH, dashed } from '../marks/dashed.js';
+import { lastAt } from '../marks/lastDot.js';
 import { line } from '../marks/line.js';
 import { monotoneX } from '../marks/monotoneX.js';
 import { nearestOnLine } from '../marks/nearestOnLine.js';
+import { noHit, quiet } from '../marks/noHit.js';
 import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
@@ -34,7 +36,7 @@ import { bands, cumulate, spacing, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
-import type { Axis, Col, DotShape, Mark, Prepared, View } from '../types.js';
+import type { Axis, Col, DotShape, Mark, View } from '../types.js';
 import {
   BY_X,
   dates,
@@ -80,6 +82,7 @@ import type {
   ScaledAxes,
   BarProps,
   BarText,
+  BarErrorBars,
   ErrorBarsOn,
   NearestTooltipProps,
   ScatterProps,
@@ -111,7 +114,7 @@ type XyProps = Axes &
     stack?: boolean;
     group?: string | Readonly<Record<string, string>>;
     cumulative?: boolean;
-    errorBars?: ErrorBarsOn<Field<never>>;
+    errorBars?: Omit<ErrorBarsOn<Field<never>>, 'cap'> & { cap?: BarErrorBars<never>['cap'] };
     alpha?: number;
     ring?: number;
     shape?: ScatterProps<undefined>['shape'];
@@ -365,11 +368,11 @@ function overlays(
   const flat = (what: string): never => {
     throw new Error(`${name}: ${what} takes only x, in numbers, on a horizontal chart`);
   };
-  const at = (v: XValue, what: string) => {
-    if (lying) return typeof v === 'number' ? v : flat(what);
-    // null and undefined are let through as 0.17 did: they place nothing.
-    if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
-    return xAt(v);
+  const at = (vs: readonly XValue[], what: string) => {
+    // Upright, null and undefined are let through as 0.17 did: they place nothing.
+    for (const v of vs)
+      if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
+    return vs.map(v => (lying ? (typeof v === 'number' ? v : flat(what)) : xAt(v)));
   };
   const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
   const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
@@ -395,7 +398,7 @@ function overlays(
       };
       if (z.x != null) {
         pair('x');
-        const [a, b] = [at(z.x[0], what), at(z.x[1], what)];
+        const [a, b] = at([z.x[0], z.x[1]], what) as [number, number];
         const half = onBand ? 0.5 : 0;
         on = { x1: Math.min(a, b) - half, x2: Math.max(a, b) + half };
       } else if (z.y != null) {
@@ -413,7 +416,7 @@ function overlays(
       const { x, y, y2, color, text, dash, width, dashed } = r as typeof r & { dashed?: unknown };
       const on =
         x !== undefined
-          ? { x: at(x, what) }
+          ? { x: at([x], what)[0]! }
           : y !== undefined
             ? lying
               ? flat(what)
@@ -435,7 +438,25 @@ type Spread = {
   maxWidth?: number;
   point?: Col;
   hitColor?: string | readonly string[];
+  /** A cap as this share of its bar's width, on bars `band` of their category wide. */
+  share?: number;
+  band?: number;
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
+
+/** Error bars on the bars `bar()` lays at `at` in this slot, each cap its share of its bar where `o` gives one. */
+const onBars = (o: Spread, at: Col, slot: number, of: number, place?: Parameters<typeof standing>[1]) => {
+  const lying = 'y' in o;
+  return standing(
+    o,
+    place,
+    o.share === undefined
+      ? undefined
+      : laidBars(
+          { color: o.color, horizontal: lying, maxWidth: o.maxWidth },
+          { at, slot, of, width: o.band },
+        ),
+  );
+};
 
 /** The colour more than half of the drawn bars show, null where none does. */
 function majority(y: Col, colors: readonly string[]): string | null {
@@ -467,7 +488,13 @@ const dodged = (o: Spread): Mark => {
           // On the middle of its bar as drawn, which a cap moves towards the category's.
           const place = ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
             slid(own.maxWidth, lying ? ky! : kx, dpr, slot);
-          return standing({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, place);
+          return onBars(
+            { ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread,
+            at,
+            i,
+            members.length,
+            place,
+          );
         }),
       arranger,
     },
@@ -502,20 +529,7 @@ const decor = (o: Decor, tops = o.y): Mark => {
         }
       : { ...series, x: [o.x[at]!], y: [tops[at]!], r: [r] },
   );
-  // The dots are no rows of their series, so selection passes them by; a select left out would paint those rows.
-  const quiet = (drawn: Prepared): Prepared => ({
-    ...drawn,
-    hit: undefined,
-    row: undefined,
-    select: () => {},
-  });
-  return {
-    ...m,
-    options: o,
-    prepare: (view, previous) => quiet(m.prepare(view, previous)),
-    ...(gl &&
-      at === undefined && { gl: { ...gl, prepare: (view, layer) => quiet(gl.prepare(view, layer)) } }),
-  };
+  return { ...quiet(gl && at === undefined ? { ...m, gl } : m), options: o };
 };
 
 /** Decor on a series; on stacked areas at the top of its layer, laid with the shown ones. */
@@ -537,8 +551,7 @@ const decorOn = (o: Decor, stacked: boolean): Mark =>
 /** A dot on each series' last point with a value. */
 const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
   ys.flatMap((r, i) => {
-    let at = r.y.length - 1;
-    while (at >= 0 && !Number.isFinite(r.y[at])) at--;
+    const at = lastAt(r.y);
     if (at < 0) return [];
     const o: Decor = defined({
       key: `last:${stacked ? 'stack:' : ''}${r.name}`,
@@ -633,6 +646,12 @@ export function xy(
       asChart(name, () => widthOf('tickWidth', p.tickWidth));
     }
     const lined = kind === 'line' || kind === 'combo';
+    const hitOf = (g: unknown) =>
+      typeof g === 'object' && g !== null ? (g as { hit?: unknown }).hit : undefined;
+    for (const g of [p, ...list(p.y), ...list(p.y2)]) {
+      const hit = hitOf(g);
+      if (hit !== undefined && typeof hit !== 'boolean') throw new Error(`${name}: hit takes true or false`);
+    }
     if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
     const lying = kind === 'bar' && !!p.horizontal;
     const asked = p.tooltip;
@@ -753,6 +772,16 @@ export function xy(
       );
     if (spread && stacked && assigned.ys.length > 1)
       throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
+    const byShare = typeof spread?.cap === 'string' && PERCENT.test(spread.cap);
+    if (byShare && kind !== 'bar') throw new Error(`${name}: errorBars.cap takes a percent only on bars`);
+    if (spread)
+      strokes(
+        `${name}: errorBars.`,
+        byShare ? undefined : spread.cap,
+        spread.width,
+        kind === 'bar' ? ", or a percent from '0%' to '100%'" : '',
+      );
+    hoverColorOf(name, spread?.color, 'errorBars.color');
     if (
       color !== undefined &&
       stacked &&
@@ -905,6 +934,15 @@ export function xy(
       return f === number || madeFromOptions.has(f as never) ? (f as (v: number) => string) : undefined;
     };
     const ids = ys.map(r => r.name);
+    // Read here and not by assign(), so a change of an entry's hit keeps the fields and their sort.
+    const ownHit = (i: number) => {
+      if (s.shape || p.series !== undefined) return undefined;
+      const [y, y2] = [list(p.y), list(p.y2)];
+      const n = assigned.ys.length - y2.length;
+      return hitOf(i < n ? y[i] : y2[i - n]);
+    };
+    // The earlier series of a compare answers as its series does.
+    const hits = ys.map((_, i) => (ownHit(prior ? 0 : i) ?? p.hit) !== false);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
     const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
@@ -931,7 +969,8 @@ export function xy(
       scatter && !ticked
         ? memo('radii', [ys, radius], () => ys.map(r => r.r ?? new Float64Array(r.x.length).fill(radius)))
         : undefined;
-    const { cap, width } = spread ?? {};
+    const { cap, width, color: whiskers } = spread ?? {};
+    const share = byShare ? Number((cap as string).slice(0, -1)) / 100 : undefined;
     const stacks =
       group === undefined
         ? undefined
@@ -971,7 +1010,7 @@ export function xy(
         Array.isArray(d) && d.every(n => typeof n === 'number') ? [true, String(d)] : [false, d],
       ),
       dashFrom,
-      lined && p.hit !== false,
+      ...hits,
       lined && lineWidth,
       cut,
       capping && p.maxBarWidth,
@@ -981,6 +1020,7 @@ export function xy(
       prior && labelOf(prior, 1),
       cap,
       width,
+      whiskers,
       bars && theme.text,
       barWidth,
       barRadius,
@@ -999,6 +1039,7 @@ export function xy(
     };
     const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
+      const answering = (i: number, m: Mark) => (hits[i] ? m : noHit(m));
       const shade = fill === true ? gradient(0.18, 0) : blended(fill || undefined);
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const drawn = ys.map((r, i) => {
@@ -1013,13 +1054,16 @@ export function xy(
             color: colors[i]!,
             alpha: p.alpha,
           };
-          return ticked
-            ? ticks(defined({ ...at, size: radius, width: p.tickWidth }))
-            : asChart(name, () =>
-                dots(
-                  defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }),
+          return answering(
+            i,
+            ticked
+              ? ticks(defined({ ...at, size: radius, width: p.tickWidth }))
+              : asChart(name, () =>
+                  dots(
+                    defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }),
+                  ),
                 ),
-              );
+          );
         }
         const o = {
           key: `series:${r.name}`,
@@ -1043,43 +1087,46 @@ export function xy(
             : r;
           const tint = tints[i];
           const textFormat = labels && builtIn(r.yAxis);
-          const drawn = bar({
-            key: `series:${r.name}`,
-            label: r.label ?? r.name,
-            group: r.name,
-            ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
-            color: colors[i]!,
-            ...(tint && { colors: tint }),
-            ...(r.yAxis && { yAxis: r.yAxis }),
-            ...(barWidth !== undefined && { width: barWidth }),
-            radius: barRadius,
-            ...(capping && { maxWidth: p.maxBarWidth }),
-            ...(hoverColor !== undefined && { hoverColor }),
-            ...(stacks
-              ? { stack: stacks[i]!, dodge: 'dodge' }
-              : stacked
-                ? { stack: 'stack' }
-                : { dodge: 'dodge' }),
-            ...(labels && {
-              text: (row: number, v: number) => {
-                if (labels === true) return formatOn(r.yAxis)(v);
-                if (shaped) return labels(v);
-                const src = r.rows[row]!;
-                return labels(v, stacked || !Number.isFinite(src) ? undefined : src);
-              },
-              ...(rotate !== undefined && { textRotate: rotate }),
-              ...(textFormat && { textFormat }),
-              ...(overlap && { textOverlap: overlap }),
-              // The end of the error bar farther from zero; a row with either end missing has none.
-              ...(textAt === 'cap' &&
-                r.low &&
-                r.high && {
-                  textAt: Float64Array.from(r.y, (v, k) =>
-                    (v < 0 ? Math.min : Math.max)(r.low![k]!, r.high![k]!),
-                  ),
-                }),
+          const drawn = answering(
+            i,
+            bar({
+              key: `series:${r.name}`,
+              label: r.label ?? r.name,
+              group: r.name,
+              ...(lying ? { x: own.y, y: own.x, horizontal: true } : { x: own.x, y: own.y }),
+              color: colors[i]!,
+              ...(tint && { colors: tint }),
+              ...(r.yAxis && { yAxis: r.yAxis }),
+              ...(barWidth !== undefined && { width: barWidth }),
+              radius: barRadius,
+              ...(capping && { maxWidth: p.maxBarWidth }),
+              ...(hoverColor !== undefined && { hoverColor }),
+              ...(stacks
+                ? { stack: stacks[i]!, dodge: 'dodge' }
+                : stacked
+                  ? { stack: 'stack' }
+                  : { dodge: 'dodge' }),
+              ...(labels && {
+                text: (row: number, v: number) => {
+                  if (labels === true) return formatOn(r.yAxis)(v);
+                  if (shaped) return labels(v);
+                  const src = r.rows[row]!;
+                  return labels(v, stacked || !Number.isFinite(src) ? undefined : src);
+                },
+                ...(rotate !== undefined && { textRotate: rotate }),
+                ...(textFormat && { textFormat }),
+                ...(overlap && { textOverlap: overlap }),
+                // The end of the error bar farther from zero; a row with either end missing has none.
+                ...(textAt === 'cap' &&
+                  r.low &&
+                  r.high && {
+                    textAt: Float64Array.from(r.y, (v, k) =>
+                      (v < 0 ? Math.min : Math.max)(r.low![k]!, r.high![k]!),
+                    ),
+                  }),
+              }),
             }),
-          });
+          );
           if (!combo) {
             const swatched =
               tint && ys.length > 1 ? { ...drawn, swatch: { fill: majority(r.y, tint) ?? 'none' } } : drawn;
@@ -1098,26 +1145,32 @@ export function xy(
                   fill: shade,
                   dash:
                     dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
-                  hit: p.hit === false ? undefined : nearestOnLine,
+                  hit: hits[i] ? nearestOnLine : undefined,
                   alpha: fade(i),
                   width: lineWidth,
                   ...(lineWidth === 0 && { stroke: 'transparent' }),
                 }),
               );
               // Keyed by the fill as a prop, not the paint made of it: an update keeps the mark as it did on 0.12.
-              return { ...made, options: defined({ ...made.options, fill, dash, dashFrom: fromX }) };
+              return answering(i, {
+                ...made,
+                options: defined({ ...made.options, fill, dash, dashFrom: fromX }),
+              });
             })
-          : area(
-              defined({
-                ...o,
-                ...(stacked
-                  ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
-                  : {
-                      fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
-                      stroke: colors[i]!,
-                      strokeWidth: LINE_WIDTH,
-                    }),
-              }),
+          : answering(
+              i,
+              area(
+                defined({
+                  ...o,
+                  ...(stacked
+                    ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
+                    : {
+                        fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
+                        stroke: colors[i]!,
+                        strokeWidth: LINE_WIDTH,
+                      }),
+                }),
+              ),
             );
         const own = {
           ...(cmp && { atRows: true as const }),
@@ -1157,19 +1210,27 @@ export function xy(
         const common = defined({
           key: `errorBars:${r.name}`,
           group: r.name,
-          color: bars ? theme.text : colors[i]!,
+          color: whiskers ?? (bars ? theme.text : colors[i]!),
           alpha: fade(i),
-          cap,
+          cap: share === undefined ? (cap as number | undefined) : undefined,
+          share,
+          band: share === undefined ? undefined : barWidth,
           width,
           maxWidth: capping ? p.maxBarWidth : undefined,
           // A hit on the stroke speaks in the colour of the bar it stands on.
           hitColor: bars ? (tints[i] ?? colors[i]!) : undefined,
         });
-        if (assigned.lying) return [errorBars({ ...common, y: r.y, x1: r.low, x2: r.high, point: r.x })];
+        if (assigned.lying)
+          return [answering(i, errorBars({ ...common, y: r.y, x1: r.low, x2: r.high, point: r.x }))];
         const o: Spread = lying
           ? { ...common, y: r.x, x1: r.low, x2: r.high, point: pointOf(r, i) }
           : { ...common, x: r.x, y1: r.low, y2: r.high, point: pointOf(r, i) };
-        return [bars && ys.length > 1 ? dodged(o) : errorBars(o)];
+        return [
+          answering(
+            i,
+            bars && ys.length > 1 ? dodged(o) : share === undefined ? errorBars(o) : onBars(o, r.x, 0, 1),
+          ),
+        ];
       });
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
       return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];

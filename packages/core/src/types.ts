@@ -197,8 +197,8 @@ export type Webgl = (
  */
 export type Sample = { y1: number; y2: number; band?: boolean; value?: number };
 
-/** The glyph of a dot: a circle, or a square, triangle or star with its corners on that circle. */
-export type DotShape = 'circle' | 'square' | 'triangle' | 'star';
+/** The glyph of a dot: a circle, or a square, triangle, star or four-point star with its corners on that circle. */
+export type DotShape = 'circle' | 'square' | 'triangle' | 'star' | 'star4';
 
 /** A legend swatch drawn other than as a filled square. */
 export type Swatch = {
@@ -418,6 +418,11 @@ export type Axis = {
   /** Turns the tick text by this many degrees, -90 to 90, each label ending at its tick; on x only. @default 0 */
   rotate?: number;
   /**
+   * The gap in CSS pixels between the plot's edge and the tick text, 0 included; a fitted margin grows with it and a
+   * given one stays. Left out, 8 px scaled with the chart's font size.
+   */
+  tickPadding?: number;
+  /**
    * Replaces the built-in linear scale. It receives the axis itself, so one function serves every
    * axis of its kind and two axes with equal fields compare as equal across update(); a function
    * giving the extent of the marks' columns on this axis, which scans them the first time it is
@@ -438,7 +443,12 @@ export type Axis = {
    * while there is one and y has no window of its own.
    */
   fit?: 'shown' | 'all' | 'window';
-  /** The text of each tick, on the built-in scale and on time(); define it once, not anew in each update. */
+  /**
+   * The text of each tick, on the built-in scale and on time(); define it once, not anew in each update. It also writes
+   * the axis' values in the default tooltip of `mount()` and `<Plot>` and the x in the loupe's caption. Without it that
+   * tooltip writes up to 15 significant digits, `0.657084188911704`, dropping only a rounding error such as that of
+   * `0.1 + 0.2`, and the loupe of `plot()` with no tooltip writes the locale's number, `String` with no locale.
+   */
   format?: (value: number) => string;
   /** A transformed axis, such as log(): a real value in the space the marks' columns are in, and back. */
   to?(real: number, axis: Axis): number;

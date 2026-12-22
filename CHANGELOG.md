@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- `errorBars()` refuses a `cap` that is not a finite number from 0 up and a `width` that is not a positive finite number, throwing `errorBars: cap takes a number of pixels from 0 up` and `errorBars: width takes a number of pixels above 0` when it is called; the easy charts' `errorBars` throw `<chart>: errorBars.cap takes …` and `<chart>: errorBars.width takes …` the same way, at build and at `update()`, a bar chart's `cap` also taking a percent (see Added). 0.19 checked neither and drew or failed late.
+- The message of a wrong dot shape lists five names: `shape takes 'circle', 'square', 'triangle', 'star' or 'star4'`, from `scatterChart` and `dots()`, and `points.shape takes` the same.
+- `comboChart` with `hit: false` silences its bars too, where on 0.19 it meant the lines alone: give the lines' entries `hit: false` for 0.19's chart (see Migration notes). On `barChart`, `scatterChart` and `areaChart`, whose types refused `hit` and ignored an untyped one, it now takes effect.
+- A `hit` that is not `true` or `false`, `null` included, throws `<chart>: hit takes true or false` on every xy chart, at build and at `update()`; on 0.19 `lineChart` and `comboChart` read anything but `false` as on.
+- A line with `hit: false` takes no focus from the pointer, where on 0.19 it was lit by the samples nearest the pointer and dimmed the rest; the keys still focus it.
+- A line with `hit: false` no longer answers through its error bars, which on 0.19 still answered.
+- `plot().update()` from a mark to `noHit()` of it, or back, replaces the mark and lays the chart out again: the same pixels, and what answers changes.
+- On a `barChart` with `horizontal`, a rule whose `x` is an object, a list, `true` or `false`, or a zone an end of whose `x` pair is one, throws `<chart>: rules[i].x takes a number, a string or a Date` (`zones[i].x` for a zone), as an upright chart does, both ends of a zone checked before either is placed; a zone whose `x` is no pair still throws `zones[i].x takes a pair [from, to]`, and `takes only x, in numbers, on a horizontal chart` stays for a text or `Date` x, a rule's `null` x and a zone's `null` or `undefined` end, which it alone names.
+- CI holds `plot-line` at 14,705 B, where 0.19.0 held it at 14,651: +54 B to read `tickPadding` on x, y and y2 with the margins as on 0.19 when it is left out, a raise the owner approved over the 40 B planned. The easy charts' entries carry `tickPadding`, the error bars' colour and percent cap, `'star4'` and `hit`: `line-chart` 85.3 → 86.5 KB (87,307 → 88,562 B; 2,806 B over 0.18.0's 85,756, under the owner's line of 89,316), `all-charts` 109.2 → 110.4 (111,787 → 113,093 B), `react-line-chart` 87.4 → 88.6, `vue-line-chart` 88.1 → 89.4, `element-line` 86.9 → 88.2, `element-all` 116.8 → 118.0, `react-plot` 44.1 → 44.2, `vue-plot` 44.7 → 44.9, `react-bare-plot` 38.0 → 38.1, `vue-bare-plot` 38.5 → 38.6; `plot-line-features` stays 25.2. The CDN files are 88.5, 123.7 and 123.7 KB gzipped (`swiftplot.js`, `swiftplot.charts.js`, `swiftplot.charts.global.js`), where they were 87.7, 122.4 and 122.5, and CI's budgets are raised to 90,639, 126,697 and 126,717 B from 89,790, 125,370 and 125,400.
+
+### Added
+
+- `tickPadding` on `x`, `y` and `y2` of `plot()`, and on `xAxis`, `yAxis` and `y2Axis` of every easy chart with axes, `mount()`, `<Plot>`, in a JSON spec, on the element and in React and Vue: the gap in CSS pixels from the plot's edge to the tick labels, 8 px scaled with the font when left out, `0` putting the labels at the edge. A margin `margin` does not set grows with it and an axis title moves out with the labels; a set side stays as given and the labels still move. Turned labels move as one row. On an easy chart a value that is not a number from 0 up throws `<chart>: xAxis.tickPadding takes a number of pixels from 0 up` (`yAxis`, `y2Axis`), at build and at `update()`.
+- `errorBars: { color }` on `lineChart`, `barChart` and `scatterChart`: any CSS colour, its alpha multiplied by the series' fade, on the canvas and on WebGL, in `toBlob` and the loupe; left out, the theme's text colour on bars and the series' colour elsewhere, as before. One that is not a string throws `<chart>: errorBars.color takes a colour`.
+- `errorBars: { cap: '50%' }` on `barChart`: a cap as a share of its bar's width as drawn, after a dodge and `maxBarWidth`, from `'0%'` to `'100%'`, digits with an optional decimal part; `'100%'` ends on the bar's edges, two bars that round to different widths each get their own, upright and lying, on the canvas and on WebGL. A percent on a scatter or a line throws `<chart>: errorBars.cap takes a percent only on bars`.
+- The dot shape `'star4'`, a star of four points: `shape` and `shapes` on `scatterChart`, `points: { shape }` on `lineChart`, `areaChart` and `comboChart`, and `dots({ shape })`, on the canvas and on WebGL, in the hit test and in the legend's swatch.
+- `hit: false` on `lineChart`, `areaChart`, `barChart`, `scatterChart` and `comboChart`, and on a series entry, `{ field, label, hit: false }`, in `y` and `y2` and in a combo's `lines`, `bars`, `y2Lines` and `y2Bars`, an entry's own winning over the chart's; in a JSON spec, on the element and in React and Vue. A silenced series is no hit in what `onHover` and `onClick` report, brings no pointer cursor, takes no `hoverColor` and no focus from the pointer, and its error bars go quiet with it; it stays in a tooltip that reads by x, in the legend and the table, and every row is a keyboard stop, read out. A chart split by a `series` field takes the chart's `hit` only.
+- `noHit(mark)`, from `swiftplot`: the mark as drawn, answering no pointer in the same way, for `plot()`, `mount()` and `<Plot>`; in a stack or a dodge it silences that member alone, first, middle or last.
+- `lastDot({ x, y, color, r, yAxis, group })`, from `swiftplot`: the dot `sparkline: { last: true }` draws, on the last row of a line whose y is a finite number, answering no pointer and no row of a series; `group`, the line's group or label, focuses, dims and hides it with its line. With no such row it draws nothing.
+- `Rule` and `Zone`, the types of an easy chart's `rules` and `zones`, exported from `swiftplot/charts`, `@swiftplot/react` and `@swiftplot/vue`.
+
+### Docs
+
+- Marks and plot(): `tickPadding`, with the room it leaves under the plot filled from `onLayout`; a section on error bars, their colour and the percent cap; the fifth shape; `lastDot` in the table of marks and `noHit` among the options that are imports.
+- Interaction: "A series the pointer passes by", which marks answer, what `hit: false` and `noHit()` take away and what a silenced series keeps, and silenced bars with `reach: Infinity`.
+- A long number in the tooltip or the loupe: on `mount()` and `<Plot>` a number with no `format` is written in full, `0.657084188911704`, in the default tooltip and the loupe's caption, which an axis' `format` shortens, where the easy charts write two decimals and take `xAxis.valueFormat`; in the loupe's section of Interaction, in Marks and plot(), in React and Vue, in the JSDoc of `Axis.format` and of the loupe's `caption`, and in `llms-full.txt`.
+- The reference says what a series id is, on `colors`, `dashes` and `shapes`.
+- Examples: Room under the axis, a symbol for each category's trend between the axis and its labels; A line that answers over bars, with switches for the bars' `hit` and the reach; A dot on the last value, through plot(), `lastDot()` beside a `line()`, which A sparkline and it link to each other. Bars with error bars switch the cap to half the bar and the colour to a grey, and A glyph per cohort, a colour per arm switches cohort B's glyph through four, showing the five shapes across both cohorts.
+
+### Migration notes
+
+- An app whose `comboChart` had `hit: false` to keep the pointer on its bars, for an overlay of its own: put `hit: false` on the lines' entries instead, `lines: { field: 'target', label: 'Target', hit: false }`, as the chart's `hit` now silences the bars too.
+- A long number in the tooltip or the loupe's caption of `mount()` or `<Plot>`, such as `0.657084188911704`: give the x axis a `format`, `x: { label, format: v => v.toFixed(1) }`, which writes the ticks, the tooltip and the caption.
+
 ## 0.19.0 - 2026-12-21
 
 ### Behaviour that changes

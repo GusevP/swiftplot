@@ -33,6 +33,7 @@ for (const file of readdirSync(cdn).sort()) bytes[`cdn/${file}`] = gzipped(readF
 const sizes = Object.fromEntries(Object.entries(bytes).map(([k, b]) => [k, +(b / 1024).toFixed(1)]));
 writeFileSync(resolve(root, 'sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
 console.table(sizes);
+for (const entry of ['plot-line', 'line-chart', 'all-charts']) console.log(`${entry}: ${bytes[entry]} B`);
 
 const budgetFile = resolve(root, 'budget.json');
 const budget = JSON.parse(readFileSync(budgetFile, 'utf8'));

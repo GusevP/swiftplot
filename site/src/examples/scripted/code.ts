@@ -53,6 +53,9 @@ import designJs from './own-design/chart.js?raw';
 import millionReact from './line-million/Chart.tsx?raw';
 import millionVue from './line-million/Chart.vue?raw';
 import millionJs from './line-million/chart.js?raw';
+import paddingReact from './axis-tick-padding/Chart.tsx?raw';
+import paddingVue from './axis-tick-padding/Chart.vue?raw';
+import paddingJs from './axis-tick-padding/chart.js?raw';
 
 /** The files of each hand-written example, as the page shows them. */
 export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, string>>>> = {
@@ -74,4 +77,5 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'loupe-own-badge': { js: loupeJs, react: loupeReact, vue: loupeVue },
   'own-design': { js: designJs, react: designReact, vue: designVue },
   'line-million': { js: millionJs, react: millionReact, vue: millionVue },
+  'axis-tick-padding': { js: paddingJs, react: paddingReact, vue: paddingVue },
 };

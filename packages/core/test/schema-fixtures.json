@@ -1340,6 +1340,25 @@
       }
     },
     {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "shape": "star4",
+        "shapes": {
+          "y": "star4"
+        }
+      }
+    },
+    {
+      "chart": "area",
+      "props": {
+        "data": [1, 2],
+        "points": {
+          "shape": "star4"
+        }
+      }
+    },
+    {
       "chart": "line",
       "props": {
         "data": [1, 2],
@@ -1690,6 +1709,33 @@
     {
       "chart": "line",
       "props": { "data": [1, 2, 3], "dash": true }
+    },
+    {
+      "chart": "combo",
+      "props": {
+        "data": [{ "x": 1, "a": 1, "b": 2 }],
+        "x": "x",
+        "lines": { "field": "a", "label": "A", "hit": true },
+        "bars": [{ "field": "b", "label": "B", "hit": false }],
+        "hit": false
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [{ "c": "a", "v": 2 }],
+        "x": "c",
+        "y": [{ "field": "v", "label": "V", "hit": false }],
+        "hit": true
+      }
+    },
+    {
+      "chart": "area",
+      "props": { "data": [1, 2], "hit": false }
+    },
+    {
+      "chart": "scatter",
+      "props": { "data": [{ "a": 1, "b": 2 }], "x": "a", "y": { "field": "b", "label": "B", "hit": false } }
     }
   ],
   "invalid": {
@@ -1879,11 +1925,33 @@
         "crosshair": "x"
       }
     },
-    "hit on an area": {
-      "chart": "area",
+    "hit on a histogram": {
+      "chart": "histogram",
       "props": {
         "data": [1, 2],
         "hit": true
+      }
+    },
+    "hit that is not a boolean": {
+      "chart": "bar",
+      "props": {
+        "data": [1, 2],
+        "hit": "no"
+      }
+    },
+    "hit on a series entry that is not a boolean": {
+      "chart": "line",
+      "props": {
+        "data": [{ "x": 1, "a": 1 }],
+        "y": { "field": "a", "label": "A", "hit": 0 }
+      }
+    },
+    "hit on a radar's entry": {
+      "chart": "radar",
+      "props": {
+        "data": [{ "x": "a", "v": 1 }],
+        "x": "x",
+        "y": { "field": "v", "label": "V", "hit": false }
       }
     },
     "follow that is not a boolean": {
@@ -2166,6 +2234,13 @@
       "props": {
         "data": [[0, 1]],
         "points": true
+      }
+    },
+    "a five-point star named by its corners": {
+      "chart": "scatter",
+      "props": {
+        "data": [[0, 1]],
+        "shape": "star5"
       }
     },
     "points with an unknown shape": {
@@ -2534,6 +2609,69 @@
   "limits": {
     "valid": [
       {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "50%", "width": 2, "color": "rgba(0,0,0,0.6)" }
+        }
+      },
+      {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "100%" }
+        }
+      },
+      {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "horizontal": true,
+          "errorBars": { "low": "lo", "high": "hi", "cap": "12.5%" }
+        }
+      },
+      {
+        "chart": "line",
+        "props": {
+          "data": [{ "t": 1, "v": 2, "lo": 1, "hi": 3 }],
+          "x": "t",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": 0, "width": 0.5, "color": "#444" }
+        }
+      },
+      {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "x": 1, "y": 1, "z": 3 },
+            { "x": 2, "y": 2, "z": 4 }
+          ],
+          "x": "x",
+          "y": "y",
+          "y2": "z",
+          "xAxis": { "tickPadding": 0 },
+          "yAxis": { "tickPadding": 12.5 },
+          "y2Axis": { "tickPadding": 0 }
+        }
+      },
+      {
+        "chart": "heatmap",
+        "props": {
+          "data": [{ "d": "mon", "h": "am", "v": 1 }],
+          "x": "d",
+          "y": "h",
+          "value": "v",
+          "xAxis": { "tickPadding": 20 },
+          "yAxis": { "tickPadding": 0 }
+        }
+      },
+      {
         "chart": "line",
         "props": {
           "data": [
@@ -2604,6 +2742,68 @@
       }
     ],
     "invalid": {
+      "an error bar cap over 100% on bars": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "150%" }
+        }
+      },
+      "an error bar cap as a percent with a space": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": " 50%" }
+        }
+      },
+      "a negative error bar cap on bars": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": -1 }
+        }
+      },
+      "an error bar cap as a percent on a line": {
+        "chart": "line",
+        "props": {
+          "data": [{ "t": 1, "v": 2, "lo": 1, "hi": 3 }],
+          "x": "t",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "50%" }
+        }
+      },
+      "an error bar cap as a percent on a scatter": {
+        "chart": "scatter",
+        "props": {
+          "data": [{ "x": 1, "v": 2, "lo": 1, "hi": 3 }],
+          "x": "x",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "cap": "50%" }
+        }
+      },
+      "an error bar width of 0": {
+        "chart": "bar",
+        "props": {
+          "data": [{ "c": "a", "v": 2, "lo": 1, "hi": 3 }],
+          "x": "c",
+          "y": "v",
+          "errorBars": { "low": "lo", "high": "hi", "width": 0 }
+        }
+      },
+      "a negative tickPadding on y": {
+        "chart": "line",
+        "props": { "data": [1, 2], "yAxis": { "tickPadding": -1 } }
+      },
+      "a negative tickPadding on x": {
+        "chart": "bar",
+        "props": { "data": [{ "c": "a", "v": 1 }], "x": "c", "y": "v", "xAxis": { "tickPadding": -0.5 } }
+      },
       "a rule with an empty dash": {
         "chart": "line",
         "props": {

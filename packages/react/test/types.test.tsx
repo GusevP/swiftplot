@@ -47,6 +47,7 @@ import {
   type LineChartProps,
   type PieChartProps,
   type PlotProps,
+  type Rule,
   type ScaledY2AxisProps,
   type ScaledYAxisProps,
   type ScatterChartProps,
@@ -54,6 +55,7 @@ import {
   type XAxisProps,
   type Y2AxisProps,
   type YAxisProps,
+  type Zone,
 } from '../src/index.js';
 
 type Row = { date: string; api: number; note: string };
@@ -108,6 +110,20 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <BarChart data={rows} x="date" y="api" tooltip={{ text: label => label }} />,
     // @ts-expect-error a text and a title make no mode of the tooltip
     <BarChart data={rows} x="date" y="api" tooltip={{ text: label => label, title: { prefix: 'N: ' } }} />,
+    <BarChart
+      data={rows}
+      x="date"
+      y="api"
+      errorBars={{ low: 'api', high: 'api', cap: '50%', width: 2, color: 'rgba(0,0,0,0.6)' }}
+    />,
+    <BarChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: 4 }} />,
+    <LineChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: 0, color: 'red' }} />,
+    // @ts-expect-error a cap is a number of pixels or a percent
+    <BarChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: '50' }} />,
+    // @ts-expect-error a percent cap is a share of a bar
+    <LineChart data={rows} x="date" y="api" errorBars={{ low: 'api', high: 'api', cap: '50%' }} />,
+    // @ts-expect-error a percent cap is a share of a bar
+    <ScatterChart data={rows} x="api" y="api" errorBars={{ low: 'api', high: 'api', cap: '50%' }} />,
     // @ts-expect-error a number array has no fields to name
     <LineChart data={new Float32Array()} y="value" />,
     <LineChart data={[] as [number, number][]} zoom />,
@@ -161,8 +177,14 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     <AreaChart data={rows} dashes={[[4, 2]]} />,
     <LineChart data={rows} hit />,
     <ComboChart data={rows} x="date" lines="api" hit={false} />,
-    // @ts-expect-error an area answers no pointer
-    <AreaChart data={rows} hit />,
+    <AreaChart data={rows} hit={false} />,
+    <BarChart data={rows} x="date" y={[{ field: 'api', label: 'API', hit: false }]} hit />,
+    <ScatterChart data={rows} y={{ field: 'api', label: 'API', hit: false }} />,
+    <ComboChart data={rows} x="date" bars={{ field: 'api', label: 'API', hit: false }} />,
+    // @ts-expect-error hit takes true or false
+    <BarChart data={rows} x="date" y={{ field: 'api', label: 'API', hit: 'no' }} />,
+    // @ts-expect-error a radar's shapes answer by their own rule
+    <RadarChart data={rows} y={{ field: 'api', label: 'API', hit: false }} />,
     <LineChart data={rows} points={{ r: 4, shape: 'square' }} />,
     <AreaChart data={rows} stack points />,
     <ComboChart data={rows} x="date" lines="api" points={{ shape: 'star' }} />,
@@ -235,6 +257,10 @@ test('types: JSX checks field names against the data as the stage 1 functions do
     // @ts-expect-error an area has no groups
     <AreaChart data={rows} stack group={{ api: 'plan' }} />,
     <ScatterChart data={rows} shape="star" shapes={{ api: 'square' }} />,
+    <ScatterChart data={rows} shape="star4" shapes={{ api: 'star4' }} />,
+    <LineChart data={rows} points={{ shape: 'star4' }} />,
+    // @ts-expect-error a star is named by star or star4
+    <ScatterChart data={rows} shape="star5" />,
     <ScatterChart data={rows} shapes={['triangle', 'circle']} />,
     // @ts-expect-error a tick is chart-wide, not a glyph of one series
     <ScatterChart data={rows} shapes={['tick']} />,
@@ -531,6 +557,21 @@ test('types: an axis constant typed with the exported axis types keeps its open 
     <LineChart data={[] as Row[]} y="api" yAxis={logY} y2Axis={logY2} />,
   ];
   expectTypeOf(elements).toBeArray();
+});
+
+test('types: rules and zones typed with the exported Rule and Zone reach a chart', () => {
+  const rules: Rule[] = [{ y: 1, dash: true }, { x: 'a' }];
+  const zones: Zone[] = [{ x: [1, 2] }, { y: [0, 1], hatch: true }];
+  // @ts-expect-error a rule stands on one axis
+  const both: Rule = { x: 1, y: 1 };
+  // @ts-expect-error a zone's x is a pair
+  const lone: Zone = { x: 1 };
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" rules={rules} zones={zones} />,
+    <BarChart data={[] as Row[]} y="api" rules={rules} zones={zones} />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  expectTypeOf([both, lone]).toBeArray();
 });
 
 test('types: an axis label is a string or false', () => {
