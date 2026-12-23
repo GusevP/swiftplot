@@ -118,7 +118,7 @@ import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
 import { laidBars } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
-import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
+import { geometry, geometryOf, type Geometry, type GeometryItem } from '../src/geometry.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { estimated, fontFrom, fontOf, textWidth } from '../src/text.js';
@@ -30563,7 +30563,7 @@ test.each([false, true])(
     let built = 0;
     const bars = { ...laid, boxes: (v: Parameters<typeof laid.boxes>[0]) => (built++, laid.boxes(v)) };
     const ends = lying ? { y: at, x1: lo, x2: hi } : { x: at, y1: lo, y2: hi };
-    const k = standing({ ...ends, color: RED, share: 0.5 }, undefined, bars);
+    const k = standing({ ...ends, color: RED, share: 0.5 }, { at, place: () => 0, bars });
     let onGl = 0;
     const mark: Mark = { ...k, gl: { ...k.gl!, prepare: (v, gl) => (onGl++, k.gl!.prepare(v, gl)) } };
     const [along, across] = lying ? (['x', 'y'] as const) : (['y', 'x'] as const);
@@ -36030,6 +36030,408 @@ test('geometry() reports what moves a dot or a point, each snapshot by its own n
   expect(got.map(g => g!.items()[0]!.ink.x2 - g!.items()[0]!.box.x2)).toEqual(
     [1, 2].map(v => expect.closeTo(v)),
   );
+});
+
+/** A unit of each axis is a CSS pixel, from the plot's bottom left. */
+const PIXELS = { ...ROOM, x: bare([0, 154]), y: bare([0, 126]) };
+const pixelBox = (x1: number, x2: number, y1: number, y2: number) => ({
+  x1: ROOM.margin.left + x1,
+  x2: ROOM.margin.left + x2,
+  y1: 137 - y2,
+  y2: 137 - y1,
+});
+/** The one item of a mark drawn on the canvas and on WebGL, which have the same boxes, with what each has painted. */
+const drawnTwice = (options: Partial<Options>, make: (col: Column) => Mark, is = pureRed) => {
+  const [flat, layered] = ([0, 1] as const).map(nth => {
+    const el = host();
+    const chart = plot(el, { ...options, marks: [make(nth ? padded : (...v) => v)], use: [geometry()] });
+    expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+    const made = geometryOf(chart)!;
+    expect(made.items()).toHaveLength(1);
+    const [{ key, ...item }] = made.items() as [GeometryItem];
+    expect(made.box(key)).toEqual(item.box);
+    return { el, item, ink: inkBox(el, is, nth), read: snapshot(el, nth) };
+  });
+  expect(layered!.item).toEqual(flat!.item);
+  return { flat: flat!, layered: layered! };
+};
+
+test.each<[string, Partial<Options>, object, box: number[], ink: number[]]>([
+  ['upright', {}, { x: 40, y1: 20, y2: 90 }, [36, 44, 20, 90], [36, 44, 19, 91]],
+  ['upright, from high to low', {}, { x: 40, y1: 90, y2: 20 }, [36, 44, 20, 90], [36, 44, 19, 91]],
+  [
+    'upright, below zero',
+    { y: bare([-126, 0]) },
+    { x: 40, y1: -106, y2: -36 },
+    [36, 44, 20, 90],
+    [36, 44, 19, 91],
+  ],
+  ['on a reversed y', { y: bare([126, 0]) }, { x: 40, y1: 36, y2: 106 }, [36, 44, 20, 90], [36, 44, 19, 91]],
+  ['with a wide cap', {}, { x: 40, y1: 20, y2: 90, cap: 9 }, [31, 49, 20, 90], [31, 49, 19, 91]],
+  [
+    'with a stroke wider than its caps',
+    {},
+    { x: 40, y1: 20, y2: 90, cap: 1, width: 6 },
+    [39, 41, 20, 90],
+    [37, 43, 17, 93],
+  ],
+  ['with no caps', {}, { x: 40, y1: 20, y2: 90, cap: 0 }, [40, 40, 20, 90], [39, 41, 20, 90]],
+  ['of no length', {}, { x: 40, y1: 20, y2: 20 }, [36, 44, 20, 20], [36, 44, 19, 21]],
+  ['lying', {}, { y: 40, x1: 20, x2: 90 }, [20, 90, 36, 44], [19, 91, 36, 44]],
+  [
+    'lying on a reversed x',
+    { x: bare([154, 0]) },
+    { y: 40, x1: 64, x2: 134 },
+    [20, 90, 36, 44],
+    [19, 91, 36, 44],
+  ],
+  [
+    'on y2',
+    { y: bare([0, 1]), y2: bare([0, 126]) },
+    { x: 40, y1: 20, y2: 90, yAxis: 'y2' },
+    [36, 44, 20, 90],
+    [36, 44, 19, 91],
+  ],
+])(
+  'geometry() boxes an error bar from cap to cap and end to end, inked as painted: %s',
+  (_, options, o, box, ink) => {
+    for (const dpr of [1, 2])
+      atDensity(dpr, () => {
+        const { flat, layered } = drawnTwice({ ...PIXELS, ...options }, col =>
+          errorBars({
+            width: 2,
+            ...Object.fromEntries(
+              Object.entries(o).map(([k, v]) => [k, /^[xy]\d?$/.test(k) ? col(v as number) : (v as unknown)]),
+            ),
+            label: 'a',
+            color: RED,
+          } as never),
+        );
+        const { item } = flat;
+        expect([item.kind, item.row, item.value, item.inView]).toEqual(['errorBar', 0, null, true]);
+        expect(item.box).toEqual(pixelBox(...(box as [number, number, number, number])));
+        expect(item.ink).toEqual(pixelBox(...(ink as [number, number, number, number])));
+        expect([flat.ink, layered.ink]).toEqual([item.ink, item.ink]);
+      });
+  },
+);
+
+test("geometry() gives an error bar its point's value, and none that paints nothing", () => {
+  const marks = [
+    errorBars({
+      x: [10, 20, 30, 40, 50, NaN, 70],
+      y1: [20, 20, NaN, 20, 20, 20, 20],
+      y2: [90, 90, 90, NaN, 20, 90, 20],
+      point: [30, NaN],
+      cap: 0,
+      label: 'a',
+      color: RED,
+    }),
+  ];
+  const made = geometryOf(plot(host(), { ...PIXELS, marks, use: [geometry()] }))!;
+  expect(made.items().map(k => [k.row, k.value])).toEqual([
+    [0, 30],
+    [1, null],
+  ]);
+  for (const row of [2, 3, 4, 5, 6, 7, -1]) expect(made.keysOf(row)).toEqual([]);
+  const none = [errorBars({ x: [], y1: [], y2: [], color: RED })];
+  expect(geometryOf(plot(host(), { ...PIXELS, marks: none, use: [geometry()] }))!.items()).toEqual([]);
+});
+
+test('keysOf() lists an error bar after what it stands on, whatever the order of the marks, and box() of a row is never its own', () => {
+  const x = [40, 80];
+  const over = (group?: string) => errorBars({ x, y1: [20, 20], y2: [90, 90], group, color: RED });
+  const under = (group: string, y: number[]) => dots({ x, y, r: [4, 4], group, color: BLUE });
+  const marks = [over('a'), over('b'), over('c'), over(), under('a', [50, NaN]), under('b', [60, 60])];
+  const made = geometryOf(plot(host(), { ...PIXELS, marks, use: [geometry()] }))!;
+  const items = made.items();
+  const said = (row: number, of?: string) =>
+    made.keysOf(row, of).map(key => {
+      const { kind, seriesId } = items.find(k => k.key === key)!;
+      return `${kind} ${seriesId}`;
+    });
+  const rest = ['errorBar c', 'errorBar undefined'];
+  expect(said(0)).toEqual([...rest, 'dot a', 'errorBar a', 'dot b', 'errorBar b']);
+  expect(said(0, 'a')).toEqual(['dot a', 'errorBar a']);
+  expect(said(1, 'a')).toEqual(['errorBar a']);
+  expect(made.box('a', 0)).toEqual(items.find(k => k.kind === 'dot' && k.seriesId === 'a')!.box);
+  expect([made.box('a', 1), made.box('c', 0)]).toEqual([undefined, undefined]);
+});
+
+test.each<
+  [
+    string,
+    Partial<Options>,
+    open: number,
+    high: number,
+    low: number,
+    close: number,
+    body: number[],
+    ink: number[],
+  ]
+>([
+  ['rising', {}, 40, 90, 20, 70, [30, 50, 40, 70], [30, 50, 20, 90]],
+  ['falling', {}, 70, 90, 20, 40, [30, 50, 40, 70], [30, 50, 20, 90]],
+  ['with no wick', {}, 40, 70, 40, 70, [30, 50, 40, 70], [30, 50, 40, 70]],
+  ['below zero', { y: bare([-126, 0]) }, -86, -36, -106, -56, [30, 50, 40, 70], [30, 50, 20, 90]],
+  ['whose body passes its wick', {}, 40, 60, 50, 70, [30, 50, 40, 70], [30, 50, 40, 70]],
+])(
+  'geometry() boxes the body of a candle and inks it with its wick, as painted: %s',
+  (_, options, open, high, low, close, body, ink) => {
+    for (const dpr of [1, 2])
+      atDensity(dpr, () => {
+        const { flat, layered } = drawnTwice({ ...PIXELS, ...options }, col =>
+          candlestick({
+            x: col(40),
+            open: col(open),
+            high: col(high),
+            low: col(low),
+            close: col(close),
+            width: 20,
+            label: 'a',
+            color: RED,
+          }),
+        );
+        const { item } = flat;
+        expect([item.kind, item.row, item.value]).toEqual(['candle', 0, close]);
+        expect(item.box).toEqual(pixelBox(...(body as [number, number, number, number])));
+        expect(item.ink).toEqual(pixelBox(...(ink as [number, number, number, number])));
+        for (const { ink: seen, read } of [flat, layered]) {
+          expect(seen).toEqual(item.ink);
+          const { x1, x2, y1, y2 } = item.box;
+          const half = 0.5 / dpr;
+          const at = (x: number, y: number) => pureRed(read(x - half, y - half));
+          for (const y of [y1 + half, y2 - half])
+            expect([x1 - half, x1 + half, x2 - half, x2 + half].map(x => at(x, y))).toEqual([
+              false,
+              true,
+              true,
+              false,
+            ]);
+          for (const y of [y1 - half, y2 + half]) expect(at(x1 + half, y)).toBe(false);
+        }
+      });
+  },
+);
+
+test('geometry() keeps a device pixel of a candle that closes where it opens, and of one narrower than that', () => {
+  for (const dpr of [1, 2])
+    atDensity(dpr, () => {
+      const el = host();
+      const one = (o: object) =>
+        candlestick({
+          x: [40],
+          open: [40],
+          high: [40],
+          low: [40],
+          close: [40],
+          width: 20,
+          label: 'a',
+          color: RED,
+          ...o,
+        });
+      const made = geometryOf(plot(el, { ...PIXELS, marks: [one({})], use: [geometry()] }))!;
+      const [{ box, ink }] = made.items() as [GeometryItem];
+      expect([box.y2 - box.y1, box.x2 - box.x1]).toEqual([1 / dpr, 20]);
+      expect([box, ink]).toEqual([inkBox(el, pureRed), inkBox(el, pureRed)]);
+      const thin = host();
+      const wick = { width: 0.1, high: [90], low: [20] };
+      const narrow = geometryOf(
+        plot(thin, { ...PIXELS, marks: [one(wick)], use: [geometry()] }),
+      )!.items()[0]!;
+      expect(narrow.box.x2 - narrow.box.x1).toBe(1 / dpr);
+      expect(narrow.ink).toEqual(inkBox(thin, pureRed));
+    });
+});
+
+const tinted = (p: number[]) => p[3]! > 0;
+for (const dpr of [1, 2])
+  test.each<[string, Partial<Options>, object, box: number[], ink: number[]]>([
+    ['with whiskers', {}, {}, [30, 50, 40, 70], [29.25, 50.75, 19.25, 90.75]],
+    [
+      'with a wide median on its edge',
+      {},
+      { median: 70, max: 70, medianWidth: 6 },
+      [30, 50, 40, 70],
+      [29.25, 50.75, 19.25, 73],
+    ],
+    [
+      'of one value',
+      {},
+      { min: 40, q1: 40, median: 40, q3: 40, max: 40 },
+      [30, 50, 40, 40],
+      [29.25, 50.75, 39.25, 40.75],
+    ],
+    [
+      'on a reversed y',
+      { y: bare([126, 0]) },
+      { min: 36, q1: 56, median: 66, q3: 86, max: 106 },
+      [30, 50, 40, 70],
+      [29.25, 50.75, 19.25, 90.75],
+    ],
+  ])(
+    `at a density of ${dpr} geometry() boxes a box from q1 to q3 and inks it with its whiskers and strokes: %s`,
+    (_, options, o, body, ink) => {
+      atDensity(dpr, () => {
+        const row = { x: 40, min: 20, q1: 40, median: 60, q3: 70, max: 90, ...o };
+        const { flat, layered } = drawnTwice(
+          { ...PIXELS, ...options },
+          col => {
+            const { x, min, q1, median, q3, max, ...more } = Object.fromEntries(
+              Object.entries(row).map(([k, v]) => [k, k === 'medianWidth' ? v : col(v)]),
+            ) as Record<string, Col>;
+            return box({
+              x: x!,
+              min: min!,
+              q1: q1!,
+              median: median!,
+              q3: q3!,
+              max: max!,
+              width: 20,
+              label: 'a',
+              color: RED,
+              ...more,
+            });
+          },
+          tinted,
+        );
+        const { item } = flat;
+        expect([item.kind, item.row, item.value]).toEqual(['box', 0, row.median]);
+        expect(item.box).toEqual(pixelBox(...(body as [number, number, number, number])));
+        expect(item.ink).toEqual(pixelBox(...(ink as [number, number, number, number])));
+        for (const { ink: seen } of [flat, layered])
+          for (const k of ['x1', 'x2', 'y1', 'y2'] as const)
+            // The canvas gives the outline of a box of no height no sides.
+            expect([
+              k,
+              Math.abs(seen[k] - item.ink[k]) < 1.01 / dpr + (body[2] === body[3] ? 0.75 : 0),
+            ]).toEqual([k, true]);
+      });
+    },
+  );
+
+test('a candle and a box with a number missing are no item, and one scrolled off keeps its box', () => {
+  const x = [20, 40, 60, 140];
+  const kinds: Record<string, (gap: number) => Mark> = {
+    candle: gap =>
+      candlestick({
+        x,
+        open: [40, 40, 40, 40],
+        high: [90, gap, 90, 90],
+        low: [20, 20, 20, 20],
+        close: [70, 70, gap, 70],
+        width: 9,
+        label: 'a',
+        color: RED,
+      }),
+    box: gap =>
+      box({
+        x,
+        min: [20, 20, 20, 20],
+        q1: [40, gap, 40, 40],
+        median: [60, 60, gap, 60],
+        q3: [70, 70, 70, 70],
+        max: [90, 90, 90, 90],
+        width: 9,
+        label: 'a',
+        color: RED,
+      }),
+  };
+  for (const make of Object.values(kinds))
+    for (const gap of [NaN, Infinity]) {
+      const made = geometryOf(
+        plot(host(), { ...PIXELS, view: { x: [0, 77] }, marks: [make(gap)], use: [geometry()] }),
+      )!;
+      expect(made.items().map(k => k.row)).toEqual([0]);
+      expect([1, 2, 4].map(row => made.keysOf(row))).toEqual([[], [], []]);
+      expect(made.box('a', 3)!.x1).toBeGreaterThan(made.plot.x2);
+    }
+});
+
+test('geometry() reads the values of candles, boxes and error bars back from a log axis', () => {
+  const y = log({ domain: [1, 100], label: '' });
+  const lg = (v: number) => [Math.log10(v)];
+  const marks = [
+    candlestick({
+      x: [0],
+      open: lg(2),
+      high: lg(20),
+      low: lg(1),
+      close: lg(10),
+      group: 'candle',
+      color: RED,
+    }),
+    box({ x: [0], min: lg(1), q1: lg(2), median: lg(5), q3: lg(10), max: lg(20), group: 'box', color: RED }),
+    errorBars({ x: [0], y1: lg(2), y2: lg(20), point: lg(4), group: 'errorBar', color: RED }),
+  ];
+  const made = geometryOf(plot(host(), { ...PLAIN, y, marks, use: [geometry()] }))!;
+  expect(made.items().map(k => [k.kind, k.value])).toEqual([
+    ['candle', expect.closeTo(10)],
+    ['box', expect.closeTo(5)],
+    ['errorBar', expect.closeTo(4)],
+  ]);
+});
+
+test('geometry() reports what moves an error bar, a candle or a box, each snapshot by its own numbers, and nothing for equal ones', () => {
+  const kinds: Record<string, [columns: Record<string, number>, make: (c: Record<string, Col>) => Mark]> = {
+    errorBars: [
+      { x: 0.2, y1: 2, y2: 8, point: 5 },
+      c => errorBars({ ...c, label: 'a', color: RED } as never),
+    ],
+    'lying errorBars': [
+      { y: 5, x1: 0.2, x2: 0.7 },
+      c => errorBars({ ...c, label: 'a', color: RED } as never),
+    ],
+    candle: [
+      { x: 0.2, open: 3, high: 8, low: 2, close: 5 },
+      c => candlestick({ ...c, label: 'a', color: RED } as never),
+    ],
+    box: [
+      { x: 0.2, min: 1, q1: 3, median: 5, q3: 7, max: 9 },
+      c => box({ ...c, label: 'a', color: RED } as never),
+    ],
+  };
+  for (const [kind, [start, make]] of Object.entries(kinds))
+    for (const name of Object.keys(start)) {
+      const own = Object.fromEntries(Object.entries(start).map(([k, v]) => [k, new Float64Array([v, NaN])]));
+      const marks = () => [make(Object.fromEntries(Object.entries(own).map(([k, v]) => [k, v.subarray()])))];
+      const { got, chart } = reported({ marks: marks() });
+      chart.update({ marks: marks() });
+      expect([kind, name, got.length]).toEqual([kind, name, 1]);
+      own[name]![0]! += 0.5;
+      chart.update({ marks: marks() });
+      chart.update({ marks: marks() });
+      expect([kind, name, got.length]).toEqual([kind, name, 2]);
+      for (const v of Object.values(own)) v.fill(9);
+      chart.destroy();
+      const [was, now] = got.map(g => g!.items()[0]!);
+      const value = start.point ?? start.close ?? start.median ?? null;
+      expect([was!.value, now!.value]).toEqual([
+        value,
+        value !== null && ['point', 'close', 'median'].includes(name) ? value + 0.5 : value,
+      ]);
+      if (name !== 'point' && name !== 'median')
+        expect([now!.box, now!.ink]).not.toEqual([was!.box, was!.ink]);
+    }
+  for (const [first, then] of [
+    [{ cap: 4 }, { cap: 6 }],
+    [{ width: 1 }, { width: 3 }],
+  ]) {
+    const bars = (o: object) => [errorBars({ x: [0], y1: [2], y2: [8], label: 'a', color: RED, ...o })];
+    const { got, chart } = reported({ marks: bars(first!) });
+    chart.update({ marks: bars(then!) });
+    expect(got).toHaveLength(2);
+    expect(got[1]!.items()[0]!.ink).not.toEqual(got[0]!.items()[0]!.ink);
+  }
+});
+
+test('an error bar on each end of a window of times one millisecond long is listed, and one well past it is not', () => {
+  const from = Date.UTC(2026, 11, 23);
+  const x = [from - 1, from, from + 1, from + 2];
+  const marks = [errorBars({ x, y1: [2, 2, 2, 2], y2: [8, 8, 8, 8], label: 'a', color: RED })];
+  const o = { ...PLAIN, x: bare([from, from + 1]) };
+  const made = geometryOf(plot(host(), { ...o, marks, use: [geometry()] }))!;
+  expect(made.items().map(k => k.row)).toEqual([1, 2]);
 });
 
 test('box() of one row among 100,000 points makes no item of the others', () => {

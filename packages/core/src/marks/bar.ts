@@ -14,6 +14,7 @@ import {
   focused,
   gpuRows,
   pitch,
+  slid,
   type Blend,
   type Part,
   type Slot,
@@ -434,6 +435,30 @@ export function laidBars(o: Pick<BarOptions, 'color' | 'horizontal' | 'maxWidth'
     part: (view: View) => barPart(l, view),
   };
 }
+
+/** Error bars laid in a slot of each category, as `laidBars` lays bars `band` of their category wide. */
+export type Standing = Pick<BarOptions, 'color' | 'maxWidth'> & {
+  slot: number;
+  of: number;
+  band?: number;
+  share?: number;
+};
+
+/** Where error bars with these options stand among the bars laid at `at`: moved as a cap moves those, or with `share` on them. */
+export const footing = (o: Standing, at: Col) => {
+  const lying = 'y' in o;
+  const slot = { at, slot: o.slot, of: o.of, width: o.band };
+  return {
+    at,
+    /** How many units along a cap moves them in this view. */
+    place: ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
+      slid(o.maxWidth, lying ? ky! : kx, dpr, slot),
+    bars:
+      o.share === undefined
+        ? undefined
+        : laidBars({ color: o.color, horizontal: lying, maxWidth: o.maxWidth }, slot),
+  };
+};
 
 /**
  * `paced`: each row reads at least the chart's category about its x as well, the `pitch` holding() is given, or `paced`

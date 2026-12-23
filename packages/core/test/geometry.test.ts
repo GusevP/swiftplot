@@ -5,6 +5,8 @@ import { create } from '../src/charts/controller.js';
 import {
   areaChart,
   barChart,
+  boxPlotChart,
+  candlestickChart,
   comboChart,
   histogramChart,
   lineChart,
@@ -30,7 +32,7 @@ import {
   plot,
   sankey,
 } from '../src/index.js';
-import { laidBars } from '../src/marks/bar.js';
+import { footing } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
 import { quiet } from '../src/marks/noHit.js';
 import type { Axis, Feature, Internals, Layout, Mark } from '../src/types.js';
@@ -842,7 +844,7 @@ test('mount() made again draws what was written over its marks, in its boxes and
   }
 });
 
-const slotted = { slot: 0, of: 1 };
+const onBar = { color: 'blue', share: 0.5, slot: 0, of: 1 };
 const fills = (): Record<string, [make: (at: Float64Array, inks: string[]) => Mark, fixed?: true]> => ({
   dots: [at => dots({ x: col(1, 2), y: at, r: col(9, 9), color: 'blue' })],
   'bar()': [at => bar({ x1: col(0.6, 1.6), x2: col(1.4, 2.4), y: at, color: 'blue' })],
@@ -852,12 +854,7 @@ const fills = (): Record<string, [make: (at: Float64Array, inks: string[]) => Ma
   ],
   'errorBars()': [at => errorBars({ x: col(1, 2), y1: at, y2: col(8, 8), width: 4, color: 'blue' })],
   'error bars laid on bars': [
-    x =>
-      standing(
-        { x, y1: col(2, 2), y2: col(8, 8), width: 4, color: 'blue', share: 0.5 },
-        undefined,
-        laidBars({ color: 'blue' }, { at: x, ...slotted }),
-      ),
+    x => standing({ x, y1: col(2, 2), y2: col(8, 8), width: 4, ...onBar }, footing(onBar, x)),
     true,
   ],
   'box()': [
@@ -2109,5 +2106,338 @@ test("plot() of a lineChart's spec has its points with their markers, by the row
     ['point', 2, 6],
     ['point', 3, 6],
     ['point', 0, 6],
+  ]);
+});
+
+const spread = [
+  { k: 'a', s: 'p', v: 9, lo: 1, hi: 19 },
+  { k: 'b', s: 'q', v: 4, lo: 2, hi: 7 },
+  { k: 'a', s: 'p', v: 3, lo: 1, hi: 8 },
+  { k: 'c', s: 'p', v: null, lo: 2, hi: 6 },
+  { k: 'c', s: 'q', v: 5, lo: null, hi: 9 },
+  { k: 'b', s: 'p', v: -4, lo: -6, hi: -2 },
+  { k: 'a', s: 'q', v: 6, lo: 5, hi: 5 },
+  { k: null, s: 'q', v: 6, lo: 5, hi: 8 },
+];
+/** Row 0 is written over by row 2, row 4 has no low end, and row 3 no value. */
+const SPREAD: Drew[] = [
+  ['p', 2, 3],
+  ['p', 3, null],
+  ['p', 5, -4],
+  ['q', 1, 4],
+  ['q', 6, 6],
+];
+const greenish = (p: number[]) => p[1]! > 100 && p[0]! < 100 && p[2]! < 100 && p[3]! > 100;
+const errors = { low: 'lo', high: 'hi' };
+
+test.each<[string, typeof barChart, object, cap: number | string]>([
+  ['grouped bars', barChart, {}, 4],
+  ['grouped bars, capped', barChart, { maxBarWidth: 9 }, 4],
+  ['grouped bars, by a percent', barChart, {}, '50%'],
+  ['grouped bars, capped, by a percent', barChart, { maxBarWidth: 9 }, '50%'],
+  ['lying bars', barChart, { horizontal: true }, 3],
+  ['lying bars, capped', barChart, { horizontal: true, maxBarWidth: 9 }, 3],
+  ['lying bars, capped, by a percent', barChart, { horizontal: true, maxBarWidth: 9 }, '100%'],
+  ['one series of bars, by a percent', barChart, { data: spread.filter(d => d.s === 'p') }, '50%'],
+  [
+    'one series of bars, capped, by a percent',
+    barChart,
+    { data: spread.filter(d => d.s === 'p'), maxBarWidth: 9 },
+    '50%',
+  ],
+  ['lines, which draw every row', lineChart as never, {}, 4],
+])(
+  'the error bars of %s are found by the row of the data, where they are painted, after the bar or point they stand on',
+  (_, draw, own, cap) => {
+    const lying = 'horizontal' in own;
+    const data = 'data' in own ? (own.data as typeof spread) : spread;
+    const all: Drew[] = draw === barChart ? SPREAD : [...SPREAD, ['p', 0, 9]];
+    const want = all
+      .filter(([, row]) => data === spread || spread[row!]!.s === 'p')
+      .map(([id, row, v]): Drew => [id, data.indexOf(spread[row!]!), v]);
+    densities(() => {
+      const el = host();
+      const chart = draw(el, {
+        x: 'k',
+        y: 'v',
+        series: 's',
+        errorBars: { ...errors, cap, width: 2, color: '#0f0' },
+        ...own,
+        data,
+        ...frame,
+        ...size,
+        colors: { p: 'red', q: 'blue' },
+        grid: false,
+        legend: false,
+        [lying ? 'xAxis' : 'yAxis']: { domain: [-10, 20] },
+      } as never);
+      const made = geometryOf(chart)!;
+      const items = made.items();
+      const bars = items.filter(i => i.kind === 'errorBar');
+      expect(texts(bars.map(i => [i.seriesId, i.row, i.value]))).toEqual(texts(want));
+      const read = snapshot(el);
+      for (const { seriesId, row, box, ink, key } of bars) {
+        const main = items.find(i => i.kind !== 'errorBar' && i.seriesId === seriesId && i.row === row);
+        expect(made.keysOf(row!, seriesId)).toEqual([...(main ? [main.key] : []), key]);
+        expect(made.box(seriesId!, row!)).toEqual(main?.box);
+        expect(made.rowsOf(key)).toEqual([row]);
+        const [a, b] = lying ? (['y1', 'y2'] as const) : (['x1', 'x2'] as const);
+        const wide = main && main.box[b] - main.box[a];
+        // On the middle of its bar before the bar is snapped, or by a percent once it is.
+        const off = main ? Math.abs(box[a] + box[b] - main.box[a] - main.box[b]) : 0;
+        expect(off).toBeLessThan(typeof cap === 'string' ? 1e-6 : 1.001 / devicePixelRatio);
+        const side = typeof cap === 'number' ? 2 * cap : wide && (parseFloat(cap) / 100) * wide;
+        if (side !== undefined) expect(box[b] - box[a]).toBeCloseTo(side);
+        // Along the axis of the values: from the fixture, on the scale the plot has.
+        const { lo, hi } = data[row!]!;
+        const { plot } = made;
+        const along = (v: number) =>
+          lying
+            ? plot.x1 + ((v + 10) / 30) * (plot.x2 - plot.x1)
+            : plot.y2 - ((v + 10) / 30) * (plot.y2 - plot.y1);
+        const [from, to] = lying ? [box.x1, box.x2] : [box.y2, box.y1];
+        expect([from, to]).toEqual([lo!, hi!].map(v => expect.closeTo(along(v))));
+        // The four ends of the caps, painted within a device pixel of the ink and not a pixel past it.
+        const px = 1 / devicePixelRatio;
+        const at = (x: number, y: number) => greenish(read(Math.floor(x / px) * px, Math.floor(y / px) * px));
+        const [cx, cy] = [(box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2];
+        const ends = lying
+          ? [
+              [from, ink.y1, 0, 1],
+              [to, ink.y2, 0, -1],
+            ]
+          : [
+              [ink.x1, from, 1, 0],
+              [ink.x2, to, -1, 0],
+            ];
+        for (const [x, y, dx, dy] of ends as [number, number, number, number][]) {
+          expect(at(x + dx * px, y + dy * px)).toBe(true);
+          expect(at(x - dx * 1.01 * px, y - dy * 1.01 * px)).toBe(false);
+        }
+        // A line is drawn over the stem.
+        if (draw === barChart) expect(at(cx, cy)).toBe(true);
+      }
+      for (const id of ['p', 'q'])
+        for (let row = -1; row <= data.length; row++)
+          if (!want.some(w => w[0] === id && w[1] === row))
+            for (const key of made.keysOf(row, id)) expect(bars.map(i => i.key)).not.toContain(key);
+    });
+  },
+);
+
+test('the error bars of a scatterChart() stand on their dots, along either axis and on a log axis, also with a plot() of its spec', () => {
+  const data = [
+    { k: 2, v: 10, lo: 5, hi: 20 },
+    { k: null, v: 10, lo: 5, hi: 20 },
+    { k: 1, v: 0, lo: 2, hi: 20 },
+    { k: 3, v: 40, lo: null, hi: 60 },
+  ];
+  const props = (own: object) =>
+    ({ data, x: 'k', y: 'v', errorBars: errors, ...frame, ...size, ...own }) as never;
+  const seen = (g?: Geometry) =>
+    g!
+      .items()
+      .filter(i => i.kind === 'errorBar')
+      .map(({ row, value, seriesId, box }) => [
+        seriesId,
+        row,
+        value,
+        g!.keysOf(row!).length,
+        Math.round(box.x2 - box.x1),
+      ]);
+  const log = { yAxis: { scale: 'log', domain: [1, 100] } };
+  expect(seen(geometryOf(scatterChart(host(), props({}))))).toEqual([
+    ['v', 0, 10, 2, 8],
+    ['v', 2, 0, 2, 8],
+  ]);
+  expect(seen(geometryOf(scatterChart(host(), props(log))))).toEqual([
+    ['v', 0, 10, 2, 8],
+    ['v', 2, 0, 1, 8],
+  ]);
+  expect(seen(geometryOf(plot(host(), scatterChart.spec(props(log)))))).toEqual([
+    ['v', 0, 10, 2, 8],
+    ['v', 2, 0, 1, 8],
+  ]);
+  const level = scatterChart(
+    host(),
+    props({ x: 'v', y: 'k', xAxis: { domain: [0, 100] }, errorBars: { ...errors, axis: 'x' } }),
+  );
+  const { plot: room } = geometryOf(level)!;
+  const wide = (v: number) => Math.round((v / 100) * (room.x2 - room.x1));
+  expect(seen(geometryOf(level))).toEqual([
+    ['k', 0, 10, 2, wide(15)],
+    ['k', 2, 0, 2, wide(18)],
+  ]);
+});
+
+test('no box of an error bar is laid out by a draw or a hover while onGeometry listens', () => {
+  const got: Geometry[] = [];
+  const el = host();
+  const mark = errorBars({ x: [0, 1], y1: [2, 2], y2: [8, 8], label: 'v', color: 'red' });
+  let laid = 0;
+  const counted: Mark = { ...mark, boxes: (_, { at }) => (laid++, [new Float64Array(at!.length * 4)]) };
+  mount(el, {
+    ...marked(),
+    ...size,
+    marks: [counted],
+    tooltip: true,
+    onGeometry: (g?: Geometry) => got.push(g!),
+  } as never);
+  hover(el, 100, 100);
+  hover(el, 120, 100);
+  expect([got.length, laid]).toEqual([1, 0]);
+  got[0]!.items();
+  got[0]!.items();
+  expect(laid).toBe(1);
+});
+
+test('percent caps under a new maxBarWidth, and dodged ones beside a hidden series, are reported where they are drawn', () => {
+  const got: Geometry[] = [];
+  const el = host();
+  const props = (own: object) =>
+    ({
+      data: spread,
+      x: 'k',
+      y: 'v',
+      series: 's',
+      errorBars: { ...errors, cap: '50%' },
+      ...frame,
+      ...size,
+      onGeometry: (g?: Geometry) => got.push(g!),
+      ...own,
+    }) as never;
+  const chart = barChart(el, props({}));
+  chart.update(props({ maxBarWidth: 9 }));
+  chart.update(props({ maxBarWidth: 9 }));
+  chart.update(props({ maxBarWidth: 9, hidden: ['p'] }));
+  chart.destroy();
+  expect(got.slice(0, 3)).toHaveLength(3);
+  const pairs = got.filter(Boolean).map(g => {
+    const [bar, error] = g.keysOf(1, 'q').map(key => g.box(key)!);
+    expect(error!.x1 + error!.x2).toBeCloseTo(bar!.x1 + bar!.x2);
+    expect(2 * (error!.x2 - error!.x1)).toBeCloseTo(bar!.x2 - bar!.x1);
+    return bar!.x2 - bar!.x1;
+  });
+  expect(pairs[0]).toBeGreaterThan(9);
+  expect(pairs.slice(1)).toEqual([9, 9]);
+  expect(got[2]!.items('p')).toEqual([]);
+});
+
+test('the candles of a candlestickChart() are found by the row of the data, on dates, text and numbers', () => {
+  const day = (d: number) => new Date(Date.UTC(2026, 0, d));
+  const price = { open: 4, high: 9, low: 2, close: 7 };
+  for (const x of [day, (d: number) => 'abcdef'[d]!, (d: number) => d]) {
+    const data = [
+      { x: x(3), ...price },
+      { x: null, ...price },
+      { x: x(1), ...price, close: 3 },
+      { x: x(2), ...price, open: null },
+    ];
+    const chart = candlestickChart(host(), { data, x: 'x', ...frame, ...size } as never);
+    for (const made of [
+      geometryOf(chart)!,
+      geometryOf(plot(host(), candlestickChart.spec({ data, x: 'x', ...frame, ...size } as never)))!,
+    ]) {
+      const items = made.items('price');
+      expect(items.map(i => [i.kind, i.row, i.value])).toEqual([
+        ['candle', 0, 7],
+        ['candle', 2, 3],
+      ]);
+      for (const i of items) {
+        expect([made.box('price', i.row!), made.keysOf(i.row!), made.rowsOf(i.key)]).toEqual([
+          i.box,
+          [i.key],
+          [i.row],
+        ]);
+        const tall = (side: 'box' | 'ink') => i[side].y2 - i[side].y1;
+        expect(tall('ink') / tall('box')).toBeCloseTo(7 / Math.abs(i.value! - 4), 0);
+      }
+      expect([1, 3, 4, -1].map(row => made.keysOf(row))).toEqual([[], [], [], []]);
+    }
+  }
+});
+
+const GROUPS = [
+  { k: 'b', v: 5 },
+  { k: 'a', v: 1 },
+  { k: 'b', v: null },
+  { k: null, v: 3 },
+  { k: 'a', v: 9 },
+  { k: 'c', v: null },
+  { k: 'b', v: 7 },
+  { k: 'a', v: 2 },
+];
+const listed = (g: Geometry) => g.items().map(i => [i.value, [...(g.rowsOf(i.key) as Uint32Array)]]);
+
+test.each<[string, object, want: [median: number, rows: number[]][]]>([
+  [
+    'text',
+    { x: 'k' },
+    [
+      [6, [0, 6]],
+      [2, [1, 4, 7]],
+    ],
+  ],
+  [
+    'numbers',
+    { x: 'n' },
+    [
+      [6, [0, 6]],
+      [2, [1, 4, 7]],
+    ],
+  ],
+  ['nothing', { x: null }, [[4, [0, 1, 3, 4, 6, 7]]]],
+])('each row a boxPlotChart() grouped by %s keeps is behind one box', (_, own, want) => {
+  const data = GROUPS.map(d => ({ ...d, n: d.k === null ? null : 10 - 'abc'.indexOf(d.k) }));
+  const props = { data, y: 'v', ...own, ...frame, ...size } as never;
+  for (const chart of [boxPlotChart(host(), props), plot(host(), boxPlotChart.spec(props))]) {
+    const made = geometryOf(chart)!;
+    const items = made.items('v');
+    expect(listed(made)).toEqual(want);
+    expect(items.map(i => [i.kind, 'row' in i])).toEqual(want.map(() => ['box', false]));
+    for (let row = -1; row <= data.length; row++) {
+      const of = items[want.findIndex(([, rows]) => rows.includes(row))];
+      expect([row, made.keysOf(row)]).toEqual([row, of ? [of.key] : []]);
+      expect(made.box('v', row)).toEqual(of?.box);
+    }
+    expect(made.keysOf(0.5)).toEqual([]);
+  }
+});
+
+test('a boxPlotChart() of one row, of rows with no value and of none has a box for each value alone', () => {
+  const made = (data: unknown[]) =>
+    listed(geometryOf(boxPlotChart(host(), { data, x: null, ...frame, ...size } as never))!);
+  expect([made([4]), made([NONE, NONE]), made([])]).toEqual([[[4, [0]]], [], []]);
+});
+
+test('a boxPlotChart() is reported again for rows that change boxes under equal ones, and each snapshot keeps its own rows', () => {
+  const got: Geometry[] = [];
+  const props = (...k: string[]) =>
+    ({
+      data: k.map((g, i) => ({ k: g, v: [1, 2, 2, 1][i] })),
+      x: 'k',
+      y: 'v',
+      ...frame,
+      ...size,
+      onGeometry: (g?: Geometry) => got.push(g!),
+    }) as never;
+  const chart = boxPlotChart(host(), props('a', 'a', 'b', 'b'));
+  chart.update(props('a', 'a', 'b', 'b'));
+  expect(got).toHaveLength(1);
+  chart.update(props('a', 'b', 'a', 'b'));
+  expect(got.slice(0, 2).map(g => g.items().map(i => i.box))).toEqual([
+    got[0]!.items().map(i => i.box),
+    got[0]!.items().map(i => i.box),
+  ]);
+  chart.destroy();
+  expect(got.slice(0, 2).map(g => listed(g).map(([, rows]) => rows))).toEqual([
+    [
+      [0, 1],
+      [2, 3],
+    ],
+    [
+      [0, 2],
+      [1, 3],
+    ],
   ]);
 });

@@ -182,6 +182,8 @@ type Boxes = {
   categories: string[];
   at: Float64Array;
   five: ReturnType<typeof fiveNumbers>;
+  /** The box of each row, -1 for a row in none. */
+  counted: { data: Col };
 };
 
 const BOX_PLOT = 'boxPlotChart';
@@ -219,17 +221,19 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
         );
     }
   }
-  const groups = new Map<number, number[]>();
+  const groups = new Map<number, { at: number; values: number[] }>();
   let categories = [''];
-  if (x != null) {
-    const by = read(x, 'the accessor x', 'x');
-    for (let i = 0; i < s.length; i++) {
-      const g = by.values[i]!;
-      if (!Number.isFinite(g)) continue;
-      const group = groups.get(g);
-      if (group) group.push(values[i]!);
-      else groups.set(g, [values[i]!]);
-    }
+  const by = x == null ? undefined : read(x, 'the accessor x', 'x');
+  const data = new Int32Array(s.length).fill(-1);
+  for (let i = 0; i < s.length; i++) {
+    const g = by ? by.values[i]! : 0;
+    if (!Number.isFinite(g)) continue;
+    let group = by && groups.get(g);
+    if (by && !group) groups.set(g, (group = { at: groups.size, values: [] }));
+    group?.values.push(values[i]!);
+    if (Number.isFinite(values[i])) data[i] = group?.at ?? 0;
+  }
+  if (by) {
     const name = namesOf(by.kind, by.categories, [by.values], true, locale);
     categories = Array.from(groups.keys(), name);
   }
@@ -239,9 +243,12 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
     label: typeof y === 'string' ? y : 'y',
     categories,
     at: Float64Array.from(categories, (_, i) => i),
-    five: fiveNumbers(x == null ? [values] : [...groups.values()]),
+    five: fiveNumbers(by ? Array.from(groups.values(), g => g.values) : [values]),
+    counted: { data },
   };
 }
+
+const boxAt = ({ data }: MarkColumns, row: number) => data![row] ?? -1;
 
 export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length) {
@@ -297,6 +304,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     texts: p.yAxis?.valueFormat,
     text: said,
     unfocused: unfocused(BOX_PLOT),
+    rowsOf: () => ({ columns: picked?.counted, group: boxAt }),
     adopt,
     use: () => {
       adopt();

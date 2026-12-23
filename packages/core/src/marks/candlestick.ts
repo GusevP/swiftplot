@@ -1,5 +1,5 @@
 import { glLayer, webgl } from '../gl.js';
-import type { Col, Mark, Prepared, View } from '../types.js';
+import type { Col, Mark, MarkColumns, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
 import { columns, focused, gpuRows, type Part } from './rects.js';
@@ -30,6 +30,53 @@ const EDGES = 6;
 const wickOf = (dpr: number) => Math.max(1, Math.round(dpr));
 const wickLeft = (l: number, r: number, wick: number) => Math.round((l + r - wick) / 2);
 
+/** In device pixels; a row with a number missing has none. */
+const bounds = (
+  { ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>,
+  { x, open, high, low, value: close }: MarkColumns,
+  width = 0.6,
+) => {
+  const n = x!.length;
+  const edges = new Float64Array(n * EDGES).fill(NaN);
+  const y = (v: number) => Math.round(oy - v * ky);
+  for (let i = 0; i < n; i++) {
+    if (![x, open, high, low, close].every(c => Number.isFinite(c![i]))) continue;
+    const mid = ox + x![i]! * kx;
+    const l = Math.round(mid - (width * kx) / 2);
+    const top = y(Math.max(open![i]!, close[i]!));
+    edges.set(
+      [
+        l,
+        Math.max(Math.round(mid + (width * kx) / 2), l + 1),
+        y(high![i]!),
+        y(low![i]!),
+        top,
+        Math.max(y(Math.min(open![i]!, close[i]!)), top + 1),
+      ],
+      i * EDGES,
+    );
+  }
+  return edges;
+};
+
+/** The body, then the body with the wick. */
+const boxes: NonNullable<Mark['boxes']> = (view, columns, options) => {
+  const edges = bounds(view, columns, (options as CandlestickOptions).width);
+  const wick = wickOf(view.dpr);
+  const n = edges.length / EDGES;
+  const [body, ink] = [new Float64Array(n * 4), new Float64Array(n * 4)];
+  for (let i = 0; i < n; i++) {
+    const [l, r, high, low, top, bottom] = edges.subarray(i * EDGES, (i + 1) * EDGES) as unknown as number[];
+    const w = wickLeft(l!, r!, wick);
+    body.set([l!, top!, r!, bottom!], i * 4);
+    ink.set(
+      [Math.min(l!, w), Math.min(high!, top!), Math.max(r!, w + wick), Math.max(low!, high! + 1, bottom!)],
+      i * 4,
+    );
+  }
+  return [body, ink];
+};
+
 export function candlestick(o: CandlestickOptions): Mark {
   const { x, open, high, low, close, color, alpha = 1, width = 0.6 } = o;
   const n = x.length;
@@ -37,29 +84,7 @@ export function candlestick(o: CandlestickOptions): Mark {
   const falls = (i: number) => close[i]! < open[i]!;
   const [first, last] = ends(x);
   const sides = new WeakMap<WebGL2RenderingContext, ReturnType<typeof gpuRows>[]>();
-  // In device pixels; a row with a number missing has none.
-  const bounds = ({ ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>) => {
-    const edges = new Float64Array(n * EDGES).fill(NaN);
-    const y = (v: number) => Math.round(oy - v * ky);
-    for (let i = 0; i < n; i++) {
-      if (![x, open, high, low, close].every(c => Number.isFinite(c[i]))) continue;
-      const mid = ox + x[i]! * kx;
-      const l = Math.round(mid - (width * kx) / 2);
-      const top = y(Math.max(open[i]!, close[i]!));
-      edges.set(
-        [
-          l,
-          Math.max(Math.round(mid + (width * kx) / 2), l + 1),
-          y(high[i]!),
-          y(low[i]!),
-          top,
-          Math.max(y(Math.min(open[i]!, close[i]!)), top + 1),
-        ],
-        i * EDGES,
-      );
-    }
-    return edges;
-  };
+  const prices = { x, open, high, low, value: close };
   // The whole candle answers, wick included, and from 3 CSS pixels beside it: a candle is often a pixel or two wide.
   const report = (row: number, distance: number) => ({
     x: x[row]!,
@@ -103,20 +128,12 @@ export function candlestick(o: CandlestickOptions): Mark {
   });
   return {
     ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high], [x]),
-    drawnX(view) {
-      const edges = bounds({ ...view, oy: 0, ky: 0 });
-      const wick = wickOf(view.dpr);
-      const ink = new Float64Array(n * 2);
-      for (let i = 0; i < n; i++) {
-        const [l, r] = [edges[i * EDGES]!, edges[i * EDGES + 1]!];
-        const w = wickLeft(l, r, wick);
-        [ink[i * 2], ink[i * 2 + 1]] = [Math.min(l, w), Math.max(r, w + wick)];
-      }
-      return columns(ink, 2, 1, view);
-    },
+    drawnX: view => columns(boxes({ ...view, oy: 0, ky: 0 }, prices, o)[1]!, 4, 2, view),
+    inputs: { kind: 'candle', valueAxis: 'y', columns: prices },
+    boxes,
     prepare(view) {
       const { ctx, dpr } = view;
-      const edges = bounds(view);
+      const edges = bounds(view, prices, width);
       const wick = wickOf(dpr);
       // The rising candles and the falling ones, each one filled shape.
       const paths = (rows: (i: number) => boolean) => {
@@ -191,7 +208,7 @@ export function candlestick(o: CandlestickOptions): Mark {
           },
           ...answers(
             view,
-            () => (edges ??= bounds(view)),
+            () => (edges ??= bounds(view, prices, width)),
             (i, _, __, wick) => Math.round(view.ox + x[i]! * view.kx) - Math.floor(wick / 2),
           ),
         };

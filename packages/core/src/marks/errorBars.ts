@@ -3,7 +3,7 @@ import type { Col, Mark, Prepared, View } from '../types.js';
 import { base, middle, toShown } from './common.js';
 import type { Common } from './common.js';
 import { gpuRows, type Part } from './rects.js';
-import type { laidBars } from './bar.js';
+import type { footing } from './bar.js';
 import { Path } from '../blank.js';
 
 /** A line from y1 to y2 at each x with a cap at both ends, or from x1 to x2 at each y. */
@@ -51,16 +51,30 @@ export function errorBars(o: ErrorBarsOptions): Mark {
   return standing(o);
 }
 
+type Spot = { at: Col; upright: boolean; cap?: number; share?: number };
 /**
- * Error bars moved, in each view, as many units along as `place` says, such as onto bars that shrink under a cap. On
- * `bars`, each stands on the middle of its bar as drawn and its cap is `share` of that bar's width, `cap` left aside.
+ * Where row i stands across and half its cap, in device pixels: on the middle of its bar's box, its cap `share` of that
+ * bar's width, else moved `by` units.
  */
-export function standing(
-  o: ErrorBarsOptions & { share?: number },
-  place?: (view: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) => number,
-  bars?: ReturnType<typeof laidBars>,
-): Mark {
+export const spotOf = (
+  { at, upright, cap = 4, share = 1 }: Spot,
+  { ox, kx, oy, ky, dpr }: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>,
+  box: Float64Array | undefined,
+  by: number,
+  i: number,
+) => {
+  if (!box) return [upright ? ox + (at[i]! + by) * kx : oy! - (at[i]! + by) * ky!, cap * dpr] as const;
+  const [a, b] = [box[i * 4 + +!upright]!, box[i * 4 + 2 + +!upright]!];
+  return [(a + b) / 2, (share * (b - a)) / 2] as const;
+};
+
+/**
+ * Error bars moved, in each view, as many units along as `on.place` says, such as onto bars that shrink under a cap. On
+ * `on.bars`, each stands on the middle of its bar as drawn and its cap is `share` of that bar's width, `cap` left aside.
+ */
+export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnType<typeof footing>): Mark {
   const { color, alpha = 1, width = 1, cap = 4, point, hitColor, share = 1 } = o;
+  const { place, bars } = on ?? {};
   const upright = 'x' in o;
   // `at` is the position the bar stands on; `from` and `to` are its ends along the other axis.
   const [at, from, to] = upright ? [o.x, o.y1, o.y2] : [o.y, o.x1, o.x2];
@@ -69,22 +83,12 @@ export function standing(
     ? gpuRows(new WeakMap(), across, [from, to])
     : gpuRows(new WeakMap(), [from, to], across);
   const overhang = bars ? width / 2 : Math.max(cap, width / 2);
-  // Where row i stands across and half its cap, in device pixels: on the middle of its bar's box, else moved `by` units.
-  const spot = (
-    { ox, kx, oy, ky, dpr }: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>,
-    box: Float64Array | undefined,
-    by: number,
-    i: number,
-  ) => {
-    if (!box) return [upright ? ox + (at[i]! + by) * kx : oy! - (at[i]! + by) * ky!, cap * dpr] as const;
-    const [a, b] = [box[i * 4 + +!upright]!, box[i * 4 + 2 + +!upright]!];
-    return [(a + b) / 2, (share * (b - a)) / 2] as const;
-  };
+  const own = { at, upright, cap, share };
   const isWhole = (i: number) => Number.isFinite(at[i]) && Number.isFinite(from[i]) && Number.isFinite(to[i]);
   const stemsIn = (view: View, box: () => Float64Array | undefined) =>
     bars &&
     ((i: number) => {
-      const p = spot(view, box(), 0, i)[0];
+      const p = spotOf(own, view, box(), 0, i)[0];
       return upright ? (p - view.ox) / view.kx : (view.oy - p) / view.ky;
     });
   const answers = (
@@ -110,7 +114,7 @@ export function standing(
         let row = -1;
         for (let i = 0; i < at.length; i++) {
           if (!isWhole(i)) continue;
-          const [p, c] = spot(view, box, moved, i);
+          const [p, c] = spotOf(own, view, box, moved, i);
           const [s, half] = [p / dpr, c / dpr];
           const [a, b] = [along(from[i]!), along(to[i]!)];
           const capped = (e: number) => toShown(v, u, e, s - half, s + half, vs, us, width / 2);
@@ -163,13 +167,18 @@ export function standing(
         const [shift, box] = [place?.({ kx, dpr }) ?? 0, bars?.boxes(view)];
         const [lo, hi] = [new Float64Array(at.length), new Float64Array(at.length)];
         for (let i = 0; i < at.length; i++) {
-          const [p, c] = isWhole(i) ? spot(view, box, shift, i) : [NaN, 0];
+          const [p, c] = isWhole(i) ? spotOf(own, view, box, shift, i) : [NaN, 0];
           const r = Math.max(c, (width * dpr) / 2);
           [lo[i], hi[i]] = [(p - r - ox) / kx, (p + r - ox) / kx];
         }
         return [lo, hi];
       },
     }),
+    inputs: {
+      kind: 'errorBar',
+      valueAxis: upright ? 'y' : 'x',
+      columns: { at, from, to, value: point ?? [], among: on?.at },
+    },
     oneShape: true,
     overhang,
     stand: i => stood?.(i) ?? at[i]! + moved,
@@ -182,7 +191,7 @@ export function standing(
       for (let i = 0; i < at.length; i++) {
         // Canvas ignores a moveTo with a NaN in it, and the next lineTo would then join two rows.
         if (!isWhole(i)) continue;
-        const [p, c] = spot(view, box, shift, i);
+        const [p, c] = spotOf(own, view, box, shift, i);
         // A stem between the two ends, and a cap across each end.
         if (upright) {
           const [a, b] = [oy - from[i]! * ky, oy - to[i]! * ky];

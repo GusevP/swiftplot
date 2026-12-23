@@ -1,6 +1,6 @@
 import { glLayer, webgl } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
-import type { Col, Mark, Prepared, View } from '../types.js';
+import type { Col, Mark, MarkColumns, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
 import { columns, focused, gpuRows, type Part } from './rects.js';
@@ -36,26 +36,62 @@ export type BoxOptions = Common & {
   whiskers?: number;
 };
 
+// Half the width of the outline and of the whiskers, in CSS pixels.
+const PEN = 0.75;
+const HEAVY = 1.5;
+
+/** Each box's left, q3, right and q1 in device pixels; a row with a number missing has none. */
+const bounds = (
+  { ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>,
+  { x, min, q1, value: median, q3, max }: MarkColumns,
+  width = 0.6,
+) => {
+  const n = x!.length;
+  const edges = new Float64Array(n * 4).fill(NaN);
+  for (let i = 0; i < n; i++) {
+    if (![x, min, q1, median, q3, max].every(c => Number.isFinite(c![i]))) continue;
+    const mid = ox + x![i]! * kx;
+    const l = Math.round(mid - (width * kx) / 2);
+    const r = Math.max(Math.round(mid + (width * kx) / 2), l + 1);
+    edges.set([l, Math.round(oy - q3![i]! * ky), r, Math.round(oy - q1![i]! * ky)], i * 4);
+  }
+  return edges;
+};
+
+/** From q1 to q3, then with all that is stroked: the outline, the median, and the whiskers from the unrounded centre. */
+const boxes: NonNullable<Mark['boxes']> = (view, columns, options) => {
+  const { width, medianWidth = HEAVY } = options as BoxOptions;
+  const { x, min, value: median, max } = columns;
+  const edges = bounds(view, columns, width);
+  const [box, ink] = [new Float64Array(edges.length), new Float64Array(edges.length)];
+  const y = (v: number) => Math.round(view.oy - v * view.ky);
+  const [pen, heavy] = [PEN * view.dpr, (medianWidth * view.dpr) / 2];
+  for (let i = 0; i < x!.length; i++) {
+    const [l, a, r, b] = edges.subarray(i * 4, i * 4 + 4) as unknown as [number, number, number, number];
+    const [c, mid, ...ends] = [view.ox + x![i]! * view.kx, y(median[i]!), a, b, y(min![i]!), y(max![i]!)];
+    box.set([l, Math.min(a, b), r, Math.max(a, b)], i * 4);
+    ink.set(
+      [
+        Math.min(l, c!) - pen,
+        Math.min(Math.min(...ends) - pen, mid! - heavy),
+        Math.max(r, c!) + pen,
+        Math.max(Math.max(...ends) + pen, mid! + heavy),
+      ],
+      i * 4,
+    );
+  }
+  return [box, ink];
+};
+
 export function box(o: BoxOptions): Mark {
   const { x, min, q1, median, q3, max, color, alpha = 1, width = 0.6 } = o;
   const n = x.length;
-  const [corner, heavy, faint] = [o.radius ?? 0, o.medianWidth ?? 1.5, o.whiskers ?? 1];
+  const [corner, heavy, faint] = [o.radius ?? 0, o.medianWidth ?? HEAVY, o.whiskers ?? 1];
   const blended = typeof o.fill === 'object' ? o.fill : undefined;
   // The axis must make room for the boxes, not only for their centres.
   const [first, last] = ends(x);
   const rows = gpuRows(new WeakMap(), [x], [min, q1, median, q3, max]);
-  // Each box's left, top, right and bottom in device pixels; a row with a number missing has none.
-  const bounds = ({ ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>) => {
-    const edges = new Float64Array(n * 4).fill(NaN);
-    for (let i = 0; i < n; i++) {
-      if (![x, min, q1, median, q3, max].every(c => Number.isFinite(c[i]))) continue;
-      const mid = ox + x[i]! * kx;
-      const l = Math.round(mid - (width * kx) / 2);
-      const r = Math.max(Math.round(mid + (width * kx) / 2), l + 1);
-      edges.set([l, Math.round(oy - q3[i]! * ky), r, Math.round(oy - q1[i]! * ky)], i * 4);
-    }
-    return edges;
-  };
+  const own = { x, min, q1, value: median, q3, max };
   // The box itself answers, with its median, which is all a box with no height shows; reported as the weakest hit like any filled shape.
   const answers = (view: View, bounded: () => Float64Array): Pick<Prepared, 'hit' | 'row'> => ({
     hit(px, py, reach) {
@@ -85,22 +121,21 @@ export function box(o: BoxOptions): Mark {
   });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max], [x]),
-    // The outline and the whisker are stroked half a line past the box's edges and the unrounded centre.
     drawnX(view) {
-      const edges = bounds({ ...view, oy: 0, ky: 0 });
-      const pen = 0.75 * view.dpr;
-      const ink = new Float64Array(n * 2);
-      for (let i = 0; i < n; i++) {
-        const c = view.ox + x[i]! * view.kx;
-        ink[i * 2] = Math.floor(Math.min(edges[i * 4]!, c) - pen);
-        ink[i * 2 + 1] = Math.ceil(Math.max(edges[i * 4 + 2]!, c) + pen);
-      }
-      return columns(ink, 2, 1, view);
+      const ink = boxes({ ...view, oy: 0, ky: 0 }, own, o)[1]!;
+      return columns(
+        ink.map((v, i) => (i % 4 ? Math.ceil(v) : Math.floor(v))),
+        4,
+        2,
+        view,
+      );
     },
-    overhang: 0.75,
+    inputs: { kind: 'box', valueAxis: 'y', columns: own },
+    boxes,
+    overhang: PEN,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
-      const edges = bounds(view);
+      const edges = bounds(view, own, width);
       const y = (v: number) => Math.round(oy - v * ky);
       const shape = (path: CanvasPath, i: number) => {
         const [l, t, w, h] = [
@@ -156,7 +191,7 @@ export function box(o: BoxOptions): Mark {
           ctx.fillStyle = ink([]);
           ctx.fill(body);
         }
-        ctx.lineWidth = 1.5 * dpr;
+        ctx.lineWidth = 2 * PEN * dpr;
         ctx.globalAlpha = alpha * k * faint;
         ctx.stroke(whisk);
         ctx.globalAlpha = alpha * k;
@@ -182,10 +217,10 @@ export function box(o: BoxOptions): Mark {
       prepare(view, { gl }) {
         const upright = blended?.toward === 'down' || blended?.toward === 'up';
         const blend = blended && { stops: stops(view.ctx, blended, color), upright, based: false };
-        const { draw, once } = rows.on(view, gl, color, 0.75);
-        const filled = rows.on(view, gl, typeof o.fill === 'string' ? o.fill : color, 0.75, blend).draw;
+        const { draw, once } = rows.on(view, gl, color, PEN);
+        const filled = rows.on(view, gl, typeof o.fill === 'string' ? o.fill : color, PEN, blend).draw;
         // Columns: x, then min, q1, median, q3 and max. Half the box's width, and half a line's.
-        const [w, h] = [Math.max((width * view.kx) / 2, 0.5), 0.75 * view.dpr];
+        const [w, h] = [Math.max((width * view.kx) / 2, 0.5), PEN * view.dpr];
         const at = (ya: number, yb: number, pad: [number, number], more?: Partial<Part>): Part => ({
           xa: 0,
           xb: 0,
@@ -223,7 +258,7 @@ export function box(o: BoxOptions): Mark {
               });
             }
           },
-          ...answers(view, () => (edges ??= bounds(view))),
+          ...answers(view, () => (edges ??= bounds(view, own, width))),
         };
       },
     },

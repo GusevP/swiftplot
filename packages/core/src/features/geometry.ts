@@ -1,7 +1,9 @@
 import { captures, idOf } from '../chart.js';
 import { every as everyPair, plain, sameData, typed } from '../equal.js';
 import { layers, ownerOf } from '../gl.js';
+import { footing, type Standing } from '../marks/bar.js';
 import { rimOf, type DotsOptions } from '../marks/dots.js';
+import { spotOf, type ErrorBarsOptions } from '../marks/errorBars.js';
 import type { TicksOptions } from '../marks/ticks.js';
 import { from as raised } from '../scales/log.js';
 import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
@@ -23,16 +25,18 @@ export type GeometryItem = {
   readonly seriesId: string | undefined;
   /**
    * The body, where a node is anchored: of a dot the square its radius reaches, whatever its shape, and of a row of a line
-   * or an area its marker, or with none a box of no size on the point.
+   * or an area its marker, or with none a box of no size on the point. Of an error bar from cap to cap and from end to
+   * end, of a candle from its open to its close, and of a box plot's box from its first quartile to its third.
    */
   readonly box: Box;
-  /** Everything the item paints, such as a dot with its ring. */
+  /** Everything the item paints, such as a dot with its ring, a candle with its wick or a box with its whiskers. */
   readonly ink: Box;
   /** Whether `ink` touches the plot. */
   readonly inView: boolean;
   /**
    * The row's own value as the app passes it, not a stack's running total nor that of `cumulative`; of a histogram's bin
-   * what its bar shows. Null for a row with no value that a stack or a running total still draws.
+   * what its bar shows, of a candle its close, of a box its median, and of an error bar the value it stands on. Null for a
+   * row with no value that a stack, a running total or an error bar still draws.
    */
   readonly value: number | null;
   /** The index of the row, on an item made from one. */
@@ -53,16 +57,16 @@ export type GeometryItem = {
 export type Geometry = {
   /** The items whose ink touches the plot, of one series or of all, in the order of the marks and their rows. */
   items(series?: string): readonly GeometryItem[];
-  /** What a row drew, also off the plot; empty for a row that drew nothing. */
+  /** What a row drew, also off the plot, an error bar after what it stands on; empty for a row that drew nothing. */
   keysOf(row: number, series?: string): readonly GeometryKey[];
   /**
    * The rows behind an item, in their order; undefined for a key of another snapshot. A histogram sorts its rows into
-   * bins at the first call.
+   * bins at the first call, and a box plot into boxes.
    */
   rowsOf(key: GeometryKey): ArrayLike<number> | undefined;
   /** An item's box; undefined for a key of another snapshot. */
   box(key: GeometryKey): Box | undefined;
-  /** The box of what a row of a series drew, also off the plot; undefined where it drew nothing. */
+  /** The box of what a row of a series drew, also off the plot and never its error bar's; undefined where it drew nothing else. */
   box(series: string, row: number): Box | undefined;
   /** The plot rectangle, inside the margins. */
   readonly plot: Box;
@@ -227,6 +231,33 @@ const dotBoxes: Boxes = (view, { x, value, r }, options) => {
   return rim > 0 ? [grown(0), grown(rim)] : [grown(0)];
 };
 
+/** Of errorBars(), `among` with those laid beside others or on bars. */
+const errorBoxes: Boxes = (view, { at, from, to, among }, options) => {
+  const o = options as ErrorBarsOptions & Standing;
+  const upright = 'x' in o;
+  const on = among && footing(o, among);
+  const [by, bars] = [on?.place(view) ?? 0, on?.bars?.boxes(view)];
+  const half = ((o.width ?? 1) * view.dpr) / 2;
+  const box = new Float64Array(at!.length * 4).fill(NaN);
+  const ink = box.slice();
+  const own = { ...o, at: at!, upright };
+  for (let i = 0; i < at!.length; i++) {
+    const [p, cap] = spotOf(own, view, bars, by, i);
+    const [a, b] = [from![i]!, to![i]!].map(v => (upright ? view.oy - v * view.ky : view.ox + v * view.kx));
+    const [lo, hi] = [Math.min(a!, b!), Math.max(a!, b!)];
+    // A stem of no length with no caps paints nothing.
+    if (!Number.isFinite(p + lo + hi) || (!cap && lo === hi)) continue;
+    const put = (list: Float64Array, side: number, end: number) =>
+      list.set(
+        upright ? [p - side, lo - end, p + side, hi + end] : [lo - end, p - side, hi + end, p + side],
+        i * 4,
+      );
+    put(box, cap, 0);
+    put(ink, Math.max(cap, half), cap && half);
+  }
+  return [box, ink];
+};
+
 const pointBoxes: Boxes = (view, { x, y, y1, value, marker }) => [
   around(view, x!, y ?? value, i => (y1 && !Number.isFinite(y1[i]) ? NaN : (marker?.[i] ?? 0))),
 ];
@@ -281,7 +312,7 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
       id: idOf(mark),
       kind: behind.kind ?? kind,
       valueAxis,
-      boxes: boxes ?? (kind === 'dot' ? dotBoxes : undefined),
+      boxes: boxes ?? (kind === 'dot' ? dotBoxes : kind === 'errorBar' ? errorBoxes : undefined),
       y: chart.yAxis(mark) === 'y2' ? 2 : 1,
       rows: behind.rows,
       group: behind.group,
@@ -565,15 +596,27 @@ const snapshot = (picture: Picture): Geometry => {
     });
     return (all = Object.freeze(items));
   };
-  const keysOf = (row: number, series?: string) =>
-    parts.flatMap((k, m) => {
-      if (!k.boxes || (series !== undefined && k.id !== series)) return [];
+  /** The marks in the order of keysOf(): an error bar after the last of its series that it can stand on. */
+  let order: number[] | undefined;
+  const ordered = () => {
+    if (order) return order;
+    const after = parts.map((k, m) => {
+      if (k.kind !== 'errorBar') return m;
+      const on = parts.findLastIndex(o => o.id === k.id && o.kind && o.kind !== 'errorBar');
+      return (on < 0 ? m : on) + 0.5;
+    });
+    return (order = after.map((_, m) => m).sort((a, b) => after[a]! - after[b]!));
+  };
+  const keysOf = (row: number, series?: string, bare = false) =>
+    ordered().flatMap(m => {
+      const k = parts[m]!;
+      if (!k.boxes || (series !== undefined && k.id !== series) || (bare && k.kind === 'errorBar')) return [];
       const at = drawnAt(k, row);
       return at !== undefined && drew(k, at) ? [keyOf(m, at)] : [];
     });
   return Object.freeze<Geometry>({
     items: series => (series === undefined ? every() : every().filter(k => k.seriesId === series)),
-    keysOf,
+    keysOf: (row, series) => keysOf(row, series),
     rowsOf(key) {
       const at = find(key);
       if (at?.k.group) return groupAt(at.k, at.row);
@@ -581,7 +624,7 @@ const snapshot = (picture: Picture): Geometry => {
       return row === undefined ? undefined : [row];
     },
     box(...[of, row]: [string, number?]) {
-      const key = row === undefined ? (of as GeometryKey) : keysOf(row, of)[0];
+      const key = row === undefined ? (of as GeometryKey) : keysOf(row, of, true)[0];
       const at = key && find(key);
       return at ? boxOf(edgesOf(picture, at.k)![0], at.row) : undefined;
     },

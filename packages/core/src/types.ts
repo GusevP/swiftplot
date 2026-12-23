@@ -262,7 +262,7 @@ export type Mark = {
    * The left, top, right and bottom of each row in device pixels as the mark draws it at rest in this view, not finite
    * for a row that draws nothing; then, where that is more, of all it paints of each. It reads copies of `inputs.columns`
    * and of the mark's `options` without their functions, and no column else. A geometry held after the chart is gone keeps
-   * it: it closes over nothing of the mark. Left out on a dot, whose columns and options say it all.
+   * it: it closes over nothing of the mark. Left out on a dot and on an error bar, whose columns and options say it all.
    */
   boxes?(
     this: void,
