@@ -83,9 +83,10 @@ is a plain data property of a plain object: do not give `null` from a getter or 
 `update()` with `null` resets the option, except the ones with a meaning below and the live state of `hidden` and `view`: the series
 stay hidden and the window zoomed, as with `undefined` (which keeps `focused`, `selected` and `pointer` too).
 `null` keeps a meaning of its own in `data` (no rows), in `focused`, `selected` and `pointer` (none), in `tooltip: { missing: null }` (a line's gap leaves its row out, or writes the ends alone where the
-row has both error bar ends; in mode `'nearest'` a radar's spoke and an error bar's row with no value write an empty value) and in the
-`x` of `boxPlotChart` (one box). `mount()`, `<Plot>`, the element and JSON specs read it the same way. The types take `undefined`. A
-`null` in the data or as an item of a list is no option and stays.
+row has both error bar ends; in mode `'nearest'` a radar's spoke and an error bar's row with no value write an empty value), in `missing` in
+`a11y`, in `table` and in its `tip` on `mount()` and `<Plot>`, and in the `x` of `boxPlotChart` (one box). `mount()`,
+`<Plot>`, the element and JSON specs read it the same way. The types take `undefined`. A `null` in the data or as an
+item of a list is no option and stays.
 
 Every chart takes:
 
@@ -201,9 +202,9 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 ### Your own DOM over the chart
 
 The chart handle has `overlay`, an element over the chart (under its tooltip) that lets the pointer through. Append
-absolutely positioned nodes to it and place them from `onLayout` and `onHover`, or use the React children or the Vue
-slot (sections 3 and 4). The first `onLayout` runs before the chart function returns, so set it with `update()` when it
-uses `chart.overlay`:
+absolutely positioned nodes to it and place them from `onLayout`, `onHover` and, with its import, `onGeometry`
+("Where a mark drew a row" below), or use the React children or the Vue slot (sections 3 and 4). The first `onLayout`
+runs before the chart function returns, so set it with `update()` when it uses `chart.overlay`:
 
 ```ts
 const chart = scatterChart(el, { data: rows, x: 'price', y: 'rating', tooltip: false });
@@ -1083,7 +1084,7 @@ const failed = ref<unknown>();
   noticed unless `dataVersion` changes.
 - The default slot, `v-slot="{ layout, hover, geometry }"`, `geometry` being where the chart drew each row, `undefined` without
   `import 'swiftplot/geometry'` ("Where a mark drew a row", section 2), is rendered over the chart with the layout it has taken. While an update
-  fails, a slot whose hover or layout changed is hidden. To keep a card in it inside the chart, set the card's
+  fails, a slot whose hover, layout or geometry changed is hidden. To keep a card in it inside the chart, set the card's
   `left` and `top` to 0 and its `translate` from `place(px, py, w, h, layout)` in a function ref, `:ref="card => …"`,
   which runs again on each update.
 - `class`, `style` and `id` go to the chart's `div`.

@@ -25,8 +25,8 @@ chart again, or in React and Vue change the component's `key`.
 tooltip as a prop instead, which follows an update: see [The tooltip as a prop](#the-tooltip-as-a-prop).
 
 In Vue, `onHiddenChange`, `onViewChange` and `onPointerChange` below arrive as the `update:hidden`, `update:view` and
-`update:pointer` events, so `v-model:hidden` and the like work, and `onClick`, `onLayout` and `onHover` as `click`,
-`layout` and `hover`.
+`update:pointer` events, so `v-model:hidden` and the like work, and `onClick`, `onLayout`, `onGeometry` and `onHover` as
+`click`, `layout`, `geometry` and `hover`.
 
 ## Legend and hidden series
 
@@ -537,7 +537,7 @@ and in mode `'x'` a `snap` that finds the nearest row, or only the pointer's x i
 
 `chart.overlay` is an element over the whole chart, under its tooltip, for your own DOM: markers, labels, or a tooltip of
 your own with `tooltip()` left out. `onLayout` and `onHover` say where to put it, in CSS pixels from the chart's top left
-corner.
+corner, and `onGeometry` where each row was drawn: [Where a mark drew a row](#where-a-mark-drew-a-row).
 
 - `onLayout(layout)` gets `{ width, height, margin, frame }`, and on a chart with axes what each shows, `x`, `y` and `y2`
   as `{ domain, ticks }`, and the functions `xPx(x)`, `yPx(y, axis)`, `xValue(px)` and `yValue(px, axis)`, all in the

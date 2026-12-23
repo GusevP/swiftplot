@@ -32,6 +32,10 @@ watch(brand, () => right.value?.refresh(), { flush: 'post' });
 </template>
 
 <style>
+/* A build that lowers light-dark() takes its side from a color-scheme in the CSS; one of the app's own wins over this. */
+:where(:root) {
+  color-scheme: light dark;
+}
 .charts {
   --swiftplot-text: light-dark(#1e293b, #e2e8f0);
   --swiftplot-muted: light-dark(#64748b, #94a3b8);

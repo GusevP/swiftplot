@@ -127,13 +127,15 @@ export function box(o: BoxOptions): Mark {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max], [x]),
     // The loupe fits y to the rows found here, hidden whiskers or not, so their centre always counts.
     drawnX(view) {
-      const ink = boxes({ ...view, oy: 0, ky: 0 }, own, { ...o, whiskers: 1 })[1]!;
-      return columns(
-        ink.map((v, i) => (i % 4 ? Math.ceil(v) : Math.floor(v))),
-        4,
-        2,
-        view,
-      );
+      const edges = bounds({ ...view, oy: 0, ky: 0 }, own, width);
+      const pen = PEN * view.dpr;
+      const ink = new Float64Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const c = view.ox + x[i]! * view.kx;
+        ink[i * 2] = Math.floor(Math.min(edges[i * 4]!, c) - pen);
+        ink[i * 2 + 1] = Math.ceil(Math.max(edges[i * 4 + 2]!, c) + pen);
+      }
+      return columns(ink, 2, 1, view);
     },
     inputs: { kind: 'box', valueAxis: 'y', columns: own },
     boxes,

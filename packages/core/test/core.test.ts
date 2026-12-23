@@ -31668,6 +31668,27 @@ test("the loupe's extent counts a box by its centre as well, with its whiskers h
   }
 });
 
+test.each([
+  [1, 154, -1, [50.5, 29.5], [49.5, 30.5]],
+  [1, 0, 1, [29.5, 50.5], [30.5, 49.5]],
+  [2, 308, -2, [50.75, 29.25], [49.75, 30.25]],
+])(
+  'a box and a candle fill as many columns on a reversed x, none with a number missing (density %s, x from %s by %s)',
+  (dpr, ox, kx, boxed, candled) => {
+    const shared = { x: [40, 60, NaN], width: 20, color: RED };
+    const [min, q1, q3, max] = [1, 2, 4, 5].map(v => [v, v, v]) as [number[], number[], number[], number[]];
+    const median = [3, NaN, 3];
+    for (const [k, ends] of [
+      [box({ ...shared, min, q1, median, q3, max }), boxed],
+      [box({ ...shared, min, q1, median, q3, max, whiskers: 0 }), boxed],
+      [candlestick({ ...shared, low: min, open: q1, close: median, high: max }), candled],
+    ] as const)
+      expect(k.drawnX!({ ox, kx, dpr }).map(c => [...(c as Float64Array)])).toEqual(
+        ends.map(v => [v, NaN, NaN]),
+      );
+  },
+);
+
 test("a lying bar's loupe keeps the chart's y window", async () => {
   const el = host();
   const views: [number, number][] = [];

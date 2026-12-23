@@ -1782,6 +1782,86 @@ test("plot() of a histogram's spec has its bins, and a bar of the app beside the
   expect(made.keysOf(1).map(k => [...(made.rowsOf(k) as Uint32Array)])).toEqual([[0, 1]]);
 });
 
+test.each<[string, { marks: Mark[] }, GeometryItem['kind'][], (key: string) => Mark, GeometryItem['kind']]>([
+  [
+    'a histogram, dots',
+    histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size }),
+    ['bin', 'bin'],
+    key => dots({ key, x: [2, 4, 6], y: [1, 2, 1], r: [4, 4, 4], label: 'own', color: 'blue' }),
+    'dot',
+  ],
+  [
+    'a histogram, a bar with no bin of its own',
+    histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size }),
+    ['bin', 'bin'],
+    key =>
+      bar({ key, x: [0, 1, 2], y1: [0, 1, 2], y2: [1, 2, 3], horizontal: true, label: 'own', color: 'blue' }),
+    'bar',
+  ],
+  [
+    'a box plot',
+    boxPlotChart.spec({ data: [1, 2, 3, 4, 9], ...frame, ...size }),
+    ['box'],
+    key => dots({ key, x: [0, 0, 0], y: [2, 4, 6], r: [4, 4, 4], label: 'own', color: 'blue' }),
+    'dot',
+  ],
+  [
+    'a candlestick',
+    candlestickChart.spec({
+      data: [{ x: 1, open: 2, high: 6, low: 1, close: 5 }],
+      x: 'x',
+      open: 'open',
+      high: 'high',
+      low: 'low',
+      close: 'close',
+      ...frame,
+      ...size,
+    }),
+    ['candle'],
+    key => dots({ key, x: [1, 1, 1], y: [2, 4, 5], r: [4, 4, 4], label: 'own', color: 'blue' }),
+    'dot',
+  ],
+  [
+    'a heatmap',
+    heatmapChart.spec({
+      data: [{ x: 'a', y: 'b', value: 1 }],
+      x: 'x',
+      y: 'y',
+      value: 'value',
+      ...frame,
+      ...size,
+    }),
+    ['cell'],
+    key => dots({ key, x: [0, 0, 0], y: [0, 0, 0], r: [4, 4, 4], label: 'own', color: 'blue' }),
+    'dot',
+  ],
+])(
+  'plot() of a spec gives no rows or bins of the chart to a mark of another kind under its key: %s',
+  (_, spec, kinds, own, kind) => {
+    const made = geometryOf(plot(host(), spec as never))!;
+    expect(made.items().map(i => i.kind)).toEqual(kinds);
+    const { key } = spec.marks[0]!;
+    const other = geometryOf(plot(host(), { ...spec, marks: [own(key!)] } as never))!;
+    expect(other.items().map(i => [i.kind, i.row, other.rowsOf(i.key)])).toEqual(
+      [0, 1, 2].map(() => [kind, undefined, undefined]),
+    );
+  },
+);
+
+test("plot() of a histogram's spec keeps its bins on the same bar made anew in another colour", () => {
+  const spec = histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size });
+  const red = bar({
+    ...(spec.marks[0]!.options as Parameters<typeof bar>[0]),
+    key: 'histogram',
+    color: 'red',
+  });
+  const made = geometryOf(plot(host(), { ...spec, marks: [red] }))!;
+  expect(made.items().map(i => [i.kind, i.x0, i.x1, i.value])).toEqual([
+    ['bin', 0, 5, 2],
+    ['bin', 5, 10, 1],
+  ]);
+});
+
 /** Rows out of order in x, one with no x and one with no q. */
 const shuffled = [
   { k: 3, p: 3, q: 1 },

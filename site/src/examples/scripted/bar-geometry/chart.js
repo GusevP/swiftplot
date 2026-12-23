@@ -53,7 +53,7 @@ export function mount(el) {
       ...stack,
       row,
       badge: node(
-        'width:18px;margin:6px 0 0 -9px;line-height:18px;border-radius:9px;text-align:center;background:light-dark(#e2e8f0,#334155)',
+        'width:18px;margin:6px 0 0 -9px;line-height:18px;border-radius:9px;text-align:center;background:rgb(148 163 184 / 0.3)',
       ),
       total: node('transform:translate(-50%,-100%);margin-top:-3px;font-weight:600'),
     })),

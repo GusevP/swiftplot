@@ -43,6 +43,22 @@ import rows from './requests.json';
 </template>
 `;
 
+const vueFiles = import.meta.glob<string>('../src/{examples,stories}/**/*.vue', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+test('a style of a Vue example with light-dark() sets a color-scheme, without which a Vite 8 build loses the colour', () => {
+  const styles = Object.entries(vueFiles).flatMap(([path, source]) =>
+    parse(source).descriptor.styles.map(({ content }) => ({ path, content })),
+  );
+  const dual = styles.filter(s => s.content.includes('light-dark('));
+  expect(dual.map(s => s.path)).toEqual(['../src/examples/scripted/css-defaults/Chart.vue']);
+  for (const { path, content } of dual)
+    expect(content, path).toMatch(/:where\(:root\) \{\s*color-scheme: light dark;/);
+});
+
 describe('line-zoom', () => {
   test('the starting state prints zoom, which is off by default, and nothing else', () => {
     expect(show('js')).toBe(js('    zoom: true,\n'));

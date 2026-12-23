@@ -186,7 +186,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat],
     text: said,
     rowOf: (_, row) => row,
-    rowsOf: m => (picked && m.key === 'candlestick' ? { rows: true } : undefined),
+    rowsOf: m => (picked && m.key === 'candlestick' && m.type === 'candlestick' ? { rows: true } : undefined),
     unfocused: unfocused(NAME),
     openX: !picked,
     adopt,

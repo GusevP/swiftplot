@@ -87,7 +87,7 @@ const placed = (geometry: Geometry) => {
   width: 18px;
   margin: 6px 0 0 -9px;
   border-radius: 9px;
-  background: light-dark(#e2e8f0, #334155);
+  background: rgb(148 163 184 / 0.3);
   font-size: 11px;
   line-height: 18px;
   text-align: center;

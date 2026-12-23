@@ -132,7 +132,18 @@ export function candlestick(o: CandlestickOptions): Mark {
   });
   return {
     ...base('candlestick', o, [x, [first - width / 2, last + width / 2]], [low, high], [x]),
-    drawnX: view => columns(boxes({ ...view, oy: 0, ky: 0 }, prices, o)[1]!, 4, 2, view),
+    drawnX(view) {
+      const edges = bounds({ ...view, oy: 0, ky: 0 }, prices, width);
+      const wick = wickOf(view.dpr);
+      const ink = new Float64Array(n * 2);
+      for (let i = 0; i < n; i++) {
+        const [l, r] = [edges[i * EDGES]!, edges[i * EDGES + 1]!];
+        const w = wickLeft(l, r, wick);
+        ink[i * 2] = Math.min(l, w);
+        ink[i * 2 + 1] = Math.max(r, w + wick);
+      }
+      return columns(ink, 2, 1, view);
+    },
     inputs: { kind: 'candle', valueAxis: 'y', columns: prices },
     boxes,
     prepare(view) {

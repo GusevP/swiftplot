@@ -34,7 +34,7 @@ const badge: CSSProperties = {
   width: 18,
   margin: '6px 0 0 -9px',
   borderRadius: 9,
-  background: 'light-dark(#e2e8f0, #334155)',
+  background: 'rgb(148 163 184 / 0.3)',
   fontSize: 11,
   lineHeight: '18px',
   textAlign: 'center',

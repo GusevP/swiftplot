@@ -118,7 +118,8 @@ export function Requests() {
 }
 ```
 
-In Vue they are events: `v-model:view`, `v-model:hidden` and `v-model:pointer`, and `@click`, `@layout` and `@hover`.
+In Vue they are events: `v-model:view`, `v-model:hidden` and `v-model:pointer`, and `@click`, `@layout`, `@geometry` and
+`@hover`.
 
 ```vue
 <script setup lang="ts">
@@ -158,7 +159,8 @@ moves the chart to the other link with no remount. Both packages re-export `sync
 
 ## Your own nodes over the chart
 
-Every component renders nodes of yours over its chart, with the layout and the hover that `onLayout` and `onHover` report:
+Every component renders nodes of yours over its chart, with the layout and the hover that `onLayout` and `onHover` report,
+and the [geometry](#on-the-bar-the-dot-or-the-cell-itself) of `onGeometry`:
 [Drawing over the chart](/guides/interaction#drawing-over-the-chart) has what is in them and how a child that takes the
 pointer behaves. In React give a function as children:
 
@@ -249,8 +251,8 @@ Vue from a function ref, which runs again on each update.
 ```
 
 - The nodes are drawn with the data and the layout the chart has taken. While an update fails, React keeps the last
-  children function and calls it as the layout and the hover change. Vue leaves the slot as it was drawn, and hides it once
-  the hover it was drawn with or the layout changes.
+  children function and calls it as the layout, the hover and the geometry change. Vue leaves the slot as it was drawn, and
+  hides it once the hover it was drawn with, the layout or the geometry changes.
 - In React the nodes move in the same frame as the canvas, where state of your own set from `onLayout` may land a frame
   later: place what must not trail a zoom from the children's arguments.
 - An axis's `to` and `from` must stay the same functions between renders, as `onLayout` compares them by identity: made
