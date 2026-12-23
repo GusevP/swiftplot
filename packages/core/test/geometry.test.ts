@@ -8,6 +8,7 @@ import {
   boxPlotChart,
   candlestickChart,
   comboChart,
+  heatmapChart,
   histogramChart,
   lineChart,
   mount,
@@ -31,6 +32,7 @@ import {
   onLayout,
   plot,
   sankey,
+  sequential,
 } from '../src/index.js';
 import { footing } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
@@ -2418,12 +2420,17 @@ test('a boxPlotChart() of one row, of rows with no value and of none has a box f
   expect([made([4]), made([NONE, NONE]), made([])]).toEqual([[[4, [0]]], [], []]);
 });
 
-test('a mark the app adds to the spec of a box plot, of candles or of a histogram stands for no row of the data', () => {
+test('a mark the app adds to the spec of a box plot, of candles, of a heatmap or of a histogram stands for no row of the data', () => {
   const own = { ...frame, ...size };
   const candle = { x: 'a', open: 4, high: 9, low: 2, close: 7 };
   const kinds: [string, (some: boolean) => object, count: number][] = [
     ['box', some => boxPlotChart.spec({ data: some ? [1, 2, 3] : [], ...own } as never), 1],
     ['candlestick', some => candlestickChart.spec({ data: some ? [candle] : [], ...own } as never), 1],
+    [
+      'heatmap',
+      some => heatmapChart.spec({ data: some ? [{ x: 'a', y: 'b', v: 3 }] : [], ...own } as never),
+      1,
+    ],
     ['histogram', some => histogramChart.spec({ data: some ? [1, 2, 3] : [], bins: [0, 5], ...own }), 1],
   ];
   for (const [key, spec, count] of kinds)
@@ -2474,4 +2481,112 @@ test('a boxPlotChart() is reported again for rows that change boxes under equal 
       [1, 3],
     ],
   ]);
+});
+
+const CELLS = [
+  { d: 1, h: 'am', v: 1 },
+  { d: 2, h: 'am', v: 9 },
+  { d: 1, h: 'pm', v: 8 },
+  { d: null, h: 'pm', v: 9 },
+  { d: 3, h: 'pm', v: 1 },
+  { d: 2, h: 'am', v: 0 },
+  { d: 1, h: 'pm', v: null },
+  { d: 3, h: 'am', v: 10 },
+];
+/** Row 1 is written over by row 5, and row 2 by row 6, which has no value. */
+const SHOWN = new Map([
+  [0, 1],
+  [4, 1],
+  [5, 0],
+  [7, 10],
+]);
+const heat = { x: 'd', y: 'h', value: 'v', ...frame, ...size };
+
+test.each<[string, (d: number) => unknown]>([
+  ['text', d => 'wxyz'[d]],
+  ['dates', d => new Date(Date.UTC(2026, 0, d))],
+  ['numbers', d => d],
+])(
+  'the cells of a heatmapChart() on %s are found by the row that each shows, where it is painted',
+  (_, at) => {
+    const data = CELLS.map(c => ({ ...c, d: c.d && at(c.d) }));
+    const color = sequential({ stops: ['#ff0000', '#0000ff'], domain: [0, 10] });
+    densities(() => {
+      for (const own of [{}, { yAxis: { reverse: true } }, { yAxis: { reverse: false } }]) {
+        const props = { ...heat, data, color, ...own } as never;
+        for (const draw of [
+          (el: HTMLElement) => heatmapChart(el, props),
+          (el: HTMLElement) => plot(el, heatmapChart.spec(props)),
+        ]) {
+          const el = host();
+          const made = geometryOf(draw(el))!;
+          const read = snapshot(el);
+          const items = made.items('v');
+          expect(new Map(items.map(i => [i.row, i.value]))).toEqual(SHOWN);
+          expect(items).toHaveLength(SHOWN.size);
+          for (const { kind, key, row, value, box } of items) {
+            expect([kind, made.keysOf(row!), made.rowsOf(key)]).toEqual(['cell', [key], [row]]);
+            expect(made.box('v', row!)).toEqual(box);
+            const ink = read((box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2);
+            expect([row, value! > 5 ? bluish(ink) : reddish(ink)]).toEqual([row, true]);
+          }
+          for (const row of [1, 2, 3, 6, 8, -1, 0.5])
+            expect([row, made.keysOf(row), made.box('v', row)]).toEqual([row, [], undefined]);
+        }
+      }
+    });
+  },
+);
+
+test('a heatmapChart() is reported again for rows in another order under equal cells, and not for equal rows made anew', () => {
+  const got: Geometry[] = [];
+  const props = (...order: number[]) =>
+    ({
+      ...heat,
+      data: order.map(i => ({ ...CELLS[i]! })),
+      onGeometry: (g?: Geometry) => got.push(g!),
+    }) as never;
+  const chart = heatmapChart(host(), props(0, 5, 4));
+  chart.update(props(0, 5, 4));
+  expect(got).toHaveLength(1);
+  // Every other row stays, so the cells and their values do too.
+  chart.update(props(0, 0, 5, 4));
+  expect(got).toHaveLength(2);
+  chart.destroy();
+  expect(got.slice(0, 2).map(g => g.items().map(i => [i.value, i.row]))).toEqual([
+    [
+      [1, 0],
+      [0, 1],
+      [1, 2],
+    ],
+    [
+      [1, 1],
+      [0, 2],
+      [1, 3],
+    ],
+  ]);
+});
+
+test('a heatmapChart() of a million cells boxes a row with no list of items, and goes through its rows once for its data', () => {
+  const N = 1000;
+  const data = Array.from({ length: N }, (_, i) => ({ d: i, h: i, v: i }));
+  const set = vi.spyOn(Map.prototype, 'set');
+  const freeze = vi.spyOn(Object, 'freeze');
+  onTestFinished(() => {
+    set.mockRestore();
+    freeze.mockRestore();
+  });
+  const counted = (run: () => unknown) => {
+    set.mockClear();
+    freeze.mockClear();
+    run();
+    return [set.mock.calls.filter(([cell]) => typeof cell === 'number').length, freeze.mock.calls.length < 5];
+  };
+  const el = host();
+  const chart = heatmapChart(el, { ...heat, data } as never);
+  const made = geometryOf(chart)!;
+  expect(counted(() => expect(made.box('v', 7)!.x2).toBeGreaterThan(made.plot.x1))).toEqual([N, true]);
+  expect(counted(() => [made.box('v', 8), made.keysOf(9)])).toEqual([0, true]);
+  chart.update({ width: 310 } as never);
+  expect(counted(() => geometryOf(chart)!.box('v', 7))).toEqual([0, true]);
 });

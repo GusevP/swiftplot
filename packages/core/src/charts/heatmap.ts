@@ -33,7 +33,7 @@ type Picked = {
   label: string;
   values: Col;
   some: boolean;
-  rowOf: (cell: number) => number | undefined;
+  owned: ReturnType<typeof owning>;
 };
 
 const NAME = 'heatmapChart';
@@ -79,6 +79,22 @@ function defaultRamp(first: string, surface: string): ColorScale {
   });
   return plain;
 }
+
+/** The cell of each row of the data, -1 for a row with none, and the row each cell shows: the last of its own. */
+const owning = (at: Int32Array) => {
+  // Made when first asked for rather than beside the cells, which may be millions.
+  let owners: Map<number, number> | undefined;
+  return {
+    at,
+    of(cell: number) {
+      if (!owners) {
+        owners = new Map();
+        for (let i = 0; i < at.length; i++) if (at[i]! >= 0) owners.set(at[i]!, i);
+      }
+      return owners.get(cell);
+    },
+  };
+};
 
 function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Picked | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, NAME);
@@ -126,25 +142,19 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Pic
       `a grid of ${formatNumber(columns.size)} columns by ${formatNumber(rows.size)} rows is over the limit of ${formatNumber(MAX_CELLS)} cells`,
       'x and y as fields with fewer distinct values',
     );
-  const cellOf = (i: number) => rows.get(ys.values[i]!)! * columns.size + columns.get(xs.values[i]!)!;
   const cells = new Float64Array(columns.size * rows.size).fill(Number.NaN);
-  for (const i of kept) cells[cellOf(i)] = values[i]!;
-  // Made on the first hit rather than beside cells, which may be millions long.
-  let owners: Map<number, number> | undefined;
-  const rowOf = (cell: number) => {
-    if (!owners) {
-      owners = new Map();
-      for (const i of kept) owners.set(cellOf(i), i);
-    }
-    return owners.get(cell);
-  };
+  const at = new Int32Array(s.length).fill(-1);
+  for (const i of kept) {
+    at[i] = rows.get(ys.values[i]!)! * columns.size + columns.get(xs.values[i]!)!;
+    cells[at[i]!] = values[i]!;
+  }
   return {
     x: across,
     y: up,
     label: typeof value === 'string' ? value : 'value',
     values: cells,
     some: cells.some(Number.isFinite),
-    rowOf,
+    owned: owning(at),
   };
 }
 
@@ -222,7 +232,8 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
     },
     features,
     text,
-    rowOf: (_, row) => picked?.rowOf(row),
+    rowOf: (_, row) => picked?.owned.of(row),
+    rowsOf: m => (picked && m.key === 'heatmap' ? { rows: picked.owned } : undefined),
     unfocused: unfocused(NAME),
     adopt,
     use: () => {

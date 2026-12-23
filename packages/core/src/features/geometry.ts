@@ -26,7 +26,9 @@ export type GeometryItem = {
   /**
    * The body, where a node is anchored: of a dot the square its radius reaches, whatever its shape, and of a row of a line
    * or an area its marker, or with none a box of no size on the point. Of an error bar from cap to cap and from end to
-   * end, of a candle from its open to its close, and of a box plot's box from its first quartile to its third.
+   * end, of a candle from its open to its close, and of a box plot's box from its first quartile to its third. Of a
+   * heatmap's cell without the gap beside it and, where there is none, as it lies between device pixels: of cells that
+   * share a pixel, which shows the largest of them, each has its own.
    */
   readonly box: Box;
   /** Everything the item paints, such as a dot with its ring, a candle with its wick or a box with its whiskers. */
@@ -57,9 +59,16 @@ export type GeometryItem = {
  * 0.75 px less than its `ink` on each side.
  */
 export type Geometry = {
-  /** The items whose ink touches the plot, of one series or of all, in the order of the marks and their rows. */
+  /**
+   * The items whose ink touches the plot, of one series or of all, in the order of the marks and their rows. All are made at
+   * the first call, which is slow on a heatmap of more than 100,000 cells: ask for those you need by `box()` there.
+   */
   items(series?: string): readonly GeometryItem[];
-  /** What a row drew, also off the plot, an error bar after what it stands on; empty for a row that drew nothing. */
+  /**
+   * What a row drew, also off the plot, an error bar after what it stands on; empty for a row that drew nothing,
+   * such as one whose cell of a heatmap a later row has. The first call that asks for a row of a heatmapChart(), here
+   * or of the others, goes through all of its data once.
+   */
   keysOf(row: number, series?: string): readonly GeometryKey[];
   /**
    * The rows behind an item, in their order; undefined for a key of another snapshot. A histogram sorts its rows into
@@ -83,13 +92,15 @@ export type Geometry = {
 
 export type GeometryReport = (geometry: Geometry | undefined) => void;
 
+/** The mark's row each row of the data goes to, below 0 for none, and the one of them the mark's row shows. */
+type Owned = { at: Col; of(i: number): number | undefined };
 /** What the build of an easy chart knows of the data behind a mark. */
 type Behind = {
   /**
    * The row of the data behind each row of the mark: NaN where there is none, -1 where the mark's row is no item
    * either, and true where the two are the same. Left out where they are not known.
    */
-  rows?: Col | true;
+  rows?: Col | true | Owned;
   /**
    * Kept beside the mark's columns: as `own` each row's value as the app gave it, where the mark's is another, and what
    * `group` reads.
@@ -114,7 +125,7 @@ type Fields = Record<string, unknown>;
 type Part = {
   id: string | undefined;
   kind?: GeometryKind;
-  valueAxis?: 'x' | 'y';
+  valueAxis?: 'x' | 'y' | null;
   boxes: Mark['boxes'];
   y: 1 | 2;
   rows: Behind['rows'];
@@ -442,7 +453,7 @@ const unchanged = (k: Drawn, o: Drawn, facts: (k: Drawn) => Fields, copied: bool
 
 // By the rows' values, as a function made anew says nothing of what it gives.
 const converts = (a: Taken, b: Taken, { part: { valueAxis, columns, y } }: Drawn) => {
-  if (!columns) return true;
+  if (!columns || !valueAxis) return true;
   const i = valueAxis === 'x' ? 0 : y;
   if (!b.axes[i]!.from || a.axes[i] === b.axes[i]) return true;
   const [p, q] = [a.picture.axes[i]!, b.picture.axes[i]!];
@@ -454,8 +465,14 @@ const converts = (a: Taken, b: Taken, { part: { valueAxis, columns, y } }: Drawn
   return true;
 };
 
-const sameRows = ({ columns, rows: a }: Part, { rows: b }: Part) =>
-  !columns || a === b || (typeof a === 'object' && typeof b === 'object' && everyPair(a, b, Object.is));
+const listed = (rows: Behind['rows']) => (typeof rows === 'object' && !isList(rows) ? rows.at : rows);
+
+const sameRows = ({ columns, rows }: Part, { rows: next }: Part) => {
+  const [a, b] = [listed(rows), listed(next)];
+  return (
+    !columns || a === b || (typeof a === 'object' && typeof b === 'object' && everyPair(a, b, Object.is))
+  );
+};
 
 const same = (a: Taken, b: Taken) =>
   sameData(a.frame, b.frame) &&
@@ -512,7 +529,7 @@ const adopt = (from: Taken, to: Taken) => {
 };
 
 const rowAt = ({ rows }: Part, i: number) => {
-  const row = rows === true ? i : rows?.[i];
+  const row = rows === true ? i : isList(rows) ? rows[i] : rows?.of(i);
   return Number.isInteger(row) ? row : undefined;
 };
 
@@ -523,7 +540,9 @@ const drawnAt = (k: Part, row: number) => {
     return k.group(k.columns!, row);
   }
   if (!k.rows || rowAt(k, row) === row) return k.rows && row;
-  k.at ??= new Map(Array.from(k.rows as Col, (r, i) => [r, i]));
+  if (k.rows === true) return undefined;
+  if (!isList(k.rows)) return k.rows.of(k.rows.at[row]!) === row ? k.rows.at[row] : undefined;
+  k.at ??= new Map(Array.from(k.rows, (r, i) => [r, i]));
   return Number.isInteger(row) ? k.at.get(row) : undefined;
 };
 
@@ -545,6 +564,9 @@ const groupAt = (k: Part, i: number) => {
   return k.grouped.slice(k.grouped[i], k.grouped[i + 1]);
 };
 
+const sidesOf = ([box]: ReturnType<Boxes>, row: number) =>
+  typeof box === 'function' ? box(row) : box.subarray(row * 4, row * 4 + 4);
+
 let made = 0;
 
 const snapshot = (picture: Picture): Geometry => {
@@ -552,11 +574,12 @@ const snapshot = (picture: Picture): Geometry => {
   const id = String(++made);
   const drew = (k: Part, row: number) => {
     const edges = edgesOf(picture, k);
+    const sides = edges && sidesOf(edges, row);
     return (
-      !!edges &&
+      !!sides &&
       Number.isInteger(row) &&
       (k.rows as Col | undefined)?.[row] !== -1 &&
-      [0, 1, 2, 3].every(e => Number.isFinite(edges[0][row * 4 + e]))
+      [0, 1, 2, 3].every(e => Number.isFinite(sides[e]))
     );
   };
   const keyOf = (m: number, row: number) => `${id}:${m}:${row}` as GeometryKey;
@@ -564,8 +587,8 @@ const snapshot = (picture: Picture): Geometry => {
     const [of, m, row] = key.split(':');
     return of === id ? { k: parts[Number(m)]!, row: Number(row) } : undefined;
   };
-  const boxOf = (edges: Float64Array, row: number): Box => {
-    const [x1, y1, x2, y2] = edges.subarray(row * 4, row * 4 + 4);
+  const boxOf = (edges: ReturnType<Boxes>, row: number): Box => {
+    const { 0: x1, 1: y1, 2: x2, 3: y2 } = sidesOf(edges, row);
     return Object.freeze({ x1: x1! / density, x2: x2! / density, y1: y1! / density, y2: y2! / density });
   };
   // A bar's side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's edge.
@@ -579,8 +602,20 @@ const snapshot = (picture: Picture): Geometry => {
     const scale = Math.abs(by) / density;
     return !((v - lo) * scale < -0.01 || (v - hi) * scale > 0.01);
   };
+  /** Whether more than 0.01 px of cell i of a grid is between the ends shown, or half of a smaller one. */
+  const spans = ({ by, lo, hi }: Picture['axes'][number], { 0: from, 1: to, 2: n }: Col, i: number) => {
+    const step = (to! - from!) / n!;
+    const [a, b] = [from! + i * step, from! + (i + 1) * step];
+    const shown = Math.min(Math.max(a, b), hi) - Math.max(Math.min(a, b), lo);
+    return shown > Math.min((0.01 * density) / Math.abs(by), Math.abs(step) / 2);
+  };
   const shows = (k: Part, row: number, { x1, x2, y1, y2 }: Box) => {
-    if (k.kind !== 'point') return meets(x1, x2, plot.x1, plot.x2) && meets(y1, y2, plot.y1, plot.y2);
+    if (k.kind !== 'point') {
+      if (!meets(x1, x2, plot.x1, plot.x2) || !meets(y1, y2, plot.y1, plot.y2)) return false;
+      if (k.kind !== 'cell') return true;
+      const { x, y } = k.columns!;
+      return spans(axes[0]!, x!, row % x![2]!) && spans(axes[k.y]!, y!, Math.floor(row / x![2]!));
+    }
     const { x, value, y = value } = k.columns!;
     return (
       (holds(axes[0]!, x![row]!) || (x2 > x1 && meets(x1, x2, plot.x1, plot.x2))) &&
@@ -589,12 +624,12 @@ const snapshot = (picture: Picture): Geometry => {
   };
   const itemOf = (m: number, row: number): GeometryItem => {
     const k = parts[m]!;
-    const [edges, wide] = edgesOf(picture, k)!;
+    const edges = edgesOf(picture, k)!;
     const box = boxOf(edges, row);
-    const ink = wide ? boxOf(wide, row) : box;
+    const ink = edges[1] ? boxOf([edges[1]], row) : box;
     const { value, own, x1, x2 } = k.columns!;
     const v = (own ?? value)[row]!;
-    const real = own ? itself : axes[k.valueAxis === 'x' ? 0 : k.y]!.real;
+    const real = own || !k.valueAxis ? itself : axes[k.valueAxis === 'x' ? 0 : k.y]!.real;
     const { stack } = k.origin;
     const from = rowAt(k, row);
     return Object.freeze({
@@ -615,7 +650,8 @@ const snapshot = (picture: Picture): Geometry => {
     if (all) return all;
     const items: GeometryItem[] = [];
     parts.forEach((k, m) => {
-      const n = (edgesOf(picture, k)?.[0].length ?? 0) / 4;
+      const box = edgesOf(picture, k)?.[0] ?? [];
+      const n = typeof box === 'function' ? k.columns!.value.length : box.length / 4;
       for (let row = 0; row < n; row++) {
         const item = drew(k, row) && itemOf(m, row);
         if (item && item.inView) items.push(item);
@@ -653,7 +689,7 @@ const snapshot = (picture: Picture): Geometry => {
     box(...[of, row]: [string, number?]) {
       const key = row === undefined ? (of as GeometryKey) : keysOf(row, of, true)[0];
       const at = key && find(key);
-      return at ? boxOf(edgesOf(picture, at.k)![0], at.row) : undefined;
+      return at ? boxOf(edgesOf(picture, at.k)!, at.row) : undefined;
     },
     plot,
     transition,

@@ -36323,6 +36323,133 @@ test('geometry() keeps a device pixel of a candle that closes where it opens, an
     });
 });
 
+const HEAT = sequential({ stops: [BLUE, RED], domain: [0, 1] });
+const boxed = (options: Partial<Options>, o: HeatmapOptions) =>
+  geometryOf(plot(host(), { ...PIXELS, ...options, marks: [heatmap(o)], use: [geometry()] }))!;
+
+test.each([
+  [1, 7, 7],
+  [1, 8, 8],
+  [1, 9, 7],
+  [1.5, 7, 9],
+  [1.5, 8, 9],
+  [2, 7, 7],
+  [2, 8, 9],
+])(
+  'geometry() boxes a cell of a heatmap as painted, without its gap: at a density of %d, %d by %d px',
+  (dpr, w, h) => {
+    const gap = Math.min(w, h) < 8 ? 0 : Math.round(dpr) / dpr;
+    atDensity(dpr, () => {
+      for (const flip of [false, true])
+        for (const back of [false, true])
+          for (const row of [0, 4]) {
+            const el = host();
+            const x: [number, number] = back ? [10 + 3 * w, 10] : [10, 10 + 3 * w];
+            const y: [number, number] = back ? [20 + 2 * h, 20] : [20, 20 + 2 * h];
+            const values = Array.from({ length: 6 }, (_, i) => +(i === row));
+            const made = geometryOf(
+              plot(el, {
+                ...PIXELS,
+                ...(flip && { x: bare([154, 0]), y: bare([126, 0]) }),
+                marks: [heatmap({ values, columns: 3, x, y, label: 'a', color: HEAT })],
+                use: [geometry()],
+              }),
+            )!;
+            const { kind, value, box, ink } = made.items('a')[row]!;
+            expect([kind, value, made.box('a', row), ink]).toEqual(['cell', 1, box, box]);
+            // Column 0 has an edge of the grid, and half its gap at the other; column 1 a half at each.
+            const wide = row ? w - gap : w - gap / 2;
+            expect(Math.abs(box.x2 - box.x1 - wide)).toBeLessThanOrEqual(0.5 / dpr);
+            expect(Math.abs(box.y2 - box.y1 - (h - gap / 2))).toBeLessThanOrEqual(0.5 / dpr);
+            const seen = inkBox(el, pureRed);
+            for (const side of ['x1', 'x2', 'y1', 'y2'] as const)
+              if (dpr === 1.5) expect(Math.abs(seen[side] - box[side])).toBeLessThanOrEqual(0.5 / dpr + 1e-9);
+              else expect(seen[side]).toBeCloseTo(box[side], 9);
+          }
+    });
+  },
+);
+
+test('geometry() boxes each finite cell of a heatmap, off the plot too, at its value on any axis, and nothing of an empty one', () => {
+  const values = [1, NaN, Infinity, -4, 0];
+  const y = { ...log({ label: '' }), domain: [0, 2] as [number, number] };
+  const made = boxed({ x: bare([-0.5, 1.5]), y }, { values, columns: 3.9, label: 'a', y: [0, 2] });
+  expect(made.items().map(k => [k.kind, k.row, k.value])).toEqual([
+    ['cell', 0, 1],
+    ['cell', 3, -4],
+    ['cell', 4, 0],
+  ]);
+  for (const row of [1, 2, 5, -1, 0.5, NaN]) expect([row, made.keysOf(row)]).toEqual([row, []]);
+  const [first, off] = [
+    boxed({ x: bare([5, 9]) }, { values, columns: 3 }),
+    boxed({ x: bare([1.5, 9]) }, { values: [1, 2, 3], columns: 3 }),
+  ];
+  expect([first.items(), first.keysOf(0)]).toEqual([[], [expect.any(String)]]);
+  expect(first.box(first.keysOf(0)[0]!)!.x2).toBeLessThan(first.plot.x1);
+  expect(off.items().map(k => k.row)).toEqual([2]);
+  for (const columns of [NaN, 0, Infinity])
+    expect(boxed({}, { values: [1, 2], columns }).keysOf(1)).toHaveLength(1);
+  for (const o of [{ values: [] }, { values: [1], x: [5, 5] }, { values: [1], y: [5, 5] }, { values: [NaN] }])
+    expect(boxed({}, { columns: 1, ...o } as HeatmapOptions).keysOf(0)).toEqual([]);
+});
+
+test('geometry() gives cells that share a pixel their own extents, and lists those in the window by their values', () => {
+  const row = (n: number) => new Float64Array(n).fill(1);
+  const shared = boxed({}, { values: row(616), columns: 616, x: [0, 154], label: 'a' });
+  const { x1, x2 } = shared.box('a', 5)!;
+  expect([x1 - shared.plot.x1, x2 - x1]).toEqual([expect.closeTo(1.25), expect.closeTo(0.25)]);
+  const half = boxed({ x: bare([0, 10_000]) }, { values: row(20_000), columns: 20_000, x: [0, 20_000] });
+  expect(half.items()).toHaveLength(10_000);
+  const lo = 1.797e12;
+  for (const dpr of [1, 2])
+    atDensity(dpr, () => {
+      for (const domain of [
+        [lo, lo + 1],
+        [lo + 1, lo],
+      ] as [number, number][])
+        for (const o of [{ width: 1234.5 }, { width: 200, height: 20 }]) {
+          const margin = { top: 1.3, right: 10.8, bottom: 2.1, left: 30.2 };
+          const across = { values: row(3), columns: 3, x: [lo - 1, lo + 2] as [number, number] };
+          const up = { values: row(3), columns: 1, y: [lo - 1, lo + 2] as [number, number] };
+          for (const made of [
+            boxed({ ...o, margin, x: bare(domain), y: bare([-0.5, 0.5]) }, across),
+            boxed({ ...o, margin, y: bare(domain), x: bare([-0.5, 0.5]) }, up),
+          ])
+            expect([dpr, domain, made.items().map(k => k.row)]).toEqual([dpr, domain, [1]]);
+        }
+    });
+});
+
+test('geometry() reports a heatmap for a new grid or new values, not for equal ones, and each snapshot keeps its own', () => {
+  const values = new Float64Array([1, 2]);
+  const x: [number, number] = [0, 80];
+  const marks = (o: Partial<HeatmapOptions> = {}) => [
+    heatmap({ values: values.subarray(), columns: 2, x, y: [0, 100], label: 'a', ...o }),
+  ];
+  const { got, chart } = reported({ ...PIXELS, marks: marks() });
+  chart.update({ marks: marks({ x: [0, 80] }) });
+  chart.update({ marks: marks({ color: HEAT }) });
+  chart.update({ focused: 'a' });
+  expect(got).toHaveLength(1);
+  chart.update({ marks: marks({ x: [0, 40] }) });
+  chart.update({ marks: marks({ x: [0, 40], columns: 1 }) });
+  values[0] = 5;
+  chart.update({ marks: marks({ x: [0, 40], columns: 1 }) });
+  values.fill(9);
+  x.fill(0);
+  chart.destroy();
+  const seen = got.slice(0, 4).map(g => {
+    const { box, value } = g!.items()[0]!;
+    return [Math.round(box.x2 - box.x1), value];
+  });
+  expect(seen).toEqual([
+    [40, 1],
+    [20, 1],
+    [40, 1],
+    [40, 5],
+  ]);
+});
+
 const tinted = (p: number[]) => p[3]! > 0;
 for (const dpr of [1, 2])
   test.each<[string, Partial<Options>, object, box: number[], ink: number[]]>([

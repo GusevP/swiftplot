@@ -249,10 +249,10 @@ export type Mark = {
   drawnX?(view: Pick<View, 'ox' | 'kx' | 'dpr'>): Col[];
   /**
    * What `swiftplot/geometry` copies of the mark and compares with the next: every column `boxes` reads, and as `value`
-   * each row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry, but for a `line()`, an
-   * `area()` and an `errorBars()`, whose rows are worked out from their options.
+   * each row's own value on `valueAxis`, in the marks' space, or on no axis where that is null. A mark without it has no
+   * geometry, but for a `line()`, an `area()` and an `errorBars()`, whose rows are worked out from their options.
    */
-  inputs?: { kind: GeometryKind; valueAxis: 'x' | 'y'; columns: MarkColumns };
+  inputs?: { kind: GeometryKind; valueAxis: 'x' | 'y' | null; columns: MarkColumns };
   /**
    * On dots that mark the points of a line or an area of the same group: where each is drawn, as `x` and `value`, and its
    * radius `r`. Internal: `swiftplot/geometry` gives those points this size, and the dots are no items of their own.
@@ -260,16 +260,17 @@ export type Mark = {
   marker?: MarkColumns;
   /**
    * The left, top, right and bottom of each row in device pixels as the mark draws it at rest in this view, not finite
-   * for a row that draws nothing; then, where that is more, of all it paints of each. It reads copies of `inputs.columns`
-   * and of the mark's `options` without their functions, and no column else. A geometry held after the chart is gone keeps
-   * it: it closes over nothing of the mark. Left out on a dot and on an error bar, whose columns and options say it all.
+   * for a row that draws nothing; then, where that is more, of all it paints of each. The first
+   * can be a function that gives those of one row, for a grid of millions. It reads copies of `inputs.columns` and of the
+   * mark's `options` without their functions, and no column else. A geometry held after the chart is gone keeps it: it
+   * closes over nothing of the mark. Left out on a dot and on an error bar, whose columns and options say it all.
    */
   boxes?(
     this: void,
     view: Pick<View, 'ox' | 'kx' | 'oy' | 'ky' | 'dpr'>,
     columns: MarkColumns,
     options: object,
-  ): [box: Float64Array, ink?: Float64Array];
+  ): [box: Float64Array | ((row: number) => ArrayLike<number>), ink?: Float64Array];
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.

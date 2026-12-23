@@ -26,12 +26,48 @@ export type HeatmapOptions = Omit<Common, 'color' | 'yAxis'> & {
 /** A scale read anew on each canvas it is drawn on: a ramp of CSS variables, whose values each surface resolves. */
 export const readOn = new WeakMap<ColorScale, (ctx: CanvasRenderingContext2D) => ColorScale>();
 
+/** Where the first of the cells along an axis starts in device pixels, and how far on each next one does. */
+const laneOf = ({ 0: from, 1: to, 2: n }: Col, origin: number, k: number) =>
+  [origin + from! * k, ((to! - from!) / (n || 1)) * k] as const;
+
+/** A gap of a CSS pixel, in whole device pixels, between cells of 8 CSS px or more each way; else none. */
+const gapOf = (bx: number, by: number, dpr: number) =>
+  Math.abs(bx) >= 8 * dpr && Math.abs(by) >= 8 * dpr ? Math.max(1, Math.round(dpr)) : 0;
+
+/** The ends of cell i of n without its gaps; the grid's own edges stay, moved out by `grown`. */
+const endsOf = (a: number, b: number, n: number, i: number, gap: number, grown = 0) => {
+  const [s, e] = [a + i * b, a + (i + 1) * b];
+  const [lo, hi] = [Math.min(s, e), Math.max(s, e)];
+  if (!gap) return [lo, hi] as const;
+  const [first, last] = b > 0 ? [i === 0, i === n - 1] : [i === n - 1, i === 0];
+  return [
+    first ? lo - grown : Math.round(lo - gap / 2) + gap,
+    last ? hi + grown : Math.round(hi - gap / 2),
+  ] as const;
+};
+
+/** Each cell as it is asked for, since a grid can hold millions: where it lies, also where cells share a pixel. */
+const boxes: NonNullable<Mark['boxes']> = ({ ox, kx, oy, ky, dpr }, { value, x, y }) => {
+  const [[ax, bx], [ay, by]] = [laneOf(x!, ox, kx), laneOf(y!, oy, -ky)];
+  const [columns, rows, gap] = [x![2]!, y![2]!, gapOf(bx, by, dpr)];
+  return [
+    i => {
+      // A grid of no width or no height paints nothing.
+      if (!Number.isFinite(value[i]) || !bx || !by) return [NaN, NaN, NaN, NaN];
+      const [l, r] = endsOf(ax, bx, columns, i % columns, gap);
+      const [t, b] = endsOf(ay, by, rows, Math.floor(i / columns), gap);
+      return [l, t, r, b];
+    },
+  ];
+};
+
 export function heatmap(o: HeatmapOptions): Mark {
   const { values, alpha = 1, color = sequential() } = o;
   const columns = Number.isFinite(o.columns) ? Math.max(1, Math.floor(o.columns)) : 1;
   const rows = Math.ceil(values.length / columns);
   const [x0, x1] = o.x ?? [-0.5, columns - 0.5];
   const [y0, y1] = o.y ?? [-0.5, rows - 0.5];
+  const grid = { value: values, x: [x0, x1, columns], y: [y0, y1, rows] };
   // Found when first asked for, by the legend or the first paint, whichever comes first.
   let found: [number, number] | undefined;
   // A default ramp of CSS variables is read on the canvas it is drawn on: one spec may be mounted on several charts.
@@ -55,6 +91,8 @@ export function heatmap(o: HeatmapOptions): Mark {
     options: o,
     points: values.length,
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
+    inputs: { kind: 'cell', valueAxis: null, columns: grid },
+    boxes,
     places: [Array.from({ length: Math.min(columns, values.length) }, (_, c) => cell(c, 0).x)],
     ramp(ctx) {
       const [lo, hi] = domain();
@@ -66,8 +104,8 @@ export function heatmap(o: HeatmapOptions): Mark {
       const hitAt = (row: number, distance: number) =>
         own === color ? cell(row, distance) : { ...cell(row, distance), color: own.stops.at(-1) };
       // Column c starts at ax + c * bx in device pixels, row r at ay + r * by.
-      const [ax, bx] = [ox + x0 * kx, ((x1 - x0) / columns) * kx];
-      const [ay, by] = [oy - y0 * ky, (-(y1 - y0) / (rows || 1)) * ky];
+      const [ax, bx] = laneOf(grid.x, ox, kx);
+      const [ay, by] = laneOf(grid.y, oy, -ky);
       // Only the cells that reach into the plot are drawn, however large the grid is.
       const seen = (a: number, b: number, n: number, from: number, size: number) => {
         const [p, q] = b ? [(from - a) / b, (from + size - a) / b] : [0, -1];
@@ -127,24 +165,18 @@ export function heatmap(o: HeatmapOptions): Mark {
         });
         c.putImageData(image, 0, 0);
       }
-      // A gap of a CSS pixel, in whole device pixels, between cells of 8 CSS px or more each way; the grid's own edges stay.
-      const gap = Math.max(1, Math.round(dpr));
+      const gap = gapOf(bx, by, dpr);
       const strips = (a: number, b: number, n: number, lo: number, hi: number, across: boolean) => {
         const path = new Path();
         for (let i = lo; i <= hi; i++) {
-          const [s, e] = [a + i * b, a + (i + 1) * b];
-          const [first, last] = b > 0 ? [i === 0, i === n - 1] : [i === n - 1, i === 0];
-          const from = first ? Math.min(s, e) - 1 : Math.round(Math.min(s, e) - gap / 2) + gap;
-          const to = last ? Math.max(s, e) + 1 : Math.round(Math.max(s, e) - gap / 2);
+          const [from, to] = endsOf(a, b, n, i, gap, 1);
           if (across) path.rect(from, 0, to - from, ctx.canvas.height);
           else path.rect(0, from, ctx.canvas.width, to - from);
         }
         return path;
       };
       const cut =
-        picture && Math.abs(bx) >= 8 * dpr && Math.abs(by) >= 8 * dpr
-          ? [strips(ax, bx, columns, c0, c1, true), strips(ay, by, rows, r0, r1, false)]
-          : [];
+        picture && gap ? [strips(ax, bx, columns, c0, c1, true), strips(ay, by, rows, r0, r1, false)] : [];
       const draw = (k: number) => {
         ctx.save();
         for (const path of cut) ctx.clip(path);
