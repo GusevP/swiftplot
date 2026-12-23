@@ -41,6 +41,7 @@ import { footing } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
 import { quiet } from '../src/marks/noHit.js';
 import type { Axis, Feature, Internals, Layout, Mark } from '../src/types.js';
+import { CHARTS, expectPlaced, PLACED } from './acceptance.js';
 import { bluish, entriesOf, host, hover, middleOf, pixel, reddish, snapshot, wheel } from './helpers.js';
 
 const frame = { margin: { top: 10, right: 10, bottom: 20, left: 30 }, animate: false } as const;
@@ -953,7 +954,9 @@ test.each(Object.keys(fills()))(
     const fresh = (v: number) => small(make(col(v, v), [v === was ? 'blue' : 'red', 'green']));
     for (const by of wrapsOf(name))
       for (const next of [was, now])
-        for (const left of name === 'dots' ? ['both', 'the wrapped', 'the wrapper'] : ['the wrapper']) {
+        for (const left of by === 'noHit()' && name === 'dots'
+          ? ['both', 'the wrapped', 'the wrapper']
+          : ['the wrapper']) {
           const wrap = wraps[by]!;
           const [at, inks] = [col(was, was), ['blue', 'green']];
           const mark = small(make(at, inks));
@@ -2648,4 +2651,88 @@ test('a heatmapChart() of a million cells boxes a row with no list of items, and
   chart.update({ width: 310 } as never);
   expect(counted(() => geometryOf(chart)!.box('v', 7))).toEqual([0, true]);
   expect(lists.filter(n => n === N)).toHaveLength(1);
+});
+
+const kinds = Object.keys(CHARTS) as (keyof typeof CHARTS)[];
+define(Object.fromEntries(kinds.map(k => [k, CHARTS[k]])));
+
+test.each(kinds)(
+  'acceptance: %s gives what each row drew from the chart function, plot() and mount() given its spec, and the element, or nothing anywhere',
+  kind => {
+    const { props, drew } = PLACED[kind];
+    const make = CHARTS[kind] as typeof barChart;
+    const doors: [string, (own: object) => unknown, own?: true][] = [
+      ['chart', own => make(host(), { ...props, ...own } as never)],
+      ['plot()', own => plot(host(), make.spec({ ...props, ...own } as never))],
+      ['mount()', own => mount(host(), { ...make.spec(props as never), animate: false, ...own }), true],
+      [
+        'element',
+        own => {
+          const el = host().appendChild(document.createElement('swift-plot'));
+          el.spec = { chart: kind, props: { ...props, ...own } } as Spec;
+        },
+      ],
+    ];
+    for (const [door, draw, own] of doors) {
+      const told = vi.fn();
+      const chart = draw({ onGeometry: told });
+      expect([door, told.mock.calls.length]).toEqual([door, drew ? 1 : 0]);
+      const got = told.mock.lastCall?.[0] as Geometry | undefined;
+      if (chart) expect(geometryOf(chart as never)).toBe(got);
+      expectPlaced(kind, got, own);
+    }
+  },
+);
+
+test('acceptance: plot() of each mark with axes gives what each of its rows drew', () => {
+  const [x, y, low, high] = [
+    [1, 2, 3],
+    [4, 6, 5],
+    [2, 3, 1],
+    [8, 9, 7],
+  ];
+  const own = { label: 'a', color: 'red' };
+  const marks: Record<string, [GeometryItem['kind'], Mark, values?: (number | null)[]]> = {
+    bar: ['bar', bar({ x, y, ...own })],
+    line: ['point', line({ x, y, ...own })],
+    area: ['point', area({ x, y, ...own })],
+    dots: ['dot', dots({ x, y, r: [3, 4, 5], ...own })],
+    ticks: ['dot', ticks({ x, y, size: 5, ...own })],
+    errorBars: ['errorBar', errorBars({ x, y1: low, y2: high, point: y, ...own })],
+    box: ['box', box({ x, min: low, q1: y, median: y, q3: high, max: high, width: 9, ...own })],
+    candlestick: ['candle', candlestick({ x, open: low, high, low, close: y, width: 9, ...own })],
+    heatmap: [
+      'cell',
+      heatmap({
+        values: y,
+        columns: 3,
+        x: [0.5, 3.5],
+        y: [0, 10],
+        label: 'a',
+        color: sequential({ stops: ['red', 'blue'] }),
+      }),
+    ],
+  };
+  for (const [name, [kind, mark]] of Object.entries(marks)) {
+    const told = vi.fn();
+    const axes = { x: { domain: [0, 4], label: '' }, y: { domain: [0, 10], label: '' } } as const;
+    const chart = plot(host(), {
+      ...axes,
+      ...frame,
+      ...size,
+      animate: undefined,
+      marks: [mark],
+      use: [geometry(told)],
+    } as never);
+    const got = geometryOf(chart)!;
+    expect(told.mock.calls).toEqual([[got]]);
+    expect([name, got.items().map(i => [i.kind, i.row, i.value, i.inView])]).toEqual([
+      name,
+      y.map((v, row) => [kind, row, v, true]),
+    ]);
+    for (const i of got.items()) {
+      expect(got.keysOf(i.row!, 'a')).toEqual([i.key]);
+      expect(got.box('a', i.row!)).toEqual(kind === 'errorBar' ? undefined : i.box);
+    }
+  }
 });

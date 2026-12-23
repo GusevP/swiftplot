@@ -47,6 +47,8 @@ import 'swiftplot/loupe';
 lineChart(document.getElementById('chart')!, { data: rows, loupe: true });
 ```
 
+To stand a label or a button of your own on a bar, a dot or a cell, `import 'swiftplot/geometry'` and take `onGeometry`: `geometry.box(series, row)` is where the chart drew that row, in CSS pixels ([how](https://swiftplot.dev/guides/interaction#where-a-mark-drew-a-row)).
+
 ```tsx
 import { LineChart } from '@swiftplot/react';
 

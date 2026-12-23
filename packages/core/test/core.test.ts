@@ -35574,6 +35574,10 @@ test('lastDot() on y2 sits on the second axis', () => {
 });
 
 const ROOM = { width: 200, height: 160, margin: { top: 11, right: 17, bottom: 23, left: 29 } };
+/** The mark on WebGL however few its rows, with those under it. */
+const lifted = (m: Mark): Mark => ({ ...m, gl: { ...m.gl!, from: 1 } });
+/** Paints nothing and is no item. */
+const lift = lifted(dots({ x: [0], y: [0], r: [0], color: BLUE }));
 const PLAIN = { ...ROOM, x: bare([-0.5, 1.5]), y: bare([0, 10]) };
 const UPSIDE = { ...ROOM, x: bare([0, 10]), y: bare([-0.5, 1.5]) };
 
@@ -35656,13 +35660,16 @@ for (const dpr of [1, 2])
     (_, options, of) => {
       atDensity(dpr, () => {
         const draw = (nth: 0 | 1) => {
-          const col: Column = nth ? padded : (...v) => v;
-          const marks = of(col).map((o, i) =>
+          const marks = of((...v) => v).map((o, i) =>
             bar({ ...o, label: INKS[i]![0], color: INKS[i]![1] } as BarOptions),
           );
           let chart!: Internals;
           const el = host();
-          const g = plot(el, { ...options, marks, use: [geometry(), grab(c => (chart = c))] });
+          const g = plot(el, {
+            ...options,
+            marks: nth ? [...marks, lift] : marks,
+            use: [geometry(), grab(c => (chart = c))],
+          });
           expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
           const made = geometryOf(g)!;
           const boxes = marks.map((k, i) => {
@@ -35832,7 +35839,7 @@ test.each(Object.keys(REACHES).flatMap(shape => [1, 2].map(dpr => [shape as DotS
       ] as const) {
         const el = host();
         const dot = dots({ x: [0.4], y: [6], r: [21], shape, ring, label: 'a', color: RED });
-        const marks = [nth ? { ...dot, gl: { ...dot.gl!, from: 1 } } : dot];
+        const marks = [nth ? lifted(dot) : dot];
         const g = plot(el, { ...PLAIN, marks, use: [geometry()] });
         expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
         const [item] = geometryOf(g)!.items();
@@ -36071,7 +36078,7 @@ const drawnTwice = (options: Partial<Options>, make: (col: Column) => Mark, is =
     let internals!: Internals;
     const chart = plot(el, {
       ...options,
-      marks: [make(nth ? padded : (...v) => v)],
+      marks: [make((...v) => v), ...(nth ? [lift] : [])],
       use: [geometry(), grab(c => (internals = c))],
     });
     expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
@@ -36080,6 +36087,7 @@ const drawnTwice = (options: Partial<Options>, make: (col: Column) => Mark, is =
     const [{ key, ...item }] = made.items() as [GeometryItem];
     expect(made.box(key)).toEqual(item.box);
     const hit = (x: number, y: number) => internals.hit(x, y, 0)?.row;
+    onTestFinished(() => chart.destroy());
     return { el, item, ink: inkBox(el, is, nth), read: snapshot(el, nth), hit };
   });
   expect(layered!.item).toEqual(flat!.item);
@@ -36634,22 +36642,21 @@ test('candles and boxes on reversed axes are painted as their mirror image on ax
     },
   };
   for (const [kind, make] of Object.entries(kinds))
-    for (const [nth, col] of [(...v: number[]) => v, padded].entries()) {
+    for (const nth of [0, 1]) {
       const drawn = (across: boolean, down: boolean) => {
         const el = host();
-        plot(el, {
+        const mark = make((...v) => v, across ? flip(at) : at, down);
+        const chart = plot(el, {
           ...ROOM,
           grid: false,
           x: bare(across ? [1, 0] : [0, 1]),
           y: bare(down ? [1, 0] : [0, 1]),
-          marks: [make(col, across ? flip(at) : at, down)],
+          marks: [nth ? lifted(mark) : mark],
         });
-        const read = snapshot(el, nth);
-        return Uint8ClampedArray.from(
-          Array.from({ length: ROOM.width * ROOM.height }, (_, i) =>
-            read(i % ROOM.width, Math.floor(i / ROOM.width)),
-          ).flat(),
-        );
+        const copy = new OffscreenCanvas(ROOM.width, ROOM.height).getContext('2d')!;
+        copy.drawImage(el.querySelectorAll('canvas')[nth]!, 0, 0);
+        chart.destroy();
+        return copy.getImageData(0, 0, ROOM.width, ROOM.height).data;
       };
       const upright = drawn(false, false);
       expect(upright.some(v => v)).toBe(true);
@@ -37401,20 +37408,22 @@ test('geometry() gives no timing with nothing to animate by, with reduced motion
 });
 
 const few = (y: number, key = 'few') => bar({ key, x: [0], y: [y], color: RED });
-const lots = (y: number, key = 'lots') => bar({ key, x: padded(1), y: padded(y), color: BLUE });
+const lots = (y: number, key = 'lots') => lifted(bar({ key, x: [1], y: [y], color: BLUE }));
 const lid = line({ key: 'lid', x: [0, 1], y: [9, 9], color: RED });
 const cloudOf = (y: number, key = 'cloud', last = y) =>
-  dots({
-    key,
-    x: new Float64Array(30_000).fill(1),
-    y: new Float64Array(30_000).fill(y).fill(last, 29_999),
-    r: new Float64Array(30_000).fill(3),
-    color: BLUE,
-  });
+  lifted(
+    dots({
+      key,
+      x: Float64Array.of(1, 1),
+      y: Float64Array.of(y, last),
+      r: Float64Array.of(3, 3),
+      color: BLUE,
+    }),
+  );
 const cloud = cloudOf(8);
 const mist = cloudOf(7, 'mist');
 const piled = (y: number, key: string) => bar({ key, x: [1], y: [y], stack: 's', color: RED });
-const piledLots = bar({ key: 'top', x: padded(1), y: padded(2), stack: 's', color: BLUE });
+const piledLots = bar({ key: 'top', x: [1], y: [2], stack: 's', color: BLUE });
 const still = lots(5);
 const onLayer = (el: HTMLElement) => {
   const layer = el.querySelectorAll('canvas')[1];
@@ -37464,8 +37473,8 @@ test.each<[string, Mark[], Mark[], [boolean, boolean], boolean]>([
   ],
   [
     'a bar under a WebGL one of its stack',
-    [piled(5, 'low'), lid, piledLots],
-    [piled(6, 'low'), lid, piledLots],
+    [piled(5, 'low'), lid, piledLots, lift],
+    [piled(6, 'low'), lid, piledLots, lift],
     [true, true],
     false,
   ],
@@ -37703,9 +37712,11 @@ const HELD: [
   ],
 ];
 
+/** The layer of a chart made anew, by the marks and the height they are drawn from. */
+const PICTURES = new Map<string, string>();
 test.each(HELD.flatMap(event => RAISED.map(([what, made]) => [what, event[0], made, event] as const)))(
   'geometry() with a report times a bar beside %s by its WebGL buffers once it %s, written over since',
-  (_what, _event, made, [, options, act, refilled]) => {
+  (what, _event, made, [, options, act, refilled]) => {
     fakeClock();
     let memory: Float64Array[] = [];
     const fresh = (y: number, height: number) => {
@@ -37726,11 +37737,14 @@ test.each(HELD.flatMap(event => RAISED.map(([what, made]) => [what, event[0], ma
       vi.advanceTimersByTime(700);
       expect(onLayer(el)).toBe(true);
       const drawn = refilled(!!marks[2]!.arrange) ? 7 : 5;
-      const like = host();
-      const other = plot(like, { ...PLAIN, marks: fresh(drawn, 1) });
-      const [shown, want] = [el, like].map(e => e.querySelectorAll('canvas')[1]!.toDataURL());
-      expect(shown === want).toBe(true);
-      other.destroy();
+      const shown = el.querySelectorAll('canvas')[1]!.toDataURL();
+      if (!PICTURES.has(what + drawn)) {
+        const like = host();
+        const other = plot(like, { ...PLAIN, marks: fresh(drawn, 1) });
+        PICTURES.set(what + drawn, like.querySelectorAll('canvas')[1]!.toDataURL());
+        other.destroy();
+      }
+      expect(shown === PICTURES.get(what + drawn)).toBe(true);
       chart.update({ marks: fresh(next, 2) });
       expect([next, got.at(-1)!.transition]).toEqual([next, next === drawn ? TIMED : null]);
       chart.destroy();

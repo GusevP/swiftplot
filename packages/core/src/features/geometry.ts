@@ -86,7 +86,8 @@ export type Geometry = {
    * How the chart goes to these boxes from those before, in milliseconds and as a CSS timing function: bars on the canvas
    * move, anything else cross-fades. Null where it is there at once: with no animation, on the first draw, after a resize or
    * a zoom, for updates that come faster than `duration`, and with marks on WebGL, unless those marks, the axes and the plot
-   * are as they were. It stays as it was at the draw, though a focus or a resize can end the move early.
+   * are as they were; always null while a sankey is on WebGL. It stays as it was at the draw, though a focus or a resize
+   * can end the move early.
    */
   readonly transition: { readonly duration: number; readonly easing: string } | null;
 };

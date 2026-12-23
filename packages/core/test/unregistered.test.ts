@@ -130,7 +130,6 @@ test('onGeometry without swiftplot/geometry tells nothing on a chart without axe
   expect(error).toHaveBeenCalledTimes(1);
 });
 
-// Last, as the import stays for the rest of the file.
 test('without swiftplot/geometry a heatmapChart() makes no list of its rows, and finds the row of a hit in the columns as they are then', () => {
   const N = 1234;
   const lists: unknown[] = [];
@@ -154,6 +153,7 @@ test('without swiftplot/geometry a heatmapChart() makes no list of its rows, and
   expect(sources).toEqual([N - 1, N - 2]);
 });
 
+// Last, as the import stays for the rest of the file.
 test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each draw also to an onLayout in use', async () => {
   const el = host();
   el.style.cssText = 'width:300px;height:200px';

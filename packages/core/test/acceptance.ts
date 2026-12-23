@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import {
   areaChart,
@@ -18,6 +18,7 @@ import {
   sunburstChart,
   treemapChart,
 } from '../src/charts/index.js';
+import type { Geometry, GeometryKind } from '../src/geometry.js';
 import { named } from '../src/sync.js';
 import { host } from './helpers.js';
 
@@ -460,6 +461,96 @@ export const CHARTS = {
   treemap: treemapChart,
   sunburst: sunburstChart,
 } as const;
+
+type Drew = readonly (readonly [kind: GeometryKind, value: number])[];
+const placed = [2, 5, 3].map((v, i) => ({ c: 'pqr'[i]!, x: i, v, w: 7 - v, lo: v - 1, hi: v + 1 }));
+const drew = (...of: ((r: (typeof placed)[number]) => Drew[number])[]) => placed.map(r => of.map(f => f(r)));
+const errored = { ...shown, data: placed, x: 'x', y: 'v', errorBars: { low: 'lo', high: 'hi' } };
+/**
+ * A small chart of each kind with what each row of its data drew, in the order of keysOf(), and nothing for a kind that
+ * has no geometry; `own` by the rows of its mark, which mount() goes by, where those are others.
+ */
+export const PLACED: Record<keyof typeof CHARTS, { props: object; drew?: Drew[]; own?: Drew[] }> = {
+  line: {
+    props: { ...errored, x: 'c' },
+    drew: drew(
+      r => ['point', r.v],
+      r => ['errorBar', r.v],
+    ),
+  },
+  area: {
+    props: { ...shown, data: placed, x: 'c', y: ['v', 'w'], stack: true },
+    drew: drew(
+      r => ['point', r.v],
+      r => ['point', r.w],
+    ),
+  },
+  bar: {
+    props: { ...errored, x: 'c' },
+    drew: drew(
+      r => ['bar', r.v],
+      r => ['errorBar', r.v],
+    ),
+  },
+  scatter: {
+    props: { ...errored, xAxis: { domain: [-1, 3] } },
+    drew: drew(
+      r => ['dot', r.v],
+      r => ['errorBar', r.v],
+    ),
+  },
+  combo: {
+    props: { ...shown, data: placed, x: 'c', bars: 'v', lines: 'w' },
+    drew: drew(
+      r => ['bar', r.v],
+      r => ['point', r.w],
+    ),
+  },
+  histogram: {
+    props: { ...shown, data: [1, 6, 2, 3], bins: [0, 4, 8] },
+    drew: [3, 1, 3, 3].map(n => [['bin', n]]),
+    own: [3, 1].map(n => [['bar', n]]),
+  },
+  boxPlot: {
+    props: BASES.boxPlot,
+    drew: BASES.boxPlot.data.map(() => [['box', 3]]),
+    own: ['p', 'q', 'r'].map(() => [['box', 3]]),
+  },
+  candlestick: { props: BASES.candlestick, drew: BASES.candlestick.data.map(r => [['candle', r.c]]) },
+  heatmap: {
+    props: BASES.heatmap,
+    drew: BASES.heatmap.data.map(r => [['cell', r.v]]),
+    own: [0, 1, 2, 1, 2, 3].map(v => [['cell', v]]),
+  },
+  radar: { props: BASES.radar },
+  pie: { props: ROUND.pie },
+  funnel: { props: ROUND.funnel },
+  radialBar: { props: ROUND.radialBar },
+  sankey: { props: ROUND.sankey },
+  treemap: { props: ROUND.treemap },
+  sunburst: { props: ROUND.sunburst },
+};
+
+/** Fails unless each row of PLACED's chart of a kind drew what it says, inside the plot, or the kind has no geometry. */
+export function expectPlaced(kind: keyof typeof CHARTS, geometry: Geometry | undefined, own = false) {
+  const { drew, own: marked = drew } = PLACED[kind];
+  const want = own ? marked : drew;
+  if (!want) return expect(geometry, kind).toBeUndefined();
+  const { plot } = geometry!;
+  const listed = new Map(geometry!.items().map(i => [i.key, i]));
+  want.forEach((parts, row) => {
+    const found = geometry!.keysOf(row).map(key => listed.get(key)!);
+    expect([kind, row, found.map(i => [i.kind, i.value])]).toEqual([kind, row, parts]);
+    for (const { key, box: at } of found) {
+      expect(Array.from(geometry!.rowsOf(key)!)).toContain(row);
+      expect([at.x1 - plot.x1, plot.x2 - at.x2, at.y1 - plot.y1, plot.y2 - at.y2].every(v => v > -0.51)).toBe(
+        true,
+      );
+    }
+    expect(geometry!.box(found[0]!.seriesId!, row)).toEqual(found[0]!.box);
+  });
+  expect(geometry!.keysOf(want.length)).toEqual([]);
+}
 
 /** A specimen's options for plot() and mount(), whose own crosshair a spec without one does not turn off. */
 export const specOf = (kind: keyof typeof CHARTS, props: object) => ({

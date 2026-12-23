@@ -104,6 +104,7 @@ Every chart takes:
 | `onClick` | `(hit, at) => void` | `hit` is `{ x, y, distance, value?, valueAxis?, row?, source?, color?, mark }` or `null`; `valueAxis` is `'x'` for a lying bar or a level error bar, whose `value` is then in x's units, `null` for a box, a candle or a heatmap cell, and absent where the value is on the mark's y axis; `row` is the row's place in its mark, which `selected` takes, and `source` the index in `data` (for columns, into the columns) of the one row that was hit, `undefined` where what was hit stands for no single row, such as a histogram bin or a stack's total. Where the tooltip reads by x (line, area, combo, upright bar, and `<Plot>` over lines and areas), also with `tooltip: false`, `at` also has `rows`, as `onHover` gives them |
 | `pointer`, `onPointerChange` | `{ x, y? } \| null` | show a tooltip from code, shown while the user's own pointer is off the chart; `sync` links charts with no state of yours |
 | `onLayout` | `(layout) => void` | the chart's geometry, after the first paint and whenever it changes, for your own nodes over the chart: `{ width, height, margin, frame }`, and with axes `x`, `y`, `y2` as `{ domain, ticks }` and `xPx(x)`, `yPx(y, axis?)`, `xValue(px)`, `yValue(px, axis?)`. Values are real ones, pixels are CSS pixels relative to the chart, and the layout is frozen. On a pie, radial bars or a sunburst, `cx`, `cy` and `r` are the centre and radius of the circle they fill (a radar draws inside it, smaller by its spoke names) |
+| `onGeometry` | `(geometry \| undefined) => void` | where the chart drew each row, for your own nodes on a bar, a dot or a cell: `geometry.box(series, row)` is its box in CSS pixels of the chart. Needs `import 'swiftplot/geometry'` once in the app, or it logs that and is never called; `swiftplot/element/all` and the CDN files with the charts have it. Called after the first draw and each change that moves a box, after `onLayout`; never on pie, funnel, radial bars, radar, sankey, treemap or sunburst. See "Where a mark drew a row" |
 | `onHover` | `(hover \| null) => void` | the user's pointer over the plot in CSS pixels and what is under it: `{ px, py, hit }`, where `hit` is the one `onClick` gets at the same `reach` plus its anchor `px`, `py` (a dot's centre), or `null` with nothing within `reach` (20 px by default) and no dot the pointer is inside (a line answers by default, `hit: false` turning it off, and within 20 px ahead of a bar or another filled shape the pointer is inside). Where the tooltip reads by x (line, area, combo, upright bar, and `<Plot>` over lines and areas), also with `tooltip: false`, it also has `rows`: `{ label, y, axis, visible }` for each series the tooltip reads at the x it reads, `y` `null` for a gap and `visible` false for a row the tooltip leaves out, the list `after` is given. Again when a zoom, new data or a resize changes what is under a resting pointer, or the rows change; `null` once as it leaves the plot or a drag starts |
 | `reach` | `number` (px) | default 20: how far from the pointer a mark answers the tooltip, the focus, `onHover` and `onClick`. A dot is measured to its centre, a bar and a tick to their drawn edge (0 inside), a line to its stroke; an error bar answers within 4 px of its strokes at any reach. `0` answers only on contact; `Infinity` anywhere in the plot and nothing outside it, where any other reach goes no further than 20 px. A tooltip that reads by x shows nothing where the x it reads is farther than `reach` from the pointer's, and the focus lights a line within `reach` above or below the pointer (30 px when left out). `tooltip()`, `hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })` take it too, and their own wins. An `update({ reach })` holds from the next move |
 | `sync` | `string \| Link \| { key, view? }` | charts given the same key share the pointer: what the pointer, a tap or the keys show on one, the others show at the row of the same key (the x as given: a date's ms, a number, or the value behind a category), with their tooltip, crosshair and dim, and `onHover` reports it with `synced: true`; the chart pointed at reads its own tooltip along x at the row it sends; a chart with no row of that key shows nothing. `view: true` shares the window on x too, between x axes of one kind only (dates, numbers, log, or categories of the same values in the same order; another pair warns once and keeps its own). `sync({ by })`, from `swiftplot`, `@swiftplot/react` or `@swiftplot/vue`, makes a link object whose `by` normalizes keys, such as `startOfDay` for an hourly line above daily bars. Not linked: a pinned tooltip, the focus ring, the live region, a pan in progress, lit series. Not on pie, funnel, radial bars, radar, sankey, treemap or sunburst, which throw |
@@ -142,7 +143,7 @@ Every chart takes:
 | `text` | `boolean \| (value, source) => string \| { format, at, rotate, overlap }` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. An upright bar's labels too wide for their room are all turned -90, and where even that has no room none is written; a lying bar's are level, or none where a line is taller than the room: never one left out for a neighbour; with a built-in format the widest label is the wider of the value axis' two ends and the labels written, with a function the labels written alone. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none. An object writes as `true` does, with what it gives: `format`, a function of the value alone or number-format options written in the `locale`, else in en-US, as an axis' `format` takes; `at: 'cap'`, each label beyond the end of its bar's error bar farther from zero, a row without both ends and a chart without `errorBars` writing at the bar's end; `rotate`, from -90 to 90 degrees clockwise, a quarter turn standing on the bar's middle and another angle starting at the bar's end, or cap, and running away from it, one that would leave the chart written inside its bar, every label at that angle, 0 included, or none where two would meet; and `overlap: 'drop'`, the smaller value's label of two that meet left out, as on 0.17. Any other key throws, number-format options among them, which go under `format` |
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, not several y stacked; a series' legend swatch is the colour more than half of its bars show (a bar without its own counting as the series'), else an empty square outlined in the theme's `muted`; one series lists no legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top (from the bottom with `yAxis.reverse`, which turns the dodged series over too, and the legend lists them as they then stand from the top), and up and down arrows step the categories the way they point. Not with `y2` |
-| `maxBarWidth` | `number` | bar only, and a combo's bars: the most a bar may be across in px, its height when it lies; a wider one shrinks about the middle of its category, bars side by side together, so they stay touching and their error bars stay on them. A bar keeps a pixel |
+| `maxBarWidth` | `number` | bar only, and a combo's bars: the most a bar may be across in px, its height when it lies; a wider one shrinks about the middle of its category, bars side by side together, so they stay touching and their error bars stay on them. A bar keeps a pixel. To put a node of your own on a bar, do not work its place out: read `geometry.box(series, row)` ("Where a mark drew a row") |
 | `radius` | `number` | bar only, and a combo's bars: rounds each bar's value end by so many px, at most half its width and length; a stack only at its outer end on each side of zero; square when WebGL draws the bars (see the large-data guide); `0` for square (default 4) |
 | `hoverColor` | `string` | bar only, and a combo's bars: a CSS colour for the bar under the pointer, or the one the keys chose, one for every series; in a stack that member alone. The other bars dim as without it. It shows with `tooltip: false` and `dim: false` too; `toBlob()` leaves it out (a cross-fade from an `update()` that dropped it may still show it: `await whenSettled(chart)` first) |
 | `cumulative` | `boolean` | line, area and bar: each series as its running total in the order drawn, a missing value adding zero, stacked after with `stack`; the tooltip gives the total, then the row's own value. Not with `errorBars` |
@@ -230,6 +231,70 @@ chart.update({
 - A child with `pointer-events: auto` passes the hover, `onPointerChange` and the built-in tooltip to the chart. Clicks,
   the wheel, drags, double clicks and pinches on it stay its own. While it is pressed no hover is reported, until the
   pointer leaves the chart or is cancelled, which reports `null`, or the hovered mark gets new data.
+
+### Where a mark drew a row
+
+To put your own node on a bar, a dot, a candle or a cell, ask for its box. Do not work it out from `xPx` and the bar's
+width: the cap, the dodge, the stack and the rounding to device pixels are in the box.
+
+```ts
+import { barChart } from 'swiftplot/charts';
+import 'swiftplot/geometry'; // once in the app
+
+const chart = barChart(el, { data: rows, x: 'month', y: 'sales', maxBarWidth: 40 });
+const labels = rows.map(() => {
+  const label = chart.overlay.appendChild(document.createElement('span'));
+  label.style.cssText = 'position:absolute;transform:translate(-50%,-100%)';
+  return label;
+});
+chart.update({
+  onGeometry(geometry) {
+    const move = geometry?.transition; // null: the bars are there at once
+    labels.forEach((label, row) => {
+      const bar = geometry?.box('sales', row); // { x1, x2, y1, y2 } in CSS px from the chart's top left
+      label.hidden = !bar;
+      if (!bar) return;
+      label.textContent = String(rows[row].sales);
+      label.style.transition = move ? `all ${move.duration}ms ${move.easing}` : 'none';
+      label.style.left = `${(bar.x1 + bar.x2) / 2}px`;
+      label.style.top = `${bar.y1}px`;
+    });
+  },
+});
+```
+
+- Read it with `geometryOf(chart)` from `swiftplot/geometry`, or be told by `onGeometry` (a chart from data, `mount()`,
+  `<Plot>`, the element's spec set as a property), `geometry(report)` in the `use` of `plot()`, the third argument of the React
+  children or the `geometry` of the Vue slot and `@geometry`. On the CDN global they are `swiftplot.geometryOf` and
+  `swiftplot.geometry`. The first `onGeometry` runs before the chart function returns: set it with `update()` when it uses `chart`.
+- A geometry is `{ items(series?), keysOf(row, series?), rowsOf(key), box(series, row), box(key), plot, transition }`. An item has `key`,
+  `kind`, `seriesId`, `box`, `ink` (all that was painted: a dot's ring, a wick, whiskers), `inView`, `value` and, where they apply, `row`,
+  `stack`, `x0`, `x1`. The types `Geometry`, `GeometryItem` and `Box` come from `swiftplot/geometry`.
+- It never changes; the next draw makes another. A `key` holds only in the geometry that gave it: key your nodes by `seriesId` and `row`.
+- `row` is the index in `data`; under `mount()`, `<Plot>` and `plot()` with marks of your own, the row of the mark.
+
+| `kind` | From | `box` | `value` |
+|---|---|---|---|
+| `bar` | bars | the bar as drawn; in a stack its own segment | the row's own, not the stack's total |
+| `bin` | histogram | the bin's bar; its ends in `x0`, `x1`; rows by `rowsOf(key)` | what the bar shows |
+| `dot` | scatter, `dots()`, `ticks()` | the square its radius reaches | its y |
+| `point` | line, area | its marker, or a box of no size on the point; stacked, on the stacked line | the row's own |
+| `errorBar` | error bars | cap to cap, end to end; found by `keysOf(row)`, never by `box(series, row)` | the value it stands on, or `null` |
+| `box` | box plot | first quartile to third; rows by `rowsOf(key)` | the median |
+| `candle` | candlestick | open to close | the close |
+| `cell` | heatmap | the cell without its gap | the cell's |
+
+- `undefined`, and no call: pie, funnel, radial bars, radar, sankey, treemap and sunburst; and any chart before its first draw, with no
+  room, on the server, or without the import. Rules, zones, a last dot and outliers are no items.
+- Where two rows give one place (a heatmap, long data) the last is drawn and the earlier has no box. A stack's segment with no value
+  has a box of no height and `value: null`. A row zoomed off the plot has a box outside `plot` and is not in `items()`.
+- On a heatmap over 100,000 cells `items()` is slow: use `box(series, row)`.
+- `transition` is `{ duration, easing }` when a change of the data started an animation: bars on the canvas move, where the number of
+  rows stays the same, and all else cross-fades over that time. `null`: the first draw, a resize, a zoom, `animate: false`, reduced
+  motion, a hidden tab, an update within `duration` of the last, and marks on WebGL unless those marks, the axes and the plot are as
+  they were (always for a sankey on WebGL). Keep each node between updates, as a new one runs no transition. When the axis changes too, a
+  bar and a node take different ways to the same end; a focus or a resize can end the chart's move early.
+- Boxes are the layout: WebGL may paint an edge one device pixel away. Numbers written over in place need a new `dataVersion`, as for the chart.
 
 ### Colours and a font from CSS
 
@@ -901,7 +966,8 @@ export function Requests({ rows }: { rows: Row[] }) {
   `RadialBarChart`, `RadarChart`, `HeatmapChart`, `HistogramChart`, `BoxPlotChart`, `CandlestickChart`,
   `SankeyChart`, `TreemapChart`, `SunburstChart` and `Plot`; `BarePlot`, `Plot` with no defaults (section 5), from
   `@swiftplot/react/bare`. Props are the chart's props plus `className`, `style`, `id`, `onError` and `children`.
-- `children` is a function `(layout, hover) => nodes`, rendered over the chart with the layout it has taken:
+- `children` is a function `(layout, hover, geometry) => nodes`, `geometry` being where the chart drew each row, `undefined` without
+  `import 'swiftplot/geometry'` ("Where a mark drew a row", section 2), rendered over the chart with the layout it has taken:
   `{(layout, hover) => hover?.hit && <div style={{ position: 'absolute', left: hover.hit.px, top: hover.hit.py }}>…</div>}`.
   To keep such a card inside the chart, set its `left` and `top` to 0 and render it in a component whose
   `useLayoutEffect`, with no dependencies, measures it and sets its `translate` from `place(px, py, w, h, layout)`.
@@ -989,10 +1055,11 @@ const failed = ref<unknown>();
   `SankeyChart`, `TreemapChart`, `SunburstChart` and `Plot`, with
   the chart's props; `BarePlot`, `Plot` with no defaults (section 5), from `@swiftplot/vue/bare`.
 - Changes are events: `v-model:view` (charts that zoom), `v-model:hidden`, `v-model:pointer`, `@click`,
-  `@layout`, `@hover`, `@brush` (charts with `brush`) and `@error`. `selected` is a plain prop.
+  `@layout`, `@geometry`, `@hover`, `@brush` (charts with `brush`) and `@error`. `selected` is a plain prop.
 - **Keep data in a `shallowRef` and replace the array** (`rows.value = next`). Pushing into it is not
   noticed unless `dataVersion` changes.
-- The default slot, `v-slot="{ layout, hover }"`, is rendered over the chart with the layout it has taken. While an update
+- The default slot, `v-slot="{ layout, hover, geometry }"`, `geometry` being where the chart drew each row, `undefined` without
+  `import 'swiftplot/geometry'` ("Where a mark drew a row", section 2), is rendered over the chart with the layout it has taken. While an update
   fails, a slot whose hover or layout changed is hidden. To keep a card in it inside the chart, set the card's
   `left` and `top` to 0 and its `translate` from `place(px, py, w, h, layout)` in a function ref, `:ref="card => …"`,
   which runs again on each update.
@@ -1057,6 +1124,9 @@ Rules of the explicit API:
   them as `use: [onLayout(cb), onHover(cb)]`, and its first `onLayout` runs before `plot()` returns, so make your nodes
   first and append them to `overlay` after. `place()` (section 2) puts a tooltip of yours beside the point. `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
+- **Where a mark drew a row**: `mount()` and `Plot` take `onGeometry` (section 2, with its import); `plot()` takes `use: [geometry(report)]`, or
+  `geometry()` with nothing to report, from `swiftplot/geometry`, before `onLayout()` in the list when the layout's callback reads `geometryOf(chart)`.
+  An `onGeometry` option on `plot()` itself does nothing and logs nothing. Rows are those of the mark.
 - **A sparkline**: `compact: true` gives each side with no tick text only what the marks overhang, and keeps the
   grid lines of a hidden axis; hide the axes with `hidden: true` and fit them with `domain: 'data'`. A side `margin` gives
   is kept. An easy chart's `spec()` with `sparkline` passes it on.

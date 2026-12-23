@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- React children are called with a third argument and the Vue slot with a third prop, `geometry`, `undefined` unless `swiftplot/geometry` is imported. With the import, an overlay renders once more after a data update that moved boxes inside the same domain, where `onLayout` alone did not call.
+- The CDN files `swiftplot.charts.js` and `swiftplot.charts.global.js` carry the import and grow by it: 123.7 → 129.8 and 123.7 → 129.9 KB gzipped (126,695 → 132,949 and 126,716 → 132,986 B).
+- Nothing else changes for a chart drawn before: no prop, default or throw, and no pixel but those under Fixed.
+- CI holds `plot-line` at 14,705 B, as 0.20.0 did. The easy charts' entries carry what the import reads: `line-chart` 86.5 → 87.3 KB (88,562 → 89,400 B), `all-charts` 110.4 → 112.1 (113,093 → 114,834 B), `react-line-chart` 88.6 → 89.4, `vue-line-chart` 89.4 → 90.2, `element-line` 88.2 → 89.1, `element-all` 118.0 → 124.0 with the import in it, `react-plot` 44.2 → 44.5, `vue-plot` 44.9 → 45.2, `react-bare-plot` 38.1 → 38.4, `vue-bare-plot` 38.6 → 38.9, `plot-line-features` 25.2 → 25.3, and `cdn/swiftplot.js` 88.5 → 89.5 (90,640 → 91,641 B). A new entry, `geometry`, is `barChart` with `geometry` and `geometryOf`: 91.6 KB.
+
+### Added
+
+- `swiftplot/geometry`: where the chart drew each row, for a label, a badge or a button of your own on a bar, a dot, a point of a line, an error bar, a candle, a box or a cell. `geometry.box(series, row)` is its box in CSS pixels, after `maxBarWidth`, the dodge, the stack and the rounding to device pixels; `items()`, `keysOf(row)` and `rowsOf(key)` list what was drawn and the rows behind it, `ink` is all an item paints, and `plot` the plot's own box. For `lineChart`, `areaChart`, `barChart`, `scatterChart`, `comboChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` and `heatmapChart`, and the marks of `plot()` with axes; the other seven charts give `undefined`.
+- Read it with `geometryOf(chart)`, or be told of each change: `onGeometry` on the charts from data, `mount()`, `<Plot>`, the element and in React, `@geometry` in Vue, the third argument of React's children, `geometry` of Vue's slot, and `geometry(report)` in the `use` of `plot()`. `import 'swiftplot/geometry'` once in the app turns it on; `onGeometry` without it logs what it needs. `swiftplot/element/all` and the CDN files with the charts have it.
+- `geometry.transition`, the duration and the easing of the chart's own move to new data, or `null` where it is there at once, so a CSS transition on your nodes keeps time with the bars.
+
+### Fixed
+
+These apply without the import too.
+
+- On WebGL, dots whose array was written over in place no longer shift on a resize or a zoom.
+- On WebGL, a mark stays when its `noHit()` or `quiet()` copy is removed, a sankey listed with its `noHit()` draws both, and candles removed and added back after their arrays were written over take their new opens.
+- Candles and boxes on a reversed axis: on a reversed y a candle's body and wick are no longer 1 device pixel tall on the canvas, and candles and boxes answer the pointer over their whole height, on the canvas and on WebGL; on a reversed x both take their width, where they were drawn and hit 1 device pixel wide. A box on a reversed y has its round corners, and its blend runs the way it is given. On other axes no pixel changes.
+
+### Docs
+
+- Interaction: Where a mark drew a row, with what each kind of chart gives and how to move your nodes with the bars. React and Vue, The custom element and `llms-full.txt` have it too. An example, Your own nodes on stacked bars.
+- Marks and plot(): the width of a bar takes a node's place from `geometry.box()`, and the formula for it is gone.
+
+### Migration notes
+
+- An app that works out where a capped or dodged bar stands from `xPx`, `maxBarWidth` and `devicePixelRatio` can go on; `geometry.box(series, row)` replaces the sum.
+
 ## 0.20.0 - 2026-12-22
 
 ### Behaviour that changes

@@ -149,6 +149,23 @@ export const scripted: readonly ScriptedExample[] = [
     ],
   },
   {
+    kind: 'scripted',
+    group: 'Bar',
+    tags: ['compare', 'stack'],
+    id: 'bar-geometry',
+    followsTheme: true,
+    title: 'Your own nodes on stacked bars',
+    summary:
+      'Made-up phones and laptops sold in two regions each quarter: the page puts a region’s letter under each stack and its total over it, and they move with the bars to new sales.',
+    notes: [
+      'import "swiftplot/geometry" once in the app, and onGeometry, the third argument of React’s children and the geometry of Vue’s slot say where the chart drew each row.',
+      'box(series, row) is the box of a bar in CSS pixels, as drawn: after maxBarWidth, which holds these at 36 px while there is room, and the places of the stacks side by side. The letter stands at the middle of the bottom bar, and the total on the top one.',
+      'transition gives the time and the curve of the chart’s own move, for a CSS transition on the nodes. It is null where the bars are there at once, as on a resize or on a second click before the first move ends, and then the nodes jump with them.',
+      'Each node is kept by its series and its row, never by an item’s key, which is new in every geometry: a node made anew runs no transition.',
+    ],
+    guide: { href: '/guides/interaction#where-a-mark-drew-a-row', label: 'Where a mark drew a row' },
+  },
+  {
     ...page,
     id: 'hover-own-tooltip',
     title: 'Your own tooltip',

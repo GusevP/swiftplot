@@ -260,6 +260,69 @@ Vue from a function ref, which runs again on each update.
 [Your own markers and tooltip](/examples/overlay-tooltip) and [Your own tooltip](/examples/hover-own-tooltip) are full
 examples in each framework.
 
+### On the bar, the dot or the cell itself
+
+With `import 'swiftplot/geometry'` once in the app, the children get a third argument and the slot a `geometry`: the box
+in which the chart drew each row, `undefined` without the import and on a chart without axes.
+
+```tsx
+import { BarChart } from '@swiftplot/react';
+import 'swiftplot/geometry';
+
+const rows = [
+  { month: 'January', sales: 120 },
+  { month: 'February', sales: 180 },
+];
+
+export function Sales() {
+  return (
+    <BarChart data={rows} x="month" y="sales" maxBarWidth={40}>
+      {(_layout, _hover, geometry) =>
+        rows.map((r, row) => {
+          const bar = geometry?.box('sales', row);
+          return (
+            bar && (
+              <b key={r.month} style={{ position: 'absolute', left: bar.x1, top: bar.y1 }}>
+                {r.sales}
+              </b>
+            )
+          );
+        })
+      }
+    </BarChart>
+  );
+}
+```
+
+```vue
+<script setup lang="ts">
+import { BarChart } from '@swiftplot/vue';
+import type { Geometry } from 'swiftplot/geometry';
+import 'swiftplot/geometry';
+
+const rows = [
+  { month: 'January', sales: 120 },
+  { month: 'February', sales: 180 },
+];
+const at = (geometry: Geometry | undefined, row: number) => {
+  const bar = geometry?.box('sales', row);
+  return bar ? { left: `${bar.x1}px`, top: `${bar.y1}px` } : { display: 'none' };
+};
+</script>
+
+<template>
+  <BarChart :data="rows" x="month" y="sales" :max-bar-width="40" v-slot="{ geometry }">
+    <b v-for="(r, row) in rows" :key="r.month" style="position: absolute" :style="at(geometry, row)">{{
+      r.sales
+    }}</b>
+  </BarChart>
+</template>
+```
+
+`onGeometry` in React and `@geometry` in Vue report the same outside the overlay.
+[Where a mark drew a row](/guides/interaction#where-a-mark-drew-a-row) has what each chart gives and how to move your nodes
+with the bars, and [Your own nodes on stacked bars](/examples/bar-geometry) is a full example.
+
 ## Size
 
 `width` and `height`, in pixels, size the `div`, and `style` wins over them. The chart measures the `div` and follows

@@ -1,4 +1,4 @@
-import { createElement as h, useState, type ReactNode } from 'react';
+import { createElement as h, useState, type FunctionComponent, type ReactNode } from 'react';
 import type { Hover, Layout } from 'swiftplot';
 import type { Geometry } from 'swiftplot/geometry';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -6,8 +6,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 import '../../core/src/geometry.js';
 import { arcs, bar } from 'swiftplot';
 import { barChart } from 'swiftplot/charts';
-import { BarChart, Plot } from '../src/index.js';
+import { CHARTS, expectPlaced, PLACED } from '../../core/test/acceptance.js';
+import * as components from '../src/index.js';
 import { act, host, render } from './helpers.js';
+
+const { BarChart, Plot } = components;
 
 const mounted: (() => void)[] = [];
 const mount = (node: ReactNode, container?: HTMLElement) => {
@@ -156,3 +159,29 @@ test('a Plot turned polar hands its children no geometry, and its bars again on 
   expect(r.el.querySelectorAll('b')).toHaveLength(2);
   expect(onGeometry.mock.calls.map(([g]) => !!g)).toEqual([true, false, true]);
 });
+
+test.each(Object.keys(CHARTS) as (keyof typeof CHARTS)[])(
+  'acceptance: %s gives children and onGeometry what each row drew, from its component and from Plot given its spec, or nothing',
+  kind => {
+    const { props, drew } = PLACED[kind];
+    const component = `${kind[0]!.toUpperCase()}${kind.slice(1)}Chart` as keyof typeof components;
+    const spec = { ...CHARTS[kind].spec(props as never), animate: false };
+    for (const [C, given, own] of [
+      [components[component], props, false],
+      [Plot, spec, true],
+    ] as const) {
+      const told = vi.fn();
+      const seen: (Geometry | undefined)[] = [];
+      const children = (_: Layout, __: Hover | null, geometry: Geometry | undefined) => {
+        seen.push(geometry);
+        return null;
+      };
+      mount(h(C as FunctionComponent<object>, { ...given, onGeometry: told, children } as object));
+      expect([own, told.mock.calls.length]).toEqual([own, drew ? 1 : 0]);
+      const got = told.mock.lastCall?.[0] as Geometry | undefined;
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.at(-1)).toBe(got);
+      expectPlaced(kind, got, own);
+    }
+  },
+);

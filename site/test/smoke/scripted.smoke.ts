@@ -72,6 +72,21 @@ test('/examples/bar-new-data redraws its bars for each button', async ({ page })
   expect(errors).toEqual([]);
 });
 
+test('/examples/bar-geometry keeps a total on each stack and moves it with new sales', async ({ page }) => {
+  const errors = watch(page);
+  await open(page, 'bar-geometry');
+  const totals = demo(page).locator('span:visible', { hasText: /^\d+$/ });
+  await expect(totals).toHaveCount(8);
+  await expect(demo(page).locator('span:visible', { hasText: /^[NS]$/ })).toHaveCount(8);
+  const first = await totals.first().elementHandle();
+  const top = () => first!.evaluate(n => (n as HTMLElement).style.top);
+  const before = await top();
+  await demo(page).getByRole('button', { name: 'New sales' }).click();
+  await expect.poll(top).not.toBe(before);
+  expect(await first!.evaluate(n => (n as HTMLElement).style.transition)).toContain('300ms');
+  expect(errors).toEqual([]);
+});
+
 test('/examples/click-pin pins the dot clicked and lets it go on a second click', async ({ page }) => {
   const errors = watch(page);
   const canvas = await open(page, 'click-pin');

@@ -4,8 +4,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { defineComponent, nextTick, ref, shallowRef, type Component } from 'vue';
 
 import '../../core/src/geometry.js';
-import { BarChart, Plot } from '../src/index.js';
+import { CHARTS, expectPlaced, PLACED } from '../../core/test/acceptance.js';
+import * as components from '../src/index.js';
 import { h, host, render } from './helpers.js';
+
+const { BarChart, Plot } = components;
 
 const mounted: (() => void)[] = [];
 const mount = (view: Parameters<typeof render>[0], container?: HTMLElement) => {
@@ -158,3 +161,27 @@ test('a Plot turned polar hands its slot no geometry, and its bars again on the 
   expect(r.el.querySelectorAll('b')).toHaveLength(2);
   expect(onGeometry.mock.calls.map(([g]) => !!g)).toEqual([true, false, true]);
 });
+
+test.each(Object.keys(CHARTS) as (keyof typeof CHARTS)[])(
+  'acceptance: %s gives a slot and onGeometry what each row drew, from its component and from Plot given its spec, or nothing',
+  async kind => {
+    const { props, drew } = PLACED[kind];
+    const component = `${kind[0]!.toUpperCase()}${kind.slice(1)}Chart` as keyof typeof components;
+    const spec = { ...CHARTS[kind].spec(props as never), animate: false };
+    for (const [C, given, own] of [
+      [components[component], props, false],
+      [Plot, spec, true],
+    ] as const) {
+      const told = vi.fn();
+      const seen: (Geometry | undefined)[] = [];
+      const slot = ({ geometry }: Scope) => void seen.push(geometry);
+      mount(() => show(C, { ...given, onGeometry: told }, slot as never));
+      await nextTick();
+      expect([own, told.mock.calls.length]).toEqual([own, drew ? 1 : 0]);
+      const got = told.mock.lastCall?.[0] as Geometry | undefined;
+      expect(seen.length).toBeGreaterThan(0);
+      expect(seen.at(-1)).toBe(got);
+      expectPlaced(kind, got, own);
+    }
+  },
+);

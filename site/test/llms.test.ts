@@ -224,6 +224,33 @@ test('llms-full.txt has the loupe of 0.17: the prop, its import and loupe() in u
   expect(explicit).toContain('loupe({ zoom, size, mode, parts, place, caption, badge })');
 });
 
+test('llms-full.txt has the geometry of 0.21: the prop, its import, what each kind gives and geometry() in use', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  const of = (heading: string) => full.split(`\n${heading}\n`)[1]!.split(/\n##+ /)[0]!;
+  const row = of('### Every prop (there are no others)')
+    .split('\n')
+    .find(line => line.startsWith('| `onGeometry` |'))!;
+  for (const text of ["import 'swiftplot/geometry'", 'swiftplot/element/all', 'geometry.box(series, row)'])
+    expect(row).toContain(text);
+  const section = of('### Where a mark drew a row');
+  for (const kind of ['bar', 'bin', 'dot', 'point', 'errorBar', 'box', 'candle', 'cell'])
+    expect(section).toContain(`\n| \`${kind}\` |`);
+  for (const text of [
+    'geometryOf(chart)',
+    '@geometry',
+    'swiftplot.geometryOf',
+    'transition',
+    'dataVersion',
+    'one device pixel',
+  ])
+    expect(section).toContain(text);
+  expect(full).toContain('`(layout, hover, geometry) => nodes`');
+  expect(full).toContain('v-slot="{ layout, hover, geometry }"');
+  expect(full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))).toContain(
+    'use: [geometry(report)]',
+  );
+});
+
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {
   const response = await GET({} as APIContext);
   expect(Buffer.from(await response.arrayBuffer())).toEqual(
