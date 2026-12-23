@@ -557,12 +557,18 @@ const groupAt = (k: Part, i: number) => {
     const [n, rows] = [value.length, data!.length];
     const sorted = (k.grouped = new Uint32Array(n + 1 + rows));
     const of = (row: number) => k.group!(k.columns!, row);
-    for (let row = 0; row < rows; row++) if (of(row) >= 0) sorted[of(row)]!++;
+    for (let row = 0; row < rows; row++) {
+      const g = of(row);
+      if (g >= 0) sorted[g]!++;
+    }
     let end = n + 1;
     for (let g = 0; g < n; g++) sorted[g] = end += sorted[g]!;
     sorted[n] = end;
     // From the last row back, so that each group's end comes down to its start.
-    for (let row = rows - 1; row >= 0; row--) if (of(row) >= 0) sorted[--sorted[of(row)]!] = row;
+    for (let row = rows - 1; row >= 0; row--) {
+      const g = of(row);
+      if (g >= 0) sorted[--sorted[g]!] = row;
+    }
   }
   return k.grouped.slice(k.grouped[i], k.grouped[i + 1]);
 };
@@ -764,20 +770,20 @@ const watching = (rows?: RowsOf, built = false): Watch => {
   return made;
 };
 
-const watch = (chart: Internals, rows: RowsOf): Watch => {
-  const made = watching(rows);
+const own: RowsOf = () => ({ rows: true });
+
+const watch = (chart: Internals): Watch => {
+  const made = watching(own);
   chart.onReport(() => made.take(chart, true));
   watches.set(chart, made);
   return made;
 };
 
-const own: RowsOf = () => ({ rows: true });
-
 /** geometry() with the rows of the data behind the marks', on a chart whose marks an easy chart made. */
 const geometryOn =
   (report?: GeometryReport, rows?: RowsOf): Feature =>
   chart => {
-    const watched = watches.get(chart) ?? watch(chart, own);
+    const watched = watches.get(chart) ?? watch(chart);
     if (rows && !watched.built) watched.rows = rows;
     let told: Geometry | undefined;
     if (report) {
@@ -836,8 +842,33 @@ const geometryFor = (read: () => Reports) => {
   };
 };
 
+/** The columns of an easy chart, and with a row left out for having no x the rows of the data that theirs are. */
+type Fielded = { ys: { x: Col; y: Col }[]; rows?: number[] };
+const combos = new WeakMap<Fielded, { rows?: Col; own: Col[] }>();
+/**
+ * Behind the bars of a combo, which number their rows as the data does: `i` is the series whose values are running totals,
+ * below 0 for none. The lists are made once for each `assigned`.
+ */
+const comboRows = (
+  assigned: Fielded,
+  i: number,
+  length: number,
+  whole: (s: { x: Col; y: Col }, rows: number[] | undefined, length: number) => { y: Col },
+): Behind => {
+  const { rows: kept, ys } = assigned;
+  const made = combos.get(assigned) ?? { own: [] };
+  combos.set(assigned, made);
+  if (kept && !made.rows) {
+    // whole() lays a row with no place on x at another's, where a stack would give it an item.
+    const at = (made.rows = new Float64Array(length).fill(-1));
+    for (const row of kept) at[row] = row;
+  }
+  const own = i < 0 ? undefined : (made.own[i] ??= whole(ys[i]!, kept, length).y);
+  return { rows: made.rows ?? true, columns: { own } };
+};
+
 /** What the easy charts reach geometry through. */
-export const geometries = { on: geometryOn, for: geometryFor };
+export const geometries = { on: geometryOn, for: geometryFor, combo: comboRows };
 
 /**
  * Keeps where the chart drew each row, which geometryOf() reads: put it in `use`. `report` gets the same snapshot

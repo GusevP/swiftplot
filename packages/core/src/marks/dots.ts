@@ -85,7 +85,7 @@ export function dots(o: DotsOptions): Mark {
     if (size > widest) widest = size;
     if (size > usable && size < Infinity) usable = size;
   }
-  const rim = rimOf(o);
+  const rim = (o.ring ?? 0) / 2 / near;
   const overhang = widest + rim;
   // From the whole domains, which a window leaves as they are.
   let reached: [string, Reach] | undefined;

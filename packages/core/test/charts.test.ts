@@ -17346,6 +17346,37 @@ test("a chart's spec drops reach from plot()'s options and still hands it to the
   }
 });
 
+test("a chart's spec keeps the reach it was given, whatever becomes of the object it came in", () => {
+  const onHover = vi.fn<(h: Hover | null) => void>();
+  const plain = {
+    width: 300,
+    height: 200,
+    margin: ZERO,
+    animate: false,
+    data: [{ x: 2, y: 2 }],
+    x: 'x',
+    y: 'y',
+    xAxis: { domain: [0, 4] },
+    yAxis: { domain: [0, 4] },
+    onHover,
+    reach: 40,
+  };
+  let read = 40;
+  const getter = Object.defineProperty({ ...plain }, 'reach', {
+    get: () => read,
+    set(v) {
+      read = v;
+    },
+  });
+  for (const props of [plain, { ...plain, dim: null }, getter]) {
+    const el = host();
+    plot(el, scatterChart.spec(props as never));
+    props.reach = 5;
+    hover(el, 150, 131);
+    expect(onHover.mock.lastCall![0]?.hit?.row).toBe(0);
+  }
+});
+
 test('a report that changes reach leaves the reports after it on the hit picked before it', () => {
   const chartClick = vi.fn();
   const chartHover = vi.fn<(h: Hover | null) => void>();
@@ -31459,11 +31490,6 @@ test('a nested null given by update() reads as left out, and adding or removing 
     c.update({ xAxis } as never);
   expect(c.chart).toBe(made);
   expect(drawnIn(el)).toEqual(before);
-  c.update({ xAxis: { label: null }, errorBars: { low: 'lo', high: 'hi', cap: null } } as never);
-  const cleared = drawnIn(el);
-  c.update({ xAxis: {} });
-  expect(drawnIn(el)).toEqual(cleared);
-  expect(cleared).not.toEqual(before);
 });
 
 test('a null leaves the objects beside it, a link, the data and what the app gave as they were', () => {

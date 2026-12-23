@@ -645,7 +645,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   if (p.onHover) use.push(reports(() => p.onHover, undefined, byX));
   if (p.onClick) use.push(clicks(() => p.onClick, undefined, byX));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
-  if (p.reach != null) use.push(reaching(() => p.reach));
+  const { reach } = p;
+  if (reach != null) use.push(reaching(() => reach));
   const { core, set } = focusOf(name, p.focused);
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);

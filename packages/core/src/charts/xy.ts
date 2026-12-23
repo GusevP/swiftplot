@@ -72,6 +72,7 @@ import {
   valueText,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
+import { registry } from './registry.js';
 import type {
   Axes,
   Base,
@@ -1366,7 +1367,6 @@ export function xy(
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
     const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
-    const behind = memo<{ rows?: Col; own: Col[] }>('behind', [assigned], () => ({ own: [] }));
     const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
     const rowsOf = (m: Mark) => {
       const i = seriesAt(m);
@@ -1489,26 +1489,11 @@ export function xy(
         return rows === true ? row : rows?.[row];
       },
       rowsOf: m => {
-        const { rows: kept } = assigned;
-        let rows = rowsOf(m);
+        const rows = rowsOf(m);
         const i = cumulative ? seriesAt(m) : -1;
+        if (rows === true) return registry.geometry?.combo(assigned, i, s.length, whole);
         // Of an error bar too, whose `point` is the middle of its ends where the row has no value.
-        const own =
-          i < 0
-            ? assigned.lying
-              ? undefined
-              : placed[errorsAt(m)]?.y
-            : rows === true
-              ? (behind.own[i] ??= whole(assigned.ys[i]!, kept, s.length).y)
-              : placed[i]!.y;
-        if (rows === true && kept) {
-          rows = behind.rows;
-          if (!rows) {
-            // whole() lays a row with no place on x at another's, where a stack would give it an item.
-            const at = (rows = behind.rows = new Float64Array(s.length).fill(-1));
-            for (const row of kept) at[row] = row;
-          }
-        }
+        const own = i >= 0 ? placed[i]!.y : assigned.lying ? undefined : placed[errorsAt(m)]?.y;
         return { rows, columns: { own } };
       },
       adopt,

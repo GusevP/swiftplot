@@ -1,6 +1,6 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { barChart, heatmapChart, lineChart, mount, pieChart } from '../src/charts/index.js';
+import { barChart, comboChart, heatmapChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
 import { line, loupe, onLayout, time } from '../src/index.js';
 import type { Hover, Layout } from '../src/types.js';
@@ -151,6 +151,29 @@ test('without swiftplot/geometry a heatmapChart() makes no list of its rows, and
   expect(sources).toEqual([N - 1, N - 2]);
 });
 
+/** Running totals of bars, with a row left out for having no x. */
+const RUNNING = {
+  data: [
+    { k: 'a', v: 2 },
+    { k: null, v: 1 },
+    { k: 'b', v: 8 },
+  ],
+  x: 'k',
+  bars: 'v',
+  cumulative: true,
+};
+
+test('without swiftplot/geometry the bars of a cumulative comboChart() with a row left out draw and give their row in the data', () => {
+  const el = host();
+  const sources: unknown[] = [];
+  const onHover = (at: Hover | null) => void sources.push(at?.hit?.source);
+  const margin = { top: 0, right: 0, bottom: 0, left: 0 };
+  comboChart(el, { ...RUNNING, ...ROOMY, margin, onHover } as never).update({ width: 300 });
+  hover(el, 75, 295);
+  hover(el, 225, 295);
+  expect(sources).toEqual([0, 2]);
+});
+
 // Last, as the import stays for the rest of the file.
 test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each draw also to an onLayout in use', async () => {
   const el = host();
@@ -173,8 +196,19 @@ test('swiftplot/geometry loaded after a chart gives it geometryOf() from an upda
     expect(seen).toHaveLength(1);
     return { el, chart, seen };
   });
+  const combo = comboChart(host(), { ...RUNNING, ...ROOMY } as never);
   const { geometryOf } = await import('../src/geometry.js');
   read = geometryOf;
+  combo.update({ width: 300 });
+  expect(
+    geometryOf(combo)!
+      .items()
+      .map(i => [i.row, i.value]),
+  ).toEqual([
+    [0, 2],
+    [2, 8],
+  ]);
+  expect(geometryOf(combo)!.keysOf(1)).toEqual([]);
   const got: unknown[][] = [];
   const canvas = el.querySelector('canvas');
   chart.update({ onGeometry: g => got.push([g, geometryOf(chart)]) });
