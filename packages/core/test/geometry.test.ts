@@ -1782,84 +1782,144 @@ test("plot() of a histogram's spec has its bins, and a bar of the app beside the
   expect(made.keysOf(1).map(k => [...(made.rowsOf(k) as Uint32Array)])).toEqual([[0, 1]]);
 });
 
-test.each<[string, { marks: Mark[] }, GeometryItem['kind'][], (key: string) => Mark, GeometryItem['kind']]>([
+const three = [3, 8, 5].map(v => ({ v, w: v + 4, lo: v - 1, hi: v + 1 }));
+const xyz = { data: three.map((d, x) => ({ ...d, x })), x: 'x', y: 'v', ...frame, ...size };
+const inK = { ...xyz, data: three.map((d, i) => ({ ...d, k: 'abc'[i]! })), x: 'k' };
+const whiskered = { errorBars: { low: 'lo', high: 'hi' } };
+const DAY = 86400000;
+/** The spec() of each chart whose items have rows, by the keys of its marks. */
+const ROWED: [string, string[], { marks: Mark[] }][] = [
+  ['a line', ['series:v'], lineChart.spec(xyz as never)],
+  ['a line of running totals', ['series:v'], lineChart.spec({ ...xyz, cumulative: true } as never)],
+  ['a line with error bars', ['errorBars:v', 'series:v'], lineChart.spec({ ...xyz, ...whiskered } as never)],
   [
-    'a histogram, dots',
+    'a line compared',
+    ['series:v', 'series:previous'],
+    lineChart.spec({
+      ...xyz,
+      data: xyz.data.map(d => ({ ...d, x: new Date(d.x * DAY) })),
+      compare: { days: 1 },
+    } as never),
+  ],
+  ['an area', ['series:v'], areaChart.spec(xyz as never)],
+  [
+    'stacked areas',
+    ['series:v', 'series:w'],
+    areaChart.spec({ ...xyz, y: ['v', 'w'], stack: true } as never),
+  ],
+  [
+    'areas of running totals',
+    ['series:v', 'series:w'],
+    areaChart.spec({ ...xyz, y: ['v', 'w'], cumulative: true } as never),
+  ],
+  ['bars', ['series:v'], barChart.spec(inK as never)],
+  ['bars of running totals', ['series:v'], barChart.spec({ ...inK, cumulative: true } as never)],
+  ['bars with error bars', ['series:v', 'errorBars:v'], barChart.spec({ ...inK, ...whiskered } as never)],
+  ['a scatter', ['series:v'], scatterChart.spec(xyz as never)],
+  ['a scatter of ticks', ['series:v'], scatterChart.spec({ ...xyz, shape: 'tick' } as never)],
+  [
+    'a scatter with error bars',
+    ['errorBars:v', 'series:v'],
+    scatterChart.spec({ ...xyz, ...whiskered } as never),
+  ],
+  [
+    'a combo of running totals',
+    ['series:v', 'series:w'],
+    comboChart.spec({ ...inK, y: undefined, bars: 'v', lines: 'w', cumulative: true } as never),
+  ],
+  [
+    'a combo with a row left out',
+    ['series:v', 'series:w'],
+    comboChart.spec({
+      ...inK,
+      data: [{ k: null, v: 1, w: 1 }, ...inK.data],
+      y: undefined,
+      bars: 'v',
+      lines: 'w',
+    } as never),
+  ],
+  [
+    'a histogram',
+    ['histogram'],
     histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size }),
-    ['bin', 'bin'],
-    key => dots({ key, x: [2, 4, 6], y: [1, 2, 1], r: [4, 4, 4], label: 'own', color: 'blue' }),
-    'dot',
   ],
-  [
-    'a histogram, a bar with no bin of its own',
-    histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size }),
-    ['bin', 'bin'],
-    key =>
-      bar({ key, x: [0, 1, 2], y1: [0, 1, 2], y2: [1, 2, 3], horizontal: true, label: 'own', color: 'blue' }),
-    'bar',
-  ],
-  [
-    'a box plot',
-    boxPlotChart.spec({ data: [1, 2, 3, 4, 9], ...frame, ...size }),
-    ['box'],
-    key => dots({ key, x: [0, 0, 0], y: [2, 4, 6], r: [4, 4, 4], label: 'own', color: 'blue' }),
-    'dot',
-  ],
+  ['a box plot', ['box'], boxPlotChart.spec({ data: [1, 2, 3, 4, 9], ...frame, ...size })],
   [
     'a candlestick',
+    ['candlestick'],
     candlestickChart.spec({
-      data: [{ x: 1, open: 2, high: 6, low: 1, close: 5 }],
-      x: 'x',
-      open: 'open',
-      high: 'high',
-      low: 'low',
-      close: 'close',
-      ...frame,
-      ...size,
-    }),
-    ['candle'],
-    key => dots({ key, x: [1, 1, 1], y: [2, 4, 5], r: [4, 4, 4], label: 'own', color: 'blue' }),
-    'dot',
+      ...xyz,
+      y: undefined,
+      open: 'v',
+      high: 'hi',
+      low: 'lo',
+      close: 'v',
+    } as never),
   ],
   [
     'a heatmap',
-    heatmapChart.spec({
-      data: [{ x: 'a', y: 'b', value: 1 }],
-      x: 'x',
-      y: 'y',
-      value: 'value',
-      ...frame,
-      ...size,
-    }),
-    ['cell'],
-    key => dots({ key, x: [0, 0, 0], y: [0, 0, 0], r: [4, 4, 4], label: 'own', color: 'blue' }),
-    'dot',
+    ['heatmap'],
+    heatmapChart.spec({ ...inK, data: inK.data.map(d => ({ ...d, y: 'a' })), y: 'y', value: 'v' } as never),
   ],
-])(
-  'plot() of a spec gives no rows or bins of the chart to a mark of another kind under its key: %s',
-  (_, spec, kinds, own, kind) => {
-    const made = geometryOf(plot(host(), spec as never))!;
-    expect(made.items().map(i => i.kind)).toEqual(kinds);
-    const { key } = spec.marks[0]!;
-    const other = geometryOf(plot(host(), { ...spec, marks: [own(key!)] } as never))!;
-    expect(other.items().map(i => [i.kind, i.row, other.rowsOf(i.key)])).toEqual(
-      [0, 1, 2].map(() => [kind, undefined, undefined]),
+];
+const MAKERS = { area, bar, box, candlestick, dots, errorBars, heatmap, line, ticks } as unknown as {
+  [type: string]: (o: object) => Mark;
+};
+/** The same mark in another colour; the `fill` and the `dash` in a line's options are the chart's props, no paints, and a heatmap's `color` a scale. */
+const remade = ({ type, key, options }: Mark) =>
+  MAKERS[type]!({
+    ...options,
+    key,
+    ...(type === 'line' && { fill: undefined, dash: undefined }),
+    ...(type === 'heatmap' ? { alpha: 0.5 } : { color: 'red' }),
+  });
+const replaced = (spec: { marks: Mark[] }, key: string, by: (m: Mark) => Mark) =>
+  geometryOf(plot(host(), { ...spec, marks: spec.marks.map(m => (m.key === key ? by(m) : m)) } as never))!;
+
+test.each(ROWED.flatMap(([name, keys, spec]) => keys.map(key => [name, key, keys, spec] as const)))(
+  "plot() of a spec, %s: a mark of the app's under %s has the chart's rows and values only where it is of the same type",
+  (_, key, keys, spec) => {
+    expect(new Set(spec.marks.map(m => m.key))).toEqual(new Set(keys));
+    const listedOf = (g: Geometry) =>
+      g
+        .items()
+        .map(({ key: k, box: _b, ink: _i, ...item }) => ({ ...item, rows: [...(g.rowsOf(k) as number[])] }));
+    const made = listedOf(geometryOf(plot(host(), spec as never))!);
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.flatMap(i => i.rows).length).toBeGreaterThan(0);
+    const same = replaced(spec, key, remade);
+    expect(listedOf(same)).toEqual(made);
+
+    const values = key === 'heatmap' ? [0, 0, 0] : [2, 4, 6];
+    const own = { key, x: [0, 0, 0], y: values, label: 'own', color: 'blue' };
+    const other = replaced(spec, key, m =>
+      m.type === 'dots' ? ticks({ ...own, size: 4 }) : dots({ ...own, r: [4, 4, 4] }),
+    );
+    expect(other.items('own').map(i => [i.kind, i.value, i.row, other.rowsOf(i.key)])).toEqual(
+      values.map(v => ['dot', v, undefined, undefined]),
     );
   },
 );
 
-test("plot() of a histogram's spec keeps its bins on the same bar made anew in another colour", () => {
-  const spec = histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size });
-  const red = bar({
-    ...(spec.marks[0]!.options as Parameters<typeof bar>[0]),
-    key: 'histogram',
-    color: 'red',
-  });
-  const made = geometryOf(plot(host(), { ...spec, marks: [red] }))!;
-  expect(made.items().map(i => [i.kind, i.x0, i.x1, i.value])).toEqual([
-    ['bin', 0, 5, 2],
-    ['bin', 5, 10, 1],
+test('plot() of a spec whose own list of marks the app wrote to gives no rows to a mark of another type under a key of it', () => {
+  const spec = lineChart.spec({ ...xyz, cumulative: true } as never) as { marks: Mark[] };
+  spec.marks[0] = dots({ key: 'series:v', x: [0, 1], y: [2, 4], r: [4, 4], label: 'own', color: 'blue' });
+  const made = geometryOf(plot(host(), spec as never))!;
+  expect(made.items().map(i => [i.value, i.row])).toEqual([
+    [2, undefined],
+    [4, undefined],
   ]);
+});
+
+test("plot() of a histogram's spec gives no bins to a bar with none of its own under its key", () => {
+  const spec = histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size });
+  const lying = { x: [0, 1, 2], y1: [0, 1, 2], y2: [1, 2, 3], horizontal: true } as const;
+  const made = replaced(spec, 'histogram', () =>
+    bar({ key: 'histogram', ...lying, label: 'own', color: 'blue' }),
+  );
+  expect(made.items().map(i => [i.kind, i.row, made.rowsOf(i.key)])).toEqual(
+    [0, 1, 2].map(() => ['bar', undefined, undefined]),
+  );
 });
 
 /** Rows out of order in x, one with no x and one with no q. */

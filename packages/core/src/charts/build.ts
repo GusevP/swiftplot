@@ -637,7 +637,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   const use = b.use();
   // Before onLayout, which may read it, and told after it, as on the chart itself.
   const geometry = registry.geometry?.on;
-  if (geometry) use.push(geometry(undefined, b.rowsOf ?? (() => undefined)));
+  if (geometry) use.push(geometry(undefined, b));
   else if (p.onGeometry && !axisless(b)) ungeometric(name);
   if (p.onLayout) use.push(onLayout(p.onLayout));
   if (geometry && p.onGeometry) use.push(geometry(p.onGeometry));

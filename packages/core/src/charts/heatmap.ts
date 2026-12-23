@@ -243,8 +243,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
     features,
     text,
     rowOf: (_, row) => picked?.rowOf(row),
-    rowsOf: m =>
-      picked && m.key === 'heatmap' && m.type === 'heatmap' ? { rows: picked.indexed() } : undefined,
+    rowsOf: m => (picked && m.key === 'heatmap' ? { rows: picked.indexed() } : undefined),
     unfocused: unfocused(NAME),
     adopt,
     use: () => {

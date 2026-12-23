@@ -1,4 +1,5 @@
 import { captures, idOf } from '../chart.js';
+import type { Built } from '../charts/controller.js';
 import { every as everyPair, plain, sameData, typed } from '../equal.js';
 import { layers, ownerOf } from '../gl.js';
 import { footing, type Standing } from '../marks/bar.js';
@@ -780,10 +781,21 @@ const watch = (chart: Internals): Watch => {
   return made;
 };
 
+/**
+ * A build's rows and values, for the marks it made alone: in its spec an app can put another under the key of one, which
+ * has them still where it is of the same type, as the same mark in another colour. Listed at once, as the app can write
+ * to the spec's own list.
+ */
+const rowsIn = ({ rowsOf, options }: Pick<Built, 'options' | 'rowsOf'>): RowsOf => {
+  const made = options.marks.map(k => [k.key, k.type]);
+  return mark =>
+    made.some(([key, type]) => key === mark.key && type === mark.type) ? rowsOf?.(mark) : undefined;
+};
+
 /** geometry() with the rows of the data behind the marks', on a chart whose marks an easy chart made. */
-const geometryOn =
-  (report?: GeometryReport, rows?: RowsOf): Feature =>
-  chart => {
+const geometryOn = (report?: GeometryReport, build?: Parameters<typeof rowsIn>[0]): Feature => {
+  const rows = build && rowsIn(build);
+  return chart => {
     const watched = watches.get(chart) ?? watch(chart);
     if (rows && !watched.built) watched.rows = rows;
     let told: Geometry | undefined;
@@ -798,6 +810,7 @@ const geometryOn =
     }
     return { destroy() {} };
   };
+};
 
 /** `onOverlayGeometry` is a wrapper's own, told before `onLayout`, and with whether an `onLayout` follows. */
 type Reports = {

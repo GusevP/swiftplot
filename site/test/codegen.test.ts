@@ -49,14 +49,25 @@ const vueFiles = import.meta.glob<string>('../src/{examples,stories}/**/*.vue', 
   eager: true,
 });
 
-test('a style of a Vue example with light-dark() sets a color-scheme, without which a Vite 8 build loses the colour', () => {
+const cssDefaults = import.meta.glob<string>('../src/examples/scripted/css-defaults/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+test('no <style> of a Vue example has light-dark(), which a Vite 8 build lowers to a colour that no longer follows the page', () => {
   const styles = Object.entries(vueFiles).flatMap(([path, source]) =>
-    parse(source).descriptor.styles.map(({ content }) => ({ path, content })),
+    parse(source).descriptor.styles.map(({ content }) => [path, content] as const),
   );
-  const dual = styles.filter(s => s.content.includes('light-dark('));
-  expect(dual.map(s => s.path)).toEqual(['../src/examples/scripted/css-defaults/Chart.vue']);
-  for (const { path, content } of dual)
-    expect(content, path).toMatch(/:where\(:root\) \{\s*color-scheme: light dark;/);
+  expect(styles.length).toBeGreaterThan(0);
+  expect(styles.filter(([, content]) => content.includes('light-dark(')).map(([path]) => path)).toEqual([]);
+});
+
+test('css-defaults has the same CSS in each framework, none of it for the page outside the example', () => {
+  const sheets = Object.values(cssDefaults).map(source => /const css = `([^`]*)`/.exec(source)?.[1]);
+  expect(sheets).toEqual(Array(3).fill(sheets[0]));
+  const selectors = sheets[0]!.match(/^\S.*(?= \{$)/gm)!;
+  expect(selectors).toEqual(['.charts', '.charts .brand']);
 });
 
 describe('line-zoom', () => {
