@@ -66,14 +66,17 @@ export function mount(el) {
       const transition = timing ? `all ${timing.duration}ms ${timing.easing}` : 'none';
       for (const { symbol, bottom, top, row, badge, total } of nodes) {
         const [foot, head] = [geometry?.box(bottom, row), geometry?.box(top, row)];
-        badge.hidden = total.hidden = !foot || !head;
-        if (!geometry || !foot || !head) continue;
+        // A series hidden in the legend has no box: the other one carries both nodes.
+        const bar = head ?? foot;
+        badge.hidden = total.hidden = !bar;
+        const r = rows[row];
+        if (!geometry || !bar || !r) continue;
         badge.textContent = symbol;
-        total.textContent = String((rows[row]?.[bottom] ?? 0) + (rows[row]?.[top] ?? 0));
+        total.textContent = String((foot ? r[bottom] : 0) + (head ? r[top] : 0));
         badge.style.transition = total.style.transition = transition;
-        badge.style.left = total.style.left = `${(foot.x1 + foot.x2) / 2}px`;
+        badge.style.left = total.style.left = `${(bar.x1 + bar.x2) / 2}px`;
         badge.style.top = `${geometry.plot.y2}px`;
-        total.style.top = `${head.y1}px`;
+        total.style.top = `${bar.y1}px`;
       }
     },
   });

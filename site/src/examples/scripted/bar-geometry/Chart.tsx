@@ -72,12 +72,15 @@ export function Chart() {
           return rows.flatMap((r, row) =>
             stacks.map(({ symbol, bottom, top }) => {
               const [foot, head] = [geometry.box(bottom, row), geometry.box(top, row)];
-              if (!foot || !head) return null;
-              const left = (foot.x1 + foot.x2) / 2;
+              // A series hidden in the legend has no box: the other one carries both nodes.
+              const bar = head ?? foot;
+              if (!bar) return null;
+              const left = (bar.x1 + bar.x2) / 2;
+              const sum = (foot ? r[bottom] : 0) + (head ? r[top] : 0);
               return (
                 <Fragment key={`${bottom} ${row}`}>
                   <span style={{ ...badge, left, top: geometry.plot.y2, transition }}>{symbol}</span>
-                  <span style={{ ...total, left, top: head.y1, transition }}>{r[bottom] + r[top]}</span>
+                  <span style={{ ...total, left, top: bar.y1, transition }}>{sum}</span>
                 </Fragment>
               );
             }),

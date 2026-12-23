@@ -81,9 +81,24 @@ test('/examples/bar-geometry keeps a total on each stack and moves it with new s
   const first = await totals.first().elementHandle();
   const top = () => first!.evaluate(n => (n as HTMLElement).style.top);
   const before = await top();
+  await expect(totals.first()).toHaveText('73');
+  // Four sales of 43 each, as a random one can put the first stack back at its 73.
+  await page.evaluate(() => void (Math.random = () => 0.5));
   await demo(page).getByRole('button', { name: 'New sales' }).click();
+  await expect(totals).toHaveText(Array(8).fill('86'));
   await expect.poll(top).not.toBe(before);
   expect(await first!.evaluate(n => (n as HTMLElement).style.transition)).toContain('300ms');
+  expect(await first!.evaluate(n => n.isConnected)).toBe(true);
+
+  const letters = demo(page).locator('span:visible', { hasText: /^[NS]$/ });
+  await demo(page).getByRole('button', { name: 'North, phones' }).click();
+  await expect(totals).toHaveText(Array(4).fill(['43', '86']).flat());
+  await expect(letters).toHaveCount(8);
+  await demo(page).getByRole('button', { name: 'North, laptops' }).click();
+  await expect(totals).toHaveText(Array(4).fill('86'));
+  await expect(letters).toHaveText(Array(4).fill('S'));
+  await demo(page).getByRole('button', { name: 'North, phones' }).click();
+  await expect(totals).toHaveText(Array(4).fill(['43', '86']).flat());
   expect(errors).toEqual([]);
 });
 

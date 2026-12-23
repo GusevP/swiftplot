@@ -242,6 +242,13 @@ test('llms-full.txt has the geometry of 0.21: the prop, its import, what each ki
     'transition',
     'dataVersion',
     'one device pixel',
+    "Histogram: `'count'`. Candlestick: `'price'`. Box plot: the `y` field (`'y'` for a function). Heatmap: the `value` field",
+    'A call can come with every box in place',
+    'calls once with\n  `undefined`',
+    '`chart.update(barChart.spec(next))` does not install `use` again',
+    'of a tick, its own stroke',
+    'when nothing but\n  bars changed',
+    'before the last animation has ended',
   ])
     expect(section).toContain(text);
   expect(full).toContain('`(layout, hover, geometry) => nodes`');

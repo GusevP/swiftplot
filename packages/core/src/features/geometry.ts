@@ -25,11 +25,11 @@ export type GeometryItem = {
   /** The mark's `group`, or its `label`; undefined for a mark with neither. */
   readonly seriesId: string | undefined;
   /**
-   * The body, where a node is anchored: of a dot the square its radius reaches, whatever its shape, and of a row of a line
-   * or an area its marker, or with none a box of no size on the point. Of an error bar from cap to cap and from end to
-   * end, of a candle from its open to its close, and of a box plot's box from its first quartile to its third. Of a
-   * heatmap's cell without the gap beside it and, where there is none, as it lies between device pixels: of cells that
-   * share a pixel, which shows the largest of them, each has its own.
+   * The body, where a node is anchored: of a dot the square its radius reaches, whatever its shape, of a tick its own
+   * stroke, and of a row of a line or an area its marker, or with none a box of no size on the point. Of an error bar
+   * from cap to cap and from end to end, of a candle from its open to its close, and of a box plot's box from its first
+   * quartile to its third. Of a heatmap's cell without the gap beside it and, where there is none, as it lies between
+   * device pixels: of cells that share a pixel, which shows the largest of them, each has its own.
    */
   readonly box: Box;
   /** Everything the item paints, such as a dot with its ring, a candle with its wick or a box with its whiskers. */
@@ -52,12 +52,12 @@ export type GeometryItem = {
 };
 
 /**
- * Where the chart laid its rows at one draw. It never changes: an update that moves something makes another. Boxes
- * are worked out when first read, from copies of the marks' columns: made at the draw where a report listens, and else as
- * a mark is first read, which shows what was written in place until then. The canvas paints them exactly; WebGL can paint
- * an edge that falls on half a device pixel one device pixel off. Two flat shapes are boxed alike and painted apart: WebGL
- * gives a candle that closes where it opens no body, and the canvas a box plot's box of no height no ends to its outline,
- * 0.75 px less than its `ink` on each side.
+ * Where the chart laid its rows at one draw. It never changes: a draw that differs makes another. Boxes are worked out
+ * when first read, from copies of the marks' columns: made at the draw where a report listens, and else as a mark is first
+ * read, which shows what was written in place until then. The canvas paints them exactly, but for a heatmap's cells with no
+ * gap, which it puts on whole device pixels; WebGL can paint an edge that falls on half a device pixel one device pixel
+ * off. Two flat shapes are boxed alike and painted apart: WebGL gives a candle that closes where it opens no body, and the
+ * canvas a box plot's box of no height no ends to its outline, 0.75 px less than its `ink` on each side.
  */
 export type Geometry = {
   /**
@@ -84,10 +84,11 @@ export type Geometry = {
   readonly plot: Box;
   /**
    * How the chart goes to these boxes from those before, in milliseconds and as a CSS timing function: bars on the canvas
-   * move, anything else cross-fades. Null where it is there at once: with no animation, on the first draw, after a resize or
-   * a zoom, for updates that come faster than `duration`, and with marks on WebGL, unless those marks, the axes and the plot
-   * are as they were; always null while a sankey is on WebGL. It stays as it was at the draw, though a focus or a resize
-   * can end the move early.
+   * move where nothing but bars changed, each series has as many as before and at most 2,000, and the chart draws within
+   * 6 ms; anything else cross-fades. Null where it is there at once: with no animation, on the first draw, after a resize or
+   * a zoom, for updates that come faster than `duration` or before the last animation has ended, and with marks on WebGL,
+   * unless those marks, the axes and the plot are as they were; always null while a sankey is on WebGL. It stays as it was
+   * at the draw, though a focus or a resize can end the move early.
    */
   readonly transition: { readonly duration: number; readonly easing: string } | null;
 };
@@ -840,9 +841,9 @@ export const geometries = { on: geometryOn, for: geometryFor };
 
 /**
  * Keeps where the chart drew each row, which geometryOf() reads: put it in `use`. `report` gets the same snapshot
- * after the first draw and after each change that moves a box, never for a hover, and `undefined` once where the chart
- * has no geometry any more. Reports come in the order of `use`: put it before an onLayout() that reads geometryOf().
- * With a report, each new snapshot copies the marks' columns, and a mark made anew is compared with those copies by
+ * after the first draw and after each change that moves a box or what it stands for, never for a hover, and `undefined`
+ * once where the chart has no geometry any more. Reports come in the order of `use`: put it before an onLayout() that
+ * reads geometryOf(). With a report, each new snapshot copies the marks' columns, and a mark made anew is compared with those copies by
  * number, so another view of the same typed array is new data only once its numbers were written over. With none,
  * nothing is copied at a draw: a mark's columns are copied when the snapshot is first read for it, and until then any
  * other view of the same typed array is new data.
@@ -851,9 +852,10 @@ export const geometry = (report?: GeometryReport): Feature => geometryOn(report)
 
 /**
  * Where the chart drew each row at its last draw, from the handle that plot(), mount() or an easy chart gave; the same
- * snapshot until something moves. Undefined while it has no room to draw or no axes, once it is destroyed, and on
- * plot() without geometry() in `use`, which an easy chart's spec() brings. Its rows are those of an easy chart's data,
- * and on plot() and mount() the mark's own; an update() of plot() with another spec() keeps the rows of the first.
+ * snapshot until a draw differs. Undefined while it has no room to draw or no axes, once it is destroyed, and on
+ * plot() without geometry() in `use`, which an easy chart's spec() brings. Its rows are those of an easy chart's data, on
+ * mount() the mark's own, and on plot() too but with an easy chart's spec(): those of the first spec's data, which an update()
+ * with another spec() does not change.
  */
 export const geometryOf = (chart: Chart | { readonly chart: Chart }): Geometry | undefined => {
   const internals = captures.get('chart' in chart ? chart.chart : chart)?.(true);

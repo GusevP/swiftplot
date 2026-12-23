@@ -350,6 +350,30 @@ test('plot() of a spec has the rows of the data and calls onGeometry, also with 
   expect('onGeometry' in barChart.spec(props as never)).toBe(false);
 });
 
+test('an update() of plot() with another spec keeps the rows of the first, where the chart itself has those of the new data', () => {
+  const props = (...xs: number[]) => ({ ...bars({ data: numbered(...xs) }), x: 'x', ...size }) as never;
+  const rows = (chart: Parameters<typeof geometryOf>[0]) =>
+    geometryOf(chart)!
+      .items()
+      .map(i => [i.value, i.row]);
+  const plotted = plot(host(), lineChart.spec(props(3, 1, 2)));
+  const chart = lineChart(host(), props(3, 1, 2));
+  const first = [
+    [1, 1],
+    [2, 2],
+    [3, 0],
+  ];
+  expect([rows(plotted), rows(chart)]).toEqual([first, first]);
+  plotted.update(lineChart.spec(props(1, 2, 3)));
+  chart.update(props(1, 2, 3));
+  expect(rows(plotted)).toEqual(first);
+  expect(rows(chart)).toEqual([
+    [1, 0],
+    [2, 1],
+    [3, 2],
+  ]);
+});
+
 test('mount() gives a geometry() in use the snapshot that onGeometry and geometryOf() give, after an update and a rebuild', () => {
   const [used, told, read] = [[], [], []] as (Geometry | undefined)[][];
   let made: ReturnType<typeof mount> | undefined;
@@ -954,7 +978,7 @@ test.each(Object.keys(fills()))(
     const fresh = (v: number) => small(make(col(v, v), [v === was ? 'blue' : 'red', 'green']));
     for (const by of wrapsOf(name))
       for (const next of [was, now])
-        for (const left of by === 'noHit()' && name === 'dots'
+        for (const left of by !== 'itself' && name === 'dots'
           ? ['both', 'the wrapped', 'the wrapper']
           : ['the wrapper']) {
           const wrap = wraps[by]!;
@@ -2699,8 +2723,8 @@ test('acceptance: plot() of each mark with axes gives what each of its rows drew
     dots: ['dot', dots({ x, y, r: [3, 4, 5], ...own })],
     ticks: ['dot', ticks({ x, y, size: 5, ...own })],
     errorBars: ['errorBar', errorBars({ x, y1: low, y2: high, point: y, ...own })],
-    box: ['box', box({ x, min: low, q1: y, median: y, q3: high, max: high, width: 9, ...own })],
-    candlestick: ['candle', candlestick({ x, open: low, high, low, close: y, width: 9, ...own })],
+    box: ['box', box({ x, min: low, q1: y, median: y, q3: high, max: high, width: 0.6, ...own })],
+    candlestick: ['candle', candlestick({ x, open: low, high, low, close: y, width: 0.6, ...own })],
     heatmap: [
       'cell',
       heatmap({
@@ -2733,6 +2757,14 @@ test('acceptance: plot() of each mark with axes gives what each of its rows drew
     for (const i of got.items()) {
       expect(got.keysOf(i.row!, 'a')).toEqual([i.key]);
       expect(got.box('a', i.row!)).toEqual(kind === 'errorBar' ? undefined : i.box);
+      const [at, { plot }] = [got.box(i.key)!, got];
+      expect([name, at.x1 >= plot.x1, at.x2 <= plot.x2, at.y1 >= plot.y1, at.y2 <= plot.y2]).toEqual([
+        name,
+        true,
+        true,
+        true,
+        true,
+      ]);
     }
   }
 });

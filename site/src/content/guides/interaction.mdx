@@ -712,9 +712,12 @@ plot(el, {
 ```
 
 `onGeometry` is called after the first draw and after each change that moves a box, after `onLayout`; not for the pointer,
-the focus or an update that leaves every box where it was, so state set from it does not loop. The first call comes before
-the chart function returns: set it with `update()`, as above, when it uses `chart`. It is called with `undefined` once when
-a chart that had a geometry has none any more.
+the focus or an update to equal data, so state set from it does not loop. The first call comes before the chart function
+returns: set it with `update()`, as above, when it uses `chart`. Two more calls to expect:
+
+- One with every box where it was, when something else about them changed: which row a box belongs to, a missing value
+  that became a zero, or a colour.
+- One with `undefined`, when a chart that had a geometry has none any more, as when it shrinks to no room.
 
 ### What a row drew
 
@@ -722,36 +725,48 @@ a chart that had a geometry has none any more.
 | ---------- | ------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------- |
 | `bar`      | bars                           | the bar as drawn, after the cap, the gap and the dodge; a stack's segment alone | the row's own, not the stack's or a running total       | `row`                        |
 | `bin`      | `histogramChart`               | the bin's bar, with the bin's ends in `x0` and `x1`                             | what the bar shows: a count, a running count or a share | `rowsOf`                     |
-| `dot`      | a scatter, `dots()`, `ticks()` | the square its radius reaches                                                   | its y                                                   | `row`                        |
+| `dot`      | a scatter, `dots()`, `ticks()` | the square its radius reaches; of a tick, its own stroke                        | its y                                                   | `row`                        |
 | `point`    | lines and areas                | its marker, or a box of no size on the point; in a stack on the stacked line    | the row's own                                           | `row`                        |
 | `errorBar` | error bars                     | from cap to cap and end to end                                                  | the value it stands on, or `null`                       | `row`                        |
 | `box`      | `boxPlotChart`, `box()`        | from the first quartile to the third                                            | the median                                              | `rowsOf`; `row` with `box()` |
 | `candle`   | candlesticks                   | from the open to the close                                                      | the close                                               | `row`                        |
 | `cell`     | heatmaps                       | the cell without the gap beside it                                              | the cell's                                              | `row`                        |
 
-- `box(series, row)` is the box of what a row of a series drew. A series goes by its id, the name of its field or its
-  value in long data; a mark by its `group`, else its `label`. It is never an error bar's: `keysOf(row)` gives the keys of all a row
-  drew, each error bar after what it stands on, and `box(key)` the box of one.
+- `box(series, row)` is the box of what a row of a series drew. A series goes by the name of its field, or by its value in
+  long data. A histogram's is `'count'`, that of candles `'price'`, that of a box plot its `y` field and that of a heatmap its
+  `value` field, or `'y'` and `'value'` where those are functions. A mark goes by its `group`, else its `label`.
+- An error bar is not what `box(series, row)` gives: `keysOf(row)` gives the keys of all a row drew, each error bar after
+  what it stands on, and `box(key)` the box of one.
 - `items(series)` lists what touches the plot, each with its `key`, `kind`, `seriesId`, `box`, `ink`, `inView` and
   `value`, and in a stack its `stack`. `plot` is the box of the plot itself.
 - `box` is where to anchor a node; `ink` is all that was painted, with a dot's ring, a candle's wick or a box's
   whiskers, for a node that must cover nothing.
-- A `row` is an index in `data`. Under `mount()` and `<Plot>` it is the row of the mark, also with the `spec()` of a
-  chart from data. `rowsOf(key)` gives the rows of `data` behind an item, such as all those counted in a bin.
-- Where two rows give one place, as in a heatmap or in long data, the last one is drawn and the earlier has no box.
+- A `row` is an index in `data`. With marks of your own it is the row of the mark, and so it is under `mount()` and
+  `<Plot>` with the `spec()` of a chart from data. `plot(el, barChart.spec(props))` goes by the `data` of that first spec, also
+  after `chart.update(barChart.spec(next))`: where rows change places, use `barChart()` itself or make the plot again.
+- `rowsOf(key)` gives the rows of `data` behind an item, such as all those counted in a bin.
+- Where two rows give one cell of a heatmap, or one bar or one layer of a stacked area in long data, the last one is drawn
+  and the earlier has no box. Lines, other areas and dots draw both.
 - A segment of a stack with no value has a box of no height and the `value` `null`.
 - A row off the plot, zoomed out of view, has a box still, outside `plot`, and is not in `items()`: hide your node when the
   box does not meet `plot`.
-- On a heatmap of more than 100,000 cells `items()` is slow. Ask for the cells you need by `box(series, row)`.
+- On a heatmap of more than 100,000 cells `items()` is slow. Ask for the cells you need by `box(series, row)`: the first
+  time for new data that goes through all of its rows, and then no more.
 
-A geometry never changes: the next draw makes another. A `key` holds in the one that gave it alone, so key a node of
-yours by its series and its row. `pieChart`, `funnelChart`, `radialBarChart`, `radarChart`, `sankeyChart`,
-`treemapChart` and `sunburstChart` have none, `undefined` everywhere and no call, and so has any chart before its first
-draw, with no room, or on the server. Rules, zones, the dot on a last value and outliers are no items.
+A geometry never changes: a draw that differs makes another, and an equal one keeps it. A `key` holds in the one that gave
+it alone, so key a node of yours by its series and its row. `pieChart`, `funnelChart`, `radialBarChart`, `radarChart`,
+`sankeyChart`, `treemapChart` and `sunburstChart` have none, `undefined` everywhere and no call, and so has any chart
+before its first draw, with no room, or on the server. Rules, zones, the dot on a last value and outliers are no items.
 
-The boxes are where the chart laid things out. The canvas paints them exactly; WebGL, which takes over on large data, may
-paint an edge one device pixel away. An app that writes over its numbers in place has to pass a new `dataVersion`, as for the
-chart itself: until then a geometry may hold the old numbers or the new.
+The boxes are where the chart laid things out, and the canvas paints them exactly but for two shapes: heatmap cells too
+small for a gap, under 8 px, are painted on whole device pixels, within one of their box, and a box plot's box of no
+height is painted 0.75 px shorter than its `ink` at each end. WebGL, which takes over on large data, may paint an edge one
+device pixel away, and gives a candle that closes where it opens no body.
+
+An app that writes over its numbers in place has to pass a new `dataVersion`, as for the chart itself: until then a geometry
+may hold the old numbers or the new. With `onGeometry`, or in the overlay of React or Vue, each geometry keeps the numbers
+of its own draw. With `geometryOf(chart)` alone it copies those of a series when you first ask for one of its boxes, and
+shows what was written over until then.
 
 ### Moving with the chart
 
@@ -760,10 +775,12 @@ timing function, or `null` where it is there at once. Put it in the `transition`
 and set `none` for `null`. A node has to stay the same one between updates, as a new one runs no transition.
 
 - It is given when an update of the data started an animation. Bars on the canvas move, each from its old place to its new
-  one, where the number of rows stays the same. Everything else cross-fades over the same time, while your node moves.
+  one, when nothing but bars changed and each series has as many as before. Everything else cross-fades over the same time,
+  while your node moves: a line that changed beside the bars or an error bar on them, more or fewer rows, a series of over
+  2,000 bars, or a chart that takes over 6 ms to draw.
 - It is `null` on the first draw, after a resize or a zoom, with `animate: false`, with reduced motion, in a hidden tab,
-  and for an update that comes within `duration` of the last. With marks on WebGL it is `null` too, unless those marks, the
-  axes and the plot are as they were, and always while a sankey is on WebGL.
+  and for an update that comes within `duration` of the last or before the last animation has ended. With marks on WebGL
+  it is `null` too, unless those marks, the axes and the plot are as they were, and always while a sankey is on WebGL.
 - When the axis changes with the data, a bar and a node take different ways to the same end. Fix the domain where that
   shows.
 - A focus, a title or a resize during the move ends the chart's own early, and the nodes go on to the end of theirs. The

@@ -159,7 +159,7 @@ export const scripted: readonly ScriptedExample[] = [
       'Made-up phones and laptops sold in two regions each quarter: the page puts a region’s letter under each stack and its total over it, and they move with the bars to new sales.',
     notes: [
       'import "swiftplot/geometry" once in the app, and onGeometry, the third argument of React’s children and the geometry of Vue’s slot say where the chart drew each row.',
-      'box(series, row) is the box of a bar in CSS pixels, as drawn: after maxBarWidth, which holds these at 36 px while there is room, and the places of the stacks side by side. The letter stands at the middle of the bottom bar, and the total on the top one.',
+      'box(series, row) is the box of a bar in CSS pixels, as drawn: after maxBarWidth, which holds these at 36 px while there is room, and the places of the stacks side by side. The letter stands under the middle of the stack, and the total on its top bar. A series hidden in the legend has no box, so both go by the one left, and the total leaves it out.',
       'transition gives the time and the curve of the chart’s own move, for a CSS transition on the nodes. It is null where the bars are there at once, as on a resize or on a second click before the first move ends, and then the nodes jump with them.',
       'Each node is kept by its series and its row, never by an item’s key, which is new in every geometry: a node made anew runs no transition.',
     ],

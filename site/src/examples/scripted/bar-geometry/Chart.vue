@@ -40,14 +40,16 @@ const placed = (geometry: Geometry) => {
   return rows.value.flatMap((r, row) =>
     stacks.flatMap(({ symbol, bottom, top }) => {
       const [foot, head] = [geometry.box(bottom, row), geometry.box(top, row)];
-      if (!foot || !head) return [];
-      const left = `${(foot.x1 + foot.x2) / 2}px`;
+      // A series hidden in the legend has no box: the other one carries both nodes.
+      const bar = head ?? foot;
+      if (!bar) return [];
+      const left = `${(bar.x1 + bar.x2) / 2}px`;
       return {
         key: `${bottom} ${row}`,
         symbol,
-        total: r[bottom] + r[top],
+        total: (foot ? r[bottom] : 0) + (head ? r[top] : 0),
         badge: { left, top: `${geometry.plot.y2}px`, transition },
-        above: { left, top: `${head.y1}px`, transition },
+        above: { left, top: `${bar.y1}px`, transition },
       };
     }),
   );
