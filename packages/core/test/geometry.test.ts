@@ -7,7 +7,7 @@ import { define, type Spec } from '../src/element/index.js';
 import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
 import { captures } from '../src/chart.js';
 import { animate, arcs, bar, dots, line, log, onLayout, plot } from '../src/index.js';
-import type { Feature, Layout, Mark } from '../src/types.js';
+import type { Axis, Feature, Layout, Mark } from '../src/types.js';
 import { entriesOf, host, hover, middleOf, pixel, wheel } from './helpers.js';
 
 const frame = { margin: { top: 10, right: 10, bottom: 20, left: 30 }, animate: false } as const;
@@ -755,6 +755,76 @@ test('mount() made again with the same picture times the next change beside WebG
     }
 });
 
+/** An axis whose conversion reads its own format. */
+const tenfold = (from = (v: number, a: Axis) => Number(a.format!(v)) * 10): Axis => ({
+  domain: [0, 10],
+  label: '',
+  format: String,
+  to: v => v / 10,
+  from,
+});
+
+test("an axis's own conversion is given that axis, with and without a report, as onLayout() gives it", () => {
+  const offsets = new WeakMap<Axis, number>();
+  const keyed = tenfold((v, a) => v * 10 + offsets.get(a)!);
+  offsets.set(keyed, 1);
+  for (const [y, values] of [
+    [tenfold(), [20, 80, 50]],
+    [keyed, [21, 81, 51]],
+  ] as const)
+    for (const report of [undefined, () => {}]) {
+      let laid: Layout | undefined;
+      const use = [geometry(report), onLayout(l => (laid = l))];
+      const chart = plot(host(), { ...marked(), ...size, animate: undefined, y, use } as never);
+      expect(
+        geometryOf(chart)!
+          .items()
+          .map(k => k.value),
+      ).toEqual(values);
+      expect((laid as unknown as { yValue(px: number): number }).yValue(180)).toBeCloseTo(
+        y === keyed ? 1 : 0,
+      );
+    }
+});
+
+test('mount() made again draws what was written over its marks, in its boxes and in the timing beside WebGL dots', () => {
+  fakeClock();
+  for (const next of [5, 7]) {
+    const got: (Geometry | undefined)[] = [];
+    const [height, cloud] = [new Float64Array([2]), new Float64Array(30_000).fill(5)];
+    const props = (y: Float64Array, over: Float64Array, a11y: boolean) => ({
+      ...marked(),
+      ...size,
+      animate: { duration: 600 },
+      marks: [
+        bar({ key: 'v', label: 'v', x: [0], y, color: 'red' }),
+        line({ key: 'lid', x: [0, 1], y: [9, 9], color: 'red' }),
+        dots({
+          key: 'cloud',
+          x: new Float64Array(30_000).fill(1),
+          y: over,
+          r: new Float64Array(30_000).fill(3),
+          color: 'blue',
+        }),
+      ],
+      a11y,
+      onGeometry: (g?: Geometry) => got.push(g),
+    });
+    const chart = mount(host(), props(height, cloud, true) as never);
+    vi.advanceTimersByTime(700);
+    height[0] = 3;
+    cloud.fill(7);
+    const was = chart.chart;
+    chart.update({ a11y: false } as never);
+    expect(chart.chart).not.toBe(was);
+    expect(got.map(g => g!.items()[0]!.value)).toEqual([2, 3]);
+    vi.advanceTimersByTime(700);
+    chart.update(props(new Float64Array([4]), new Float64Array(30_000).fill(next), false) as never);
+    expect([next, got[2]!.transition]).toEqual([next, next === 7 ? TIMED : null]);
+    chart.destroy();
+  }
+});
+
 type Made = { chart?: unknown; destroy(): void; update(p: never): void };
 test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) => void }) => Made]>([
   [
@@ -773,6 +843,11 @@ test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) 
     3,
     (el, own) =>
       mount(el, { ...marked(), ...size, y: log({ label: '', format: v => `${v}` }), ...own } as never),
+  ],
+  [
+    'mount() with a transformed axis of its own',
+    3,
+    (el, own) => mount(el, { ...marked(), ...size, y: tenfold(), ...own } as never),
   ],
   [
     'barChart() with text and an axis format',
@@ -819,7 +894,7 @@ test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) 
     for (const reading of [true, false]) {
       const made = [1, 2, 3].map(() => run(told, reading));
       const gone = () => made.filter(k => !k.core.deref()).length;
-      for (let i = 0; i < 10 && gone() < 3; i++) {
+      for (let i = 0; i < 10 && gone() < 2; i++) {
         await frames(1);
         await devtools.send('HeapProfiler.collectGarbage');
       }

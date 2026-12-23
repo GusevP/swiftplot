@@ -36517,14 +36517,26 @@ test('geometry() with a report times bars beside another view of the numbers Web
   expect(got).toHaveLength(4);
 });
 
-/** Marks for WebGL by the height of their rows, over columns that `own` gives the memory of. */
+/** Marks of a row by its height, which WebGL draws where `cloud` lies over them, over columns that `own` gives the memory of. */
 const RAISED: [string, (y: number, own: (v: Float64Array) => Memory, ink?: string) => Mark[]][] = [
-  ['bars', (y, own, ink = BLUE) => [bar({ key: 'up', x: own(padded(1)), y: own(padded(y)), color: ink })]],
+  [
+    'bars',
+    (y, own, ink = BLUE) => [
+      bar({ key: 'up', x: own(Float64Array.of(1)), y: own(Float64Array.of(y)), color: ink }),
+    ],
+  ],
   [
     'a stack',
     (y, own, ink = BLUE) => [
-      bar({ key: 'up', x: own(padded(1)), y: own(padded(y)), stack: 's', maxWidth: 9, color: ink }),
-      bar({ key: 'on', x: own(padded(1)), y: own(padded(1)), stack: 's', color: RED }),
+      bar({
+        key: 'up',
+        x: own(Float64Array.of(1)),
+        y: own(Float64Array.of(y)),
+        stack: 's',
+        maxWidth: 9,
+        color: ink,
+      }),
+      bar({ key: 'on', x: own(Float64Array.of(1)), y: own(Float64Array.of(1)), stack: 's', color: RED }),
     ],
   ],
   [
@@ -36532,9 +36544,9 @@ const RAISED: [string, (y: number, own: (v: Float64Array) => Memory, ink?: strin
     (y, own, ink = BLUE) => [
       bar({
         key: 'up',
-        x: own(padded(1)),
-        y: own(padded(y)),
-        colors: Array<string>(10_000).fill(ink),
+        x: own(Float64Array.of(1)),
+        y: own(Float64Array.of(y)),
+        colors: [ink],
         color: RED,
       }),
     ],
@@ -36544,9 +36556,50 @@ const RAISED: [string, (y: number, own: (v: Float64Array) => Memory, ink?: strin
     (y, own, ink = BLUE) => [
       dots({
         key: 'up',
-        x: own(new Float64Array(30_000).fill(1)),
-        y: own(new Float64Array(30_000).fill(y)),
-        r: own(new Float64Array(30_000).fill(3)),
+        x: own(Float64Array.of(1)),
+        y: own(Float64Array.of(y)),
+        r: own(Float64Array.of(3)),
+        color: ink,
+      }),
+    ],
+  ],
+  [
+    'candles',
+    (y, own, ink = BLUE) => [
+      candlestick({
+        key: 'up',
+        x: own(Float64Array.of(1)),
+        open: own(Float64Array.of(y)),
+        high: own(Float64Array.of(y)),
+        low: own(Float64Array.of(1)),
+        close: own(Float64Array.of(1)),
+        color: ink,
+      }),
+    ],
+  ],
+  [
+    'box plots',
+    (y, own, ink = BLUE) => [
+      box({
+        key: 'up',
+        x: own(Float64Array.of(1)),
+        min: own(Float64Array.of(1)),
+        q1: own(Float64Array.of(2)),
+        median: own(Float64Array.of(3)),
+        q3: own(Float64Array.of(y)),
+        max: own(Float64Array.of(y)),
+        color: ink,
+      }),
+    ],
+  ],
+  [
+    'error bars',
+    (y, own, ink = BLUE) => [
+      errorBars({
+        key: 'up',
+        x: own(Float64Array.of(1)),
+        y1: own(Float64Array.of(1)),
+        y2: own(Float64Array.of(y)),
         color: ink,
       }),
     ],
@@ -36567,11 +36620,11 @@ test.each(RAISED)(
       for (const v of memory) for (let i = 0; i < v.length; i++) v[i] = y;
     };
     let up = fresh(5);
-    const { got, el, chart } = reported({ marks: [few(1), lid, ...up] }, animate({ duration: 600 }));
+    const { got, el, chart } = reported({ marks: [few(1), lid, ...up, cloud] }, animate({ duration: 600 }));
     let height = 1;
     const step = (next: Mark[]) => {
       vi.advanceTimersByTime(700);
-      chart.update({ marks: [few(++height), lid, ...(up = next)] });
+      chart.update({ marks: [few(++height), lid, ...(up = next), cloud] });
       expect(onLayer(el)).toBe(true);
       return got.at(-1)!.transition;
     };
@@ -36584,15 +36637,83 @@ test.each(RAISED)(
     expect(step(fresh(7))).toBeNull();
     expect(step(made(7, v => Array.from(v)))).toEqual(TIMED);
     expect(step(fresh(7))).toEqual(TIMED);
-    chart.update({ marks: [few(height), lid, ...(up = fresh(7, RED))] });
+    chart.update({ marks: [few(height), lid, ...(up = fresh(7, RED)), cloud] });
     expect(step(fresh(7, RED))).toEqual(TIMED);
     expect(step(fresh(7))).toBeNull();
-    chart.update({ marks: [few(height), lid] });
+    chart.update({ marks: [few(height), lid, cloud] });
     const old = memory;
     const next = fresh(5);
     old.forEach((v, i) => (v as Float64Array).set(memory[i]!));
-    chart.update({ marks: [few(height), lid, ...up] });
+    chart.update({ marks: [few(height), lid, ...up, cloud] });
     expect(step(next)).toEqual(TIMED);
+  },
+);
+
+const DEEP = { x: [0.9999, 1.0001] as [number, number] };
+/** What a mark on WebGL goes through, and whether its buffers are then filled anew; `laid` where a stack lays it. */
+const HELD: [
+  string,
+  Partial<Options>,
+  (chart: Chart, marks: Mark[], again: (marks: Mark[]) => void) => void,
+  (laid: boolean) => boolean,
+][] = [
+  ['was resized', {}, chart => [240, 200].forEach(width => chart.update({ width })), () => false],
+  ['had another theme', {}, chart => chart.update({ theme: { ...light, text: RED } }), () => false],
+  ['was hidden and shown', {}, chart => [['up'], []].forEach(hidden => chart.update({ hidden })), l => l],
+  ['had its stack laid anew', {}, chart => [['on'], []].forEach(hidden => chart.update({ hidden })), l => l],
+  ['had no room', {}, chart => [0, 200].forEach(width => chart.update({ width })), () => false],
+  ['was on the canvas', {}, chart => [DEEP, undefined].forEach(view => chart.update({ view })), () => false],
+  [
+    'was removed and added back',
+    {},
+    (chart, marks) => [marks.filter(k => !k.group), marks].forEach(some => chart.update({ marks: some })),
+    () => true,
+  ],
+  ['was on the canvas first', { view: DEEP }, chart => chart.update({ view: undefined }), l => !l],
+  ['was hidden first', { hidden: ['up', 'on'] }, chart => chart.update({ hidden: [] }), () => true],
+  [
+    'is drawn by a chart made again',
+    {},
+    (chart, marks, again) => {
+      chart.destroy();
+      again(marks);
+    },
+    () => true,
+  ],
+];
+
+test.each(HELD.flatMap(event => RAISED.map(([what, made]) => [what, event[0], made, event] as const)))(
+  'geometry() with a report times a bar beside %s by its WebGL buffers once it %s, written over since',
+  (_what, _event, made, [, options, act, refilled]) => {
+    fakeClock();
+    let memory: Float64Array[] = [];
+    const fresh = (y: number, height: number) => {
+      memory = [];
+      const up = made(y, v => (memory.push(v), v));
+      return [few(height), lid, ...up.map((k, i) => ({ ...k, group: i ? 'on' : 'up' })), cloud];
+    };
+    for (const next of [5, 7]) {
+      const marks = fresh(5, 1);
+      const old = memory;
+      let { got, el, chart } = reported({ ...options, marks }, animate({ duration: 600 }));
+      vi.advanceTimersByTime(700);
+      fresh(7, 1);
+      old.forEach((v, i) => v.set(memory[i]!));
+      act(chart, marks, again => {
+        ({ got, el, chart } = reported({ marks: again }, animate({ duration: 600 })));
+      });
+      vi.advanceTimersByTime(700);
+      expect(onLayer(el)).toBe(true);
+      const drawn = refilled(!!marks[2]!.arrange) ? 7 : 5;
+      const like = host();
+      const other = plot(like, { ...PLAIN, marks: fresh(drawn, 1) });
+      const [shown, want] = [el, like].map(e => e.querySelectorAll('canvas')[1]!.toDataURL());
+      expect(shown === want).toBe(true);
+      other.destroy();
+      chart.update({ marks: fresh(next, 2) });
+      expect([next, got.at(-1)!.transition]).toEqual([next, next === drawn ? TIMED : null]);
+      chart.destroy();
+    }
   },
 );
 
@@ -36670,6 +36791,23 @@ test('geometry() times bars that a lost WebGL context gave back to the canvas', 
   chart.update({ marks: [lots(7)] });
   expect(got).toHaveLength(3);
   expect(got[2]!.transition).toEqual(TIMED);
+});
+
+test('geometry() times a bar beside marks written over before a lost WebGL context gave them to the canvas', async () => {
+  fakeClock();
+  for (const next of [5, 7]) {
+    const y = padded(5);
+    const marks = [few(1), lid, bar({ key: 'lots', x: padded(1), y, color: BLUE })];
+    const { got, el, chart } = reported({ marks }, animate({ duration: 600 }));
+    vi.advanceTimersByTime(700);
+    y[0] = 7;
+    const { lost, lose } = losing(el);
+    lose();
+    await lost;
+    chart.update({ marks: [few(2), lid, lots(next)] });
+    expect(got.at(-1)!.transition).toEqual(TIMED);
+    expect(got.at(-1)!.items().at(-1)!.value).toBe(next);
+  }
 });
 
 test('geometryOf() read late gives the timing of the draw that moved the bars, and null after one that did not', () => {

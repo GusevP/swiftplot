@@ -1,6 +1,7 @@
 import { captures, idOf } from '../chart.js';
 import { every as everyPair, plain, sameData, typed } from '../equal.js';
 import { layers } from '../gl.js';
+import { from as raised } from '../scales/log.js';
 import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
 import { CURVE, moves } from './unprinted.js';
 
@@ -99,8 +100,13 @@ type Picture = {
   transition: Geometry['transition'];
   geometry?: Geometry;
 };
-/** `up`: copies of what WebGL drew the mark from, kept as long as the mark is, as its buffers are. */
-type Drawn = { mark: Mark; origin: Mark; options: Fields; part: Part; up?: Fields };
+/** `held`: what stands for the mark's WebGL buffers, on the layer now or not. */
+type Drawn = { mark: Mark; origin: Mark; options: Fields; part: Part; held?: object };
+/**
+ * Copies of what WebGL buffers were filled from, by what stands for those: made at the draw that fills them where a report
+ * listens, and gone with them.
+ */
+const sources = new WeakMap<object, Fields>();
 /**
  * One draw, whole: only its picture can be that of an equal draw before. `frame`: every number the view is made of;
  * `on`: whether a mark is on WebGL, none once the context is lost.
@@ -136,13 +142,17 @@ const flat = (o: Fields): Fields =>
 const settings = (o: object): Fields =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'object' && typeof v !== 'function'));
 
-/** An easy chart's `format` and `scale` lead to the chart, so the conversion is given the axis without them. */
-const realOf = (a: Axis) => {
-  const own = plain(a) ? ({ ...a, format: undefined, scale: undefined } as Axis) : a;
-  return (v: number) => (own.from ? own.from(v, own) : v);
-};
+const itself = (v: number) => v;
+// Apart from realOf(), whose scope would keep the axis it was given.
+const through = (a: Axis) => (v: number) => a.from!(v, a);
+/**
+ * An easy chart's `format` and `scale` lead to the chart, so a log()'s own conversion is given the axis without them. An
+ * app's may read any field, or know its axis by identity.
+ */
+const realOf = (a: Axis) =>
+  !a.from ? itself : through(a.from === raised ? ({ ...a, format: undefined, scale: undefined } as Axis) : a);
 
-const take = (chart: Internals, rowsOf?: RowsOf, before?: Taken): Taken | undefined => {
+const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
   const laid = chart.laid();
   if (!laid || !laid.axes.length) return undefined;
   const { width, height } = chart.size();
@@ -153,7 +163,7 @@ const take = (chart: Internals, rowsOf?: RowsOf, before?: Taken): Taken | undefi
     frame.push(at, by, !a.from, real(lo), real(hi));
     return { at, by, real };
   });
-  const ups = new Map(before?.chart === chart ? before.marks.map(k => [k.mark, k.up]) : []);
+  const layer = layers.get(chart.canvas);
   const marks = chart.marks().map((mark): Drawn => {
     const origin = chart.origin(mark);
     const options = inert(mark.options);
@@ -170,11 +180,11 @@ const take = (chart: Internals, rowsOf?: RowsOf, before?: Taken): Taken | undefi
       origin: settings(origin.options),
       copied: false,
     };
-    return { mark, origin, options, part, up: ups.get(mark) };
+    return { mark, origin, options, part, held: layer?.held.get(mark) };
   });
   return {
     chart,
-    on: layers.get(chart.canvas),
+    on: layer?.on,
     frame,
     axes: laid.axes.map(([, a]) => a),
     marks,
@@ -218,9 +228,13 @@ const edgesOf = ({ axes, density }: Picture, part: Part) => {
 const placed = ({ part: { columns, options, origin } }: Drawn) =>
   flat({ columns, options: settings(options), origin });
 
+const sourceOf = ({ held }: Drawn) => held && sources.get(held);
+
 /** What WebGL draws a mark from, each list by its copy where there is one. */
-const painted = ({ up, mark, options, part }: Drawn, copied = (v: Col) => v): Fields => {
-  if (up) return up;
+const painted = (k: Drawn, copied = (v: Col) => v): Fields => {
+  const source = sourceOf(k);
+  if (source) return source;
+  const { mark, options, part } = k;
   const own = part.copied ? Object.entries(mark.inputs?.columns ?? {}) : [];
   const read = (v: Col) => {
     const name = own.find(([, w]) => w === v)?.[0];
@@ -249,9 +263,13 @@ const reviewed = (a: Mark, b: Mark) => {
   });
 };
 
+/** A mark that has stayed, with its buffers: one drawn from its lists again has what was written there since. */
+const stayed = (a: Taken, b: Taken, k: Drawn, o: Drawn) =>
+  a.chart === b.chart && k.mark === o.mark && k.held === o.held;
+
 /** Whether a mark is the one before by value. Copies of that one's lists decide alone, as the app may have written over the lists since. */
 const unchanged = (k: Drawn, o: Drawn, facts: (k: Drawn) => Fields, copied: boolean) =>
-  k.mark === o.mark || (sameFields(facts(k), facts(o)) && (copied || !reviewed(k.origin, o.origin)));
+  sameFields(facts(k), facts(o)) && (copied || !reviewed(k.origin, o.origin));
 
 // By the rows' values, as a function made anew says nothing of what it gives.
 const converts = (a: Taken, b: Taken, { part: { valueAxis, columns, y } }: Drawn) => {
@@ -282,7 +300,7 @@ const same = (a: Taken, b: Taken) =>
       p.id === q.id &&
       p.valueAxis === q.valueAxis &&
       sameRows(p, q) &&
-      unchanged(k, o, placed, p.copied) &&
+      (stayed(a, b, k, o) || unchanged(k, o, placed, p.copied)) &&
       converts(a, b, k)
     );
   });
@@ -297,9 +315,12 @@ const steady = (a: Taken, b: Taken) => {
     was.length === left.length &&
     sameData(a.frame, b.frame) &&
     was.every(k => {
-      const copied = !!k.up || (k.part.copied && !!k.part.columns);
+      const copied = !!sourceOf(k) || (k.part.copied && !!k.part.columns);
       const i = left.findIndex(
-        o => k.part.y === o.part.y && k.mark.type === o.mark.type && unchanged(k, o, painted, copied),
+        o =>
+          k.part.y === o.part.y &&
+          k.mark.type === o.mark.type &&
+          (stayed(a, b, k, o) || unchanged(k, o, painted, copied)),
       );
       return i >= 0 && left.splice(i, 1);
     })
@@ -433,7 +454,7 @@ const watching = (rows?: RowsOf, built = false): Watch => {
     asked: false,
     take(chart, committed) {
       const before = taken;
-      taken = chart && take(chart, made.rows, before);
+      taken = chart && take(chart, made.rows);
       const run = chart && moves.get(chart);
       if (run !== seen)
         hint =
@@ -457,7 +478,8 @@ const watching = (rows?: RowsOf, built = false): Watch => {
       if (made.listened || made.asked) {
         const copied = copier();
         for (const k of taken.marks) keep(k.part, copied);
-        for (const k of onLayer(taken)) k.up = painted(k, copied);
+        for (const k of onLayer(taken))
+          if (k.held && !sources.has(k.held)) sources.set(k.held, painted(k, copied));
       }
       return (taken.picture.geometry ??= snapshot(taken.picture));
     },

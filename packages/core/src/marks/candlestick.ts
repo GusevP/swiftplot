@@ -36,7 +36,7 @@ export function candlestick(o: CandlestickOptions): Mark {
   const inks = [o.up ?? color, o.down ?? color];
   const falls = (i: number) => close[i]! < open[i]!;
   const [first, last] = ends(x);
-  let sides: ReturnType<typeof gpuRows>[] | undefined;
+  const sides = new WeakMap<WebGL2RenderingContext, ReturnType<typeof gpuRows>[]>();
   // In device pixels; a row with a number missing has none.
   const bounds = ({ ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>) => {
     const edges = new Float64Array(n * EDGES).fill(NaN);
@@ -160,12 +160,16 @@ export function candlestick(o: CandlestickOptions): Mark {
       under: true,
       prepare(view, { gl }) {
         // The painter takes one colour, so each direction is its own rows, with the other's left out as gaps.
-        sides ??= [false, true].map(fall => {
-          const opened = new Float64Array(n);
-          for (let i = 0; i < n; i++) opened[i] = falls(i) === fall ? open[i]! : NaN;
-          return gpuRows(new WeakMap(), [x], [high, low, close, opened]);
-        });
-        const pens = sides.map((rows, at) => rows.on(view, gl, inks[at]!));
+        let own = sides.get(gl);
+        if (!own) {
+          own = [false, true].map(fall => {
+            const opened = new Float64Array(n);
+            for (let i = 0; i < n; i++) opened[i] = falls(i) === fall ? open[i]! : NaN;
+            return gpuRows(new WeakMap(), [x], [high, low, close, opened]);
+          });
+          sides.set(gl, own);
+        }
+        const pens = own.map((rows, at) => rows.on(view, gl, inks[at]!));
         const wick = wickOf(view.dpr);
         // Columns: x, then high, low, close and open, which is last so that its gaps do not set the rows' offset.
         // ponytail: a candle whose open equals its close shows only its wick here; give the body a pixel if it matters.
@@ -193,7 +197,9 @@ export function candlestick(o: CandlestickOptions): Mark {
       },
     },
     release(layer) {
-      if (layer) for (const rows of sides ?? []) rows.release(layer.gl);
+      if (!layer) return;
+      for (const rows of sides.get(layer.gl) ?? []) rows.release(layer.gl);
+      sides.delete(layer.gl);
     },
   };
 }

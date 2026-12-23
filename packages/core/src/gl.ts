@@ -49,8 +49,14 @@ export function glLayer(canvas: HTMLCanvasElement): GlLayer | null {
   };
 }
 
-/** By the canvas of a chart that has made its layer, whether a mark is on it: none is once the context is lost. */
-export const layers = new WeakMap<HTMLCanvasElement, (k: Mark) => boolean>();
+/**
+ * By the canvas of a chart that has made its layer: `on`, whether a mark is on it, as none is once the context is lost, and
+ * `held`, an object for each mark's buffers, from when they are made until they are released.
+ */
+export const layers = new WeakMap<
+  HTMLCanvasElement,
+  { on: (k: Mark) => boolean; held: ReadonlyMap<Mark, object> }
+>();
 
 /**
  * Puts a chart's marks on one WebGL layer. The layer lies over the canvas: what is on it is painted after the canvas
@@ -62,11 +68,11 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
   let gl: GlLayer | null | undefined;
   let clipped = '';
   // What holds buffers on the layer: a mark keeps them while hidden or moved to the canvas, until released.
-  const placed = new Set<Mark>();
+  const placed = new Map<Mark, object>();
   // The browser takes a context away when too many are open, so a lost layer gives its marks back to the canvas.
   const drop = () => {
     if (!gl?.gl.isContextLost()) return false;
-    for (const k of placed) k.release?.(gl);
+    for (const k of placed.keys()) k.release?.(gl);
     placed.clear();
     gl.destroy();
     gl = null;
@@ -108,11 +114,11 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
       use &&= !!gl;
       if (c) c.style.display = use ? '' : 'none';
       const holds = (k: Mark) => !!gl && use && !!layered.get(k);
-      layers.set(canvas, holds);
+      layers.set(canvas, { on: holds, held: placed });
       return holds;
     },
     prepare(k, view) {
-      placed.add(k);
+      if (!placed.has(k)) placed.set(k, {});
       return k.gl!.prepare(view, gl!);
     },
     release(k) {
