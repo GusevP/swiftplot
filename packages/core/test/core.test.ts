@@ -36323,6 +36323,169 @@ test('geometry() put before onLayout() is read in it at the same draw', () => {
   expect(read).toEqual([[243, 243]]);
 });
 
+const TIMED = { duration: 600, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' };
+const single = (y: number) => [bar({ x1: [0], x2: [0.5], y: [y], label: 'a', color: RED })];
+
+test('geometry() gives a move and a cross-fade the timing of animate(), and null for what is put up at once', () => {
+  fakeClock();
+  const { got, chart } = reported({ marks: single(5) }, animate({ duration: 600 }));
+  const step = (change: Partial<Options>, wait = 700) => {
+    const n = got.length;
+    chart.update(change);
+    expect(got).toHaveLength(n + 1);
+    vi.advanceTimersByTime(wait);
+    return got.at(-1)!.transition;
+  };
+  expect(got[0]!.transition).toBeNull();
+  expect(step({ marks: single(6) }, 100)).toBeNull();
+  vi.advanceTimersByTime(700);
+  expect(step({ marks: single(7) })).toEqual(TIMED);
+  expect(step({ marks: single(6), y: bare([0, 20]) })).toEqual(TIMED);
+  expect(step({ marks: [bar({ x: [0, 1], y: [3, 4], label: 'a', color: RED })] }, 599)).toEqual(TIMED);
+  const faded = got.at(-1)!;
+  expect(step({ marks: single(8) }, 599)).toBeNull();
+  expect(step({ marks: single(7) })).toBeNull();
+  expect(step({ width: 220 })).toBeNull();
+  expect(step({ marks: single(6), width: 240 })).toBeNull();
+  expect(step({ view: { x: [0, 1] } })).toBeNull();
+  expect(step({ marks: single(5), view: { x: [0, 1.2] } })).toBeNull();
+  expect(step({ marks: [] })).toEqual(TIMED);
+  expect(step({ marks: single(5) }, 100)).toEqual(TIMED);
+  expect(step({ width: 200 })).toBeNull();
+  expect(faded.transition).toEqual(TIMED);
+});
+
+test('geometry() gives no timing with nothing to animate by, with reduced motion and in a hidden tab', () => {
+  fakeClock();
+  const timing = (...use: Feature[]) => {
+    const { got, chart } = reported({ marks: single(5) }, ...use);
+    vi.advanceTimersByTime(700);
+    chart.update({ marks: single(6) });
+    return got.map(g => g!.transition);
+  };
+  expect(timing(animate({ duration: 0.5 }))).toEqual([null, { ...TIMED, duration: 0.5 }]);
+  expect(timing()).toEqual([null, null]);
+  for (const duration of [0, -1, NaN, Infinity]) expect(timing(animate({ duration }))).toEqual([null, null]);
+  Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  onTestFinished(() => void delete (document as { hidden?: boolean }).hidden);
+  expect(timing(animate())).toEqual([null, null]);
+  delete (document as { hidden?: boolean }).hidden;
+  const real = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation(q =>
+    q.includes('reduced-motion')
+      ? ({ matches: true, addEventListener() {}, removeEventListener() {} } as never)
+      : real(q),
+  );
+  expect(timing(animate())).toEqual([null, null]);
+});
+
+const few = (y: number, key = 'few') => bar({ key, x: [0], y: [y], color: RED });
+const lots = (y: number, key = 'lots') => bar({ key, x: padded(1), y: padded(y), color: BLUE });
+const lid = line({ key: 'lid', x: [0, 1], y: [9, 9], color: RED });
+const cloud = dots({
+  key: 'cloud',
+  x: new Float64Array(30_000).fill(1),
+  y: new Float64Array(30_000).fill(8),
+  r: new Float64Array(30_000).fill(3),
+  color: BLUE,
+});
+const still = lots(5);
+const onLayer = (el: HTMLElement) => {
+  const layer = el.querySelectorAll('canvas')[1];
+  return !!layer && layer.style.display !== 'none';
+};
+
+test.each<[string, Mark[], Mark[], [boolean, boolean], boolean]>([
+  ['bars on WebGL', [lots(5)], [lots(6)], [true, true], false],
+  ['bars on both', [few(5), lid, lots(5)], [few(6), lid, lots(6)], [true, true], false],
+  ['bars on the canvas beside WebGL dots', [few(5), lid, cloud], [few(6), lid, cloud], [true, true], true],
+  ['bars taken from beside WebGL bars', [few(5), lid, still], [lid, still], [true, true], true],
+  ['bars that go to WebGL', [few(5, 'a')], [lots(5, 'a')], [false, true], false],
+  ['bars that leave WebGL', [lots(5, 'a')], [few(5, 'a')], [true, false], false],
+  ['WebGL bars added', [few(5), lid], [few(5), lid, lots(5)], [false, true], false],
+  ['WebGL bars removed', [few(5), lid, lots(5)], [few(5), lid], [true, false], false],
+  ['WebGL bars put on the canvas by a line over them', [still], [still, lid], [true, false], false],
+])('geometry() times %s only where no changed mark is on WebGL', (_, before, after, layered, timed) => {
+  fakeClock();
+  const el = host();
+  const chart = plot(el, { ...PLAIN, marks: before, use: [geometry(), animate({ duration: 600 })] });
+  vi.advanceTimersByTime(700);
+  expect(onLayer(el)).toBe(layered[0]);
+  chart.update({ marks: after });
+  expect(onLayer(el)).toBe(layered[1]);
+  expect(geometryOf(chart)!.transition).toEqual(timed ? TIMED : null);
+});
+
+test('geometry() times bars that a lost WebGL context gave back to the canvas', async () => {
+  fakeClock();
+  const { got, el, chart } = reported({ marks: [lots(5)] }, animate({ duration: 600 }));
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: [lots(6)] });
+  expect(got.at(-1)!.transition).toBeNull();
+  vi.advanceTimersByTime(700);
+  const { lost, lose } = losing(el);
+  lose();
+  await lost;
+  expect(onLayer(el)).toBe(false);
+  chart.update({ marks: [lots(7)] });
+  expect(got).toHaveLength(3);
+  expect(got[2]!.transition).toEqual(TIMED);
+});
+
+test('geometryOf() read late gives the timing of the draw that moved the bars, and null after one that did not', () => {
+  fakeClock();
+  const chart = plot(host(), {
+    ...PLAIN,
+    marks: single(5),
+    use: [geometry(), animate({ duration: 600 })],
+  });
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: single(6) });
+  chart.update({ focused: 'a' });
+  expect(geometryOf(chart)!.transition).toEqual(TIMED);
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: single(7) });
+  chart.update({ width: 220 });
+  expect(geometryOf(chart)!.transition).toBeNull();
+});
+
+test('a node given the timing of a geometry ends on the painted bar', async () => {
+  const el = host();
+  const node = document.createElement('div');
+  node.style.position = 'absolute';
+  const follow = (g?: Geometry) => {
+    const { x1, x2, y1, y2 } = g!.items('a')[0]!.box;
+    const { transition } = g!;
+    node.style.transition = transition ? `all ${transition.duration}ms ${transition.easing}` : '';
+    Object.assign(node.style, {
+      left: `${x1}px`,
+      top: `${y1}px`,
+      width: `${x2 - x1}px`,
+      height: `${y2 - y1}px`,
+    });
+  };
+  const chart = plot(el, {
+    ...PLAIN,
+    grid: false,
+    marks: single(3),
+    use: [geometry(follow), animate({ duration: 80 })],
+  });
+  chart.overlay.append(node);
+  await whenSettled(chart);
+  await new Promise(done => setTimeout(done, 100));
+  chart.update({ marks: single(8) });
+  const running = node.getAnimations();
+  expect(running.map(a => (a as CSSTransition).transitionProperty).sort()).toEqual(['height', 'top']);
+  expect(running[0]!.effect!.getTiming()).toMatchObject({ duration: 80, easing: TIMED.easing });
+  await Promise.all([whenSettled(chart), ...running.map(a => a.finished)]);
+  const [at, root] = [node.getBoundingClientRect(), el.firstElementChild!.getBoundingClientRect()];
+  const ink = inkBox(el, p => p[0] === 255 && p[3] === 255);
+  expect(at.left - root.left).toBeCloseTo(ink.x1);
+  expect(at.right - root.left).toBeCloseTo(ink.x2);
+  expect(at.top - root.top).toBeCloseTo(ink.y1);
+  expect(at.bottom - root.top).toBeCloseTo(ink.y2);
+});
+
 test('geometryOf() gives undefined with no room, no axes, no geometry() in use, and again once a chart loses them', () => {
   const marks = [bar({ x1: [0], x2: [0.5], y: [5], label: 'a', color: RED })];
   const { got, chart } = reported({ width: 0 });

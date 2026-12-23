@@ -1,12 +1,12 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 
 import { create } from '../src/charts/controller.js';
-import { barChart, mount, pieChart } from '../src/charts/index.js';
+import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { define, type Spec } from '../src/element/index.js';
 import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
-import { arcs, bar, onLayout, plot } from '../src/index.js';
-import type { Layout, Mark } from '../src/types.js';
-import { entriesOf, host, hover, wheel } from './helpers.js';
+import { animate, arcs, bar, onLayout, plot } from '../src/index.js';
+import type { Feature, Layout, Mark } from '../src/types.js';
+import { entriesOf, host, hover, middleOf, pixel, wheel } from './helpers.js';
 
 const frame = { margin: { top: 10, right: 10, bottom: 20, left: 30 }, animate: false } as const;
 const size = { width: 300, height: 200 };
@@ -229,12 +229,13 @@ test('a bar is found by the row of the data, past rows that draw none, and again
 });
 
 /** An easy chart whose mark draws the rows of the data the other way round. */
-const reversed = (props: object, seen = { boxes: 0 }) =>
+const reversed = (props: object, seen = { boxes: 0 }, use: Feature[] = []) =>
   create(
     host(),
     { values: [1, 2, 3], ...props } as { values: number[]; order?: number[] | null; onGeometry?: never },
     ({ values, order }, { theme }) => {
-      const made = bar({ key: 'v', label: 'v', x: [0, 1, 2], y: [...values].reverse(), color: 'red' });
+      const y = [...values].reverse();
+      const made = bar({ key: 'v', label: 'v', x: y.map((_, i) => i), y, color: 'red' });
       const mark: Mark = { ...made, boxes: (...given) => (seen.boxes++, made.boxes!(...given)) };
       return {
         options: {
@@ -246,7 +247,7 @@ const reversed = (props: object, seen = { boxes: 0 }) =>
           marks: [mark],
         },
         features: false,
-        use: () => [],
+        use: () => use,
         ...(order !== null && { rowsOf: () => order ?? [2, 1, 0] }),
       };
     },
@@ -645,4 +646,124 @@ test("a wrapper's onOverlayGeometry is told before the layout, with whether one 
   chart.update({ onGeometry: undefined } as never);
   chart.update({ onGeometry: own.onGeometry } as never);
   expect(heard.splice(0)).toEqual([['geometry', 1]]);
+});
+
+const TIMED = { duration: 600, easing: 'cubic-bezier(0.33, 1, 0.68, 1)' };
+const fakeClock = () => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  onTestFinished(() => void vi.useRealTimers());
+};
+
+test.each(Object.entries(surfaces))('%s gives the timing of its animation to onGeometry', (_, surface) => {
+  fakeClock();
+  const { show, now } = surface(sized());
+  const got: (Geometry | undefined)[] = [];
+  const animate = { duration: 600 };
+  const onGeometry = (g?: Geometry) => got.push(g);
+  show({ animate, onGeometry });
+  vi.advanceTimersByTime(700);
+  show({ animate, onGeometry, data: rowsOf(3, 8, 5) });
+  vi.advanceTimersByTime(700);
+  show({ animate, onGeometry, data: rowsOf(3, 8, 5, 6) });
+  if (now) expect(now()).toBe(got[2]);
+  show({ animate, onGeometry, data: rowsOf(3, 8, 5, 7) });
+  expect(got.map(g => g!.transition)).toEqual([null, TIMED, TIMED, null]);
+});
+
+test('an easy chart animates over 300 ms by default, and its lines cross-fade over that', () => {
+  fakeClock();
+  const got: (Geometry | undefined)[] = [];
+  const props = (...v: number[]) => ({
+    data: v.map((y, x) => ({ x, y })),
+    x: 'x',
+    y: 'y',
+    ...size,
+    onGeometry: (g?: Geometry) => got.push(g),
+  });
+  const chart = lineChart(host(), props(1, 2) as never);
+  vi.advanceTimersByTime(400);
+  chart.update(props(1, 40) as never);
+  vi.advanceTimersByTime(400);
+  chart.update({ ...props(1, 90), animate: false } as never);
+  expect(got.map(g => g!.transition)).toEqual([null, { ...TIMED, duration: 300 }, null]);
+});
+
+test('mount() gives no timing for bars that change on WebGL, with a geometry() in use too', () => {
+  fakeClock();
+  const column = (v: number) => new Float64Array(10_000).fill(NaN).fill(v, 0, 1);
+  const own: (Geometry | undefined)[] = [];
+  const got: (Geometry | undefined)[] = [];
+  const props = (v: number) => ({
+    ...marked(),
+    ...size,
+    animate: { duration: 600 },
+    marks: [bar({ key: 'v', label: 'v', x: column(1), y: column(v), color: 'red' })],
+    onGeometry: (g?: Geometry) => got.push(g),
+  });
+  const chart = mount(host(), { ...props(2), use: [geometry(g => own.push(g))] });
+  vi.advanceTimersByTime(700);
+  chart.update(props(8));
+  expect(got.map(g => g!.transition)).toEqual([null, null]);
+  expect(own).toEqual(got);
+});
+
+test('rows that move under equal bars have no timing while the bars still move, and leave WebGL bars theirs', () => {
+  fakeClock();
+  const got: (Geometry | undefined)[] = [];
+  const onGeometry = (g?: Geometry) => got.push(g);
+  const rows = (n: number, from: number) => Array.from({ length: n }, (_, i) => (i + from) % n);
+  const run = (n: number) => {
+    const values = (v: number) => [...Array<number>(n - 1).fill(1), v];
+    const chart = reversed({ values: values(2), order: rows(n, 0), onGeometry }, undefined, [
+      animate({ duration: 600 }),
+    ]);
+    vi.advanceTimersByTime(700);
+    chart.update({ values: values(5), order: rows(n, 1) });
+    vi.advanceTimersByTime(100);
+    chart.update({ order: rows(n, 2) });
+    return got.splice(0).map(g => g!.transition);
+  };
+  expect(run(3)).toEqual([null, TIMED, null]);
+  expect(run(10_000)).toEqual([null, null, null]);
+});
+
+test.each<[string, (el: HTMLElement, chart: { update(props: never): void }) => void]>([
+  ['the pointer over a bar', el => void hover(el, 60, 170)],
+  [
+    'the pointer over a legend entry',
+    el => {
+      const entry = entriesOf(el)[1]!;
+      entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    },
+  ],
+  ['focused', (_, chart) => chart.update({ focused: 'q' } as never)],
+])('a move that %s ends at once sends no geometry and leaves the timing given', (_, act) => {
+  fakeClock();
+  const el = host();
+  const got: (Geometry | undefined)[] = [];
+  const props = (p: number) => ({
+    data: [
+      { k: 'a', p, q: 2 },
+      { k: 'b', p: 3, q: 4 },
+    ],
+    x: 'k',
+    y: ['p', 'q'],
+    yAxis: { domain: [0, 10] },
+    ...size,
+    animate: { duration: 600 },
+    grid: false,
+    onGeometry: (g?: Geometry) => got.push(g),
+  });
+  const chart = barChart(el, props(2) as never);
+  vi.advanceTimersByTime(700);
+  chart.update(props(9) as never);
+  vi.advanceTimersByTime(50);
+  const { x1, x2, y1 } = got[1]!.box('p', 0)!;
+  const top = () => pixel(el, (x1 + x2) / 2, y1 + 4)[3]!;
+  expect(top()).toBe(0);
+  act(el, chart as never);
+  expect(top()).toBeGreaterThan(0);
+  expect(got).toHaveLength(2);
+  expect(geometryOf(chart)).toBe(got[1]);
+  expect(got[1]!.transition).toEqual(TIMED);
 });

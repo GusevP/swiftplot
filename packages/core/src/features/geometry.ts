@@ -1,6 +1,8 @@
 import { captures, idOf } from '../chart.js';
 import { every as everyPair, sameData, typed } from '../equal.js';
+import { layers } from '../gl.js';
 import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
+import { CURVE, moves } from './unprinted.js';
 
 /** CSS pixels of the chart, from its left and its top: `x1 <= x2` and `y1 <= y2`. */
 export type Box = { readonly x1: number; readonly x2: number; readonly y1: number; readonly y2: number };
@@ -52,7 +54,12 @@ export type Geometry = {
   box(series: string, row: number): Box | undefined;
   /** The plot rectangle, inside the margins. */
   readonly plot: Box;
-  /** How the chart moves to these boxes, in milliseconds and as a CSS timing function; null where it is there at once. */
+  /**
+   * How the chart goes to these boxes from those before, in milliseconds and as a CSS timing function: bars on the canvas
+   * move, anything else cross-fades. Null where it is there at once: with no animation, on the first draw, after a resize or
+   * a zoom, for updates that come faster than `duration`, and where a mark that changed is on WebGL. It stays as it was at
+   * the draw, though a focus or a resize can end the move early.
+   */
   readonly transition: { readonly duration: number; readonly easing: string } | null;
 };
 
@@ -82,6 +89,7 @@ type Taken = {
   density: number;
   plot: Box;
   marks: Drawn[];
+  transition: Geometry['transition'];
 };
 
 const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
@@ -105,6 +113,7 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
       const origin = chart.origin(mark);
       return { mark, origin, y: chart.yAxis(mark) === 'y2' ? 2 : 1, rows: rowsOf?.(origin) };
     }),
+    transition: null,
   };
 };
 
@@ -213,7 +222,7 @@ const drawnAt = (k: Drawn, row: number) => {
 let made = 0;
 
 const snapshot = (taken: Taken): Geometry => {
-  const { axes, density, plot, marks } = taken;
+  const { axes, density, plot, marks, transition } = taken;
   const id = String(++made);
   const drew = (k: Drawn, row: number) => {
     const edges = edgesOf(taken, k);
@@ -286,8 +295,38 @@ const snapshot = (taken: Taken): Geometry => {
       return at ? boxOf(at.k, at.row) : undefined;
     },
     plot,
-    transition: null,
+    transition,
   });
+};
+
+/**
+ * How the chart goes to each draw, asked once a draw: undefined where it has started nothing since `spend`. An easy chart
+ * captures a draw twice, before its build is committed and after, and both are one change.
+ */
+const timing = () => {
+  let drawn: { chart: Internals; marks: readonly Mark[]; on?: (k: Mark) => boolean } | undefined;
+  let seen: object | undefined;
+  let hint: Geometry['transition'] | undefined;
+  return {
+    next(chart: Internals) {
+      const [marks, on] = [chart.marks(), layers.get(chart.canvas)];
+      const was = drawn?.chart === chart ? drawn : undefined;
+      const run = moves.get(chart);
+      // A mark that changed is another object, so the layer holds the same ones only where all that changed is off it.
+      const steady = () => {
+        const [a, b] = [was?.marks.filter(k => was.on?.(k)), marks.filter(k => on?.(k))];
+        return a?.every(k => b.includes(k)) && b.every(k => a.includes(k));
+      };
+      if (run !== seen)
+        hint = run && steady() ? Object.freeze({ duration: run.duration, easing: CURVE }) : null;
+      seen = run;
+      drawn = { chart, marks, on };
+      return hint;
+    },
+    spend() {
+      hint = undefined;
+    },
+  };
 };
 
 /** `listened`: a report in `use` hears each draw; `asked`: a prop of the chart hears each commit. */
@@ -297,8 +336,8 @@ type Watch = {
   built: boolean;
   listened: boolean;
   asked: boolean;
-  /** Captures the draw on screen, or that there is none. */
-  take(chart?: Internals): void;
+  /** Captures the draw on screen, or that there is none; `committed` where no other capture of the draw follows. */
+  take(chart: Internals | undefined, committed: boolean): void;
   now(): Geometry | undefined;
 };
 const watches = new WeakMap<Internals, Watch>();
@@ -306,13 +345,23 @@ const watches = new WeakMap<Internals, Watch>();
 const watching = (rows?: RowsOf, built = false): Watch => {
   let taken: Taken | undefined;
   let last: { of: Taken; geometry: Geometry } | undefined;
+  const times = timing();
   const made: Watch = {
     rows,
     built,
     listened: false,
     asked: false,
-    take(chart) {
+    take(chart, committed) {
+      const before = taken;
       taken = chart && take(chart, made.rows);
+      const hint = chart && times.next(chart);
+      if (committed) times.spend();
+      if (taken) {
+        const { marks } = taken;
+        // A draw that changed nothing leaves the snapshot, also one not read yet, the timing of the draw that made it.
+        const kept = before?.marks.every((k, i) => k.mark === marks[i]?.mark) && same(before, taken);
+        taken.transition = (kept ? before!.transition : hint) ?? null;
+      }
       if (!taken) last = undefined;
       else if (made.listened) made.now();
     },
@@ -339,7 +388,7 @@ const watching = (rows?: RowsOf, built = false): Watch => {
 
 const watch = (chart: Internals, rows: RowsOf): Watch => {
   const made = watching(rows);
-  chart.onReport(() => made.take(chart));
+  chart.onReport(() => made.take(chart, true));
   watches.set(chart, made);
   return made;
 };
@@ -386,10 +435,10 @@ const geometryFor = (read: () => Reports) => {
     report?.(next, ...more);
   };
   /** Captures a draw. A chart made before the import was never opened. */
-  const draw = (chart: Internals | undefined, rows: RowsOf | undefined) => {
+  const draw = (chart: Internals | undefined, rows: RowsOf | undefined, committed = false) => {
     made.rows = rows;
     if (chart) watches.set(chart, made);
-    made.take(chart);
+    made.take(chart, committed);
   };
   return {
     /** Before the features of a new chart, so that those in `use` share this geometry. */
@@ -401,7 +450,7 @@ const geometryFor = (read: () => Reports) => {
     commit(chart: Internals | undefined, rows: RowsOf | undefined, laying: boolean) {
       const { onGeometry, onOverlayGeometry } = read();
       made.asked = !!(onGeometry || onOverlayGeometry);
-      draw(chart, rows);
+      draw(chart, rows, true);
       if (made.asked) made.now();
       tell('onOverlayGeometry', laying);
     },

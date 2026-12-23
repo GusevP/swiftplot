@@ -11,9 +11,14 @@ export const replays = new WeakMap<object, (fresh?: boolean) => (() => void) | u
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();
 
+/** Per chart, the move or the cross-fade to new data that it runs, an object of its own for each. */
+export const moves = new WeakMap<object, { readonly duration: number }>();
+
 // The dim of a focus eases over this many ms; when focus is lost it waits first, so crossing a gap does not flicker.
 export const EASE = 150;
 export const WAIT = 50;
+/** The curve of all that animate() runs, 1 - (1 - t)³, as CSS takes it. */
+export const CURVE = 'cubic-bezier(0.33, 1, 0.68, 1)';
 /** The share of its opacity an unfocused series is drawn at: the easy charts' dim, and always the loupe's. */
 export const DIM = 0.3;
 
@@ -27,8 +32,7 @@ export const eases = new WeakMap<object, MediaQueryList>();
 export function fader(chart: { readonly win: Window }, el: HTMLElement, display: string) {
   const { win } = chart;
   const { style } = el;
-  // The dim's ease, out(t) = 1 - (1 - t)³, as a curve CSS takes.
-  const FADE = `opacity ${EASE}ms cubic-bezier(0.33, 1, 0.68, 1)`;
+  const FADE = `opacity ${EASE}ms ${CURVE}`;
   let frame = 0;
   let timer = 0;
   const settle = () => {

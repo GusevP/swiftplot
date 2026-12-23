@@ -49,6 +49,9 @@ export function glLayer(canvas: HTMLCanvasElement): GlLayer | null {
   };
 }
 
+/** By the canvas of a chart that has made its layer, whether a mark is on it: none is once the context is lost. */
+export const layers = new WeakMap<HTMLCanvasElement, (k: Mark) => boolean>();
+
 /**
  * Puts a chart's marks on one WebGL layer. The layer lies over the canvas: what is on it is painted after the canvas
  * and hit before it, each list in the order of the marks. A mark with `gl` gives this as `gl.webgl`.
@@ -104,7 +107,9 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
       drop();
       use &&= !!gl;
       if (c) c.style.display = use ? '' : 'none';
-      return k => use && layered.get(k)!;
+      const holds = (k: Mark) => !!gl && use && !!layered.get(k);
+      layers.set(canvas, holds);
+      return holds;
     },
     prepare(k, view) {
       placed.add(k);
