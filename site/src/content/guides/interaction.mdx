@@ -733,8 +733,11 @@ returns: set it with `update()`, as above, when it uses `chart`. Two more calls 
 | `cell`     | heatmaps                       | the cell without the gap beside it                                              | the cell's                                              | `row`                        |
 
 - `box(series, row)` is the box of what a row of a series drew. A series goes by the name of its field, or by its value in
-  long data. A histogram's is `'count'`, that of candles `'price'`, that of a box plot its `y` field and that of a heatmap its
-  `value` field, or `'y'` and `'value'` where those are functions. A mark goes by its `group`, else its `label`.
+  long data. A function goes by its `label`, else `y1`, `y2` by its place, past an ID a field has: with
+  `y: [r => r.sales, 'y1']` it is `'y2'`. A `label` already taken gets `' (2)'`, then `' (3)'`; `item.seriesId` is the ID
+  in use. A bare list of numbers goes by `'value'`, but in a histogram. A histogram's is `'count'`, that of candles
+  `'price'`, that of a box plot its `y` field and that of a heatmap its `value` field, or `'y'` and `'value'` where
+  those are functions. A mark goes by its `group`, else its `label`.
 - An error bar is not what `box(series, row)` gives: `keysOf(row)` gives the keys of all a row drew, each error bar after
   what it stands on, and `box(key)` the box of one.
 - `items(series)` lists what touches the plot, each with its `key`, `kind`, `seriesId`, `box`, `ink`, `inView` and

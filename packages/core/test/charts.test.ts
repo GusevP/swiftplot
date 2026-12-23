@@ -171,6 +171,7 @@ import {
   SPECIMENS_18_TEXT,
   SPECIMENS_20,
   PADDING,
+  PLACED,
   REACH_KINDS,
   answered,
   specOf,
@@ -3870,10 +3871,10 @@ test("errorBars cap and width throw unless a number of pixels, a percent on bars
   ];
   // Past the point the type takes any text, as its JSDoc says: these throw only at build.
   const decimals: Cap[] = ['50.%', '1.-5%', '1. 5%', '1.5e1%', '100.5%', '100.05%'];
-  const caps = [NaN, -1, Infinity, '50', ' 50%', '50 %', ...untyped, ...decimals, true, null];
+  const caps = [NaN, -1, Infinity, '50', ' 50%', '50 %', ...untyped, ...decimals, true];
   for (const cap of typed)
     expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never)).not.toThrow();
-  const widths = [NaN, -1, 0, Infinity, '2', true, null];
+  const widths = [NaN, -1, 0, Infinity, '2', true];
   for (const cap of caps) {
     expect(() => barChart.spec({ data: spans, errorBars: { ...SPREAD, cap } } as never), String(cap)).toThrow(
       new RegExp(`^barChart: errorBars.cap ${pixels.source}`),
@@ -3954,7 +3955,7 @@ test("errorBars cap and width throw unless a number of pixels, a percent on bars
     for (const width of widths)
       rejected({ width }, `${name}: errorBars.width takes a number of pixels above 0`);
     if (name !== 'barChart') rejected({ cap: '50%' }, `${name}: errorBars.cap takes a percent only on bars`);
-    for (const color of [5, true, null, {}, [PURE]]) {
+    for (const color of [5, true, {}, [PURE]]) {
       const wrong = `${name}: errorBars.color takes a colour`;
       expect(() => draw.spec({ data: spans, ...own, errorBars: { ...SPREAD, color } } as never)).toThrow(
         wrong,
@@ -4246,7 +4247,7 @@ test("scatterChart tickWidth takes shape 'tick' and 0 or more, at build and on u
   for (const shape of ['dot', 'star', undefined] as const)
     expect(() => scatterChart.spec({ ...props, shape, tickWidth: 2 })).toThrow(shapeless);
   for (const data of [DELIVERIES, []])
-    for (const tickWidth of [-1, Number.NaN, Infinity, '2', null])
+    for (const tickWidth of [-1, Number.NaN, Infinity, '2'])
       expect(() => scatterChart.spec({ ...props, data, shape: 'tick', tickWidth } as never)).toThrow(wide);
 
   const el = host();
@@ -5580,19 +5581,16 @@ test('a wrong tooltip interval throws at build and at update(), and the chart be
       errorBars: ENDS,
       tooltip: { interval: interval as never },
     });
-  for (const wrong of [
-    'x',
-    1,
-    null,
-    [],
-    [' to '],
-    { to: 1 },
-    { to: null },
-    { from: ' (' },
-    { toString: 'x' },
-  ])
+  for (const wrong of ['x', 1, [], [' to '], { to: 1 }, { from: ' (' }, { toString: 'x' }])
     expect(spec(wrong)).toThrow(`lineChart: ${message}`);
-  for (const fine of [undefined, {}, { to: undefined }, { open: '', to: '', close: '', low: '', high: '' }])
+  for (const fine of [
+    undefined,
+    null,
+    {},
+    { to: undefined },
+    { to: null },
+    { open: '', to: '', close: '', low: '', high: '' },
+  ])
     expect(spec(fine)).not.toThrow();
   expect(() => pieChart.spec({ data: [1], tooltip: { interval: { to: 1 } } as never })).toThrow(
     `pieChart: ${message}`,
@@ -6113,7 +6111,7 @@ test('the easy rules take dash, width and a text object, and throw what rule() t
       { y: 1, text: { value: 'a', verticalAlign: 'top' } },
       'rules[1].text takes a string or { value, align, color }',
     ],
-    [{ y: 1, text: { value: 'a', color: null } }, 'rules[1].text takes a string or { value, align, color }'],
+    [{ y: 1, text: { value: 'a', color: 1 } }, 'rules[1].text takes a string or { value, align, color }'],
     [{ y: 1, text: { value: 'a', align: 'left' } }, "rules[1].text.align takes 'start', 'center' or 'end'"],
   ] as const;
   for (const [given, message] of wrong)
@@ -7628,9 +7626,6 @@ test('pieChart passes stroke and strokeWidth to its slices; a negative strokeWid
     strokeWidth: 2,
   });
   expect(() => pieChart.spec({ ...props, strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
-  expect(() => pieChart.spec({ ...props, strokeWidth: null as never })).toThrow(
-    'strokeWidth takes 0 or more',
-  );
   const c = pieChart(host(), { ...props, ...BOX });
   expect(() => c.update({ strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
   expect(() => pieChart.spec({ data: [], strokeWidth: -1 })).toThrow('strokeWidth takes 0 or more');
@@ -9910,7 +9905,6 @@ test('sankeyChart refuses labels that are not an object of names, at build and a
     'Visit',
     ['Visit'],
     { visit: 1 },
-    { visit: null },
     { visit: 'Visit', paid: 2 },
     Object.defineProperty({ visit: 'Visit' }, 'paid', { value: 7 }),
     new Map([['visit', 'Visit']]),
@@ -13613,7 +13607,7 @@ test('a wrong tooltip option throws with the chart and the option named', () => 
   for (const wrong of ['x', 1, [], () => ''])
     expect(spec(wrong)).toThrow('lineChart: tooltip takes true, false or an object');
   expect(spec({ mode: 'y' })).toThrow("lineChart: tooltip: mode takes 'x' or 'nearest'");
-  for (const title of [null, 'N', { prefix: 1 }, {}])
+  for (const title of ['N', { prefix: 1 }, {}])
     expect(spec({ title })).toThrow('lineChart: tooltip: title takes a function or { prefix }');
   for (const k of ['value', 'snap'])
     expect(spec({ [k]: 'v' })).toThrow(`lineChart: tooltip: ${k} takes a function`);
@@ -13772,10 +13766,7 @@ test('barChart text throws at build with rows and without, and on update, for a 
     [{ format: 'percent' }, 'text.format takes a function or number-format options'],
     [{ format: 2 }, 'text.format takes a function or number-format options'],
     [{ at: 'top' }, "text.at takes 'end' or 'cap'"],
-    [{ at: null }, "text.at takes 'end' or 'cap'"],
-    ...[91, -90.5, NaN, Infinity, '45', null].map(
-      rotate => [{ rotate }, 'text.rotate takes -90 to 90'] as const,
-    ),
+    ...[91, -90.5, NaN, Infinity, '45'].map(rotate => [{ rotate }, 'text.rotate takes -90 to 90'] as const),
     [{ overlap: 'hide' }, "text.overlap takes 'drop'"],
     [{ overlap: false }, "text.overlap takes 'drop'"],
     ...['bad', 1, -1, [], [{ format: { style: 'percent' } }], Symbol('s')].map(
@@ -21320,7 +21311,7 @@ test('dash, dashes, dashFrom and shapes given loose, as from JSON, throw their o
     expect(() =>
       scatterChart.spec({ data: ARMS, x: 't', y: 'v', series: 'arm', shapes: shapes as never }),
     ).toThrow('scatterChart: shapes takes a list, or an object by series id');
-  for (const dashFrom of [{}, [1], true, null])
+  for (const dashFrom of [{}, [1], true])
     expect(lined({ dashFrom })).toThrow('lineChart: dashFrom takes a finite x');
   expect(combo({ dashFrom: 'nowhere' })).toThrow('comboChart: dashFrom takes a finite x');
   expect(lined({ dash: null, dashes: null })).not.toThrow();
@@ -23878,7 +23869,7 @@ test.each([
       { x: 1, a: 2 },
     ];
     const wide = new RegExp(`^${name}: lineWidth takes 0 or more$`);
-    for (const lineWidth of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2', null]) {
+    for (const lineWidth of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2']) {
       expect(() => spec({ data, x: 'x', ...fields, lineWidth })).toThrow(wide);
       expect(() => spec({ lineWidth })).toThrow(wide);
       expect(() => mount(host(), { ...BOX, data: [], x: 'x', ...fields, lineWidth })).toThrow(wide);
@@ -24295,7 +24286,7 @@ test.each([
       { x: 1, a: 2 },
     ];
     const wide = new RegExp(`^${name}: maxBarWidth takes 0 or more$`);
-    for (const maxBarWidth of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2', null]) {
+    for (const maxBarWidth of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2']) {
       expect(() => spec({ data, x: 'x', ...fields, maxBarWidth })).toThrow(wide);
       expect(() => spec({ maxBarWidth })).toThrow(wide);
       expect(() => mount(host(), { ...BOX, data: [], x: 'x', ...fields, maxBarWidth })).toThrow(wide);
@@ -24443,7 +24434,7 @@ test.each([
       { x: 1, a: 2 },
     ];
     const wrong = new RegExp(`^${name}: radius takes 0 or more$`);
-    for (const radius of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2', null]) {
+    for (const radius of [-1, -0.5, Number.NaN, Infinity, -Infinity, '2']) {
       expect(() => spec({ data, x: 'x', ...fields, radius })).toThrow(wrong);
       expect(() => spec({ radius })).toThrow(wrong);
       expect(() => mount(host(), { ...BOX, data: [], x: 'x', ...fields, radius })).toThrow(wrong);
@@ -25386,7 +25377,7 @@ test.each([
     const mount = chart as unknown as Loose;
     const { spec } = chart as unknown as { spec: (p: object) => unknown };
     const wrong = new RegExp(`^${name}: hoverColor takes a colour$`);
-    for (const hoverColor of [1, true, null, {}]) {
+    for (const hoverColor of [1, true, {}]) {
       expect(() => spec({ ...HOVER, ...fields, hoverColor })).toThrow(wrong);
       expect(() => spec({ hoverColor })).toThrow(wrong);
       const el = host();
@@ -29235,15 +29226,18 @@ const LOUPE_MAKERS = [
 ] as const;
 
 test.each(LOUPE_MAKERS)(
-  '%s refuses loupe: null at build and at update(), and keeps its loupe',
+  '%s refuses a loupe of 1 at build and at update() and keeps its loupe, and null takes it away',
   (name, make) => {
     const message = `${name}: loupe takes true, false or an object`;
-    expect(() => make(host(), null)).toThrow(message);
+    expect(() => make(host(), 1)).toThrow(message);
     const el = host();
     const c = make(el, true);
-    expect(() => c.update({ loupe: null } as never)).toThrow(message);
+    expect(() => c.update({ loupe: 1 } as never)).toThrow(message);
     hover(el, 200, 150);
     expect(boxShows(loupeBox(el))).toBe(true);
+    c.update({ loupe: null } as never);
+    hover(el, 210, 150);
+    expect(loupeBox(el)).toBeFalsy();
   },
 );
 
@@ -30165,7 +30159,7 @@ test.each(['xAxis', 'yAxis', 'y2Axis'] as const)(
     const el = host();
     const chart = lineChart(el, { ...props, [k]: { tickPadding: 4 } });
     const before = el.innerHTML;
-    for (const tickPadding of [-1, -0.001, NaN, Infinity, -Infinity, '8' as never, null as never]) {
+    for (const tickPadding of [-1, -0.001, NaN, Infinity, -Infinity, '8' as never]) {
       expect(() => lineChart.spec({ ...props, [k]: { tickPadding } })).toThrow(message);
       expect(() => chart.update({ [k]: { tickPadding } })).toThrow(message);
       expect(el.innerHTML).toBe(before);
@@ -30478,7 +30472,7 @@ test.each([
     const data = [{ t: 1, v: 2 }];
     const role = Object.keys(fields)[0]!;
     const wrong = new RegExp(`^${name}: hit takes true or false$`);
-    for (const hit of ['no', 0, 1, {}, null]) {
+    for (const hit of ['no', 0, 1, {}]) {
       const entry = { [role]: { field: 'v', label: 'V', hit } };
       expect(() => make.spec({ data, x: 't', ...fields, hit })).toThrow(wrong);
       expect(() => make.spec({ hit })).toThrow(wrong);
@@ -30728,4 +30722,411 @@ test("an entry's hit by update() keeps the sorted columns, and lands on its own 
     ['series:w', false],
     ['series:z', true],
   ]);
+});
+
+// What the options of the schema take where a chart of PLACED does not have them.
+const TAKEN: Record<string, unknown> = {
+  alpha: 0.5,
+  animate: false,
+  a11y: false,
+  blend: true,
+  brush: true,
+  center: { value: '7' },
+  color: 'c',
+  colors: ['#ff0000', '#00ff00', '#0000ff'],
+  compare: { days: 1 },
+  crosshair: false,
+  cumulative: true,
+  curve: 'smooth',
+  dash: [4, 2],
+  dashFrom: 1,
+  dashes: [[4, 2]],
+  description: 'told',
+  dim: 0.5,
+  down: '#ff0000',
+  empty: 'none',
+  errorBars: { low: 'lo', high: 'hi' },
+  fill: '#ff0000',
+  focused: 'v',
+  follow: true,
+  font: { weight: 700 },
+  grid: false,
+  group: { v: 'g', w: 'g' },
+  height: 100,
+  hidden: ['v'],
+  hit: false,
+  horizontal: true,
+  hoverColor: '#00ff00',
+  inner: 0.5,
+  join: true,
+  labels: { p: 'P' },
+  legend: true,
+  lineWidth: 4,
+  locale: 'de-DE',
+  loupe: { size: [60, 40] },
+  margin: { left: 50 },
+  max: 20,
+  maxBarWidth: 10,
+  order: ['q', 'p'],
+  points: true,
+  r: 6,
+  radius: 2,
+  reach: 10,
+  ring: '#ff0000',
+  rules: [{ y: 2 }],
+  series: 'c',
+  shade: false,
+  shape: 'star',
+  shapes: ['star'],
+  sparkline: true,
+  stack: true,
+  stroke: '#ff0000',
+  strokeWidth: 3,
+  sweep: 0.5,
+  sync: 'nulls',
+  table: true,
+  text: true,
+  theme: 'dark',
+  tickWidth: 2,
+  tooltip: false,
+  up: '#00ff00',
+  width: 200,
+  xAxis: { label: 'n' },
+  y2: 'w',
+  y2Axis: { label: 'n' },
+  y2Bars: 'w',
+  y2Lines: 'w',
+  yAxis: { label: 'n' },
+  zones: [{ y: [1, 3] }],
+  zoom: true,
+};
+const HANDLERS = [
+  'onClick',
+  'onGeometry',
+  'onHiddenChange',
+  'onHover',
+  'onLayout',
+  'onPointerChange',
+  'onViewChange',
+  'use',
+  'dataVersion',
+  'view',
+];
+// What an option needs beside it, on every kind that takes it or on one.
+const BESIDE: Record<string, object> = {
+  compare: {
+    data: [1, 2, 3].map(d => ({ d: new Date(2024, 0, d), v: d })),
+    x: 'd',
+    y: 'v',
+    errorBars: undefined,
+  },
+  cumulative: { errorBars: undefined },
+  dashFrom: { dash: [4, 2] },
+  group: { stack: true, errorBars: undefined },
+  tickWidth: { shape: 'tick' },
+  y2: { y: 'v', errorBars: undefined },
+  y2Axis: { y: 'v', y2: 'w', errorBars: undefined },
+  'area follow': { x: 'x', y: 'v', series: 'c' },
+  'area series': { y: 'v' },
+  'area xAxis': { x: 'x', y: 'v', series: 'c' },
+  'bar xAxis': { horizontal: true },
+  'combo follow': { x: 'x' },
+  'combo xAxis': { x: 'x' },
+  'combo group': { bars: ['v', 'w'], lines: undefined, stack: true },
+  'combo y2Axis': { lines: undefined, y2Lines: 'w' },
+  'combo y2Bars': { lines: undefined },
+  'combo y2Lines': { lines: undefined },
+  'histogram x': { data: PLACED.line.props['data' as never], x: 'v' },
+  'line follow': { x: 'x', series: 'c', errorBars: undefined },
+  'line xAxis': { x: 'x', series: 'c', errorBars: undefined },
+  'sankey source': { source: 'source' },
+  'sankey target': { target: 'target' },
+  'sankey value': { value: 'value' },
+};
+// The fields and options an object holds by need, so that a null beside them is read.
+const HELD: Record<string, object> = {
+  center: { value: '7' },
+  compare: { days: 1 },
+  errorBars: { low: 'lo', high: 'hi' },
+  fill: { from: '#ff0000', to: '#0000ff' },
+  focused: { ids: ['v'] },
+  'xAxis format': { style: 'percent' },
+  'yAxis format': { style: 'percent' },
+  'y2Axis format': { style: 'percent' },
+  'text format': { style: 'percent' },
+  sync: { key: 'nulls' },
+  rules: { y: 2 },
+  zones: { y: [1, 3] },
+  'rules text': { value: 'n' },
+  'zones text': { value: 'n' },
+  'tooltip title': { prefix: 'n' },
+  y: { field: 'v', label: 'v' },
+  y2: { field: 'w', label: 'w' },
+  lines: { field: 'w', label: 'w' },
+  bars: { field: 'v', label: 'v' },
+  y2Lines: { field: 'w', label: 'w' },
+  y2Bars: { field: 'w', label: 'w' },
+};
+/** Every option the schema gives a kind, its nested ones by path: `rules[].text`, and `colors.*` for one by series id. */
+const optionsIn = (kind: string) => {
+  type Node = {
+    $ref?: string;
+    properties?: Record<string, Node>;
+    items?: Node;
+    anyOf?: Node[];
+    additionalProperties?: Node | boolean;
+  };
+  const defs = schema.$defs as unknown as Record<string, Node>;
+  const found = new Set<string>();
+  const walk = (n: Node, at: string) => {
+    if (n.$ref) walk(defs[n.$ref.split('/').at(-1)!]!, at);
+    for (const o of n.anyOf ?? []) walk(o, at);
+    if (n.items && typeof n.items === 'object') walk(n.items, at + '[]');
+    const more = typeof n.additionalProperties === 'object' ? { '*': n.additionalProperties } : {};
+    for (const [k, v] of Object.entries({ ...n.properties, ...more })) {
+      const path = at ? at + '.' + k : k;
+      if (/^data\b|^\$/.test(path)) continue;
+      found.add(path);
+      walk(v, path);
+    }
+  };
+  walk(defs[kind]!, '');
+  return [...found];
+};
+const KEPT_NULL = /^(focused|tooltip\.missing|rules\[\]\.x)$/;
+/** `props` with `value` at `path`, in objects holding what they need. */
+const placing = (props: object, path: string, value: unknown, under = ''): object => {
+  const [key, ...rest] = path.split('.');
+  const k = key!.replace('[]', '');
+  if (!rest.length) return { ...props, [k]: value };
+  const inner = placing(HELD[`${under}${k}`] ?? {}, rest.join('.'), value, k + ' ');
+  return { ...props, [k]: key!.endsWith('[]') ? [inner] : inner };
+};
+const outcomeOf = (run: () => unknown) => {
+  try {
+    return run();
+  } catch (e) {
+    return (e as Error).message;
+  }
+};
+const missingIn = (props: object, path: string) => {
+  const cut = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(cut)
+      : typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype
+        ? Object.fromEntries(
+            Object.entries(v)
+              .filter(([, e]) => e !== ABSENT)
+              .map(([k, e]) => [k, cut(e)]),
+          )
+        : v;
+  return cut(placing(props, path, ABSENT)) as object;
+};
+const ABSENT = Symbol('absent');
+const drawnIn = (el: HTMLElement) => [
+  el.innerHTML.replace(/"swiftplot-\w+"/g, ''),
+  ...[...el.querySelectorAll('canvas')].map(c => c.toDataURL()),
+];
+type Kind = keyof typeof CHARTS;
+const kinds = Object.keys(CHARTS) as Kind[];
+const besides = (kind: Kind, path: string) => {
+  const k = path.split(/[.[]/)[0]!;
+  return { ...PLACED[kind].props, ...(BESIDE[`${kind} ${k}`] ?? BESIDE[k]) } as Record<string, unknown>;
+};
+
+test.each(kinds)('%s: a null option reads as left out in the spec, nested ones too', kind => {
+  const chart = CHARTS[kind] as unknown as { spec(props: object): Options };
+  const wrong = optionsIn(kind)
+    .concat(HANDLERS)
+    .filter(path => !KEPT_NULL.test(path) && !(kind === 'boxPlot' && path === 'x'))
+    .flatMap(path => {
+      const props = besides(kind, path);
+      const [given, left] = [placing(props, path, null), missingIn(props, path)].map(p =>
+        outcomeOf(() => chart.spec(p)),
+      );
+      return sameData(given, left) ? [] : [`${path}: ${typeof given === 'string' ? given : 'differs'}`];
+    });
+  expect(wrong).toEqual([]);
+});
+
+test.each(kinds)('%s: update() with a null option clears it as undefined does', kind => {
+  const el = host();
+  const easy = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => EasyChart<object>;
+  const wrong: string[] = [];
+  for (const k of optionsIn(kind)
+    .filter(p => !/[.[]/.test(p))
+    .concat(HANDLERS)) {
+    if (k === 'focused' || (kind === 'boxPlot' && k === 'x')) continue;
+    const props = besides(kind, k);
+    const value = props[k] ?? TAKEN[k];
+    const [given, left] = [null, undefined].map(cleared => {
+      let c: EasyChart<object> | undefined;
+      try {
+        const made = (c = easy(el, props));
+        if (!HANDLERS.includes(k)) {
+          expect(value, k).toBeDefined();
+          made.update({ [k]: value });
+        }
+        return outcomeOf(() => {
+          made.update({ [k]: cleared });
+          return drawnIn(el);
+        });
+      } catch (e) {
+        wrong.push(k + ' refused: ' + (e as Error).message);
+        return undefined;
+      } finally {
+        c?.destroy();
+      }
+    });
+    if (!sameData(given, left)) wrong.push(k + ': ' + (typeof given === 'string' ? given : 'differs'));
+  }
+  expect(wrong).toEqual([]);
+});
+
+test('a nested null given by update() reads as left out, and adding or removing one keeps the chart', () => {
+  const el = host();
+  const c = lineChart(el, { ...PLACED.line.props, xAxis: { label: 'n' } } as never);
+  const [made, before] = [c.chart, drawnIn(el)];
+  for (const xAxis of [{ label: 'n', rotate: null, tickPadding: null }, { label: 'n' }])
+    c.update({ xAxis } as never);
+  expect(c.chart).toBe(made);
+  expect(drawnIn(el)).toEqual(before);
+  c.update({ xAxis: { label: null }, errorBars: { low: 'lo', high: 'hi', cap: null } } as never);
+  const cleared = drawnIn(el);
+  c.update({ xAxis: {} });
+  expect(drawnIn(el)).toEqual(cleared);
+  expect(cleared).not.toEqual(before);
+});
+
+test('a null leaves the objects beside it, a link, the data and what the app gave as they were', () => {
+  const data = [
+    { x: 0, v: null },
+    { x: 1, v: 2 },
+  ];
+  const link = Object.assign(sync(), { note: null });
+  const yAxis = { domain: [0, NaN] };
+  const given = {
+    ...BOX,
+    data,
+    x: 'x',
+    lines: ['v'],
+    sync: link,
+    xAxis: { label: null },
+    yAxis,
+    colors: { v: null },
+  };
+  const seen: Record<string, unknown>[] = [];
+  const c = create(
+    host(),
+    given as never,
+    ((p: never, context: never) => {
+      seen.push(p);
+      return comboBuild({ ...(p as object), yAxis: undefined } as never, context);
+    }) as Build<ControllerProps>,
+    'comboChart',
+  );
+  c.update({ dim: null } as never);
+  const [first, last] = [seen[0]!, seen.at(-1)!];
+  expect(first).toMatchObject({ xAxis: {}, colors: {} });
+  expect(Object.keys(first.xAxis as object).concat(Object.keys(first.colors as object))).toEqual([]);
+  for (const p of [first, last]) {
+    expect(p.data).toBe(data);
+    expect(p.sync).toBe(link);
+    expect(p.yAxis).toBe(yAxis);
+  }
+  expect(given.xAxis).toEqual({ label: null });
+});
+
+test.each([
+  ['focused', 'v'],
+  ['selected', [{ id: 'v', rows: [1] }]],
+  ['pointer', { x: 1 }],
+])('update() with %s null still clears it, where undefined keeps it', (k, value) => {
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    data: { x: [0, 1, 2], v: [1, 3, 2], w: [2, 1, 3] },
+    x: 'x',
+    y: ['v', 'w'],
+  });
+  const plain = drawnIn(el);
+  c.update({ [k]: value });
+  const set = drawnIn(el);
+  expect(set).not.toEqual(plain);
+  c.update({ [k]: undefined });
+  expect(drawnIn(el)).toEqual(set);
+  c.update({ [k]: null });
+  expect(drawnIn(el)).not.toEqual(set);
+});
+
+test("a rule's x of null still places nothing alone, and gives way to a y beside it, as a zone's does", () => {
+  const spec = (rule: object) =>
+    lineChart.spec({ ...PLACED.line.props, rules: [rule] } as never).marks.at(-1)!.options;
+  expect(spec({ x: null, y: 2 })).toEqual(spec({ y: 2 }));
+  expect((spec({ x: null }) as { x: number }).x).toBeNaN();
+});
+
+test('mount() and mountBare() read a null option as left out, at build and by update()', () => {
+  const base = {
+    ...BOX,
+    x: { domain: [0, 2], label: 'n' },
+    y: { domain: [0, 4] },
+    marks: [line({ key: 'a', label: 'a', x: [0, 1, 2], y: [1, 3, 2], color: 'red' })],
+  };
+  const options: Record<string, unknown> = {
+    a11y: false,
+    animate: true,
+    crosshair: false,
+    defaults: false,
+    description: 'told',
+    dim: 0.5,
+    focus: false,
+    font: { weight: 700 },
+    hidden: ['a'],
+    legend: true,
+    locale: 'de-DE',
+    loupe: { size: [60, 40] },
+    margin: { left: 50 },
+    onHover: () => {},
+    reach: 10,
+    sync: 'nulls',
+    table: true,
+    theme: 'dark',
+    tooltip: false,
+    use: [],
+    y2: { domain: [0, 1] },
+    zoom: true,
+  };
+  const wrong: string[] = [];
+  for (const [name, make] of [
+    ['mount', mount],
+    ['mountBare', mountBare],
+  ] as const)
+    for (const [k, value] of Object.entries(options)) {
+      const el = host();
+      const drawing = (first: object, ...next: object[]) =>
+        outcomeOf(() => {
+          const c = make(el, first as never);
+          try {
+            for (const p of next) c.update(p as never);
+            return drawnIn(el);
+          } finally {
+            c.destroy();
+          }
+        });
+      // A first draw that animates depends on the time it is read at.
+      const [given, absent] = [null, undefined].map(v => drawing({ ...base, [k]: v }));
+      if (k !== 'animate' && !sameData(given, absent)) wrong.push(`${name} ${k}`);
+      if (name === 'mountBare' && ['tooltip', 'a11y', 'zoom', 'legend', 'loupe', 'table'].includes(k))
+        continue;
+      const [cleared, left] = [null, undefined].map(v => drawing(base, { [k]: value }, { [k]: v }));
+      if (!sameData(cleared, left)) wrong.push(`${name} ${k} by update()`);
+    }
+  expect(wrong).toEqual([]);
+  const nested = (x: object) => {
+    const el = host();
+    mount(el, { ...base, x, font: { weight: null } } as never);
+    return drawnIn(el);
+  };
+  expect(nested({ ...base.x, tickPadding: null, ticks: null })).toEqual(nested(base.x));
 });

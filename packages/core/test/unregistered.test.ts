@@ -56,11 +56,9 @@ test("without swiftplot/loupe the prop's own checks still throw", () => {
   expect(() => mount(host(), { ...props, marks: [], loupe: 1 } as never)).toThrow(
     'mount: loupe takes true, false or an object',
   );
-  expect(() => lineChart(host(), { ...props, loupe: null } as never)).toThrow(
-    'lineChart: loupe takes true, false or an object',
-  );
+  expect(() => lineChart(host(), { ...props, loupe: null } as never)).not.toThrow();
   const c = lineChart(host(), { ...props, loupe: true } as never);
-  expect(() => c.update({ loupe: null } as never)).toThrow('lineChart: loupe takes true, false or an object');
+  expect(() => c.update({ loupe: 1 } as never)).toThrow('lineChart: loupe takes true, false or an object');
 });
 
 test('without swiftplot/loupe a loupe the chart refuses throws its own error and tells nothing', () => {

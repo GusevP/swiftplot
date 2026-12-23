@@ -40,8 +40,8 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
     onLayout?: LayoutReport;
     /**
      * Called with where the chart drew each row once `import 'swiftplot/geometry'` is in the app: after the first
-     * paint, after each change that moves a box, and when it is set where there was none, never for a hover; with
-     * undefined once where the chart has no geometry any more. It comes after `onLayout`.
+     * paint, after each change that moves a box or what it stands for, and when it is set where there was none, never for
+     * a hover; with undefined once where the chart has no geometry any more. It comes after `onLayout`.
      */
     onGeometry?: GeometryReport;
     /**
@@ -254,7 +254,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     if (louped && !brought) unloaded('mount', context);
     const [loupe, keep] = loupeLive(props.loupe, context);
     const on = props.defaults !== false;
-    const wants = (v: unknown) => (v === undefined || v === null ? on : v !== false);
+    const wants = (v: unknown) => (v === undefined ? on : v !== false);
     const given = listed ?? textIn(props.tooltip);
     const own = defaultTip(props, () => chart?.marks() ?? props.marks, context, held?.mode === 'x');
     const tip = given ? grouping(given) : own;

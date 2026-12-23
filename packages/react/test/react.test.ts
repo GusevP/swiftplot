@@ -2947,3 +2947,17 @@ test("children without swiftplot/geometry get undefined for it and log nothing, 
     [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
   ]);
 });
+
+test('a null prop reads as left out on a LineChart, first and on a rerender, a null height taking the fallback', () => {
+  const draw = (props: object) =>
+    h(LineChart, { data: [1, 3, 2], width: 200, animate: false, ...props } as never);
+  const left = render(draw({}));
+  const r = render(draw({ lineWidth: null, height: null, theme: null }));
+  const shot = (el: HTMLElement) => [el.clientHeight, el.querySelector('canvas')!.toDataURL()];
+  expect(shot(r.el)).toEqual(shot(left.el));
+  expect(r.el.clientHeight).toBeGreaterThan(0);
+  r.rerender(draw({ lineWidth: 6, height: 90, theme: 'dark' }));
+  expect(shot(r.el)).not.toEqual(shot(left.el));
+  r.rerender(draw({ lineWidth: null, height: null, theme: null }));
+  expect(shot(r.el)).toEqual(shot(left.el));
+});

@@ -27,7 +27,7 @@ type Written = { format?: (v: number) => string; valueFormat?: (v: number) => st
 export const valueText = (a: Written | undefined) => a?.valueFormat ?? a?.format;
 
 export const numberOptions = (format: unknown): format is Intl.NumberFormatOptions =>
-  typeof format === 'object' && format !== null;
+  typeof format === 'object';
 
 /** The functions formatter() has made, which write as the library's own formats do. */
 export const madeFromOptions = new WeakSet<(v: number) => string>();
@@ -341,7 +341,7 @@ export function perSeries<T>(
   prop: string,
   given: PerSeries<T> | undefined,
 ): PerSeries<T> | undefined {
-  if (given != null && typeof given !== 'object')
+  if (given !== undefined && typeof given !== 'object')
     throw new Error(`${name}: ${prop} takes a list, or an object by series id`);
   return given;
 }

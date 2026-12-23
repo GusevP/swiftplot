@@ -4009,3 +4009,20 @@ test('a slot without swiftplot/geometry gets undefined for it and logs nothing, 
     [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
   ]);
 });
+
+test('a null prop reads as left out on a LineChart, first and when set later, a null height taking the fallback', async () => {
+  const props = ref<object>({ lineWidth: null, height: null, theme: null });
+  const draw = (more: object) => ({ data: STILL, width: 200, animate: false, ...more });
+  const left = mount(LineChart, () => draw({}));
+  const r = mount(LineChart, () => draw(props.value));
+  const shot = (el: HTMLElement) => [el.clientHeight, canvasOf(el).toDataURL()];
+  expect(shot(r.el)).toEqual(shot(left.el));
+  expect(r.el.clientHeight).toBeGreaterThan(0);
+  props.value = { lineWidth: 6, height: 90, theme: 'dark' };
+  await nextTick();
+  expect(shot(r.el)).not.toEqual(shot(left.el));
+  props.value = { lineWidth: null, height: null, theme: null };
+  await nextTick();
+  expect(shot(r.el)).toEqual(shot(left.el));
+});
+const STILL = [1, 3, 2];

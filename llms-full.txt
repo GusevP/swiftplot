@@ -78,6 +78,12 @@ picks a time axis, colours the series, and adds a tooltip and a legend. An axis 
 
 ### Every prop (there are no others)
 
+An option given as `null`, as JSON and databases give it, reads as left out, one inside another too (`xAxis: { label: null }`), and
+`update()` with `null` clears it as `undefined` does. `null` keeps a meaning of its own in `data` (no rows), in `focused`, `selected`
+and `pointer` (none), in `tooltip: { missing: null }` (the row is left out), in the `x` of `boxPlotChart` (one box) and in the `x`
+of a rule with no `y` or `y2` (nothing is drawn). `mount()`, `<Plot>`, the element and JSON specs read it the same way. The types
+take `undefined`. A `null` in the data or as an item of a list is no option and stays.
+
 Every chart takes:
 
 | Prop | Type | Notes |
@@ -274,7 +280,8 @@ chart.update({
   anew. A call can come with every box in place: another row behind a box, a missing value that became a zero, a new colour.
 - A `key` holds only in the geometry that gave it: key your nodes by `seriesId` and `row`.
 - The `series` of `box(series, row)` is the name of the field, or the value of `series` in long data; a function goes by its `label`, else `y1`,
-  `y2` by its place. Histogram: `'count'`. Candlestick: `'price'`. Box plot: the `y` field (`'y'` for a function). Heatmap: the `value` field
+  `y2` by its place, past an ID a field has: with `y: [r => r.sales, 'y1']` the function is `'y2'`. A `label` already taken gets
+  `' (2)'`, then `' (3)'`. `item.seriesId` is the ID in use. Histogram: `'count'`. Candlestick: `'price'`. Box plot: the `y` field (`'y'` for a function). Heatmap: the `value` field
   (`'value'` for a function). A bare list of numbers but in a histogram: `'value'`. A mark: its `group`, else its `label`.
 - `row` is the index in `data`; with marks of your own, and under `mount()` and `<Plot>` also with a chart's `spec()`, the row of the mark.
   `plot(el, barChart.spec(props))` goes by the `data` of that first spec: `chart.update(barChart.spec(next))` does not install `use` again,

@@ -414,7 +414,7 @@ function overlays(
       const what = `rules[${i}]`;
       const { x, y, y2, color, text, dash, width, dashed } = r as typeof r & { dashed?: unknown };
       const on =
-        x !== undefined
+        x !== undefined && (x !== null || (y ?? y2) === undefined)
           ? { x: at([x], what)[0]! }
           : y !== undefined
             ? lying
@@ -630,8 +630,7 @@ export function xy(
       asChart(name, () => widthOf('tickWidth', p.tickWidth));
     }
     const lined = kind === 'line' || kind === 'combo';
-    const hitOf = (g: unknown) =>
-      typeof g === 'object' && g !== null ? (g as { hit?: unknown }).hit : undefined;
+    const hitOf = (g: unknown) => (g as { hit?: unknown } | null)?.hit;
     for (const g of [p, ...list(p.y), ...list(p.y2)]) {
       const hit = hitOf(g);
       if (hit !== undefined && typeof hit !== 'boolean') throw new Error(`${name}: hit takes true or false`);
@@ -639,7 +638,7 @@ export function xy(
     if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
     const lying = kind === 'bar' && !!p.horizontal;
     const asked = p.tooltip;
-    const tip = typeof asked === 'object' && asked !== null && !Array.isArray(asked) ? asked : undefined;
+    const tip = typeof asked === 'object' && !Array.isArray(asked) ? asked : undefined;
     // Upright bars read their column, unless the app asks for the bar nearest, by mode or by a text of its own.
     const column =
       kind === 'bar' &&
@@ -681,7 +680,7 @@ export function xy(
       throw new Error(`${name}: text takes true, false, a function or { format, at, rotate, overlap }`);
     if (shaped) asChart(name, () => barText(shaped));
     const pts =
-      (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
+      (kind === 'line' || kind === 'area' || combo) && p.points !== undefined && p.points !== false
         ? asChart(name, () => {
             const on: unknown = p.points;
             if (on !== true && (typeof on !== 'object' || Array.isArray(on)))
@@ -693,7 +692,7 @@ export function xy(
         : undefined;
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = kind === 'bar' ? p.color : undefined;
-    const group = (kind === 'bar' || combo ? p.group : undefined) ?? undefined;
+    const group = kind === 'bar' || combo ? p.group : undefined;
     const field = typeof group === 'string' ? group : undefined;
     if (group !== undefined) {
       if (!p.stack)
@@ -706,7 +705,7 @@ export function xy(
       const off = spread ? 'errorBars' : y2Bars ? (combo ? 'y2Bars' : 'y2') : undefined;
       if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
     }
-    const compare = kind === 'line' && p.compare != null ? p.compare : undefined;
+    const compare = kind === 'line' ? p.compare : undefined;
     const days = compare?.days;
     if (compare) {
       if (!(typeof days === 'number' && Number.isInteger(days) && days > 0))

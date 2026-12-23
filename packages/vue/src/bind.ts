@@ -299,7 +299,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         const el = host.value!;
         const style = hostStyle(attrs.style);
         const next = [props.width, props.height, attrs.class, attrs.id, style];
-        if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height === undefined)
+        if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height == null)
           drop = fallback(el, install);
         sizing = next;
         // Without layout the core sizes the chart by the host's inline size, read again only on an update.
@@ -398,8 +398,8 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
             class: attrs.class,
             id: attrs.id,
             style: {
-              ...(props.width !== undefined && { width: `${props.width as number}px` }),
-              ...(props.height !== undefined && { height: `${props.height as number}px` }),
+              ...(props.width != null && { width: `${props.width as number}px` }),
+              ...(props.height != null && { height: `${props.height as number}px` }),
               ...hostStyle(attrs.style),
             },
           },

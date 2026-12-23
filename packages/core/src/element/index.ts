@@ -198,6 +198,8 @@ const make = () =>
             ...Object.fromEntries(Object.keys(applied).map(k => [k, undefined])),
             ...RESET,
             ...props,
+            hidden: props.hidden ?? RESET.hidden,
+            view: props.view ?? RESET.view,
             onLayout: own(props.onLayout),
             onGeometry: own(onGeometry),
             onHover: own(props.onHover),

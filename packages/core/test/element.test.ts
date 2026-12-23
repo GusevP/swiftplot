@@ -1685,3 +1685,24 @@ test('the element hands onHover and onClick the rows its tooltip reads by x, als
     el.remove();
   }
 });
+
+test('a null option in a JSON spec reads as left out, and a null hidden or view after one clears it', () => {
+  const nulls = {
+    lineWidth: null,
+    theme: null,
+    locale: null,
+    hidden: null,
+    view: null,
+    xAxis: { rotate: null },
+  };
+  const want = reference(lineChart, base);
+  define({ line: lineChart });
+  const el = element();
+  const errors = errorsOf(el);
+  for (const props of [nulls, { lineWidth: 6, theme: 'dark', hidden: ['a'], view: { x: [0, 1] } }, nulls]) {
+    el.setAttribute('spec', JSON.stringify(line(props)));
+    if (props === nulls) expect(drawn(el)).toBe(want);
+    else expect(drawn(el)).not.toBe(want);
+  }
+  expect(errors).toEqual([]);
+});

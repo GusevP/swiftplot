@@ -60,7 +60,7 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   const { source: s, memo } = context;
   if (given(p, 'horizontal'))
     throw new Error(`${NAME}: horizontal does not apply, as a combo's bars stand upright`);
-  if (p.curve != null && !CURVES.includes(p.curve))
+  if (p.curve !== undefined && !CURVES.includes(p.curve))
     throw new Error(`${NAME}: curve takes 'linear', 'step' or 'smooth'`);
   if (s.length)
     for (const k of ['y', 'y2', 'series', 'errorBars'])

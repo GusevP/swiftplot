@@ -1,5 +1,5 @@
 import { plot } from '../chart.js';
-import { equal } from '../equal.js';
+import { equal, plain } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
 import { xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
@@ -87,6 +87,30 @@ export type EasyChart<P> = {
   refresh(): void;
 };
 
+/** The nulls with a meaning of their own: those a type takes, and a rule's x, which then places nothing. */
+const NULLS = /^(data|focused|pointer|selected|boxPlotChart|(a11y|table|tooltip)\.missing|rules\.x)$/;
+/**
+ * Props with every other null read as left out, in nested options too; themselves where they hold none. At the top the
+ * key stays, as undefined, so that update() clears the option. `deep` reaches a rule's text and ends a cycle.
+ */
+export const without = <T>(v: T, name: string, root = '', deep = 5): T => {
+  if (!deep || isLink(v) || !plain(v)) return v;
+  const list = Array.isArray(v);
+  let out: Record<string, unknown> = v;
+  for (const [k, { value }] of Object.entries(Object.getOwnPropertyDescriptors(v))) {
+    const at = root ? root + k : k === 'x' ? name : k;
+    const now =
+      value === null && !list && !NULLS.test(at)
+        ? undefined
+        : without(value, name, root || k + '.', /^(data|marks)$/.test(at) ? 0 : deep - 1);
+    if (Object.is(now, value)) continue;
+    if (out === v) out = (list ? [...v] : { ...v }) as Record<string, unknown>;
+    out[k] = now;
+    if (root && now === undefined) delete out[k];
+  }
+  return out as T;
+};
+
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
 type Lit = { ids: string[]; pin: boolean };
 /** `focused` as the core takes it, a string or null, and the set focusing() lights for a list or `{ ids, pin }`. */
@@ -101,7 +125,7 @@ export const focusOf = (name: string, f: unknown): { core?: string | null; set?:
 };
 /** `sync` as linked() takes it: the link or the string that names one, and whether the window is shared. */
 export const syncOf = (name: string, s: unknown): { key: string | Link; view: boolean } | undefined => {
-  if (s == null) return undefined;
+  if (s === undefined) return undefined;
   if (typeof s === 'string' || isLink(s)) return { key: s, view: false };
   const { key, view, ...rest } = s as { key?: unknown; view?: unknown };
   if ('by' in rest) throw new Error(`${name}: by is an option of sync(), not of the sync prop`);
@@ -128,12 +152,12 @@ export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach' | 'sync'>
   if (syncOf(name, p.sync) && b && axisless(b))
     throw new Error(`${name}: sync does not apply, as there is no x axis`);
 };
+/** What the core takes of them as it is. */
+export const CORE = [...STATE, 'onHiddenChange', 'onViewChange'] as const;
 export const PASSED = new Set<string>([
-  ...STATE,
-  'onHiddenChange',
+  ...CORE,
   'onPointerChange',
   'onClick',
-  'onViewChange',
   'onLayout',
   'onGeometry',
   // The wrappers' own, for an overlay's nodes: told before onLayout, and never missing its import aloud.
@@ -167,7 +191,7 @@ export function create<P extends ControllerProps>(
   build: Build<P>,
   name = 'chart',
 ): EasyChart<P> {
-  let props = initial;
+  let props = without(initial, name);
   let read: Read | undefined;
   const readSource = (p: P): Read => {
     const lengths = lengthsOf(p.data);
@@ -216,7 +240,7 @@ export function create<P extends ControllerProps>(
   const hovering = hovers(() => props.onHover && onHover, undefined, byX);
   const clicking = clicks(() => props.onClick && onClick, undefined, byX);
   const pointing = pointers(() => props.onPointerChange);
-  const reached = reaching(() => props.reach ?? undefined);
+  const reached = reaching(() => props.reach);
   // Installed on a chart only while a list is given, as focusing() changes how the legend and the pointer share the
   // focus; track() keeps what they focus meanwhile for it to start from.
   const lit = focusing();
@@ -633,7 +657,8 @@ export function create<P extends ControllerProps>(
     get overlay() {
       return (overlay ??= chart.overlay);
     },
-    update(partial) {
+    update(given) {
+      const partial = without(given, name);
       serial(() => {
         const next = { ...props, ...partial };
         const changed =

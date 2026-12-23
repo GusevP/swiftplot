@@ -148,7 +148,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   asChart(SANKEY, () => checkOrder(p.order));
   const { labels } = p;
   if (
-    labels != null &&
+    labels !== undefined &&
     (!plain(labels) ||
       Array.isArray(labels) ||
       Object.getOwnPropertyNames(labels).some(k => typeof labels[k] !== 'string'))
@@ -183,7 +183,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
             value,
             colors,
             blend: p.blend,
-            order: p.order ?? undefined,
+            order: p.order,
             text: written(writes, picked, names!, flow, p.locale),
           }),
           flow,

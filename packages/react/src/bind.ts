@@ -244,7 +244,7 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       const el = host.current!;
       const sizing = [width, height, className, id, style];
       const b = bound.current;
-      if ((!b.chart || !equal(sizing, b.sizing)) && style?.height === undefined && height === undefined)
+      if ((!b.chart || !equal(sizing, b.sizing)) && style?.height === undefined && height == null)
         b.drop = fallback(el, install);
       b.sizing = sizing;
       // Without layout the core sizes the chart by the host's inline size, read again only on an update.

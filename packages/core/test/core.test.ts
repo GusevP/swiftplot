@@ -29550,13 +29550,14 @@ test('tooltip(), a11y(), table(), mount() and its update() throw on a missing no
     expect(() => tooltip({ ...base, missing: ok, after: undefined })).not.toThrow();
   const marks = [line({ x: [0, 10], y: [0.2, 0.4], color: BLUE, label: 'l' })];
   expect(() => mount(host(), { ...frame, marks, tooltip: { ...base, after: 1 as never } })).toThrow(after);
-  expect(() => mount(host(), { ...frame, marks, table: { ...base, after: null as never } })).toThrow(after);
+  expect(() => mount(host(), { ...frame, marks, table: { ...base, after: 'sum' as never } })).toThrow(after);
   const chart = mount(host(), { ...frame, marks, tooltip: base });
   expect(() => chart.update({ ...frame, marks, tooltip: { ...base, missing: 0 as never } })).toThrow(missing);
   expect(() => chart.update({ ...frame, marks, table: { ...base, after: {} as never } })).toThrow(after);
   expect(() => chart.update({ ...frame, marks, a11y: { ...base, missing: 1 as never } })).toThrow(missing);
-  expect(() => chart.update({ ...frame, marks, tooltip: { ...base, after: null as never } })).toThrow(after);
-  expect(() => chart.update({ ...frame, marks, table: { ...base, missing: null } })).not.toThrow();
+  expect(() => chart.update({ ...frame, marks, tooltip: { ...base, after: [] as never } })).toThrow(after);
+  for (const given of [{ missing: null }, { after: null as never }])
+    expect(() => chart.update({ ...frame, marks, table: { ...base, ...given } })).not.toThrow();
 });
 
 test("mount()'s tooltip and table take a value of null, missing and after, and the next ones after update()", async () => {

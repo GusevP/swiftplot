@@ -268,7 +268,7 @@ test('a bar is found by the row of the data, past rows that draw none, and again
 const reversed = (props: object, seen = { boxes: 0 }, use: Feature[] = []) =>
   create(
     host(),
-    { values: [1, 2, 3], ...props } as { values: number[]; order?: number[] | null; onGeometry?: never },
+    { values: [1, 2, 3], ...props } as { values: number[]; order?: number[] | false; onGeometry?: never },
     ({ values, order }, { theme }) => {
       const y = [...values].reverse();
       const made = bar({ key: 'v', label: 'v', x: y.map((_, i) => i), y, color: 'red' });
@@ -284,7 +284,7 @@ const reversed = (props: object, seen = { boxes: 0 }, use: Feature[] = []) =>
         },
         features: false,
         use: () => use,
-        ...(order !== null && { rowsOf: () => ({ rows: order ?? [2, 1, 0] }) }),
+        ...(order !== false && { rowsOf: () => ({ rows: order ?? [2, 1, 0] }) }),
       };
     },
   );
@@ -319,7 +319,7 @@ test("a build's rows are read both ways, and no box is laid out before one is as
 });
 
 test('a chart that names no rows has items with none', () => {
-  const chart = reversed({ order: null });
+  const chart = reversed({ order: false });
   const made = geometryOf(chart)!;
   expect(made.items().map(i => ['row' in i, i.value])).toEqual([
     [false, 3],

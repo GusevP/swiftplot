@@ -27,12 +27,13 @@ import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js'
 import { zoneFrom } from '../zone.js';
 import {
   axisless,
+  CORE,
   create,
   focusOf,
-  PASSED,
   refuse,
   syncOf,
   ungeometric,
+  without,
   type Build,
   type Context,
   type ControllerProps,
@@ -157,7 +158,7 @@ export const BY_X = ['title', 'value', 'snap', 'after'] as const;
 
 /** An easy chart's `tooltip` checked against the one mode its text has: the options, or undefined for none. */
 const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | undefined => {
-  if (tooltip == null || typeof tooltip === 'boolean') return undefined;
+  if (tooltip === undefined || typeof tooltip === 'boolean') return undefined;
   if (typeof tooltip !== 'object' || Array.isArray(tooltip))
     throw new TypeError(`${name}: tooltip takes true, false or an object`);
   const t = tooltip as Partial<Record<string, unknown>>;
@@ -165,15 +166,14 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
   if (t.mode !== undefined && t.mode !== 'x' && t.mode !== 'nearest')
     throw new TypeError(`${name}: tooltip: mode takes 'x' or 'nearest'`);
   const { title } = t as { title?: { prefix?: unknown } };
-  if (title !== undefined && typeof title !== 'function' && typeof title?.prefix !== 'string')
+  if (title !== undefined && typeof title !== 'function' && typeof title.prefix !== 'string')
     throw new TypeError(`${name}: tooltip: title takes a function or { prefix }`);
   const { interval } = t;
   if (
     interval !== undefined &&
     (typeof interval !== 'object' ||
-      interval === null ||
       Array.isArray(interval) ||
-      Object.entries(interval).some(
+      Object.entries(interval!).some(
         ([k, v]) => !Object.hasOwn(INTERVAL, k) || (v !== undefined && typeof v !== 'string'),
       ))
   )
@@ -194,13 +194,13 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
  */
 export const loupeGiven = (name: string, loupe: unknown) => {
   if (loupe === undefined || loupe === false) return false;
-  if (loupe !== true && (!loupe || typeof loupe !== 'object' || Array.isArray(loupe)))
+  if (loupe !== true && (typeof loupe !== 'object' || Array.isArray(loupe)))
     throw new TypeError(`${name}: loupe takes true, false or an object`);
   if ((loupe as { mode?: unknown }).mode !== undefined)
     throw new Error(`${name}: loupe: mode does not apply, as the tooltip's text gives it`);
   if (registry.loupe && loupe !== true)
     try {
-      registry.loupe(loupe);
+      registry.loupe(loupe!);
     } catch (e) {
       throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
     }
@@ -379,7 +379,7 @@ export const fontsFor = (
   context: Pick<Context, 'memo'>,
   use: readonly Feature[] = [],
 ) => {
-  if (font != null) {
+  if (font !== undefined) {
     if (typeof font !== 'object' || Array.isArray(font))
       throw new TypeError(`${name}: font takes an object of weight, size and style, and one for each role`);
     try {
@@ -388,7 +388,7 @@ export const fontsFor = (
       throw new Error(`${name}: font: ${(e as Error).message.replace(/^fonts: /, '')}`, { cause: e });
     }
   }
-  const given = (font ?? undefined) as FontOptions | undefined;
+  const given = font as FontOptions | undefined;
   const listed = use.find(u => kindsOf(u).includes('fonts'));
   const own = listed ? undefined : context.memo('fonts', [], () => fonts(given));
   const last = context.memo('fonts.last', [], () => ({
@@ -622,7 +622,8 @@ const themeFor = (t: Base['theme']): Theme | undefined =>
   t === 'light' ? light : t === 'dark' ? dark : t === 'auto' ? undefined : t;
 
 /** The options plot() would get, without an element: a theme of 'auto' builds with the light theme and leaves it out. */
-function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P): Options {
+function specOf<P extends ControllerProps>(name: string, build: Build<P>, props: P): Options {
+  const p = without(props, name);
   const theme = themeFor(p.theme);
   const context: Context = {
     source: source(p.data as Data | null | undefined) as Source<never>,
@@ -631,19 +632,6 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   };
   const b = build(p, context);
   refuse(name, p, b);
-  const {
-    onLayout: _,
-    onGeometry: _g,
-    onOverlayGeometry: _o,
-    onHover: _h,
-    onClick: _c,
-    onPointerChange: _p,
-    reach,
-    sync: _s,
-    ...passed
-  } = Object.fromEntries(
-    [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
-  );
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
   const use = b.use();
   // Before onLayout, which may read it, and told after it, as on the chart itself.
@@ -656,9 +644,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   if (p.onHover) use.push(reports(() => p.onHover, undefined, byX));
   if (p.onClick) use.push(clicks(() => p.onClick, undefined, byX));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
-  if (reach != null) use.push(reaching(() => reach as number));
+  if (p.reach !== undefined) use.push(reaching(() => p.reach));
   const { core, set } = focusOf(name, p.focused);
-  if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);
   if (synced)
@@ -671,7 +658,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
           p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),
       } as LinkedOptions),
     );
-  return defined({ ...b.options, theme: given, ...passed, use }) as Options;
+  const own = Object.fromEntries(CORE.map(k => [k, p[k]]));
+  return defined({ ...b.options, theme: given, ...own, focused: core, use }) as Options;
 }
 
 export type Kinds<D> = {
