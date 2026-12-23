@@ -1865,6 +1865,106 @@ test('the marker of a lineChart() is painted in the box of its point, and a new 
   });
 });
 
+const sidesOf = (g: Geometry, series?: string) =>
+  g.items(series).map(({ box }) => Math.round((box.x2 - box.x1) * 100) / 100);
+
+test.each([
+  ['plot()', plot],
+  ['mount()', mount],
+] as const)(
+  'the markers in the marks of a spec on %s give its points their size, and no other line',
+  (_, make) => {
+    const data = [
+      { k: 1, p: 1, q: 2 },
+      { k: 2, p: null, q: 3 },
+      { k: 3, p: 2, q: 1 },
+    ];
+    const spec = (chart: typeof lineChart, r: number, own: object = {}) =>
+      chart.spec({ data, x: 'k', y: ['p', 'q'], points: { r }, ...frame, ...size, ...own } as never);
+    const draw = (o: object) => {
+      const got: (Geometry | undefined)[] = [];
+      const chart = make(host(), {
+        ...o,
+        use: [geometry(g => got.push(g)), ...((o as { use?: Feature[] }).use ?? [])],
+      } as never);
+      return { got, chart };
+    };
+    const { marks, ...rest } = spec(lineChart, 5);
+    const of = (id: string) => marks!.find(m => m.key === `series:${id}`)!;
+    const { x, y } = of('q').options as { x: number[]; y: number[] };
+    const extra = [
+      line({ x: [1, 2], y: [1, 2], label: 'extra', color: 'red' }),
+      line({ x, y, label: 'over', color: 'red' }),
+      line({ x, y: [1, 1, 1], key: 'beside', group: 'q', color: 'red' }),
+    ];
+    const { got, chart } = draw({ ...rest, marks: [...marks!, ...extra] });
+    const made = got[0]!;
+    expect(sidesOf(made, 'p')).toEqual([10, 10]);
+    expect(sidesOf(made, 'q')).toEqual([10, 10, 10, 0, 0, 0]);
+    expect(sidesOf(made, 'extra')).toEqual([0, 0]);
+    expect(sidesOf(made, 'over')).toEqual([0, 0, 0]);
+
+    const lines = marks!.filter(m => m.type === 'line');
+    const dotted = (r: number) => spec(lineChart, r).marks!.filter(m => m.type === 'dots');
+    const again = (more: Mark[]) => chart.update({ marks: [...lines, ...more] } as never);
+    const seen = () => [got.length, sidesOf(got.at(-1)!, 'q')];
+    again(dotted(5));
+    const before = got.length;
+    expect(seen()).toEqual([before, [10, 10, 10]]);
+    again(dotted(5));
+    expect(seen()).toEqual([before, [10, 10, 10]]);
+    again(dotted(8));
+    expect(seen()).toEqual([before + 1, [16, 16, 16]]);
+    again([]);
+    expect(seen()).toEqual([before + 2, [0, 0, 0]]);
+    again(dotted(0));
+    expect(sidesOf(got.at(-1)!, 'q')).toEqual([0, 0, 0]);
+
+    const running = draw(spec(lineChart, 5, { cumulative: true })).got[0]!;
+    expect(sidesOf(running, 'q')).toEqual([10, 10, 10]);
+    expect(sidesOf(running, 'p')).toEqual([10, 0, 10]);
+
+    const area = spec(areaChart as never, 5, { stack: true });
+    const stacked = draw(area).got[0]!;
+    expect(sidesOf(stacked, 'p')).toEqual([10, 0, 10]);
+    expect(sidesOf(stacked, 'q')).toEqual([10, 10, 10]);
+    // With no markers of p under them, those of q are drawn at q's own values, off the top of its layer.
+    const apart = draw({ ...area, marks: area.marks!.filter(m => !(m.type === 'dots' && m.group === 'p')) })
+      .got[0]!;
+    expect(sidesOf(apart)).toEqual([0, 0, 0, 0, 0, 0]);
+
+    const combo = draw(
+      comboChart.spec({ data, x: 'k', bars: 'q', lines: 'p', points: { r: 4 }, ...frame, ...size } as never),
+    ).got[0]!;
+    expect(sidesOf(combo, 'p')).toEqual([8, 8]);
+    const last = { data: [{ k: 1, v: 1 }], y: 'v', points: false, sparkline: { last: true } };
+    expect(sidesOf(draw(spec(lineChart, 5, last)).got[0]!)).toEqual([0]);
+  },
+);
+
+test('the first and the last point of a window of times are listed, however short it is, and one past it is not', () => {
+  densities(() => {
+    for (const span of [100, 1000, 10_000, 60_000])
+      for (let i = 0; i < 40; i++) {
+        const lo = 1.797e12 + i * 7919;
+        const hi = lo + span;
+        const past = span / 1000;
+        const made = geometryOf(
+          plot(host(), {
+            width: 600,
+            height: 100,
+            margin: { top: 10.3, right: 10.7 + i / 41, bottom: 20.1, left: 30.3 + i / 37 },
+            x: { domain: [lo, hi], label: '' },
+            y: { domain: [0, 10], label: '' },
+            marks: [line({ x: [lo - past, lo, hi, hi + past], y: [5, 0, 10, 5], label: 'a', color: 'red' })],
+            use: [geometry()],
+          }),
+        )!;
+        expect([span, i, made.items().map(k => k.row)]).toEqual([span, i, [1, 2]]);
+      }
+  });
+});
+
 test('an earlier period and a last-value dot: points of each series by its own rows, and no item for the dot', () => {
   const data = [1, 2, 3, 4].map(d => ({ at: `2026-03-0${d}`, v: d }));
   const made = geometryOf(

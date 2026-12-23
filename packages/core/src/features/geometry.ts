@@ -96,8 +96,6 @@ type Behind = {
   group?: (columns: MarkColumns, row: number) => number;
   /** In place of the mark's. */
   kind?: GeometryKind;
-  /** The radius in CSS pixels of the marker on each row of a line or an area that has a value of its own. */
-  marker?: number;
 };
 export type RowsOf = (mark: Mark) => Behind | undefined;
 
@@ -228,15 +226,9 @@ const dotBoxes: Boxes = (view, { x, value, r }, options) => {
   return rim > 0 ? [grown(0), grown(rim)] : [grown(0)];
 };
 
-const pointBoxes: Boxes = (view, { x, y, y1, value, own = value }, options) => {
-  const { marker = 0 } = options as { marker?: number };
-  return [
-    around(view, x!, y ?? value, i => {
-      if (y1 && !Number.isFinite(y1[i])) return NaN;
-      return Number.isFinite(own[i]) ? marker : 0;
-    }),
-  ];
-};
+const pointBoxes: Boxes = (view, { x, y, y1, value, marker }) => [
+  around(view, x!, y ?? value, i => (y1 && !Number.isFinite(y1[i]) ? NaN : (marker?.[i] ?? 0))),
+];
 
 /** What a line or an area would give of its rows: each at the y it is drawn to, on a stack the top of its layer. */
 const pointsOf = ({ type, options }: Mark, origin: Mark): Pick<Mark, 'inputs' | 'boxes'> | undefined => {
@@ -248,6 +240,21 @@ const pointsOf = ({ type, options }: Mark, origin: Mark): Pick<Mark, 'inputs' | 
   const columns = value ? { x, value, ...(value !== y2 && { y: y2 }) } : { x, value: y2, y1 };
   return { inputs: { kind: 'point', valueAxis: 'y', columns }, boxes: pointBoxes };
 };
+
+const sameList = (a: Col, b: Col) => a === b || everyPair(a, b, Object.is);
+
+/** The radius of the marker drawn on each point of a line or an area, by where both are drawn. */
+const markerOf = (chart: Internals, mark: Mark, { x, value, y = value }: MarkColumns) =>
+  chart
+    .marks()
+    .find(
+      k =>
+        k.marker &&
+        idOf(k) === idOf(mark) &&
+        chart.yAxis(k) === chart.yAxis(mark) &&
+        sameList(k.marker.x!, x!) &&
+        sameList(k.marker.value, y),
+    )?.marker!.r;
 
 const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
   const laid = chart.laid();
@@ -268,6 +275,7 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
     const { inputs, boxes } = points ?? mark;
     const { kind, valueAxis, columns } = inputs ?? {};
     const behind = rowsOf?.(origin) ?? {};
+    const marker = points && markerOf(chart, mark, columns!);
     const part: Part = {
       id: idOf(mark),
       kind: behind.kind ?? kind,
@@ -276,8 +284,8 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
       y: chart.yAxis(mark) === 'y2' ? 2 : 1,
       rows: behind.rows,
       group: behind.group,
-      columns: columns && { ...columns, ...behind.columns },
-      options: points && behind.marker ? { ...options, marker: behind.marker } : options,
+      columns: columns && { ...columns, ...behind.columns, ...(marker && { marker }) },
+      options,
       origin: settings(origin.options),
       copied: false,
     };
@@ -403,6 +411,8 @@ const same = (a: Taken, b: Taken) =>
       p.valueAxis === q.valueAxis &&
       sameRows(p, q) &&
       (p.copied || !reviewed(p.columns, q.columns)) &&
+      // A line that stayed can have its markers drawn by another mark.
+      sameData(p.columns?.marker, q.columns?.marker) &&
       (stayed(a, b, k, o) || unchanged(k, o, placed, p.copied)) &&
       converts(a, b, k)
     );
@@ -499,9 +509,10 @@ const snapshot = (picture: Picture): Geometry => {
     const [x1, y1, x2, y2] = edges.subarray(row * 4, row * 4 + 4);
     return Object.freeze({ x1: x1! / density, x2: x2! / density, y1: y1! / density, y2: y2! / density });
   };
-  // A bar's side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's edge.
+  // A bar's side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's
+  // edge. A point on the edge is off by rounding, which for a time in ms over a second or less is thousandths of a pixel.
   const meets = (kind: GeometryKind, a: number, b: number, lo: number, hi: number) => {
-    const slack = b > a ? -1e-6 : (kind === 'point' ? 0 : 0.5 / density) + 1e-6;
+    const slack = b > a ? -1e-6 : kind === 'point' ? 0.01 : 0.5 / density + 1e-6;
     return b >= lo - slack && a <= hi + slack;
   };
   const itemOf = (m: number, row: number): GeometryItem => {

@@ -518,7 +518,7 @@ type Decor = {
 /** Dots on a series' rows with a value, or on row `at` alone, at `tops` where a stack lifts them; they answer no pointer. */
 const decor = (o: Decor, tops = o.y): Mark => {
   const { at, r, ...series } = o;
-  const { gl, ...m } = dots(
+  const { gl, inputs, ...m } = dots(
     at === undefined
       ? {
           ...series,
@@ -529,7 +529,11 @@ const decor = (o: Decor, tops = o.y): Mark => {
         }
       : { ...series, x: [o.x[at]!], y: [tops[at]!], r: [r] },
   );
-  return { ...quiet(gl && at === undefined ? { ...m, gl } : m), options: o };
+  return {
+    ...quiet(gl && at === undefined ? { ...m, gl } : m),
+    options: o,
+    ...(at === undefined && r > 0 && { marker: inputs!.columns }),
+  };
 };
 
 /** Decor on a series; on stacked areas at the top of its layer, laid with the shown ones. */
@@ -1521,7 +1525,7 @@ export function xy(
             for (const row of kept) at[row] = row;
           }
         }
-        return { rows, marker: pts?.r, columns: { own } };
+        return { rows, columns: { own } };
       },
       adopt,
       use: () => {
