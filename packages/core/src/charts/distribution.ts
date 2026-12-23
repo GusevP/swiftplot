@@ -4,7 +4,8 @@ import { box } from '../marks/box.js';
 import { blended } from '../paint.js';
 import { band } from '../scales/band.js';
 import { numberText } from '../text.js';
-import { bin, cumulate, fiveNumbers } from '../transforms.js';
+import { bin, binOf, cumulate, fiveNumbers } from '../transforms.js';
+import type { Col, MarkColumns } from '../types.js';
 import {
   defined,
   easyChart,
@@ -26,7 +27,7 @@ import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
 type HistogramInput = Axes &
   Base & { data?: unknown; x?: Field<never> } & Pick<HistogramProps<undefined>, 'bins' | 'cumulative'>;
 type Bins = ReturnType<typeof bin>;
-type Counts = { label: string; bins: Bins; digits: number };
+type Counts = { label: string; bins: Bins; digits: number; counted: { data: Col; edges: Col } };
 
 const HISTOGRAM = 'histogramChart';
 const MAX_BINS = 1_000_000;
@@ -60,9 +61,18 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
     throw new Error(`${HISTOGRAM}: ${formatNumber(by)} bins are over the limit of ${formatNumber(MAX_BINS)}`);
   const given = s.shape ? 'value' : named;
   const x = sole('x', given, check([['x', given]], ['x']));
-  const bins = bin(numeric(x, 'x').values, by);
-  return { label: typeof x === 'string' ? x : '', bins, digits: edgeDigits(bins) };
+  const data = numeric(x, 'x').values;
+  const bins = bin(data, by);
+  return {
+    label: typeof x === 'string' ? x : '',
+    bins,
+    digits: edgeDigits(bins),
+    // Both ends of the bins are views of one list, the edges.
+    counted: { data, edges: new Float64Array(bins.x2.buffer) },
+  };
 }
+
+const binAt = ({ data, edges }: MarkColumns, row: number) => binOf(edges!, data![row]!);
 
 export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length)
@@ -152,6 +162,8 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat],
     text: said,
     unfocused: unfocused(HISTOGRAM),
+    rowsOf: m =>
+      m.key === 'histogram' ? { kind: 'bin', columns: picked?.counted, group: binAt } : undefined,
     adopt,
     use: () => {
       adopt();

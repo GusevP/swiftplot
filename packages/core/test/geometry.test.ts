@@ -2,7 +2,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 
 import { create } from '../src/charts/controller.js';
-import { barChart, comboChart, lineChart, mount, pieChart } from '../src/charts/index.js';
+import { barChart, comboChart, histogramChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { define, type Spec } from '../src/element/index.js';
 import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
 import { captures } from '../src/chart.js';
@@ -24,8 +24,8 @@ import {
 import { laidBars } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
 import { quiet } from '../src/marks/noHit.js';
-import type { Axis, Feature, Layout, Mark } from '../src/types.js';
-import { entriesOf, host, hover, middleOf, pixel, wheel } from './helpers.js';
+import type { Axis, Feature, Internals, Layout, Mark } from '../src/types.js';
+import { bluish, entriesOf, host, hover, middleOf, pixel, reddish, snapshot, wheel } from './helpers.js';
 
 const frame = { margin: { top: 10, right: 10, bottom: 20, left: 30 }, animate: false } as const;
 const size = { width: 300, height: 200 };
@@ -267,7 +267,7 @@ const reversed = (props: object, seen = { boxes: 0 }, use: Feature[] = []) =>
         },
         features: false,
         use: () => use,
-        ...(order !== null && { rowsOf: () => order ?? [2, 1, 0] }),
+        ...(order !== null && { rowsOf: () => ({ rows: order ?? [2, 1, 0] }) }),
       };
     },
   );
@@ -1127,6 +1127,22 @@ test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) 
       } as never),
   ],
   [
+    'a cumulative comboChart() with a row left out',
+    3,
+    (el, own) =>
+      comboChart(el, {
+        ...bars({ data: [...rowsOf(2, 8, 5), { k: null, v: 1 }], y: undefined, bars: 'v' }),
+        ...size,
+        cumulative: true,
+        ...own,
+      } as never),
+  ],
+  [
+    'histogramChart()',
+    2,
+    (el, own) => histogramChart(el, { ...frame, ...size, data: [1, 2, 4], bins: 2, ...own } as never),
+  ],
+  [
     'lineChart() with a log axis',
     0,
     (el, own) => lineChart(el, { ...bars(), ...size, yAxis: { scale: 'log' }, ...own } as never),
@@ -1255,4 +1271,337 @@ test.each<[string, (el: HTMLElement, chart: { update(props: never): void }) => v
   expect(got).toHaveLength(2);
   expect(geometryOf(chart)).toBe(got[1]);
   expect(got[1]!.transition).toEqual(TIMED);
+});
+
+/** Each bar with a size by its own pixels and by the hit test with no reach: a pixel inside each edge is its, one outside is not. */
+const exact = (el: HTMLElement, chart: Parameters<typeof geometryOf>[0], inks: Record<string, Ink>) => {
+  const internals = captures.get('chart' in chart ? chart.chart : chart)!(true) as Internals;
+  const read = snapshot(el);
+  const half = 0.5 / devicePixelRatio;
+  const pixelAt = (v: number) => Math.floor(v * devicePixelRatio) / devicePixelRatio;
+  const items = geometryOf(chart)!.items();
+  for (const { box, seriesId, row } of items) {
+    const [x, y] = [(box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2];
+    if (box.x1 === box.x2 || box.y1 === box.y2) continue;
+    const at = (px: number, py: number) => {
+      const hit = internals.hit(px, py, 0);
+      return {
+        ink: inks[seriesId!]!(read(pixelAt(px), pixelAt(py))),
+        hit: hit && `${hit.mark.group ?? hit.mark.label}:${hit.row}`,
+      };
+    };
+    const own = at(x, y);
+    expect([seriesId, row, own.ink, own.hit?.split(':')[0]]).toEqual([seriesId, row, true, seriesId]);
+    for (const [dx, dy] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ] as const) {
+      const edge = (off: number) =>
+        at(dx ? (dx < 0 ? box.x1 : box.x2) + dx * off : x, dy ? (dy < 0 ? box.y1 : box.y2) + dy * off : y);
+      expect([seriesId, row, dx, dy, edge(-half)]).toEqual([seriesId, row, dx, dy, own]);
+      expect([seriesId, row, dx, dy, edge(half).ink]).toEqual([seriesId, row, dx, dy, false]);
+      expect(edge(half).hit).not.toBe(own.hit);
+    }
+  }
+};
+type Ink = (p: number[]) => boolean;
+const PAINT: Record<string, Ink> = { p: reddish, q: bluish };
+const densities = (run: () => void) => {
+  const ratio = vi.spyOn(window, 'devicePixelRatio', 'get');
+  onTestFinished(() => ratio.mockRestore());
+  for (const dpr of [1, 2]) {
+    ratio.mockReturnValue(dpr);
+    run();
+  }
+};
+
+const wide = [
+  { k: 'a', p: 3, q: 5 },
+  { k: null, p: 9, q: 9 },
+  { k: 'b', p: -2, q: null },
+  { k: 'c', p: 0, q: 4 },
+];
+/** Row 0 is written over by row 3, and 'c' has no row of q. */
+const long = [
+  { k: 'a', s: 'p', v: 9 },
+  { k: 'b', s: 'q', v: 4 },
+  { k: null, s: 'q', v: 9 },
+  { k: 'a', s: 'p', v: 3 },
+  { k: 'c', s: 'p', v: -2 },
+  { k: 'a', s: 'q', v: 5 },
+];
+const timed = [
+  { k: 3, p: 3, q: 1 },
+  { k: null, p: 9, q: 9 },
+  { k: 1, p: 2, q: null },
+  { k: 2, p: -1, q: 4 },
+];
+const pair = { data: wide, y: ['p', 'q'] };
+const lengthwise = { data: long, y: 'v', series: 's' };
+const combined = { y: undefined, bars: ['p', 'q'] };
+type Drew = [id: string, row: number | undefined, value: number | null];
+const texts = (rows: unknown[][]) => rows.map(r => r.join(' ')).sort();
+const WIDE: Drew[] = [
+  ['p', 0, 3],
+  ['p', 2, -2],
+  ['p', 3, 0],
+  ['q', 0, 5],
+  ['q', 3, 4],
+];
+const STACKED: Drew[] = [...WIDE.slice(0, 4), ['q', 2, null], WIDE[4]!];
+const LONG: Drew[] = [
+  ['p', 3, 3],
+  ['p', 4, -2],
+  ['q', 5, 5],
+  ['q', 1, 4],
+];
+const RUNNING: Drew[] = [
+  ['p', 3, 3],
+  ['p', undefined, null],
+  ['p', 4, -2],
+  ['q', 5, 5],
+  ['q', 1, 4],
+  ['q', undefined, null],
+];
+const TIMED_ROWS: Drew[] = [
+  ['p', 0, 3],
+  ['p', 2, 2],
+  ['p', 3, -1],
+  ['q', 0, 1],
+  ['q', 3, 4],
+];
+const gapped = (rows: Drew[]): Drew[] => [...rows.slice(0, 4), ['q', 2, null], rows[4]!];
+
+test.each<[string, object, Drew[], stacks?: string[]]>([
+  ['grouped', pair, WIDE],
+  ['grouped and capped', { ...pair, maxBarWidth: 9 }, WIDE],
+  ['stacked', { ...pair, stack: true }, STACKED, ['stack', 'stack']],
+  ['in two stacks', { ...pair, stack: true, group: { p: 'm' } }, STACKED, ['group:m', 'series:q']],
+  ['lying', { ...pair, horizontal: true }, WIDE],
+  [
+    'lying, stacked and capped',
+    { ...pair, horizontal: true, stack: true, maxBarWidth: 9 },
+    STACKED,
+    ['stack', 'stack'],
+  ],
+  ['of one series', { data: wide, y: 'p' }, WIDE.slice(0, 3)],
+  ['of one series, capped', { data: wide, y: 'p', maxBarWidth: 15 }, WIDE.slice(0, 3)],
+  [
+    'of one series, under a cap that does not bite',
+    { data: wide, y: 'p', maxBarWidth: 150 },
+    WIDE.slice(0, 3),
+  ],
+  ['of long data', lengthwise, LONG],
+  [
+    'of long data, stacked',
+    { ...lengthwise, stack: true },
+    [LONG[0]!, ['p', undefined, null], ...LONG.slice(1), ['q', undefined, null]],
+    ['stack', 'stack'],
+  ],
+  ['cumulative', { ...pair, cumulative: true }, STACKED],
+  ['of long data, cumulative', { ...lengthwise, cumulative: true }, RUNNING],
+  ['of a combo with text on x', { ...combined, data: wide }, WIDE],
+  [
+    'of a combo with text on x, stacked',
+    { ...combined, data: wide, stack: true },
+    STACKED,
+    ['stack', 'stack'],
+  ],
+  ['of a combo with numbers on x', { ...combined, data: timed, bars: 'p' }, TIMED_ROWS.slice(0, 3)],
+  [
+    'of a combo with numbers on x, stacked',
+    { ...combined, data: timed, stack: true },
+    gapped(TIMED_ROWS),
+    ['stack', 'stack'],
+  ],
+  [
+    'of a combo, cumulative',
+    { ...combined, data: timed, bars: 'p', cumulative: true },
+    TIMED_ROWS.slice(0, 3),
+  ],
+  [
+    'of a combo, cumulative and stacked',
+    { ...combined, data: timed, cumulative: true, stack: true },
+    gapped(TIMED_ROWS),
+    ['stack', 'stack'],
+  ],
+])('the bars %s are found by the row of the data, where they are painted and hit', (_, own, want, stacks) => {
+  const lying = 'horizontal' in own;
+  const values = { domain: [-10, 20] as [number, number] };
+  const props = {
+    x: 'k',
+    ...own,
+    ...frame,
+    width: 200,
+    height: 150,
+    colors: { p: 'red', q: 'blue' },
+    radius: 0,
+    grid: false,
+    legend: false,
+    [lying ? 'xAxis' : 'yAxis']: values,
+  };
+  const draw = 'bars' in own ? comboChart : barChart;
+  densities(() => {
+    const el = host();
+    const chart = draw(el, props as never);
+    const made = geometryOf(chart)!;
+    const items = made.items();
+    expect(texts(items.map(i => [i.seriesId, i.row, i.value]))).toEqual(texts(want));
+    for (const i of items) {
+      expect([i.kind, i.stack]).toEqual(['bar', stacks?.['pq'.indexOf(i.seriesId!)]]);
+      if (i.row === undefined) continue;
+      expect(made.box(i.seriesId!, i.row)).toEqual(i.box);
+      expect(made.keysOf(i.row, i.seriesId)).toEqual([i.key]);
+      expect(made.rowsOf(i.key)).toEqual([i.row]);
+    }
+    const { length } = (own as { data: object[] }).data;
+    for (const id of ['p', 'q'])
+      for (let row = -1; row <= length; row++)
+        if (!want.some(w => w[0] === id && w[1] === row)) expect(made.keysOf(row, id)).toEqual([]);
+    exact(el, chart, PAINT);
+  });
+});
+
+test('a running total is reported again where a missing value becomes a zero, which draws the same bars', () => {
+  const values: unknown[] = [];
+  const props = (v: number | null) => ({
+    ...bars({ data: [...rowsOf(2), { k: 'z', v }] }),
+    ...size,
+    cumulative: true,
+    onGeometry: (g?: Geometry) => values.push(g!.items().map(i => i.value)),
+  });
+  const chart = barChart(host(), props(null) as never);
+  chart.update(props(null) as never);
+  chart.update(props(0) as never);
+  chart.update(props(0) as never);
+  expect(values).toEqual([
+    [2, null],
+    [2, 0],
+  ]);
+});
+
+const NUMBERS = [0, 1, 1.5, NONE, 2, 5, 7.9, 8, -3, 20, Infinity];
+const EDGES = [0, 1, 2, 4, 5, 8];
+test.each<[string, object, (number | null)[]]>([
+  ['counts', {}, [1, 2, 1, 0, 3]],
+  ['running counts', { cumulative: true }, [1, 3, 4, 4, 7]],
+  ['running shares', { cumulative: 'share' }, [1 / 7, 3 / 7, 4 / 7, 4 / 7, 1]],
+])(
+  'a histogram of %s has a bin for each bar, where it is painted and hit, with the rows it counts',
+  (_, own, want) => {
+    densities(() => {
+      const el = host();
+      const data = NUMBERS.map(v => ({ v }));
+      const props = { data, x: 'v', bins: EDGES, ...own, ...frame, ...size, colors: ['red'], grid: false };
+      const chart = histogramChart(el, props as never);
+      const made = geometryOf(chart)!;
+      const items = made.items('count');
+      expect(items).toEqual(made.items());
+      expect(items.map(i => [i.kind, i.x0, i.x1, i.value, 'row' in i])).toEqual(
+        want.map((v, i) => ['bin', EDGES[i], EDGES[i + 1], v, false]),
+      );
+      expect(items.map(i => [...(made.rowsOf(i.key) as Uint32Array)])).toEqual([
+        [0],
+        [1, 2],
+        [4],
+        [],
+        [5, 6, 7],
+      ]);
+      items.forEach((i, n) => n && expect(i.box.x1 - items[n - 1]!.box.x2).toBe(1));
+      const bin = [0, 1, 1, NONE, 2, 4, 4, 4];
+      for (let row = -1; row <= data.length; row++) {
+        const of = items[bin[row] ?? -1];
+        expect([row, made.keysOf(row)]).toEqual([row, of ? [of.key] : []]);
+        expect(made.box('count', row)).toEqual(of?.box);
+      }
+      expect(made.keysOf(0.5)).toEqual([]);
+      exact(el, chart, { count: reddish });
+    });
+  },
+);
+
+test('the bins of a histogram hold every finite row once, whatever its rows', () => {
+  const spread = Array.from({ length: 500 }, (_, i) => Math.sin(i) * 100);
+  for (const data of [[], [NONE, NONE], [4], [4, 4, NONE], spread, new Float32Array(spread)])
+    for (const cumulative of [false, true]) {
+      const made = geometryOf(histogramChart(host(), { data, cumulative, ...frame, ...size } as never))!;
+      const rows = made.items().flatMap(i => [...(made.rowsOf(i.key) as Uint32Array)]);
+      expect(rows.sort((a, b) => a - b)).toEqual(
+        Array.from(data).flatMap((v, i) => (Number.isFinite(v) ? [i] : [])),
+      );
+      expect(made.items().length > 0).toBe(data.length > 0);
+    }
+});
+
+test('a histogram of one edge or none has no bin, and no row is in one', () => {
+  for (const bins of [[], [4]]) {
+    const made = geometryOf(histogramChart(host(), { data: [4, 5], bins, ...frame, ...size }))!;
+    expect([made.items(), made.keysOf(0), made.box('count', 0)]).toEqual([[], [], undefined]);
+  }
+});
+
+test('the rows of 200,000 behind the bins are listed at the first rowsOf(), once for the chart', () => {
+  const N = 200_000;
+  const lists: number[] = [];
+  const Real = Uint32Array;
+  vi.stubGlobal(
+    'Uint32Array',
+    new Proxy(Real, {
+      construct(of, given: [number]) {
+        if (given[0] >= N) lists.push(given[0]);
+        return Reflect.construct(of, given);
+      },
+    }),
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const data = Float64Array.from({ length: N }, (_, i) => i % 100);
+  const made = geometryOf(histogramChart(host(), { data, bins: 10, ...frame, ...size }))!;
+  const items = made.items();
+  expect(items.map(i => i.value)).toEqual(Array(10).fill(N / 10));
+  expect(made.keysOf(N - 1)).toEqual([items[9]!.key]);
+  expect(made.box('count', 0)).toEqual(items[0]!.box);
+  expect(lists).toEqual([]);
+  expect(items.map(i => made.rowsOf(i.key)!.length)).toEqual(Array(10).fill(N / 10));
+  expect(lists).toHaveLength(1);
+});
+
+test('a histogram is reported again for rows that change bins under equal bars, and each snapshot keeps its own rows', () => {
+  const got: Geometry[] = [];
+  const onGeometry = (g?: Geometry) => got.push(g!);
+  const rows = (g: Geometry) => g.items().map(i => [...(g.rowsOf(i.key) as Uint32Array)]);
+  const props = { bins: [0, 5, 10], ...frame, ...size, onGeometry };
+  const data = new Float64Array([1, 7, 2]);
+  const chart = histogramChart(host(), { data, ...props });
+  chart.update({ data: data.slice() } as never);
+  chart.update({ data: data.subarray(0), xAxis: {} } as never);
+  expect(got).toHaveLength(1);
+  data.set([7, 1, 2]);
+  chart.update({ dataVersion: 1 } as never);
+  expect(got).toHaveLength(2);
+  expect(got.map(g => g.items().map(i => i.value))).toEqual([
+    [2, 1],
+    [2, 1],
+  ]);
+  data.fill(9);
+  chart.destroy();
+  const first = got[0]!.items()[0]!.key;
+  expect([got[1]!.rowsOf(first), got[1]!.box(first)]).toEqual([undefined, undefined]);
+  expect(got.map(rows)).toEqual([
+    [[0, 2], [1]],
+    [[1, 2], [0]],
+  ]);
+});
+
+test("plot() of a histogram's spec has its bins, and a bar of the app beside them stays a bar", () => {
+  const spec = histogramChart.spec({ data: [1, 2, 7], bins: [0, 5, 10], ...frame, ...size });
+  const beside = bar({ x1: [6], x2: [7], y: [1], label: 'own', color: 'blue' });
+  const made = geometryOf(plot(host(), { ...spec, marks: [...spec.marks!, beside] }))!;
+  expect(made.items().map(i => [i.kind, i.seriesId, i.value])).toEqual([
+    ['bin', 'count', 2],
+    ['bin', 'count', 1],
+    ['bar', 'own', 1],
+  ]);
+  expect(made.keysOf(1).map(k => [...(made.rowsOf(k) as Uint32Array)])).toEqual([[0, 1]]);
 });

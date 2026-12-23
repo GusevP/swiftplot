@@ -61,7 +61,7 @@ export type Built = {
   rowKey?: (x: number) => number | undefined;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
-  /** The same for all the rows of `mark`, as `swiftplot/geometry` reads it both ways: left out, no item has a row. */
+  /** The data behind all the rows of `mark`, as `swiftplot/geometry` reads it both ways: left out, no item has a row. */
   rowsOf?: RowsOf;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;

@@ -188,7 +188,7 @@ function open(
         options: { ...(rest as Built['options']), ...added.options, theme: context.theme },
         text: added.text,
         rowKey: added.rowKey,
-        rowsOf: () => true,
+        rowsOf: () => ({ rows: true }),
         features: [
           added.tip?.mode,
           added.said?.mode,

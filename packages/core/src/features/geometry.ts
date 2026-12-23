@@ -25,7 +25,10 @@ export type GeometryItem = {
   readonly ink: Box;
   /** Whether `ink` touches the plot. */
   readonly inView: boolean;
-  /** The row's own value as the app passes it, not a stack's running total; null for a member of a stack with no value. */
+  /**
+   * The row's own value as the app passes it, not a stack's running total nor that of `cumulative`; of a histogram's bin
+   * what its bar shows. Null for a row with no value that a stack or a running total still draws.
+   */
   readonly value: number | null;
   /** The index of the row, on an item made from one. */
   readonly row?: number;
@@ -47,7 +50,10 @@ export type Geometry = {
   items(series?: string): readonly GeometryItem[];
   /** What a row drew, also off the plot; empty for a row that drew nothing. */
   keysOf(row: number, series?: string): readonly GeometryKey[];
-  /** The rows behind an item; undefined for a key of another snapshot. */
+  /**
+   * The rows behind an item, in their order; undefined for a key of another snapshot. A histogram sorts its rows into
+   * bins at the first call.
+   */
   rowsOf(key: GeometryKey): ArrayLike<number> | undefined;
   /** An item's box; undefined for a key of another snapshot. */
   box(key: GeometryKey): Box | undefined;
@@ -66,16 +72,33 @@ export type Geometry = {
 
 export type GeometryReport = (geometry: Geometry | undefined) => void;
 
-/**
- * The row of the data behind each row of a mark, NaN where there is none; true where the two are the same, and
- * undefined where they are not known.
- */
-export type RowsOf = (mark: Mark) => Col | true | undefined;
+/** What the build of an easy chart knows of the data behind a mark. */
+type Behind = {
+  /**
+   * The row of the data behind each row of the mark: NaN where there is none, -1 where the mark's row is no item
+   * either, and true where the two are the same. Left out where they are not known.
+   */
+  rows?: Col | true;
+  /**
+   * Kept beside the mark's columns: as `own` each row's value as the app gave it, where the mark's is another, and what
+   * `group` reads.
+   */
+  columns?: { own?: Col; data?: Col; edges?: Col };
+  /**
+   * On a mark that makes each row from many: the one that holds a row of `columns.data`, below 0 for none. A geometry
+   * held after the chart is gone keeps it: it closes over nothing of the build.
+   */
+  group?: (columns: MarkColumns, row: number) => number;
+  /** In place of the mark's. */
+  kind?: GeometryKind;
+};
+export type RowsOf = (mark: Mark) => Behind | undefined;
 
 type Fields = Record<string, unknown>;
 /**
  * What a snapshot holds of a mark, whose own options and functions can lead to the chart: `columns` are the app's until
- * `copied`, `edges` there once a box was read, `at` the mark's row by the data's once asked for.
+ * `copied`, `edges` there once a box was read, `at` the mark's row by the data's once asked for. `grouped`, once asked
+ * for: where each group starts and the last one ends, then the rows of the data, group by group.
  */
 type Part = {
   id: string | undefined;
@@ -83,13 +106,15 @@ type Part = {
   valueAxis?: 'x' | 'y';
   boxes: Mark['boxes'];
   y: 1 | 2;
-  rows: ReturnType<RowsOf>;
+  rows: Behind['rows'];
+  group: Behind['group'];
   columns?: MarkColumns;
   options: Fields;
   origin: Fields & { stack?: string };
   copied: boolean;
   edges?: Float64Array;
   at?: Map<number, number>;
+  grouped?: Uint32Array;
 };
 /** All a snapshot is made of. It outlives its chart, so it holds nothing that leads to one. */
 type Picture = {
@@ -168,14 +193,16 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
     const origin = chart.origin(mark);
     const options = inert(mark.options);
     const { kind, valueAxis, columns } = mark.inputs ?? {};
+    const behind = rowsOf?.(origin) ?? {};
     const part: Part = {
       id: idOf(mark),
-      kind,
+      kind: behind.kind ?? kind,
       valueAxis,
       boxes: mark.boxes,
       y: chart.yAxis(mark) === 'y2' ? 2 : 1,
-      rows: rowsOf?.(origin),
-      columns,
+      rows: behind.rows,
+      group: behind.group,
+      columns: columns && { ...columns, ...behind.columns },
       options,
       origin: settings(origin.options),
       copied: false,
@@ -349,9 +376,31 @@ const rowAt = ({ rows }: Part, i: number) => {
 
 /** The mark's row that draws `row` of the data. */
 const drawnAt = (k: Part, row: number) => {
+  if (k.group) {
+    keep(k);
+    return k.group(k.columns!, row);
+  }
   if (!k.rows || rowAt(k, row) === row) return k.rows && row;
   k.at ??= new Map(Array.from(k.rows as Col, (r, i) => [r, i]));
   return Number.isInteger(row) ? k.at.get(row) : undefined;
+};
+
+/** The rows of the data that row `i` of a mark is made from, all sorted into one list at the first call. */
+const groupAt = (k: Part, i: number) => {
+  if (!k.grouped) {
+    keep(k);
+    const { value, data } = k.columns!;
+    const [n, rows] = [value.length, data!.length];
+    const sorted = (k.grouped = new Uint32Array(n + 1 + rows));
+    const of = (row: number) => k.group!(k.columns!, row);
+    for (let row = 0; row < rows; row++) if (of(row) >= 0) sorted[of(row)]!++;
+    let end = n + 1;
+    for (let g = 0; g < n; g++) sorted[g] = end += sorted[g]!;
+    sorted[n] = end;
+    // From the last row back, so that each group's end comes down to its start.
+    for (let row = rows - 1; row >= 0; row--) if (of(row) >= 0) sorted[--sorted[of(row)]!] = row;
+  }
+  return k.grouped.subarray(k.grouped[i], k.grouped[i + 1]);
 };
 
 let made = 0;
@@ -361,7 +410,12 @@ const snapshot = (picture: Picture): Geometry => {
   const id = String(++made);
   const drew = (k: Part, row: number) => {
     const edges = edgesOf(picture, k);
-    return !!edges && Number.isInteger(row) && [0, 1, 2, 3].every(e => Number.isFinite(edges[row * 4 + e]));
+    return (
+      !!edges &&
+      Number.isInteger(row) &&
+      (k.rows as Col | undefined)?.[row] !== -1 &&
+      [0, 1, 2, 3].every(e => Number.isFinite(edges[row * 4 + e]))
+    );
   };
   const keyOf = (m: number, row: number) => `${id}:${m}:${row}` as GeometryKey;
   const find = (key: GeometryKey) => {
@@ -380,7 +434,9 @@ const snapshot = (picture: Picture): Geometry => {
   const itemOf = (m: number, row: number): GeometryItem => {
     const k = parts[m]!;
     const box = boxOf(k, row);
-    const v = k.columns!.value[row]!;
+    const { value, own, x1, x2 } = k.columns!;
+    const v = (own ?? value)[row]!;
+    const real = own ? itself : axes[k.valueAxis === 'x' ? 0 : k.y]!.real;
     const { stack } = k.origin;
     const from = rowAt(k, row);
     return Object.freeze({
@@ -390,9 +446,10 @@ const snapshot = (picture: Picture): Geometry => {
       box,
       ink: box,
       inView: meets(box.x1, box.x2, plot.x1, plot.x2) && meets(box.y1, box.y2, plot.y1, plot.y2),
-      value: Number.isFinite(v) ? axes[k.valueAxis === 'x' ? 0 : k.y]!.real(v) : null,
+      value: Number.isFinite(v) ? real(v) : null,
       ...(from !== undefined && { row: from }),
       ...(stack !== undefined && { stack }),
+      ...(k.kind === 'bin' && { x0: x1![row]!, x1: x2![row]! }),
     });
   };
   let all: readonly GeometryItem[] | undefined;
@@ -419,6 +476,7 @@ const snapshot = (picture: Picture): Geometry => {
     keysOf,
     rowsOf(key) {
       const at = find(key);
+      if (at?.k.group) return groupAt(at.k, at.row);
       const row = at && rowAt(at.k, at.row);
       return row === undefined ? undefined : [row];
     },
@@ -498,7 +556,7 @@ const watch = (chart: Internals, rows: RowsOf): Watch => {
   return made;
 };
 
-const own: RowsOf = () => true;
+const own: RowsOf = () => ({ rows: true });
 
 /** geometry() with the rows of the data behind the marks', on a chart whose marks an easy chart made. */
 const geometryOn =

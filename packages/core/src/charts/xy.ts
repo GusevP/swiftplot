@@ -1381,8 +1381,9 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
+    const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
     const rowsOf = (m: Mark) => {
-      const i = ys.findIndex(r => m.key === `series:${r.name}`);
+      const i = seriesAt(m);
       if (i < 0) return ys.find(r => m.key === `errorBars:${r.name}`)?.rows;
       // A combo's bars already number their rows as the data does.
       return (combo && barred(i)) || ys[i]!.rows;
@@ -1501,7 +1502,19 @@ export function xy(
         const rows = rowsOf(m);
         return rows === true ? row : rows?.[row];
       },
-      rowsOf,
+      rowsOf: m => {
+        const { rows: kept } = assigned;
+        let rows = rowsOf(m);
+        const i = cumulative ? seriesAt(m) : -1;
+        const own =
+          i < 0 ? undefined : rows === true ? whole(assigned.ys[i]!, kept, s.length).y : placed[i]!.y;
+        if (rows === true && kept) {
+          // whole() lays a row with no place on x at another's, where a stack would give it an item.
+          const at = (rows = new Float64Array(s.length).fill(-1));
+          for (const row of kept) at[row] = row;
+        }
+        return { rows, columns: { own } };
+      },
       adopt,
       use: () => {
         adopt();
