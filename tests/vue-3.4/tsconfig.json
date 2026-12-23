@@ -1,7 +1,14 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "vue": ["./node_modules/vue/dist/vue.d.mts"],
+      "vue/jsx-runtime": ["./node_modules/vue/jsx-runtime/index.d.ts"],
+      "swiftplot": ["../../packages/core/src/index.ts"],
+      "swiftplot/charts": ["../../packages/core/src/charts/index.ts"],
+      "swiftplot/geometry": ["../../packages/core/src/geometry.ts"]
+    }
   },
-  "include": ["vitest.config.ts"]
+  "include": ["vitest.config.ts", "../../packages/vue/test/fixtures"]
 }

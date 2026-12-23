@@ -11,7 +11,7 @@ export default defineConfig({
   test: {
     ...base.test,
     dir: fileURLToPath(new URL('../../packages/react', import.meta.url)),
-    // Types are checked by tsc against the wrapper's @types/react 19; at run time expectTypeOf checks nothing.
+    // The types are checked by this project's typecheck script; at run time expectTypeOf checks nothing.
     exclude: [...(base.test?.exclude ?? []), 'test/types.test.tsx', 'test/wrappers.test.ts'],
     env: { VITE_PEER: '18.3.0' },
   },

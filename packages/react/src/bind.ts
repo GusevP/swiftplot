@@ -206,7 +206,7 @@ export function bind<P extends Sized>(chart: Mount<P>) {
     const props: Props = rest;
     const host = useRef<HTMLDivElement>(null);
     const bound = useRef<Bound<P>>({});
-    const reported = useRef<Key>(undefined);
+    const reported = useRef<Key | undefined>(undefined);
     const [store] = useState(storeOf);
     const [overlay, setOverlay] = useState<HTMLElement>();
     const [handle] = useState(
