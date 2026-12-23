@@ -33,16 +33,30 @@ import {
   noHit,
   onLayout,
   plot,
+  rule,
   sankey,
   sequential,
   ticks,
+  time,
+  zone,
 } from '../src/index.js';
 import { footing } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
 import { quiet } from '../src/marks/noHit.js';
 import type { Axis, Feature, Internals, Layout, Mark } from '../src/types.js';
 import { CHARTS, expectPlaced, PLACED } from './acceptance.js';
-import { bluish, entriesOf, host, hover, middleOf, pixel, reddish, snapshot, wheel } from './helpers.js';
+import {
+  bluish,
+  entriesOf,
+  host,
+  hover,
+  middleOf,
+  pixel,
+  reddish,
+  rulesOf,
+  snapshot,
+  wheel,
+} from './helpers.js';
 
 const frame = { margin: { top: 10, right: 10, bottom: 20, left: 30 }, animate: false } as const;
 const size = { width: 300, height: 200 };
@@ -1340,6 +1354,9 @@ test.each<[string, (el: HTMLElement, chart: { update(props: never): void }) => v
   expect(got[1]!.transition).toEqual(TIMED);
 });
 
+/** The start of the device pixel that a place in CSS px is in. */
+const pixelAt = (v: number) => Math.floor(v * devicePixelRatio) / devicePixelRatio;
+
 /**
  * Each bar with a size by its own pixels and by the hit test with no reach: a pixel inside each edge is its, one outside is not.
  * `slotOf` says which row of its mark the item must be, from the fixture and not from what was hit.
@@ -1353,7 +1370,6 @@ const exact = (
   const internals = captures.get('chart' in chart ? chart.chart : chart)!(true) as Internals;
   const read = snapshot(el);
   const half = 0.5 / devicePixelRatio;
-  const pixelAt = (v: number) => Math.floor(v * devicePixelRatio) / devicePixelRatio;
   const items = geometryOf(chart)!.items();
   for (const [i, item] of items.entries()) {
     const { box, seriesId, row } = item;
@@ -2685,6 +2701,136 @@ test('a heatmapChart() of a million cells boxes a row with no list of items, and
   chart.update({ width: 310 } as never);
   expect(counted(() => geometryOf(chart)!.box('v', 7))).toEqual([0, true]);
   expect(lists.filter(n => n === N)).toHaveLength(1);
+});
+
+const MONTH_END = Date.UTC(2026, 1, 1);
+/**
+ * `off` is how far past each side the paint must end and within it be seen, in CSS px: half a device pixel, as exact()
+ * has it, where left out. A circle is blended at its rim and a box's outline runs 0.75 px past its box, so they take 1.5.
+ * `along` is where on a side it is read, clear of a wick, a whisker and a median. On WebGL the sides are on whole
+ * pixels: the shader rounds the middle of a candle or a box and not its sides, which can paint one a device pixel off.
+ */
+test.each<[GeometryItem['kind'], (x: number[], step: number) => Mark, off?: number, along?: number]>([
+  [
+    'bar',
+    (x, step) =>
+      bar({ x1: x.map(v => v - 0.3 * step), x2: x.map(v => v + 0.3 * step), y1: LOW, y2: MID, ...inked }),
+  ],
+  ['dot', x => dots({ x, y: MID, r: [9, 9, 9], ...inked }), 1.5],
+  [
+    'candle',
+    (x, step) =>
+      candlestick({ x, open: MID, high: TOP, low: [0, 1, 2], close: LOW, width: 0.6 * step, ...inked }),
+    undefined,
+    0.25,
+  ],
+  [
+    'box',
+    (x, step) =>
+      box({ x, min: [0, 1, 2], q1: LOW, median: [3, 4, 5], q3: MID, max: TOP, width: 0.6 * step, ...inked }),
+    1.5,
+    0.25,
+  ],
+])(
+  'each %s on a time axis over the end of a month is boxed where it is painted, on the canvas and on WebGL',
+  (kind, make, off, along = 0.5) => {
+    densities(() => {
+      for (const step of [864e5, 10])
+        for (const nth of [0, 1]) {
+          const el = host();
+          const mark = make(
+            [-1.5, -0.2, 1.7].map(n => MONTH_END + n * step),
+            step,
+          );
+          const chart = plot(el, {
+            ...frame,
+            ...size,
+            width: nth ? 290 : 300,
+            x: time({ label: '', domain: [MONTH_END - 2.5 * step, MONTH_END + 2.5 * step] }),
+            y: { domain: [0, 10], label: '' },
+            marks: [nth ? small(mark) : mark],
+            grid: false,
+            use: [geometry()],
+          } as never);
+          expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+          const items = geometryOf(chart)!.items();
+          expect(items.map(i => [i.kind, i.row])).toEqual([0, 1, 2].map(row => [kind, row]));
+          const read = snapshot(el, nth);
+          const painted = (x: number, y: number) => read(pixelAt(x), pixelAt(y))[3]! > 0;
+          const by = off ?? 0.5 / devicePixelRatio;
+          for (const { row, box: b } of items) {
+            const [x, y] = [b.x1 + (b.x2 - b.x1) * along, b.y1 + (b.y2 - b.y1) * along];
+            const sides = (d: number) => [
+              painted(b.x1 + d, y),
+              painted(b.x2 - d, y),
+              painted(x, b.y1 + d),
+              painted(x, b.y2 - d),
+            ];
+            expect([step, nth, row, sides(by), sides(-by)]).toEqual([
+              step,
+              nth,
+              row,
+              [true, true, true, true],
+              [false, false, false, false],
+            ]);
+          }
+          if (kind === 'bar' && !nth) exact(el, chart, { v: reddish }, (_item, i) => i);
+        }
+    });
+  },
+);
+
+test('rules and zones are drawn and are no items, from the props of a chart, its spec on plot() and marks of the app', () => {
+  const data = rowsOf(2, 8, 5).map(d => ({ ...d, open: 1, high: 9, low: 1, close: d.v }));
+  const lines = {
+    rules: [{ y: 4, text: 'goal' }, { x: 'b' }],
+    zones: [
+      { y: [3, 6], text: 'range' },
+      { x: ['a', 'b'], hatch: true },
+    ],
+  };
+  const own = [
+    zone({ x1: 0, x2: 1, color: 'blue', text: 'z' }),
+    rule({ y: [2, 4], color: 'blue', text: 'r' }),
+    rule({ x: 1, color: 'blue' }),
+  ];
+  const seen = (draw: (el: HTMLElement) => unknown) => {
+    const el = host();
+    const made = geometryOf(draw(el) as never)!;
+    return {
+      items: made.items().map(({ key, ...item }) => ({ ...item, rows: [...(made.rowsOf(key) as number[])] })),
+      keys: [-1, 0, 1, 2, 3].map(row => made.keysOf(row).length),
+      rules: rulesOf(el).length,
+      under: el.querySelector('canvas')!.toDataURL(),
+    };
+  };
+  for (const [name, y, takes] of [
+    ['bar', { y: 'v' }, true],
+    ['line', { y: 'v' }, true],
+    ['candlestick', {}, false],
+    ['boxPlot', { y: 'v' }, false],
+  ] as const) {
+    const chart = CHARTS[name] as typeof barChart;
+    const props = (more: object) =>
+      ({ data, x: 'k', ...y, yAxis: { domain: [0, 10] }, ...frame, ...size, ...more }) as never;
+    const bare = seen(el => chart(el, props({})));
+    expect([name, bare.items.length, bare.rules]).toEqual([name, 3, 0]);
+    const spec = chart.spec(props({}));
+    expect(seen(el => plot(el, spec))).toEqual(bare);
+    for (const [door, rules, draw] of [
+      ...(takes
+        ? [
+            ['chart', 2, (el: HTMLElement) => chart(el, props(lines))],
+            ['plot()', 2, (el: HTMLElement) => plot(el, chart.spec(props(lines)))],
+          ]
+        : []),
+      ['marks', 3, el => plot(el, { ...spec, marks: [...spec.marks!, ...own] })],
+    ] as [string, number, (el: HTMLElement) => unknown][]) {
+      const { under, ...made } = seen(draw);
+      expect([name, door, made]).toEqual([name, door, { items: bare.items, keys: bare.keys, rules }]);
+      expect(under).not.toBe(bare.under);
+    }
+  }
 });
 
 const kinds = Object.keys(CHARTS) as (keyof typeof CHARTS)[];
