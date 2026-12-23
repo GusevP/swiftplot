@@ -1,6 +1,6 @@
 import { captures, idOf } from '../chart.js';
-import { sameData } from '../equal.js';
-import type { Chart, Feature, Internals, Mark } from '../types.js';
+import { sameData, typed } from '../equal.js';
+import type { Axis, Chart, Feature, Internals, Mark } from '../types.js';
 
 /** CSS pixels of the chart, from its left and its top: `x1 <= x2` and `y1 <= y2`. */
 export type Box = { readonly x1: number; readonly x2: number; readonly y1: number; readonly y2: number };
@@ -58,10 +58,12 @@ export type Geometry = {
 export type GeometryReport = (geometry: Geometry | undefined) => void;
 
 type Drawn = { mark: Mark; origin: Mark; y: 1 | 2 };
-/** `frame`: every number the view is made of. */
+type Copies = Map<unknown, unknown>;
+/** `frame`: every number the view is made of. `copies`: the typed columns as first captured, kept while a report listens. */
 type Taken = {
   frame: unknown[];
-  axes: { at: number; by: number; real: (v: number) => number }[];
+  copies?: Copies;
+  axes: { axis: Axis; at: number; by: number; real: (v: number) => number }[];
   density: number;
   plot: Box;
   marks: Drawn[];
@@ -76,9 +78,8 @@ const take = (chart: Internals): Taken | undefined => {
   const axes = laid.axes.map(([, a, { lo, hi }, at, by]) => {
     const from = a.from?.bind(a);
     const real = (v: number) => (from ? from(v, a) : v);
-    // The real ends tell one conversion from another, such as a log() of another base, where a function made anew cannot.
     frame.push(at, by, !from, real(lo), real(hi));
-    return { at, by, real };
+    return { axis: a, at, by, real };
   });
   return {
     frame,
@@ -91,14 +92,40 @@ const take = (chart: Internals): Taken | undefined => {
   };
 };
 
-// Another view of the same memory is how an app says it wrote there, and the old numbers are gone.
-const rewritten = (a: unknown, b: unknown) =>
-  a !== b && ArrayBuffer.isView(a) && ArrayBuffer.isView(b) && a.buffer === b.buffer;
+const boxesOf = ({ axes, density }: Taken, k: Drawn) => {
+  const [x, y] = [axes[0]!, axes[k.y]!];
+  return k.mark.boxes?.({ ox: x.at, kx: x.by, oy: y.at, ky: -y.by, dpr: density, aside: true });
+};
+const valueAt = (k: Drawn, valueAxis: 'x' | 'y') => (valueAxis === 'x' ? 0 : k.y);
 
-const alike = (a: Mark, b: Mark) => {
+// A view keeps its first copy: one written in place and drawn again is told as new data by the next view of it.
+const copiesOf = (marks: Drawn[], was?: Copies) => {
+  const copies: Copies = new Map();
+  for (const { origin } of marks)
+    for (const v of Object.values(origin.options))
+      if (typed(v) && !copies.has(v)) copies.set(v, was?.get(v) ?? v.slice());
+  return copies;
+};
+
+// Both views of one memory read what was written there last, so only a copy tells; with none, another view is new data.
+const kept = (a: unknown, b: unknown, copies?: Copies) =>
+  a === b || !typed(a) || (copies ? sameData(copies.get(a), b) : !(typed(b) && a.buffer === b.buffer));
+
+const alike = (a: Mark, b: Mark, copies?: Copies) => {
   if (a === b) return true;
   const [p, q] = [a.options, b.options] as Record<string, unknown>[];
-  return !Object.keys(p!).some(k => rewritten(p![k], q![k])) && sameData(p, q);
+  return Object.keys(p!).every(k => kept(p![k], q![k], copies)) && sameData(p, q);
+};
+
+// By the rows' values, as a function made anew says nothing of what it gives.
+const converts = (a: Taken, b: Taken, k: Drawn) => {
+  const other = (i: number) => !!b.axes[i]!.axis.from && a.axes[i]!.axis !== b.axes[i]!.axis;
+  if (!other(0) && !other(k.y)) return true;
+  const made = boxesOf(b, k);
+  const i = made && valueAt(k, made.valueAxis);
+  if (i === undefined || !other(i)) return true;
+  const [p, q] = [a.axes[i]!, b.axes[i]!];
+  return Array.from(made!.value).every(v => !Number.isFinite(v) || Object.is(p.real(v), q.real(v)));
 };
 
 const same = (a: Taken, b: Taken) =>
@@ -110,21 +137,20 @@ const same = (a: Taken, b: Taken) =>
       k.y === o.y &&
       k.mark.type === o.mark.type &&
       idOf(k.mark) === idOf(o.mark) &&
-      alike(k.origin, o.origin) &&
-      alike(k.mark, o.mark)
+      alike(k.origin, o.origin, a.copies) &&
+      (k.mark === o.mark || sameData(k.mark.options, o.mark.options)) &&
+      converts(a, b, o)
     );
   });
 
 let made = 0;
 
-const snapshot = ({ axes, density, plot, marks }: Taken): Geometry => {
+const snapshot = (taken: Taken): Geometry => {
+  const { axes, density, plot, marks } = taken;
   const id = String(++made);
   const laid = new Map<Drawn, ReturnType<NonNullable<Mark['boxes']>> | undefined>();
   const boxes = (k: Drawn) => {
-    if (!laid.has(k)) {
-      const [x, y] = [axes[0]!, axes[k.y]!];
-      laid.set(k, k.mark.boxes?.({ ox: x.at, kx: x.by, oy: y.at, ky: -y.by, dpr: density, aside: true }));
-    }
+    if (!laid.has(k)) laid.set(k, boxesOf(taken, k));
     return laid.get(k);
   };
   const drew = (k: Drawn, row: number) => {
@@ -158,7 +184,7 @@ const snapshot = ({ axes, density, plot, marks }: Taken): Geometry => {
       box,
       ink: box,
       inView: meets(box.x1, box.x2, plot.x1, plot.x2) && meets(box.y1, box.y2, plot.y1, plot.y2),
-      value: Number.isFinite(v) ? axes[valueAxis === 'x' ? 0 : k.y]!.real(v) : null,
+      value: Number.isFinite(v) ? axes[valueAt(k, valueAxis)]!.real(v) : null,
       row,
       ...(stack !== undefined && { stack }),
     });
@@ -197,15 +223,17 @@ const snapshot = ({ axes, density, plot, marks }: Taken): Geometry => {
   });
 };
 
-/** By chart, what geometry() gives now. */
-const current = new WeakMap<Internals, () => Geometry | undefined>();
+type Watch = { now(): Geometry | undefined; listened: boolean };
+const watches = new WeakMap<Internals, Watch>();
 
-const watch = (chart: Internals) => {
+const watch = (chart: Internals): Watch => {
   let taken: Taken | undefined;
   let last: { of: Taken; geometry: Geometry } | undefined;
   chart.onReport(() => {
+    const was = taken?.copies;
     taken = take(chart);
     if (!taken) last = undefined;
+    else if (made.listened) taken.copies = copiesOf(taken.marks, was);
   });
   const now = () => {
     if (!taken) return undefined;
@@ -214,28 +242,32 @@ const watch = (chart: Internals) => {
     else last = { of: taken, geometry: snapshot(taken) };
     return last.geometry;
   };
-  current.set(chart, now);
-  return now;
+  const made: Watch = { now, listened: false };
+  watches.set(chart, made);
+  return made;
 };
 
 /**
  * Keeps where the chart drew each row, which geometryOf() reads: put it in `use`. `report` gets the same snapshot
  * after the first draw and after each change that moves a box, never for a hover, and `undefined` once where the chart
  * has no geometry any more. Reports come in the order of `use`: put it before an onLayout() that reads geometryOf().
- * Another view of the same typed array counts as new data.
+ * Where a report listens, another view of the same typed array is compared with a copy of its numbers, so it is new
+ * data only once they were written over; with none, any other view is.
  */
 export const geometry =
   (report?: GeometryReport): Feature =>
   chart => {
-    const now = current.get(chart) ?? watch(chart);
+    const watched = watches.get(chart) ?? watch(chart);
     let told: Geometry | undefined;
-    if (report)
+    if (report) {
+      watched.listened = true;
       chart.onReport(() => {
-        const next = now();
+        const next = watched.now();
         if (next === told) return;
         told = next;
         report(next);
       });
+    }
     return { destroy() {} };
   };
 
@@ -245,5 +277,5 @@ export const geometry =
  */
 export const geometryOf = (chart: Chart | { readonly chart: Chart }): Geometry | undefined => {
   const internals = captures.get('chart' in chart ? chart.chart : chart)?.(true);
-  return internals ? current.get(internals)?.() : undefined;
+  return internals ? watches.get(internals)?.now() : undefined;
 };

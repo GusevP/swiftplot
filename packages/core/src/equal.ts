@@ -42,7 +42,7 @@ function alike(a: Fields, b: Fields, data: boolean, seen: Seen): boolean {
  */
 export const sameData = (a: unknown, b: unknown) => same(a, b, true, new Map());
 
-const typed = (v: unknown): v is Float64Array =>
+export const typed = (v: unknown): v is Float64Array =>
   ArrayBuffer.isView(v) && typeof (v as Float64Array).length === 'number';
 
 type Fields = Record<string, unknown>;

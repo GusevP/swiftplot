@@ -35865,6 +35865,110 @@ test('geometry() reports a typed array written in place and passed as a new view
   expect(based.got.map(g => g!.items()[0]!.value)).toEqual([1e5, 32]);
 });
 
+test.each([
+  ['short', 1],
+  ['long', 5000],
+])(
+  'geometry() reports a %s typed array only once its numbers change, in a new view or a new array, and does not loop',
+  (_, n) => {
+    for (const arranged of [{ stack: 's' }, { dodge: 'd' }])
+      for (const anew of [(v: Float64Array) => v.subarray(0), (v: Float64Array) => v.slice()]) {
+        const y = new Float64Array(n).fill(5);
+        const x = Float64Array.from(y, (_v, i) => i / n);
+        const marks = (v = anew(y)) =>
+          [bar({ x: x.subarray(0), y: v, ...arranged, label: 'a', color: RED })] as Mark[];
+        const got: Geometry[] = [];
+        let chart: Chart | undefined;
+        const report = (g?: Geometry) => {
+          got.push(g!);
+          if (chart && got.length < 10) chart.update({ marks: marks() });
+        };
+        chart = plot(host(), { ...PLAIN, marks: marks(), use: [geometry(report)] });
+        const row = n >> 1 && (n >> 1) + 1;
+        chart.update({ marks: marks() });
+        expect(got).toHaveLength(1);
+        y[row] = 7;
+        chart.update({ marks: marks() });
+        expect(got).toHaveLength(2);
+        expect(got[1]!.items()[row]!.value).toBe(7);
+
+        const view = anew(y);
+        chart.update({ marks: marks(view) });
+        view[row] = y[row] = 3;
+        chart.update({ focused: 'a' });
+        expect(got).toHaveLength(2);
+        chart.update({ marks: marks() });
+        expect(got).toHaveLength(3);
+        expect(geometryOf(chart)).toBe(got[2]);
+        expect(got[2]!.items()[row]!.value).toBe(3);
+      }
+  },
+);
+
+test('geometry() reports nothing for a new view of no rows, and geometryOf() with no report takes a new view as new data', () => {
+  const none = new Float64Array(0);
+  const empty = () => [bar({ x1: none.subarray(), x2: none.subarray(), y: none.subarray(), color: RED })];
+  const { got, chart } = reported({ marks: empty() });
+  chart.update({ marks: empty() });
+  expect(got).toHaveLength(1);
+
+  const y = new Float64Array([5]);
+  const marks = () => [bar({ x1: [0], x2: [0.5], y: y.subarray(), label: 'a', color: RED })];
+  const quiet = plot(host(), { ...PLAIN, marks: marks(), use: [geometry()] });
+  const before = geometryOf(quiet)!;
+  expect(before.items()[0]!.value).toBe(5);
+  y[0] = 7;
+  quiet.update({ marks: marks() });
+  expect(geometryOf(quiet)).not.toBe(before);
+  expect(geometryOf(quiet)!.items()[0]!.value).toBe(7);
+});
+
+test('geometry() and geometryOf() read values by a new conversion with the same ends, and keep the snapshot for an equal one', () => {
+  const ways = [
+    { to: (v: number) => v, from: (v: number) => v },
+    { to: Math.sqrt, from: (v: number) => v * v },
+  ];
+  const sides: [string, (way: number) => Partial<Options>, object][] = [
+    [
+      'upright',
+      way => ({ y: { ...bare([0, 1]), ...ways[way] } }),
+      { x1: [0, 0.5], x2: [0.4, 1], y: [0.5, NaN] },
+    ],
+    [
+      'lying',
+      way => ({ x: { ...bare([0, 1]), ...ways[way] }, y: bare([-0.5, 1.5]) }),
+      { x: [0.5, NaN], y1: [0, 0.5], y2: [0.4, 1] },
+    ],
+    [
+      'on y2',
+      way => ({ y2: { ...bare([0, 1]), ...ways[way] } }),
+      { x1: [0, 0.5], x2: [0.4, 1], y: [0.5, NaN], yAxis: 'y2' },
+    ],
+  ];
+  for (const [side, axes, columns] of sides) {
+    const options = (way: number) => {
+      const o = axes(way);
+      const again = <A extends object>(a?: A) =>
+        a && 'from' in a ? { ...a, from: (v: number) => ways[way]!.from(v) } : a;
+      return Object.fromEntries(
+        Object.entries(o).map(([k, a]) => [k, again(a as object)]),
+      ) as Partial<Options>;
+    };
+    const marks = [bar({ ...columns, label: 'a', color: RED } as BarOptions)];
+    const { got, chart } = reported({ ...options(0), marks });
+    const quiet = plot(host(), { ...PLAIN, ...options(0), marks, use: [geometry()] });
+    const first = geometryOf(quiet)!;
+    for (const c of [chart, quiet]) c.update(options(0));
+    expect([side, got.length, geometryOf(quiet) === first]).toEqual([side, 1, true]);
+    for (const c of [chart, quiet]) c.update(options(1));
+    expect([side, got.map(g => g!.items()[0]!.value)]).toEqual([side, [0.5, 0.25]]);
+    expect(geometryOf(chart)).toBe(got[1]);
+    expect(geometryOf(quiet)!.items()[0]!.value).toBe(0.25);
+    chart.update(options(1));
+    expect(got).toHaveLength(2);
+  }
+});
+
 test('geometry() reports nothing for a ResizeObserver call with the size unchanged', () => {
   const calls: (() => void)[] = [];
   vi.stubGlobal(
