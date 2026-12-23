@@ -31643,6 +31643,29 @@ test("the loupe's extent counts a candle or a box by the pixels it paints, kept 
   }
 });
 
+test("the loupe's extent counts a box by its centre as well, with its whiskers hidden or not", () => {
+  // The second box's left rounds to 101, past the window's end, and its centre is at 100.6.
+  for (const whiskers of [undefined, 0.5, 0]) {
+    const two = box({
+      x: [50, 100.6],
+      width: 0.1,
+      min: [1, 50],
+      q1: [1.5, 60],
+      median: [2, 70],
+      q3: [2.5, 80],
+      max: [3, 90],
+      whiskers,
+      color: RED,
+    });
+    for (const [end, extent] of [
+      [99.4, [1, 3]],
+      [99.5, [1, 90]],
+      [100, [1, 90]],
+    ] as const)
+      expect(extentOver([two], [0, end], { ox: 0, kx: 1, dpr: 1 })).toEqual(extent);
+  }
+});
+
 test("a lying bar's loupe keeps the chart's y window", async () => {
   const el = host();
   const views: [number, number][] = [];

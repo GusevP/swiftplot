@@ -125,8 +125,9 @@ export function box(o: BoxOptions): Mark {
   });
   return {
     ...base('box', o, [x, [first - width / 2, last + width / 2]], [min, max], [x]),
+    // The loupe fits y to the rows found here, hidden whiskers or not, so their centre always counts.
     drawnX(view) {
-      const ink = boxes({ ...view, oy: 0, ky: 0 }, own, o)[1]!;
+      const ink = boxes({ ...view, oy: 0, ky: 0 }, own, { ...o, whiskers: 1 })[1]!;
       return columns(
         ink.map((v, i) => (i % 4 ? Math.ceil(v) : Math.floor(v))),
         4,
