@@ -116,7 +116,7 @@ export const syncOf = (name: string, s: unknown): { key: string | Link; view: bo
     throw new TypeError(`${name}: sync takes a string, a link from sync() or { key, view }`);
   return { key, view: !!view };
 };
-const AXISLESS = ['polar', 'blank'];
+export const axisless = (b: Built) => b.options.frame === 'polar' || b.options.frame === 'blank';
 /**
  * Checked at every build and update, as `focused`, `reach` and `sync` alone rebuild nothing; without a build, only
  * what the props take, ahead of the build that is checked once made.
@@ -125,7 +125,7 @@ export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach' | 'sync'>
   if (b?.unfocused && p.focused != null) throw new Error(b.unfocused);
   focusOf(name, p.focused);
   reachIn(name, p.reach);
-  if (syncOf(name, p.sync) && b && AXISLESS.includes(b.options.frame!))
+  if (syncOf(name, p.sync) && b && axisless(b))
     throw new Error(`${name}: sync does not apply, as there is no x axis`);
 };
 export const PASSED = new Set<string>([
@@ -143,7 +143,7 @@ export const PASSED = new Set<string>([
   'sync',
 ]);
 
-/** Tells of an `onGeometry` that nothing will call. */
+/** Tells of an `onGeometry` that the import would have called: not on a chart without axes, which never calls it. */
 export const ungeometric = (name: string) =>
   unregistered(name, 'onGeometry', 'geometry', 'it is never called');
 
@@ -372,7 +372,7 @@ export function create<P extends ControllerProps>(
   const report = () => {
     const { layout } = pending;
     delete pending.layout;
-    if (props.onGeometry && !surveyed() && !missed) {
+    if (props.onGeometry && !surveyed() && !missed && !axisless(built)) {
       missed = true;
       ungeometric(name);
     }

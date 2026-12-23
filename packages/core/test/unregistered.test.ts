@@ -5,7 +5,7 @@ import { line, loupe, time } from '../src/index.js';
 import { host, hover, loupeBox, shows, tipBoxOf } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
-// This file never imports '../src/loupe.js' or '../src/geometry.js', so the easy charts find neither registered.
+// This file never imports '../src/loupe.js', and '../src/geometry.js' only in its last test, so the easy charts find neither registered.
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -115,4 +115,35 @@ test("onGeometry without swiftplot/geometry tells it once a chart, set at first 
   expect(barChart.spec({ data, x: 'x', y: 'v', onGeometry }).marks).toHaveLength(1);
   expect(error).toHaveBeenCalledTimes(3);
   expect(onGeometry).not.toHaveBeenCalled();
+});
+
+test('onGeometry without swiftplot/geometry tells nothing on a chart without axes, until it has some', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const onGeometry = vi.fn();
+  pieChart(host(), { data: [1, 2], ...ROOMY, onGeometry }).update({ data: [2, 1] });
+  pieChart.spec({ data: [1, 2], onGeometry });
+  const chart = mount(host(), { ...explicit(), frame: 'polar', marks: [], onGeometry });
+  expect(error).not.toHaveBeenCalled();
+  chart.update({ frame: 'axes' });
+  expect(error).toHaveBeenCalledTimes(1);
+});
+
+// Last, as the import stays for the rest of the file.
+test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each resize', async () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const chart = barChart(el, { data, x: 'x', y: 'v', animate: false });
+  const { geometryOf } = await import('../src/geometry.js');
+  const got: unknown[][] = [];
+  const canvas = el.querySelector('canvas');
+  chart.update({ onGeometry: g => got.push([g, geometryOf(chart)]) });
+  expect(got).toHaveLength(1);
+  el.style.width = '400px';
+  await expect.poll(() => got.length).toBe(2);
+  expect(el.querySelector('canvas')).toBe(canvas);
+  for (const [told, read] of got) {
+    expect(told).toBeDefined();
+    expect(read).toBe(told);
+  }
+  expect(geometryOf(chart)).toBe(got[1]![0]);
 });

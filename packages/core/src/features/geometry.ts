@@ -293,6 +293,8 @@ const snapshot = (taken: Taken): Geometry => {
 /** `listened`: a report in `use` hears each draw; `asked`: a prop of the chart hears each commit. */
 type Watch = {
   rows?: RowsOf;
+  /** Whether the rows are those of a build, which a spec's own in `use` do not replace. */
+  built: boolean;
   listened: boolean;
   asked: boolean;
   /** Captures the draw on screen, or that there is none. */
@@ -301,11 +303,12 @@ type Watch = {
 };
 const watches = new WeakMap<Internals, Watch>();
 
-const watching = (rows?: RowsOf): Watch => {
+const watching = (rows?: RowsOf, built = false): Watch => {
   let taken: Taken | undefined;
   let last: { of: Taken; geometry: Geometry } | undefined;
   const made: Watch = {
     rows,
+    built,
     listened: false,
     asked: false,
     take(chart) {
@@ -348,7 +351,7 @@ const geometryOn =
   (report?: GeometryReport, rows?: RowsOf): Feature =>
   chart => {
     const watched = watches.get(chart) ?? watch(chart, own);
-    if (rows) watched.rows = rows;
+    if (rows && !watched.built) watched.rows = rows;
     let told: Geometry | undefined;
     if (report) {
       watched.listened = true;
@@ -373,7 +376,7 @@ type Reports = {
  * was told last outlive them.
  */
 const geometryFor = (read: () => Reports) => {
-  const made = watching();
+  const made = watching(undefined, true);
   const told: { [K in keyof Reports]: Geometry } = {};
   const tell = (k: keyof Reports, ...more: boolean[]) => {
     const report = read()[k] as ((geometry: Geometry | undefined, ...more: boolean[]) => void) | undefined;
@@ -394,6 +397,8 @@ const geometryFor = (read: () => Reports) => {
       const { onGeometry, onOverlayGeometry } = read();
       made.asked = !!(onGeometry || onOverlayGeometry);
       made.rows = rows;
+      // A chart made before the import was never opened.
+      if (chart) watches.set(chart, made);
       made.take(chart);
       if (made.asked) made.now();
       tell('onOverlayGeometry', laying);

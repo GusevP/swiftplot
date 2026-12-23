@@ -26,6 +26,7 @@ import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js';
 import { zoneFrom } from '../zone.js';
 import {
+  axisless,
   create,
   focusOf,
   PASSED,
@@ -648,7 +649,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   // Before onLayout, which may read it, and told after it, as on the chart itself.
   const geometry = registry.geometry?.on;
   if (geometry) use.push(geometry(undefined, b.rowsOf ?? (() => undefined)));
-  else if (p.onGeometry) ungeometric(name);
+  else if (p.onGeometry && !axisless(b)) ungeometric(name);
   if (p.onLayout) use.push(onLayout(p.onLayout));
   if (geometry && p.onGeometry) use.push(geometry(p.onGeometry));
   const byX = () => xText(b.text);

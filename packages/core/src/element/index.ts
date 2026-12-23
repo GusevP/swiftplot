@@ -201,11 +201,25 @@ const make = () =>
         } else {
           const host = this.shadowRoot!.appendChild(this.ownerDocument.createElement('div'));
           host.style.height = '100%';
-          let easy: EasyChart<never>;
-          const had = this.#geometry;
+          let easy: EasyChart<never> | undefined;
+          // A chart tells its first geometry before the element knows that it stays.
+          let making = true;
+          let made: Geometry | undefined;
+          const tell = onGeometry as GeometryReport | undefined;
+          const first = (geometry: Geometry | undefined) => {
+            if (making) made = geometry;
+            else tell!(geometry);
+          };
           try {
-            easy = kind(host, { ...props, onGeometry } as never);
+            easy = kind(host, {
+              ...props,
+              onGeometry: typeof onGeometry === 'function' ? first : onGeometry,
+            } as never);
+            making = false;
+            // With no chart to replace, a throw from it fails the draw, as on the chart function itself.
+            if (made && !this.#easy && live()) tell!(made);
           } catch (e) {
+            easy?.destroy();
             host.remove();
             throw e;
           }
@@ -221,8 +235,7 @@ const make = () =>
           // Deliberate override: the chart asks the overlay whether it owns a hover or press, and contains() does not follow slots.
           o.contains = n => HTMLElement.prototype.contains.call(o, n) || this.contains(n);
           this.#applied = props;
-          // The new chart told nothing, so it has no geometry where the last one had.
-          if (had && this.#geometry === had) (own(onGeometry) as GeometryReport | undefined)?.(undefined);
+          if (this.#geometry !== made) (own(tell) as GeometryReport | undefined)?.(made);
           if (!live()) return;
         }
         if (!onGeometry) this.#geometry = undefined;

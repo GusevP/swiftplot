@@ -335,6 +335,23 @@ test('mount() gives a geometry() in use the snapshot that onGeometry and geometr
   expect(used!.at(-1)).toBe(told![2]);
 });
 
+test("a spec's onGeometry on mount() is called once a change, with the snapshot of geometryOf() and the mark's own rows", () => {
+  for (const data of [rowsOf(2, 8, 5), numbered(NONE, 1, 2)]) {
+    const onGeometry = vi.fn();
+    const x = 'x' in data[0]! ? 'x' : 'k';
+    const chart = mount(host(), barChart.spec({ ...bars({ data }), x, ...size, onGeometry } as never));
+    const got = onGeometry.mock.calls[0]![0] as Geometry;
+    expect(geometryOf(chart)).toBe(got);
+    expect(got.items().map(i => i.row)).toEqual(got.items().map((_, i) => i));
+    chart.update({ focused: 'v' });
+    chart.update({ focused: null });
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    chart.update({ y: { domain: [0, 20], label: '' } });
+    expect(onGeometry).toHaveBeenCalledTimes(2);
+    expect(geometryOf(chart)).toBe(onGeometry.mock.lastCall![0]);
+  }
+});
+
 test('a chart made again in its place, or put back after an update that fails, keeps its snapshot and tells nothing', () => {
   const el = host();
   const onGeometry = vi.fn();
@@ -485,6 +502,63 @@ test('a spec set from the undefined of a change of kind is the one shown, and a 
   el.spec = pie;
   expect(errors).toHaveBeenCalledTimes(1);
   expect(el.spec).toBe(pie);
+});
+
+test('a bar whose onLayout or onGeometry sets another spec tells the element only what the one shown has', () => {
+  for (const before of [undefined, pieSpec({}), barSpec({})]) {
+    const el = elementOf();
+    const got: (Geometry | undefined)[] = [];
+    const onGeometry = (g?: Geometry) => void got.push(g);
+    if (before) el.spec = before;
+    const pie = pieSpec({ onGeometry });
+    el.spec = barSpec({ onGeometry, yAxis: { domain: [0, 20] }, onLayout: () => (el.spec = pie) });
+    expect(el.spec).toBe(pie);
+    expect(got).toEqual([]);
+    el.spec = barSpec({
+      onGeometry: (g?: Geometry) => {
+        got.push(g);
+        el.spec = pie;
+      },
+    });
+    expect(el.spec).toBe(pie);
+    expect(got.map(g => !!g)).toEqual([true, false]);
+    el.spec = barSpec({ onGeometry });
+    expect(got).toHaveLength(3);
+  }
+});
+
+test('the element tells nothing of a bar whose first onLayout throws, and keeps one whose onGeometry throws in place of another chart', () => {
+  const boom = () => {
+    throw new Error('boom');
+  };
+  define({ other: ((el: HTMLElement, props: never) => barChart(el, props)) as typeof barChart });
+  const el = elementOf();
+  const errors = vi.fn();
+  el.addEventListener('swift-plot-error', errors);
+  const onGeometry = vi.fn();
+  const thrower = vi.fn(boom);
+  el.spec = barSpec({ onGeometry, onLayout: boom });
+  expect(el.spec).toBeUndefined();
+  el.spec = barSpec({ onGeometry: thrower });
+  expect(el.spec).toBeUndefined();
+  expect(el.shadowRoot!.querySelector('canvas')).toBeNull();
+  expect([onGeometry.mock.calls.length, thrower.mock.calls.length, errors.mock.calls.length]).toEqual([
+    0, 1, 2,
+  ]);
+
+  const shown = barSpec({ onGeometry });
+  el.spec = shown;
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  el.spec = { chart: 'other', props: bars({ onGeometry, data: rowsOf(1), onLayout: boom }) };
+  expect(el.spec).toBe(shown);
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  const kept = { chart: 'other', props: bars({ onGeometry: thrower }) };
+  el.spec = kept;
+  expect(el.spec).toBe(kept);
+  expect([thrower.mock.calls.length, errors.mock.calls.length]).toEqual([2, 4]);
+  expect(el.shadowRoot!.querySelectorAll('canvas').length).toBeGreaterThan(0);
+  el.spec = pieSpec({ onGeometry });
+  expect(onGeometry.mock.calls.slice(1)).toEqual([[undefined]]);
 });
 
 test("a wrapper's onOverlayGeometry is told before the layout, with whether one follows, apart from onGeometry", () => {

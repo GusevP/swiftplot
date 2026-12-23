@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import '../../core/src/geometry.js';
 import { arcs, bar } from 'swiftplot';
+import { barChart } from 'swiftplot/charts';
 import { BarChart, Plot } from '../src/index.js';
 import { act, host, render } from './helpers.js';
 
@@ -46,23 +47,28 @@ test('children place a node on each bar from the geometry, the same nodes after 
   const children = nodes(seen);
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
-  const r = mount(node({}, children), el);
+  const onLayout = vi.fn();
+  const r = mount(node({ onLayout }, children), el);
   const first = [...r.el.querySelectorAll('b')];
   expect(first.map(b => b.id)).toEqual(['v-0', 'v-1', 'v-2']);
   await act(() => new Promise(requestAnimationFrame));
   const top = first[0]!.style.top;
   let count = seen.length;
-  r.rerender(node({ data: rowsOf(4, 8, 5) }, children));
+  r.rerender(node({ onLayout, data: rowsOf(4, 8, 5) }, children));
   expect(seen.length).toBe(count + 1);
   expect([...r.el.querySelectorAll('b')]).toEqual(first);
   expect(parseFloat(first[0]!.style.top)).toBeLessThan(parseFloat(top));
 
   count = seen.length;
+  const laid = onLayout.mock.calls.length;
   el.style.width = '400px';
-  await act(() => expect.poll(() => seen.length).toBeGreaterThan(count));
+  // React 18 holds the render until act() ends, so what is awaited inside it is the chart's own report.
+  await act(() => expect.poll(() => onLayout.mock.calls.length).toBeGreaterThan(laid));
   expect(seen.length).toBe(count + 1);
   expect(seen.at(-1)![0].width).toBe(400);
-  r.rerender(node({ data: rowsOf(4, 8, 5), margin: { top: 10, right: 50, bottom: 20, left: 30 } }, children));
+  r.rerender(
+    node({ onLayout, data: rowsOf(4, 8, 5), margin: { top: 10, right: 50, bottom: 20, left: 30 } }, children),
+  );
   for (const [{ width, height, margin }, geometry] of seen)
     expect(geometry!.plot).toEqual({
       x1: margin.left,
@@ -70,6 +76,17 @@ test('children place a node on each bar from the geometry, the same nodes after 
       y1: margin.top,
       y2: height - margin.bottom,
     });
+});
+
+test("a Plot of a chart's spec calls its onGeometry once a change, with what its children get", () => {
+  const seen: Drawn[] = [];
+  const children = nodes(seen);
+  const onGeometry = vi.fn();
+  const spec = barChart.spec({ ...props(), width: 300, height: 200, onGeometry });
+  const r = mount(h(Plot, { ...spec, children }));
+  r.rerender(h(Plot, { ...spec, focused: 'v', children }));
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  expect(onGeometry.mock.calls[0]![0]).toBe(seen.at(-1)![1]);
 });
 
 test('state set from onGeometry beside inline data, an inline axis and an inline text function settles', () => {
