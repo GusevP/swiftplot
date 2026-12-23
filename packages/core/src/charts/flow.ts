@@ -151,7 +151,10 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
     labels !== undefined &&
     (!plain(labels) ||
       Array.isArray(labels) ||
-      Object.getOwnPropertyNames(labels).some(k => typeof labels[k] !== 'string'))
+      // A getter that gives null is no name, though its key stays.
+      Object.entries(Object.getOwnPropertyDescriptors(labels)).some(
+        ([k, d]) => typeof (labels[k] ?? (d.get && '')) !== 'string',
+      ))
   )
     throw new Error(`${SANKEY}: labels takes an object of names by node id`);
   const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>

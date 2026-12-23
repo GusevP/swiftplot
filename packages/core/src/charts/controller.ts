@@ -87,28 +87,49 @@ export type EasyChart<P> = {
   refresh(): void;
 };
 
-/** The nulls with a meaning of their own: those a type takes, and a rule's x, which then places nothing. */
-const NULLS = /^(data|focused|pointer|selected|boxPlotChart|(a11y|table|tooltip)\.missing|rules\.x)$/;
+/** The nulls with a meaning of their own: those a type takes. */
+const NULLS = /^(data|focused|pointer|selected|boxPlotChart|(a11y|table|tooltip)\.missing)$/;
+/** The lists that hold options; any other is data, which can be a million rows long. */
+const LISTS = /^(rules|zones|lines|bars|y2?[.LB])/;
+/** The options whose functions the library calls on the object that holds them. */
+const CALLED = /^(a11y|loupe|table|tooltip)\./;
 /**
- * Props with every other null read as left out, in nested options too; themselves where they hold none. At the top the
- * key stays, as undefined, so that update() clears the option. `deep` reaches a rule's text and ends a cycle.
+ * Props with every other null, inherited or given by a getter too, read as left out, in nested options as well; the
+ * same object where it holds no null and no getter. A getter runs only as its option is read, and it and a method run
+ * on the app's own object. At the top the key stays, as undefined, so that update() clears the option. `deep` reaches
+ * a rule's text and ends a cycle.
  */
 export const without = <T>(v: T, name: string, root = '', deep = 5): T => {
-  if (!deep || isLink(v) || !plain(v)) return v;
-  const list = Array.isArray(v);
-  let out: Record<string, unknown> = v;
-  for (const [k, { value }] of Object.entries(Object.getOwnPropertyDescriptors(v))) {
-    const at = root ? root + k : k === 'x' ? name : k;
-    const now =
-      value === null && !list && !NULLS.test(at)
-        ? undefined
-        : without(value, name, root || k + '.', /^(data|marks)$/.test(at) ? 0 : deep - 1);
-    if (Object.is(now, value)) continue;
-    if (out === v) out = (list ? [...v] : { ...v }) as Record<string, unknown>;
-    out[k] = now;
-    if (root && now === undefined) delete out[k];
+  if (!deep || isLink(v)) return v;
+  if (Array.isArray(v)) {
+    if (!LISTS.test(root)) return v;
+    const list = v.map((e: unknown) => without(e, name, root, deep - 1));
+    return list.some((e, i) => !Object.is(e, v[i])) ? (list as T) : v;
   }
-  return out as T;
+  // A copy of a built-in, such as an Intl.Locale, would lack what it holds.
+  if ({}.toString.call(v) !== '[object Object]') return v;
+  const from = v as Record<string, unknown>;
+  const kept = Object.create(null) as PropertyDescriptorMap;
+  let same = true;
+  for (let o = from; o && o !== Object.prototype; o = Object.getPrototypeOf(o) as typeof from)
+    for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(o))) {
+      if (k in kept) continue;
+      const at = root ? root + k : k === 'x' ? name : k;
+      const get = (): unknown => {
+        const value = from[k];
+        if (value === null) return NULLS.test(at) ? value : undefined;
+        return typeof value === 'function' && (CALLED.test(at) || !plain(v))
+          ? value.bind(v)
+          : without(value, name, root || k + '.', at === 'data' ? 0 : deep - 1);
+      };
+      const own = o === v;
+      const enumerable = own && d.enumerable;
+      const value = d.get ? get : get();
+      same &&= !d.get && (typeof value === 'function' || Object.is(value, from[k]));
+      if (value !== undefined || !root || !own)
+        kept[k] = d.get ? { get, enumerable } : { value, enumerable, writable: true };
+    }
+  return same ? v : (Object.create(Object.getPrototypeOf(v) as object | null, kept) as T);
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;

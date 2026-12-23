@@ -79,10 +79,12 @@ picks a time axis, colours the series, and adds a tooltip and a legend. An axis 
 ### Every prop (there are no others)
 
 An option given as `null`, as JSON and databases give it, reads as left out, one inside another too (`xAxis: { label: null }`), and
-`update()` with `null` clears it as `undefined` does. `null` keeps a meaning of its own in `data` (no rows), in `focused`, `selected`
-and `pointer` (none), in `tooltip: { missing: null }` (the row is left out), in the `x` of `boxPlotChart` (one box) and in the `x`
-of a rule with no `y` or `y2` (nothing is drawn). `mount()`, `<Plot>`, the element and JSON specs read it the same way. The types
-take `undefined`. A `null` in the data or as an item of a list is no option and stays.
+`update()` with `null` does what `undefined` does: the option goes back to its default, but `hidden` and `view` are let go as they
+are, the series still hidden and the window still zoomed (`undefined` keeps `focused`, `selected` and `pointer` too).
+`null` keeps a meaning of its own in `data` (no rows), in `focused`, `selected` and `pointer` (none), in `tooltip: { missing: null }` (a line's gap leaves its row out, or writes the ends alone where the
+row has both error bar ends; in mode `'nearest'` a radar's spoke and an error bar's row with no value write an empty value) and in the
+`x` of `boxPlotChart` (one box). `mount()`, `<Plot>`, the element and JSON specs read it the same way. The types take `undefined`. A
+`null` in the data or as an item of a list is no option and stays.
 
 Every chart takes:
 
@@ -633,9 +635,9 @@ the fields with their kinds and says which prop to pass.
 | bar | `text.overlap takes 'drop'`, `bar: textOverlap takes 'drop'` | a `text.overlap` given to `barChart`, or a `textOverlap` given to `bar()`, other than `'drop'`, with rows or without | pass `'drop'`, or leave it out |
 | bar | `bar: textFormat takes a function` | a `textFormat` given to `bar()` that is not a function | pass a function of the value alone, or leave it out |
 | line, combo | `dashFrom takes a finite x` | a `dashFrom` that is not a value of the x axis, such as a category it does not have, or a `fromX` given to `dashed()` that is not a finite number | pass an x of the axis |
-| line, area, bar, scatter, combo | `takes x, y or y2` | a rule or a zone with none of them | give it `x`, `y` or `y2` |
+| line, area, bar, scatter, combo | `takes x, y or y2` | a rule or a zone with none of them, or with null as each it has | give it `x`, `y` or `y2` |
 | line, area, bar, scatter, combo | `takes y2 on a chart with a second y axis` | a rule or a zone on `y2` on a chart with no `y2` field (`y2Lines` or `y2Bars` on a combo), with data or without | name a field in `y2`, or in `y2Lines` or `y2Bars` on a combo, or move the rule or the zone to `y` |
-| bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y` or `y2`, or an `x` that is a category, a date or null | give it a number as `x` |
+| bar | `takes only x, in numbers, on a horizontal chart` | with `horizontal`, a rule or a zone on `y` or `y2`, or an `x` that is a category or a date, or a zone's with an end of null | give it a number as `x` |
 | line, area, bar, scatter, combo | `x takes a number, a string or a Date` | a rule's `x`, or either end of a zone's `x`, that is another value, such as an object, a list or `true`, with `horizontal` too | pass a number; on an upright chart also a date as a `Date` or text, or a category of the x axis |
 | line, area, bar, scatter, combo | `x takes a pair [from, to]` | a zone's `x` that is not a list of two ends, such as an object, a number, text or a list of one | pass `[from, to]`, each end a number, or on an upright chart also a date or a category of the x axis |
 | line, area, bar, scatter, combo | `y takes a pair [from, to]` | a zone's `y` that is not a list of two ends, such as a number or a list of one; a `y2` gets the same message under its own name | pass `[from, to]`, each end a number |

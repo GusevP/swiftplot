@@ -413,6 +413,16 @@ test("a spec's onGeometry on mount() is called once a change, with the snapshot 
   }
 });
 
+test('update() with a null onGeometry ends its calls, where one set again is called', () => {
+  const [first, second] = [vi.fn(), vi.fn()];
+  const chart = barChart(host(), { ...bars(), ...size, onGeometry: first } as never);
+  chart.update({ onGeometry: null } as never);
+  chart.update({ data: rowsOf(3, 4, 5) });
+  expect(first).toHaveBeenCalledTimes(1);
+  chart.update({ onGeometry: second });
+  expect(second).toHaveBeenCalledTimes(1);
+});
+
 test('a chart made again in its place, or put back after an update that fails, keeps its snapshot and tells nothing', () => {
   const el = host();
   const onGeometry = vi.fn();

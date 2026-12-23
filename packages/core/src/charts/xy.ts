@@ -414,7 +414,7 @@ function overlays(
       const what = `rules[${i}]`;
       const { x, y, y2, color, text, dash, width, dashed } = r as typeof r & { dashed?: unknown };
       const on =
-        x !== undefined && (x !== null || (y ?? y2) === undefined)
+        x !== undefined
           ? { x: at([x], what)[0]! }
           : y !== undefined
             ? lying

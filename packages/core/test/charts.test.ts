@@ -2,7 +2,13 @@ import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from 'vites
 import { userEvent } from 'vitest/browser';
 
 import { easyChart, type Shown } from '../src/charts/build.js';
-import { create, type Build, type ControllerProps, type EasyChart } from '../src/charts/controller.js';
+import {
+  create,
+  without,
+  type Build,
+  type ControllerProps,
+  type EasyChart,
+} from '../src/charts/controller.js';
 import {
   areaChart,
   barChart,
@@ -6461,7 +6467,7 @@ test('a rule or zone with an object x names itself, at build and on update, and 
   }
 });
 
-test('a rule or zone x given a Date, an ISO string, a category, or null as on 0.17, is placed as before', () => {
+test('a rule or zone x given a Date, an ISO string or a category, or a zone end of null as on 0.17, is placed as before', () => {
   const at = (o: Options) =>
     o.marks
       .filter(m => m.type === 'rule' || m.type === 'zone')
@@ -6471,7 +6477,7 @@ test('a rule or zone x given a Date, an ISO string, a category, or null as on 0.
     lineChart.spec({
       data: BOTH,
       y: 'sun',
-      rules: [{ x: new Date(day) }, { x: '2024-01-03' }, { x: null as never }],
+      rules: [{ x: new Date(day) }, { x: '2024-01-03' }],
       zones: [{ x: [new Date(day), '2024-01-03'] }, { x: [null as never, '2024-01-03'] }],
     }),
   );
@@ -6480,7 +6486,6 @@ test('a rule or zone x given a Date, an ISO string, a category, or null as on 0.
     [Number.NaN, Number.NaN],
     [day, undefined],
     [day + 864e5, undefined],
-    [Number.NaN, undefined],
   ]);
   const banded = at(
     barChart.spec({
@@ -20219,9 +20224,13 @@ test('with horizontal, a y rule or zone and a category as x throw, and update() 
       expect(() => barChart.spec({ ...base, horizontal: false, ...props } as never)).toThrow(end);
     }
   }
-  // A lying chart takes only numbers: null, undefined, text and a Date keep its own message.
-  for (const v of [null, 'a', '', new Date(0)]) for (const props of placed(v)) throws(props, flat);
-  for (const props of placed(undefined).slice(1)) throws(props, flat);
+  // A lying chart takes only numbers: text and a Date keep its own message, and so does an end of a zone left out.
+  for (const v of ['a', '', new Date(0)]) for (const props of placed(v)) throws(props, flat);
+  for (const v of [null, undefined]) {
+    const [rule, ...zones] = placed(v);
+    throws(rule!, /^barChart: rules\[0\] takes x, y or y2$/);
+    for (const props of zones) throws(props, flat);
+  }
   for (const x of [
     ['a', {}],
     [null, []],
@@ -30801,6 +30810,7 @@ const TAKEN: Record<string, unknown> = {
   zoom: true,
 };
 const HANDLERS = [
+  'onBrush',
   'onClick',
   'onGeometry',
   'onHiddenChange',
@@ -30839,6 +30849,7 @@ const BESIDE: Record<string, object> = {
   'histogram x': { data: PLACED.line.props['data' as never], x: 'v' },
   'line follow': { x: 'x', series: 'c', errorBars: undefined },
   'line xAxis': { x: 'x', series: 'c', errorBars: undefined },
+  'radar y': { data: ['p', 'q', 'r'].map((f, i) => ({ f, v: i + 1, w: 3 - i })), x: 'f', y: ['v', 'w'] },
   'sankey source': { source: 'source' },
   'sankey target': { target: 'target' },
   'sankey value': { value: 'value' },
@@ -30893,14 +30904,43 @@ const optionsIn = (kind: string) => {
   walk(defs[kind]!, '');
   return [...found];
 };
-const KEPT_NULL = /^(focused|tooltip\.missing|rules\[\]\.x)$/;
-/** `props` with `value` at `path`, in objects holding what they need. */
-const placing = (props: object, path: string, value: unknown, under = ''): object => {
+const KEPT_NULL = /^(focused|tooltip\.missing)$/;
+type Setting = (o: object, k: string) => object;
+const holding =
+  (value: unknown): Setting =>
+  (o, k) => ({ ...o, [k]: value });
+const lacking: Setting = (o, k) => Object.fromEntries(Object.entries(o).filter(([e]) => e !== k));
+/** `props` with the option at `path` as `set` puts it, in objects holding what they need. */
+const placing = (props: object, path: string, set: Setting, under = ''): object => {
   const [key, ...rest] = path.split('.');
-  const k = key!.replace('[]', '');
-  if (!rest.length) return { ...props, [k]: value };
-  const inner = placing(HELD[`${under}${k}`] ?? {}, rest.join('.'), value, k + ' ');
+  const k = key === '*' ? (under === 'labels ' ? 'p' : 'v') : key!.replace('[]', '');
+  if (!rest.length) return set(props, k);
+  const inner = placing(HELD[`${under}${k}`] ?? {}, rest.join('.'), set, k + ' ');
   return { ...props, [k]: key!.endsWith('[]') ? [inner] : inner };
+};
+const of = (proto: object, o: object) => Object.assign(Object.create(proto) as object, o);
+/** The objects an option can be null in, each beside the same one without it. */
+const NULLED: Record<string, [given: Setting, left: Setting]> = {
+  'a plain object': [holding(null), lacking],
+  'a frozen object': [(o, k) => Object.freeze({ ...o, [k]: null }), lacking],
+  'a getter': [
+    (o, k) => Object.defineProperty({ ...o }, k, { get: () => null, enumerable: true, configurable: true }),
+    lacking,
+  ],
+  "an instance's field": [(o, k) => of({}, { ...o, [k]: null }), (o, k) => of({}, lacking(o, k))],
+  "a class's getter": [
+    (o, k) => of(Object.defineProperty({}, k, { get: () => null }), lacking(o, k)),
+    (o, k) => of({}, lacking(o, k)),
+  ],
+};
+/** `v` as a lookup of each key reads it: undefined for a key it lacks, whatever its prototype. */
+const seenIn = (v: unknown, seen = new Map<unknown, unknown>()): unknown => {
+  if (!/Object|Array/.test({}.toString.call(v)) || ArrayBuffer.isView(v)) return v;
+  if (seen.has(v)) return seen.get(v);
+  const read: Record<string, unknown> = {};
+  seen.set(v, read);
+  for (const [k, e] of Object.entries(v as object)) if (e !== undefined) read[k] = seenIn(e, seen);
+  return read;
 };
 const outcomeOf = (run: () => unknown) => {
   try {
@@ -30909,20 +30949,6 @@ const outcomeOf = (run: () => unknown) => {
     return (e as Error).message;
   }
 };
-const missingIn = (props: object, path: string) => {
-  const cut = (v: unknown): unknown =>
-    Array.isArray(v)
-      ? v.map(cut)
-      : typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype
-        ? Object.fromEntries(
-            Object.entries(v)
-              .filter(([, e]) => e !== ABSENT)
-              .map(([k, e]) => [k, cut(e)]),
-          )
-        : v;
-  return cut(placing(props, path, ABSENT)) as object;
-};
-const ABSENT = Symbol('absent');
 const drawnIn = (el: HTMLElement) => [
   el.innerHTML.replace(/"swiftplot-\w+"/g, ''),
   ...[...el.querySelectorAll('canvas')].map(c => c.toDataURL()),
@@ -30939,13 +30965,14 @@ test.each(kinds)('%s: a null option reads as left out in the spec, nested ones t
   const wrong = optionsIn(kind)
     .concat(HANDLERS)
     .filter(path => !KEPT_NULL.test(path) && !(kind === 'boxPlot' && path === 'x'))
-    .flatMap(path => {
-      const props = besides(kind, path);
-      const [given, left] = [placing(props, path, null), missingIn(props, path)].map(p =>
-        outcomeOf(() => chart.spec(p)),
-      );
-      return sameData(given, left) ? [] : [`${path}: ${typeof given === 'string' ? given : 'differs'}`];
-    });
+    .flatMap(path =>
+      Object.entries(NULLED).flatMap(([where, sets]) => {
+        const props = besides(kind, path);
+        const [given, left] = sets.map(set => outcomeOf(() => seenIn(chart.spec(placing(props, path, set)))));
+        const said = typeof given === 'string' ? given : 'differs';
+        return sameData(given, left) ? [] : [`${path} in ${where}: ${said}`];
+      }),
+    );
   expect(wrong).toEqual([]);
 });
 
@@ -30981,6 +31008,383 @@ test.each(kinds)('%s: update() with a null option clears it as undefined does', 
     if (!sameData(given, left)) wrong.push(k + ': ' + (typeof given === 'string' ? given : 'differs'));
   }
   expect(wrong).toEqual([]);
+});
+
+// A value of each nested option that its default is not, by its path, else by its own name.
+const NESTED: Record<string, unknown> = {
+  ...TAKEN,
+  align: 'end',
+  'y2Axis.align': 'zero',
+  angle: 0,
+  at: 'cap',
+  axes: 'y',
+  'errorBars.axis': 'x',
+  border: '#ff0000',
+  caption: 'told',
+  cap: 12,
+  color: '#ff0000',
+  'colors.*': '#ff0000',
+  compactDisplay: 'long',
+  currency: 'EUR',
+  currencyDisplay: 'code',
+  currencySign: 'accounting',
+  'dashes.*': [8, 8],
+  days: 2,
+  domain: [-7, 23],
+  drag: 'shift',
+  duration: 5,
+  enter: 'fade',
+  every: 2,
+  family: 'monospace',
+  field: 'v',
+  fit: 'all',
+  'font.annotation': { size: 20 },
+  'font.axisTitle': { size: 20 },
+  'font.dataLabel': { size: 20 },
+  'font.legend': { size: 20 },
+  'font.tick': { size: 20 },
+  'center.font': { size: 20 },
+  format: { style: 'percent' },
+  from: '#00ff00',
+  gap: 12,
+  'group.*': 'g',
+  grid: '#ff0000',
+  hatch: true,
+  high: 'hi',
+  ids: ['v'],
+  integer: true,
+  key: 'nulls',
+  label: 'told',
+  'labels.*': 'P',
+  last: true,
+  left: 30,
+  bottom: 30,
+  right: 30,
+  top: 30,
+  low: 'lo',
+  max: 3,
+  maxTicks: 2,
+  maximumFractionDigits: 3,
+  maximumSignificantDigits: 1,
+  min: 2,
+  minimumFractionDigits: 2,
+  minimumIntegerDigits: 3,
+  minimumSignificantDigits: 4,
+  localeMatcher: 'lookup',
+  mode: 'x',
+  'y2.field': 'w',
+  'lines.field': 'w',
+  'y2Lines.field': 'w',
+  'y2Bars.field': 'w',
+  muted: '#ff0000',
+  notation: 'scientific',
+  numberingSystem: 'arab',
+  open: '<',
+  to: '-',
+  'fill.to': '#ff00ff',
+  close: '>',
+  overlap: 'drop',
+  parts: ['grid'],
+  pin: true,
+  place: 'top-left',
+  prefix: 'told ',
+  reverse: true,
+  rotate: 45,
+  roundingIncrement: 1,
+  roundingMode: 'ceil',
+  roundingPriority: 'morePrecision',
+  rows: 1,
+  scale: 'log',
+  'shapes.*': 'star',
+  signDisplay: 'always',
+  size: 20,
+  'loupe.size': [60, 40],
+  step: 3,
+  style: 'italic',
+  surface: '#ff0000',
+  text: 'told',
+  'theme.text': '#ff0000',
+  tickPadding: 20,
+  ticks: [1],
+  timeZone: 'Asia/Tokyo',
+  title: { prefix: 'told ' },
+  toggle: false,
+  toward: 'left',
+  trailingZeroDisplay: 'stripIfInteger',
+  unit: 'day',
+  unitDisplay: 'long',
+  useGrouping: false,
+  utc: false,
+  value: 'told',
+  valueFormat: { style: 'percent' },
+  verticalAlign: 'bottom',
+  view: true,
+  weight: 700,
+  wheel: 'plain',
+  width: 5,
+  y: 2,
+  'zones.y': [1, 3],
+  y2: 2,
+  'zones.y2': [1, 3],
+  x: 1,
+  'zones.x': [0, 1],
+  zoom: 4,
+};
+const valueAt = (path: string) => {
+  const p = path.replaceAll('[]', '');
+  const own = p.endsWith('ormat.style') ? 'percent' : p.endsWith('ormat.unit') ? 'meter' : undefined;
+  return NESTED[p] ?? own ?? NESTED[p.split('.').at(-1)!];
+};
+/** What is drawn, at rest and with the pointer at three places. */
+const reading = (el: HTMLElement) => [
+  drawnIn(el),
+  ...[20, 50, 80].map(x => {
+    hover(el, x, 60);
+    return drawnIn(el);
+  }),
+];
+const shownBy = new Map<string, boolean>();
+// What a value of draws nothing of its own on any chart of PLACED: a gesture, a motion, a field of dates, a text or a
+// second axis these have not, or a format's key that says nothing of a percent.
+const UNSEEN = [
+  /^y2Axis\.integer$/,
+  /Axis\.fit$/,
+  /^xAxis\.(utc|timeZone|unit|every)$/,
+  /ormat\.(?!style|minimum|numberingSystem|notation|signDisplay)/,
+  /^text\.format\.minimumIntegerDigits$/,
+  /^(zoom|brush)\./,
+  /^theme\.grid$/,
+  /^legend\.rows$/,
+  /^animate\.duration$/,
+  /^font\.annotation/,
+  /^sync\.view$/,
+  /^tooltip\.interval(\.low|\.high)?$/,
+  /^(rules|zones)\[\]\.y2$/,
+  /^rules\[\]\.text\.align$/,
+  /^loupe\.zoom$/,
+  /^group\./,
+  /^text\.overlap$/,
+  /^bars(\[\])?\.hit$/,
+];
+// Refused with their values by the kinds they do not apply to, before a null comes.
+const REFUSED = /^(yAxis\.(reverse|scale)|tooltip\.mode)$/;
+
+test.each(kinds)('%s: update() with a null inside an option clears it as leaving it out does', kind => {
+  const el = host();
+  const easy = CHARTS[kind] as unknown as (el: HTMLElement, props: object) => EasyChart<object>;
+  const wrong: string[] = [];
+  const refused: string[] = [];
+  for (const path of optionsIn(kind).filter(p => /[.[]/.test(p) && !KEPT_NULL.test(p))) {
+    const top = path.split(/[.[]/)[0]!;
+    const props = besides(kind, path);
+    const having = (set: Setting) => ({ [top]: (placing(props, path, set) as Record<string, unknown>)[top] });
+    const prior = having(holding(valueAt(path)));
+    const after = (next: object) => {
+      const c = easy(el, props);
+      try {
+        c.update(prior);
+      } catch {
+        refused.push(path);
+      }
+      try {
+        return outcomeOf(() => (c.update(next), reading(el)));
+      } finally {
+        c.destroy();
+      }
+    };
+    const left = after(having(lacking));
+    for (const where of ['a plain object', 'a getter'])
+      if (!sameData(after(having(NULLED[where]![0])), left)) wrong.push(`${path} in ${where}`);
+    shownBy.set(path, !!shownBy.get(path) || !sameData(after(prior), left));
+  }
+  expect(wrong).toEqual([]);
+  expect(refused.filter(p => !REFUSED.test(p))).toEqual([]);
+});
+
+test('the values the nested options are cleared of show in what is drawn, but for the ones listed', ctx => {
+  if (
+    new Set(kinds.flatMap(optionsIn).filter(p => /[.[]/.test(p) && !KEPT_NULL.test(p))).size !== shownBy.size
+  )
+    ctx.skip('the tests of every kind above fill the map');
+  const unseen = [...shownBy].filter(([, shown]) => !shown).map(([path]) => path);
+  expect(unseen.filter(p => !UNSEEN.some(r => r.test(p)))).toEqual([]);
+});
+
+test('update() with a null callback ends what the one before it did', async () => {
+  const fired: string[] = [];
+  const said = (k: string) => () => void fired.push(k);
+  const ends = async (k: string, props: object, act: (el: HTMLElement) => unknown) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...BOX,
+      data: { x: [0, 1, 2, 3], v: [1, 3, 2, 4], w: [2, 1, 3, 1] },
+      x: 'x',
+      y: ['v', 'w'],
+      ...props,
+      [k]: said(`${k} at build`),
+    } as never);
+    const acted = async () => {
+      fired.length = 0;
+      await act(el);
+      c.update({ width: el.firstElementChild!.clientWidth + 1 });
+      return [...new Set(fired)];
+    };
+    expect(await acted()).toEqual([`${k} at build`]);
+    c.update({ [k]: null } as never);
+    expect(await acted(), k).toEqual([]);
+    c.update({ [k]: said(`${k} again`) });
+    expect(await acted()).toEqual([`${k} again`]);
+    c.update({ [k]: null } as never);
+    expect(await acted(), k).toEqual([]);
+  };
+  let x = 40;
+  await ends('onClick', {}, el => click(el, 50, 60));
+  await ends('onPointerChange', {}, el => hover(el, ++x, 60));
+  await ends('onHover', {}, el => hover(el, ++x, 60));
+  await ends('onLayout', {}, () => {});
+  await ends('onHiddenChange', { legend: true }, hideFirst);
+  await ends('onViewChange', { zoom: true }, zoomIn);
+  await ends('onBrush', { brush: true }, el => drag(el, [20, 50], [80, 50]));
+});
+
+test.each(['tooltip', 'sync', 'points', 'loupe', 'lineWidth'])(
+  'a getter giving null for %s is no option in the spec, at build and at update()',
+  k => {
+    const none = Object.defineProperty({}, k, { get: () => null, enumerable: true });
+    const given = (o: object) => Object.defineProperties(none, Object.getOwnPropertyDescriptors(o)) as never;
+    const props = { ...BOX, data: BOTH, y: 'sun' };
+    expect(sameData(lineChart.spec(given(props)), lineChart.spec(props as never))).toBe(true);
+    const [plain, el] = [host(), host()];
+    lineChart(plain, props as never);
+    const c = lineChart(el, given(props));
+    expect(drawnIn(el)).toEqual(drawnIn(plain));
+    c.update({ [k]: TAKEN[k] } as never);
+    c.update(Object.defineProperty({}, k, { get: () => null, enumerable: true }));
+    expect(drawnIn(el)).toEqual(drawnIn(plain));
+  },
+);
+
+test('a tooltip with a null beside its methods calls them on the object the app gave, private fields and all', () => {
+  class Counted {
+    #calls = 0;
+    title = null;
+    interval = null;
+    get missing() {
+      return null;
+    }
+    get mode() {
+      return null;
+    }
+    get calls() {
+      return this.#calls;
+    }
+    value(y: number) {
+      this.#calls++;
+      return `${y}u`;
+    }
+  }
+  const plain = {
+    title: null,
+    calls: 0,
+    value(y: number) {
+      this.calls++;
+      return `${y}u`;
+    },
+  };
+  for (const tooltip of [new Counted(), plain, Object.freeze(new Counted())]) {
+    const el = host();
+    const c = lineChart(el, {
+      ...BOX,
+      legend: false,
+      data: THOUSANDS,
+      x: 'n',
+      y: 'a',
+      tooltip: tooltip as never,
+    });
+    hover(el, internalsOf(c).xPx(3000), 50);
+    expect(tipRows(el)).toEqual(['3,000', 'a: 3u']);
+    expect(tooltip.calls).toBeGreaterThan(0);
+    expect(tooltip.title).toBeNull();
+    const before = tooltip.calls;
+    c.update({ tooltip: tooltip as never });
+    hover(el, internalsOf(c).xPx(2000), 50);
+    expect(tipRows(el)).toEqual(['2,000', 'a: 2u']);
+    expect(tooltip.calls).toBeGreaterThan(before);
+  }
+});
+
+test('a null beside a getter the chart never reads runs no getter, and Intl reads the rest through the prototype', () => {
+  const read = vi.fn(() => {
+    throw new Error('read');
+  });
+  const data = [{ c: 'a', p: 0.5 }];
+  const own = Object.defineProperty({ style: 'percent', currency: null }, 'other', {
+    get: read,
+    enumerable: true,
+  });
+  const under = Object.assign(
+    Object.create(Object.defineProperty({ style: 'percent' }, 'other', { get: read })),
+    {
+      currency: null,
+    },
+  ) as object;
+  for (const format of [own, under]) {
+    const el = host();
+    const c = barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p' });
+    c.update({ text: { format: format as never } });
+    expect(barTexts(el).map(l => l.text)).toEqual(['50%']);
+  }
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('a locale and a function beside a null are handed on as they are', () => {
+  const format = (v: number) => `${v}!`;
+  const seen: Record<string, unknown>[] = [];
+  const locale = new Intl.Locale('de-DE');
+  create(
+    host(),
+    { ...BOX, data: BOTH, lines: ['sun'], locale, yAxis: { format, label: null } } as never,
+    ((p: never, context: never) => (seen.push(p), comboBuild(p, context))) as Build<ControllerProps>,
+    'comboChart',
+  );
+  expect(seen[0]!.locale).toBe(locale);
+  expect((seen[0]!.yAxis as { format: unknown }).format).toBe(format);
+});
+
+test('a null walks no list of data: selected rows, marks, ticks, bins and hidden are never read', () => {
+  const list = (of: unknown[]) =>
+    new Proxy(of, {
+      // isLink() looks for a method of this name on every option.
+      get: (_, k) => {
+        if (k !== 'join') throw new Error(`read ${String(k)}`);
+      },
+      getOwnPropertyDescriptor: () => {
+        throw new Error('walked');
+      },
+      ownKeys: () => {
+        throw new Error('walked');
+      },
+    });
+  const rows = list([1]);
+  const given = {
+    dim: null,
+    selected: [{ id: 'a', rows }],
+    data: list([]),
+    marks: list([]),
+    bins: list([]),
+    hidden: list([]),
+    use: list([]),
+    colors: list([]),
+    order: list([]),
+    focused: { ids: list([]), pin: null },
+    xAxis: { ticks: list([]), domain: list([]), label: null },
+  };
+  const read = without(given, 'chart');
+  expect(read).not.toBe(given);
+  for (const k of ['selected', 'data', 'marks', 'bins', 'hidden', 'use', 'colors', 'order'] as const)
+    expect(read[k], k).toBe(given[k]);
+  expect(read.focused.ids).toBe(given.focused.ids);
+  expect(read.xAxis.ticks).toBe(given.xAxis.ticks);
 });
 
 test('a nested null given by update() reads as left out, and adding or removing one keeps the chart', () => {
@@ -31059,11 +31463,20 @@ test.each([
   expect(drawnIn(el)).not.toEqual(set);
 });
 
-test("a rule's x of null still places nothing alone, and gives way to a y beside it, as a zone's does", () => {
-  const spec = (rule: object) =>
-    lineChart.spec({ ...PLACED.line.props, rules: [rule] } as never).marks.at(-1)!.options;
-  expect(spec({ x: null, y: 2 })).toEqual(spec({ y: 2 }));
-  expect((spec({ x: null }) as { x: number }).x).toBeNaN();
+test("a rule's x of null reads as left out, at build and by update(), as a zone's does", () => {
+  const props = { ...BOX, data: BOTH, y: 'sun', y2: 'rain' };
+  const c = lineChart(host(), props as never);
+  for (const k of ['rules', 'zones']) {
+    const spec = (o: object) => lineChart.spec({ ...props, [k]: [o] } as never);
+    const y = k === 'rules' ? 2 : [1, 3];
+    for (const at of ['y', 'y2'])
+      expect(sameData(spec({ x: null, [at]: y }), spec({ [at]: y })), `${k} ${at}`).toBe(true);
+    for (const o of [{ x: null }, { x: null, y: null, y2: null }, {}]) {
+      const said = `lineChart: ${k}[0] takes x, y or y2`;
+      expect(() => spec(o)).toThrow(said);
+      expect(() => c.update({ [k]: [o] } as never)).toThrow(said);
+    }
+  }
 });
 
 test('mount() and mountBare() read a null option as left out, at build and by update()', () => {
@@ -31129,4 +31542,6 @@ test('mount() and mountBare() read a null option as left out, at build and by up
     return drawnIn(el);
   };
   expect(nested({ ...base.x, tickPadding: null, ticks: null })).toEqual(nested(base.x));
+  const got = Object.defineProperty({ ...base.x }, 'tickPadding', { get: () => null, enumerable: true });
+  expect(nested(got)).toEqual(nested(base.x));
 });
