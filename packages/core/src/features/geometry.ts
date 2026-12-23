@@ -1,6 +1,8 @@
 import { captures, idOf } from '../chart.js';
 import { every as everyPair, plain, sameData, typed } from '../equal.js';
 import { layers, ownerOf } from '../gl.js';
+import { rimOf, type DotsOptions } from '../marks/dots.js';
+import type { TicksOptions } from '../marks/ticks.js';
 import { from as raised } from '../scales/log.js';
 import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
 import { CURVE, moves } from './unprinted.js';
@@ -19,9 +21,12 @@ export type GeometryItem = {
   readonly kind: GeometryKind;
   /** The mark's `group`, or its `label`; undefined for a mark with neither. */
   readonly seriesId: string | undefined;
-  /** The body, where a node is anchored. */
+  /**
+   * The body, where a node is anchored: of a dot the square its radius reaches, whatever its shape, and of a row of a line
+   * or an area its marker, or with none a box of no size on the point.
+   */
   readonly box: Box;
-  /** Everything the item paints, such as a candle with its wick. */
+  /** Everything the item paints, such as a dot with its ring. */
   readonly ink: Box;
   /** Whether `ink` touches the plot. */
   readonly inView: boolean;
@@ -91,6 +96,8 @@ type Behind = {
   group?: (columns: MarkColumns, row: number) => number;
   /** In place of the mark's. */
   kind?: GeometryKind;
+  /** The radius in CSS pixels of the marker on each row of a line or an area that has a value of its own. */
+  marker?: number;
 };
 export type RowsOf = (mark: Mark) => Behind | undefined;
 
@@ -112,7 +119,7 @@ type Part = {
   options: Fields;
   origin: Fields & { stack?: string };
   copied: boolean;
-  edges?: Float64Array;
+  edges?: ReturnType<Boxes>;
   at?: Map<number, number>;
   grouped?: Uint32Array;
 };
@@ -177,6 +184,71 @@ const through = (a: Axis) => (v: number) => a.from!(v, a);
 const realOf = (a: Axis) =>
   !a.from ? itself : through(a.from === raised ? ({ ...a, format: undefined, scale: undefined } as Axis) : a);
 
+type Boxes = NonNullable<Mark['boxes']>;
+
+/** A box round each row's place, `across` CSS pixels to each side and `up` above and below: NaN for a row that draws nothing. */
+const around = (
+  { ox, kx, oy, ky, dpr }: Parameters<Boxes>[0],
+  x: Col,
+  y: Col,
+  across: (i: number) => number,
+  up = across,
+) => {
+  const box = new Float64Array(x.length * 4);
+  for (let i = 0; i < x.length; i++) {
+    const cx = ox + x[i]! * kx;
+    const cy = oy - y[i]! * ky;
+    const w = across(i) * dpr;
+    const h = up(i) * dpr;
+    box[i * 4] = cx - w;
+    box[i * 4 + 1] = cy - h;
+    box[i * 4 + 2] = cx + w;
+    box[i * 4 + 3] = cy + h;
+  }
+  return box;
+};
+
+/** Of dots(), and of ticks(), which have no `r`. */
+const dotBoxes: Boxes = (view, { x, value, r }, options) => {
+  if (!r) {
+    const { size, width = 1 } = options as TicksOptions;
+    const [half, up] = size && width ? [width / 2, Math.abs(size)] : [NaN, NaN];
+    return [
+      around(
+        view,
+        x!,
+        value,
+        () => half,
+        () => up,
+      ),
+    ];
+  }
+  const grown = (by: number) => around(view, x!, value, i => (r[i]! > 0 ? r[i]! + by : NaN));
+  const rim = rimOf(options as DotsOptions);
+  return rim > 0 ? [grown(0), grown(rim)] : [grown(0)];
+};
+
+const pointBoxes: Boxes = (view, { x, y, y1, value, own = value }, options) => {
+  const { marker = 0 } = options as { marker?: number };
+  return [
+    around(view, x!, y ?? value, i => {
+      if (y1 && !Number.isFinite(y1[i])) return NaN;
+      return Number.isFinite(own[i]) ? marker : 0;
+    }),
+  ];
+};
+
+/** What a line or an area would give of its rows: each at the y it is drawn to, on a stack the top of its layer. */
+const pointsOf = ({ type, options }: Mark, origin: Mark): Pick<Mark, 'inputs' | 'boxes'> | undefined => {
+  if (type !== 'line' && type !== 'area') return undefined;
+  const { x, y, y1, y2 = y } = options as { [K in 'x' | 'y' | 'y1' | 'y2']?: Col };
+  if (!isList(x) || !isList(y2)) return undefined;
+  const { y: value } = origin.options as { y?: Col };
+  // Both edges of a stack's layer are finite wherever its top is.
+  const columns = value ? { x, value, ...(value !== y2 && { y: y2 }) } : { x, value: y2, y1 };
+  return { inputs: { kind: 'point', valueAxis: 'y', columns }, boxes: pointBoxes };
+};
+
 const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
   const laid = chart.laid();
   if (!laid || !laid.axes.length) return undefined;
@@ -192,18 +264,20 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
   const marks = chart.marks().map((mark): Drawn => {
     const origin = chart.origin(mark);
     const options = inert(mark.options);
-    const { kind, valueAxis, columns } = mark.inputs ?? {};
+    const points = pointsOf(mark, origin);
+    const { inputs, boxes } = points ?? mark;
+    const { kind, valueAxis, columns } = inputs ?? {};
     const behind = rowsOf?.(origin) ?? {};
     const part: Part = {
       id: idOf(mark),
       kind: behind.kind ?? kind,
       valueAxis,
-      boxes: mark.boxes,
+      boxes: boxes ?? (kind === 'dot' ? dotBoxes : undefined),
       y: chart.yAxis(mark) === 'y2' ? 2 : 1,
       rows: behind.rows,
       group: behind.group,
       columns: columns && { ...columns, ...behind.columns },
-      options,
+      options: points && behind.marker ? { ...options, marker: behind.marker } : options,
       origin: settings(origin.options),
       copied: false,
     };
@@ -413,7 +487,7 @@ const snapshot = (picture: Picture): Geometry => {
       !!edges &&
       Number.isInteger(row) &&
       (k.rows as Col | undefined)?.[row] !== -1 &&
-      [0, 1, 2, 3].every(e => Number.isFinite(edges[row * 4 + e]))
+      [0, 1, 2, 3].every(e => Number.isFinite(edges[0][row * 4 + e]))
     );
   };
   const keyOf = (m: number, row: number) => `${id}:${m}:${row}` as GeometryKey;
@@ -421,18 +495,20 @@ const snapshot = (picture: Picture): Geometry => {
     const [of, m, row] = key.split(':');
     return of === id ? { k: parts[Number(m)]!, row: Number(row) } : undefined;
   };
-  const boxOf = (k: Part, row: number): Box => {
-    const [x1, y1, x2, y2] = edgesOf(picture, k)!.subarray(row * 4, row * 4 + 4);
+  const boxOf = (edges: Float64Array, row: number): Box => {
+    const [x1, y1, x2, y2] = edges.subarray(row * 4, row * 4 + 4);
     return Object.freeze({ x1: x1! / density, x2: x2! / density, y1: y1! / density, y2: y2! / density });
   };
-  // A side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's edge.
-  const meets = (a: number, b: number, lo: number, hi: number) => {
-    const slack = b > a ? -1e-6 : 0.5 / density + 1e-6;
+  // A bar's side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's edge.
+  const meets = (kind: GeometryKind, a: number, b: number, lo: number, hi: number) => {
+    const slack = b > a ? -1e-6 : (kind === 'point' ? 0 : 0.5 / density) + 1e-6;
     return b >= lo - slack && a <= hi + slack;
   };
   const itemOf = (m: number, row: number): GeometryItem => {
     const k = parts[m]!;
-    const box = boxOf(k, row);
+    const [edges, wide] = edgesOf(picture, k)!;
+    const box = boxOf(edges, row);
+    const ink = wide ? boxOf(wide, row) : box;
     const { value, own, x1, x2 } = k.columns!;
     const v = (own ?? value)[row]!;
     const real = own ? itself : axes[k.valueAxis === 'x' ? 0 : k.y]!.real;
@@ -443,8 +519,9 @@ const snapshot = (picture: Picture): Geometry => {
       kind: k.kind!,
       seriesId: k.id,
       box,
-      ink: box,
-      inView: meets(box.x1, box.x2, plot.x1, plot.x2) && meets(box.y1, box.y2, plot.y1, plot.y2),
+      ink,
+      inView:
+        meets(k.kind!, ink.x1, ink.x2, plot.x1, plot.x2) && meets(k.kind!, ink.y1, ink.y2, plot.y1, plot.y2),
       value: Number.isFinite(v) ? real(v) : null,
       ...(from !== undefined && { row: from }),
       ...(stack !== undefined && { stack }),
@@ -456,7 +533,7 @@ const snapshot = (picture: Picture): Geometry => {
     if (all) return all;
     const items: GeometryItem[] = [];
     parts.forEach((k, m) => {
-      const n = (edgesOf(picture, k)?.length ?? 0) / 4;
+      const n = (edgesOf(picture, k)?.[0].length ?? 0) / 4;
       for (let row = 0; row < n; row++) {
         const item = drew(k, row) && itemOf(m, row);
         if (item && item.inView) items.push(item);
@@ -482,7 +559,7 @@ const snapshot = (picture: Picture): Geometry => {
     box(...[of, row]: [string, number?]) {
       const key = row === undefined ? (of as GeometryKey) : keysOf(row, of)[0];
       const at = key && find(key);
-      return at ? boxOf(at.k, at.row) : undefined;
+      return at ? boxOf(edgesOf(picture, at.k)![0], at.row) : undefined;
     },
     plot,
     transition,

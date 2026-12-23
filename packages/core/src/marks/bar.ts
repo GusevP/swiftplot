@@ -390,7 +390,7 @@ function boxes(
 const atRest: NonNullable<Mark['boxes']> = (view, columns, options) => {
   const { slot } = options as Laid;
   const of = { ...options, slot: slot && { ...slot, at: columns.at } } as Laid;
-  return boxes(cut(of, columns as MarkColumns & Bounds, view), view, gapsOf(of, view.dpr));
+  return [boxes(cut(of, columns as MarkColumns & Bounds, view), view, gapsOf(of, view.dpr))];
 };
 
 /** Each bar's box across as drawn in this view, the value axis left at 0. A lying bar needs `oy` and `ky`. */

@@ -254,15 +254,16 @@ export type Mark = {
   inputs?: { kind: GeometryKind; valueAxis: 'x' | 'y'; columns: MarkColumns };
   /**
    * The left, top, right and bottom of each row in device pixels as the mark draws it at rest in this view, not finite
-   * for a row that draws nothing. It reads copies of `inputs.columns` and of the mark's `options` without
-   * their functions, and no column else. A geometry held after the chart is gone keeps it: it closes over nothing of the mark.
+   * for a row that draws nothing; then, where that is more, of all it paints of each. It reads copies of `inputs.columns`
+   * and of the mark's `options` without their functions, and no column else. A geometry held after the chart is gone keeps
+   * it: it closes over nothing of the mark. Left out on a dot, whose columns and options say it all.
    */
   boxes?(
     this: void,
     view: Pick<View, 'ox' | 'kx' | 'oy' | 'ky' | 'dpr'>,
     columns: MarkColumns,
     options: object,
-  ): Float64Array;
+  ): [box: Float64Array, ink?: Float64Array];
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.

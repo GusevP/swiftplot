@@ -2,7 +2,16 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import { cdp } from 'vitest/browser';
 
 import { create } from '../src/charts/controller.js';
-import { barChart, comboChart, histogramChart, lineChart, mount, pieChart } from '../src/charts/index.js';
+import {
+  areaChart,
+  barChart,
+  comboChart,
+  histogramChart,
+  lineChart,
+  mount,
+  pieChart,
+  scatterChart,
+} from '../src/charts/index.js';
 import { define, type Spec } from '../src/element/index.js';
 import { geometry, geometryOf, type Geometry, type GeometryItem } from '../src/geometry.js';
 import { captures } from '../src/chart.js';
@@ -1089,7 +1098,7 @@ test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) 
   ],
   [
     'mount() with WebGL dots, animated',
-    1,
+    5,
     (el, own) => mount(el, { ...marked(), ...size, animate: true, marks: beside(2), ...own } as never),
   ],
   [
@@ -1144,9 +1153,28 @@ test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) 
   ],
   [
     'lineChart() with a log axis',
-    0,
+    3,
     (el, own) => lineChart(el, { ...bars(), ...size, yAxis: { scale: 'log' }, ...own } as never),
   ],
+  [
+    'a stacked areaChart() with points',
+    4,
+    (el, own) =>
+      areaChart(el, {
+        ...bars({
+          data: [
+            { k: 1, p: 1, q: 2 },
+            { k: 2, p: 2, q: 1 },
+          ],
+          y: ['p', 'q'],
+          stack: true,
+          points: true,
+        }),
+        ...size,
+        ...own,
+      } as never),
+  ],
+  ['scatterChart()', 3, (el, own) => scatterChart(el, { ...bars(), ...size, ring: 2, ...own } as never)],
 ])('a geometry of %s held past the chart keeps nothing of it alive, read or not', async (_, items, make) => {
   const run = (told: boolean, reading: boolean) => {
     const got: (Geometry | undefined)[] = [];
@@ -1697,4 +1725,225 @@ test("plot() of a histogram's spec has its bins, and a bar of the app beside the
     ['bar', 'own', 1],
   ]);
   expect(made.keysOf(1).map(k => [...(made.rowsOf(k) as Uint32Array)])).toEqual([[0, 1]]);
+});
+
+/** Rows out of order in x, one with no x and one with no q. */
+const shuffled = [
+  { k: 3, p: 3, q: 1 },
+  { k: null, p: 9, q: 9 },
+  { k: 1, p: 6, q: null },
+  { k: 2, p: 1, q: 4 },
+];
+const POINTS: Drew[] = [
+  ['p', 0, 3],
+  ['p', 2, 6],
+  ['p', 3, 1],
+  ['q', 0, 1],
+  ['q', 3, 4],
+];
+const apart = [
+  { k: 2, s: 'p', v: 3 },
+  { k: 1, s: 'q', v: 4 },
+  { k: 1, s: 'p', v: 6 },
+  { k: 3, s: 'q', v: 1 },
+];
+const APART: Drew[] = [
+  ['p', 0, 3],
+  ['p', 2, 6],
+  ['q', 1, 4],
+  ['q', 3, 1],
+];
+/** Where a value and an x are on the chart, by the app's own numbers. */
+const placeOf = ({ x1, x2, y1, y2 }: Geometry['plot'], k: number, v: number) => [
+  x1 + ((x2 - x1) * k) / 4,
+  y2 - ((y2 - y1) * v) / 20,
+];
+const spotOf = ({ box }: GeometryItem) => [(box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2];
+
+test.each<[string, typeof lineChart, object, Drew[], tops?: Record<string, number>]>([
+  ['lineChart()', lineChart, { data: shuffled, y: ['p', 'q'] }, POINTS],
+  ['a joined lineChart()', lineChart, { data: shuffled, y: ['p', 'q'], join: true }, POINTS],
+  ['a lineChart() of long data', lineChart, { data: apart, y: 'v', series: 's' }, APART],
+  ['an areaChart()', areaChart as never, { data: shuffled, y: ['p', 'q'] }, POINTS],
+  [
+    'a stacked areaChart()',
+    areaChart as never,
+    { data: shuffled, y: ['p', 'q'], stack: true },
+    [...POINTS, ['q', 2, null]],
+    { 'q 0': 4, 'q 3': 5, 'q 2': 6 },
+  ],
+  [
+    'a stacked areaChart() of long data',
+    areaChart as never,
+    { data: apart, y: 'v', series: 's', stack: true },
+    [...APART, ['p', undefined, null], ['q', undefined, null]],
+    { 'q 1': 10, 'q 3': 1 },
+  ],
+  [
+    'a cumulative lineChart()',
+    lineChart,
+    { data: shuffled, y: ['p', 'q'], cumulative: true },
+    [...POINTS, ['q', 2, null]],
+    { 'p 2': 6, 'p 3': 7, 'p 0': 10, 'q 2': 0, 'q 3': 4, 'q 0': 5 },
+  ],
+  ['a comboChart()', comboChart as never, { data: shuffled, lines: ['p', 'q'] }, POINTS],
+])(
+  'the points of %s are found by the row of the data, with a marker where one is drawn',
+  (_, chart, own, want, tops = {}) => {
+    const { data } = own as { data: { k: number | null }[] };
+    densities(() => {
+      for (const points of [false, { r: 5, shape: 'square' }]) {
+        const el = host();
+        const made = geometryOf(
+          chart(el, {
+            x: 'k',
+            xAxis: { domain: [0, 4] },
+            yAxis: { domain: [0, 20] },
+            ...own,
+            ...frame,
+            ...size,
+            points,
+            legend: false,
+          } as never),
+        )!;
+        const items = made.items();
+        expect(texts(items.map(i => [i.seriesId, i.row, i.value]))).toEqual(texts(want));
+        for (const i of items) {
+          expect(i.kind).toBe('point');
+          const side = points && i.value !== null ? 10 : 0;
+          expect([i.box.x2 - i.box.x1, i.box.y2 - i.box.y1]).toEqual(
+            [side, side].map(v => expect.closeTo(v)),
+          );
+          if (i.row === undefined) continue;
+          const top = tops[`${i.seriesId} ${i.row}`] ?? i.value!;
+          const place = placeOf(made.plot, data[i.row]!.k!, top);
+          expect(spotOf(i)).toEqual(place.map(v => expect.closeTo(v)));
+          expect(made.box(i.seriesId!, i.row)).toEqual(i.box);
+          expect(made.keysOf(i.row, i.seriesId)).toEqual([i.key]);
+          expect(made.rowsOf(i.key)).toEqual([i.row]);
+        }
+        for (const id of ['p', 'q'])
+          for (let row = -1; row <= data.length; row++)
+            if (!want.some(w => w[0] === id && w[1] === row)) expect(made.keysOf(row, id)).toEqual([]);
+      }
+    });
+  },
+);
+
+test('the marker of a lineChart() is painted in the box of its point, and a new radius is reported', () => {
+  densities(() => {
+    const el = host();
+    const got: Geometry[] = [];
+    const props = (r: number) => ({
+      data: [{ k: 2, v: 5 }],
+      x: 'k',
+      y: 'v',
+      xAxis: { domain: [0, 4] },
+      yAxis: { domain: [0, 10] },
+      ...frame,
+      ...size,
+      grid: false,
+      colors: ['red'],
+      points: { r },
+      onGeometry: (g?: Geometry) => got.push(g!),
+    });
+    const chart = lineChart(el, props(8) as never);
+    chart.update(props(8) as never);
+    chart.update(props(12) as never);
+    expect(got.map(g => g.items().map(i => Math.round(i.box.x2 - i.box.x1)))).toEqual([[16], [24]]);
+    const { box } = got[1]!.items()[0]!;
+    const read = snapshot(el);
+    const [x, y] = [(box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2];
+    for (const [from, dx, dy] of [
+      [box.x1, 1, 0],
+      [box.x2, -1, 0],
+    ] as const) {
+      expect(reddish(read(from + 1.5 * dx, y + dy))).toBe(true);
+      expect(reddish(read(from - 1.5 * dx, y + dy))).toBe(false);
+    }
+    expect([reddish(read(x, box.y1 + 1.5)), reddish(read(x, box.y1 - 1.5))]).toEqual([true, false]);
+  });
+});
+
+test('an earlier period and a last-value dot: points of each series by its own rows, and no item for the dot', () => {
+  const data = [1, 2, 3, 4].map(d => ({ at: `2026-03-0${d}`, v: d }));
+  const made = geometryOf(
+    lineChart(host(), { data, x: 'at', y: 'v', compare: { days: 2 }, ...frame, ...size } as never),
+  )!;
+  expect(made.items().map(i => [i.kind, i.seriesId, i.row, i.value])).toEqual([
+    ['point', 'v', 2, 3],
+    ['point', 'v', 3, 4],
+    ['point', 'previous', 0, 1],
+    ['point', 'previous', 1, 2],
+  ]);
+  expect(made.box('previous', 0)!.x1).toBe(made.box('v', 2)!.x1);
+  for (const chart of [lineChart, areaChart])
+    for (const stack of chart === areaChart ? [false, true] : [false]) {
+      const props = { data: rowsOf(2, 8, 5), x: 'k', y: 'v', stack, sparkline: { last: true }, ...size };
+      const own = geometryOf((chart as typeof lineChart)(host(), props as never))!;
+      expect(own.items().map(i => [i.kind, i.row])).toEqual([0, 1, 2].map(row => ['point', row]));
+    }
+});
+
+test('the dots of a scatterChart() are found by the row of the data, by field, shape and ring, as ticks and on a log axis', () => {
+  const data = [
+    { k: 3, v: 4, n: 6 },
+    { k: null, v: 9, n: 6 },
+    { k: 1, v: 1, n: 0 },
+    { k: 2, v: 10, n: 9 },
+    { k: 2, v: null, n: 9 },
+  ];
+  const draw = (own: object) =>
+    geometryOf(
+      scatterChart(host(), {
+        data,
+        x: 'k',
+        y: 'v',
+        xAxis: { domain: [0, 4] },
+        yAxis: { domain: [0, 20] },
+        ...frame,
+        ...size,
+        ...own,
+      } as never),
+    )!;
+  const all = [
+    [0, 4, 8, 8],
+    [2, 1, 8, 8],
+    [3, 10, 8, 8],
+  ];
+  const seen = (made: Geometry, side: 'box' | 'ink' = 'box') =>
+    made.items('v').map(i => {
+      expect(i.kind).toBe('dot');
+      expect(made.box('v', i.row!)).toEqual(i.box);
+      const b = i[side];
+      return [i.row, i.value, ...[b.x2 - b.x1, b.y2 - b.y1].map(v => Math.round(v * 10) / 10)];
+    });
+  expect(seen(draw({}))).toEqual(all);
+  for (const { row, box } of draw({}).items()) {
+    const { k, v } = data[row!]!;
+    expect(spotOf({ box } as GeometryItem)).toEqual(
+      placeOf(draw({}).plot, k!, v!).map(n => expect.closeTo(n)),
+    );
+  }
+  expect(seen(draw({ shape: 'star' }))).toEqual(all);
+  expect(
+    seen(draw({ yAxis: { scale: 'log' } })).map(([row, v]) => [row, Math.round((v as number) * 1e9) / 1e9]),
+  ).toEqual(all.map(([row, v]) => [row, v]));
+  const ringed = draw({ ring: 3 });
+  expect([seen(ringed), seen(ringed, 'ink')]).toEqual([all, all.map(([row, v]) => [row, v, 11, 11])]);
+  expect(seen(draw({ r: 'n' }))).toEqual([
+    [0, 4, 12, 12],
+    [3, 10, 18, 18],
+  ]);
+  expect(seen(draw({ shape: 'tick', tickWidth: 2 }))).toEqual(all.map(([row, v]) => [row, v, 2, 8]));
+});
+
+test("plot() of a lineChart's spec has its points with their markers, by the row of the data", () => {
+  const spec = lineChart.spec({ data: shuffled, x: 'k', y: 'p', points: true, ...frame, ...size } as never);
+  const made = geometryOf(plot(host(), spec))!;
+  expect(made.items().map(i => [i.kind, i.row, Math.round(i.box.x2 - i.box.x1)])).toEqual([
+    ['point', 2, 6],
+    ['point', 3, 6],
+    ['point', 0, 6],
+  ]);
 });

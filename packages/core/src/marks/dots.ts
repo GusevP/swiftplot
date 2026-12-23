@@ -57,6 +57,17 @@ export function checkShape(shape: string, name = 'shape') {
     throw new RangeError(`${name} takes 'circle', 'square', 'triangle', 'star' or 'star4'`);
 }
 
+/** How far every edge lies from the middle, per unit of r: an outline w wide round the glyph is r grown by w / near. */
+const nearOf = (shape: DotShape) => {
+  if (shape === 'circle') return 1;
+  const [corner, inner] = GLYPHS[shape];
+  const half = Math.PI / corner;
+  return (inner * Math.sin(half)) / Math.hypot(inner * Math.cos(half) - 1, inner * Math.sin(half));
+};
+/** How much further than r a ring's outline reaches, in CSS pixels. */
+export const rimOf = ({ ring = 0, shape = 'circle' }: Pick<DotsOptions, 'ring' | 'shape'>) =>
+  ring / 2 / nearOf(shape);
+
 export function dots(o: DotsOptions): Mark {
   const { x, y, r, color, alpha = 1, shape = 'circle' } = o;
   checkShape(shape);
@@ -65,12 +76,7 @@ export function dots(o: DotsOptions): Mark {
   // Chromium's closePath() takes time in the length of the whole path; going on to the second corner closes the glyph, its first join mitred.
   const round = unit && [...unit, unit[0]!, unit[1]!];
   const glyph: [number, number, number] = shape === 'circle' ? [0, 0, 0] : GLYPHS[shape];
-  const [corner, inner] = glyph;
-  const half = Math.PI / corner;
-  // How far every edge lies from the middle, per unit of r: an outline w wide round the glyph is r grown by w / near.
-  const near = corner
-    ? (inner * Math.sin(half)) / Math.hypot(inner * Math.cos(half) - 1, inner * Math.sin(half))
-    : 1;
+  const near = nearOf(shape);
   const buffers = new WeakMap<WebGL2RenderingContext, [buffer?: WebGLBuffer, x0?: number, y0?: number]>();
   let widest = 0;
   let usable = 0;
@@ -79,7 +85,7 @@ export function dots(o: DotsOptions): Mark {
     if (size > widest) widest = size;
     if (size > usable && size < Infinity) usable = size;
   }
-  const rim = (o.ring ?? 0) / 2 / near;
+  const rim = rimOf(o);
   const overhang = widest + rim;
   // From the whole domains, which a window leaves as they are.
   let reached: [string, Reach] | undefined;
@@ -202,6 +208,7 @@ export function dots(o: DotsOptions): Mark {
   return {
     ...base('dots', o, [x], [y], [x]),
     ...(unit && { swatch: { shape } }),
+    inputs: { kind: 'dot', valueAxis: 'y', columns: { x, value: y, r } },
     overhang,
     reach(wx, wy) {
       const ends = [wx.lo, wx.hi, wy.lo, wy.hi].join();

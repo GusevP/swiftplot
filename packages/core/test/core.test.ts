@@ -35787,6 +35787,267 @@ test('geometry() lists what touches the plot and still boxes a bar zoomed off it
   expect(made.keysOf(4, 'a')).toHaveLength(1);
 });
 
+/** How far each glyph reaches from its middle to the left, the top, the right and the bottom, its corners 1 from there. */
+const REACHES: Record<DotShape, number[]> = {
+  circle: [1, 1, 1, 1],
+  square: [0.707, 0.707, 0.707, 0.707],
+  triangle: [0.866, 1, 0.866, 0.5],
+  star: [0.951, 1, 0.951, 0.809],
+  star4: [1, 1, 1, 1],
+};
+const pureRed = (p: number[]) => p[0]! > 0 && !p[1] && !p[2] && p[3]! > 0;
+
+test.each(Object.keys(REACHES).flatMap(shape => [1, 2].map(dpr => [shape as DotShape, dpr] as const)))(
+  'geometry() boxes a %s about its painted glyph at a density of %d, ringed, on the canvas and on WebGL',
+  (shape, dpr) => {
+    atDensity(dpr, () => {
+      for (const [nth, ring] of [
+        [0, undefined],
+        [1, undefined],
+        [0, 6],
+      ] as const) {
+        const el = host();
+        const dot = dots({ x: [0.4], y: [6], r: [21], shape, ring, label: 'a', color: RED });
+        const marks = [nth ? { ...dot, gl: { ...dot.gl!, from: 1 } } : dot];
+        const g = plot(el, { ...PLAIN, marks, use: [geometry()] });
+        expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+        const [item] = geometryOf(g)!.items();
+        const { box, ink, kind, value, row } = item!;
+        expect([kind, value, row]).toEqual(['dot', 6, 0]);
+        expect([box.x2 - box.x1, box.y2 - box.y1].map(v => v.toFixed(6))).toEqual(['42.000000', '42.000000']);
+        if (!ring) expect(ink).toBe(box);
+        const [x, y, r] = [(ink.x1 + ink.x2) / 2, (ink.y1 + ink.y2) / 2, (ink.x2 - ink.x1) / 2];
+        const [left, top, right, bottom] = REACHES[shape].map(v => v * r) as [number, number, number, number];
+        const seen = inkBox(el, pureRed, nth);
+        const want = { x1: x - left, x2: x + right, y1: y - top, y2: y + bottom };
+        for (const k of ['x1', 'x2', 'y1', 'y2'] as const)
+          expect([nth, ring, k, Math.abs(seen[k] - want[k]) < 1.6 / dpr]).toEqual([nth, ring, k, true]);
+      }
+    });
+  },
+);
+
+test('geometry() boxes a tick as it is stroked, and none that paints nothing', () => {
+  for (const dpr of [1, 2])
+    atDensity(dpr, () => {
+      const x = bare([0, 154]);
+      const y = bare([0, 126]);
+      const draw = (own: object) => {
+        const el = host();
+        const marks = [ticks({ x: [40, 80], y: [60, NaN], size: 9, label: 'a', color: RED, ...own })];
+        return { el, made: geometryOf(plot(el, { ...PLAIN, x, y, marks, use: [geometry()] }))! };
+      };
+      for (const own of [{ width: 4 }, { width: 4, size: -9 }]) {
+        const { el, made } = draw(own);
+        expect(made.items().map(k => [k.kind, k.row, k.value])).toEqual([['dot', 0, 60]]);
+        expect(made.box('a', 0)).toEqual(inkBox(el, pureRed));
+      }
+      const { x1, x2 } = draw({}).made.box('a', 0)!;
+      expect(x2 - x1).toBe(1);
+      for (const own of [{ width: 0 }, { size: 0 }]) {
+        const { el, made } = draw(own);
+        expect([made.items(), made.keysOf(0), inkBox(el, pureRed).x1]).toEqual([[], [], Infinity]);
+      }
+    });
+});
+
+test('geometry() has a dot for each row that paints one, in view by its ring, and none for lastDot()', () => {
+  const x = [0, 0.1, 0.2, 0.3, 0.4, 0.5, NaN, -0.55];
+  const y = [5, 5, 5, 5, 5, NaN, 5, 5];
+  const r = [3, 0, -3, NaN, Infinity, 3, 3, 3];
+  const made = (ring?: number) =>
+    geometryOf(
+      plot(host(), {
+        ...PLAIN,
+        marks: [
+          dots({ x, y, r, ring, label: 'a', color: RED }),
+          lastDot({ x: [0, 1], y: [2, 3], group: 'a', color: RED }),
+        ],
+        use: [geometry()],
+      }),
+    )!;
+  const [plain, ringed] = [made(), made(4)];
+  expect(plain.items().map(k => [k.kind, k.row])).toEqual([['dot', 0]]);
+  expect(ringed.items().map(k => k.row)).toEqual([0, 7]);
+  expect(ringed.box('a', 7)).toEqual(plain.box('a', 7));
+  for (const row of [1, 2, 3, 4, 5, 6, 8]) expect(plain.keysOf(row)).toEqual([]);
+  const none = plot(host(), {
+    ...PLAIN,
+    marks: [dots({ x: [], y: [], r: [], color: RED })],
+    use: [geometry()],
+  });
+  expect(geometryOf(none)!.items()).toEqual([]);
+});
+
+test.each<[string, Partial<Options>, (col: Column) => Mark]>([
+  ['line', PLAIN, c => line({ x: c(0, 0.5, 1), y: c(2, 8, 4), label: 'a', color: RED })],
+  [
+    'smooth line',
+    PLAIN,
+    c => line({ x: c(0, 0.5, 1), y: c(2, 8, 4), curve: monotoneX, label: 'a', color: RED }),
+  ],
+  [
+    'line in steps',
+    PLAIN,
+    c => line({ x: c(0, 0.5, 1), y: c(2, 8, 4), curve: 'step', label: 'a', color: RED }),
+  ],
+  [
+    'line on y2, both axes reversed',
+    { ...PLAIN, x: bare([1.5, -0.5]), y2: bare([10, 0]) },
+    c => line({ x: c(0, 0.5, 1), y: c(2, 8, 4), yAxis: 'y2', label: 'a', color: RED }),
+  ],
+  [
+    "band's far edge",
+    PLAIN,
+    c => area({ x: c(0, 0.5, 1), y1: c(1, 1, 1), y2: c(2, 8, 4), label: 'a', color: RED }),
+  ],
+])('geometry() puts the points of a %s on its painted edge', (_, options, make) => {
+  for (const dpr of [1, 2])
+    atDensity(dpr, () => {
+      const el = host();
+      const g = plot(el, { ...options, marks: [make((...v) => v)], use: [geometry()] });
+      const read = snapshot(el);
+      const items = geometryOf(g)!.items('a');
+      expect(items.map(k => [k.kind, k.row, k.value])).toEqual([
+        ['point', 0, 2],
+        ['point', 1, 8],
+        ['point', 2, 4],
+      ]);
+      for (const { box, ink } of items) {
+        expect([box.x2 - box.x1, box.y2 - box.y1, ink]).toEqual([0, 0, box]);
+        const near = [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => read(box.x1 + i / dpr, box.y1 + j / dpr)));
+        expect(near.some(p => pureRed(p) && p[3]! > 90)).toBe(true);
+        expect(reddish(read(box.x1, box.y1 - 4)) && reddish(read(box.x1, box.y1 + 4))).toBe(false);
+      }
+    });
+});
+
+test('geometry() gives a point to each row with a value, joined or not, and to a band where it has both edges', () => {
+  const x = [0, 0.25, 0.5, 0.75, 1];
+  const y = [2, NaN, 8, Infinity, 4];
+  const rows = (mark: Mark, options: Partial<Options> = {}) =>
+    geometryOf(plot(host(), { ...PLAIN, ...options, marks: [mark], use: [geometry()] }))!
+      .items()
+      .map(k => [k.row, k.value]);
+  const want = [
+    [0, 2],
+    [2, 8],
+    [4, 4],
+  ];
+  for (const join of [false, true]) {
+    expect(rows(line({ x, y, join, color: RED }))).toEqual(want);
+    expect(rows(area({ x, y, join, color: RED }))).toEqual(want);
+    expect(rows(area({ x, y1: [1, 1, NaN, 1, 1], y2: y, join, color: RED }))).toEqual([want[0], want[2]]);
+  }
+  expect(rows(line({ x: [], y: [], color: RED }))).toEqual([]);
+  expect(rows(line({ x, y: x.map(() => NaN), color: RED }))).toEqual([]);
+  expect(rows(line({ x: [0.5], y: [0], color: RED }))).toEqual([[0, 0]]);
+  const y10 = log({ label: '', domain: [1, 1000] });
+  expect(rows(line({ x: [0, 0.5, 1], y: y10.col([10, 0, 100]), color: RED }), { y: y10 })).toEqual([
+    [0, 10],
+    [2, 100],
+  ]);
+});
+
+test('geometry() lists the points on the edge of the plot and none a part of a pixel past it', () => {
+  const g = plot(host(), {
+    ...PLAIN,
+    x: bare([0, 154]),
+    marks: [line({ x: [-0.3, 0, 154, 154.3], y: [0, 0, 10, 10], label: 'a', color: RED })],
+    use: [geometry()],
+  });
+  const made = geometryOf(g)!;
+  expect(made.items().map(k => k.row)).toEqual([1, 2]);
+  expect(made.box('a', 0)!.x1).toBeCloseTo(made.plot.x1 - 0.3);
+});
+
+test("geometry() puts a stacked area's points on its painted top, a missing one too, and again once a lower one is hidden", () => {
+  const el = host();
+  const x = [0, 0.5, 1];
+  const chart = plot(el, {
+    ...PLAIN,
+    marks: [
+      area({ x, y: [2, 3, 2], stack: 's', label: 'a', color: BLUE }),
+      area({ x, y: [4, NaN, 5], stack: 's', label: 'b', color: RED }),
+    ],
+    use: [geometry()],
+  });
+  const seen = () => {
+    const made = geometryOf(chart)!;
+    const read = snapshot(el);
+    for (const row of [0, 2]) {
+      const { x1, y1 } = made.box('b', row)!;
+      const at = x1 + (row ? -2 : 2);
+      expect([reddish(read(at, y1 - 2)), reddish(read(at, y1 + 5))]).toEqual([false, true]);
+    }
+    return made;
+  };
+  const both = seen();
+  expect(both.items().map(k => [k.seriesId, k.row, k.value, k.stack])).toEqual([
+    ['a', 0, 2, 's'],
+    ['a', 1, 3, 's'],
+    ['a', 2, 2, 's'],
+    ['b', 0, 4, 's'],
+    ['b', 1, null, 's'],
+    ['b', 2, 5, 's'],
+  ]);
+  expect(both.box('b', 1)).toEqual(both.box('a', 1));
+  chart.update({ hidden: ['a'] });
+  const alone = seen();
+  expect(alone.items('a')).toEqual([]);
+  expect(alone.box('a', 0)).toBeUndefined();
+  expect(alone.box('b', 0)!.y1).toBeGreaterThan(both.box('b', 0)!.y1);
+  expect(alone.box('b', 1)!.y1).toBeCloseTo(alone.plot.y2);
+});
+
+test('geometry() reports what moves a dot or a point, each snapshot by its own numbers, and nothing for equal ones made anew', () => {
+  const kinds: Record<string, [columns: Record<string, number>, make: (c: Record<string, Col>) => Mark]> = {
+    dots: [{ x: 0.2, y: 5, r: 4 }, c => dots({ ...c, label: 'a', color: RED } as never)],
+    ticks: [{ x: 0.2, y: 5 }, c => ticks({ ...c, size: 4, label: 'a', color: RED } as never)],
+    line: [{ x: 0.2, y: 5 }, c => line({ ...c, label: 'a', color: RED } as never)],
+    band: [{ x: 0.2, y1: 2, y2: 5 }, c => area({ ...c, label: 'a', color: RED } as never)],
+    stacked: [{ x: 0.2, y: 5 }, c => area({ ...c, stack: 's', label: 'a', color: RED } as never)],
+  };
+  for (const [kind, [start, make]] of Object.entries(kinds))
+    for (const name of Object.keys(start)) {
+      const own = Object.fromEntries(Object.entries(start).map(([k, v]) => [k, new Float64Array([v, 1])]));
+      const marks = () => [make(Object.fromEntries(Object.entries(own).map(([k, v]) => [k, v.subarray()])))];
+      const { got, chart } = reported({ marks: marks() });
+      chart.update({ marks: marks() });
+      expect([kind, name, got.length]).toEqual([kind, name, 1]);
+      own[name]![0]! += 0.5;
+      chart.update({ marks: marks() });
+      chart.update({ marks: marks() });
+      expect([kind, name, got.length]).toEqual([kind, name, 2]);
+      const [was, now] = got.map(g => g!.items()[0]!);
+      expect(was!.value).toBe(5);
+      if (name !== 'y1') expect(now!.box).not.toEqual(was!.box);
+      chart.destroy();
+    }
+  const sized = (more: object) => [dots({ x: [0], y: [5], r: [4], label: 'a', color: RED, ...more })];
+  const { got, chart } = reported({ marks: sized({ ring: 2 }) });
+  chart.update({ marks: sized({ ring: 4 }) });
+  expect(got.map(g => g!.items()[0]!.ink.x2 - g!.items()[0]!.box.x2)).toEqual(
+    [1, 2].map(v => expect.closeTo(v)),
+  );
+});
+
+test('box() of one row among 100,000 points makes no item of the others', () => {
+  const x = Float64Array.from({ length: 100_000 }, (_, i) => i);
+  const g = plot(host(), {
+    ...PLAIN,
+    x: bare([0, 99_999]),
+    marks: [line({ x, y: x.map(v => v % 10), label: 'a', color: RED })],
+    use: [geometry()],
+  });
+  const freeze = vi.spyOn(Object, 'freeze');
+  onTestFinished(() => freeze.mockRestore());
+  const made = geometryOf(g)!;
+  const { x1 } = made.box('a', 50_000)!;
+  expect(freeze.mock.calls.length).toBeLessThan(10);
+  expect(x1).toBeCloseTo((made.plot.x1 + made.plot.x2) / 2, 1);
+});
+
 /** A chart whose reports are kept, with what each update adds to them. */
 const reported = (options: Partial<Options> = {}, ...use: Feature[]) => {
   const got: (Geometry | undefined)[] = [];
@@ -36109,7 +36370,7 @@ test('geometry() reports rows added to a view, none left, and nothing for a mark
   const y = new Float64Array([5, 3]);
   const marks = (n: number, beside: number) => [
     bar({ x: new Float64Array([0, 1]).subarray(0, n), y: y.subarray(0, n), dodge: 'd', color: RED }),
-    line({ x: [0, 1], y: [beside, 2], color: BLUE }),
+    lastDot({ x: [0, 1], y: [beside, 2], color: BLUE }),
   ];
   const { got, chart } = reported({ marks: marks(1, 1) });
   for (const n of [2, 0]) chart.update({ marks: marks(n, 1) });
@@ -36742,7 +37003,7 @@ test('geometry() with no report times a bar beside another view of WebGL bars on
 test('geometryOf() with no report keeps its snapshot for new colors and for a mark beside it that has no geometry', () => {
   const marks = (color: string, beside: number) => [
     bar({ x1: [0], x2: [0.5], y: [5], colors: [color], label: 'a', color: RED }),
-    line({ x: [0, 1], y: [beside, 2], color: BLUE }),
+    lastDot({ x: [0, 1], y: [beside, 2], color: BLUE }),
   ];
   const chart = plot(host(), { ...PLAIN, marks: marks(RED, 1), use: [geometry()] });
   const first = geometryOf(chart);

@@ -1521,7 +1521,7 @@ export function xy(
             for (const row of kept) at[row] = row;
           }
         }
-        return { rows, columns: { own } };
+        return { rows, marker: pts?.r, columns: { own } };
       },
       adopt,
       use: () => {
