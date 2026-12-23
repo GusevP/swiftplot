@@ -59,6 +59,7 @@ import {
   treemapChart,
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
+import { geometry, geometryOf } from '../../src/geometry.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { KeptContext, MockContext, contextMock, errors } from './errors.js';
@@ -2539,3 +2540,23 @@ test.each([
     if (name === 'no canvas') expect(seen).toEqual([]);
   },
 );
+
+test.each([
+  ['no canvas', false],
+  ['a 2D context from a canvas mock', true],
+] as const)('with %s, geometry() boxes a bar where a size is given, and nothing without one', (_, mocked) => {
+  if (mocked) vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+  const report = vi.fn();
+  const options = {
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    x: { domain: [0, 3] as [number, number], label: '' },
+    y: { domain: [0, 2] as [number, number], label: '' },
+    marks: [bar({ x1: [1], x2: [2], y: [1], color: 'red', label: 'a' })],
+    use: [geometry(report)],
+  };
+  const chart = plot(host(), { ...SIZE, ...options });
+  expect(geometryOf(chart)!.box('a', 0)).toEqual({ x1: 100, x2: 200, y1: 100, y2: 200 });
+  expect(report.mock.calls).toEqual([[geometryOf(chart)]]);
+  expect(geometryOf(plot(host(), options))).toBeUndefined();
+  expect(report).toHaveBeenCalledTimes(1);
+});

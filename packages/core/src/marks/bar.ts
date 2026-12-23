@@ -565,10 +565,11 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   const flat = lies(o);
-  const laid = (of: Bounds, view: View) => boxes(of, view, gapsOf(o, view.dpr));
+  const laid = (of: Bounds, view: Parameters<typeof boxes>[1] & Pick<View, 'dpr'>) =>
+    boxes(of, view, gapsOf(o, view.dpr));
   // Kept while the view's scale across the bars is, so a pan does not cut them again.
   let fit: [k: number, dpr: number, Bounds] | undefined;
-  const fitted = (view: View) => {
+  const fitted = (view: Pick<View, 'kx' | 'ky' | 'dpr' | 'aside'>) => {
     const k = flat ? view.ky : view.kx;
     if (fit?.[0] === k && fit[1] === view.dpr) return fit[2];
     const made = cut(o, own, view);
@@ -796,6 +797,12 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
       drawnX: (view: Pick<View, 'ox' | 'kx' | 'dpr'>) => columns(acrossBoxes(o, own, view), 4, 2, view),
     }),
     ...(said && !flat && { above: 16 }),
+    boxes: view => ({
+      kind: 'bar',
+      edges: laid(fitted(view), view),
+      value: value ?? (flat ? x2 : y2),
+      valueAxis: flat ? 'x' : 'y',
+    }),
     prepare(view, previous) {
       const { ctx } = view;
       if (previous) movePick(ctx.canvas, previous.options, o);

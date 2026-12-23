@@ -198,6 +198,9 @@ deepStrictEqual(
 );
 deepStrictEqual(Object.keys(await import('swiftplot/loupe')), [], 'swiftplot/loupe exports');
 deepStrictEqual(loupeSpec(), [], 'loupe: true with swiftplot/loupe, in the registry the charts read');
+const geometry = await import('swiftplot/geometry');
+strictEqual(geometry, await import('../dist/geometry.js'), 'swiftplot/geometry');
+deepStrictEqual(Object.keys(geometry).sort(), ['geometry', 'geometryOf'], 'swiftplot/geometry exports');
 const element = await import('../dist/element/index.js');
 deepStrictEqual(Object.keys(element), ['define'], 'element exports');
 strictEqual(await import('swiftplot/element'), element, 'swiftplot/element');
@@ -316,10 +319,9 @@ deepStrictEqual(
   [],
   'core entry imports no charts',
 );
+const imports = path => reached.has(new URL(`../dist/features/${path}`, import.meta.url).href);
+strictEqual(imports('geometry.js'), false, 'core entry imports no geometry');
 reached.clear();
 walk(new URL('../dist/charts/index.js', import.meta.url));
-strictEqual(
-  reached.has(new URL('../dist/features/loupe.js', import.meta.url).href),
-  false,
-  'charts entry imports no loupe',
-);
+strictEqual(imports('loupe.js'), false, 'charts entry imports no loupe');
+strictEqual(imports('geometry.js'), false, 'charts entry imports no geometry');

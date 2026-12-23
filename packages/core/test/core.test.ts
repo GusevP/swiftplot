@@ -79,6 +79,7 @@ import type {
   Axis,
   BarOptions,
   Blend,
+  Chart,
   ChartRef,
   Col,
   Feature,
@@ -117,6 +118,7 @@ import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
 import { laidBars } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
+import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { estimated, fontFrom, fontOf, textWidth } from '../src/text.js';
@@ -35545,4 +35547,446 @@ test('lastDot() on y2 sits on the second axis', () => {
     marks: [line({ x, y, color: GREEN, yAxis: 'y2' }), lastDot({ x, y, color: RED, yAxis: 'y2' })],
   });
   expect(dotAt(el, 80, 50)).toBe(true);
+});
+
+const ROOM = { width: 200, height: 160, margin: { top: 11, right: 17, bottom: 23, left: 29 } };
+const PLAIN = { ...ROOM, x: bare([-0.5, 1.5]), y: bare([0, 10]) };
+const UPSIDE = { ...ROOM, x: bare([0, 10]), y: bare([-0.5, 1.5]) };
+
+/** Where the nth canvas is painted in a colour, in CSS px from its first to past its last device pixel. */
+const inkBox = (el: HTMLElement, is: (p: number[]) => boolean, nth = 0) => {
+  const read = snapshot(el, nth);
+  const { width, height } = el.querySelectorAll('canvas')[nth]!;
+  const b = { x1: Infinity, x2: -Infinity, y1: Infinity, y2: -Infinity };
+  for (let j = 0; j < height; j++)
+    for (let i = 0; i < width; i++) {
+      const [x, y] = [i / devicePixelRatio, j / devicePixelRatio];
+      if (!is(read(x, y))) continue;
+      b.x1 = Math.min(b.x1, x);
+      b.x2 = Math.max(b.x2, (i + 1) / devicePixelRatio);
+      b.y1 = Math.min(b.y1, y);
+      b.y2 = Math.max(b.y2, (j + 1) / devicePixelRatio);
+    }
+  return b;
+};
+const greenish = (p: number[]) => p[1]! > 128 && p[0]! < 128 && p[2]! < 128 && p[3]! > 128;
+const INKS = [
+  ['A', RED, reddish],
+  ['B', BLUE, bluish],
+  ['C', GREEN, greenish],
+] as const;
+
+type Column = (...v: number[]) => Col;
+/** One row a series, so that each colour is one bar. */
+const BARS: [string, Partial<Options>, (col: Column) => object[]][] = [
+  ['free', PLAIN, c => [{ x1: c(-0.31), x2: c(0.27), y: c(6.3) }]],
+  ['free, from a y to a lower one', PLAIN, c => [{ x1: c(0.77), x2: c(0.12), y1: c(7.7), y2: c(2.1) }]],
+  ['free and lying', UPSIDE, c => [{ x: c(6.3), y1: c(0.2), y2: c(0.9) }]],
+  ['narrower than a pixel', PLAIN, c => [{ x1: c(0.4), x2: c(0.4001), y: c(6.3) }]],
+  ['capped about its own middle', PLAIN, c => [{ x1: c(-0.31), x2: c(0.27), y: c(6.3), maxWidth: 13 }]],
+  ['stacked', PLAIN, c => [3.1, 2.2, 1.7].map(v => ({ x: c(0), y: c(v), stack: 's' }))],
+  [
+    'stacked across zero, capped',
+    { ...PLAIN, y: bare([-5, 10]) },
+    c => [3.1, -2.2, 1.7].map(v => ({ x: c(1), y: c(v), stack: 's', maxWidth: 15 })),
+  ],
+  [
+    'stacked and lying, with a gap',
+    UPSIDE,
+    c => [3.1, 2.2, 1.7].map(v => ({ x: c(v), y: c(1), stack: 's', horizontal: true, gap: 3 })),
+  ],
+  ['dodged', PLAIN, c => [3.1, 6.2, 1.7].map(v => ({ x: c(0), y: c(v), dodge: 'd' }))],
+  [
+    'dodged, with a gap and a cap',
+    PLAIN,
+    c => [3.1, 6.2, 1.7].map(v => ({ x: c(1), y: c(v), dodge: 'd', gap: 2, maxWidth: 13 })),
+  ],
+  [
+    'dodged and lying, capped',
+    UPSIDE,
+    c => [3.1, 6.2, 1.7].map(v => ({ x: c(v), y: c(0), dodge: 'd', horizontal: true, maxWidth: 9 })),
+  ],
+  [
+    'a stack beside a bar, capped',
+    PLAIN,
+    c => ['s', 's', 't'].map(stack => ({ x: c(0), y: c(2.3), stack, dodge: 'd', maxWidth: 21 })),
+  ],
+  [
+    'on a reversed y and a reversed x',
+    { ...ROOM, x: bare([1.5, -0.5]), y: bare([10, 0]) },
+    c => [3.1, 2.2].map(v => ({ x: c(1), y: c(v), stack: 's' })),
+  ],
+  [
+    'on y2',
+    { ...PLAIN, y2: bare([0, 23]) },
+    c => [
+      { x1: c(-0.31), x2: c(0.27), y: c(6.3), yAxis: 'y2' },
+      { x1: c(0.6), x2: c(1.1), y: c(6.3) },
+    ],
+  ],
+];
+
+for (const dpr of [1, 2])
+  test.each(BARS)(
+    `at a density of ${dpr} geometry() boxes a bar as painted and hit: %s`,
+    (_, options, of) => {
+      atDensity(dpr, () => {
+        const draw = (nth: 0 | 1) => {
+          const col: Column = nth ? padded : (...v) => v;
+          const marks = of(col).map((o, i) =>
+            bar({ ...o, label: INKS[i]![0], color: INKS[i]![1] } as BarOptions),
+          );
+          let chart!: Internals;
+          const el = host();
+          const g = plot(el, { ...options, marks, use: [geometry(), grab(c => (chart = c))] });
+          expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
+          const made = geometryOf(g)!;
+          const boxes = marks.map((k, i) => {
+            const box = made.box(k.label!, 0)!;
+            expect(box).toEqual(inkBox(el, INKS[i]![2], nth));
+            const half = 0.5 / dpr;
+            const [x, y] = [(box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2];
+            const label = (px: number, py: number) => chart.hit(px, py, 0)?.mark.label;
+            for (const [px, py] of [
+              [box.x1 + half, y],
+              [box.x2 - half, y],
+              [x, box.y1 + half],
+              [x, box.y2 - half],
+            ] as const)
+              expect(label(px, py)).toBe(k.label);
+            for (const [px, py] of [
+              [box.x1 - half, y],
+              [box.x2 + half, y],
+              [x, box.y1 - half],
+              [x, box.y2 + half],
+            ] as const)
+              expect(label(px, py)).not.toBe(k.label);
+            return box;
+          });
+          expect(made.items().map(k => [k.seriesId, k.kind, k.row, k.inView])).toEqual(
+            marks.map(k => [k.label, 'bar', 0, true]),
+          );
+          return boxes;
+        };
+        expect(draw(1)).toEqual(draw(0));
+      });
+    },
+  );
+
+test('geometry() centres a symbol under each painted stack of three series, two stacks a category, capped', () => {
+  for (const dpr of [1, 2])
+    atDensity(dpr, () => {
+      const el = host();
+      const rows = [0, 1, 2];
+      const part = (stack: string, label: string, color: string, y: number[]) =>
+        bar({ x: rows, y, stack, dodge: 'd', label, color, maxWidth: 12 });
+      const g = plot(el, {
+        ...PLAIN,
+        x: bare([-0.5, 2.5]),
+        marks: [
+          ...['a1', 'a2', 'a3'].map((id, i) => part('a', id, RED, i === 1 ? [2, NaN, 2] : [2, 2, 2])),
+          ...['b1', 'b2', 'b3'].map(id => part('b', id, BLUE, [1, 2, 3])),
+        ],
+        use: [geometry()],
+      });
+      const made = geometryOf(g)!;
+      const read = snapshot(el);
+      const foot = made.plot.y2 - 1 / dpr;
+      for (const [stack, is] of [
+        ['a', reddish],
+        ['b', bluish],
+      ] as const) {
+        const on = Array.from({ length: 200 * dpr }, (_, i) => is(read(i / dpr, foot)));
+        const middles = on
+          .flatMap((v, i) => (v && !on[i - 1] ? [[i, on.indexOf(false, i)] as const] : []))
+          .map(([a, b]) => (a + b) / 2 / dpr);
+        expect(middles).toHaveLength(3);
+        for (const id of [1, 2, 3])
+          expect(
+            rows.map(row => {
+              const { x1, x2 } = made.box(stack + id, row)!;
+              expect(x2 - x1).toBeLessThanOrEqual(12);
+              return (x1 + x2) / 2;
+            }),
+          ).toEqual(middles);
+      }
+    });
+});
+
+test("geometry() gives a row's own value, its stack, and an item of no height for a segment with none", () => {
+  const el = host();
+  const g = plot(el, {
+    ...PLAIN,
+    marks: [
+      bar({ x: [0, 1], y: [2, 3], stack: 's', label: 'a', color: RED }),
+      bar({ x: [0, 1], y: [4, NaN], stack: 's', label: 'b', color: BLUE }),
+      bar({ x1: [0.45, 0.45, 0.45], x2: [0.55, 0.55, 0.55], y: [1, 0, NaN], color: GREEN }),
+    ],
+    use: [geometry()],
+  });
+  const made = geometryOf(g)!;
+  expect(made.items().map(k => [k.seriesId, k.row, k.value, k.stack])).toEqual([
+    ['a', 0, 2, 's'],
+    ['a', 1, 3, 's'],
+    ['b', 0, 4, 's'],
+    ['b', 1, null, 's'],
+    [undefined, 0, 1, undefined],
+    [undefined, 1, 0, undefined],
+  ]);
+  expect('stack' in made.items()[4]!).toBe(false);
+  const [top, gone] = [made.box('a', 1)!, made.box('b', 1)!];
+  expect(gone).toEqual({ ...top, y2: top.y1 });
+  expect(made.items('b').map(k => k.row)).toEqual([0, 1]);
+  expect(made.items('none')).toEqual([]);
+  expect(made.keysOf(0)).toHaveLength(3);
+  expect(made.keysOf(2)).toEqual([]);
+  expect(made.keysOf(1, 'b').map(k => [made.box(k), made.rowsOf(k)])).toEqual([[gone, [1]]]);
+  for (const row of [-1, 0.25, 2, NaN, Infinity]) expect(made.box('a', row)).toBeUndefined();
+  expect(made.box('none', 0)).toBeUndefined();
+  expect(made.plot).toEqual({ x1: 29, x2: 183, y1: 11, y2: 137 });
+});
+
+test('geometry() reads values back from a log axis, upright, stacked and lying, and from no row at zero', () => {
+  const [x, y] = [log({ label: '', domain: [1, 1000] }), log({ label: '', domain: [1, 1000] })];
+  const values = (o: Partial<Options>, mark: Mark) =>
+    geometryOf(plot(host(), { ...PLAIN, ...o, marks: [mark], use: [geometry()] }))!
+      .items()
+      .map(k => [k.row, k.value]);
+  const up = { x: [0, 1, 1], y: y.col([10, 100, 0]), label: 'a', color: RED };
+  const want = [
+    [0, 10],
+    [1, 100],
+  ];
+  expect(values({ y }, bar({ ...up, dodge: 'd' }))).toEqual(want);
+  expect(values({ y }, bar({ ...up, stack: 's' }))).toEqual([...want, [2, null]]);
+  const lying = bar({ x: x.col([10, 100]), y: [0, 1], dodge: 'd', horizontal: true, color: RED });
+  expect(values({ x, y: bare([-0.5, 1.5]) }, lying)).toEqual(want);
+});
+
+test('geometry() lists what touches the plot and still boxes a bar zoomed off it', () => {
+  const g = plot(host(), {
+    ...PLAIN,
+    margin: { top: 11.3, right: 17, bottom: 23.4, left: 29 },
+    x: bare([0, 4]),
+    view: { x: [1, 2] },
+    marks: [
+      bar({
+        x1: [0, 1, 1.4, 2, 3],
+        x2: [1, 1.4, 2, 3, 4],
+        y: [5, 5, 0, 5, 5],
+        label: 'a',
+        color: RED,
+      }),
+    ],
+    use: [geometry()],
+  });
+  const made = geometryOf(g)!;
+  expect(made.items().map(k => k.row)).toEqual([1, 2]);
+  expect(made.box('a', 0)!.x2).toBeCloseTo(made.plot.x1);
+  expect(made.box('a', 4)!.x1).toBeGreaterThan(made.plot.x2);
+  expect(made.keysOf(4, 'a')).toHaveLength(1);
+});
+
+/** A chart whose reports are kept, with what each update adds to them. */
+const reported = (options: Partial<Options> = {}, ...use: Feature[]) => {
+  const got: (Geometry | undefined)[] = [];
+  const el = host();
+  const chart = plot(el, {
+    ...PLAIN,
+    marks: [bar({ x1: [0], x2: [0.5], y: [5], label: 'a', color: RED })],
+    ...options,
+    use: [geometry(g => got.push(g)), ...use],
+  });
+  return { got, el, chart };
+};
+
+test('geometry() reports after the first draw and each change that moves a bar, by value, and not for a hover or a focus', () => {
+  const make = (y = 5, more: Partial<BarOptions> = {}) =>
+    [
+      bar({
+        x: new Float64Array([0, 1]),
+        y: [y, 2],
+        stack: 's',
+        label: 'a',
+        color: RED,
+        text: () => '',
+        ...more,
+      } as BarOptions),
+      bar({ x: [0, 1], y: [1, 1], stack: 's', label: 'b', color: BLUE }),
+    ] as Mark[];
+  const { got, el, chart } = reported({ marks: make(), dim: 0.3 }, hoverFocus());
+  expect(got).toHaveLength(1);
+  expect(geometryOf(chart)).toBe(got[0]);
+  expect(pixel(el, 60, 68)).toEqual(BLUE_PIXEL);
+  hover(el, 60, 120);
+  expect(pixel(el, 60, 68)).not.toEqual(BLUE_PIXEL);
+  chart.update({ focused: 'b' });
+  chart.update({ marks: make() });
+  chart.update({ marks: make(), x: bare([-0.5, 1.5]) });
+  chart.update({});
+  expect(got).toHaveLength(1);
+  expect(geometryOf(chart)).toBe(got[0]);
+  const steps: (() => void)[] = [
+    () => chart.update({ marks: make(6) }),
+    () => chart.update({ marks: make(6, { maxWidth: 9 }) }),
+    () => chart.update({ y: bare([0, 20]) }),
+    () => chart.update({ view: { x: [0, 1] } }),
+    () => chart.update({ width: 220 }),
+    () => chart.update({ hidden: ['b'] }),
+    () => chart.update({ hidden: [] }),
+  ];
+  steps.forEach((step, i) => {
+    step();
+    expect(got).toHaveLength(i + 2);
+    expect(geometryOf(chart)).toBe(got.at(-1));
+  });
+  expect(got.at(-2)!.items('b')).toEqual([]);
+  chart.destroy();
+  expect(got).toHaveLength(steps.length + 1);
+  expect(geometryOf(chart)).toBeUndefined();
+});
+
+test('geometry() reports a typed array written in place and passed as a new view, and an axis read in another base', () => {
+  const y = new Float64Array([5]);
+  const marks = () => [bar({ x1: [0], x2: [0.5], y: y.subarray(), label: 'a', color: RED })];
+  const { got, chart } = reported({ marks: marks() });
+  const before = got[0]!.box('a', 0)!;
+  y[0] = 7;
+  chart.update({ marks: marks() });
+  expect(got).toHaveLength(2);
+  expect(got[1]!.box('a', 0)!.y1).toBeLessThan(before.y1);
+
+  const powers = (base: number) => ({ ...log({ label: '', base }), domain: [0, 10] as [number, number] });
+  const based = reported({ y: powers(10) });
+  expect(based.got[0]!.items()[0]!.value).toBe(1e5);
+  based.chart.update({ y: powers(10) });
+  expect(based.got).toHaveLength(1);
+  based.chart.update({ y: powers(2) });
+  expect(based.got.map(g => g!.items()[0]!.value)).toEqual([1e5, 32]);
+});
+
+test('geometry() reports nothing for a ResizeObserver call with the size unchanged', () => {
+  const calls: (() => void)[] = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(cb: () => void) {
+        calls.push(cb);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const got: (Geometry | undefined)[] = [];
+  const el = host();
+  const size = (css: string) => {
+    el.style.cssText = css;
+    for (const call of calls) call();
+  };
+  el.style.cssText = 'width:200px;height:160px';
+  const chart = plot(el, {
+    ...PLAIN,
+    width: undefined,
+    height: undefined,
+    marks: [bar({ x1: [0], x2: [0.5], y: [5], label: 'a', color: RED })],
+    use: [geometry(g => got.push(g))],
+  });
+  size('width:200px;height:160px');
+  expect(got).toHaveLength(1);
+  size('width:0;height:160px');
+  size('width:0;height:160px');
+  expect(got.slice(1)).toEqual([undefined]);
+  expect(geometryOf(chart)).toBeUndefined();
+  size('width:200px;height:160px');
+  expect(got).toHaveLength(3);
+  expect(got[2]).not.toBe(got[0]);
+  expect(got[2]!.box('a', 0)).toEqual(got[0]!.box('a', 0));
+  expect(got[2]!.box(got[0]!.keysOf(0)[0]!)).toBeUndefined();
+});
+
+test('a geometry held unread answers for its own draw after an update, another chart in its place and a destroy', () => {
+  const marks = (y: number[]) => [
+    bar({ x: [0, 1], y, stack: 's', label: 'a', color: RED }),
+    bar({ x: [0, 1], y: [1, 1], stack: 's', label: 'b', color: BLUE }),
+  ];
+  const read = (g: Geometry) => [g.items().map(k => ({ ...k, key: '' })), g.box('b', 1), g.plot];
+  const made = (el: HTMLElement) => plot(el, { ...PLAIN, marks: marks([3, 5]), use: [geometry()] });
+  const want = read(geometryOf(made(host()))!);
+  const el = host();
+  const chart = made(el);
+  const held = geometryOf(chart)!;
+  expect(geometryOf(chart)).toBe(held);
+  chart.update({ focused: 'a' });
+  expect(geometryOf(chart)).toBe(held);
+  chart.update({ marks: marks([1, 2]), width: 300, margin: { left: 60 }, y: bare([0, 40]) });
+  const next = geometryOf(chart)!;
+  expect(next).not.toBe(held);
+  expect(next.box('b', 1)).not.toEqual(want[1]);
+  chart.destroy();
+  const other = geometryOf(made(el))!;
+  expect(read(held)).toEqual(want);
+  const [key] = held.keysOf(1, 'b');
+  expect(held.box(key!)).toEqual(want[1]);
+  for (const g of [next, other]) {
+    expect(g.box(key!)).toBeUndefined();
+    expect(g.rowsOf(key!)).toBeUndefined();
+  }
+});
+
+test('geometry() reports an update made from inside a report once, and drops what it superseded', () => {
+  const tall = (y: number) => [bar({ x1: [0], x2: [0.5], y: [y], label: 'a', color: RED })];
+  const [first, second]: Geometry[][] = [[], []];
+  let chart: Chart | undefined;
+  const { chart: made } = reported(
+    {},
+    geometry(g => {
+      first!.push(g!);
+      if (chart && first!.length === 2) chart.update({ marks: tall(9) });
+    }),
+    geometry(g => second!.push(g!)),
+  );
+  chart = made;
+  chart.update({ marks: tall(7) });
+  expect(first).toHaveLength(3);
+  expect(second).toEqual([first![0], first![2]]);
+  expect(geometryOf(chart)).toBe(first![2]);
+  expect(first![2]!.items()[0]!.value).toBe(9);
+});
+
+test('geometry() put before onLayout() is read in it at the same draw', () => {
+  const read: [number, number][] = [];
+  let chart: Chart | undefined;
+  const { chart: made } = reported(
+    {},
+    onLayoutOf(l => {
+      if (chart) read.push([geometryOf(chart)!.plot.x2, l.width - l.margin.right]);
+    }),
+  );
+  chart = made;
+  chart.update({ width: 260 });
+  expect(read).toEqual([[243, 243]]);
+});
+
+test('geometryOf() gives undefined with no room, no axes, no geometry() in use, and again once a chart loses them', () => {
+  const marks = [bar({ x1: [0], x2: [0.5], y: [5], label: 'a', color: RED })];
+  const { got, chart } = reported({ width: 0 });
+  expect([got, geometryOf(chart)]).toEqual([[], undefined]);
+  chart.update({ width: 200 });
+  expect(got).toEqual([geometryOf(chart)]);
+  for (const bareFrame of ['polar', 'blank'] as const) {
+    chart.update({ frame: bareFrame });
+    expect(got.at(-1)).toBeUndefined();
+    expect(geometryOf(chart)).toBeUndefined();
+    chart.update({ frame: 'axes' });
+    expect(got.at(-1)).toBe(geometryOf(chart));
+    expect(got.at(-1)!.items()).toHaveLength(1);
+    const never = reported({ frame: bareFrame });
+    expect([never.got, geometryOf(never.chart)]).toEqual([[], undefined]);
+  }
+  expect(got).toHaveLength(5);
+  expect(geometryOf(plot(host(), { ...PLAIN, marks }))).toBeUndefined();
+  expect(geometryOf({ chart })).toBe(geometryOf(chart));
+  const empty = geometryOf(plot(host(), { ...PLAIN, marks: [], use: [geometry()] }))!;
+  expect([empty.items(), empty.keysOf(0)]).toEqual([[], []]);
 });

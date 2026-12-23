@@ -1,5 +1,6 @@
 import type { Font } from './text.js';
 import type { Theme } from './theme.js';
+import type { GeometryKind } from './features/geometry.js';
 import type { TooltipSeries } from './features/tooltip.js';
 
 export type Col = ArrayLike<number>;
@@ -242,8 +243,20 @@ export type Mark = {
   /**
    * Where each row is drawn along x in a view of this x origin and scale, from and to in the marks' space, NaN where a
    * row draws nothing: what a loupe fits y over, as `channels.x` can reach past it. `channels.x` when left out.
+   * Internal: an app reads where a row is drawn from `swiftplot/geometry`.
    */
   drawnX?(view: Pick<View, 'ox' | 'kx' | 'dpr'>): Col[];
+  /**
+   * Each row as the mark draws it at rest in this view, which `swiftplot/geometry` gives an app: `edges` holds the
+   * left, top, right and bottom of each row in device pixels, not finite for a row that draws nothing, and `value` each
+   * row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry.
+   */
+  boxes?(view: Pick<View, 'ox' | 'kx' | 'oy' | 'ky' | 'dpr' | 'aside'>): {
+    kind: GeometryKind;
+    edges: Float64Array;
+    value: Col;
+    valueAxis: 'x' | 'y';
+  };
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.
