@@ -4,6 +4,7 @@ import type { GeometryKind } from './features/geometry.js';
 import type { TooltipSeries } from './features/tooltip.js';
 
 export type Col = ArrayLike<number>;
+export type MarkColumns = { readonly value: Col; readonly [name: string]: Col | undefined };
 
 /** Device pixels: px = ox + x * kx, py = oy - y * ky. left/top/width/height is the plot rectangle. */
 export type View = {
@@ -247,16 +248,19 @@ export type Mark = {
    */
   drawnX?(view: Pick<View, 'ox' | 'kx' | 'dpr'>): Col[];
   /**
-   * Each row as the mark draws it at rest in this view, which `swiftplot/geometry` gives an app: `edges` holds the
-   * left, top, right and bottom of each row in device pixels, not finite for a row that draws nothing, and `value` each
-   * row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry.
+   * What `swiftplot/geometry` copies of the mark and compares with the next: every column `boxes` reads, and as `value`
+   * each row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry.
    */
-  boxes?(view: Pick<View, 'ox' | 'kx' | 'oy' | 'ky' | 'dpr' | 'aside'>): {
-    kind: GeometryKind;
-    edges: Float64Array;
-    value: Col;
-    valueAxis: 'x' | 'y';
-  };
+  inputs?: { kind: GeometryKind; valueAxis: 'x' | 'y'; columns: MarkColumns };
+  /**
+   * The left, top, right and bottom of each row in device pixels as the mark draws it at rest in this view, not finite
+   * for a row that draws nothing. It reads copies of `inputs.columns` and of the mark's `options`, and no column else.
+   */
+  boxes?(
+    view: Pick<View, 'ox' | 'kx' | 'oy' | 'ky' | 'dpr'>,
+    columns: MarkColumns,
+    options: object,
+  ): Float64Array;
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.

@@ -3,7 +3,7 @@ import { annotate, CROWD, turned, type Crowd } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, spacing, stack } from '../transforms.js';
-import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
+import type { Col, Hit, Label, Mark, MarkColumns, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
@@ -565,11 +565,10 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
   const flat = lies(o);
-  const laid = (of: Bounds, view: Parameters<typeof boxes>[1] & Pick<View, 'dpr'>) =>
-    boxes(of, view, gapsOf(o, view.dpr));
+  const laid = (of: Bounds, view: View) => boxes(of, view, gapsOf(o, view.dpr));
   // Kept while the view's scale across the bars is, so a pan does not cut them again.
   let fit: [k: number, dpr: number, Bounds] | undefined;
-  const fitted = (view: Pick<View, 'kx' | 'ky' | 'dpr' | 'aside'>) => {
+  const fitted = (view: View) => {
     const k = flat ? view.ky : view.kx;
     if (fit?.[0] === k && fit[1] === view.dpr) return fit[2];
     const made = cut(o, own, view);
@@ -797,12 +796,20 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
       drawnX: (view: Pick<View, 'ox' | 'kx' | 'dpr'>) => columns(acrossBoxes(o, own, view), 4, 2, view),
     }),
     ...(said && !flat && { above: 16 }),
-    boxes: view => ({
+    inputs: {
       kind: 'bar',
-      edges: laid(fitted(view), view),
-      value: value ?? (flat ? x2 : y2),
       valueAxis: flat ? 'x' : 'y',
-    }),
+      columns: {
+        ...own,
+        value: value ?? (flat ? x2 : y2),
+        at: o.maxWidth === undefined ? undefined : (o as Laid).slot?.at,
+      },
+    },
+    boxes(view, columns, options) {
+      const { slot } = options as Laid;
+      const of = { ...options, slot: slot && { ...slot, at: columns.at } } as Laid;
+      return boxes(cut(of, columns as MarkColumns & Bounds, view), view, gapsOf(of, view.dpr));
+    },
     prepare(view, previous) {
       const { ctx } = view;
       if (previous) movePick(ctx.canvas, previous.options, o);

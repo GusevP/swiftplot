@@ -59,7 +59,7 @@ import {
   treemapChart,
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
-import { geometry, geometryOf } from '../../src/geometry.js';
+import { geometry, geometryOf, type Geometry } from '../../src/geometry.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { KeptContext, MockContext, contextMock, errors } from './errors.js';
@@ -2563,18 +2563,20 @@ test.each([
 
 test("geometry() reports a Buffer written in place, whose slice() is a view, and not one that isn't", () => {
   const y = Buffer.from([1]);
-  const got: unknown[] = [];
+  const got: (Geometry | undefined)[] = [];
+  const values = () => got.map(g => g!.items()[0]!.value);
   const marks = () => [bar({ x1: [1], x2: [2], y: y.subarray(), color: 'red', label: 'a' })];
   const chart = plot(host(), {
     ...SIZE,
     x: { domain: [0, 3], label: '' },
     y: { domain: [0, 2], label: '' },
     marks: marks(),
-    use: [geometry(g => got.push(g!.items()[0]!.value))],
+    use: [geometry(g => got.push(g))],
   });
   chart.update({ marks: marks() });
-  expect(got).toEqual([1]);
+  expect(got).toHaveLength(1);
   y[0] = 2;
   chart.update({ marks: marks() });
-  expect(got).toEqual([1, 2]);
+  y[0] = 3;
+  expect(values()).toEqual([1, 2]);
 });

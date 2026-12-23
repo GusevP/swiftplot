@@ -35985,6 +35985,155 @@ test.each(
   },
 );
 
+/** The mark, and what a stack or a dodge draws it as, with each boxes() call counted. */
+const boxesCounted = (mark: Mark, calls: { n: number }): Mark => {
+  const spied = (k: Mark): Mark => ({ ...k, boxes: (...of) => (calls.n++, k.boxes!(...of)) });
+  const { arrange } = mark;
+  return {
+    ...spied(mark),
+    ...(arrange && { arrange: { ...arrange, lay: k => arrange.lay(k).map(spied) } }),
+  };
+};
+
+test.each(BARS)(
+  'geometry() lays out no box before one is read, and a snapshot read late shows its own draw: %s',
+  (_, options, of) => {
+    const calls = { n: 0 };
+    const memory: Float64Array[] = [];
+    const col: Column = (...v) => {
+      const whole = Float64Array.from(v);
+      memory.push(whole);
+      return whole.subarray(0);
+    };
+    const made = (column: Column) =>
+      of(column).map((o, i) => bar({ ...o, label: INKS[i]![0], color: RED } as BarOptions));
+    const marks = () => made(col).map(k => boxesCounted(k, calls));
+    const seen = (g?: Geometry) =>
+      g!.items().map(({ seriesId, value, box, stack }) => ({ seriesId, value, box, stack }));
+    const steps: Partial<Options>[] = [options, { ...options, view: { x: [0, 1] } }];
+    const want = steps.map(o =>
+      seen(geometryOf(plot(host(), { ...o, marks: made((...v) => v), use: [geometry()] }))),
+    );
+    const { got, chart } = reported({ ...options, marks: marks() });
+    chart.update({ marks: marks() });
+    expect(got).toHaveLength(1);
+    chart.update({ view: { x: [0, 1] } });
+    chart.update({ marks: marks() });
+    expect(got).toHaveLength(2);
+    expect(geometryOf(chart)).toBe(got[1]);
+    expect(calls.n).toBe(0);
+    for (const v of memory) v.fill(9);
+    expect(got.map(seen)).toEqual(want);
+    expect(got.map(seen)).toEqual(want);
+    expect(calls.n).toBe(2 * want[0]!.length);
+    chart.update({ marks: marks() });
+    expect(got).toHaveLength(2);
+  },
+);
+
+test('geometry() reports a change of less than a pixel in any column a bar is laid by, and none for equal numbers in other memory', () => {
+  const kinds: [Partial<Options>, object, Record<string, number>][] = [
+    [PLAIN, {}, { x1: 0.2, x2: 0.7, y: 5 }],
+    [PLAIN, {}, { x1: 0.2, x2: 0.7, y1: 1, y2: 5 }],
+    [UPSIDE, {}, { x: 5, y1: 0.2, y2: 0.7 }],
+    [PLAIN, { dodge: 'd', maxWidth: 9 }, { x: 0.2, y: 5 }],
+    [PLAIN, { stack: 's' }, { x: 0.2, y: 5 }],
+    [UPSIDE, { stack: 's', horizontal: true, maxWidth: 9 }, { x: 5, y: 0.2 }],
+  ];
+  const ways: [string, (v: number) => Memory, (v: Memory) => Memory][] = [
+    ['view', v => new Float64Array([v, NaN]), v => (v as Float64Array).subarray(0)],
+    ['list', v => [v, NaN], v => v.slice()],
+  ];
+  for (const [options, more, start] of kinds)
+    for (const [way, own, pass] of ways)
+      for (const name of Object.keys(start)) {
+        const at = [way, name, more];
+        const columns = Object.fromEntries(Object.entries(start).map(([c, v]) => [c, own(v)]));
+        const marks = (of: Record<string, Memory>) => [
+          bar({
+            ...Object.fromEntries(Object.entries(of).map(([c, v]) => [c, pass(v)])),
+            ...more,
+            label: 'a',
+            color: RED,
+          } as unknown as BarOptions),
+        ];
+        const { got, chart } = reported({ ...options, marks: marks(columns) });
+        columns[name]![0]! += 0.001;
+        chart.update({ marks: marks(columns) });
+        expect([at, got.length]).toEqual([at, 2]);
+        expect(got[1]!.box('a', 0)).toEqual(got[0]!.box('a', 0));
+
+        const equal = Object.fromEntries(Object.entries(columns).map(([c, v]) => [c, own(v[0]!)]));
+        for (const v of Object.values(columns)) v[0] = 9;
+        chart.update({ marks: marks(equal) });
+        expect([at, got.length]).toEqual([at, 2]);
+        chart.update({ marks: marks(columns) });
+        expect([at, got.length]).toEqual([at, 3]);
+        chart.destroy();
+      }
+});
+
+test('geometry() holds each unread snapshot of 5, 7 and 5 again to its own numbers, whatever changed between', () => {
+  const between: Partial<Options>[] = [
+    {},
+    { focused: 'a' },
+    { width: 220 },
+    { y: bare([0, 20]) },
+    { marks: [flat(0.5)] },
+  ];
+  for (const arranged of [
+    { x1: [0], x2: [0.5] },
+    { x: [0], stack: 's' },
+    { x: [0], dodge: 'd' },
+  ])
+    for (const step of between) {
+      const y = new Float64Array([5]);
+      const marks = () => [
+        bar({ ...arranged, y: y.subarray(), label: 'a', color: RED } as BarOptions),
+        ...(step.marks ?? []),
+      ];
+      const { got, chart } = reported({ marks: marks() });
+      y[0] = 7;
+      chart.update({ ...step, marks: marks() });
+      y[0] = 5;
+      chart.update({ marks: marks() });
+      chart.update({ marks: marks() });
+      y[0] = 1;
+      expect([step, got.map(g => g!.items()[0]!.value)]).toEqual([step, [5, 7, 5]]);
+      const tops = got.map(g => g!.box('a', 0)!.y1);
+      expect(tops[1]).not.toBe(tops[2]);
+    }
+});
+
+test('geometry() reports rows added to a view, none left, and nothing for a mark beside it that has no geometry', () => {
+  const y = new Float64Array([5, 3]);
+  const marks = (n: number, beside: number) => [
+    bar({ x: new Float64Array([0, 1]).subarray(0, n), y: y.subarray(0, n), dodge: 'd', color: RED }),
+    line({ x: [0, 1], y: [beside, 2], color: BLUE }),
+  ];
+  const { got, chart } = reported({ marks: marks(1, 1) });
+  for (const n of [2, 0]) chart.update({ marks: marks(n, 1) });
+  chart.update({ marks: marks(0, 4) });
+  chart.update({ marks: marks(0, 4), focused: null });
+  expect(got.map(g => g!.items().map(k => k.value))).toEqual([[5], [5, 3], []]);
+});
+
+test('geometry() copies at the draw, before other features run, and with the options a bar had then', () => {
+  const y = new Float64Array([5]);
+  const o = { x1: [0], x2: [0.5], y, gap: 0, label: 'a', color: RED };
+  const got: Geometry[] = [];
+  const chart = plot(host(), {
+    ...PLAIN,
+    marks: [bar(o)],
+    use: [geometry(), onLayoutOf(() => void (y[0] = 7)), geometry(g => got.push(g!))],
+  });
+  o.gap = 6;
+  chart.update({ marks: [bar({ ...o, y: y.subarray() })] });
+  expect(got.map(g => g.items()[0]!.value)).toEqual([5, 7]);
+  const [was, is] = got.map(g => g.box('a', 0)!);
+  expect(was!.x2 - is!.x2).toBe(6);
+});
+
 test('geometry() reports numbers put back after a report of others, and not ones put back before it', () => {
   const y = new Float64Array([5]);
   const marks = () => [bar({ x1: [0], x2: [0.5], y: y.subarray(), label: 'a', color: RED })];
@@ -36054,13 +36203,15 @@ test('geometry() and geometryOf() read values by a new conversion with the same 
         Object.entries(o).map(([k, a]) => [k, again(a as object)]),
       ) as Partial<Options>;
     };
-    const marks = [bar({ ...columns, label: 'a', color: RED } as BarOptions)];
+    const calls = { n: 0 };
+    const marks = [boxesCounted(bar({ ...columns, label: 'a', color: RED } as BarOptions), calls)];
     const { got, chart } = reported({ ...options(0), marks });
     const quiet = plot(host(), { ...PLAIN, ...options(0), marks, use: [geometry()] });
     const first = geometryOf(quiet)!;
     for (const c of [chart, quiet]) c.update(options(0));
     expect([side, got.length, geometryOf(quiet) === first]).toEqual([side, 1, true]);
     for (const c of [chart, quiet]) c.update(options(1));
+    expect([side, got.length, geometryOf(quiet) === first, calls.n]).toEqual([side, 2, false, 0]);
     expect([side, got.map(g => g!.items()[0]!.value)]).toEqual([side, [0.5, 0.25]]);
     expect(geometryOf(chart)).toBe(got[1]);
     expect(geometryOf(quiet)!.items()[0]!.value).toBe(0.25);
