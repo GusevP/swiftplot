@@ -254,9 +254,11 @@ export type Mark = {
   inputs?: { kind: GeometryKind; valueAxis: 'x' | 'y'; columns: MarkColumns };
   /**
    * The left, top, right and bottom of each row in device pixels as the mark draws it at rest in this view, not finite
-   * for a row that draws nothing. It reads copies of `inputs.columns` and of the mark's `options`, and no column else.
+   * for a row that draws nothing. It reads copies of `inputs.columns` and of the mark's `options` without
+   * their functions, and no column else. A geometry held after the chart is gone keeps it: it closes over nothing of the mark.
    */
   boxes?(
+    this: void,
     view: Pick<View, 'ox' | 'kx' | 'oy' | 'ky' | 'dpr'>,
     columns: MarkColumns,
     options: object,

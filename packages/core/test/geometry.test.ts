@@ -1,10 +1,12 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
+import { cdp } from 'vitest/browser';
 
 import { create } from '../src/charts/controller.js';
 import { barChart, comboChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { define, type Spec } from '../src/element/index.js';
 import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
-import { animate, arcs, bar, dots, line, onLayout, plot } from '../src/index.js';
+import { captures } from '../src/chart.js';
+import { animate, arcs, bar, dots, line, log, onLayout, plot } from '../src/index.js';
 import type { Feature, Layout, Mark } from '../src/types.js';
 import { entriesOf, host, hover, middleOf, pixel, wheel } from './helpers.js';
 
@@ -705,6 +707,126 @@ test('mount() gives no timing for bars that change on WebGL, with a geometry() i
   chart.update(props(8));
   expect(got.map(g => g!.transition)).toEqual([null, null]);
   expect(own).toEqual(got);
+});
+
+const cloudOf = (y: number) =>
+  dots({
+    key: 'cloud',
+    x: new Float64Array(30_000).fill(1),
+    y: new Float64Array(30_000).fill(y),
+    r: new Float64Array(30_000).fill(3),
+    color: 'blue',
+  });
+const beside = (v: number) => [
+  ...marked({ data: rowsOf(v) }).marks,
+  line({ key: 'lid', x: [0, 1], y: [9, 9], color: 'red' }),
+  cloudOf(8),
+];
+
+test('mount() made again with the same picture times the next change beside WebGL dots, told or read late', () => {
+  fakeClock();
+  for (const told of [true, false])
+    for (const moved of [true, false]) {
+      const got: (Geometry | undefined)[] = [];
+      const props = (v: number, a11y: boolean) => ({
+        ...marked(),
+        ...size,
+        animate: { duration: 600 },
+        marks: beside(v),
+        a11y,
+        ...(told && { onGeometry: (g?: Geometry) => got.push(g) }),
+      });
+      const el = host();
+      const chart = mount(el, props(2, true) as never);
+      vi.advanceTimersByTime(700);
+      if (moved) chart.update(props(4, true) as never);
+      vi.advanceTimersByTime(700);
+      const was = chart.chart;
+      const v = moved ? 4 : 2;
+      chart.update(props(v, false) as never);
+      expect(chart.chart).not.toBe(was);
+      if (moved) expect(geometryOf(chart)!.transition).toEqual(TIMED);
+      vi.advanceTimersByTime(700);
+      chart.update(props(v + 1, false) as never);
+      const last = geometryOf(chart)!;
+      expect([told, moved, last.transition]).toEqual([told, moved, TIMED]);
+      if (told) expect(got.map(g => g!.transition)).toEqual([null, ...(moved ? [TIMED] : []), TIMED]);
+      chart.destroy();
+    }
+});
+
+type Made = { chart?: unknown; destroy(): void; update(p: never): void };
+test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) => void }) => Made]>([
+  [
+    'plot()',
+    3,
+    (el, { onGeometry }) =>
+      plot(el, { ...marked(), ...size, animate: undefined, use: [geometry(onGeometry)] } as never),
+  ],
+  [
+    'mount() with WebGL dots, animated',
+    1,
+    (el, own) => mount(el, { ...marked(), ...size, animate: true, marks: beside(2), ...own } as never),
+  ],
+  [
+    'mount() with a log axis',
+    3,
+    (el, own) =>
+      mount(el, { ...marked(), ...size, y: log({ label: '', format: v => `${v}` }), ...own } as never),
+  ],
+  [
+    'barChart() with text and an axis format',
+    3,
+    (el, own) =>
+      barChart(el, {
+        ...bars(),
+        ...size,
+        text: true,
+        maxBarWidth: 20,
+        yAxis: { domain: [0, 10], valueFormat: (v: number) => `${v}` },
+        ...own,
+      } as never),
+  ],
+  [
+    'a stacked barChart()',
+    2,
+    (el, own) =>
+      barChart(el, {
+        ...bars({ data: [{ k: 'a', p: 1, q: 2 }], y: ['p', 'q'], stack: true, text: true }),
+        ...size,
+        ...own,
+      } as never),
+  ],
+  [
+    'lineChart() with a log axis',
+    0,
+    (el, own) => lineChart(el, { ...bars(), ...size, yAxis: { scale: 'log' }, ...own } as never),
+  ],
+])('a geometry of %s held past the chart keeps nothing of it alive, read or not', async (_, items, make) => {
+  const run = (told: boolean, reading: boolean) => {
+    const got: (Geometry | undefined)[] = [];
+    const chart = make(host(), told ? { onGeometry: g => got.push(g) } : {});
+    chart.update({ width: 280 } as never);
+    const held = geometryOf(chart as never)!;
+    if (told) expect(got.at(-1)).toBe(held);
+    if (reading) held.items();
+    const core = captures.get((chart.chart ?? chart) as never)!(true) as object;
+    chart.destroy();
+    return { held, core: new WeakRef(core) };
+  };
+  const devtools = cdp() as unknown as { send(method: string): Promise<unknown> };
+  for (const told of [true, false])
+    for (const reading of [true, false]) {
+      const made = [1, 2, 3].map(() => run(told, reading));
+      const gone = () => made.filter(k => !k.core.deref()).length;
+      for (let i = 0; i < 10 && gone() < 3; i++) {
+        await frames(1);
+        await devtools.send('HeapProfiler.collectGarbage');
+      }
+      // V8 itself can keep one chart, by the shape of the last object that a literal made.
+      expect([told, reading, gone() >= 2]).toEqual([told, reading, true]);
+      expect(made.map(k => k.held.items().length)).toEqual([items, items, items]);
+    }
 });
 
 test('mount() and a combo time the bars on the canvas beside equal WebGL dots made anew', () => {

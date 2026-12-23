@@ -387,6 +387,12 @@ function boxes(
   return box;
 }
 
+const atRest: NonNullable<Mark['boxes']> = (view, columns, options) => {
+  const { slot } = options as Laid;
+  const of = { ...options, slot: slot && { ...slot, at: columns.at } } as Laid;
+  return boxes(cut(of, columns as MarkColumns & Bounds, view), view, gapsOf(of, view.dpr));
+};
+
 /** Each bar's box across as drawn in this view, the value axis left at 0. A lying bar needs `oy` and `ky`. */
 const acrossBoxes = (o: BarOptions, own: Bounds, view: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>) =>
   boxes(
@@ -805,11 +811,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
         at: o.maxWidth === undefined ? undefined : (o as Laid).slot?.at,
       },
     },
-    boxes(view, columns, options) {
-      const { slot } = options as Laid;
-      const of = { ...options, slot: slot && { ...slot, at: columns.at } } as Laid;
-      return boxes(cut(of, columns as MarkColumns & Bounds, view), view, gapsOf(of, view.dpr));
-    },
+    boxes: atRest,
     prepare(view, previous) {
       const { ctx } = view;
       if (previous) movePick(ctx.canvas, previous.options, o);

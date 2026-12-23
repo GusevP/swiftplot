@@ -1,5 +1,5 @@
 import { captures, idOf } from '../chart.js';
-import { every as everyPair, sameData, typed } from '../equal.js';
+import { every as everyPair, plain, sameData, typed } from '../equal.js';
 import { layers } from '../gl.js';
 import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
 import { CURVE, moves } from './unprinted.js';
@@ -71,120 +71,195 @@ export type GeometryReport = (geometry: Geometry | undefined) => void;
  */
 export type RowsOf = (mark: Mark) => Col | true | undefined;
 
-/** All a snapshot reads of a mark, sharing no memory with the app; `edges` once a box was read. */
-type Kept = { columns?: MarkColumns; options: object; origin: { stack?: string }; edges?: Float64Array };
-/** `at`: the mark's row by the data's, once asked for. */
-type Drawn = {
-  mark: Mark;
-  origin: Mark;
+type Fields = Record<string, unknown>;
+/**
+ * What a snapshot holds of a mark, whose own options and functions can lead to the chart: `columns` are the app's until
+ * `copied`, `edges` there once a box was read, `at` the mark's row by the data's once asked for.
+ */
+type Part = {
+  id: string | undefined;
+  kind?: GeometryKind;
+  valueAxis?: 'x' | 'y';
+  boxes: Mark['boxes'];
   y: 1 | 2;
   rows: ReturnType<RowsOf>;
-  kept?: Kept;
+  columns?: MarkColumns;
+  options: Fields;
+  origin: Fields & { stack?: string };
+  copied: boolean;
+  edges?: Float64Array;
   at?: Map<number, number>;
 };
-/** `frame`: every number the view is made of; `on`: whether a mark is on WebGL, none once the context is lost. */
+/** All a snapshot is made of. It outlives its chart, so it holds nothing that leads to one. */
+type Picture = {
+  axes: { at: number; by: number; real: (v: number) => number }[];
+  density: number;
+  plot: Box;
+  parts: Part[];
+  transition: Geometry['transition'];
+  geometry?: Geometry;
+};
+/** `up`: copies of what WebGL drew the mark from, kept as long as the mark is, as its buffers are. */
+type Drawn = { mark: Mark; origin: Mark; options: Fields; part: Part; up?: Fields };
+/**
+ * One draw, whole: only its picture can be that of an equal draw before. `frame`: every number the view is made of;
+ * `on`: whether a mark is on WebGL, none once the context is lost.
+ */
 type Taken = {
   chart: Internals;
   on?: (k: Mark) => boolean;
   frame: unknown[];
-  axes: { axis: Axis; at: number; by: number; real: (v: number) => number }[];
-  density: number;
-  plot: Box;
+  axes: Axis[];
   marks: Drawn[];
-  transition: Geometry['transition'];
+  picture: Picture;
 };
 
-const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
+const isList = (v: unknown): v is Col =>
+  typeof v === 'object' && v !== null && typeof (v as Col).length === 'number';
+const nested = (v: unknown): v is Fields => plain(v) && !isList(v);
+
+/** An object's values without its functions, nor those of an object in it, such as a laid bar's slot. */
+const inert = (o: object, deep = true): Fields =>
+  Object.fromEntries(
+    Object.entries(o)
+      .filter(([, v]) => typeof v !== 'function')
+      .map(([k, v]) => [k, deep && nested(v) ? inert(v, false) : v]),
+  );
+
+const flat = (o: Fields): Fields =>
+  Object.fromEntries(
+    Object.entries(o).flatMap(([k, v]) =>
+      nested(v) ? Object.entries(v).map(([c, w]) => [`${k}.${c}`, w]) : [[k, v]],
+    ),
+  );
+
+const settings = (o: object): Fields =>
+  Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'object' && typeof v !== 'function'));
+
+/** An easy chart's `format` and `scale` lead to the chart, so the conversion is given the axis without them. */
+const realOf = (a: Axis) => {
+  const own = plain(a) ? ({ ...a, format: undefined, scale: undefined } as Axis) : a;
+  return (v: number) => (own.from ? own.from(v, own) : v);
+};
+
+const take = (chart: Internals, rowsOf?: RowsOf, before?: Taken): Taken | undefined => {
   const laid = chart.laid();
   if (!laid || !laid.axes.length) return undefined;
   const { width, height } = chart.size();
   const { left, top, right, bottom } = chart.margin();
   const frame: unknown[] = [laid.density, width, height, left, top, right, bottom];
   const axes = laid.axes.map(([, a, { lo, hi }, at, by]) => {
-    const from = a.from?.bind(a);
-    const real = (v: number) => (from ? from(v, a) : v);
-    frame.push(at, by, !from, real(lo), real(hi));
-    return { axis: a, at, by, real };
+    const real = realOf(a);
+    frame.push(at, by, !a.from, real(lo), real(hi));
+    return { at, by, real };
+  });
+  const ups = new Map(before?.chart === chart ? before.marks.map(k => [k.mark, k.up]) : []);
+  const marks = chart.marks().map((mark): Drawn => {
+    const origin = chart.origin(mark);
+    const options = inert(mark.options);
+    const { kind, valueAxis, columns } = mark.inputs ?? {};
+    const part: Part = {
+      id: idOf(mark),
+      kind,
+      valueAxis,
+      boxes: mark.boxes,
+      y: chart.yAxis(mark) === 'y2' ? 2 : 1,
+      rows: rowsOf?.(origin),
+      columns,
+      options,
+      origin: settings(origin.options),
+      copied: false,
+    };
+    return { mark, origin, options, part, up: ups.get(mark) };
   });
   return {
     chart,
     on: layers.get(chart.canvas),
     frame,
-    axes,
-    density: laid.density,
-    plot: Object.freeze({ x1: left, x2: width - right, y1: top, y2: height - bottom }),
-    marks: chart.marks().map(mark => {
-      const origin = chart.origin(mark);
-      return { mark, origin, y: chart.yAxis(mark) === 'y2' ? 2 : 1, rows: rowsOf?.(origin) };
-    }),
-    transition: null,
+    axes: laid.axes.map(([, a]) => a),
+    marks,
+    picture: {
+      axes,
+      density: laid.density,
+      plot: Object.freeze({ x1: left, x2: width - right, y1: top, y2: height - bottom }),
+      parts: marks.map(k => k.part),
+      transition: null,
+    },
   };
 };
 
 // Not slice(), which gives a view of the same memory on Node's Buffer.
 const copyOf = (v: Col): Col => (typed(v) ? new Float64Array(v) : Array.from(v));
 
-/** Copies a mark's inputs once; `copies` lets marks that share a column share its copy. */
-const keep = (k: Drawn, copies = new Map<Col, Col>()) => {
-  if (k.kept) return k.kept;
-  const copied = (v?: Col) => v && (copies.get(v) ?? copies.set(v, copyOf(v)).get(v));
-  const columns = k.mark.inputs?.columns;
-  return (k.kept = {
-    columns:
-      columns && (Object.fromEntries(Object.entries(columns).map(([c, v]) => [c, copied(v)])) as MarkColumns),
-    options: { ...k.mark.options },
-    origin: { ...k.origin.options },
-  });
+/** Copies each list once, so that marks that share a column share its copy. */
+const copier = () => {
+  const copies = new Map<Col, Col>();
+  return (v: Col) => copies.get(v) ?? copies.set(v, copyOf(v)).get(v)!;
 };
 
-const edgesOf = ({ axes, density }: Taken, k: Drawn) => {
-  const kept = keep(k);
-  const [x, y] = [axes[0]!, axes[k.y]!];
-  return (kept.edges ??=
-    kept.columns &&
-    k.mark.boxes?.({ ox: x.at, kx: x.by, oy: y.at, ky: -y.by, dpr: density }, kept.columns, kept.options));
+const keep = (part: Part, copied = copier()) => {
+  if (part.copied) return;
+  const { columns } = part;
+  part.columns =
+    columns &&
+    (Object.fromEntries(Object.entries(columns).map(([c, v]) => [c, v && copied(v)])) as MarkColumns);
+  part.copied = true;
 };
 
-const alike = (a: Mark, b: Mark) => a === b || sameData(a.options, b.options);
+const edgesOf = ({ axes, density }: Picture, part: Part) => {
+  keep(part);
+  const [x, y] = [axes[0]!, axes[part.y]!];
+  return (part.edges ??=
+    part.columns &&
+    part.boxes?.({ ox: x.at, kx: x.by, oy: y.at, ky: -y.by, dpr: density }, part.columns, part.options));
+};
+
+/** What places a mark's boxes. */
+const placed = ({ part: { columns, options, origin } }: Drawn) =>
+  flat({ columns, options: settings(options), origin });
+
+/** What WebGL draws a mark from, each list by its copy where there is one. */
+const painted = ({ up, mark, options, part }: Drawn, copied = (v: Col) => v): Fields => {
+  if (up) return up;
+  const own = part.copied ? Object.entries(mark.inputs?.columns ?? {}) : [];
+  const read = (v: Col) => {
+    const name = own.find(([, w]) => w === v)?.[0];
+    return name === undefined ? copied(v) : part.columns![name];
+  };
+  return Object.fromEntries(Object.entries(flat(options)).map(([k, v]) => [k, isList(v) ? read(v) : v]));
+};
+
+const sameFields = (a: Fields, b: Fields) => {
+  const names = Object.keys(a);
+  return (
+    names.length === Object.keys(b).length &&
+    names.every(k => {
+      const [v, w] = [a[k], b[k]];
+      return Object.hasOwn(b, k) && (isList(v) && isList(w) ? everyPair(v, w, sameData) : sameData(v, w));
+    })
+  );
+};
 
 // Views of one memory read alike whatever was written there, so before anything is copied another view is new data.
 const reviewed = (a: Mark, b: Mark) => {
-  const [p, q] = [a.options, b.options] as Record<string, unknown>[];
+  const [p, q] = [a.options, b.options] as Fields[];
   return Object.keys(p!).some(k => {
     const [v, w] = [p![k], q![k]];
     return v !== w && typed(v) && typed(w) && v.buffer === w.buffer;
   });
 };
 
-const settings = (o: object) =>
-  Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'object'));
-
-const holds = ({ columns, options, origin }: Kept, { mark, origin: from }: Drawn) => {
-  const next = mark.inputs?.columns;
-  return (
-    sameData(settings(origin), settings(from.options)) &&
-    sameData(settings(options), settings(mark.options)) &&
-    Object.keys(columns ?? {}).every(c => {
-      const [v, w] = [columns![c], next?.[c]];
-      return v && w ? everyPair(v, w, sameData) : v === w;
-    })
-  );
-};
-
-const unchanged = (k: Drawn, o: Drawn) =>
-  k.mark === o.mark ||
-  (k.kept
-    ? holds(k.kept, o)
-    : alike(k.origin, o.origin) && alike(k.mark, o.mark) && !reviewed(k.origin, o.origin));
+/** Whether a mark is the one before by value. Copies of that one's lists decide alone, as the app may have written over the lists since. */
+const unchanged = (k: Drawn, o: Drawn, facts: (k: Drawn) => Fields, copied: boolean) =>
+  k.mark === o.mark || (sameFields(facts(k), facts(o)) && (copied || !reviewed(k.origin, o.origin)));
 
 // By the rows' values, as a function made anew says nothing of what it gives.
-const converts = (a: Taken, b: Taken, k: Drawn) => {
-  const { inputs } = k.mark;
-  if (!inputs) return true;
-  const i = inputs.valueAxis === 'x' ? 0 : k.y;
-  const [p, q] = [a.axes[i]!, b.axes[i]!];
-  if (!q.axis.from || p.axis === q.axis) return true;
-  const { value } = k.kept?.columns ?? inputs.columns;
+const converts = (a: Taken, b: Taken, { part: { valueAxis, columns, y } }: Drawn) => {
+  if (!columns) return true;
+  const i = valueAxis === 'x' ? 0 : y;
+  if (!b.axes[i]!.from || a.axes[i] === b.axes[i]) return true;
+  const [p, q] = [a.picture.axes[i]!, b.picture.axes[i]!];
+  const { value } = columns;
   for (let row = 0; row < value.length; row++) {
     const v = value[row]!;
     if (Number.isFinite(v) && !Object.is(p.real(v), q.real(v))) return false;
@@ -192,69 +267,63 @@ const converts = (a: Taken, b: Taken, k: Drawn) => {
   return true;
 };
 
-const sameRows = ({ mark, rows: a }: Drawn, { rows: b }: Drawn) =>
-  !mark.inputs || a === b || (typeof a === 'object' && typeof b === 'object' && everyPair(a, b, Object.is));
+const sameRows = ({ columns, rows: a }: Part, { rows: b }: Part) =>
+  !columns || a === b || (typeof a === 'object' && typeof b === 'object' && everyPair(a, b, Object.is));
 
 const same = (a: Taken, b: Taken) =>
   sameData(a.frame, b.frame) &&
   a.marks.length === b.marks.length &&
   a.marks.every((k, i) => {
     const o = b.marks[i]!;
+    const [p, q] = [k.part, o.part];
     return (
-      k.y === o.y &&
+      p.y === q.y &&
       k.mark.type === o.mark.type &&
-      idOf(k.mark) === idOf(o.mark) &&
-      k.mark.inputs?.valueAxis === o.mark.inputs?.valueAxis &&
-      sameRows(k, o) &&
-      unchanged(k, o) &&
+      p.id === q.id &&
+      p.valueAxis === q.valueAxis &&
+      sameRows(p, q) &&
+      unchanged(k, o, placed, p.copied) &&
       converts(a, b, k)
     );
   });
 
 const onLayer = ({ marks, on }: Taken) => marks.filter(k => on?.(k.mark));
 
-// By all the options, as a mark need not give its columns.
-const stays = (k: Drawn, o: Drawn) =>
-  k.y === o.y &&
-  (k.mark === o.mark ||
-    (k.mark.type === o.mark.type &&
-      alike(k.origin, o.origin) &&
-      alike(k.mark, o.mark) &&
-      (k.kept?.columns ? holds(k.kept, o) : !reviewed(k.origin, o.origin))));
-
 /** Whether WebGL, which puts up any change at once, shows what it did: the same marks, each as many times, in the same view. */
 const steady = (a: Taken, b: Taken) => {
   const [was, left] = [onLayer(a), onLayer(b)];
   if (!was.length && !left.length) return true;
   return (
-    a.chart === b.chart &&
     was.length === left.length &&
     sameData(a.frame, b.frame) &&
     was.every(k => {
-      const i = left.findIndex(o => stays(k, o));
+      const copied = !!k.up || (k.part.copied && !!k.part.columns);
+      const i = left.findIndex(
+        o => k.part.y === o.part.y && k.mark.type === o.mark.type && unchanged(k, o, painted, copied),
+      );
       return i >= 0 && left.splice(i, 1);
     })
   );
 };
 
-/** Goes on with the newest marks after a draw that changed nothing, so that the next compare finds them by identity. */
-const renew = (of: Taken, { axes, marks, on }: Taken) => {
-  of.axes.forEach((a, i) => Object.assign(a, axes[i]));
-  of.marks.forEach((k, i) => {
-    const { mark, origin, rows } = marks[i]!;
-    Object.assign(k, { mark, origin, rows });
+/** Gives a draw that changed nothing the picture of the one before, which reads its own columns from then on if none are copied. */
+const adopt = (from: Taken, to: Taken) => {
+  to.picture = from.picture;
+  to.marks.forEach((k, i) => {
+    const { part } = from.marks[i]!;
+    const { rows, columns, options } = k.part;
+    Object.assign(part, { rows }, !part.copied && { columns, options });
+    k.part = part;
   });
-  of.on = on;
-  return of;
 };
 
-const rowAt = ({ rows }: Drawn, i: number) => {
+const rowAt = ({ rows }: Part, i: number) => {
   const row = rows === true ? i : rows?.[i];
   return Number.isInteger(row) ? row : undefined;
 };
 
 /** The mark's row that draws `row` of the data. */
-const drawnAt = (k: Drawn, row: number) => {
+const drawnAt = (k: Part, row: number) => {
   if (!k.rows || rowAt(k, row) === row) return k.rows && row;
   k.at ??= new Map(Array.from(k.rows as Col, (r, i) => [r, i]));
   return Number.isInteger(row) ? k.at.get(row) : undefined;
@@ -262,20 +331,20 @@ const drawnAt = (k: Drawn, row: number) => {
 
 let made = 0;
 
-const snapshot = (taken: Taken): Geometry => {
-  const { axes, density, plot, marks, transition } = taken;
+const snapshot = (picture: Picture): Geometry => {
+  const { axes, density, plot, parts, transition } = picture;
   const id = String(++made);
-  const drew = (k: Drawn, row: number) => {
-    const edges = edgesOf(taken, k);
+  const drew = (k: Part, row: number) => {
+    const edges = edgesOf(picture, k);
     return !!edges && Number.isInteger(row) && [0, 1, 2, 3].every(e => Number.isFinite(edges[row * 4 + e]));
   };
   const keyOf = (m: number, row: number) => `${id}:${m}:${row}` as GeometryKey;
   const find = (key: GeometryKey) => {
     const [of, m, row] = key.split(':');
-    return of === id ? { k: marks[Number(m)]!, row: Number(row) } : undefined;
+    return of === id ? { k: parts[Number(m)]!, row: Number(row) } : undefined;
   };
-  const boxOf = (k: Drawn, row: number): Box => {
-    const [x1, y1, x2, y2] = edgesOf(taken, k)!.subarray(row * 4, row * 4 + 4);
+  const boxOf = (k: Part, row: number): Box => {
+    const [x1, y1, x2, y2] = edgesOf(picture, k)!.subarray(row * 4, row * 4 + 4);
     return Object.freeze({ x1: x1! / density, x2: x2! / density, y1: y1! / density, y2: y2! / density });
   };
   // A side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's edge.
@@ -284,21 +353,19 @@ const snapshot = (taken: Taken): Geometry => {
     return b >= lo - slack && a <= hi + slack;
   };
   const itemOf = (m: number, row: number): GeometryItem => {
-    const k = marks[m]!;
-    const { kind, valueAxis } = k.mark.inputs!;
+    const k = parts[m]!;
     const box = boxOf(k, row);
-    const { columns, origin } = keep(k);
-    const v = columns!.value[row]!;
-    const { stack } = origin;
+    const v = k.columns!.value[row]!;
+    const { stack } = k.origin;
     const from = rowAt(k, row);
     return Object.freeze({
       key: keyOf(m, row),
-      kind,
-      seriesId: idOf(k.mark),
+      kind: k.kind!,
+      seriesId: k.id,
       box,
       ink: box,
       inView: meets(box.x1, box.x2, plot.x1, plot.x2) && meets(box.y1, box.y2, plot.y1, plot.y2),
-      value: Number.isFinite(v) ? axes[valueAxis === 'x' ? 0 : k.y]!.real(v) : null,
+      value: Number.isFinite(v) ? axes[k.valueAxis === 'x' ? 0 : k.y]!.real(v) : null,
       ...(from !== undefined && { row: from }),
       ...(stack !== undefined && { stack }),
     });
@@ -307,8 +374,8 @@ const snapshot = (taken: Taken): Geometry => {
   const every = () => {
     if (all) return all;
     const items: GeometryItem[] = [];
-    marks.forEach((k, m) => {
-      const n = (edgesOf(taken, k)?.length ?? 0) / 4;
+    parts.forEach((k, m) => {
+      const n = (edgesOf(picture, k)?.length ?? 0) / 4;
       for (let row = 0; row < n; row++) {
         const item = drew(k, row) && itemOf(m, row);
         if (item && item.inView) items.push(item);
@@ -317,8 +384,8 @@ const snapshot = (taken: Taken): Geometry => {
     return (all = Object.freeze(items));
   };
   const keysOf = (row: number, series?: string) =>
-    marks.flatMap((k, m) => {
-      if (!k.mark.boxes || (series !== undefined && idOf(k.mark) !== series)) return [];
+    parts.flatMap((k, m) => {
+      if (!k.boxes || (series !== undefined && k.id !== series)) return [];
       const at = drawnAt(k, row);
       return at !== undefined && drew(k, at) ? [keyOf(m, at)] : [];
     });
@@ -355,7 +422,7 @@ const watches = new WeakMap<Internals, Watch>();
 
 const watching = (rows?: RowsOf, built = false): Watch => {
   let taken: Taken | undefined;
-  let last: { of: Taken; geometry: Geometry } | undefined;
+  let last: Taken | undefined;
   // The animation the last draw found, and what it says of the draws until the commit: an easy chart captures one twice.
   let seen: object | undefined;
   let hint: Geometry['transition'] = null;
@@ -366,7 +433,7 @@ const watching = (rows?: RowsOf, built = false): Watch => {
     asked: false,
     take(chart, committed) {
       const before = taken;
-      taken = chart && take(chart, made.rows);
+      taken = chart && take(chart, made.rows, before);
       const run = chart && moves.get(chart);
       if (run !== seen)
         hint =
@@ -376,8 +443,8 @@ const watching = (rows?: RowsOf, built = false): Watch => {
       seen = run;
       if (taken) {
         // A draw that changed nothing leaves the timing of the one before, also where no one has read that yet.
-        if (before && (before.transition || hint) && same(before, taken)) taken = renew(before, taken);
-        else taken.transition = hint;
+        if (before && (before.picture.transition || hint) && same(before, taken)) adopt(before, taken);
+        else taken.picture.transition = hint;
       }
       if (committed) hint = null;
       if (!taken) last = undefined;
@@ -385,15 +452,14 @@ const watching = (rows?: RowsOf, built = false): Watch => {
     },
     now() {
       if (!taken) return undefined;
-      if (last?.of !== taken) {
-        if (last && same(last.of, taken)) taken = renew(last.of, taken);
-        else last = { of: taken, geometry: snapshot(taken) };
-      }
+      if (last && last.picture !== taken.picture && same(last, taken)) adopt(last, taken);
+      last = taken;
       if (made.listened || made.asked) {
-        const copies = new Map<Col, Col>();
-        for (const k of last.of.marks) keep(k, copies);
+        const copied = copier();
+        for (const k of taken.marks) keep(k.part, copied);
+        for (const k of onLayer(taken)) k.up = painted(k, copied);
       }
-      return last.geometry;
+      return (taken.picture.geometry ??= snapshot(taken.picture));
     },
   };
   return made;

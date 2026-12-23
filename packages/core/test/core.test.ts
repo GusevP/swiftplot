@@ -36517,6 +36517,120 @@ test('geometry() with a report times bars beside another view of the numbers Web
   expect(got).toHaveLength(4);
 });
 
+/** Marks for WebGL by the height of their rows, over columns that `own` gives the memory of. */
+const RAISED: [string, (y: number, own: (v: Float64Array) => Memory, ink?: string) => Mark[]][] = [
+  ['bars', (y, own, ink = BLUE) => [bar({ key: 'up', x: own(padded(1)), y: own(padded(y)), color: ink })]],
+  [
+    'a stack',
+    (y, own, ink = BLUE) => [
+      bar({ key: 'up', x: own(padded(1)), y: own(padded(y)), stack: 's', maxWidth: 9, color: ink }),
+      bar({ key: 'on', x: own(padded(1)), y: own(padded(1)), stack: 's', color: RED }),
+    ],
+  ],
+  [
+    'bars with colors of their own',
+    (y, own, ink = BLUE) => [
+      bar({
+        key: 'up',
+        x: own(padded(1)),
+        y: own(padded(y)),
+        colors: Array<string>(10_000).fill(ink),
+        color: RED,
+      }),
+    ],
+  ],
+  [
+    'dots',
+    (y, own, ink = BLUE) => [
+      dots({
+        key: 'up',
+        x: own(new Float64Array(30_000).fill(1)),
+        y: own(new Float64Array(30_000).fill(y)),
+        r: own(new Float64Array(30_000).fill(3)),
+        color: ink,
+      }),
+    ],
+  ],
+];
+
+test.each(RAISED)(
+  'geometry() with a report times a bar by what WebGL drew %s from, whatever was written over their columns since',
+  (_, made) => {
+    fakeClock();
+    let memory: Memory[] = [];
+    const own = (v: Float64Array) => (memory.push(v), v);
+    const fresh = (y: number, ink?: string) => {
+      memory = [];
+      return made(y, own, ink);
+    };
+    const over = (y: number) => {
+      for (const v of memory) for (let i = 0; i < v.length; i++) v[i] = y;
+    };
+    let up = fresh(5);
+    const { got, el, chart } = reported({ marks: [few(1), lid, ...up] }, animate({ duration: 600 }));
+    let height = 1;
+    const step = (next: Mark[]) => {
+      vi.advanceTimersByTime(700);
+      chart.update({ marks: [few(++height), lid, ...(up = next)] });
+      expect(onLayer(el)).toBe(true);
+      return got.at(-1)!.transition;
+    };
+    over(7);
+    expect(step(fresh(5))).toEqual(TIMED);
+    over(7);
+    expect(step(up)).toEqual(TIMED);
+    expect(step(fresh(5))).toEqual(TIMED);
+    over(7);
+    expect(step(fresh(7))).toBeNull();
+    expect(step(made(7, v => Array.from(v)))).toEqual(TIMED);
+    expect(step(fresh(7))).toEqual(TIMED);
+    chart.update({ marks: [few(height), lid, ...(up = fresh(7, RED))] });
+    expect(step(fresh(7, RED))).toEqual(TIMED);
+    expect(step(fresh(7))).toBeNull();
+    chart.update({ marks: [few(height), lid] });
+    const old = memory;
+    const next = fresh(5);
+    old.forEach((v, i) => (v as Float64Array).set(memory[i]!));
+    chart.update({ marks: [few(height), lid, ...up] });
+    expect(step(next)).toEqual(TIMED);
+  },
+);
+
+test('geometry() with no report times a bar beside another view of WebGL bars once they were read, and not before', () => {
+  fakeClock();
+  const run = (reading: boolean) => {
+    const heights = padded(5);
+    const marks = (y: number) => [
+      few(y),
+      lid,
+      bar({ key: 'lots', x: padded(1), y: heights.subarray(), color: BLUE }),
+    ];
+    const chart = plot(host(), {
+      ...PLAIN,
+      marks: marks(5),
+      use: [geometry(), animate({ duration: 600 })],
+    });
+    if (reading) geometryOf(chart)!.items();
+    vi.advanceTimersByTime(700);
+    chart.update({ marks: marks(6) });
+    return geometryOf(chart)!.transition;
+  };
+  expect([run(false), run(true)]).toEqual([null, TIMED]);
+});
+
+test('geometryOf() with no report keeps its snapshot for new colors and for a mark beside it that has no geometry', () => {
+  const marks = (color: string, beside: number) => [
+    bar({ x1: [0], x2: [0.5], y: [5], colors: [color], label: 'a', color: RED }),
+    line({ x: [0, 1], y: [beside, 2], color: BLUE }),
+  ];
+  const chart = plot(host(), { ...PLAIN, marks: marks(RED, 1), use: [geometry()] });
+  const first = geometryOf(chart);
+  chart.update({ marks: marks(BLUE, 1) });
+  expect(geometryOf(chart)).toBe(first);
+  chart.update({ marks: marks(BLUE, 4) });
+  expect(geometryOf(chart)).toBe(first);
+});
+
 test.each<[string, (() => void) | undefined, boolean]>([
   ['not read before', undefined, false],
   ['read before', undefined, true],
