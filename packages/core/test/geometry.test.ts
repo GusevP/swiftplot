@@ -545,6 +545,8 @@ test('the element tells nothing of a bar whose first onLayout throws, and keeps 
   expect([onGeometry.mock.calls.length, thrower.mock.calls.length, errors.mock.calls.length]).toEqual([
     0, 1, 2,
   ]);
+  el.spec = pieSpec({ onGeometry });
+  expect(onGeometry).not.toHaveBeenCalled();
 
   const shown = barSpec({ onGeometry });
   el.spec = shown;
@@ -559,6 +561,71 @@ test('the element tells nothing of a bar whose first onLayout throws, and keeps 
   expect(el.shadowRoot!.querySelectorAll('canvas').length).toBeGreaterThan(0);
   el.spec = pieSpec({ onGeometry });
   expect(onGeometry.mock.calls.slice(1)).toEqual([[undefined]]);
+});
+
+test.each<[string, number, (el: ReturnType<typeof elementOf>, boom: () => never) => void]>([
+  [
+    'whose onGeometry removed the element and threw',
+    0,
+    (el, boom) => {
+      el.spec = barSpec({
+        onGeometry() {
+          el.remove();
+          boom();
+        },
+      });
+    },
+  ],
+  [
+    'whose onGeometry set a refused spec and threw',
+    0,
+    (el, boom) => {
+      el.spec = barSpec({
+        onGeometry() {
+          el.spec = pieSpec({ zoom: true });
+          boom();
+        },
+      });
+    },
+  ],
+  [
+    'whose onGeometry set another bar, which stays, and threw',
+    1,
+    (el, boom) => {
+      const next = barSpec({ onGeometry() {} });
+      el.spec = barSpec({
+        onGeometry() {
+          el.spec = next;
+          boom();
+        },
+      });
+      expect(el.spec).toBe(next);
+    },
+  ],
+  [
+    'updated to one with no onGeometry whose onLayout threw',
+    0,
+    (el, boom) => {
+      el.spec = barSpec({ onGeometry() {} });
+      const next = barSpec({ onLayout: boom });
+      el.spec = next;
+      expect(el.spec).toBe(next);
+    },
+  ],
+])('a pie after a bar %s hears undefined %i times', (_name, times, act) => {
+  const el = elementOf();
+  const parent = el.parentElement!;
+  const errors = vi.fn();
+  el.addEventListener('swift-plot-error', errors);
+  act(el, () => {
+    throw new Error('boom');
+  });
+  expect(errors).toHaveBeenCalled();
+  const onGeometry = vi.fn();
+  el.spec = pieSpec({ onGeometry });
+  if (!el.isConnected) parent.append(el);
+  expect(el.shadowRoot!.querySelector('canvas')).not.toBeNull();
+  expect(onGeometry.mock.calls).toEqual(Array(times).fill([undefined]));
 });
 
 test("a wrapper's onOverlayGeometry is told before the layout, with whether one follows, apart from onGeometry", () => {

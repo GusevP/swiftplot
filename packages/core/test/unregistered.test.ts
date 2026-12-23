@@ -1,7 +1,9 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
-import { line, loupe, time } from '../src/index.js';
+import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
+import { line, loupe, onLayout, time } from '../src/index.js';
+import type { Layout } from '../src/types.js';
 import { host, hover, loupeBox, shows, tipBoxOf } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
@@ -129,11 +131,29 @@ test('onGeometry without swiftplot/geometry tells nothing on a chart without axe
 });
 
 // Last, as the import stays for the rest of the file.
-test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each resize', async () => {
+test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each draw also to an onLayout in use', async () => {
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
   const chart = barChart(el, { data, x: 'x', y: 'v', animate: false });
+  let read: typeof GeometryOf | undefined;
+  const early = ['resize', 'update', 'resize', 'update'].map((first, i) => {
+    const el = host();
+    el.style.cssText = 'width:300px;height:200px';
+    el.dataset.first = first;
+    const seen: [Layout, Geometry | undefined][] = [];
+    const heard = (l: Layout) => void seen.push([l, read?.(chart)]);
+    const { width: _w, height: _h, margin: _m, ...own } = explicit();
+    const chart: ReturnType<typeof mount> = mount(
+      el,
+      i < 2
+        ? { ...own, use: [onLayout(heard)] }
+        : barChart.spec({ data, x: 'x', y: 'v', animate: false, onLayout: heard }),
+    );
+    expect(seen).toHaveLength(1);
+    return { el, chart, seen };
+  });
   const { geometryOf } = await import('../src/geometry.js');
+  read = geometryOf;
   const got: unknown[][] = [];
   const canvas = el.querySelector('canvas');
   chart.update({ onGeometry: g => got.push([g, geometryOf(chart)]) });
@@ -146,4 +166,24 @@ test('swiftplot/geometry loaded after a chart gives it geometryOf() from an upda
     expect(read).toBe(told);
   }
   expect(geometryOf(chart)).toBe(got[1]![0]);
+
+  for (const { el, chart, seen } of early) {
+    const matches = async (n: number) => {
+      await expect.poll(() => seen.length).toBe(n);
+      const [{ width, height, margin: m }, geometry] = seen[n - 1]!;
+      expect(geometry?.plot).toEqual({ x1: m.left, x2: width - m.right, y1: m.top, y2: height - m.bottom });
+      expect(geometryOf(chart)).toBe(geometry);
+    };
+    const resize = (width: number) => void (el.style.width = `${width}px`);
+    const steps = [() => resize(250), () => chart.update({ margin: { left: 60 } })];
+    if (el.dataset.first === 'update') steps.reverse();
+    steps[0]!();
+    await matches(2);
+    steps[1]!();
+    await matches(3);
+    resize(0);
+    await expect.poll(() => geometryOf(chart)).toBeUndefined();
+    resize(350);
+    await matches(4);
+  }
 });

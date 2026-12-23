@@ -385,21 +385,23 @@ const geometryFor = (read: () => Reports) => {
     told[k] = next;
     report?.(next, ...more);
   };
+  /** Captures a draw. A chart made before the import was never opened. */
+  const draw = (chart: Internals | undefined, rows: RowsOf | undefined) => {
+    made.rows = rows;
+    if (chart) watches.set(chart, made);
+    made.take(chart);
+  };
   return {
     /** Before the features of a new chart, so that those in `use` share this geometry. */
-    open(chart: Internals, rows?: RowsOf) {
-      made.rows = rows;
+    open(chart: Internals) {
       watches.set(chart, made);
-      chart.onReport(() => made.take(chart));
     },
+    draw,
     /** Publishes the draw on screen with the rows of the build committed, before any code of the app runs. */
     commit(chart: Internals | undefined, rows: RowsOf | undefined, laying: boolean) {
       const { onGeometry, onOverlayGeometry } = read();
       made.asked = !!(onGeometry || onOverlayGeometry);
-      made.rows = rows;
-      // A chart made before the import was never opened.
-      if (chart) watches.set(chart, made);
-      made.take(chart);
+      draw(chart, rows);
       if (made.asked) made.now();
       tell('onOverlayGeometry', laying);
     },

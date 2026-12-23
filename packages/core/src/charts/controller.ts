@@ -288,7 +288,9 @@ export function create<P extends ControllerProps>(
   const surveyed = () => (geometry ??= registry.geometry?.for(() => props));
   let missed = false;
   const survey: Feature = c => {
-    surveyed()?.open(c, built.rowsOf);
+    surveyed()?.open(c);
+    // First of the reports also with no import yet, so that once it is loaded an onLayout in `use` reads its own draw.
+    c.onReport(() => surveyed()?.draw(c, built.rowsOf));
     return { destroy() {} };
   };
   const using = (features: readonly Feature[]) => [survey, ...features, keep, lights, links];

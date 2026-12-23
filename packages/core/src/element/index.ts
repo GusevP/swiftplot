@@ -180,6 +180,11 @@ const make = () =>
               given(geometry);
             }
           : given;
+      const keep = () => {
+        if (!onGeometry) this.#geometry = undefined;
+        this.#applied = props;
+        this.#shown = want;
+      };
       try {
         if (kind === this.#kind) {
           const easy = this.#easy!;
@@ -205,6 +210,7 @@ const make = () =>
           // A chart tells its first geometry before the element knows that it stays.
           let making = true;
           let made: Geometry | undefined;
+          const had = this.#geometry;
           const tell = onGeometry as GeometryReport | undefined;
           const first = (geometry: Geometry | undefined) => {
             if (making) made = geometry;
@@ -221,6 +227,8 @@ const make = () =>
           } catch (e) {
             easy?.destroy();
             host.remove();
+            // No chart gave it after all, unless a spec set from the callback has told a newer one.
+            if (made && this.#geometry === made) this.#geometry = had;
             throw e;
           }
           if (!live()) {
@@ -238,15 +246,10 @@ const make = () =>
           if (this.#geometry !== made) (own(tell) as GeometryReport | undefined)?.(made);
           if (!live()) return;
         }
-        if (!onGeometry) this.#geometry = undefined;
-        this.#applied = props;
-        this.#shown = want;
+        keep();
       } catch (e) {
         [failed, error] = [true, e];
-        if (committed && live()) {
-          this.#applied = props;
-          this.#shown = want;
-        }
+        if (committed && live()) keep();
       } finally {
         this.#drawing = outer;
       }
