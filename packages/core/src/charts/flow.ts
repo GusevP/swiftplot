@@ -148,13 +148,10 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
   asChart(SANKEY, () => checkOrder(p.order));
   const { labels } = p;
   if (
-    labels !== undefined &&
+    labels != null &&
     (!plain(labels) ||
       Array.isArray(labels) ||
-      // A getter that gives null is no name, though its key stays.
-      Object.entries(Object.getOwnPropertyDescriptors(labels)).some(
-        ([k, d]) => typeof (labels[k] ?? (d.get && '')) !== 'string',
-      ))
+      Object.getOwnPropertyNames(labels).some(k => typeof labels[k] !== 'string'))
   )
     throw new Error(`${SANKEY}: labels takes an object of names by node id`);
   const picked = memo('fields', [s, p.source, p.target, p.value, String(p.locale)], () =>
@@ -186,7 +183,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
             value,
             colors,
             blend: p.blend,
-            order: p.order,
+            order: p.order ?? undefined,
             text: written(writes, picked, names!, flow, p.locale),
           }),
           flow,

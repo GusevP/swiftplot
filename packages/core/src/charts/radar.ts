@@ -20,7 +20,7 @@ function pick<R>(s: Source<R>, props: RadarFields<R>, locale: RadarInput['locale
   if (!s.length) return { axes: [], shapes: [] };
   const p: RadarFields<R> =
     s.shape === 'numbers' ? { y: 'value' } : s.shape === 'pairs' ? { x: 'x', y: 'y' } : props;
-  const { fields: named, labels } = unlabel(list(p.y), () => 'y');
+  const { fields: named, labels } = unlabel(list(p.y ?? undefined), () => 'y');
   const pool = check([['x', p.x], ...named.map(f => ['y', f] as const)], ['y']);
   const x = p.x ?? pool.find(f => kinds.get(f) === 'text');
   const ys = named.length ? named : pool.filter(f => kinds.get(f) === 'number');
@@ -46,7 +46,9 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
     if (given(p, 'label') || given(p, 'value')) throw new Error(`${NAME}: use x and y, not label and value`);
     noAxes(p, NAME);
   }
-  const picked = memo('fields', [s, p.x, ...keysOf(p.y), String(p.locale)], () => pick(s, p, p.locale));
+  const picked = memo('fields', [s, p.x, ...keysOf(p.y ?? undefined), String(p.locale)], () =>
+    pick(s, p, p.locale),
+  );
   const { axes, shapes } = picked;
   const colors = colorsFor(
     theme,
@@ -66,7 +68,7 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
     return [{ ...grid!, key: 'radar-grid' }, ...rest];
   });
   const features = featuresOf({ ...p, zoom: false }, shapes.length);
-  const missing = typeof p.tooltip === 'object' ? p.tooltip.missing : undefined;
+  const missing = typeof p.tooltip === 'object' ? p.tooltip?.missing : undefined;
   const shown = { ...picked, number: numbersIn(p.locale), gap: gapOf(missing) ?? '' };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = shown);

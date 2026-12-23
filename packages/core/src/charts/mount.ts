@@ -254,7 +254,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     if (louped && !brought) unloaded('mount', context);
     const [loupe, keep] = loupeLive(props.loupe, context);
     const on = props.defaults !== false;
-    const wants = (v: unknown) => (v === undefined ? on : v !== false);
+    const wants = (v: unknown) => (v == null ? on : v !== false);
     const given = listed ?? textIn(props.tooltip);
     const own = defaultTip(props, () => chart?.marks() ?? props.marks, context, held?.mode === 'x');
     const tip = given ? grouping(given) : own;

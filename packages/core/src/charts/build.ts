@@ -158,7 +158,7 @@ export const BY_X = ['title', 'value', 'snap', 'after'] as const;
 
 /** An easy chart's `tooltip` checked against the one mode its text has: the options, or undefined for none. */
 const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | undefined => {
-  if (tooltip === undefined || typeof tooltip === 'boolean') return undefined;
+  if (tooltip == null || typeof tooltip === 'boolean') return undefined;
   if (typeof tooltip !== 'object' || Array.isArray(tooltip))
     throw new TypeError(`${name}: tooltip takes true, false or an object`);
   const t = tooltip as Partial<Record<string, unknown>>;
@@ -166,14 +166,15 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
   if (t.mode !== undefined && t.mode !== 'x' && t.mode !== 'nearest')
     throw new TypeError(`${name}: tooltip: mode takes 'x' or 'nearest'`);
   const { title } = t as { title?: { prefix?: unknown } };
-  if (title !== undefined && typeof title !== 'function' && typeof title.prefix !== 'string')
+  if (title !== undefined && typeof title !== 'function' && typeof title?.prefix !== 'string')
     throw new TypeError(`${name}: tooltip: title takes a function or { prefix }`);
   const { interval } = t;
   if (
     interval !== undefined &&
     (typeof interval !== 'object' ||
+      interval === null ||
       Array.isArray(interval) ||
-      Object.entries(interval!).some(
+      Object.entries(interval).some(
         ([k, v]) => !Object.hasOwn(INTERVAL, k) || (v !== undefined && typeof v !== 'string'),
       ))
   )
@@ -194,13 +195,13 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
  */
 export const loupeGiven = (name: string, loupe: unknown) => {
   if (loupe === undefined || loupe === false) return false;
-  if (loupe !== true && (typeof loupe !== 'object' || Array.isArray(loupe)))
+  if (loupe !== true && (!loupe || typeof loupe !== 'object' || Array.isArray(loupe)))
     throw new TypeError(`${name}: loupe takes true, false or an object`);
   if ((loupe as { mode?: unknown }).mode !== undefined)
     throw new Error(`${name}: loupe: mode does not apply, as the tooltip's text gives it`);
   if (registry.loupe && loupe !== true)
     try {
-      registry.loupe(loupe!);
+      registry.loupe(loupe);
     } catch (e) {
       throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
     }
@@ -379,7 +380,7 @@ export const fontsFor = (
   context: Pick<Context, 'memo'>,
   use: readonly Feature[] = [],
 ) => {
-  if (font !== undefined) {
+  if (font != null) {
     if (typeof font !== 'object' || Array.isArray(font))
       throw new TypeError(`${name}: font takes an object of weight, size and style, and one for each role`);
     try {
@@ -388,7 +389,7 @@ export const fontsFor = (
       throw new Error(`${name}: font: ${(e as Error).message.replace(/^fonts: /, '')}`, { cause: e });
     }
   }
-  const given = font as FontOptions | undefined;
+  const given = (font ?? undefined) as FontOptions | undefined;
   const listed = use.find(u => kindsOf(u).includes('fonts'));
   const own = listed ? undefined : context.memo('fonts', [], () => fonts(given));
   const last = context.memo('fonts.last', [], () => ({
@@ -644,7 +645,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   if (p.onHover) use.push(reports(() => p.onHover, undefined, byX));
   if (p.onClick) use.push(clicks(() => p.onClick, undefined, byX));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
-  if (p.reach !== undefined) use.push(reaching(() => p.reach));
+  if (p.reach != null) use.push(reaching(() => p.reach));
   const { core, set } = focusOf(name, p.focused);
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);

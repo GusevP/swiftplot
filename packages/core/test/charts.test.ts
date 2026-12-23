@@ -30918,21 +30918,21 @@ const placing = (props: object, path: string, set: Setting, under = ''): object 
   const inner = placing(HELD[`${under}${k}`] ?? {}, rest.join('.'), set, k + ' ');
   return { ...props, [k]: key!.endsWith('[]') ? [inner] : inner };
 };
-const of = (proto: object, o: object) => Object.assign(Object.create(proto) as object, o);
-/** The objects an option can be null in, each beside the same one without it. */
+/** The plain objects an option can be null in, each beside the same one without it. */
 const NULLED: Record<string, [given: Setting, left: Setting]> = {
   'a plain object': [holding(null), lacking],
   'a frozen object': [(o, k) => Object.freeze({ ...o, [k]: null }), lacking],
-  'a getter': [
-    (o, k) => Object.defineProperty({ ...o }, k, { get: () => null, enumerable: true, configurable: true }),
-    lacking,
-  ],
-  "an instance's field": [(o, k) => of({}, { ...o, [k]: null }), (o, k) => of({}, lacking(o, k))],
-  "a class's getter": [
-    (o, k) => of(Object.defineProperty({}, k, { get: () => null }), lacking(o, k)),
-    (o, k) => of({}, lacking(o, k)),
+  'an object of no prototype': [
+    (o, k) => Object.assign(Object.create(null) as object, o, { [k]: null }),
+    (o, k) => Object.assign(Object.create(null) as object, lacking(o, k)),
   ],
 };
+/** A null that is no plain data property: 0.20.0's own guards read it. */
+const UNREAD: Record<string, Setting> = {
+  'a getter': (o, k) => Object.defineProperty({ ...o }, k, { get: () => null, enumerable: true }),
+  'a class instance': (o, k) => Object.assign(Object.create({}) as object, o, { [k]: null }),
+};
+
 /** `v` as a lookup of each key reads it: undefined for a key it lacks, whatever its prototype. */
 const seenIn = (v: unknown, seen = new Map<unknown, unknown>()): unknown => {
   if (!/Object|Array/.test({}.toString.call(v)) || ArrayBuffer.isView(v)) return v;
@@ -31193,7 +31193,7 @@ test.each(kinds)('%s: update() with a null inside an option clears it as leaving
       }
     };
     const left = after(having(lacking));
-    for (const where of ['a plain object', 'a getter'])
+    for (const where of ['a plain object', 'a frozen object'])
       if (!sameData(after(having(NULLED[where]![0])), left)) wrong.push(`${path} in ${where}`);
     shownBy.set(path, !!shownBy.get(path) || !sameData(after(prior), left));
   }
@@ -31247,34 +31247,95 @@ test('update() with a null callback ends what the one before it did', async () =
   await ends('onBrush', { brush: true }, el => drag(el, [20, 50], [80, 50]));
 });
 
-test.each(['tooltip', 'sync', 'points', 'loupe', 'lineWidth'])(
-  'a getter giving null for %s is no option in the spec, at build and at update()',
-  k => {
-    const none = Object.defineProperty({}, k, { get: () => null, enumerable: true });
-    const given = (o: object) => Object.defineProperties(none, Object.getOwnPropertyDescriptors(o)) as never;
-    const props = { ...BOX, data: BOTH, y: 'sun' };
-    expect(sameData(lineChart.spec(given(props)), lineChart.spec(props as never))).toBe(true);
-    const [plain, el] = [host(), host()];
-    lineChart(plain, props as never);
-    const c = lineChart(el, given(props));
-    expect(drawnIn(el)).toEqual(drawnIn(plain));
-    c.update({ [k]: TAKEN[k] } as never);
-    c.update(Object.defineProperty({}, k, { get: () => null, enumerable: true }));
-    expect(drawnIn(el)).toEqual(drawnIn(plain));
+const NUMBERED = { ...BOX, data: { x: [0, 1, 2], v: [1, 3, 2], w: [2, 1, 3] }, x: 'x' };
+const SMALL_FLOWS = { ...BOX, data: [{ source: 'p', target: 'q', value: 2 }] };
+test.each([
+  ['line', 'tooltip', { ...NUMBERED, y: 'v' }],
+  ['line', 'sync', { ...NUMBERED, y: 'v' }],
+  ['line', 'points', { ...NUMBERED, y: 'v' }],
+  ['line', 'compare', { ...NUMBERED, y: 'v' }],
+  ['line', 'font', { ...NUMBERED, y: 'v' }],
+  ['line', 'reach', { ...NUMBERED, y: 'v' }],
+  ['line', 'dashes', { ...NUMBERED, y: 'v' }],
+  ['bar', 'group', { ...NUMBERED, y: ['v', 'w'], stack: true }],
+  ['combo', 'curve', { ...NUMBERED, bars: 'v', lines: 'w' }],
+  ['radar', 'tooltip', { ...NUMBERED, y: 'v', x: undefined }],
+  ['sankey', 'labels', SMALL_FLOWS],
+  ['sankey', 'order', SMALL_FLOWS],
+] as [Kind, string, object][])(
+  '%s: a null %s from a getter or a class instance draws as left out, at build, in the spec and by update()',
+  (kind, k, props) => {
+    const easy = CHARTS[kind] as unknown as {
+      (el: HTMLElement, props: object): EasyChart<object>;
+      spec(props: object): Options;
+    };
+    const drawing = (first: object, next?: object) => {
+      const el = host();
+      const c = easy(el, first);
+      if (next) c.update(next);
+      return drawnIn(el);
+    };
+    for (const [where, set] of Object.entries(UNREAD)) {
+      expect(sameData(seenIn(easy.spec(set(props, k))), seenIn(easy.spec(props))), where).toBe(true);
+      expect(drawing(set(props, k)), where).toEqual(drawing(props));
+      const before = ['tooltip', 'sync', 'points'].includes(k) ? { ...props, [k]: TAKEN[k] } : props;
+      expect(drawing(before, set({}, k)), where).toEqual(drawing(props));
+    }
   },
 );
 
-test('a tooltip with a null beside its methods calls them on the object the app gave, private fields and all', () => {
-  class Counted {
+test('a null from a getter or a class instance throws where it threw, at build and at update(), and keeps the chart', () => {
+  const props = { ...NUMBERED, y: 'v' };
+  const cases: [k: string, inner: string | undefined, said: string][] = [
+    ['lineWidth', undefined, 'lineChart: lineWidth takes 0 or more'],
+    ['hit', undefined, 'lineChart: hit takes true or false'],
+    ['loupe', undefined, 'lineChart: loupe takes true, false or an object'],
+    ['tooltip', 'title', 'lineChart: tooltip: title takes a function or { prefix }'],
+    ['tooltip', 'interval', 'lineChart: tooltip: interval takes'],
+    ['sync', 'view', 'lineChart: sync takes a string, a link from sync() or { key, view }'],
+    ['xAxis', 'maxTicks', 'maxTicks takes a whole number, 2 or more'],
+  ];
+  const el = host();
+  const c = lineChart(el, props as never);
+  const before = drawnIn(el);
+  for (const [k, inner, said] of cases)
+    for (const [where, set] of Object.entries(UNREAD)) {
+      const patch = inner ? { [k]: set(HELD[k] ?? {}, inner) } : set({}, k);
+      const first = inner ? { ...props, ...patch } : set(props, k);
+      const at = `${k} ${inner} in ${where}`;
+      expect(() => lineChart.spec(first as never), at).toThrow(said);
+      expect(() => lineChart(host(), first as never), at).toThrow(said);
+      expect(() => c.update(patch as never), at).toThrow(said);
+      expect(drawnIn(el), at).toEqual(before);
+    }
+});
+
+test('an instance of a class is handed on as it is, a null in it or not, and given again keeps the chart', () => {
+  class Legend {
+    #rows = 2;
+    align = null;
+    get rows() {
+      return this.#rows;
+    }
+  }
+  class Zoom {
+    get axes() {
+      return 'x';
+    }
+  }
+  class Loupe {
+    get zoom() {
+      return 4;
+    }
+  }
+  class Animate {
+    get duration() {
+      return 5;
+    }
+  }
+  class Tooltip {
     #calls = 0;
-    title = null;
-    interval = null;
-    get missing() {
-      return null;
-    }
-    get mode() {
-      return null;
-    }
+    after = undefined;
     get calls() {
       return this.#calls;
     }
@@ -31283,58 +31344,58 @@ test('a tooltip with a null beside its methods calls them on the object the app 
       return `${y}u`;
     }
   }
-  const plain = {
-    title: null,
-    calls: 0,
-    value(y: number) {
-      this.calls++;
-      return `${y}u`;
-    },
+  const tooltip = new Tooltip();
+  const given = {
+    legend: new Legend(),
+    zoom: new Zoom(),
+    loupe: new Loupe(),
+    animate: new Animate(),
+    tooltip,
   };
-  for (const tooltip of [new Counted(), plain, Object.freeze(new Counted())]) {
-    const el = host();
-    const c = lineChart(el, {
-      ...BOX,
-      legend: false,
-      data: THOUSANDS,
-      x: 'n',
-      y: 'a',
-      tooltip: tooltip as never,
-    });
-    hover(el, internalsOf(c).xPx(3000), 50);
-    expect(tipRows(el)).toEqual(['3,000', 'a: 3u']);
-    expect(tooltip.calls).toBeGreaterThan(0);
-    expect(tooltip.title).toBeNull();
-    const before = tooltip.calls;
-    c.update({ tooltip: tooltip as never });
-    hover(el, internalsOf(c).xPx(2000), 50);
-    expect(tipRows(el)).toEqual(['2,000', 'a: 2u']);
-    expect(tooltip.calls).toBeGreaterThan(before);
-  }
+  const read = without({ ...given, dim: null }, 'lineChart');
+  for (const k of Object.keys(given) as (keyof typeof given)[]) expect(read[k], k).toBe(given[k]);
+  const el = host();
+  const props = { ...NUMBERED, y: ['v', 'w'], ...given };
+  const c = lineChart(el, props as never);
+  const made = c.chart;
+  c.update({ ...given } as never);
+  c.update({ ...given, dim: null } as never);
+  expect(c.chart).toBe(made);
+  hover(el, internalsOf(c).xPx(1), 50);
+  expect(tipRows(el)).toContain('v: 3u');
+  expect(tooltip.calls).toBeGreaterThan(0);
 });
 
-test('a null beside a getter the chart never reads runs no getter, and Intl reads the rest through the prototype', () => {
+test('a null beside a getter the chart never reads runs no getter, whatever its name', () => {
   const read = vi.fn(() => {
     throw new Error('read');
   });
-  const data = [{ c: 'a', p: 0.5 }];
-  const own = Object.defineProperty({ style: 'percent', currency: null }, 'other', {
-    get: read,
-    enumerable: true,
-  });
-  const under = Object.assign(
-    Object.create(Object.defineProperty({ style: 'percent' }, 'other', { get: read })),
-    {
-      currency: null,
-    },
-  ) as object;
-  for (const format of [own, under]) {
+  for (const name of ['other', 'join', 'send', 'key']) {
+    const format = Object.defineProperty({ style: 'percent', currency: null }, name, {
+      get: read,
+      enumerable: true,
+    });
     const el = host();
-    const c = barChart(el, { ...TEXT_BOX, data, x: 'c', y: 'p' });
+    const c = barChart(el, { ...TEXT_BOX, data: [{ c: 'a', p: 0.5 }], x: 'c', y: 'p' });
     c.update({ text: { format: format as never } });
     expect(barTexts(el).map(l => l.text)).toEqual(['50%']);
   }
   expect(read).not.toHaveBeenCalled();
+});
+
+test('only the null goes: an undefined key beside one fails as it does without it', () => {
+  const interval = { open: undefined, shut: undefined };
+  const labels = { visit: undefined };
+  for (const more of [{}, { other: null }]) {
+    expect(() => sankeyChart.spec({ ...SMALL_FLOWS, labels: { ...labels, ...more } } as never)).toThrow(
+      'sankeyChart: labels takes an object of names by node id',
+    );
+    expect(() =>
+      lineChart.spec({ ...NUMBERED, y: 'v', tooltip: { interval: { ...interval, ...more } } } as never),
+    ).toThrow('lineChart: tooltip: interval takes');
+  }
+  const read = without({ labels: { ...labels, other: null } }, 'sankeyChart');
+  expect(Object.keys(read.labels)).toEqual(['visit']);
 });
 
 test('a locale and a function beside a null are handed on as they are', () => {
@@ -31354,9 +31415,8 @@ test('a locale and a function beside a null are handed on as they are', () => {
 test('a null walks no list of data: selected rows, marks, ticks, bins and hidden are never read', () => {
   const list = (of: unknown[]) =>
     new Proxy(of, {
-      // isLink() looks for a method of this name on every option.
       get: (_, k) => {
-        if (k !== 'join') throw new Error(`read ${String(k)}`);
+        throw new Error(`read ${String(k)}`);
       },
       getOwnPropertyDescriptor: () => {
         throw new Error('walked');
@@ -31378,6 +31438,8 @@ test('a null walks no list of data: selected rows, marks, ticks, bins and hidden
     order: list([]),
     focused: { ids: list([]), pin: null },
     xAxis: { ticks: list([]), domain: list([]), label: null },
+    y: { ticks: list([]), label: null },
+    zones: [{ x: list([]), text: null }],
   };
   const read = without(given, 'chart');
   expect(read).not.toBe(given);
@@ -31385,6 +31447,8 @@ test('a null walks no list of data: selected rows, marks, ticks, bins and hidden
     expect(read[k], k).toBe(given[k]);
   expect(read.focused.ids).toBe(given.focused.ids);
   expect(read.xAxis.ticks).toBe(given.xAxis.ticks);
+  expect(read.y.ticks).toBe(given.y.ticks);
+  expect(read.zones[0]!.x).toBe(given.zones[0]!.x);
 });
 
 test('a nested null given by update() reads as left out, and adding or removing one keeps the chart', () => {
@@ -31439,6 +31503,9 @@ test('a null leaves the objects beside it, a link, the data and what the app gav
     expect(p.yAxis).toBe(yAxis);
   }
   expect(given.xAxis).toEqual({ label: null });
+  const shared = without({ sync: { key: link, view: null } }, 'comboChart').sync;
+  expect(shared).toEqual({ key: link });
+  expect(shared.key).toBe(link);
 });
 
 test.each([
@@ -31542,6 +31609,14 @@ test('mount() and mountBare() read a null option as left out, at build and by up
     return drawnIn(el);
   };
   expect(nested({ ...base.x, tickPadding: null, ticks: null })).toEqual(nested(base.x));
-  const got = Object.defineProperty({ ...base.x }, 'tickPadding', { get: () => null, enumerable: true });
-  expect(nested(got)).toEqual(nested(base.x));
+  for (const set of Object.values(UNREAD)) expect(nested(set(base.x, 'tickPadding'))).toEqual(nested(base.x));
+  for (const k of ['tooltip', 'a11y', 'zoom'])
+    for (const [where, set] of Object.entries(UNREAD)) {
+      const [given, left] = [set(base, k), base].map(props => {
+        const el = host();
+        mount(el, { ...(props as typeof base), animate: false } as never);
+        return drawnIn(el);
+      });
+      expect(given, `${k} in ${where}`).toEqual(left);
+    }
 });

@@ -11,9 +11,10 @@ import GuideExample from '../../components/GuideExample.astro';
 <div data-for="js">
 
 `plot()` returns the chart. Call its `update` with only the options that change; the rest stay as they were. An
-option given as `undefined` goes back to its default, and so does one given as `null` on the charts from data and
-`mount()`, but where `null` has a meaning of its own, such as `focused: null`. On those charts `hidden` and `view`
-given as either are let go as they are: the series stay hidden and the window zoomed. Call `destroy()` when the element goes away.
+option given as `undefined` goes back to its default, and so does one given as `null`, as a plain data property of a
+plain object, on the charts from data and `mount()`, but where `null` has a meaning of its own, such as `focused: null`.
+On those charts `hidden` and `view` given as either are let go as they are: the series stay hidden and the window
+zoomed. Call `destroy()` when the element goes away.
 
 ```js
 const chart = plot(el, { x: time({ label: 'Day' }), marks: [line({ x: day, y: api, color: '#2563eb' })] });

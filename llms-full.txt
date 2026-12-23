@@ -78,9 +78,10 @@ picks a time axis, colours the series, and adds a tooltip and a legend. An axis 
 
 ### Every prop (there are no others)
 
-An option given as `null`, as JSON and databases give it, reads as left out, one inside another too (`xAxis: { label: null }`), and
-`update()` with `null` does what `undefined` does: the option goes back to its default, but `hidden` and `view` are let go as they
-are, the series still hidden and the window still zoomed (`undefined` keeps `focused`, `selected` and `pointer` too).
+An option given as `null`, as JSON and databases give it, reads as left out, one inside another too (`xAxis: { label: null }`), where it
+is a plain data property of a plain object: do not give `null` from a getter or in an instance of a class, where some options throw.
+`update()` with `null` resets the option, except the ones with a meaning below and the live state of `hidden` and `view`: the series
+stay hidden and the window zoomed, as with `undefined` (which keeps `focused`, `selected` and `pointer` too).
 `null` keeps a meaning of its own in `data` (no rows), in `focused`, `selected` and `pointer` (none), in `tooltip: { missing: null }` (a line's gap leaves its row out, or writes the ends alone where the
 row has both error bar ends; in mode `'nearest'` a radar's spoke and an error bar's row with no value write an empty value) and in the
 `x` of `boxPlotChart` (one box). `mount()`, `<Plot>`, the element and JSON specs read it the same way. The types take `undefined`. A
