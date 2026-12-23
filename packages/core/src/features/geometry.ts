@@ -52,7 +52,9 @@ export type GeometryItem = {
  * Where the chart laid its rows at one draw. It never changes: an update that moves something makes another. Boxes
  * are worked out when first read, from copies of the marks' columns: made at the draw where a report listens, and else as
  * a mark is first read, which shows what was written in place until then. The canvas paints them exactly; WebGL can paint
- * an edge that falls on half a device pixel one device pixel off.
+ * an edge that falls on half a device pixel one device pixel off. Two flat shapes are boxed alike and painted apart: WebGL
+ * gives a candle that closes where it opens no body, and the canvas a box plot's box of no height no ends to its outline,
+ * 0.75 px less than its `ink` on each side.
  */
 export type Geometry = {
   /** The items whose ink touches the plot, of one series or of all, in the order of the marks and their rows. */
@@ -136,7 +138,15 @@ type Picture = {
   geometry?: Geometry;
 };
 /** `held`: what stands for the mark's WebGL buffers, on the layer now or not. */
-type Drawn = { mark: Mark; origin: Mark; options: Fields; part: Part; held?: object };
+type Drawn = {
+  mark: Mark;
+  origin: Mark;
+  options: Fields;
+  part: Part;
+  /** The mark's own lists, by the names `part` has them or their copies under. */
+  columns?: MarkColumns;
+  held?: object;
+};
 /**
  * Copies of what WebGL buffers were filled from, by what stands for those: made at the draw that fills them where a report
  * listens, and gone with them.
@@ -231,7 +241,24 @@ const dotBoxes: Boxes = (view, { x, value, r }, options) => {
   return rim > 0 ? [grown(0), grown(rim)] : [grown(0)];
 };
 
-/** Of errorBars(), `among` with those laid beside others or on bars. */
+/** The `inputs` of a mark, with those of errorBars(), which gives none: `among` where laid beside others or on bars. */
+const inputsOf = (mark: Mark, origin: Mark): Mark['inputs'] => {
+  // quiet() sets them to undefined: its mark is no item.
+  if (mark.type !== 'errorBars' || 'inputs' in mark) return mark.inputs;
+  const upright = 'x' in mark.options;
+  const placeOf = ({ options }: Mark) => (options as { x?: Col; y?: Col })[upright ? 'x' : 'y'];
+  const at = placeOf(mark);
+  const { x1, x2, y1 = x1, y2 = x2, point: value = [] } = mark.options as { [name: string]: Col | undefined };
+  if (!isList(at) || !isList(y1) || !isList(y2)) return undefined;
+  const among = 'slot' in mark.options ? placeOf(origin) : undefined;
+  return {
+    kind: 'errorBar',
+    valueAxis: upright ? 'y' : 'x',
+    columns: { at, from: y1, to: y2, value, among },
+  };
+};
+
+/** Of errorBars(), `among` the categories of those laid beside others or on bars. */
 const errorBoxes: Boxes = (view, { at, from, to, among }, options) => {
   const o = options as ErrorBarsOptions & Standing;
   const upright = 'x' in o;
@@ -304,7 +331,7 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
     const origin = chart.origin(mark);
     const options = inert(mark.options);
     const points = pointsOf(mark, origin);
-    const { inputs, boxes } = points ?? mark;
+    const { inputs, boxes } = points ?? { inputs: inputsOf(mark, origin), boxes: mark.boxes };
     const { kind, valueAxis, columns } = inputs ?? {};
     const behind = rowsOf?.(origin) ?? {};
     const marker = points && markerOf(chart, mark, columns!);
@@ -321,7 +348,7 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
       origin: settings(origin.options),
       copied: false,
     };
-    return { mark, origin, options, part, held: held?.get(ownerOf(mark)) };
+    return { mark, origin, options, part, columns, held: held?.get(ownerOf(mark)) };
   });
   return {
     chart,
@@ -375,8 +402,8 @@ const sourceOf = ({ held }: Drawn) => held && sources.get(held);
 const painted = (k: Drawn, copied = (v: Col) => v): Fields => {
   const source = sourceOf(k);
   if (source) return source;
-  const { mark, options, part } = k;
-  const own = part.copied ? Object.entries(mark.inputs?.columns ?? {}) : [];
+  const { mark, options, part, columns = {} } = k;
+  const own = part.copied ? Object.entries(columns) : [];
   const read = (v: Col) => {
     const name = own.find(([, w]) => w === v)?.[0];
     return name === undefined ? copied(v) : part.columns![name];

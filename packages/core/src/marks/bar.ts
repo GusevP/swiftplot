@@ -449,7 +449,6 @@ export const footing = (o: Standing, at: Col) => {
   const lying = 'y' in o;
   const slot = { at, slot: o.slot, of: o.of, width: o.band };
   return {
-    at,
     /** How many units along a cap moves them in this view. */
     place: ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
       slid(o.maxWidth, lying ? ky! : kx, dpr, slot),

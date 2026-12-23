@@ -39,19 +39,23 @@ const bounds = (
   const n = x!.length;
   const edges = new Float64Array(n * EDGES).fill(NaN);
   const y = (v: number) => Math.round(oy - v * ky);
+  const half = (width * Math.abs(kx)) / 2;
+  const [upper, lower] = ky < 0 ? [low, high] : [high, low];
   for (let i = 0; i < n; i++) {
     if (![x, open, high, low, close].every(c => Number.isFinite(c![i]))) continue;
     const mid = ox + x![i]! * kx;
-    const l = Math.round(mid - (width * kx) / 2);
-    const top = y(Math.max(open![i]!, close[i]!));
+    const l = Math.round(mid - half);
+    const a = y(open![i]!);
+    const b = y(close[i]!);
+    const top = Math.min(a, b);
     edges.set(
       [
         l,
-        Math.max(Math.round(mid + (width * kx) / 2), l + 1),
-        y(high![i]!),
-        y(low![i]!),
+        Math.max(Math.round(mid + half), l + 1),
+        y(upper![i]!),
+        y(lower![i]!),
         top,
-        Math.max(y(Math.min(open![i]!, close[i]!)), top + 1),
+        Math.max(a, b, top + 1),
       ],
       i * EDGES,
     );
@@ -192,7 +196,14 @@ export function candlestick(o: CandlestickOptions): Mark {
         // Columns: x, then high, low, close and open, which is last so that its gaps do not set the rows' offset.
         // ponytail: a candle whose open equals its close shows only its wick here; give the body a pixel if it matters.
         const parts: Part[] = [
-          { xa: 0, xb: 0, ya: 4, yb: 3, pad: [Math.max((width * view.kx) / 2, 0.5), 0], snap: true },
+          {
+            xa: 0,
+            xb: 0,
+            ya: 4,
+            yb: 3,
+            pad: [Math.max((width * Math.abs(view.kx)) / 2, 0.5), 0],
+            snap: true,
+          },
           { xa: 0, xb: 0, ya: 1, yb: 2, pad: [wick / 2, 0], shift: [(wick % 2) / 2, 0], snap: true },
         ];
         let edges: Float64Array | undefined;

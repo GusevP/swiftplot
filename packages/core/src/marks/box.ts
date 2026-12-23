@@ -40,7 +40,7 @@ export type BoxOptions = Common & {
 const PEN = 0.75;
 const HEAVY = 1.5;
 
-/** Each box's left, q3, right and q1 in device pixels; a row with a number missing has none. */
+/** Each box's left, top, right and bottom in device pixels; a row with a number missing has none. */
 const bounds = (
   { ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>,
   { x, min, q1, value: median, q3, max }: MarkColumns,
@@ -48,19 +48,21 @@ const bounds = (
 ) => {
   const n = x!.length;
   const edges = new Float64Array(n * 4).fill(NaN);
+  const half = (width * Math.abs(kx)) / 2;
+  const [upper, lower] = ky < 0 ? [q1, q3] : [q3, q1];
   for (let i = 0; i < n; i++) {
     if (![x, min, q1, median, q3, max].every(c => Number.isFinite(c![i]))) continue;
     const mid = ox + x![i]! * kx;
-    const l = Math.round(mid - (width * kx) / 2);
-    const r = Math.max(Math.round(mid + (width * kx) / 2), l + 1);
-    edges.set([l, Math.round(oy - q3![i]! * ky), r, Math.round(oy - q1![i]! * ky)], i * 4);
+    const l = Math.round(mid - half);
+    const r = Math.max(Math.round(mid + half), l + 1);
+    edges.set([l, Math.round(oy - upper![i]! * ky), r, Math.round(oy - lower![i]! * ky)], i * 4);
   }
   return edges;
 };
 
-/** From q1 to q3, then with all that is stroked: the outline, the median, and the whiskers from the unrounded centre. */
+/** From q1 to q3, then with all that is stroked: the outline, the median, and any whiskers from the unrounded centre. */
 const boxes: NonNullable<Mark['boxes']> = (view, columns, options) => {
-  const { width, medianWidth = HEAVY } = options as BoxOptions;
+  const { width, medianWidth = HEAVY, whiskers } = options as BoxOptions;
   const { x, min, value: median, max } = columns;
   const edges = bounds(view, columns, width);
   const [box, ink] = [new Float64Array(edges.length), new Float64Array(edges.length)];
@@ -68,14 +70,16 @@ const boxes: NonNullable<Mark['boxes']> = (view, columns, options) => {
   const [pen, heavy] = [PEN * view.dpr, (medianWidth * view.dpr) / 2];
   for (let i = 0; i < x!.length; i++) {
     const [l, a, r, b] = edges.subarray(i * 4, i * 4 + 4) as unknown as [number, number, number, number];
-    const [c, mid, ...ends] = [view.ox + x![i]! * view.kx, y(median[i]!), a, b, y(min![i]!), y(max![i]!)];
+    const mid = y(median[i]!);
+    const [c, ...ends] =
+      whiskers === 0 ? [l, a, b] : [view.ox + x![i]! * view.kx, a, b, y(min![i]!), y(max![i]!)];
     box.set([l, Math.min(a, b), r, Math.max(a, b)], i * 4);
     ink.set(
       [
         Math.min(l, c!) - pen,
-        Math.min(Math.min(...ends) - pen, mid! - heavy),
+        Math.min(Math.min(...ends) - pen, mid - heavy),
         Math.max(r, c!) + pen,
-        Math.max(Math.max(...ends) + pen, mid! + heavy),
+        Math.max(Math.max(...ends) + pen, mid + heavy),
       ],
       i * 4,
     );
@@ -137,6 +141,7 @@ export function box(o: BoxOptions): Mark {
       const { ctx, dpr, ox, kx, oy, ky } = view;
       const edges = bounds(view, own, width);
       const y = (v: number) => Math.round(oy - v * ky);
+      const [upper, lower] = ky < 0 ? [min, max] : [max, min];
       const shape = (path: CanvasPath, i: number) => {
         const [l, t, w, h] = [
           edges[i * 4]!,
@@ -159,8 +164,8 @@ export function box(o: BoxOptions): Mark {
           shape(body, i);
           shape(frame, i);
           for (const [from, to] of [
-            [t, y(max[i]!)],
-            [b, y(min[i]!)],
+            [t, y(upper[i]!)],
+            [b, y(lower[i]!)],
           ]) {
             whisk.moveTo(centre, from!);
             whisk.lineTo(centre, to!);
@@ -220,7 +225,7 @@ export function box(o: BoxOptions): Mark {
         const { draw, once } = rows.on(view, gl, color, PEN);
         const filled = rows.on(view, gl, typeof o.fill === 'string' ? o.fill : color, PEN, blend).draw;
         // Columns: x, then min, q1, median, q3 and max. Half the box's width, and half a line's.
-        const [w, h] = [Math.max((width * view.kx) / 2, 0.5), PEN * view.dpr];
+        const [w, h] = [Math.max((width * Math.abs(view.kx)) / 2, 0.5), PEN * view.dpr];
         const at = (ya: number, yb: number, pad: [number, number], more?: Partial<Part>): Part => ({
           xa: 0,
           xb: 0,

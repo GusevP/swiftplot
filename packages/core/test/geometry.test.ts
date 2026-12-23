@@ -2270,6 +2270,14 @@ test('the error bars of a scatterChart() stand on their dots, along either axis 
   ]);
 });
 
+test('error bars are items through noHit() and none through quiet()', () => {
+  const mark = errorBars({ x: [0, 1], y1: [2, 2], y2: [8, 8], label: 'v', color: 'red' });
+  const count = (m: Mark) =>
+    geometryOf(plot(host(), { ...marked(), ...size, marks: [m], use: [geometry()] } as never))!.items()
+      .length;
+  expect([mark, noHit(mark), quiet(mark)].map(count)).toEqual([2, 2, 0]);
+});
+
 test('no box of an error bar is laid out by a draw or a hover while onGeometry listens', () => {
   const got: Geometry[] = [];
   const el = host();
@@ -2408,6 +2416,32 @@ test('a boxPlotChart() of one row, of rows with no value and of none has a box f
   const made = (data: unknown[]) =>
     listed(geometryOf(boxPlotChart(host(), { data, x: null, ...frame, ...size } as never))!);
   expect([made([4]), made([NONE, NONE]), made([])]).toEqual([[[4, [0]]], [], []]);
+});
+
+test('a mark the app adds to the spec of a box plot, of candles or of a histogram stands for no row of the data', () => {
+  const own = { ...frame, ...size };
+  const candle = { x: 'a', open: 4, high: 9, low: 2, close: 7 };
+  const kinds: [string, (some: boolean) => object, count: number][] = [
+    ['box', some => boxPlotChart.spec({ data: some ? [1, 2, 3] : [], ...own } as never), 1],
+    ['candlestick', some => candlestickChart.spec({ data: some ? [candle] : [], ...own } as never), 1],
+    ['histogram', some => histogramChart.spec({ data: some ? [1, 2, 3] : [], bins: [0, 5], ...own }), 1],
+  ];
+  for (const [key, spec, count] of kinds)
+    for (const some of [true, false])
+      // With no data the chart has no mark of its own, whose key the app's can then have.
+      for (const named of some ? [undefined] : [undefined, key]) {
+        const { marks, ...rest } = spec(some) as { marks: Mark[] };
+        const extra = dots({ key: named, x: [0], y: [2], r: [4], label: 'extra', color: 'blue' });
+        const x: Axis = { domain: [-1, 5], label: '' };
+        const all = { ...rest, x, y: { domain: [0, 10], label: '' }, marks: [...marks, extra] };
+        const made = geometryOf(plot(host(), all as never))!;
+        const [dot] = made.items('extra');
+        expect([key, some, made.items().length]).toEqual([key, some, some ? count + 1 : 1]);
+        expect([dot!.kind, dot!.value, 'row' in dot!]).toEqual(['dot', 2, false]);
+        expect(made.rowsOf(dot!.key)).toBeUndefined();
+        for (const row of [0, 2]) expect(made.keysOf(row, 'extra')).toEqual([]);
+        if (some) expect(made.keysOf(0)).toHaveLength(1);
+      }
 });
 
 test('a boxPlotChart() is reported again for rows that change boxes under equal ones, and each snapshot keeps its own rows', () => {

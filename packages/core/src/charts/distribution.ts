@@ -163,7 +163,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     text: said,
     unfocused: unfocused(HISTOGRAM),
     rowsOf: m =>
-      m.key === 'histogram' ? { kind: 'bin', columns: picked?.counted, group: binAt } : undefined,
+      picked && m.key === 'histogram' ? { kind: 'bin', columns: picked.counted, group: binAt } : undefined,
     adopt,
     use: () => {
       adopt();
@@ -304,7 +304,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     texts: p.yAxis?.valueFormat,
     text: said,
     unfocused: unfocused(BOX_PLOT),
-    rowsOf: () => ({ columns: picked?.counted, group: boxAt }),
+    rowsOf: m => (picked && m.key === 'box' ? { columns: picked.counted, group: boxAt } : undefined),
     adopt,
     use: () => {
       adopt();

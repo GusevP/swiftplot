@@ -30563,7 +30563,7 @@ test.each([false, true])(
     let built = 0;
     const bars = { ...laid, boxes: (v: Parameters<typeof laid.boxes>[0]) => (built++, laid.boxes(v)) };
     const ends = lying ? { y: at, x1: lo, x2: hi } : { x: at, y1: lo, y2: hi };
-    const k = standing({ ...ends, color: RED, share: 0.5 }, { at, place: () => 0, bars });
+    const k = standing({ ...ends, color: RED, share: 0.5 }, { place: () => 0, bars });
     let onGl = 0;
     const mark: Mark = { ...k, gl: { ...k.gl!, prepare: (v, gl) => (onGl++, k.gl!.prepare(v, gl)) } };
     const [along, across] = lying ? (['x', 'y'] as const) : (['y', 'x'] as const);
@@ -36044,13 +36044,19 @@ const pixelBox = (x1: number, x2: number, y1: number, y2: number) => ({
 const drawnTwice = (options: Partial<Options>, make: (col: Column) => Mark, is = pureRed) => {
   const [flat, layered] = ([0, 1] as const).map(nth => {
     const el = host();
-    const chart = plot(el, { ...options, marks: [make(nth ? padded : (...v) => v)], use: [geometry()] });
+    let internals!: Internals;
+    const chart = plot(el, {
+      ...options,
+      marks: [make(nth ? padded : (...v) => v)],
+      use: [geometry(), grab(c => (internals = c))],
+    });
     expect(el.querySelectorAll('canvas')).toHaveLength(nth + 1);
     const made = geometryOf(chart)!;
     expect(made.items()).toHaveLength(1);
     const [{ key, ...item }] = made.items() as [GeometryItem];
     expect(made.box(key)).toEqual(item.box);
-    return { el, item, ink: inkBox(el, is, nth), read: snapshot(el, nth) };
+    const hit = (x: number, y: number) => internals.hit(x, y, 0)?.row;
+    return { el, item, ink: inkBox(el, is, nth), read: snapshot(el, nth), hit };
   });
   expect(layered!.item).toEqual(flat!.item);
   return { flat: flat!, layered: layered! };
@@ -36112,6 +36118,34 @@ test.each<[string, Partial<Options>, object, box: number[], ink: number[]]>([
         expect(item.box).toEqual(pixelBox(...(box as [number, number, number, number])));
         expect(item.ink).toEqual(pixelBox(...(ink as [number, number, number, number])));
         expect([flat.ink, layered.ink]).toEqual([item.ink, item.ink]);
+        const { x1, x2, y1, y2 } = item.box;
+        const lying = 'y' in o;
+        const [from, to, near, far] = lying ? [x1, x2, y1, y2] : [y1, y2, x1, x2];
+        const px = 1 / dpr;
+        const stroked = 'width' in o ? 3 : 1;
+        for (const { read } of [flat, layered]) {
+          const inked = (along: number, across: number) =>
+            pureRed(lying ? read(along, across) : read(across, along));
+          // The stem on both sides of its middle, all the way, and nothing beside it.
+          const mid = (near + far) / 2;
+          for (const share of to > from ? [0.1, 0.5, 0.9] : []) {
+            const along = Math.round(from + share * (to - from));
+            expect([-stroked - px, -stroked, stroked - px, stroked].map(d => inked(along, mid + d))).toEqual([
+              false,
+              true,
+              true,
+              false,
+            ]);
+          }
+          // Each cap, on both sides of its end of the stem.
+          for (const end of far > near ? [from, to] : [])
+            expect([near, far - px].flatMap(across => [end - px, end].map(at => inked(at, across)))).toEqual([
+              true,
+              true,
+              true,
+              true,
+            ]);
+        }
       });
   },
 );
@@ -36175,6 +36209,19 @@ test.each<
   ['with no wick', {}, 40, 70, 40, 70, [30, 50, 40, 70], [30, 50, 40, 70]],
   ['below zero', { y: bare([-126, 0]) }, -86, -36, -106, -56, [30, 50, 40, 70], [30, 50, 20, 90]],
   ['whose body passes its wick', {}, 40, 60, 50, 70, [30, 50, 40, 70], [30, 50, 40, 70]],
+  ['rising on a reversed y', { y: bare([126, 0]) }, 56, 106, 36, 86, [30, 50, 40, 70], [30, 50, 20, 90]],
+  ['falling on a reversed y', { y: bare([126, 0]) }, 86, 106, 36, 56, [30, 50, 40, 70], [30, 50, 20, 90]],
+  ['on a reversed x', { x: bare([154, 0]) }, 40, 90, 20, 70, [104, 124, 40, 70], [104, 124, 20, 90]],
+  [
+    'on a reversed x and y',
+    { x: bare([154, 0]), y: bare([126, 0]) },
+    56,
+    106,
+    36,
+    86,
+    [104, 124, 40, 70],
+    [104, 124, 20, 90],
+  ],
 ])(
   'geometry() boxes the body of a candle and inks it with its wick, as painted: %s',
   (_, options, open, high, low, close, body, ink) => {
@@ -36196,10 +36243,14 @@ test.each<
         expect([item.kind, item.row, item.value]).toEqual(['candle', 0, close]);
         expect(item.box).toEqual(pixelBox(...(body as [number, number, number, number])));
         expect(item.ink).toEqual(pixelBox(...(ink as [number, number, number, number])));
-        for (const { ink: seen, read } of [flat, layered]) {
+        for (const { ink: seen, read, hit } of [flat, layered]) {
           expect(seen).toEqual(item.ink);
           const { x1, x2, y1, y2 } = item.box;
           const half = 0.5 / dpr;
+          // A candle answers beside its wick alone.
+          if (Math.abs(high - low) >= Math.abs(close - open))
+            for (const x of [x1 + half, x2 - half])
+              expect([y1 + half, y2 - half].map(y => hit(x, y))).toEqual([0, 0]);
           const at = (x: number, y: number) => pureRed(read(x - half, y - half));
           for (const y of [y1 + half, y2 - half])
             expect([x1 - half, x1 + half, x2 - half, x2 + half].map(x => at(x, y))).toEqual([
@@ -36234,6 +36285,11 @@ test('geometry() keeps a device pixel of a candle that closes where it opens, an
       const [{ box, ink }] = made.items() as [GeometryItem];
       expect([box.y2 - box.y1, box.x2 - box.x1]).toEqual([1 / dpr, 20]);
       expect([box, ink]).toEqual([inkBox(el, pureRed), inkBox(el, pureRed)]);
+      const down = host();
+      const upside = { ...PIXELS, x: bare([154, 0]), y: bare([126, 0]), marks: [one({})] };
+      const flipped = geometryOf(plot(down, { ...upside, use: [geometry()] }))!.items()[0]!;
+      expect([flipped.box.y2 - flipped.box.y1, flipped.box.x2 - flipped.box.x1]).toEqual([1 / dpr, 20]);
+      expect(flipped.ink).toEqual(inkBox(down, pureRed));
       const thin = host();
       const wick = { width: 0.1, high: [90], low: [20] };
       const narrow = geometryOf(
@@ -36269,6 +36325,9 @@ for (const dpr of [1, 2])
       [30, 50, 40, 70],
       [29.25, 50.75, 19.25, 90.75],
     ],
+    ['on a reversed x', { x: bare([154, 0]) }, {}, [104, 124, 40, 70], [103.25, 124.75, 19.25, 90.75]],
+    ['with hidden whiskers', {}, { whiskers: 0 }, [30, 50, 40, 70], [29.25, 50.75, 39.25, 70.75]],
+    ['with faint whiskers', {}, { whiskers: 0.3 }, [30, 50, 40, 70], [29.25, 50.75, 19.25, 90.75]],
   ])(
     `at a density of ${dpr} geometry() boxes a box from q1 to q3 and inks it with its whiskers and strokes: %s`,
     (_, options, o, body, ink) => {
@@ -36278,7 +36337,7 @@ for (const dpr of [1, 2])
           { ...PIXELS, ...options },
           col => {
             const { x, min, q1, median, q3, max, ...more } = Object.fromEntries(
-              Object.entries(row).map(([k, v]) => [k, k === 'medianWidth' ? v : col(v)]),
+              Object.entries(row).map(([k, v]) => [k, /^(medianWidth|whiskers)$/.test(k) ? v : col(v)]),
             ) as Record<string, Col>;
             return box({
               x: x!,
@@ -36290,6 +36349,7 @@ for (const dpr of [1, 2])
               width: 20,
               label: 'a',
               color: RED,
+              fill: 'rgb(0,0,255)',
               ...more,
             });
           },
@@ -36297,6 +36357,25 @@ for (const dpr of [1, 2])
         );
         const { item } = flat;
         expect([item.kind, item.row, item.value]).toEqual(['box', 0, row.median]);
+        const { x1, x2, y1, y2 } = item.box;
+        for (const { read, hit } of y2 > y1 ? [flat, layered] : []) {
+          // The fill alone, 3 px off the bottom and 6 off the top, clear of the outline and of the widest median.
+          for (const x of [x1 + 2, x2 - 3])
+            expect([y1 + 6, y2 - 4].map(y => read(x, y))).toEqual([
+              [0, 0, 255, 64],
+              [0, 0, 255, 64],
+            ]);
+          for (const x of [x1 + 2, x2 - 3]) expect([y1 - 5, y2 + 2].map(y => read(x, y)[3])).toEqual([0, 0]);
+          for (const x of [x1, x2 - 1 / dpr]) expect(read(x, y2 - 4)[0]).toBeGreaterThan(100);
+          const half = 0.5 / dpr;
+          for (const x of [x1 + half, x2 - half])
+            expect([y1 - half, y1 + half, y2 - half, y2 + half].map(y => hit(x, y))).toEqual([
+              undefined,
+              0,
+              0,
+              undefined,
+            ]);
+        }
         expect(item.box).toEqual(pixelBox(...(body as [number, number, number, number])));
         expect(item.ink).toEqual(pixelBox(...(ink as [number, number, number, number])));
         for (const { ink: seen } of [flat, layered])
@@ -36309,6 +36388,93 @@ for (const dpr of [1, 2])
       });
     },
   );
+
+test('a box off the plot is no item in view for whiskers that are hidden, and keeps its box', () => {
+  const one = (whiskers?: number) =>
+    box({ x: [1], min: [5], q1: [20], median: [21], q3: [22], max: [30], whiskers, label: 'a', color: RED });
+  for (const [whiskers, listed] of [
+    [undefined, 1],
+    [0, 0],
+  ] as const) {
+    const el = host();
+    const o = { ...ROOM, x: bare([0, 2]), y: bare([0, 10]), marks: [one(whiskers)], use: [geometry()] };
+    const made = geometryOf(plot(el, o))!;
+    expect(made.items()).toHaveLength(listed);
+    expect(Number.isFinite(inkBox(el, tinted).x1)).toBe(listed > 0);
+    expect(made.keysOf(0)).toHaveLength(1);
+    expect(made.box('a', 0)!.y2).toBeLessThan(made.plot.y1);
+  }
+});
+
+test('candles and boxes on reversed axes are painted as their mirror image on axes that are not', () => {
+  const at = [0.2, 0.45, 0.7];
+  // Values v and 1 - v, off the ties of rounding, where a mirror image can be a pixel off.
+  const five = [
+    [0.113, 0.313, 0.473, 0.713, 0.913],
+    [0.213, 0.413, 0.613, 0.653, 0.813],
+    [0.113, 0.213, 0.413, 0.873, 0.933],
+  ];
+  const column = (i: number) => five.map(row => row[i]!);
+  const flip = (v: number[]) => v.map(k => 1 - k);
+  const kinds: Record<string, (col: Column, x: number[], down: boolean) => Mark> = {
+    candle: (col, x, down) => {
+      const [low, open, , close, high] = [0, 1, 2, 3, 4].map(i =>
+        col(...(down ? flip(column(i)) : column(i))),
+      );
+      const ends = down ? { low: high!, high: low! } : { low: low!, high: high! };
+      return candlestick({ x: col(...x), open: open!, close: close!, ...ends, width: 0.131, color: RED });
+    },
+    box: (col, x, down) => {
+      const v = [0, 1, 2, 3, 4].map(i => col(...(down ? flip(column(i)) : column(i))));
+      const [min, q1, median, q3, max] = down ? v.reverse() : v;
+      return box({
+        x: col(...x),
+        min: min!,
+        q1: q1!,
+        median: median!,
+        q3: q3!,
+        max: max!,
+        width: 0.131,
+        radius: 5,
+        fill: gradient(0.9, 0.1),
+        color: RED,
+      });
+    },
+  };
+  for (const [kind, make] of Object.entries(kinds))
+    for (const [nth, col] of [(...v: number[]) => v, padded].entries()) {
+      const drawn = (across: boolean, down: boolean) => {
+        const el = host();
+        plot(el, {
+          ...ROOM,
+          grid: false,
+          x: bare(across ? [1, 0] : [0, 1]),
+          y: bare(down ? [1, 0] : [0, 1]),
+          marks: [make(col, across ? flip(at) : at, down)],
+        });
+        const read = snapshot(el, nth);
+        return Uint8ClampedArray.from(
+          Array.from({ length: ROOM.width * ROOM.height }, (_, i) =>
+            read(i % ROOM.width, Math.floor(i / ROOM.width)),
+          ).flat(),
+        );
+      };
+      const upright = drawn(false, false);
+      expect(upright.some(v => v)).toBe(true);
+      for (const [across, down] of [
+        [true, false],
+        [false, true],
+        [true, true],
+      ] as const)
+        expect([kind, nth, across, down, drift(upright, drawn(across, down)) <= 3]).toEqual([
+          kind,
+          nth,
+          across,
+          down,
+          true,
+        ]);
+    }
+});
 
 test('a candle and a box with a number missing are no item, and one scrolled off keeps its box', () => {
   const x = [20, 40, 60, 140];

@@ -174,11 +174,6 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
         return [lo, hi];
       },
     }),
-    inputs: {
-      kind: 'errorBar',
-      valueAxis: upright ? 'y' : 'x',
-      columns: { at, from, to, value: point ?? [], among: on?.at },
-    },
     oneShape: true,
     overhang,
     stand: i => stood?.(i) ?? at[i]! + moved,

@@ -249,8 +249,8 @@ export type Mark = {
   drawnX?(view: Pick<View, 'ox' | 'kx' | 'dpr'>): Col[];
   /**
    * What `swiftplot/geometry` copies of the mark and compares with the next: every column `boxes` reads, and as `value`
-   * each row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry, but for a `line()` and an
-   * `area()`, whose points are worked out from their options.
+   * each row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry, but for a `line()`, an
+   * `area()` and an `errorBars()`, whose rows are worked out from their options.
    */
   inputs?: { kind: GeometryKind; valueAxis: 'x' | 'y'; columns: MarkColumns };
   /**
