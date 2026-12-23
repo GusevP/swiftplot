@@ -36382,13 +36382,18 @@ test('geometry() gives no timing with nothing to animate by, with reduced motion
 const few = (y: number, key = 'few') => bar({ key, x: [0], y: [y], color: RED });
 const lots = (y: number, key = 'lots') => bar({ key, x: padded(1), y: padded(y), color: BLUE });
 const lid = line({ key: 'lid', x: [0, 1], y: [9, 9], color: RED });
-const cloud = dots({
-  key: 'cloud',
-  x: new Float64Array(30_000).fill(1),
-  y: new Float64Array(30_000).fill(8),
-  r: new Float64Array(30_000).fill(3),
-  color: BLUE,
-});
+const cloudOf = (y: number, key = 'cloud', last = y) =>
+  dots({
+    key,
+    x: new Float64Array(30_000).fill(1),
+    y: new Float64Array(30_000).fill(y).fill(last, 29_999),
+    r: new Float64Array(30_000).fill(3),
+    color: BLUE,
+  });
+const cloud = cloudOf(8);
+const mist = cloudOf(7, 'mist');
+const piled = (y: number, key: string) => bar({ key, x: [1], y: [y], stack: 's', color: RED });
+const piledLots = bar({ key: 'top', x: padded(1), y: padded(2), stack: 's', color: BLUE });
 const still = lots(5);
 const onLayer = (el: HTMLElement) => {
   const layer = el.querySelectorAll('canvas')[1];
@@ -36399,6 +36404,50 @@ test.each<[string, Mark[], Mark[], [boolean, boolean], boolean]>([
   ['bars on WebGL', [lots(5)], [lots(6)], [true, true], false],
   ['bars on both', [few(5), lid, lots(5)], [few(6), lid, lots(6)], [true, true], false],
   ['bars on the canvas beside WebGL dots', [few(5), lid, cloud], [few(6), lid, cloud], [true, true], true],
+  ['bars beside WebGL dots made anew', [few(5), lid, cloud], [few(6), lid, cloudOf(8)], [true, true], true],
+  ['bars beside WebGL bars made anew', [few(5), lid, lots(5)], [few(6), lid, lots(5)], [true, true], true],
+  [
+    'bars beside WebGL dots in another order',
+    [few(5), lid, cloud, mist],
+    [few(6), lid, mist, cloud],
+    [true, true],
+    true,
+  ],
+  [
+    'bars beside a WebGL dot that moved',
+    [few(5), lid, cloud],
+    [few(6), lid, cloudOf(8, 'cloud', 7)],
+    [true, true],
+    false,
+  ],
+  [
+    'bars beside WebGL dots listed once less',
+    [few(5), lid, cloud, cloud],
+    [few(6), lid, cloud],
+    [true, true],
+    false,
+  ],
+  [
+    'bars beside WebGL dots listed once more',
+    [few(5), lid, cloud],
+    [few(6), lid, cloud, cloud],
+    [true, true],
+    false,
+  ],
+  [
+    'bars beside as many WebGL dots, others twice',
+    [few(5), lid, cloud, cloud, mist],
+    [few(6), lid, cloud, mist, mist],
+    [true, true],
+    false,
+  ],
+  [
+    'a bar under a WebGL one of its stack',
+    [piled(5, 'low'), lid, piledLots],
+    [piled(6, 'low'), lid, piledLots],
+    [true, true],
+    false,
+  ],
   ['bars taken from beside WebGL bars', [few(5), lid, still], [lid, still], [true, true], true],
   ['bars that go to WebGL', [few(5, 'a')], [lots(5, 'a')], [false, true], false],
   ['bars that leave WebGL', [lots(5, 'a')], [few(5, 'a')], [true, false], false],
@@ -36407,13 +36456,90 @@ test.each<[string, Mark[], Mark[], [boolean, boolean], boolean]>([
   ['WebGL bars put on the canvas by a line over them', [still], [still, lid], [true, false], false],
 ])('geometry() times %s only where no changed mark is on WebGL', (_, before, after, layered, timed) => {
   fakeClock();
-  const el = host();
-  const chart = plot(el, { ...PLAIN, marks: before, use: [geometry(), animate({ duration: 600 })] });
+  for (const report of [undefined, () => {}]) {
+    const el = host();
+    const chart = plot(el, { ...PLAIN, marks: before, use: [geometry(report), animate({ duration: 600 })] });
+    vi.advanceTimersByTime(700);
+    expect(onLayer(el)).toBe(layered[0]);
+    chart.update({ marks: after });
+    expect(onLayer(el)).toBe(layered[1]);
+    expect(geometryOf(chart)!.transition).toEqual(timed ? TIMED : null);
+  }
+});
+
+test.each<[string, Partial<Options>, Partial<Options>, boolean]>([
+  ['WebGL bars', { marks: [still] }, { y: bare([0, 20]) }, false],
+  ['WebGL dots beside canvas bars', { marks: [few(5), lid, cloud] }, { y: bare([0, 20]) }, false],
+  [
+    'WebGL dots by a bar that grew',
+    { marks: [few(5), lid, cloud], y: { domain: 'nice', label: '' } },
+    { marks: [few(60), lid, cloud] },
+    false,
+  ],
+  [
+    'canvas bars by one that grew',
+    { marks: [few(5), lid], y: { domain: 'nice', label: '' } },
+    { marks: [few(60), lid] },
+    true,
+  ],
+])('geometry() times a new axis under %s only with nothing on WebGL', (_, before, after, timed) => {
+  fakeClock();
+  const { got, el, chart } = reported(before, animate({ duration: 600 }));
   vi.advanceTimersByTime(700);
-  expect(onLayer(el)).toBe(layered[0]);
-  chart.update({ marks: after });
-  expect(onLayer(el)).toBe(layered[1]);
-  expect(geometryOf(chart)!.transition).toEqual(timed ? TIMED : null);
+  expect(onLayer(el)).toBe(!timed);
+  const top = got[0]!.items()[0]!.box.y1;
+  chart.update(after);
+  expect(got).toHaveLength(2);
+  expect(got[1]!.items()[0]!.box.y1).not.toBe(top);
+  expect(got[1]!.transition).toEqual(timed ? TIMED : null);
+});
+
+test('geometry() with a report times bars beside another view of the numbers WebGL bars have, until they are written over', () => {
+  fakeClock();
+  const heights = padded(5);
+  const marks = (y: number) => [
+    few(y),
+    lid,
+    bar({ key: 'lots', x: padded(1), y: heights.subarray(), color: BLUE }),
+  ];
+  const { got, chart } = reported({ marks: marks(5) }, animate({ duration: 600 }));
+  const step = (y: number) => {
+    vi.advanceTimersByTime(700);
+    chart.update({ marks: marks(y) });
+    return got.at(-1)!.transition;
+  };
+  expect(step(6)).toEqual(TIMED);
+  expect(step(6)).toEqual(TIMED);
+  expect(got).toHaveLength(2);
+  expect(step(7)).toEqual(TIMED);
+  heights[0] = 4;
+  expect(step(8)).toBeNull();
+  expect(got).toHaveLength(4);
+});
+
+test.each<[string, (() => void) | undefined, boolean]>([
+  ['not read before', undefined, false],
+  ['read before', undefined, true],
+  ['reported', () => {}, false],
+])('equal bars made anew leave the timing of a geometry %s', (_, report, early) => {
+  fakeClock();
+  const run = (marks: Mark[], again: Mark[], wait = 0) => {
+    const chart = plot(host(), {
+      ...PLAIN,
+      marks: single(5),
+      use: [geometry(report), animate({ duration: 600 })],
+    });
+    vi.advanceTimersByTime(700);
+    chart.update({ marks });
+    if (early) geometryOf(chart);
+    vi.advanceTimersByTime(wait);
+    chart.update({ marks: again });
+    return geometryOf(chart)!.transition;
+  };
+  expect(run(single(6), single(6))).toEqual(TIMED);
+  expect(run(single(6), single(6), 700)).toEqual(TIMED);
+  expect(run(single(5), single(5), 700)).toBeNull();
+  expect(run(single(6), single(7))).toBeNull();
 });
 
 test('geometry() times bars that a lost WebGL context gave back to the canvas', async () => {

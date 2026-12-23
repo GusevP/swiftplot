@@ -1,10 +1,10 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
 
 import { create } from '../src/charts/controller.js';
-import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
+import { barChart, comboChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { define, type Spec } from '../src/element/index.js';
 import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
-import { animate, arcs, bar, onLayout, plot } from '../src/index.js';
+import { animate, arcs, bar, dots, line, onLayout, plot } from '../src/index.js';
 import type { Feature, Layout, Mark } from '../src/types.js';
 import { entriesOf, host, hover, middleOf, pixel, wheel } from './helpers.js';
 
@@ -705,6 +705,44 @@ test('mount() gives no timing for bars that change on WebGL, with a geometry() i
   chart.update(props(8));
   expect(got.map(g => g!.transition)).toEqual([null, null]);
   expect(own).toEqual(got);
+});
+
+test('mount() and a combo time the bars on the canvas beside equal WebGL dots made anew', () => {
+  fakeClock();
+  const got: (Geometry | undefined)[] = [];
+  const onGeometry = (g?: Geometry) => got.push(g);
+  const n = 30_000;
+  const shared = { ...frame, ...size, animate: { duration: 600 }, onGeometry };
+  const column = (v: number) => new Float64Array(n).fill(v);
+  const mounted = (v: number, at = 8) => ({
+    ...marked({ data: rowsOf(v) }),
+    ...shared,
+    marks: [
+      ...marked({ data: rowsOf(v) }).marks,
+      line({ key: 'lid', x: [0, 1], y: [9, 9], color: 'red' }),
+      dots({ key: 'cloud', x: column(1), y: column(at), r: column(3), color: 'blue' }),
+    ],
+  });
+  const combo = (v: number, at = 8) => ({
+    ...shared,
+    data: Array.from({ length: n }, (_, i) => ({ k: i, a: i ? 1 : v, b: at })),
+    x: 'k',
+    bars: 'a',
+    lines: 'b',
+    points: true,
+    yAxis: { domain: [0, 10] },
+  });
+  const run = <P>(el: HTMLElement, chart: { update(p: P): void }, props: (v: number, at?: number) => P) => {
+    vi.advanceTimersByTime(700);
+    expect(el.querySelectorAll('canvas')[1]!.style.display).toBe('');
+    chart.update(props(4));
+    vi.advanceTimersByTime(700);
+    chart.update(props(5, 7));
+    return got.splice(0).map(g => g!.transition);
+  };
+  const [a, b] = [host(), host()];
+  expect(run(a, mount(a, mounted(2)), mounted as never)).toEqual([null, TIMED, null]);
+  expect(run(b, comboChart(b, combo(2) as never), combo as never)).toEqual([null, TIMED, null]);
 });
 
 test('rows that move under equal bars have no timing while the bars still move, and leave WebGL bars theirs', () => {

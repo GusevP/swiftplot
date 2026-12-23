@@ -57,8 +57,8 @@ export type Geometry = {
   /**
    * How the chart goes to these boxes from those before, in milliseconds and as a CSS timing function: bars on the canvas
    * move, anything else cross-fades. Null where it is there at once: with no animation, on the first draw, after a resize or
-   * a zoom, for updates that come faster than `duration`, and where a mark that changed is on WebGL. It stays as it was at
-   * the draw, though a focus or a resize can end the move early.
+   * a zoom, for updates that come faster than `duration`, and with marks on WebGL, unless those marks, the axes and the plot
+   * are as they were. It stays as it was at the draw, though a focus or a resize can end the move early.
    */
   readonly transition: { readonly duration: number; readonly easing: string } | null;
 };
@@ -82,8 +82,10 @@ type Drawn = {
   kept?: Kept;
   at?: Map<number, number>;
 };
-/** `frame`: every number the view is made of. */
+/** `frame`: every number the view is made of; `on`: whether a mark is on WebGL, none once the context is lost. */
 type Taken = {
+  chart: Internals;
+  on?: (k: Mark) => boolean;
   frame: unknown[];
   axes: { axis: Axis; at: number; by: number; real: (v: number) => number }[];
   density: number;
@@ -105,6 +107,8 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
     return { axis: a, at, by, real };
   });
   return {
+    chart,
+    on: layers.get(chart.canvas),
     frame,
     axes,
     density: laid.density,
@@ -207,6 +211,43 @@ const same = (a: Taken, b: Taken) =>
     );
   });
 
+const onLayer = ({ marks, on }: Taken) => marks.filter(k => on?.(k.mark));
+
+// By all the options, as a mark need not give its columns.
+const stays = (k: Drawn, o: Drawn) =>
+  k.y === o.y &&
+  (k.mark === o.mark ||
+    (k.mark.type === o.mark.type &&
+      alike(k.origin, o.origin) &&
+      alike(k.mark, o.mark) &&
+      (k.kept?.columns ? holds(k.kept, o) : !reviewed(k.origin, o.origin))));
+
+/** Whether WebGL, which puts up any change at once, shows what it did: the same marks, each as many times, in the same view. */
+const steady = (a: Taken, b: Taken) => {
+  const [was, left] = [onLayer(a), onLayer(b)];
+  if (!was.length && !left.length) return true;
+  return (
+    a.chart === b.chart &&
+    was.length === left.length &&
+    sameData(a.frame, b.frame) &&
+    was.every(k => {
+      const i = left.findIndex(o => stays(k, o));
+      return i >= 0 && left.splice(i, 1);
+    })
+  );
+};
+
+/** Goes on with the newest marks after a draw that changed nothing, so that the next compare finds them by identity. */
+const renew = (of: Taken, { axes, marks, on }: Taken) => {
+  of.axes.forEach((a, i) => Object.assign(a, axes[i]));
+  of.marks.forEach((k, i) => {
+    const { mark, origin, rows } = marks[i]!;
+    Object.assign(k, { mark, origin, rows });
+  });
+  of.on = on;
+  return of;
+};
+
 const rowAt = ({ rows }: Drawn, i: number) => {
   const row = rows === true ? i : rows?.[i];
   return Number.isInteger(row) ? row : undefined;
@@ -299,36 +340,6 @@ const snapshot = (taken: Taken): Geometry => {
   });
 };
 
-/**
- * How the chart goes to each draw, asked once a draw: undefined where it has started nothing since `spend`. An easy chart
- * captures a draw twice, before its build is committed and after, and both are one change.
- */
-const timing = () => {
-  let drawn: { chart: Internals; marks: readonly Mark[]; on?: (k: Mark) => boolean } | undefined;
-  let seen: object | undefined;
-  let hint: Geometry['transition'] | undefined;
-  return {
-    next(chart: Internals) {
-      const [marks, on] = [chart.marks(), layers.get(chart.canvas)];
-      const was = drawn?.chart === chart ? drawn : undefined;
-      const run = moves.get(chart);
-      // A mark that changed is another object, so the layer holds the same ones only where all that changed is off it.
-      const steady = () => {
-        const [a, b] = [was?.marks.filter(k => was.on?.(k)), marks.filter(k => on?.(k))];
-        return a?.every(k => b.includes(k)) && b.every(k => a.includes(k));
-      };
-      if (run !== seen)
-        hint = run && steady() ? Object.freeze({ duration: run.duration, easing: CURVE }) : null;
-      seen = run;
-      drawn = { chart, marks, on };
-      return hint;
-    },
-    spend() {
-      hint = undefined;
-    },
-  };
-};
-
 /** `listened`: a report in `use` hears each draw; `asked`: a prop of the chart hears each commit. */
 type Watch = {
   rows?: RowsOf;
@@ -345,7 +356,9 @@ const watches = new WeakMap<Internals, Watch>();
 const watching = (rows?: RowsOf, built = false): Watch => {
   let taken: Taken | undefined;
   let last: { of: Taken; geometry: Geometry } | undefined;
-  const times = timing();
+  // The animation the last draw found, and what it says of the draws until the commit: an easy chart captures one twice.
+  let seen: object | undefined;
+  let hint: Geometry['transition'] = null;
   const made: Watch = {
     rows,
     built,
@@ -354,28 +367,28 @@ const watching = (rows?: RowsOf, built = false): Watch => {
     take(chart, committed) {
       const before = taken;
       taken = chart && take(chart, made.rows);
-      const hint = chart && times.next(chart);
-      if (committed) times.spend();
+      const run = chart && moves.get(chart);
+      if (run !== seen)
+        hint =
+          run && before && taken && steady(before, taken)
+            ? Object.freeze({ duration: run.duration, easing: CURVE })
+            : null;
+      seen = run;
       if (taken) {
-        const { marks } = taken;
-        // A draw that changed nothing leaves the snapshot, also one not read yet, the timing of the draw that made it.
-        const kept = before?.marks.every((k, i) => k.mark === marks[i]?.mark) && same(before, taken);
-        taken.transition = (kept ? before!.transition : hint) ?? null;
+        // A draw that changed nothing leaves the timing of the one before, also where no one has read that yet.
+        if (before && (before.transition || hint) && same(before, taken)) taken = renew(before, taken);
+        else taken.transition = hint;
       }
+      if (committed) hint = null;
       if (!taken) last = undefined;
       else if (made.listened) made.now();
     },
     now() {
       if (!taken) return undefined;
-      const { axes, marks } = taken;
-      if (last && same(last.of, taken)) {
-        // The snapshot goes on with the newest marks, so that the next compare finds them by identity.
-        last.of.axes.forEach((a, i) => Object.assign(a, axes[i]));
-        last.of.marks.forEach((k, i) => {
-          const { mark, origin, rows } = marks[i]!;
-          Object.assign(k, { mark, origin, rows });
-        });
-      } else last = { of: taken, geometry: snapshot(taken) };
+      if (last?.of !== taken) {
+        if (last && same(last.of, taken)) taken = renew(last.of, taken);
+        else last = { of: taken, geometry: snapshot(taken) };
+      }
       if (made.listened || made.asked) {
         const copies = new Map<Col, Col>();
         for (const k of last.of.marks) keep(k, copies);
