@@ -42,6 +42,14 @@ import { bool, choice, flag, plotProps } from './props.js';
 
 export { place, sync } from 'swiftplot';
 export type {
+  Box,
+  Geometry,
+  GeometryItem,
+  GeometryKey,
+  GeometryKind,
+  GeometryReport,
+} from 'swiftplot/geometry';
+export type {
   Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,
@@ -50,10 +58,11 @@ export type {
   YAxisProps,
   Zone,
 } from 'swiftplot/charts';
-/** The chart's change callbacks arrive as Vue listeners: `@click`, `@layout`, `@hover`, `@error` and `v-model:view`, `:hidden`, `:pointer`. */
+/** The chart's change callbacks arrive as Vue listeners: `@click`, `@layout`, `@geometry`, `@hover`, `@error` and `v-model:view`, `:hidden`, `:pointer`. */
 export type Listeners = {
   onClick?: PlotOptions['onClick'];
   onLayout?: PlotOptions['onLayout'];
+  onGeometry?: PlotOptions['onGeometry'];
   onHover?: PlotOptions['onHover'];
   onError?: (error: unknown) => void;
   'onUpdate:view'?: Options['onViewChange'];

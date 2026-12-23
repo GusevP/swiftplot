@@ -1,11 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { lineChart, mount, pieChart } from '../src/charts/index.js';
+import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { line, loupe, time } from '../src/index.js';
 import { host, hover, loupeBox, shows, tipBoxOf } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
-// This file never imports '../src/loupe.js', so the easy charts find no loupe registered.
+// This file never imports '../src/loupe.js' or '../src/geometry.js', so the easy charts find neither registered.
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -93,4 +93,26 @@ test('mount() tells a loupe without swiftplot/loupe, unless the app brings loupe
   hover(asked, 200, 150);
   expect(shows(tipBoxOf(asked))).toBe(true);
   expect(loupeBox(asked)).toBeUndefined();
+});
+
+test("onGeometry without swiftplot/geometry tells it once a chart, set at first or later, and a wrapper's own never", () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const onGeometry = vi.fn();
+  const c = barChart(host(), { data, x: 'x', y: 'v', ...ROOMY, onGeometry });
+  expect(error.mock.calls).toEqual([
+    [
+      "barChart: onGeometry needs import 'swiftplot/geometry' in the app (two copies of swiftplot also cause this); it is never called",
+    ],
+  ]);
+  c.update({ onGeometry: undefined });
+  c.update({ onGeometry, data: [{ x: 'a', v: 1 }] });
+  expect(error).toHaveBeenCalledTimes(1);
+  const later = mount(host(), explicit());
+  later.update({ onOverlayGeometry() {} } as never);
+  expect(error).toHaveBeenCalledTimes(1);
+  later.update({ onGeometry });
+  expect(error).toHaveBeenCalledTimes(2);
+  expect(barChart.spec({ data, x: 'x', y: 'v', onGeometry }).marks).toHaveLength(1);
+  expect(error).toHaveBeenCalledTimes(3);
+  expect(onGeometry).not.toHaveBeenCalled();
 });

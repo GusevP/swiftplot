@@ -40,6 +40,14 @@ import {
 import { bind, type HostProps, type Mount } from './bind.js';
 
 export { place, sync } from 'swiftplot';
+export type {
+  Box,
+  Geometry,
+  GeometryItem,
+  GeometryKey,
+  GeometryKind,
+  GeometryReport,
+} from 'swiftplot/geometry';
 export type { HostProps };
 export type {
   Rule,

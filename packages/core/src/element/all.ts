@@ -17,6 +17,7 @@ import {
   treemapChart,
 } from '../charts/index.js';
 import { define } from './index.js';
+import '../geometry.js';
 import '../loupe.js';
 
 define({

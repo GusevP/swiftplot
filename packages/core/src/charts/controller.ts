@@ -8,9 +8,11 @@ import { linked, relayed, type LinkedOptions } from '../features/linked.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
+import type { RowsOf } from '../features/geometry.js';
 import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
 import { reachIn } from '../shared.js';
+import { registry, unregistered } from './registry.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { zoneOfAxis } from '../scales/time.js';
@@ -42,6 +44,7 @@ type Passed =
   | 'onClick'
   | 'onPointerChange'
   | 'onLayout'
+  | 'onGeometry'
   | 'onHover'
   | 'reach'
   | 'sync';
@@ -58,6 +61,8 @@ export type Built = {
   rowKey?: (x: number) => number | undefined;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
+  /** The same for all the rows of `mark`, as `swiftplot/geometry` reads it both ways: left out, no item has a row. */
+  rowsOf?: RowsOf;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
   /** Whether x, a number axis only as no rows have given it a kind yet, reads `xAxis.ticks` that are not numbers as dates. */
@@ -130,10 +135,17 @@ export const PASSED = new Set<string>([
   'onClick',
   'onViewChange',
   'onLayout',
+  'onGeometry',
+  // The wrappers' own, for an overlay's nodes: told before onLayout, and never missing its import aloud.
+  'onOverlayGeometry',
   'onHover',
   'reach',
   'sync',
 ]);
+
+/** Tells of an `onGeometry` that nothing will call. */
+export const ungeometric = (name: string) =>
+  unregistered(name, 'onGeometry', 'geometry', 'it is never called');
 
 /** As the core keeps a mark: by key, type and options. */
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
@@ -271,6 +283,15 @@ export function create<P extends ControllerProps>(
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
   let click: ReturnType<typeof clicking>;
+  let geometry: ReturnType<NonNullable<typeof registry.geometry>['for']> | undefined;
+  // Read at each use, as an app may load the import after the chart.
+  const surveyed = () => (geometry ??= registry.geometry?.for(() => props));
+  let missed = false;
+  const survey: Feature = c => {
+    surveyed()?.open(c, built.rowsOf);
+    return { destroy() {} };
+  };
+  const using = (features: readonly Feature[]) => [survey, ...features, keep, lights, links];
   const keep: Feature = c => {
     overlay ??= internals?.overlay;
     if (overlay) c.overlay = overlay;
@@ -279,7 +300,11 @@ export function create<P extends ControllerProps>(
     click = clicking(c);
     pointing(c);
     reached(c);
-    return (laid = laying(c));
+    laid = laying(c);
+    c.onReport(() => {
+      if (!applying) report();
+    });
+    return laid;
   };
   let windowed: { x?: Span; y?: Span; y2?: Span } = {};
   const remember = (v: { x?: Span; y?: Span; y2?: Span }) => {
@@ -337,19 +362,31 @@ export function create<P extends ControllerProps>(
   };
   const onClick: NonNullable<Base['onClick']> = (hit, at) => props.onClick?.(hit && sourced(hit), at);
   const onLayout = (layout: Layout) => {
-    if (applying) pending.layout = layout;
-    else props.onLayout?.(layout);
+    pending.layout = layout;
   };
   const onHover = (hover: Hover | null) => {
     if (applying) pending.hover = hover;
     else tell(hover);
   };
-  // The hover waits for the work queued until here, as an update made from onLayout reports a newer one itself.
-  const flush = () => {
+  /** The geometry is published before the layout is told, and told after it if an update made from there told none newer. */
+  const report = () => {
     const { layout } = pending;
     delete pending.layout;
+    if (props.onGeometry && !surveyed() && !missed) {
+      missed = true;
+      ungeometric(name);
+    }
+    surveyed()?.commit(live ? internals : undefined, built.rowsOf, !!layout);
     try {
-      if (layout) props.onLayout?.(layout);
+      if (layout && !destroyed) props.onLayout?.(layout);
+    } finally {
+      if (!destroyed) geometry?.tell();
+    }
+  };
+  // The hover waits for the work queued until here, as an update made from onLayout reports a newer one itself.
+  const flush = () => {
+    try {
+      report();
     } finally {
       const { hover } = pending;
       if (!later.length) {
@@ -391,6 +428,8 @@ export function create<P extends ControllerProps>(
   let built: Built;
   let sent: Record<string, unknown>;
   let chart: Chart;
+  let destroyed = false;
+  let live = true;
   try {
     built = build(props, context({ source: (read = readSource(props)).source, theme, palette }));
     zone = zoneOf(built);
@@ -398,15 +437,13 @@ export function create<P extends ControllerProps>(
     sent = wanted(props, built);
     lightUp(setOf(props));
     linkUp(props, built);
-    chart = plot(el, { ...(sent as Options), use: [...built.use(), keep, lights, links] });
+    chart = plot(el, { ...(sent as Options), use: using(built.use()) });
   } catch (e) {
     themed.dispose();
     throw e;
   }
   if (props.view) remember(props.view);
   let down = built.down;
-  let destroyed = false;
-  let live = true;
   let held: readonly string[] = [];
 
   /** undo runs only when change() throws, as a throw from the callbacks flushed after it leaves the update applied. */
@@ -500,7 +537,7 @@ export function create<P extends ControllerProps>(
         chart = plot(el, {
           ...sent,
           ...carried(props, windowed),
-          use: [...built.use(), keep, lights, links],
+          use: using(built.use()),
         } as Options);
         live = true;
       } catch {}
@@ -539,7 +576,7 @@ export function create<P extends ControllerProps>(
         drop();
         lightUp(setOf(next));
         linkUp(next, b);
-        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep, lights, links] } as Options);
+        chart = plot(el, { ...want, ...carried(next, dest), use: using(uses) } as Options);
         live = true;
       } catch (e) {
         fail(e);

@@ -1,6 +1,7 @@
 import { plain } from '../equal.js';
 import { fallback } from '../fallback.js';
 import type { EasyChart } from '../charts/controller.js';
+import type { Geometry, GeometryReport } from '../features/geometry.js';
 import type { ChartRef } from '../export.js';
 
 /** What `<swift-plot>` draws: a chart name given to `define()`, and that chart's props. */
@@ -65,6 +66,8 @@ const make = () =>
     #connected = false;
     #draws = 0;
     #unfallback: (() => void) | undefined;
+    /** What the app's onGeometry was given last, kept over a change of kind, which makes another chart. */
+    #geometry: Geometry | undefined;
 
     constructor() {
       super();
@@ -169,6 +172,14 @@ const make = () =>
               }
             }
           : f;
+      const given = props.onGeometry as GeometryReport | undefined;
+      const onGeometry =
+        typeof given === 'function'
+          ? (geometry: Geometry | undefined) => {
+              this.#geometry = geometry;
+              given(geometry);
+            }
+          : given;
       try {
         if (kind === this.#kind) {
           const easy = this.#easy!;
@@ -183,6 +194,7 @@ const make = () =>
             ...RESET,
             ...props,
             onLayout: own(props.onLayout),
+            onGeometry: own(onGeometry),
             onHover: own(props.onHover),
           } as never);
           if (!live()) return;
@@ -190,8 +202,9 @@ const make = () =>
           const host = this.shadowRoot!.appendChild(this.ownerDocument.createElement('div'));
           host.style.height = '100%';
           let easy: EasyChart<never>;
+          const had = this.#geometry;
           try {
-            easy = kind(host, props as never);
+            easy = kind(host, { ...props, onGeometry } as never);
           } catch (e) {
             host.remove();
             throw e;
@@ -207,7 +220,12 @@ const make = () =>
           o.append(this.#slot);
           // Deliberate override: the chart asks the overlay whether it owns a hover or press, and contains() does not follow slots.
           o.contains = n => HTMLElement.prototype.contains.call(o, n) || this.contains(n);
+          this.#applied = props;
+          // The new chart told nothing, so it has no geometry where the last one had.
+          if (had && this.#geometry === had) (own(onGeometry) as GeometryReport | undefined)?.(undefined);
+          if (!live()) return;
         }
+        if (!onGeometry) this.#geometry = undefined;
         this.#applied = props;
         this.#shown = want;
       } catch (e) {

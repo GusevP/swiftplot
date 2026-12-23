@@ -2559,6 +2559,23 @@ test.each([
   expect(report.mock.calls).toEqual([[geometryOf(chart)]]);
   expect(geometryOf(plot(host(), options))).toBeUndefined();
   expect(report).toHaveBeenCalledTimes(1);
+
+  const onGeometry = vi.fn();
+  const data = [{ k: 'a', v: 1 }];
+  const easy = barChart(host(), { ...SIZE, data, x: 'k', y: 'v', onGeometry });
+  expect(onGeometry.mock.calls).toEqual([[geometryOf(easy)]]);
+  expect(
+    geometryOf(easy)!
+      .items()
+      .map(i => i.row),
+  ).toEqual([0]);
+  const roomless = barChart(host(), { data, x: 'k', y: 'v', onGeometry });
+  expect(geometryOf(roomless)).toBeUndefined();
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  roomless.update(SIZE);
+  expect(onGeometry).toHaveBeenCalledTimes(2);
+  easy.update({ width: 0, height: 0 });
+  expect(onGeometry.mock.lastCall).toEqual([undefined]);
 });
 
 test("geometry() reports a Buffer written in place, whose slice() is a view, and not one that isn't", () => {

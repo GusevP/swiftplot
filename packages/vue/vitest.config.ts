@@ -10,6 +10,7 @@ export default defineConfig({
     alias: [
       { find: /^swiftplot$/, replacement: core('index.ts') },
       { find: /^swiftplot\/charts$/, replacement: core('charts/index.ts') },
+      { find: /^swiftplot\/geometry$/, replacement: core('geometry.ts') },
     ],
   },
   optimizeDeps: { include: ['vue', 'vue/server-renderer', 'vue/dist/vue.esm-browser.prod.js'] },

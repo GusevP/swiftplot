@@ -3045,11 +3045,19 @@ test('a slot that comes and goes while an update is failing makes no other attem
   await nextTick();
   on.value = true;
   await nextTick();
-  const forwarded = { onLayout: expect.any(Function), onHover: expect.any(Function) };
+  const forwarded = {
+    onLayout: expect.any(Function),
+    onHover: expect.any(Function),
+    onOverlayGeometry: expect.any(Function),
+  };
   expect(calls.update).toEqual([{ label: 'B' }, forwarded]);
   on.value = false;
   await nextTick();
-  expect(calls.update).toEqual([{ label: 'B' }, forwarded, { onLayout: undefined, onHover: undefined }]);
+  expect(calls.update).toEqual([
+    { label: 'B' },
+    forwarded,
+    { onLayout: undefined, onHover: undefined, onOverlayGeometry: undefined },
+  ]);
   expect(onError).toHaveBeenCalledOnce();
 });
 
@@ -3972,4 +3980,32 @@ test('AreaChart, BarChart and ScatterChart take hit as a prop: false answers no 
   await nextTick();
   expect(await answers()).toEqual(['bar', 'dots', true]);
   for (const c of [...charts, area]) expect(c.el.querySelector('[hit]')).toBeNull();
+});
+
+test('a slot without swiftplot/geometry gets undefined for it and logs nothing, where @geometry logs once', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => error.mockRestore());
+  const slot = vi.fn(() => []);
+  const data = rows(() => 0.5);
+  const own = ref<object>({});
+  slotted(
+    LineChart,
+    () => ({ data, ...own.value }),
+    () => ({ default: slot }),
+  );
+  await nextTick();
+  const [scope] = slot.mock.lastCall as unknown as [object];
+  expect(scope).toEqual({
+    layout: expect.objectContaining({ frame: 'axes' }),
+    hover: null,
+    geometry: undefined,
+  });
+  expect(error).not.toHaveBeenCalled();
+  for (let i = 0; i < 2; i++) {
+    own.value = { onGeometry() {} };
+    await nextTick();
+  }
+  expect(error.mock.calls).toEqual([
+    [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
+  ]);
 });

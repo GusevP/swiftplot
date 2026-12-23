@@ -31,6 +31,7 @@ import {
   PASSED,
   refuse,
   syncOf,
+  ungeometric,
   type Build,
   type Context,
   type ControllerProps,
@@ -38,7 +39,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { registry } from './registry.js';
+import { registry, unregistered } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
@@ -208,11 +209,7 @@ export const loupeGiven = (name: string, loupe: unknown) => {
 /** Tells once a chart that a loupe was asked for without `import 'swiftplot/loupe'`. */
 export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
   if (!registry.loupe)
-    context.memo('loupe.missing', [], () =>
-      console.error(
-        `${name}: loupe needs import 'swiftplot/loupe' in the app (two copies of swiftplot also cause this); drawn without it`,
-      ),
-    );
+    context.memo('loupe.missing', [], () => unregistered(name, 'loupe', 'loupe', 'drawn without it'));
 };
 
 /**
@@ -635,6 +632,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   refuse(name, p, b);
   const {
     onLayout: _,
+    onGeometry: _g,
+    onOverlayGeometry: _o,
     onHover: _h,
     onClick: _c,
     onPointerChange: _p,
@@ -646,7 +645,12 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   );
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
   const use = b.use();
+  // Before onLayout, which may read it, and told after it, as on the chart itself.
+  const geometry = registry.geometry?.on;
+  if (geometry) use.push(geometry(undefined, b.rowsOf ?? (() => undefined)));
+  else if (p.onGeometry) ungeometric(name);
   if (p.onLayout) use.push(onLayout(p.onLayout));
+  if (geometry && p.onGeometry) use.push(geometry(p.onGeometry));
   const byX = () => xText(b.text);
   if (p.onHover) use.push(reports(() => p.onHover, undefined, byX));
   if (p.onClick) use.push(clicks(() => p.onClick, undefined, byX));

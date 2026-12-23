@@ -2,6 +2,7 @@ import type { AnimateOptions } from '../features/animate.js';
 import type { BrushOptions } from '../features/brush.js';
 import type { FontOptions } from '../features/fonts.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
+import type { GeometryReport } from '../features/geometry.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { LoupeOptions } from '../features/loupe.js';
@@ -356,6 +357,8 @@ export type Base = {
   onPointerChange?: PointerReport;
   /** Called with the chart's geometry after the first paint and whenever it changes, for drawing your own nodes over the chart. */
   onLayout?: LayoutReport;
+  /** Called with where the chart drew each row of the data, for a node of your own on a bar, once `import 'swiftplot/geometry'` is in the app: after the first paint and after each change that moves a box, never for a hover; with undefined once where the chart has no geometry any more, and never on a chart without axes. It comes after `onLayout`. */
+  onGeometry?: GeometryReport;
   /** Called as the user's pointer moves over the plot, in CSS pixels with what is within `reach` of it (20 px by default) or a dot it is inside, and with null as it leaves. Where the tooltip reads by x, also with `tooltip: false`, the hover has `rows`: each series it reads there, as `onHover(cb, { mode: 'x' })` gives them. */
   onHover?: HoverReport;
   /**

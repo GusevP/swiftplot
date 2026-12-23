@@ -3,7 +3,8 @@
   "compilerOptions": {
     "paths": {
       "swiftplot": ["../core/src/index.ts"],
-      "swiftplot/charts": ["../core/src/charts/index.ts"]
+      "swiftplot/charts": ["../core/src/charts/index.ts"],
+      "swiftplot/geometry": ["../core/src/geometry.ts"]
     }
   },
   "include": ["src", "test"],

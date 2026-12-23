@@ -1,0 +1,507 @@
+import { expect, test, vi } from 'vitest';
+
+import { create } from '../src/charts/controller.js';
+import { barChart, mount, pieChart } from '../src/charts/index.js';
+import { define, type Spec } from '../src/element/index.js';
+import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
+import { arcs, bar, onLayout, plot } from '../src/index.js';
+import type { Layout, Mark } from '../src/types.js';
+import { entriesOf, host, hover, wheel } from './helpers.js';
+
+const frame = { margin: { top: 10, right: 10, bottom: 20, left: 30 }, animate: false } as const;
+const size = { width: 300, height: 200 };
+const rowsOf = (...values: number[]) => values.map((v, i) => ({ k: 'abcdef'[i]!, v }));
+const bars = (own: object = {}) => ({
+  data: rowsOf(2, 8, 5),
+  x: 'k',
+  y: 'v',
+  yAxis: { domain: [0, 10] as [number, number] },
+  ...frame,
+  ...own,
+});
+/** The same bars on mount(), whose rows are the mark's own. */
+const marked = ({ data = rowsOf(2, 8, 5), ...own }: { data?: { v: number }[] } = {}) => ({
+  x: { domain: [-0.5, 2.5] as [number, number], label: '' },
+  y: { domain: [0, 10] as [number, number], label: '' },
+  marks: [bar({ key: 'v', label: 'v', x: data.map((_, i) => i), y: data.map(d => d.v), color: 'red' })],
+  ...frame,
+  ...own,
+});
+const frames = async (n = 3) => {
+  for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame);
+};
+
+type Heard = ['layout', Layout] | ['geometry', Geometry | undefined];
+const listening = () => {
+  const heard: Heard[] = [];
+  return {
+    heard,
+    names: () => heard.splice(0).map(([name]) => name),
+    on: {
+      onLayout: (l: Layout) => void heard.push(['layout', l]),
+      onGeometry: (g: Geometry | undefined) => void heard.push(['geometry', g]),
+    },
+  };
+};
+
+define({ bar: barChart, pie: pieChart });
+/** Each easy surface as one update of all its props; `now` is the snapshot to be read, where there is a handle. */
+const surfaces = {
+  barChart: (el: HTMLElement) => {
+    let chart: ReturnType<typeof barChart> | undefined;
+    return {
+      show: (own: object) => {
+        if (chart) chart.update(bars(own) as never);
+        else chart = barChart(el, bars(own) as never) as never;
+      },
+      now: () => geometryOf(chart!),
+    };
+  },
+  'mount()': (el: HTMLElement) => {
+    let chart: ReturnType<typeof mount> | undefined;
+    return {
+      show: (own: object) => void (chart ? chart.update(marked(own)) : (chart = mount(el, marked(own)))),
+      now: () => geometryOf(chart!),
+    };
+  },
+  '<swift-plot>': (el: HTMLElement) => {
+    const plotted = el.appendChild(document.createElement('swift-plot'));
+    plotted.style.height = '100%';
+    return {
+      show: (own: object) => void (plotted.spec = { chart: 'bar', props: bars(own) }),
+      now: undefined,
+    };
+  },
+};
+const sized = () => {
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  return el;
+};
+
+test.each(Object.entries(surfaces))(
+  '%s reports geometry after the layout, on the first draw and each change that moves a bar, and for nothing else',
+  async (_, surface) => {
+    const el = sized();
+    const { show, now } = surface(el);
+    const { heard, names, on } = listening();
+    show(on);
+    const first = heard.at(-1)![1] as Geometry;
+    expect(names()).toEqual(['layout', 'geometry']);
+    if (now) expect(now()).toBe(first);
+    expect(first.items().map(i => [i.kind, i.row, i.value])).toEqual([
+      ['bar', 0, 2],
+      ['bar', 1, 8],
+      ['bar', 2, 5],
+    ]);
+    await frames();
+    show(on);
+    const canvas = el.querySelector('canvas') ?? el.firstElementChild!.shadowRoot!.querySelector('canvas');
+    hover(canvas!.closest('div')!.parentElement!, 60, 150);
+    await frames();
+    show({ ...on, focused: 'v' });
+    expect(names()).toEqual([]);
+
+    show({ ...on, focused: 'v', data: rowsOf(3, 8, 5) });
+    expect((heard[0]![1] as Geometry).items()[0]!.value).toBe(3);
+    expect(names()).toEqual(['geometry']);
+    if (now) expect(now()).not.toBe(first);
+
+    el.style.width = '400px';
+    await expect.poll(() => heard.length).toBe(2);
+    expect((heard[1]![1] as Geometry).plot.x2).toBe(390);
+    expect(names()).toEqual(['layout', 'geometry']);
+
+    const last = { ...on, focused: 'v', data: rowsOf(3, 8, 5) };
+    el.style.height = '0px';
+    await expect.poll(() => heard.length).toBe(1);
+    expect(heard[0]).toEqual(['geometry', undefined]);
+    if (now) expect(now()).toBeUndefined();
+    show(last);
+    expect(names()).toEqual(['geometry']);
+    el.style.height = '200px';
+    await expect.poll(() => heard.length).toBe(2);
+    expect((heard[1]![1] as Geometry).items()).toHaveLength(3);
+    expect(names()).toEqual(['layout', 'geometry']);
+  },
+);
+
+test.each(Object.entries(surfaces))(
+  '%s tells an onGeometry set where there was none at once, and one in its place only of the next change',
+  (_, surface) => {
+    const { show } = surface(sized());
+    const [first, second] = [vi.fn(), vi.fn()];
+    show({});
+    for (const onGeometry of [first, undefined, first]) show({ onGeometry });
+    expect(first).toHaveBeenCalledTimes(2);
+    expect(first.mock.calls[0]).toEqual([first.mock.calls[1]![0]]);
+    show({ onGeometry: second });
+    expect(second).not.toHaveBeenCalled();
+    show({ onGeometry: second, data: rowsOf(4) });
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).toHaveBeenCalledTimes(2);
+  },
+);
+
+test('geometryOf() read in onLayout is of the same draw, after a zoom, an update and a resize', async () => {
+  const el = sized();
+  const read: [number, number][] = [];
+  const chart = barChart(el, { ...bars(), xAxis: {}, zoom: { axes: 'y' } } as never);
+  chart.update({
+    onLayout: (l: Layout) => {
+      const made = geometryOf(chart)!;
+      read.push([l.width - l.margin.right - made.plot.x2, l.yPx!(8) - made.items()[1]!.box.y1]);
+    },
+  } as never);
+  wheel(el, 150, 100, -100, { ctrlKey: true });
+  await expect.poll(() => read.length).toBe(2);
+  chart.update({ margin: { ...frame.margin, right: 40 } } as never);
+  el.style.width = '400px';
+  await expect.poll(() => read.length).toBe(4);
+  for (const [right, top] of read) {
+    expect(right).toBe(0);
+    expect(Math.abs(top)).toBeLessThanOrEqual(0.5);
+  }
+});
+
+test('a legend click hides the items of a series and shows them again', () => {
+  const el = host();
+  const got: (Geometry | undefined)[] = [];
+  barChart(el, {
+    data: [
+      { k: 'a', p: 1, q: 2 },
+      { k: 'b', p: 3, q: 4 },
+    ],
+    x: 'k',
+    y: ['p', 'q'],
+    ...size,
+    ...frame,
+    onGeometry: g => got.push(g),
+  });
+  const ids = () =>
+    got
+      .at(-1)!
+      .items()
+      .map(i => `${i.seriesId}${i.row}`);
+  expect(ids()).toEqual(['p0', 'p1', 'q0', 'q1']);
+  const entry = entriesOf(el)[0]!;
+  entry.click();
+  expect(ids()).toEqual(['q0', 'q1']);
+  entry.click();
+  expect(ids()).toEqual(['p0', 'p1', 'q0', 'q1']);
+  expect(got).toHaveLength(3);
+});
+
+const NONE = Number.NaN;
+const numbered = (...xs: number[]) => xs.map(x => ({ x, v: Number.isNaN(x) ? 9 : x }));
+
+test('a bar is found by the row of the data, past rows that draw none, and again once rows move under equal bars', () => {
+  const got: (Geometry | undefined)[] = [];
+  const props = (data: object[]) => ({
+    ...bars({ data }),
+    x: 'x',
+    ...size,
+    onGeometry: (g?: Geometry) => got.push(g),
+  });
+  const chart = barChart(host(), props(numbered(NONE, 1, 2)) as never);
+  const drew = (g: Geometry) =>
+    [0, 1, 2, 3].map(row => g.keysOf(row).map(k => [...(g.rowsOf(k) as number[])]));
+  const first = got[0]!;
+  expect(first.items().map(i => [i.row, i.value])).toEqual([
+    [1, 1],
+    [2, 2],
+  ]);
+  expect(drew(first)).toEqual([[], [[1]], [[2]], []]);
+  expect(first.box('v', 1)).toEqual(first.items()[0]!.box);
+  for (const row of [0, 3, -1, 0.5, NONE]) expect(first.box('v', row)).toBeUndefined();
+
+  chart.update(props(numbered(1, NONE, 2)) as never);
+  expect(got).toHaveLength(2);
+  expect(drew(got[1]!)).toEqual([[[0]], [], [[2]], []]);
+  expect(got[1]!.box('v', 0)).toEqual(first.box('v', 1));
+  chart.update({ ...props(numbered(1, 2, NONE)), focused: 'v' } as never);
+  expect(got).toHaveLength(3);
+  expect(drew(got[2]!)).toEqual([[[0]], [[1]], [], []]);
+  chart.update({ ...props(numbered(1, 2, NONE)), focused: 'v' } as never);
+  expect(got).toHaveLength(3);
+  expect(geometryOf(chart)).toBe(got[2]);
+  expect(drew(first)).toEqual([[], [[1]], [[2]], []]);
+});
+
+/** An easy chart whose mark draws the rows of the data the other way round. */
+const reversed = (props: object, seen = { boxes: 0 }) =>
+  create(
+    host(),
+    { values: [1, 2, 3], ...props } as { values: number[]; order?: number[] | null; onGeometry?: never },
+    ({ values, order }, { theme }) => {
+      const made = bar({ key: 'v', label: 'v', x: [0, 1, 2], y: [...values].reverse(), color: 'red' });
+      const mark: Mark = { ...made, boxes: (...given) => (seen.boxes++, made.boxes!(...given)) };
+      return {
+        options: {
+          x: { domain: [-0.5, 2.5], label: '' },
+          y: { domain: [0, 10], label: '' },
+          ...size,
+          margin: frame.margin,
+          theme,
+          marks: [mark],
+        },
+        features: false,
+        use: () => [],
+        ...(order !== null && { rowsOf: () => order ?? [2, 1, 0] }),
+      };
+    },
+  );
+
+test("a build's rows are read both ways, and no box is laid out before one is asked for", () => {
+  const seen = { boxes: 0 };
+  const got: Geometry[] = [];
+  const chart = reversed({ onGeometry: (g: Geometry) => got.push(g) }, seen);
+  chart.update({ values: [1, 2, 4] });
+  chart.update({ values: [1, 2, 4] });
+  expect([got.length, seen.boxes]).toEqual([2, 0]);
+  const [before, after] = got as [Geometry, Geometry];
+  expect(before.items().map(i => [i.row, i.value])).toEqual([
+    [2, 3],
+    [1, 2],
+    [0, 1],
+  ]);
+  expect(seen.boxes).toBe(1);
+  expect(after.items()[0]!.value).toBe(4);
+  for (const row of [0, 1, 2]) {
+    const [key] = after.keysOf(row);
+    expect(after.rowsOf(key!)).toEqual([row]);
+    expect(after.box(key!)).toEqual(after.box('v', row));
+    expect(before.box(key!)).toBeUndefined();
+    expect(before.rowsOf(key!)).toBeUndefined();
+  }
+  expect(after.box('v', 0)!.x1).toBeGreaterThanOrEqual(after.box('v', 2)!.x2);
+
+  chart.update({ order: [0, 1, 2] });
+  expect(got).toHaveLength(3);
+  expect(got[2]!.items().map(i => i.row)).toEqual([0, 1, 2]);
+});
+
+test('a chart that names no rows has items with none', () => {
+  const chart = reversed({ order: null });
+  const made = geometryOf(chart)!;
+  expect(made.items().map(i => ['row' in i, i.value])).toEqual([
+    [false, 3],
+    [false, 2],
+    [false, 1],
+  ]);
+  expect(made.keysOf(0)).toEqual([]);
+  expect(made.rowsOf(made.items()[0]!.key)).toBeUndefined();
+});
+
+test('plot() of a spec has the rows of the data and calls onGeometry, also with a geometry() of the app beside it', () => {
+  const { heard, on } = listening();
+  const props = { ...bars({ data: numbered(NONE, 1, 2) }), x: 'x', ...size, ...on };
+  const chart = plot(host(), barChart.spec(props as never));
+  expect(heard.map(([name]) => name)).toEqual(['layout', 'geometry']);
+  expect(heard[1]![1]).toBe(geometryOf(chart));
+  expect(
+    geometryOf(chart)!
+      .items()
+      .map(i => i.row),
+  ).toEqual([1, 2]);
+  const own = vi.fn();
+  const spec = barChart.spec({ ...props, onGeometry: undefined } as never);
+  plot(host(), { ...spec, use: [geometry(own), ...spec.use!] });
+  expect(own.mock.calls[0]![0].items().map((i: { row: number }) => i.row)).toEqual([1, 2]);
+  plot(host(), { ...spec, use: [...spec.use!, geometry(own)] });
+  expect(own.mock.calls[1]![0].items().map((i: { row: number }) => i.row)).toEqual([1, 2]);
+  expect('onGeometry' in barChart.spec(props as never)).toBe(false);
+});
+
+test('mount() gives a geometry() in use the snapshot that onGeometry and geometryOf() give, after an update and a rebuild', () => {
+  const [used, told, read] = [[], [], []] as (Geometry | undefined)[][];
+  let made: ReturnType<typeof mount> | undefined;
+  const chart = mount(host(), {
+    ...marked(),
+    ...size,
+    use: [geometry(g => used!.push(g)), onLayout(() => void (made && read!.push(geometryOf(made))))],
+    onGeometry: g => told!.push(g),
+  });
+  made = chart;
+  chart.update({ ...marked({ data: rowsOf(1, 2, 3) }) });
+  chart.update({ y: { domain: [0, 20], label: '' } });
+  expect(told).toHaveLength(3);
+  expect(used).toEqual(told);
+  used!.forEach((g, i) => expect(g).toBe(told![i]));
+  expect(read!.at(-1)).toBe(told![2]);
+  chart.update({ a11y: false });
+  expect(told).toHaveLength(3);
+  expect(geometryOf(chart)).toBe(told![2]);
+  expect(used!.at(-1)).toBe(told![2]);
+});
+
+test('a chart made again in its place, or put back after an update that fails, keeps its snapshot and tells nothing', () => {
+  const el = host();
+  const onGeometry = vi.fn();
+  const chart = barChart(el, { ...bars(), ...size, onGeometry } as never);
+  const kept = geometryOf(chart);
+  const canvas = el.querySelector('canvas');
+  chart.update({ a11y: false } as never);
+  expect(el.querySelector('canvas')).not.toBe(canvas);
+  expect(geometryOf(chart)).toBe(kept);
+  const broken = {
+    data: rowsOf(1),
+    a11y: true,
+    yAxis: {
+      domain: [0, 10],
+      format: () => {
+        throw new Error('boom');
+      },
+    },
+  };
+  expect(() => chart.update(broken as never)).toThrow('boom');
+  expect(geometryOf(chart)).toBe(kept);
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  chart.update({ data: rowsOf(1) } as never);
+  expect(onGeometry).toHaveBeenCalledTimes(2);
+  chart.destroy();
+  expect(geometryOf(chart)).toBeUndefined();
+  expect(onGeometry).toHaveBeenCalledTimes(2);
+});
+
+test('numbers written in place are reported with a new dataVersion, also where onGeometry comes later', () => {
+  const data = { k: ['a', 'b'], v: new Float64Array([2, 8]) };
+  for (const late of [false, true]) {
+    data.v[0] = 2;
+    const values: (number | null)[] = [];
+    const onGeometry = (g?: Geometry) => values.push(g!.items()[0]!.value);
+    const chart = barChart(host(), { ...bars({ data }), ...size, ...(!late && { onGeometry }) } as never);
+    if (late) chart.update({ onGeometry } as never);
+    data.v[0] = 5;
+    chart.update({ dataVersion: 1 } as never);
+    expect(values).toEqual([2, 5]);
+  }
+});
+
+test('an update or a destroy made from onLayout or onGeometry drops the snapshot it supersedes', () => {
+  const values: number[] = [];
+  const top = (g?: Geometry) => values.push(g!.items()[0]!.value!);
+  const chart = barChart(host(), { ...bars(), ...size, onGeometry: top } as never);
+  chart.update({
+    data: rowsOf(3),
+    yAxis: { domain: [0, 20] },
+    onLayout: () => chart.update({ data: rowsOf(4), onLayout: undefined } as never),
+  } as never);
+  expect(values).toEqual([2, 4]);
+  chart.update({
+    data: rowsOf(5),
+    onGeometry: (g?: Geometry) => {
+      top(g);
+      if (values.at(-1) === 5) chart.update({ data: rowsOf(6) } as never);
+    },
+  } as never);
+  expect(values).toEqual([2, 4, 5, 6]);
+  chart.update({ data: rowsOf(7), yAxis: { domain: [0, 30] }, onLayout: () => chart.destroy() } as never);
+  expect(values).toEqual([2, 4, 5, 6]);
+});
+
+test('a throw from onGeometry fails the first draw, as one from onLayout does, and keeps an update', () => {
+  const boom = () => {
+    throw new Error('boom');
+  };
+  for (const name of ['onLayout', 'onGeometry']) {
+    const el = host();
+    expect(() => barChart(el, { ...bars(), ...size, [name]: boom } as never)).toThrow('boom');
+    expect(el.childElementCount).toBe(0);
+    const chart = barChart(el, { ...bars(), ...size } as never);
+    const moved = { data: rowsOf(3), yAxis: { domain: [0, 20] } };
+    expect(() => chart.update({ ...moved, [name]: boom } as never)).toThrow('boom');
+    expect(geometryOf(chart)!.items()[0]!.value).toBe(3);
+  }
+  const heard = vi.fn();
+  const chart = barChart(host(), { ...bars(), ...size, onGeometry: heard } as never);
+  expect(() => chart.update({ yAxis: { domain: [0, 20] }, onLayout: boom } as never)).toThrow('boom');
+  expect(heard).toHaveBeenCalledTimes(2);
+});
+
+test('mount() turned polar tells undefined once, and a snapshot again on the way back; a pie never has one', () => {
+  const got: (Geometry | undefined)[] = [];
+  const upright = marked();
+  const chart = mount(host(), { ...upright, ...size, onGeometry: g => got.push(g) });
+  const polar = { frame: 'polar' as const, marks: [arcs({ values: [1, 2], colors: ['red', 'blue'] })] };
+  chart.update(polar);
+  chart.update({ marks: [arcs({ values: [2, 2], colors: ['red', 'blue'] })] });
+  expect(got.slice(1)).toEqual([undefined]);
+  expect(geometryOf(chart)).toBeUndefined();
+  chart.update({ frame: 'axes', marks: upright.marks });
+  expect(got).toHaveLength(3);
+  expect(got[2]).toBe(geometryOf(chart));
+  const onGeometry = vi.fn();
+  const pie = pieChart(host(), { data: [1, 2], ...size, onGeometry });
+  pie.update({ data: [2, 1] });
+  expect([geometryOf(pie), onGeometry.mock.calls.length]).toEqual([undefined, 0]);
+});
+
+const elementOf = () => {
+  const el = sized().appendChild(document.createElement('swift-plot'));
+  el.style.height = '100%';
+  return el;
+};
+const barSpec = (own: object): Spec => ({ chart: 'bar', props: bars(own) });
+const pieSpec = (own: object): Spec => ({ chart: 'pie', props: { data: [1, 2], animate: false, ...own } });
+
+test('the element tells undefined once as its bars become a pie, and nothing for a pie that is refused', () => {
+  const el = elementOf();
+  const got: (Geometry | undefined)[] = [];
+  const onGeometry = (g?: Geometry) => void got.push(g);
+  el.spec = pieSpec({ onGeometry });
+  expect(got).toEqual([]);
+  el.spec = barSpec({ onGeometry });
+  expect(got).toHaveLength(1);
+  el.spec = pieSpec({ onGeometry, zoom: true });
+  expect(el.spec.chart).toBe('bar');
+  expect(got).toHaveLength(1);
+  el.spec = pieSpec({ onGeometry });
+  el.spec = pieSpec({ onGeometry, data: [2, 3] });
+  expect(got.slice(1)).toEqual([undefined]);
+  el.spec = barSpec({ onGeometry });
+  expect(got).toHaveLength(3);
+  expect(got[2]!.items()).toHaveLength(3);
+  el.spec = pieSpec({});
+  el.spec = pieSpec({ onGeometry });
+  expect(got).toHaveLength(3);
+});
+
+test('a spec set from the undefined of a change of kind is the one shown, and a throw from it keeps the new kind', () => {
+  const el = elementOf();
+  const errors = vi.fn();
+  el.addEventListener('swift-plot-error', errors);
+  const back = barSpec({ data: rowsOf(1) });
+  el.spec = barSpec({ onGeometry() {} });
+  el.spec = pieSpec({ onGeometry: () => (el.spec = back) });
+  expect(el.spec).toBe(back);
+  expect(errors).not.toHaveBeenCalled();
+  el.spec = barSpec({ onGeometry() {} });
+  const pie = pieSpec({
+    onGeometry() {
+      throw new Error('boom');
+    },
+  });
+  el.spec = pie;
+  expect(errors).toHaveBeenCalledTimes(1);
+  expect(el.spec).toBe(pie);
+});
+
+test("a wrapper's onOverlayGeometry is told before the layout, with whether one follows, apart from onGeometry", () => {
+  const heard: unknown[][] = [];
+  const own = {
+    onOverlayGeometry: (g: unknown, laying: boolean) => heard.push(['overlay', !!g, laying]),
+    onLayout: () => heard.push(['layout']),
+    onGeometry: (...given: unknown[]) => heard.push(['geometry', given.length]),
+  };
+  const chart = barChart(host(), { ...bars(), ...size, ...own } as never);
+  expect(heard.splice(0)).toEqual([['overlay', true, true], ['layout'], ['geometry', 1]]);
+  chart.update({ data: rowsOf(3, 8, 5) } as never);
+  expect(heard.splice(0)).toEqual([
+    ['overlay', true, false],
+    ['geometry', 1],
+  ]);
+  chart.update({ onGeometry: undefined } as never);
+  chart.update({ onGeometry: own.onGeometry } as never);
+  expect(heard.splice(0)).toEqual([['geometry', 1]]);
+});

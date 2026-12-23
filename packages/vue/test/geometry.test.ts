@@ -1,0 +1,160 @@
+import { arcs, bar, type Layout } from 'swiftplot';
+import type { Geometry } from 'swiftplot/geometry';
+import { afterEach, expect, test, vi } from 'vitest';
+import { defineComponent, nextTick, ref, shallowRef, type Component } from 'vue';
+
+import '../../core/src/geometry.js';
+import { BarChart, Plot } from '../src/index.js';
+import { h, host, render } from './helpers.js';
+
+const mounted: (() => void)[] = [];
+const mount = (view: Parameters<typeof render>[0], container?: HTMLElement) => {
+  const r = render(view, container);
+  mounted.push(r.unmount);
+  return r;
+};
+afterEach(() => {
+  for (const unmount of mounted.splice(0)) unmount();
+});
+
+const rowsOf = (...values: number[]) => values.map((v, i) => ({ k: 'abcdef'[i]!, v }));
+const props = (own: object = {}) => ({
+  data: rowsOf(2, 8, 5),
+  x: 'k' as const,
+  y: 'v' as const,
+  yAxis: { domain: [0, 10] as [number, number] },
+  margin: { top: 10, right: 10, bottom: 20, left: 30 },
+  animate: false,
+  ...own,
+});
+type Scope = { layout: Layout; geometry: Geometry | undefined };
+const nodes = (seen: Scope[]) => (scope: Scope) => {
+  seen.push(scope);
+  return scope.geometry?.items().map(({ seriesId, row, box }) =>
+    h('b', {
+      key: `${seriesId} ${row}`,
+      id: `${seriesId}-${row}`,
+      style: { left: `${box.x1}px`, top: `${box.y1}px` },
+    }),
+  );
+};
+const show = (C: unknown, own: object, slot?: ReturnType<typeof nodes>) =>
+  h(C as Component, own, (slot && { default: slot }) as never);
+
+test('a slot places a node on each bar from the geometry, the same nodes after an update, never beside another layout', async () => {
+  const seen: Scope[] = [];
+  const slot = nodes(seen);
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const own = ref<object>({});
+  const r = mount(() => show(BarChart, props(own.value), slot), el);
+  await nextTick();
+  const first = [...r.el.querySelectorAll('b')];
+  expect(first.map(b => b.id)).toEqual(['v-0', 'v-1', 'v-2']);
+  await new Promise(requestAnimationFrame);
+  const top = first[0]!.style.top;
+  own.value = { data: rowsOf(4, 8, 5) };
+  await nextTick();
+  expect([...r.el.querySelectorAll('b')]).toEqual(first);
+  expect(parseFloat(first[0]!.style.top)).toBeLessThan(parseFloat(top));
+
+  const count = seen.length;
+  el.style.width = '400px';
+  await expect.poll(() => seen.length).toBeGreaterThan(count);
+  await nextTick();
+  expect(seen.length).toBe(count + 1);
+  expect(seen.at(-1)!.layout.width).toBe(400);
+  own.value = { ...own.value, margin: { top: 10, right: 50, bottom: 20, left: 30 } };
+  await nextTick();
+  for (const { layout, geometry } of seen)
+    expect(geometry!.plot).toEqual({
+      x1: layout.margin.left,
+      x2: layout.width - layout.margin.right,
+      y1: layout.margin.top,
+      y2: layout.height - layout.margin.bottom,
+    });
+});
+
+test('state set from @geometry beside inline data, an inline axis and an inline text function settles', async () => {
+  const told = vi.fn();
+  const values = ref([2, 8, 5]);
+  let renders = 0;
+  const App = defineComponent(() => {
+    const geometry = shallowRef<Geometry>();
+    return () => {
+      renders++;
+      return show(
+        BarChart,
+        {
+          ...props(),
+          data: values.value.map((v, i) => ({ k: 'abc'[i]!, v })),
+          yAxis: { domain: [0, 10] },
+          text: (v: number) => String(v),
+          width: 300,
+          height: 200,
+          count: geometry.value?.items().length,
+          onGeometry: (g: Geometry) => {
+            told(g);
+            geometry.value = g;
+          },
+        },
+        nodes([]),
+      );
+    };
+  });
+  mount(() => h(App));
+  for (let i = 0; i < 5; i++) await nextTick();
+  expect([told.mock.calls.length, renders]).toEqual([1, 2]);
+  values.value = [1, 2, 3];
+  for (let i = 0; i < 5; i++) await nextTick();
+  expect([told.mock.calls.length, renders]).toEqual([2, 4]);
+});
+
+test('@geometry taken away and given back beside a slot hears the geometry at once, and a slot that comes late has it', async () => {
+  const onGeometry = vi.fn();
+  const seen: Scope[] = [];
+  const slot = nodes(seen);
+  const size = { width: 300, height: 200 };
+  const own = ref<object>({ onGeometry });
+  const on = ref(false);
+  mount(() => show(BarChart, props({ ...size, ...own.value }), on.value ? slot : undefined));
+  const next = async (given: object, slotted = true) => {
+    own.value = given;
+    on.value = slotted;
+    await nextTick();
+    await nextTick();
+  };
+  await next({ onGeometry });
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  expect(seen.at(-1)!.geometry).toBe(onGeometry.mock.calls[0]![0]);
+  await next({});
+  await next({ onGeometry });
+  expect(onGeometry).toHaveBeenCalledTimes(2);
+  await next({ onGeometry, data: rowsOf(1) });
+  expect(onGeometry).toHaveBeenCalledTimes(3);
+  expect(seen.at(-1)!.geometry).toBe(onGeometry.mock.lastCall![0]);
+  await next({ data: rowsOf(1) }, false);
+  await next({ data: rowsOf(2) }, false);
+  await next({ data: rowsOf(2) });
+  expect(seen.at(-1)!.geometry!.items()[0]!.value).toBe(2);
+});
+
+test('a Plot turned polar hands its slot no geometry, and its bars again on the way back', async () => {
+  const seen: Scope[] = [];
+  const slot = nodes(seen);
+  const onGeometry = vi.fn();
+  const size = { width: 300, height: 200, onGeometry };
+  const bars = { marks: [bar({ label: 'v', x: [0, 1], y: [1, 2], color: 'red' })] };
+  const own = shallowRef<object>(bars);
+  const r = mount(() => show(Plot, { ...size, ...own.value }, slot));
+  await nextTick();
+  expect(r.el.querySelectorAll('b')).toHaveLength(2);
+  own.value = { frame: 'polar', marks: [arcs({ values: [1], colors: ['red'] })] };
+  await nextTick();
+  expect(seen.at(-1)!.geometry).toBeUndefined();
+  expect(r.el.querySelectorAll('b')).toHaveLength(0);
+  own.value = bars;
+  await nextTick();
+  expect(r.el.querySelectorAll('b')).toHaveLength(2);
+  expect(onGeometry.mock.calls.map(([g]) => !!g)).toEqual([true, false, true]);
+});

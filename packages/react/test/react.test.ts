@@ -2933,3 +2933,17 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
   expect(facesOf(render(plotted()).el)).toEqual(want);
   expect(onError).not.toHaveBeenCalled();
 });
+
+test("children without swiftplot/geometry get undefined for it and log nothing, where the app's onGeometry logs once", () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => error.mockRestore());
+  const children = vi.fn(() => null);
+  const data = rows(() => 0.5);
+  const r = mount(h(LineChart<Row[]>, { data, children }));
+  expect(children.mock.lastCall).toEqual([expect.objectContaining({ frame: 'axes' }), null, undefined]);
+  expect(error).not.toHaveBeenCalled();
+  for (let i = 0; i < 2; i++) r.rerender(h(LineChart<Row[]>, { data, children, onGeometry() {} }));
+  expect(error.mock.calls).toEqual([
+    [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
+  ]);
+});

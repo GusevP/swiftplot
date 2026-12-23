@@ -1381,6 +1381,12 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
+    const rowsOf = (m: Mark) => {
+      const i = ys.findIndex(r => m.key === `series:${r.name}`);
+      if (i < 0) return ys.find(r => m.key === `errorBars:${r.name}`)?.rows;
+      // A combo's bars already number their rows as the data does.
+      return (combo && barred(i)) || ys[i]!.rows;
+    };
     const adopt = () => void (ref.current = text);
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
@@ -1492,14 +1498,10 @@ export function xy(
       text: said,
       rowKey: v => ref.current!.rowKey(v),
       rowOf: (m, row) => {
-        const i = ys.findIndex(r => m.key === `series:${r.name}`);
-        if (i < 0) {
-          const e = ys.findIndex(r => m.key === `errorBars:${r.name}`);
-          return e < 0 ? undefined : ys[e]!.rows[row];
-        }
-        // A combo's bars already number their rows as the data does.
-        return combo && barred(i) ? row : ys[i]!.rows[row];
+        const rows = rowsOf(m);
+        return rows === true ? row : rows?.[row];
       },
+      rowsOf,
       adopt,
       use: () => {
         adopt();

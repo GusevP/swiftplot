@@ -410,11 +410,15 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'loupe takes true, false or an object': () => ({ loupe: 'x' }),
   "loupe: mode does not apply, as the tooltip's text gives it": () => ({ loupe: { mode: 'x' } }),
   "loupe needs import 'swiftplot/loupe'": () => ({ loupe: true }),
+  "onGeometry needs import 'swiftplot/geometry'": () => ({ onGeometry() {} }),
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
 // Told on the console, not thrown, as the chart still draws.
-const logged = new Set(["loupe needs import 'swiftplot/loupe'"]);
+const logged = new Set([
+  "loupe needs import 'swiftplot/loupe'",
+  "onGeometry needs import 'swiftplot/geometry'",
+]);
 
 // A mark's own error, which no chart's props can reach.
 const marks: Record<string, () => unknown> = {

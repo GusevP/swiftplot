@@ -118,3 +118,7 @@ test("the schema's percent cap is the grammar the bar chart reads", () => {
   for (const s of taken) expect(PERCENT.test(s), s).toBe(true);
   for (const s of refused) expect(PERCENT.test(s), s).toBe(false);
 });
+
+test('the schema has no onGeometry, as JSON gives no function', () => {
+  expect(JSON.stringify(schema)).not.toMatch(/on(Overlay)?Geometry/);
+});

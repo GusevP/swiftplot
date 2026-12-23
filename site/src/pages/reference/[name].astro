@@ -101,8 +101,8 @@ const errorHeaders = ['Message contains', 'Cause', 'Fix'] as const;
         <h2 id="props">Props</h2>
         <PropsTable entries={reference[chart]} />
         <p data-for="vue">
-          In Vue, {zooms && 'onViewChange, '}onHiddenChange, onPointerChange{brushes && ', onBrush'}, onClick, onLayout and onHover are events: {zooms &&
-            'v-model:view, '}v-model:hidden, v-model:pointer{brushes && ', @brush'}, @click, @layout and @hover.
+          In Vue, {zooms && 'onViewChange, '}onHiddenChange, onPointerChange{brushes && ', onBrush'}, onClick, onLayout, onGeometry and onHover are events: {zooms &&
+            'v-model:view, '}v-model:hidden, v-model:pointer{brushes && ', @brush'}, @click, @layout, @geometry and @hover.
         </p>
 
         <h2 id="returns">Returns</h2>

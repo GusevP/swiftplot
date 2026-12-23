@@ -17,19 +17,23 @@ import {
 import { createPortal } from 'react-dom';
 import type { ChartRef, Hover, Layout } from 'swiftplot';
 import { equal, fallback, plain } from 'swiftplot/charts';
+import type { Geometry } from 'swiftplot/geometry';
 
 export type Mount<P> = (
   el: HTMLElement,
   props: P,
 ) => { update(partial: Partial<P>): void; destroy(): void; refresh(): void; readonly overlay: HTMLElement };
-type Children = (layout: Layout, hover: Hover | null) => ReactNode;
+type Children = (layout: Layout, hover: Hover | null, geometry: Geometry | undefined) => ReactNode;
 export type HostProps = {
   className?: string;
   style?: CSSProperties;
   id?: string;
   /** Without it, a failed render throws to the nearest error boundary. */
   onError?: (error: unknown) => void;
-  /** Rendered over the chart, in its overlay, from its layout and what the pointer is over. */
+  /**
+   * Rendered over the chart, in its overlay, from its layout, what the pointer is over and, once
+   * `import 'swiftplot/geometry'` is in the app, where the chart drew each row: undefined without it or without axes.
+   */
   children?: Children;
   /**
    * Takes a `ChartRef` for `toBlob`: one object for the component's life, which exports the chart live at the call,
@@ -160,7 +164,7 @@ function sheet(el: HTMLElement) {
   first.observe(parent, { childList: true });
 }
 
-type Shown = { layout?: Layout; hover: Hover | null; children?: Children };
+type Shown = { layout?: Layout; hover: Hover | null; geometry?: Geometry; children?: Children };
 const NOTHING: Shown = { hover: null };
 
 // A store, as React commits a change of one before the frame the chart painted is shown: zoom() reports from
@@ -170,9 +174,10 @@ function storeOf() {
   const listeners = new Set<() => void>();
   return {
     get: () => shown,
-    set(next: Partial<Shown>) {
+    /** `more`: another set() follows at once, which tells of both. */
+    set(next: Partial<Shown>, more = false) {
       shown = { ...shown, ...next };
-      for (const l of listeners) l();
+      if (!more) for (const l of listeners) l();
     },
     clear(key: keyof Shown) {
       shown = { ...shown, [key]: NOTHING[key] };
@@ -185,8 +190,8 @@ function storeOf() {
 }
 
 const Overlay = memo(({ store }: { store: ReturnType<typeof storeOf> }) => {
-  const { layout, hover, children } = useSyncExternalStore(store.subscribe, store.get);
-  return layout && children ? children(layout, hover) : null;
+  const { layout, hover, geometry, children } = useSyncExternalStore(store.subscribe, store.get);
+  return layout && children ? children(layout, hover, geometry) : null;
 });
 
 const KEY = Symbol.for('swiftplot.chart');
@@ -226,9 +231,14 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       },
       [store, onHover],
     );
+    const geometryTo = useCallback(
+      (geometry: Geometry | undefined, laying: boolean) => store.set({ geometry }, laying),
+      [store],
+    );
     // With a listener of the app's alone too: the chart reports nothing anew when children then appear.
     if (children || onLayout) props.onLayout = layoutTo;
     if (children || onHover) props.onHover = hoverTo;
+    if (children) props.onOverlayGeometry = geometryTo;
 
     useLayout(() => {
       const el = host.current!;
@@ -302,11 +312,13 @@ export function bind<P extends Sized>(chart: Mount<P>) {
         bound.current = {};
         store.clear('layout');
         store.clear('hover');
+        store.clear('geometry');
       };
     }, [store]);
     useLayout(() => {
       if (!children && !onLayout) store.clear('layout');
       if (!children && !onHover) store.clear('hover');
+      if (!children) store.clear('geometry');
       // Not from the render, which comes before the chart has the props: its hover can name a row the new data lacks.
       const b = bound.current;
       if (!children || b.applied === props) b.children = children;

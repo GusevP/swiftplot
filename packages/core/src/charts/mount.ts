@@ -4,6 +4,7 @@ import { kindsOf, preset } from '../features/kinds.js';
 import { table } from '../features/table.js';
 import { grouping, tipOf, type Grouped, type TooltipOptions } from '../features/tooltip.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
+import type { GeometryReport } from '../features/geometry.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
@@ -37,6 +38,12 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
      * place. Nothing is called while the chart has no room.
      */
     onLayout?: LayoutReport;
+    /**
+     * Called with where the chart drew each row once `import 'swiftplot/geometry'` is in the app: after the first
+     * paint, after each change that moves a box, and when it is set where there was none, never for a hover; with
+     * undefined once where the chart has no geometry any more. It comes after `onLayout`.
+     */
+    onGeometry?: GeometryReport;
     /**
      * Called for a click on the plot, but not for one that ends a drag: with what is within `reach` of it (20 px by
      * default) or a dot it is inside, or null, and the values at the click, y2 among them when there is a second axis.
@@ -181,6 +188,7 @@ function open(
         options: { ...(rest as Built['options']), ...added.options, theme: context.theme },
         text: added.text,
         rowKey: added.rowKey,
+        rowsOf: () => true,
         features: [
           added.tip?.mode,
           added.said?.mode,

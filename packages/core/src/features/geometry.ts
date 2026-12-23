@@ -58,9 +58,23 @@ export type Geometry = {
 
 export type GeometryReport = (geometry: Geometry | undefined) => void;
 
+/**
+ * The row of the data behind each row of a mark, NaN where there is none; true where the two are the same, and
+ * undefined where they are not known.
+ */
+export type RowsOf = (mark: Mark) => Col | true | undefined;
+
 /** All a snapshot reads of a mark, sharing no memory with the app; `edges` once a box was read. */
 type Kept = { columns?: MarkColumns; options: object; origin: { stack?: string }; edges?: Float64Array };
-type Drawn = { mark: Mark; origin: Mark; y: 1 | 2; kept?: Kept };
+/** `at`: the mark's row by the data's, once asked for. */
+type Drawn = {
+  mark: Mark;
+  origin: Mark;
+  y: 1 | 2;
+  rows: ReturnType<RowsOf>;
+  kept?: Kept;
+  at?: Map<number, number>;
+};
 /** `frame`: every number the view is made of. */
 type Taken = {
   frame: unknown[];
@@ -70,7 +84,7 @@ type Taken = {
   marks: Drawn[];
 };
 
-const take = (chart: Internals): Taken | undefined => {
+const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
   const laid = chart.laid();
   if (!laid || !laid.axes.length) return undefined;
   const { width, height } = chart.size();
@@ -87,9 +101,10 @@ const take = (chart: Internals): Taken | undefined => {
     axes,
     density: laid.density,
     plot: Object.freeze({ x1: left, x2: width - right, y1: top, y2: height - bottom }),
-    marks: chart
-      .marks()
-      .map(mark => ({ mark, origin: chart.origin(mark), y: chart.yAxis(mark) === 'y2' ? 2 : 1 })),
+    marks: chart.marks().map(mark => {
+      const origin = chart.origin(mark);
+      return { mark, origin, y: chart.yAxis(mark) === 'y2' ? 2 : 1, rows: rowsOf?.(origin) };
+    }),
   };
 };
 
@@ -164,6 +179,9 @@ const converts = (a: Taken, b: Taken, k: Drawn) => {
   return true;
 };
 
+const sameRows = ({ mark, rows: a }: Drawn, { rows: b }: Drawn) =>
+  !mark.inputs || a === b || (typeof a === 'object' && typeof b === 'object' && everyPair(a, b, Object.is));
+
 const same = (a: Taken, b: Taken) =>
   sameData(a.frame, b.frame) &&
   a.marks.length === b.marks.length &&
@@ -174,10 +192,23 @@ const same = (a: Taken, b: Taken) =>
       k.mark.type === o.mark.type &&
       idOf(k.mark) === idOf(o.mark) &&
       k.mark.inputs?.valueAxis === o.mark.inputs?.valueAxis &&
+      sameRows(k, o) &&
       unchanged(k, o) &&
       converts(a, b, k)
     );
   });
+
+const rowAt = ({ rows }: Drawn, i: number) => {
+  const row = rows === true ? i : rows?.[i];
+  return Number.isInteger(row) ? row : undefined;
+};
+
+/** The mark's row that draws `row` of the data. */
+const drawnAt = (k: Drawn, row: number) => {
+  if (!k.rows || rowAt(k, row) === row) return k.rows && row;
+  k.at ??= new Map(Array.from(k.rows as Col, (r, i) => [r, i]));
+  return Number.isInteger(row) ? k.at.get(row) : undefined;
+};
 
 let made = 0;
 
@@ -209,6 +240,7 @@ const snapshot = (taken: Taken): Geometry => {
     const { columns, origin } = keep(k);
     const v = columns!.value[row]!;
     const { stack } = origin;
+    const from = rowAt(k, row);
     return Object.freeze({
       key: keyOf(m, row),
       kind,
@@ -217,7 +249,7 @@ const snapshot = (taken: Taken): Geometry => {
       ink: box,
       inView: meets(box.x1, box.x2, plot.x1, plot.x2) && meets(box.y1, box.y2, plot.y1, plot.y2),
       value: Number.isFinite(v) ? axes[valueAxis === 'x' ? 0 : k.y]!.real(v) : null,
-      row,
+      ...(from !== undefined && { row: from }),
       ...(stack !== undefined && { stack }),
     });
   };
@@ -235,15 +267,18 @@ const snapshot = (taken: Taken): Geometry => {
     return (all = Object.freeze(items));
   };
   const keysOf = (row: number, series?: string) =>
-    marks.flatMap((k, m) =>
-      (series === undefined || idOf(k.mark) === series) && drew(k, row) ? [keyOf(m, row)] : [],
-    );
+    marks.flatMap((k, m) => {
+      if (!k.mark.boxes || (series !== undefined && idOf(k.mark) !== series)) return [];
+      const at = drawnAt(k, row);
+      return at !== undefined && drew(k, at) ? [keyOf(m, at)] : [];
+    });
   return Object.freeze<Geometry>({
     items: series => (series === undefined ? every() : every().filter(k => k.seriesId === series)),
     keysOf,
     rowsOf(key) {
       const at = find(key);
-      return at && [at.row];
+      const row = at && rowAt(at.k, at.row);
+      return row === undefined ? undefined : [row];
     },
     box(...[of, row]: [string, number?]) {
       const key = row === undefined ? (of as GeometryKey) : keysOf(row, of)[0];
@@ -255,49 +290,65 @@ const snapshot = (taken: Taken): Geometry => {
   });
 };
 
-type Watch = { now(): Geometry | undefined; listened: boolean };
+/** `listened`: a report in `use` hears each draw; `asked`: a prop of the chart hears each commit. */
+type Watch = {
+  rows?: RowsOf;
+  listened: boolean;
+  asked: boolean;
+  /** Captures the draw on screen, or that there is none. */
+  take(chart?: Internals): void;
+  now(): Geometry | undefined;
+};
 const watches = new WeakMap<Internals, Watch>();
 
-const watch = (chart: Internals): Watch => {
+const watching = (rows?: RowsOf): Watch => {
   let taken: Taken | undefined;
   let last: { of: Taken; geometry: Geometry } | undefined;
-  chart.onReport(() => {
-    taken = take(chart);
-    if (!taken) last = undefined;
-    else if (made.listened) now();
-  });
-  const now = () => {
-    if (!taken) return undefined;
-    const { axes, marks } = taken;
-    if (last && same(last.of, taken)) {
-      // The snapshot goes on with the newest marks, so that the next compare finds them by identity.
-      last.of.axes.forEach((a, i) => Object.assign(a, axes[i]));
-      last.of.marks.forEach((k, i) => Object.assign(k, { mark: marks[i]!.mark, origin: marks[i]!.origin }));
-    } else {
-      last = { of: taken, geometry: snapshot(taken) };
-      const copies = new Map<Col, Col>();
-      if (made.listened) for (const k of marks) keep(k, copies);
-    }
-    return last.geometry;
+  const made: Watch = {
+    rows,
+    listened: false,
+    asked: false,
+    take(chart) {
+      taken = chart && take(chart, made.rows);
+      if (!taken) last = undefined;
+      else if (made.listened) made.now();
+    },
+    now() {
+      if (!taken) return undefined;
+      const { axes, marks } = taken;
+      if (last && same(last.of, taken)) {
+        // The snapshot goes on with the newest marks, so that the next compare finds them by identity.
+        last.of.axes.forEach((a, i) => Object.assign(a, axes[i]));
+        last.of.marks.forEach((k, i) => {
+          const { mark, origin, rows } = marks[i]!;
+          Object.assign(k, { mark, origin, rows });
+        });
+      } else last = { of: taken, geometry: snapshot(taken) };
+      if (made.listened || made.asked) {
+        const copies = new Map<Col, Col>();
+        for (const k of last.of.marks) keep(k, copies);
+      }
+      return last.geometry;
+    },
   };
-  const made: Watch = { now, listened: false };
+  return made;
+};
+
+const watch = (chart: Internals, rows: RowsOf): Watch => {
+  const made = watching(rows);
+  chart.onReport(() => made.take(chart));
   watches.set(chart, made);
   return made;
 };
 
-/**
- * Keeps where the chart drew each row, which geometryOf() reads: put it in `use`. `report` gets the same snapshot
- * after the first draw and after each change that moves a box, never for a hover, and `undefined` once where the chart
- * has no geometry any more. Reports come in the order of `use`: put it before an onLayout() that reads geometryOf().
- * With a report, each new snapshot copies the marks' columns, and a mark made anew is compared with those copies by
- * number, so another view of the same typed array is new data only once its numbers were written over. With none,
- * nothing is copied at a draw: a mark's columns are copied when the snapshot is first read for it, and until then any
- * other view of the same typed array is new data.
- */
-export const geometry =
-  (report?: GeometryReport): Feature =>
+const own: RowsOf = () => true;
+
+/** geometry() with the rows of the data behind the marks', on a chart whose marks an easy chart made. */
+const geometryOn =
+  (report?: GeometryReport, rows?: RowsOf): Feature =>
   chart => {
-    const watched = watches.get(chart) ?? watch(chart);
+    const watched = watches.get(chart) ?? watch(chart, own);
+    if (rows) watched.rows = rows;
     let told: Geometry | undefined;
     if (report) {
       watched.listened = true;
@@ -311,9 +362,65 @@ export const geometry =
     return { destroy() {} };
   };
 
+/** `onOverlayGeometry` is a wrapper's own, told before `onLayout`, and with whether an `onLayout` follows. */
+type Reports = {
+  onGeometry?: GeometryReport;
+  onOverlayGeometry?: (geometry: Geometry | undefined, laying: boolean) => void;
+};
+
 /**
- * Where the chart drew each row at its last draw, from the handle plot() gave; the same snapshot until something moves.
- * Undefined while it has no room to draw or no axes, once it is destroyed, and without geometry() in `use`.
+ * The geometry of an easy chart, one for all the charts its updates make: what it compares with and what each report
+ * was told last outlive them.
+ */
+const geometryFor = (read: () => Reports) => {
+  const made = watching();
+  const told: { [K in keyof Reports]: Geometry } = {};
+  const tell = (k: keyof Reports, ...more: boolean[]) => {
+    const report = read()[k] as ((geometry: Geometry | undefined, ...more: boolean[]) => void) | undefined;
+    const next = report && made.now();
+    if (next === told[k]) return;
+    told[k] = next;
+    report?.(next, ...more);
+  };
+  return {
+    /** Before the features of a new chart, so that those in `use` share this geometry. */
+    open(chart: Internals, rows?: RowsOf) {
+      made.rows = rows;
+      watches.set(chart, made);
+      chart.onReport(() => made.take(chart));
+    },
+    /** Publishes the draw on screen with the rows of the build committed, before any code of the app runs. */
+    commit(chart: Internals | undefined, rows: RowsOf | undefined, laying: boolean) {
+      const { onGeometry, onOverlayGeometry } = read();
+      made.asked = !!(onGeometry || onOverlayGeometry);
+      made.rows = rows;
+      made.take(chart);
+      if (made.asked) made.now();
+      tell('onOverlayGeometry', laying);
+    },
+    tell: () => tell('onGeometry'),
+  };
+};
+
+/** What the easy charts reach geometry through. */
+export const geometries = { on: geometryOn, for: geometryFor };
+
+/**
+ * Keeps where the chart drew each row, which geometryOf() reads: put it in `use`. `report` gets the same snapshot
+ * after the first draw and after each change that moves a box, never for a hover, and `undefined` once where the chart
+ * has no geometry any more. Reports come in the order of `use`: put it before an onLayout() that reads geometryOf().
+ * With a report, each new snapshot copies the marks' columns, and a mark made anew is compared with those copies by
+ * number, so another view of the same typed array is new data only once its numbers were written over. With none,
+ * nothing is copied at a draw: a mark's columns are copied when the snapshot is first read for it, and until then any
+ * other view of the same typed array is new data.
+ */
+export const geometry = (report?: GeometryReport): Feature => geometryOn(report);
+
+/**
+ * Where the chart drew each row at its last draw, from the handle that plot(), mount() or an easy chart gave; the same
+ * snapshot until something moves. Undefined while it has no room to draw or no axes, once it is destroyed, and on
+ * plot() without geometry() in `use`, which an easy chart's spec() brings. Its rows are those of an easy chart's data,
+ * and on plot() and mount() the mark's own; an update() of plot() with another spec() keeps the rows of the first.
  */
 export const geometryOf = (chart: Chart | { readonly chart: Chart }): Geometry | undefined => {
   const internals = captures.get('chart' in chart ? chart.chart : chart)?.(true);
