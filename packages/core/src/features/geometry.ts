@@ -1,6 +1,6 @@
 import { captures, idOf } from '../chart.js';
 import { sameData, typed } from '../equal.js';
-import type { Axis, Chart, Feature, Internals, Mark } from '../types.js';
+import type { Axis, Chart, Col, Feature, Internals, Mark } from '../types.js';
 
 /** CSS pixels of the chart, from its left and its top: `x1 <= x2` and `y1 <= y2`. */
 export type Box = { readonly x1: number; readonly x2: number; readonly y1: number; readonly y2: number };
@@ -34,9 +34,10 @@ export type GeometryItem = {
 };
 
 /**
- * Where the chart laid its rows at one draw. It never changes: an update that moves something makes another. Its boxes are
- * made when first read, so typed arrays written in place since then show their new numbers. The canvas paints them
- * exactly; WebGL can paint an edge that falls on half a device pixel one device pixel off.
+ * Where the chart laid its rows at one draw. It never changes: an update that moves something makes another. A mark's boxes
+ * and values are made together, at the draw where a report listens and else when first read, which shows what was written
+ * in place until then. The canvas paints them exactly; WebGL can paint an edge that falls on half a device pixel one
+ * device pixel off.
  */
 export type Geometry = {
   /** The items whose ink touches the plot, of one series or of all, in the order of the marks and their rows. */
@@ -57,12 +58,12 @@ export type Geometry = {
 
 export type GeometryReport = (geometry: Geometry | undefined) => void;
 
-type Drawn = { mark: Mark; origin: Mark; y: 1 | 2 };
-type Copies = Map<unknown, unknown>;
-/** `frame`: every number the view is made of. `copies`: the typed columns as first captured, kept while a report listens. */
+type Shown = ReturnType<NonNullable<Mark['boxes']>>;
+/** `shown`: all a snapshot says of the mark's rows, sharing no memory with the app; null for a mark with no boxes, absent until made. */
+type Drawn = { mark: Mark; origin: Mark; y: 1 | 2; shown?: Shown | null };
+/** `frame`: every number the view is made of. */
 type Taken = {
   frame: unknown[];
-  copies?: Copies;
   axes: { axis: Axis; at: number; by: number; real: (v: number) => number }[];
   density: number;
   plot: Box;
@@ -92,37 +93,38 @@ const take = (chart: Internals): Taken | undefined => {
   };
 };
 
-const boxesOf = ({ axes, density }: Taken, k: Drawn) => {
+const shownOf = ({ axes, density }: Taken, k: Drawn) => {
+  if (k.shown !== undefined) return k.shown;
   const [x, y] = [axes[0]!, axes[k.y]!];
-  return k.mark.boxes?.({ ox: x.at, kx: x.by, oy: y.at, ky: -y.by, dpr: density, aside: true });
+  const made = k.mark.boxes?.({ ox: x.at, kx: x.by, oy: y.at, ky: -y.by, dpr: density, aside: true });
+  // Not slice(), which gives a view of the same memory on Node's Buffer.
+  const copy = (v: Col) => (typed(v) ? new Float64Array(v) : Array.from(v));
+  return (k.shown = made ? { ...made, value: copy(made.value) } : null);
 };
 const valueAt = (k: Drawn, valueAxis: 'x' | 'y') => (valueAxis === 'x' ? 0 : k.y);
 
-// A view keeps its first copy: one written in place and drawn again is told as new data by the next view of it.
-const copiesOf = (marks: Drawn[], was?: Copies) => {
-  const copies: Copies = new Map();
-  for (const { origin } of marks)
-    for (const v of Object.values(origin.options))
-      if (typed(v) && !copies.has(v)) copies.set(v, was?.get(v) ?? v.slice());
-  return copies;
-};
+const alike = (a: Mark, b: Mark) => a === b || sameData(a.options, b.options);
 
-// Both views of one memory read what was written there last, so only a copy tells; with none, another view is new data.
-const kept = (a: unknown, b: unknown, copies?: Copies) =>
-  a === b || !typed(a) || (copies ? sameData(copies.get(a), b) : !(typed(b) && a.buffer === b.buffer));
-
-const alike = (a: Mark, b: Mark, copies?: Copies) => {
-  if (a === b) return true;
+// Views of one memory read alike whatever was written there, so before anything is shown another view is new data.
+const reviewed = (a: Mark, b: Mark) => {
   const [p, q] = [a.options, b.options] as Record<string, unknown>[];
-  return Object.keys(p!).every(k => kept(p![k], q![k], copies)) && sameData(p, q);
+  return Object.keys(p!).some(k => {
+    const [v, w] = [p![k], q![k]];
+    return v !== w && typed(v) && typed(w) && v.buffer === w.buffer;
+  });
 };
+
+// The options are the app's live memory, so the rows are compared by what the snapshot shows of them.
+const shows = (b: Taken, k: Drawn, o: Drawn) =>
+  k.mark === o.mark ||
+  (k.shown === undefined ? !reviewed(k.origin, o.origin) : sameData(k.shown, shownOf(b, o)));
 
 // By the rows' values, as a function made anew says nothing of what it gives.
 const converts = (a: Taken, b: Taken, k: Drawn) => {
   const other = (i: number) => !!b.axes[i]!.axis.from && a.axes[i]!.axis !== b.axes[i]!.axis;
   if (!other(0) && !other(k.y)) return true;
-  const made = boxesOf(b, k);
-  const i = made && valueAt(k, made.valueAxis);
+  const made = shownOf(a, k);
+  const i = made ? valueAt(k, made.valueAxis) : undefined;
   if (i === undefined || !other(i)) return true;
   const [p, q] = [a.axes[i]!, b.axes[i]!];
   return Array.from(made!.value).every(v => !Number.isFinite(v) || Object.is(p.real(v), q.real(v)));
@@ -137,9 +139,10 @@ const same = (a: Taken, b: Taken) =>
       k.y === o.y &&
       k.mark.type === o.mark.type &&
       idOf(k.mark) === idOf(o.mark) &&
-      alike(k.origin, o.origin, a.copies) &&
-      (k.mark === o.mark || sameData(k.mark.options, o.mark.options)) &&
-      converts(a, b, o)
+      alike(k.origin, o.origin) &&
+      alike(k.mark, o.mark) &&
+      shows(b, k, o) &&
+      converts(a, b, k)
     );
   });
 
@@ -148,11 +151,7 @@ let made = 0;
 const snapshot = (taken: Taken): Geometry => {
   const { axes, density, plot, marks } = taken;
   const id = String(++made);
-  const laid = new Map<Drawn, ReturnType<NonNullable<Mark['boxes']>> | undefined>();
-  const boxes = (k: Drawn) => {
-    if (!laid.has(k)) laid.set(k, boxesOf(taken, k));
-    return laid.get(k);
-  };
+  const boxes = (k: Drawn) => shownOf(taken, k);
   const drew = (k: Drawn, row: number) => {
     const edges = boxes(k)?.edges;
     return !!edges && Number.isInteger(row) && [0, 1, 2, 3].every(e => Number.isFinite(edges[row * 4 + e]));
@@ -230,16 +229,20 @@ const watch = (chart: Internals): Watch => {
   let taken: Taken | undefined;
   let last: { of: Taken; geometry: Geometry } | undefined;
   chart.onReport(() => {
-    const was = taken?.copies;
     taken = take(chart);
     if (!taken) last = undefined;
-    else if (made.listened) taken.copies = copiesOf(taken.marks, was);
   });
   const now = () => {
     if (!taken) return undefined;
-    // The newest capture is kept, so that the next compare finds its columns by identity.
-    if (last && same(last.of, taken)) last.of = taken;
-    else last = { of: taken, geometry: snapshot(taken) };
+    const { axes, marks } = taken;
+    if (last && same(last.of, taken)) {
+      // The snapshot goes on with the newest marks, so that the next compare finds them by identity.
+      last.of.axes.forEach((a, i) => Object.assign(a, axes[i]));
+      last.of.marks.forEach((k, i) => Object.assign(k, { mark: marks[i]!.mark, origin: marks[i]!.origin }));
+    } else {
+      last = { of: taken, geometry: snapshot(taken) };
+      if (made.listened) for (const k of marks) shownOf(taken, k);
+    }
     return last.geometry;
   };
   const made: Watch = { now, listened: false };
@@ -251,8 +254,8 @@ const watch = (chart: Internals): Watch => {
  * Keeps where the chart drew each row, which geometryOf() reads: put it in `use`. `report` gets the same snapshot
  * after the first draw and after each change that moves a box, never for a hover, and `undefined` once where the chart
  * has no geometry any more. Reports come in the order of `use`: put it before an onLayout() that reads geometryOf().
- * Where a report listens, another view of the same typed array is compared with a copy of its numbers, so it is new
- * data only once they were written over; with none, any other view is.
+ * A mark made anew is compared by the boxes and values the snapshot shows, so another view of the same typed array is
+ * new data only once its numbers were written over; with no report, before the snapshot is read, any other view is.
  */
 export const geometry =
   (report?: GeometryReport): Feature =>

@@ -113,7 +113,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  25.2 |
 | line-chart                     | `lineChart` from `swiftplot/charts`                                      |  86.5 |
 | all-charts                     | every chart of `swiftplot/charts`                                        | 110.5 |
-| geometry                       | `barChart` with `geometry` and `geometryOf` from `swiftplot/geometry`    |  87.9 |
+| geometry                       | `barChart` with `geometry` and `geometryOf` from `swiftplot/geometry`    |  88.0 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  88.6 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  38.1 |
 | react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  44.2 |

@@ -2560,3 +2560,21 @@ test.each([
   expect(geometryOf(plot(host(), options))).toBeUndefined();
   expect(report).toHaveBeenCalledTimes(1);
 });
+
+test("geometry() reports a Buffer written in place, whose slice() is a view, and not one that isn't", () => {
+  const y = Buffer.from([1]);
+  const got: unknown[] = [];
+  const marks = () => [bar({ x1: [1], x2: [2], y: y.subarray(), color: 'red', label: 'a' })];
+  const chart = plot(host(), {
+    ...SIZE,
+    x: { domain: [0, 3], label: '' },
+    y: { domain: [0, 2], label: '' },
+    marks: marks(),
+    use: [geometry(g => got.push(g!.items()[0]!.value))],
+  });
+  chart.update({ marks: marks() });
+  expect(got).toEqual([1]);
+  y[0] = 2;
+  chart.update({ marks: marks() });
+  expect(got).toEqual([1, 2]);
+});

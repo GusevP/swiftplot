@@ -35905,6 +35905,106 @@ test.each([
   },
 );
 
+type Memory = Float64Array | number[];
+const PASSED: [string, () => Memory, (v: Memory) => Memory][] = [
+  ['view', () => new Float64Array([5, 3]), v => (v as Float64Array).subarray(0)],
+  ['array', () => new Float64Array([5, 3]), v => v.slice()],
+  ['list', () => [5, 3], v => v.slice()],
+];
+
+test.each(
+  ([{}, { dodge: 'd' }, { stack: 's' }] as const).flatMap(arranged =>
+    PASSED.map(
+      ([name, own, pass]) => [Object.keys(arranged)[0] ?? 'free', name, arranged, own, pass] as const,
+    ),
+  ),
+)(
+  'geometry() shows a %s bar as a new chart would, whatever was written in place and read before a new %s',
+  (kind, _, arranged, own, pass) => {
+    const made = (y: ArrayLike<number>, more = {}) =>
+      bar({
+        ...(kind === 'free' ? { x1: [0, 1], x2: [0.5, 1.5] } : { x: [0, 1] }),
+        y,
+        ...arranged,
+        label: 'a',
+        color: RED,
+        ...more,
+      } as BarOptions);
+    const other = (v: number) => bar({ x1: [0], x2: [0.2], y: [v], label: 'b', color: BLUE });
+    const between: Record<string, (a: Mark) => Partial<Options>> = {
+      focus: () => ({ focused: 'a' }),
+      width: () => ({ width: 220 }),
+      domain: () => ({ y: bare([0, 20]) }),
+      margin: () => ({ margin: { top: 7, right: 0, bottom: 0, left: 0 } }),
+      'another mark': a => ({ marks: [a, other(2)] }),
+    };
+    const reads: Record<string, (g: Geometry) => unknown> = {
+      nothing: () => 0,
+      'a box': g => g.box('a', 0),
+      'the items': g => g.items(),
+    };
+    const seen = (g?: Geometry) => g!.items().map(({ value, box }) => ({ value, box }));
+    for (const [step, options] of Object.entries(between))
+      for (const last of [5, 7]) {
+        const marks = (a: Mark) => (step === 'another mark' ? [a, other(2)] : [a]);
+        const fresh = plot(host(), {
+          ...PLAIN,
+          ...options(made([last, 3])),
+          marks: marks(made([last, 3])),
+          use: [geometry()],
+        });
+        const want = seen(geometryOf(fresh));
+        fresh.destroy();
+        for (const [read, reading] of Object.entries(reads))
+          for (const listened of [true, false]) {
+            const at = [step, read, last, listened];
+            const got: Geometry[] = [];
+            const y = own();
+            const first = made(y);
+            const chart = plot(host(), {
+              ...PLAIN,
+              marks: step === 'another mark' ? [first, other(1)] : [first],
+              use: [geometry(listened ? g => got.push(g!) : undefined)],
+            });
+            reading(geometryOf(chart)!);
+            y[0] = 7;
+            chart.update(options(first));
+            reading(geometryOf(chart)!);
+            y[0] = last;
+            chart.update({ marks: marks(made(pass(y))) });
+            expect([at, seen(geometryOf(chart))]).toEqual([at, want]);
+            if (listened) {
+              expect(got.at(-1)).toBe(geometryOf(chart));
+              const told = got.length;
+              chart.update({ marks: marks(made(pass(y))) });
+              expect([at, got.length]).toEqual([at, told]);
+            }
+            chart.destroy();
+          }
+      }
+  },
+);
+
+test('geometry() reports numbers put back after a report of others, and not ones put back before it', () => {
+  const y = new Float64Array([5]);
+  const marks = () => [bar({ x1: [0], x2: [0.5], y: y.subarray(), label: 'a', color: RED })];
+  const { got, chart } = reported({ marks: marks() });
+  const values = () => got.map(g => g!.items()[0]!.value);
+  y[0] = 7;
+  chart.update({ focused: 'a' });
+  expect(values()).toEqual([5]);
+  y[0] = 5;
+  chart.update({ marks: marks() });
+  expect(values()).toEqual([5]);
+  y[0] = 7;
+  chart.update({ width: 220 });
+  expect(values()).toEqual([5, 7]);
+  y[0] = 5;
+  chart.update({ marks: marks() });
+  expect(values()).toEqual([5, 7, 5]);
+  expect(geometryOf(chart)).toBe(got[2]);
+});
+
 test('geometry() reports nothing for a new view of no rows, and geometryOf() with no report takes a new view as new data', () => {
   const none = new Float64Array(0);
   const empty = () => [bar({ x1: none.subarray(), x2: none.subarray(), y: none.subarray(), color: RED })];
