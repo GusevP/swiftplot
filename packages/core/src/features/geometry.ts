@@ -180,7 +180,12 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
       origin: settings(origin.options),
       copied: false,
     };
-    return { mark, origin, options, part, held: layer?.held.get(mark) };
+    const held = layer?.held.get(mark);
+    // A mark that wraps one placed before it, such as its noHit(), draws from the buffers that one filled.
+    if (held && !sources.has(held))
+      for (const [k, of] of layer!.held)
+        if (k.channels === mark.channels && sources.has(of)) sources.set(held, sources.get(of)!);
+    return { mark, origin, options, part, held };
   });
   return {
     chart,
@@ -240,7 +245,11 @@ const painted = (k: Drawn, copied = (v: Col) => v): Fields => {
     const name = own.find(([, w]) => w === v)?.[0];
     return name === undefined ? copied(v) : part.columns![name];
   };
-  return Object.fromEntries(Object.entries(flat(options)).map(([k, v]) => [k, isList(v) ? read(v) : v]));
+  // Not the lists in the options where the mark fixed what it made of them, as those may have been written over since.
+  const { columns: c, runs } = mark.inputs ?? {};
+  const lists = mark.gl?.source ?? (c && runs && [c.x1, c.x2, c.y1, c.y2, runs.flat()]);
+  const facts = lists ? Object.assign(settings(flat(options)), lists) : flat(options);
+  return Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, isList(v) ? read(v) : v]));
 };
 
 const sameFields = (a: Fields, b: Fields) => {

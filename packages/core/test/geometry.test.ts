@@ -6,7 +6,24 @@ import { barChart, comboChart, lineChart, mount, pieChart } from '../src/charts/
 import { define, type Spec } from '../src/element/index.js';
 import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
 import { captures } from '../src/chart.js';
-import { animate, arcs, bar, dots, line, log, onLayout, plot } from '../src/index.js';
+import {
+  animate,
+  arcs,
+  bar,
+  box,
+  candlestick,
+  dots,
+  errorBars,
+  line,
+  log,
+  noHit,
+  onLayout,
+  plot,
+  sankey,
+} from '../src/index.js';
+import { laidBars } from '../src/marks/bar.js';
+import { standing } from '../src/marks/errorBars.js';
+import { quiet } from '../src/marks/noHit.js';
 import type { Axis, Feature, Layout, Mark } from '../src/types.js';
 import { entriesOf, host, hover, middleOf, pixel, wheel } from './helpers.js';
 
@@ -824,6 +841,154 @@ test('mount() made again draws what was written over its marks, in its boxes and
     chart.destroy();
   }
 });
+
+const small = (m: Mark): Mark => ({ ...m, group: 'cloud', gl: { ...m.gl!, from: 1 } });
+const col = (...v: number[]) => new Float64Array(v);
+const slotted = { slot: 0, of: 1 };
+const fills = (): Record<string, [make: (at: Float64Array, inks: string[]) => Mark, fixed?: true]> => ({
+  dots: [at => dots({ x: col(1, 2), y: at, r: col(9, 9), color: 'blue' })],
+  'bar()': [at => bar({ x1: col(0.6, 1.6), x2: col(1.4, 2.4), y: at, color: 'blue' })],
+  'bar() with colors': [
+    (_, colors) => bar({ x1: col(0.6, 1.6), x2: col(1.4, 2.4), y: col(5, 5), color: 'blue', colors }),
+    true,
+  ],
+  'errorBars()': [at => errorBars({ x: col(1, 2), y1: at, y2: col(8, 8), width: 4, color: 'blue' })],
+  'error bars laid on bars': [
+    x =>
+      standing(
+        { x, y1: col(2, 2), y2: col(8, 8), width: 4, color: 'blue', share: 0.5 },
+        undefined,
+        laidBars({ color: 'blue' }, { at: x, ...slotted }),
+      ),
+    true,
+  ],
+  'box()': [
+    at =>
+      box({
+        x: col(1, 2),
+        min: col(1, 1),
+        q1: col(3, 3),
+        median: at,
+        q3: col(8, 8),
+        max: col(9, 9),
+        color: 'blue',
+      }),
+  ],
+  'candlestick()': [
+    at =>
+      candlestick({
+        x: col(1, 2),
+        open: col(3, 3),
+        high: col(9, 9),
+        low: col(1, 1),
+        close: at,
+        color: 'blue',
+      }),
+  ],
+  'sankey()': [
+    (_, colors) => sankey({ nodes: ['a', 'b'], source: [0], target: [1], value: [1], colors }),
+    true,
+  ],
+});
+const wraps: Record<string, (m: Mark) => Mark> = { itself: m => m, 'noHit()': noHit, 'quiet()': quiet };
+/** Laid error bars stand at 0.3, or at 1.7 once moved; the rest reach to 5, or to 7. */
+const written = (name: string) =>
+  (name === 'error bars laid on bars' ? [0.3, 1.7] : [5, 7]) as [number, number];
+
+/** What the WebGL layer shows, read in the frame that drew it. */
+const layerOf = (el: HTMLElement) => {
+  const from = el.querySelectorAll('canvas')[1]!;
+  const ctx = new OffscreenCanvas(from.width, from.height).getContext('2d')!;
+  ctx.drawImage(from, 0, 0);
+  return ctx.getImageData(0, 0, from.width, from.height).data;
+};
+const sameInk = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.every((v, i) => v === b[i]);
+
+const besideFew = (el: HTMLElement, marks: Mark[], hidden: string[] = []) => {
+  const got: (Geometry | undefined)[] = [];
+  const own = (v: number, over: Mark[]) => [
+    bar({ x: [0], y: [v], color: 'red' }),
+    line({ x: [0, 1], y: [9, 9], color: 'red' }),
+    ...over,
+  ];
+  let first = own(1, marks);
+  const chart = plot(el, {
+    ...marked(),
+    ...size,
+    marks: first,
+    hidden,
+    animate: undefined,
+    use: [animate({ duration: 600 }), geometry(g => got.push(g))],
+  } as never);
+  vi.advanceTimersByTime(700);
+  return {
+    /** The marks that stay, and those of `more` listed after them. */
+    list(more: Mark[], keep = first.length) {
+      first = [...first.slice(0, keep), ...more];
+      chart.update({ marks: first });
+      vi.advanceTimersByTime(700);
+    },
+    show() {
+      chart.update({ hidden: [] });
+      vi.advanceTimersByTime(700);
+    },
+    /** Whether an update to these beside a changed bar is timed, and whether WebGL shows what it did. */
+    change(marks: Mark[]) {
+      const was = layerOf(el);
+      expect(was.some(v => v)).toBe(true);
+      chart.update({ marks: own(2, marks) });
+      const same = sameInk(was, layerOf(el));
+      const { transition } = got.at(-1)!;
+      chart.destroy();
+      return [transition !== null, same];
+    },
+  };
+};
+
+test.each(Object.keys(fills()))(
+  'WebGL %s written over once drawn times a change by what its buffers hold, also through a mark that shares them',
+  name => {
+    fakeClock();
+    const [make] = fills()[name]!;
+    const [was, now] = written(name);
+    const fresh = (v: number) => small(make(col(v, v), [v === was ? 'blue' : 'red', 'green']));
+    for (const [by, wrap] of Object.entries(wraps))
+      for (const next of [was, now])
+        for (const left of ['both', 'the wrapped', 'the wrapper']) {
+          const [at, inks] = [col(was, was), ['blue', 'green']];
+          const mark = small(make(at, inks));
+          const wrapped = wrap(mark);
+          const run = besideFew(host(), [mark]);
+          at.fill(now);
+          inks[0] = 'red';
+          run.list([wrapped]);
+          if (left === 'the wrapped') run.list([], 3);
+          if (left === 'the wrapper') run.list([wrapped], 2);
+          const made = left === 'both' ? [fresh(next), wrap(fresh(next))] : [fresh(next)];
+          expect([by, left, next, ...run.change(made)]).toEqual([by, left, next, next === was, next === was]);
+        }
+  },
+);
+
+test.each(Object.keys(fills()))(
+  'WebGL %s written over before it is first shown times a change by what it was made or filled from',
+  name => {
+    fakeClock();
+    const [make, fixed] = fills()[name]!;
+    const [was, now] = written(name);
+    const fresh = (v: number) => small(make(col(v, v), [v === was ? 'blue' : 'red', 'green']));
+    for (const [by, wrap] of Object.entries(wraps))
+      for (const next of [was, now]) {
+        const [at, inks] = [col(was, was), ['blue', 'green']];
+        const run = besideFew(host(), [wrap(small(make(at, inks)))], ['cloud']);
+        at.fill(now);
+        inks[0] = 'red';
+        run.show();
+        const kept = next === (fixed ? was : now);
+        expect([by, next, ...run.change([wrap(fresh(next))])]).toEqual([by, next, kept, kept]);
+      }
+  },
+);
 
 type Made = { chart?: unknown; destroy(): void; update(p: never): void };
 test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) => void }) => Made]>([

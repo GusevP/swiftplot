@@ -122,8 +122,9 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
       return k.gl!.prepare(view, gl!);
     },
     release(k) {
-      k.release?.(gl ?? null);
       placed.delete(k);
+      // A mark and one that wraps it, such as its noHit(), share their channels and their buffers, which the last frees.
+      if (![...placed.keys()].some(o => o.channels === k.channels)) k.release?.(gl ?? null);
     },
     drop,
     paint(list, others, dim, only, lit, picked, pick) {

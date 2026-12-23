@@ -1,8 +1,8 @@
 {
-  "all-charts": 110.9,
-  "element-all": 121.1,
+  "all-charts": 111,
+  "element-all": 121.2,
   "element-line": 88.8,
-  "geometry": 89.5,
+  "geometry": 89.6,
   "line-chart": 87,
   "plot-line-features": 25.3,
   "plot-line": 14.4,
@@ -12,7 +12,7 @@
   "vue-bare-plot": 38.9,
   "vue-line-chart": 89.9,
   "vue-plot": 45.2,
-  "cdn/swiftplot.charts.global.js": 126.9,
-  "cdn/swiftplot.charts.js": 126.9,
-  "cdn/swiftplot.js": 88.7
+  "cdn/swiftplot.charts.global.js": 127.1,
+  "cdn/swiftplot.charts.js": 127,
+  "cdn/swiftplot.js": 88.8
 }

@@ -213,6 +213,7 @@ export function standing(
       };
     },
     gl: {
+      source: rows.source,
       webgl,
       layer: glLayer,
       under: true,

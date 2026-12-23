@@ -71,7 +71,7 @@ export function dots(o: DotsOptions): Mark {
   const near = corner
     ? (inner * Math.sin(half)) / Math.hypot(inner * Math.cos(half) - 1, inner * Math.sin(half))
     : 1;
-  const buffers = new WeakMap<WebGL2RenderingContext, { buffer: WebGLBuffer; x0: number; y0: number }>();
+  const buffers = new WeakMap<WebGL2RenderingContext, [buffer: WebGLBuffer, x0: number, y0: number]>();
   let widest = 0;
   let usable = 0;
   for (let i = 0; i < n; i++) {
@@ -152,9 +152,9 @@ export function dots(o: DotsOptions): Mark {
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      buffers.set(gl, (held = { buffer, x0, y0 }));
+      buffers.set(gl, (held = [buffer, x0, y0]));
     }
-    const { buffer, x0, y0 } = held;
+    const [buffer, x0, y0] = held;
     const { ctx, kx, ox, ky, oy, dpr } = view;
     const [red, green, blue, opacity = 1] = rgba(ctx, color);
     const ready = () => {
@@ -317,11 +317,10 @@ export function dots(o: DotsOptions): Mark {
         ...answers(view),
       };
     },
-    gl: o.ring ? undefined : { webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
+    gl: o.ring ? undefined : { source: [x, y, r], webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
     release(layer) {
-      const held = layer && buffers.get(layer.gl);
-      if (!held) return;
-      layer.gl.deleteBuffer(held.buffer);
+      if (!layer) return;
+      layer.gl.deleteBuffer(buffers.get(layer.gl)?.[0] ?? null);
       buffers.delete(layer.gl);
     },
   };
