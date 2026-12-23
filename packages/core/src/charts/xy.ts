@@ -1382,6 +1382,7 @@ export function xy(
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
     const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
+    const behind = memo<{ rows?: Col; own: Col[] }>('behind', [assigned], () => ({ own: [] }));
     const rowsOf = (m: Mark) => {
       const i = seriesAt(m);
       if (i < 0) return ys.find(r => m.key === `errorBars:${r.name}`)?.rows;
@@ -1507,11 +1508,18 @@ export function xy(
         let rows = rowsOf(m);
         const i = cumulative ? seriesAt(m) : -1;
         const own =
-          i < 0 ? undefined : rows === true ? whole(assigned.ys[i]!, kept, s.length).y : placed[i]!.y;
+          i < 0
+            ? undefined
+            : rows === true
+              ? (behind.own[i] ??= whole(assigned.ys[i]!, kept, s.length).y)
+              : placed[i]!.y;
         if (rows === true && kept) {
-          // whole() lays a row with no place on x at another's, where a stack would give it an item.
-          const at = (rows = new Float64Array(s.length).fill(-1));
-          for (const row of kept) at[row] = row;
+          rows = behind.rows;
+          if (!rows) {
+            // whole() lays a row with no place on x at another's, where a stack would give it an item.
+            const at = (rows = behind.rows = new Float64Array(s.length).fill(-1));
+            for (const row of kept) at[row] = row;
+          }
         }
         return { rows, columns: { own } };
       },

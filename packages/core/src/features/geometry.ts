@@ -285,13 +285,11 @@ const sameFields = (a: Fields, b: Fields) => {
 };
 
 // Views of one memory read alike whatever was written there, so before anything is copied another view is new data.
-const reviewed = (a: Mark, b: Mark) => {
-  const [p, q] = [a.options, b.options] as Fields[];
-  return Object.keys(p!).some(k => {
-    const [v, w] = [p![k], q![k]];
+const reviewed = (a: object = {}, b: object = {}) =>
+  Object.entries(a).some(([k, v]) => {
+    const w = (b as Fields)[k];
     return v !== w && typed(v) && typed(w) && v.buffer === w.buffer;
   });
-};
 
 /** A mark that has stayed, with its buffers: one drawn from its lists again has what was written there since. */
 const stayed = (a: Taken, b: Taken, k: Drawn, o: Drawn) =>
@@ -299,7 +297,7 @@ const stayed = (a: Taken, b: Taken, k: Drawn, o: Drawn) =>
 
 /** Whether a mark is the one before by value. Copies of that one's lists decide alone, as the app may have written over the lists since. */
 const unchanged = (k: Drawn, o: Drawn, facts: (k: Drawn) => Fields, copied: boolean) =>
-  sameFields(facts(k), facts(o)) && (copied || !reviewed(k.origin, o.origin));
+  sameFields(facts(k), facts(o)) && (copied || !reviewed(k.origin.options, o.origin.options));
 
 // By the rows' values, as a function made anew says nothing of what it gives.
 const converts = (a: Taken, b: Taken, { part: { valueAxis, columns, y } }: Drawn) => {
@@ -330,6 +328,7 @@ const same = (a: Taken, b: Taken) =>
       p.id === q.id &&
       p.valueAxis === q.valueAxis &&
       sameRows(p, q) &&
+      (p.copied || !reviewed(p.columns, q.columns)) &&
       (stayed(a, b, k, o) || unchanged(k, o, placed, p.copied)) &&
       converts(a, b, k)
     );
@@ -400,7 +399,7 @@ const groupAt = (k: Part, i: number) => {
     // From the last row back, so that each group's end comes down to its start.
     for (let row = rows - 1; row >= 0; row--) if (of(row) >= 0) sorted[--sorted[of(row)]!] = row;
   }
-  return k.grouped.subarray(k.grouped[i], k.grouped[i + 1]);
+  return k.grouped.slice(k.grouped[i], k.grouped[i + 1]);
 };
 
 let made = 0;

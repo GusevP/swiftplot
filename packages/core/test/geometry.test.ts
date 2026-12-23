@@ -4,7 +4,7 @@ import { cdp } from 'vitest/browser';
 import { create } from '../src/charts/controller.js';
 import { barChart, comboChart, histogramChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import { define, type Spec } from '../src/element/index.js';
-import { geometry, geometryOf, type Geometry } from '../src/geometry.js';
+import { geometry, geometryOf, type Geometry, type GeometryItem } from '../src/geometry.js';
 import { captures } from '../src/chart.js';
 import {
   animate,
@@ -1273,14 +1273,23 @@ test.each<[string, (el: HTMLElement, chart: { update(props: never): void }) => v
   expect(got[1]!.transition).toEqual(TIMED);
 });
 
-/** Each bar with a size by its own pixels and by the hit test with no reach: a pixel inside each edge is its, one outside is not. */
-const exact = (el: HTMLElement, chart: Parameters<typeof geometryOf>[0], inks: Record<string, Ink>) => {
+/**
+ * Each bar with a size by its own pixels and by the hit test with no reach: a pixel inside each edge is its, one outside is not.
+ * `slotOf` says which row of its mark the item must be, from the fixture and not from what was hit.
+ */
+const exact = (
+  el: HTMLElement,
+  chart: Parameters<typeof geometryOf>[0],
+  inks: Record<string, Ink>,
+  slotOf: (item: GeometryItem, i: number) => number | undefined,
+) => {
   const internals = captures.get('chart' in chart ? chart.chart : chart)!(true) as Internals;
   const read = snapshot(el);
   const half = 0.5 / devicePixelRatio;
   const pixelAt = (v: number) => Math.floor(v * devicePixelRatio) / devicePixelRatio;
   const items = geometryOf(chart)!.items();
-  for (const { box, seriesId, row } of items) {
+  for (const [i, item] of items.entries()) {
+    const { box, seriesId, row } = item;
     const [x, y] = [(box.x1 + box.x2) / 2, (box.y1 + box.y2) / 2];
     if (box.x1 === box.x2 || box.y1 === box.y2) continue;
     const at = (px: number, py: number) => {
@@ -1291,7 +1300,11 @@ const exact = (el: HTMLElement, chart: Parameters<typeof geometryOf>[0], inks: R
       };
     };
     const own = at(x, y);
-    expect([seriesId, row, own.ink, own.hit?.split(':')[0]]).toEqual([seriesId, row, true, seriesId]);
+    expect([seriesId, row, own]).toEqual([
+      seriesId,
+      row,
+      { ink: true, hit: `${seriesId}:${slotOf(item, i)}` },
+    ]);
     for (const [dx, dy] of [
       [-1, 0],
       [1, 0],
@@ -1342,6 +1355,11 @@ const pair = { data: wide, y: ['p', 'q'] };
 const lengthwise = { data: long, y: 'v', series: 's' };
 const combined = { y: undefined, bars: ['p', 'q'] };
 type Drew = [id: string, row: number | undefined, value: number | null];
+/** The bar of its series that a row is, where the chart leaves out rows or lays them by their category. */
+const WIDE_SLOTS = { p: { 0: 0, 2: 1, 3: 2 }, q: { 0: 0, 2: 1, 3: 2 } };
+const LONG_SLOTS = { p: { 3: 0, 4: 2 }, q: { 1: 1, 5: 0 } };
+/** The category that a series of long data has no row of. */
+const LONG_GAPS = { p: 1, q: 2 };
 const texts = (rows: unknown[][]) => rows.map(r => r.join(' ')).sort();
 const WIDE: Drew[] = [
   ['p', 0, 3],
@@ -1460,7 +1478,12 @@ test.each<[string, object, Drew[], stacks?: string[]]>([
     for (const id of ['p', 'q'])
       for (let row = -1; row <= length; row++)
         if (!want.some(w => w[0] === id && w[1] === row)) expect(made.keysOf(row, id)).toEqual([]);
-    exact(el, chart, PAINT);
+    exact(el, chart, PAINT, ({ seriesId, row }) => {
+      const id = seriesId as 'p' | 'q';
+      if (row === undefined) return LONG_GAPS[id];
+      const slots: Record<number, number> = ('series' in own ? LONG_SLOTS : WIDE_SLOTS)[id];
+      return 'bars' in own ? row : slots[row];
+    });
   });
 });
 
@@ -1517,7 +1540,7 @@ test.each<[string, object, (number | null)[]]>([
         expect(made.box('count', row)).toEqual(of?.box);
       }
       expect(made.keysOf(0.5)).toEqual([]);
-      exact(el, chart, { count: reddish });
+      exact(el, chart, { count: reddish }, (_item, i) => i);
     });
   },
 );
@@ -1592,6 +1615,76 @@ test('a histogram is reported again for rows that change bins under equal bars, 
     [[0, 2], [1]],
     [[1, 2], [0]],
   ]);
+});
+
+test("a list that rowsOf() gave is the app's own: editing or moving it changes no later answer", () => {
+  const made = geometryOf(histogramChart(host(), { data: [1, 7, 2], bins: [0, 5, 10], ...frame, ...size }))!;
+  const [low, high] = made.items().map(i => i.key);
+  const read = (key: typeof low) => made.rowsOf(key!) as Uint32Array<ArrayBuffer>;
+  read(low).reverse();
+  expect([...read(low)]).toEqual([0, 2]);
+  const { buffer } = read(low);
+  structuredClone(buffer, { transfer: [buffer] });
+  expect([[...read(low)], [...read(high)]]).toEqual([[0, 2], [1]]);
+});
+
+test('numbers written over in place under equal bars make a new snapshot with no report, also of one never read', () => {
+  const shared = { ...frame, ...size };
+  const numbers = new Float64Array([1, 7, 2]);
+  const histogram = histogramChart(host(), { data: numbers, bins: [0, 5, 10], ...shared });
+  const v = new Float64Array([2, NONE]);
+  const running = barChart(host(), {
+    data: { k: ['a', 'b'], v },
+    x: 'k',
+    y: 'v',
+    cumulative: true,
+    ...shared,
+  });
+  for (const [chart, write] of [
+    [histogram, () => numbers.set([7, 1, 2])],
+    [running, () => v.set([2, 0])],
+  ] as const) {
+    const first = geometryOf(chart)!;
+    chart.update({ xAxis: {} } as never);
+    expect(geometryOf(chart)).toBe(first);
+    write();
+    chart.update({ dataVersion: 1 } as never);
+    expect(geometryOf(chart)).not.toBe(first);
+  }
+  const bins = geometryOf(histogram)!;
+  expect(bins.items().map(i => [...(bins.rowsOf(i.key) as Uint32Array)])).toEqual([[1, 2], [0]]);
+  expect(
+    geometryOf(running)!
+      .items()
+      .map(i => i.value),
+  ).toEqual([2, 0]);
+});
+
+test('the rows behind the bars of a combo with a row left out are listed once for its data, not at each draw', () => {
+  const N = 1234;
+  let lists = 0;
+  const Real = Float64Array;
+  vi.stubGlobal(
+    'Float64Array',
+    new Proxy(Real, {
+      construct(of, given: [number]) {
+        if (given[0] === N) lists++;
+        return Reflect.construct(of, given);
+      },
+    }),
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const rows = (v: number) => Array.from({ length: N }, (_, k) => ({ k: k ? k : null, v }));
+  const props = { data: rows(1), x: 'k', bars: 'v', cumulative: true, ...frame, ...size };
+  const chart = comboChart(host(), props as never);
+  lists = 0;
+  chart.update({ width: 280 } as never);
+  chart.update({ width: 260 } as never);
+  expect(lists).toBe(0);
+  chart.update({ data: rows(2) } as never);
+  const made = geometryOf(chart)!;
+  const last = made.items().at(-1)!;
+  expect([made.keysOf(0), last.row, last.value]).toEqual([[], N - 1, 2]);
 });
 
 test("plot() of a histogram's spec has its bins, and a bar of the app beside them stays a bar", () => {

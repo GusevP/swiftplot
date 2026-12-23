@@ -2,7 +2,7 @@
   "all-charts": 111.2,
   "element-all": 121.6,
   "element-line": 88.9,
-  "geometry": 89.9,
+  "geometry": 90,
   "line-chart": 87.1,
   "plot-line-features": 25.3,
   "plot-line": 14.4,
@@ -10,9 +10,9 @@
   "react-line-chart": 89.2,
   "react-plot": 44.5,
   "vue-bare-plot": 38.9,
-  "vue-line-chart": 89.9,
+  "vue-line-chart": 90,
   "vue-plot": 45.2,
   "cdn/swiftplot.charts.global.js": 127.5,
-  "cdn/swiftplot.charts.js": 127.4,
+  "cdn/swiftplot.charts.js": 127.5,
   "cdn/swiftplot.js": 88.8
 }
