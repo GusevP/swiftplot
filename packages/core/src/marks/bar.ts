@@ -805,7 +805,6 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
     inputs: {
       kind: 'bar',
       valueAxis: flat ? 'x' : 'y',
-      runs,
       columns: {
         ...own,
         value: value ?? (flat ? x2 : y2),
@@ -899,6 +898,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
       };
     },
     gl: {
+      source: [...rows.source, runs],
       webgl,
       layer: glLayer,
       under: true,

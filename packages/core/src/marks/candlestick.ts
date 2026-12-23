@@ -155,6 +155,7 @@ export function candlestick(o: CandlestickOptions): Mark {
       };
     },
     gl: {
+      source: [x, open, high, low, close],
       webgl,
       layer: glLayer,
       under: true,

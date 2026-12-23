@@ -172,9 +172,7 @@ export function sankeyOf(
   o: SankeyOptions,
   { value, into, outOf, column, size }: ReturnType<typeof flowOf>,
 ): Mark {
-  const { nodes, alpha = 1 } = o;
-  // Copied, as flowOf() fixes the rest: each view fills the buffers again, and the app may have written over the lists.
-  const [source, target, colors] = [Array.from(o.source), Array.from(o.target), [...o.colors]];
+  const { nodes, source, target, colors, alpha = 1 } = o;
   const [n, links] = [nodes.length, source.length];
   const named = nameIn(nodes);
   if (Array.isArray(o.text) && o.text.length !== n)
@@ -492,7 +490,7 @@ export function sankeyOf(
       layer: glLayer,
       from: GL_FROM,
       prepare: prepareGl,
-      source: [source, target, colors, value, columns],
+      source: [],
     },
     release(layer) {
       const held = layer && holds.get(layer.gl);

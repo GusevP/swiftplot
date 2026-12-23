@@ -12,7 +12,7 @@
   "vue-bare-plot": 38.9,
   "vue-line-chart": 89.9,
   "vue-plot": 45.2,
-  "cdn/swiftplot.charts.global.js": 127.1,
+  "cdn/swiftplot.charts.global.js": 127,
   "cdn/swiftplot.charts.js": 127,
   "cdn/swiftplot.js": 88.8
 }

@@ -249,15 +249,9 @@ export type Mark = {
   drawnX?(view: Pick<View, 'ox' | 'kx' | 'dpr'>): Col[];
   /**
    * What `swiftplot/geometry` copies of the mark and compares with the next: every column `boxes` reads, and as `value`
-   * each row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry. `runs` are the colours
-   * a bar took from its options when it was made, and the rows of each.
+   * each row's own value on `valueAxis`, in the marks' space. A mark without it has no geometry.
    */
-  inputs?: {
-    kind: GeometryKind;
-    valueAxis: 'x' | 'y';
-    runs?: readonly (readonly [from: number, count: number, color: string])[];
-    columns: MarkColumns;
-  };
+  inputs?: { kind: GeometryKind; valueAxis: 'x' | 'y'; columns: MarkColumns };
   /**
    * The left, top, right and bottom of each row in device pixels as the mark draws it at rest in this view, not finite
    * for a row that draws nothing. It reads copies of `inputs.columns` and of the mark's `options` without
@@ -285,7 +279,10 @@ export type Mark = {
     prepare: (view: View, layer: GlLayer) => Prepared;
     /** The points at which this mark alone asks for the layer: 10,000 when left out. Marks add up by their shares. */
     from?: number;
-    /** The lists the buffers are filled from, where those are not all the lists in `options`: what the mark made of them too. */
+    /**
+     * The lists the buffers are filled from, which stay until the mark is released; empty where each view fills them anew.
+     * A mark made as `{ ...mark }` shares it, and with it the buffers: the last of them a chart drops is released.
+     */
     source?: readonly unknown[];
     /** The mark belongs under those after it, so it stays on the canvas unless they are all on the layer. */
     under?: true;

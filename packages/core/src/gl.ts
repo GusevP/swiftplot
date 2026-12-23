@@ -50,13 +50,16 @@ export function glLayer(canvas: HTMLCanvasElement): GlLayer | null {
 }
 
 /**
- * By the canvas of a chart that has made its layer: `on`, whether a mark is on it, as none is once the context is lost, and
- * `held`, an object for each mark's buffers, from when they are made until they are released.
+ * By the canvas of a chart that has made its layer: whether a mark is on it, as none is once the context is lost, and
+ * the marks that hold the buffers of each ownerOf(), from when those are made until they are released.
  */
 export const layers = new WeakMap<
   HTMLCanvasElement,
-  { on: (k: Mark) => boolean; held: ReadonlyMap<Mark, object> }
+  [on: (k: Mark) => boolean, held: ReadonlyMap<object, object>]
 >();
+
+/** A mark and those that wrap it, such as its noHit(), have one `source`, and so the same buffers. */
+export const ownerOf = (k: Mark) => k.gl?.source ?? k;
 
 /**
  * Puts a chart's marks on one WebGL layer. The layer lies over the canvas: what is on it is painted after the canvas
@@ -67,13 +70,13 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
   let c: HTMLCanvasElement | undefined;
   let gl: GlLayer | null | undefined;
   let clipped = '';
-  // What holds buffers on the layer: a mark keeps them while hidden or moved to the canvas, until released.
-  const placed = new Map<Mark, object>();
+  // The marks that hold each owner's buffers on the layer, never none: they keep them while hidden or moved to the canvas, until released.
+  const held = new Map<object, Set<Mark>>();
   // The browser takes a context away when too many are open, so a lost layer gives its marks back to the canvas.
   const drop = () => {
     if (!gl?.gl.isContextLost()) return false;
-    for (const k of placed.keys()) k.release?.(gl);
-    placed.clear();
+    held.forEach(([k]) => k!.release?.(gl!));
+    held.clear();
     gl.destroy();
     gl = null;
     return true;
@@ -113,18 +116,21 @@ export const webgl: Webgl = function (layer, canvas, fit, lost) {
       drop();
       use &&= !!gl;
       if (c) c.style.display = use ? '' : 'none';
-      const holds = (k: Mark) => !!gl && use && !!layered.get(k);
-      layers.set(canvas, { on: holds, held: placed });
+      const holds = (k: Mark) => !!gl && use && layered.get(k)!;
+      layers.set(canvas, [holds, held]);
       return holds;
     },
     prepare(k, view) {
-      if (!placed.has(k)) placed.set(k, {});
+      const own = held.get(ownerOf(k)) ?? new Set();
+      held.set(ownerOf(k), own.add(k));
       return k.gl!.prepare(view, gl!);
     },
     release(k) {
-      placed.delete(k);
-      // A mark and one that wraps it, such as its noHit(), share their channels and their buffers, which the last frees.
-      if (![...placed.keys()].some(o => o.channels === k.channels)) k.release?.(gl ?? null);
+      const own = held.get(ownerOf(k)) ?? new Set();
+      own.delete(k);
+      if (own.size) return;
+      held.delete(ownerOf(k));
+      k.release?.(gl ?? null);
     },
     drop,
     paint(list, others, dim, only, lit, picked, pick) {

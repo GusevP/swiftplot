@@ -175,6 +175,7 @@ export function box(o: BoxOptions): Mark {
       };
     },
     gl: {
+      source: rows.source,
       webgl,
       layer: glLayer,
       under: true,

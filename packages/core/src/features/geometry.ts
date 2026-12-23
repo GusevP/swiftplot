@@ -1,6 +1,6 @@
 import { captures, idOf } from '../chart.js';
 import { every as everyPair, plain, sameData, typed } from '../equal.js';
-import { layers } from '../gl.js';
+import { layers, ownerOf } from '../gl.js';
 import { from as raised } from '../scales/log.js';
 import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
 import { CURVE, moves } from './unprinted.js';
@@ -163,7 +163,7 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
     frame.push(at, by, !a.from, real(lo), real(hi));
     return { at, by, real };
   });
-  const layer = layers.get(chart.canvas);
+  const [on, held] = layers.get(chart.canvas) ?? [];
   const marks = chart.marks().map((mark): Drawn => {
     const origin = chart.origin(mark);
     const options = inert(mark.options);
@@ -180,16 +180,11 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
       origin: settings(origin.options),
       copied: false,
     };
-    const held = layer?.held.get(mark);
-    // A mark that wraps one placed before it, such as its noHit(), draws from the buffers that one filled.
-    if (held && !sources.has(held))
-      for (const [k, of] of layer!.held)
-        if (k.channels === mark.channels && sources.has(of)) sources.set(held, sources.get(of)!);
-    return { mark, origin, options, part, held };
+    return { mark, origin, options, part, held: held?.get(ownerOf(mark)) };
   });
   return {
     chart,
-    on: layer?.on,
+    on,
     frame,
     axes: laid.axes.map(([, a]) => a),
     marks,
@@ -246,8 +241,7 @@ const painted = (k: Drawn, copied = (v: Col) => v): Fields => {
     return name === undefined ? copied(v) : part.columns![name];
   };
   // Not the lists in the options where the mark fixed what it made of them, as those may have been written over since.
-  const { columns: c, runs } = mark.inputs ?? {};
-  const lists = mark.gl?.source ?? (c && runs && [c.x1, c.x2, c.y1, c.y2, runs.flat()]);
+  const lists = mark.gl?.source;
   const facts = lists ? Object.assign(settings(flat(options)), lists) : flat(options);
   return Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, isList(v) ? read(v) : v]));
 };
@@ -331,7 +325,8 @@ const steady = (a: Taken, b: Taken) => {
           k.mark.type === o.mark.type &&
           (stayed(a, b, k, o) || unchanged(k, o, painted, copied)),
       );
-      return i >= 0 && left.splice(i, 1);
+      // Buffers with no source are filled at any draw, from what no copy tells.
+      return k.mark.gl!.source?.length !== 0 && i >= 0 && left.splice(i, 1);
     })
   );
 };

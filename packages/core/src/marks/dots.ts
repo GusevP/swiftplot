@@ -71,7 +71,7 @@ export function dots(o: DotsOptions): Mark {
   const near = corner
     ? (inner * Math.sin(half)) / Math.hypot(inner * Math.cos(half) - 1, inner * Math.sin(half))
     : 1;
-  const buffers = new WeakMap<WebGL2RenderingContext, [buffer: WebGLBuffer, x0: number, y0: number]>();
+  const buffers = new WeakMap<WebGL2RenderingContext, [buffer?: WebGLBuffer, x0?: number, y0?: number]>();
   let widest = 0;
   let usable = 0;
   for (let i = 0; i < n; i++) {
@@ -139,9 +139,8 @@ export function dots(o: DotsOptions): Mark {
     // The offsets are subtracted in float64: a float32 attribute cannot hold e.g. millisecond timestamps.
     // They come from the data, not the domain, so a new view changes only the uniform and never the buffer.
     // Kept with the buffer, as the app may write over the columns.
-    let held = buffers.get(gl);
-    if (!held) {
-      const [x0, y0] = [origin(x), origin(y)];
+    let [buffer, x0 = origin(x), y0 = origin(y)] = buffers.get(gl) ?? [];
+    if (!buffer) {
       const data = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
         data[3 * i] = x[i]! - x0;
@@ -149,12 +148,11 @@ export function dots(o: DotsOptions): Mark {
         const size = r[i]!;
         data[3 * i + 2] = size > 0 && size < Infinity ? size : 0;
       }
-      const buffer = gl.createBuffer();
+      buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      buffers.set(gl, (held = [buffer, x0, y0]));
+      buffers.set(gl, [buffer, x0, y0]);
     }
-    const [buffer, x0, y0] = held;
     const { ctx, kx, ox, ky, oy, dpr } = view;
     const [red, green, blue, opacity = 1] = rgba(ctx, color);
     const ready = () => {
@@ -320,7 +318,7 @@ export function dots(o: DotsOptions): Mark {
     gl: o.ring ? undefined : { source: [x, y, r], webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
     release(layer) {
       if (!layer) return;
-      layer.gl.deleteBuffer(buffers.get(layer.gl)?.[0] ?? null);
+      layer.gl.deleteBuffer(buffers.get(layer.gl)?.[0] as WebGLBuffer);
       buffers.delete(layer.gl);
     },
   };

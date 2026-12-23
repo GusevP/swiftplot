@@ -726,18 +726,15 @@ test('mount() gives no timing for bars that change on WebGL, with a geometry() i
   expect(own).toEqual(got);
 });
 
-const cloudOf = (y: number) =>
-  dots({
-    key: 'cloud',
-    x: new Float64Array(30_000).fill(1),
-    y: new Float64Array(30_000).fill(y),
-    r: new Float64Array(30_000).fill(3),
-    color: 'blue',
-  });
+/** The mark on WebGL however few its points. */
+const small = (m: Mark): Mark => ({ ...m, group: 'cloud', gl: { ...m.gl!, from: 1 } });
+const col = (...v: number[]) => new Float64Array(v);
+const cloudOf = (y: Float64Array) =>
+  small(dots({ key: 'cloud', x: col(1, 1), y, r: col(3, 3), color: 'blue' }));
 const beside = (v: number) => [
   ...marked({ data: rowsOf(v) }).marks,
   line({ key: 'lid', x: [0, 1], y: [9, 9], color: 'red' }),
-  cloudOf(8),
+  cloudOf(col(8, 8)),
 ];
 
 test('mount() made again with the same picture times the next change beside WebGL dots, told or read late', () => {
@@ -808,7 +805,7 @@ test('mount() made again draws what was written over its marks, in its boxes and
   fakeClock();
   for (const next of [5, 7]) {
     const got: (Geometry | undefined)[] = [];
-    const [height, cloud] = [new Float64Array([2]), new Float64Array(30_000).fill(5)];
+    const [height, cloud] = [col(2), col(5, 5)];
     const props = (y: Float64Array, over: Float64Array, a11y: boolean) => ({
       ...marked(),
       ...size,
@@ -816,13 +813,7 @@ test('mount() made again draws what was written over its marks, in its boxes and
       marks: [
         bar({ key: 'v', label: 'v', x: [0], y, color: 'red' }),
         line({ key: 'lid', x: [0, 1], y: [9, 9], color: 'red' }),
-        dots({
-          key: 'cloud',
-          x: new Float64Array(30_000).fill(1),
-          y: over,
-          r: new Float64Array(30_000).fill(3),
-          color: 'blue',
-        }),
+        cloudOf(over),
       ],
       a11y,
       onGeometry: (g?: Geometry) => got.push(g),
@@ -836,14 +827,12 @@ test('mount() made again draws what was written over its marks, in its boxes and
     expect(chart.chart).not.toBe(was);
     expect(got.map(g => g!.items()[0]!.value)).toEqual([2, 3]);
     vi.advanceTimersByTime(700);
-    chart.update(props(new Float64Array([4]), new Float64Array(30_000).fill(next), false) as never);
+    chart.update(props(col(4), col(next, next), false) as never);
     expect([next, got[2]!.transition]).toEqual([next, next === 7 ? TIMED : null]);
     chart.destroy();
   }
 });
 
-const small = (m: Mark): Mark => ({ ...m, group: 'cloud', gl: { ...m.gl!, from: 1 } });
-const col = (...v: number[]) => new Float64Array(v);
 const slotted = { slot: 0, of: 1 };
 const fills = (): Record<string, [make: (at: Float64Array, inks: string[]) => Mark, fixed?: true]> => ({
   dots: [at => dots({ x: col(1, 2), y: at, r: col(9, 9), color: 'blue' })],
@@ -885,12 +874,10 @@ const fills = (): Record<string, [make: (at: Float64Array, inks: string[]) => Ma
         color: 'blue',
       }),
   ],
-  'sankey()': [
-    (_, colors) => sankey({ nodes: ['a', 'b'], source: [0], target: [1], value: [1], colors }),
-    true,
-  ],
 });
 const wraps: Record<string, (m: Mark) => Mark> = { itself: m => m, 'noHit()': noHit, 'quiet()': quiet };
+/** Every mark is wrapped alike, so one stands for all in what depends on the wrapper. */
+const wrapsOf = (name: string) => (name === 'dots' ? Object.keys(wraps) : ['noHit()']);
 /** Laid error bars stand at 0.3, or at 1.7 once moved; the rest reach to 5, or to 7. */
 const written = (name: string) =>
   (name === 'error bars laid on bars' ? [0.3, 1.7] : [5, 7]) as [number, number];
@@ -900,9 +887,9 @@ const layerOf = (el: HTMLElement) => {
   const from = el.querySelectorAll('canvas')[1]!;
   const ctx = new OffscreenCanvas(from.width, from.height).getContext('2d')!;
   ctx.drawImage(from, 0, 0);
-  return ctx.getImageData(0, 0, from.width, from.height).data;
+  return new Uint32Array(ctx.getImageData(0, 0, from.width, from.height).data.buffer);
 };
-const sameInk = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.every((v, i) => v === b[i]);
+const sameInk = (a: Uint32Array, b: Uint32Array) => a.every((v, i) => v === b[i]);
 
 const besideFew = (el: HTMLElement, marks: Mark[], hidden: string[] = []) => {
   const got: (Geometry | undefined)[] = [];
@@ -918,19 +905,20 @@ const besideFew = (el: HTMLElement, marks: Mark[], hidden: string[] = []) => {
     marks: first,
     hidden,
     animate: undefined,
-    use: [animate({ duration: 600 }), geometry(g => got.push(g))],
+    use: [animate({ duration: 20 }), geometry(g => got.push(g))],
   } as never);
-  vi.advanceTimersByTime(700);
+  const settle = () => vi.advanceTimersByTime(50);
+  settle();
   return {
     /** The marks that stay, and those of `more` listed after them. */
     list(more: Mark[], keep = first.length) {
       first = [...first.slice(0, keep), ...more];
       chart.update({ marks: first });
-      vi.advanceTimersByTime(700);
+      settle();
     },
     show() {
       chart.update({ hidden: [] });
-      vi.advanceTimersByTime(700);
+      settle();
     },
     /** Whether an update to these beside a changed bar is timed, and whether WebGL shows what it did. */
     change(marks: Mark[]) {
@@ -952,9 +940,10 @@ test.each(Object.keys(fills()))(
     const [make] = fills()[name]!;
     const [was, now] = written(name);
     const fresh = (v: number) => small(make(col(v, v), [v === was ? 'blue' : 'red', 'green']));
-    for (const [by, wrap] of Object.entries(wraps))
+    for (const by of wrapsOf(name))
       for (const next of [was, now])
-        for (const left of ['both', 'the wrapped', 'the wrapper']) {
+        for (const left of name === 'dots' ? ['both', 'the wrapped', 'the wrapper'] : ['the wrapper']) {
+          const wrap = wraps[by]!;
           const [at, inks] = [col(was, was), ['blue', 'green']];
           const mark = small(make(at, inks));
           const wrapped = wrap(mark);
@@ -977,8 +966,9 @@ test.each(Object.keys(fills()))(
     const [make, fixed] = fills()[name]!;
     const [was, now] = written(name);
     const fresh = (v: number) => small(make(col(v, v), [v === was ? 'blue' : 'red', 'green']));
-    for (const [by, wrap] of Object.entries(wraps))
+    for (const by of wrapsOf(name))
       for (const next of [was, now]) {
+        const wrap = wraps[by]!;
         const [at, inks] = [col(was, was), ['blue', 'green']];
         const run = besideFew(host(), [wrap(small(make(at, inks)))], ['cloud']);
         at.fill(now);
@@ -989,6 +979,105 @@ test.each(Object.keys(fills()))(
       }
   },
 );
+
+test('WebGL dots that share channels alone keep buffers of their own, released with each, and the timing of their own', () => {
+  fakeClock();
+  const [made, freed] = (['createBuffer', 'deleteBuffer'] as const).map(name =>
+    vi.spyOn(WebGL2RenderingContext.prototype, name),
+  );
+  onTestFinished(() => {
+    for (const spy of [made, freed]) spy!.mockRestore();
+  });
+  const live = () => made!.mock.calls.length - freed!.mock.calls.filter(([b]) => b).length;
+  const released: string[] = [];
+  const cloud = (name: string, r: number, channels?: Mark['channels']): Mark => {
+    const m = small(dots({ x: col(1, 2), y: col(5, 5), r: col(r, r), color: 'blue' }));
+    return {
+      ...m,
+      channels: channels ?? m.channels,
+      release: layer => (released.push(name), m.release!(layer)),
+    };
+  };
+  const a = cloud('a', 9);
+  const b = (name: string) => cloud(name, 4, a.channels);
+  const run = besideFew(host(), [a]);
+  const [one, two] = [b('b1'), b('b2')];
+  run.list([one]);
+  expect(live()).toBe(2);
+  run.list([two], 3);
+  expect([live(), released]).toEqual([2, ['b1']]);
+  const over = noHit(two);
+  run.list([over]);
+  run.list([over], 3);
+  expect([live(), released]).toEqual([2, ['b1']]);
+  expect(run.change([a, noHit(b('b3'))])).toEqual([true, true]);
+  expect(live()).toBe(0);
+  expect(released.sort()).toEqual(['a', 'b1', 'b2', 'b3']);
+});
+
+const edgeless = { frame: 'blank', margin: { top: 0, right: 0, bottom: 0, left: 0 }, ...size } as const;
+const flow = (colors: string[]) =>
+  sankey({ nodes: ['a', 'b'], source: [0], target: [1], value: [1], colors, text: false });
+
+test('a sankey is drawn in the colors its list holds at each draw, on the canvas and on WebGL', () => {
+  for (const wrap of [(m: Mark) => m, small]) {
+    const el = host();
+    const inks = ['blue', 'green'];
+    const mark = wrap(flow(inks));
+    const node = () => pixel(el, 2, 100, +(wrap === small));
+    inks[0] = 'red';
+    const chart = plot(el, { ...edgeless, marks: [mark] });
+    expect(node()).toEqual([255, 0, 0, 255]);
+    inks[0] = 'blue';
+    chart.update({ width: 280 });
+    expect(node()).toEqual([0, 0, 255, 255]);
+  }
+});
+
+test('a sankey on WebGL takes the timing away, as it is filled anew at each draw, and one on the canvas does not', () => {
+  fakeClock();
+  const inks = ['blue', 'green'];
+  expect(besideFew(host(), [small(flow(inks))]).change([small(flow(inks))])).toEqual([false, true]);
+  const got: (Geometry | undefined)[] = [];
+  const marks = (v: number) => [...marked({ data: rowsOf(v) }).marks, flow(inks)];
+  const use = [animate({ duration: 20 }), geometry(g => got.push(g))];
+  const chart = plot(host(), { ...marked(), ...size, animate: undefined, marks: marks(1), use } as never);
+  vi.advanceTimersByTime(50);
+  chart.update({ marks: marks(2) });
+  expect(got.at(-1)!.transition).toEqual({ ...TIMED, duration: 20 });
+});
+
+test('a sankey on WebGL and its noHit() listed after it are both drawn, and the one left once the other is gone', () => {
+  const drawn = (...steps: ((m: Mark, over: Mark) => Mark[])[]) => {
+    const el = host();
+    const mark = small(flow(['blue', 'green']));
+    const over = noHit(mark);
+    const [first, ...more] = steps.map(step => step(mark, over));
+    const chart = plot(el, { ...edgeless, marks: first! });
+    for (const marks of more) chart.update({ marks });
+    return layerOf(el);
+  };
+  const [one, both] = [drawn(m => [m]), drawn((m, over) => [m, over])];
+  expect(sameInk(one, both)).toBe(false);
+  expect(
+    sameInk(
+      drawn(
+        m => [m],
+        (m, over) => [m, over],
+      ),
+      both,
+    ),
+  ).toBe(true);
+  expect(
+    sameInk(
+      drawn(
+        (m, over) => [m, over],
+        (_, over) => [over],
+      ),
+      one,
+    ),
+  ).toBe(true);
+});
 
 type Made = { chart?: unknown; destroy(): void; update(p: never): void };
 test.each<[string, number, (el: HTMLElement, own: { onGeometry?: (g?: Geometry) => void }) => Made]>([
