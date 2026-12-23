@@ -31546,6 +31546,81 @@ test("a rule's x of null reads as left out, at build and by update(), as a zone'
   }
 });
 
+/** Every name a null is kept under somewhere, each chart's own among them, one with a path in it, and one that is none. */
+const NAMES = 'data focused pointer selected missing x tooltip table tip a.tooltip.missing p'
+  .split(' ')
+  .concat(kinds.map(kind => `${kind}Chart`));
+
+test.each(kinds)('%s: a null is kept where a type takes it, and under the same name nowhere else', kind => {
+  const name = `${kind}Chart`;
+  const tip = { missing: null };
+  const taken: object = {
+    data: null,
+    focused: null,
+    pointer: null,
+    selected: null,
+    tooltip: tip,
+    a11y: tip,
+    ...(kind === 'boxPlot' && { x: null }),
+  };
+  for (const table of [tip, { tip, missing: null }]) {
+    const props = { ...taken, table };
+    expect(without(props, name)).toBe(props);
+  }
+  if (kind !== 'boxPlot') expect(without({ x: null }, name)).toEqual({ x: undefined });
+  const nested = optionsIn(kind).filter(p => /[.[]/.test(p));
+  const holders = new Set([
+    ...nested.map(p => p.slice(0, p.lastIndexOf('.'))),
+    'labels',
+    'colors',
+    'dashes',
+    'shapes',
+    'group',
+  ]);
+  const wrong = [...holders].flatMap(at =>
+    NAMES.filter(k => !k.includes('.') && `${at}.${k}` !== 'tooltip.missing')
+      .filter(k => {
+        const [given, left] = [holding(null), lacking].map(set =>
+          without(placing({}, `${at}.${k}`, set), name),
+        );
+        return !sameData(given, left);
+      })
+      .map(k => `${at}.${k}`),
+  );
+  expect(wrong).toEqual([]);
+});
+
+test('a series, a node and a field of any name take a null for it as left out, in the spec and by update()', () => {
+  const values = Object.fromEntries(NAMES.map((k, i) => [k, [i + 1, i + 2]]));
+  const byName = { ...BOX, data: { at: [0, 1], ...values }, x: 'at', y: NAMES };
+  const bySeries = { ...BOX, data: NAMES.map((c, i) => ({ c, at: i, v: i })), x: 'at', y: 'v', series: 'c' };
+  const flows = { ...BOX, data: NAMES.map(source => ({ source, target: 'q', value: 2 })) };
+  const cases: [Kind, string, object, string][] = [
+    ['line', 'colors', byName, '#ff0000'],
+    ['line', 'dashes', byName, [8, 8] as never],
+    ['scatter', 'shapes', bySeries, 'star'],
+    ['bar', 'group', { ...byName, stack: true }, 'g'],
+    ['sankey', 'colors', flows, '#ff0000'],
+    ['sankey', 'labels', flows, 'told'],
+  ];
+  for (const [kind, option, props, value] of cases) {
+    const easy = CHARTS[kind] as unknown as {
+      (el: HTMLElement, props: object): EasyChart<object>;
+      spec(props: object): Options;
+    };
+    const drawing = (given: object) => {
+      const el = host();
+      const c = easy(el, { ...props, [option]: { q: value } });
+      c.update({ [option]: given });
+      return drawnIn(el);
+    };
+    const nulls = Object.fromEntries(NAMES.map(k => [k, null]));
+    const spec = (given: object) => seenIn(easy.spec({ ...props, [option]: given }));
+    expect(sameData(spec({ ...nulls, q: value }), spec({ q: value })), `${kind} ${option}`).toBe(true);
+    expect(drawing(nulls), `${kind} ${option}`).toEqual(drawing({}));
+  }
+});
+
 test('mount() and mountBare() read a null option as left out, at build and by update()', () => {
   const base = {
     ...BOX,

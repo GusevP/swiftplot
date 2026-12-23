@@ -87,32 +87,43 @@ export type EasyChart<P> = {
   refresh(): void;
 };
 
-/** The nulls with a meaning of their own: those a type takes. */
-const NULLS = /^(data|focused|pointer|selected|boxPlotChart)$|\.missing$/;
+/** Where the options stand whose type takes null, by path from the chart's name; the x is boxPlotChart's. */
+const NULLS = /^(box\w+\.x|\w+\.(data|focused|pointer|selected|(tooltip|a11y|table(\.tip)?)\.missing))$/;
 /** The options whose list holds options; any other list is data, which can be a million rows long. */
-const LISTS = /^(rules|zones|lines|bars|y2?[.LB])/;
+const LISTS = /^\w+\.(rules|zones|lines|bars|y2?(Lines|Bars)?)$/;
 /**
  * Plain props with every other null in a data property read as left out, in plain nested options too; the same object
  * where there is none. It runs no getter and hands on an instance of a class as it is. At the top the key stays, as
- * undefined, so that update() clears the option. `deep` reaches a rule's text and ends a cycle.
+ * undefined, so that update() clears the option. `path` starts at the chart's name, so that a name the app gives a
+ * series or a node is never taken for an option; `deep` reaches a rule's text and ends a cycle.
  */
-export const without = <T>(v: T, name: string, root = '', deep = 5): T => {
-  if (!deep || !plain(v) || root === 'data.' || (root === 'sync.' && isLink(v))) return v;
+export const without = <T>(v: T, path: string, deep = 5): T => {
   const list = Array.isArray(v);
-  if (list && (deep < 4 || !LISTS.test(root))) return v;
+  if (
+    !deep ||
+    !plain(v) ||
+    /^\w+\.data$/.test(path) ||
+    (/^\w+\.sync/.test(path) && isLink(v)) ||
+    (list && !LISTS.test(path))
+  )
+    return v;
   const all = Object.getOwnPropertyDescriptors(v) as PropertyDescriptorMap;
   let same = true;
   for (const [k, d] of Object.entries(all)) {
     if (!('value' in d)) continue;
     const was = v[k];
-    const none = was === null && !list && !NULLS.test(root ? root + k : k === 'x' ? name : k);
-    d.value = none ? undefined : without(was, name, root || k + '.', deep - 1);
-    if (none && root) delete all[k];
-    if (!Object.is(d.value, was)) same = false;
+    const at = path + '.' + k;
+    const none = was === null && !list && !NULLS.test(at);
+    d.value = none ? undefined : without(was, at, deep - 1);
+    if (none && deep < 5) delete all[k];
+    same &&= Object.is(d.value, was);
   }
-  if (same) return v;
-  const copy = (list ? [] : Object.create(Object.getPrototypeOf(v) as object | null)) as T;
-  return Object.defineProperties(copy, all);
+  return same
+    ? v
+    : Object.defineProperties(
+        (list ? [] : Object.create(Object.getPrototypeOf(v) as object | null)) as T,
+        all,
+      );
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
@@ -244,7 +255,7 @@ export function create<P extends ControllerProps>(
   const hovering = hovers(() => props.onHover && onHover, undefined, byX);
   const clicking = clicks(() => props.onClick && onClick, undefined, byX);
   const pointing = pointers(() => props.onPointerChange);
-  const reached = reaching(() => props.reach ?? undefined);
+  const reached = reaching(() => props.reach);
   // Installed on a chart only while a list is given, as focusing() changes how the legend and the pointer share the
   // focus; track() keeps what they focus meanwhile for it to start from.
   const lit = focusing();
@@ -619,7 +630,7 @@ export function create<P extends ControllerProps>(
     const kept = { ...sent };
     for (const k of ['view', 'hidden'] as const) if (!(k in want)) delete kept[k];
     const partial: Record<string, unknown> = {};
-    for (const k of new Set([...Object.keys(kept), ...Object.keys(want)])) {
+    for (const k of Object.keys({ ...kept, ...want })) {
       if (!(k in want) && (STATE as readonly string[]).includes(k)) continue;
       const [was, now] = [kept[k], want[k]];
       // A theme replaced by an equal one is how an app asks for changed CSS variables to be read again.
