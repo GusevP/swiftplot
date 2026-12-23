@@ -1944,7 +1944,7 @@ test.each([
 
 test('the first and the last point of a window of times are listed, however short it is, and one past it is not', () => {
   densities(() => {
-    for (const span of [100, 1000, 10_000, 60_000])
+    for (const span of [1, 10, 100, 1000, 10_000, 60_000])
       for (let i = 0; i < 40; i++) {
         const lo = 1.797e12 + i * 7919;
         const hi = lo + span;
@@ -1963,6 +1963,70 @@ test('the first and the last point of a window of times are listed, however shor
         expect([span, i, made.items().map(k => k.row)]).toEqual([span, i, [1, 2]]);
       }
   });
+});
+
+test('a point with no marker is listed by its values: on both ends of each axis, whatever the scale, and not past them', () => {
+  densities(() => {
+    const lo = 1.797e12;
+    const rows = (own: object, x: ArrayLike<number>, y: ArrayLike<number>, mark: object = {}) =>
+      geometryOf(
+        plot(host(), {
+          width: 1200,
+          height: 700,
+          margin: { top: 10.3, right: 10.8, bottom: 20.1, left: 30.2 },
+          x: { domain: [0, 10], label: '' },
+          y: { domain: [0, 10], label: '' },
+          marks: [line({ x, y, label: 'a', color: 'red', ...mark } as never)],
+          use: [geometry()],
+          ...own,
+        } as never),
+      )!
+        .items()
+        .map(k => k.row);
+    const axis = (from: number, to: number) => ({ domain: [from, to], label: '' });
+    const ends = [lo - 0.01, lo, lo + 10, lo + 10.01];
+    const mid = [5, 5, 5, 5];
+    for (const [from, to] of [
+      [lo, lo + 10],
+      [lo + 10, lo],
+    ] as const) {
+      expect(rows({ x: axis(from, to) }, ends, mid)).toEqual([1, 2]);
+      expect(rows({ y: axis(from, to) }, mid, ends)).toEqual([1, 2]);
+      expect(rows({ y2: axis(from, to) }, mid, ends, { yAxis: 'y2' })).toEqual([1, 2]);
+    }
+    const y = log({ label: '', domain: [1, 1000] });
+    expect(rows({ y }, mid, y.col([0.99, 1, 1000, 1010]))).toEqual([1, 2]);
+    expect(rows({ y: axis(0, 0.7) }, mid, new Float32Array([-0.001, 0, 0.7, 0.701]))).toEqual([1, 2]);
+    expect(rows({ y: axis(0, 0.3) }, mid, [-0.001, 0, 0.1 + 0.2, 0.301])).toEqual([1, 2]);
+    expect(rows({}, [], [])).toEqual([]);
+  });
+});
+
+test('a point past the edge is listed while its marker reaches the plot, and one on the edge with any marker', () => {
+  const lo = 1.797e12;
+  const listed = (r: number, past: number) =>
+    geometryOf(
+      mount(host(), {
+        ...lineChart.spec({
+          data: [lo - past, lo, lo + 10].map(at => ({ at, v: 5 })),
+          x: 'at',
+          y: 'v',
+          points: { r },
+          animate: false,
+        }),
+        width: 1200,
+        height: 100,
+        margin: { top: 10, right: 10.8, bottom: 20, left: 30.2 },
+        x: { domain: [lo, lo + 10], label: '' },
+        y: { domain: [0, 10], label: '' },
+      } as never),
+    )!
+      .items()
+      .map(k => k.row);
+  // 0.02 ms are 2.3 px.
+  expect(listed(4, 0.02)).toEqual([0, 1, 2]);
+  expect(listed(1, 0.02)).toEqual([1, 2]);
+  expect(listed(0.001, 0.02)).toEqual([1, 2]);
 });
 
 test('an earlier period and a last-value dot: points of each series by its own rows, and no item for the dot', () => {

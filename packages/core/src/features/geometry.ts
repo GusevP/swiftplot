@@ -123,7 +123,8 @@ type Part = {
 };
 /** All a snapshot is made of. It outlives its chart, so it holds nothing that leads to one. */
 type Picture = {
-  axes: { at: number; by: number; real: (v: number) => number }[];
+  /** `lo <= hi`: the ends shown, in the marks' values, also of an axis that runs down. */
+  axes: { at: number; by: number; lo: number; hi: number; real: (v: number) => number }[];
   density: number;
   plot: Box;
   parts: Part[];
@@ -265,7 +266,7 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
   const axes = laid.axes.map(([, a, { lo, hi }, at, by]) => {
     const real = realOf(a);
     frame.push(at, by, !a.from, real(lo), real(hi));
-    return { at, by, real };
+    return { at, by, lo: Math.min(lo, hi), hi: Math.max(lo, hi), real };
   });
   const [on, held] = layers.get(chart.canvas) ?? [];
   const marks = chart.marks().map((mark): Drawn => {
@@ -509,11 +510,24 @@ const snapshot = (picture: Picture): Geometry => {
     const [x1, y1, x2, y2] = edges.subarray(row * 4, row * 4 + 4);
     return Object.freeze({ x1: x1! / density, x2: x2! / density, y1: y1! / density, y2: y2! / density });
   };
-  // A bar's side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's
-  // edge. A point on the edge is off by rounding, which for a time in ms over a second or less is thousandths of a pixel.
-  const meets = (kind: GeometryKind, a: number, b: number, lo: number, hi: number) => {
-    const slack = b > a ? -1e-6 : kind === 'point' ? 0.01 : 0.5 / density + 1e-6;
+  // A bar's side of no length, such as a missing segment's, stands on a whole device pixel, up to half of one past the plot's edge.
+  const meets = (a: number, b: number, lo: number, hi: number) => {
+    const slack = b > a ? -1e-6 : 0.5 / density + 1e-6;
     return b >= lo - slack && a <= hi + slack;
+  };
+  // By the values, as the pixel of a time in ms is a difference of numbers so large that its rounding shows. The 0.01 px
+  // are for the values' own: a Float32Array's, or shares that add up to just over 1.
+  const holds = ({ by, lo, hi }: Picture['axes'][number], v: number) => {
+    const scale = Math.abs(by) / density;
+    return !((v - lo) * scale < -0.01 || (v - hi) * scale > 0.01);
+  };
+  const shows = (k: Part, row: number, { x1, x2, y1, y2 }: Box) => {
+    if (k.kind !== 'point') return meets(x1, x2, plot.x1, plot.x2) && meets(y1, y2, plot.y1, plot.y2);
+    const { x, value, y = value } = k.columns!;
+    return (
+      (holds(axes[0]!, x![row]!) || (x2 > x1 && meets(x1, x2, plot.x1, plot.x2))) &&
+      (holds(axes[k.y]!, y[row]!) || (y2 > y1 && meets(y1, y2, plot.y1, plot.y2)))
+    );
   };
   const itemOf = (m: number, row: number): GeometryItem => {
     const k = parts[m]!;
@@ -531,8 +545,7 @@ const snapshot = (picture: Picture): Geometry => {
       seriesId: k.id,
       box,
       ink,
-      inView:
-        meets(k.kind!, ink.x1, ink.x2, plot.x1, plot.x2) && meets(k.kind!, ink.y1, ink.y2, plot.y1, plot.y2),
+      inView: shows(k, row, ink),
       value: Number.isFinite(v) ? real(v) : null,
       ...(from !== undefined && { row: from }),
       ...(stack !== undefined && { stack }),
