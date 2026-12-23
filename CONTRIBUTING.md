@@ -39,6 +39,10 @@ The hooks to compose through, beside `Axis.scale`: on a mark, `Mark.reach` (`{ e
 
 The budget is in `site/scripts/size/budget.json`, beside those of the three files of `dist/cdn/`. `pnpm size` fails when one of the four measures more than its budget, naming both numbers, and lowers the file when one measures less: commit the lowered file, or CI fails on the diff. Only the owner raises the number of `plot-line`: the raise is a change to `budget.json` in the same commit, named in the changelog.
 
+## A new mark
+
+A new mark that draws its rows on the axes says where to `swiftplot/geometry`, or its rows are no items there: `Mark.inputs` names the kind, the axis of the value and the columns (`value`, each row's own, and every one a box is made from), and `Mark.boxes` gives each row's box in device pixels, with the function the mark paints and answers the pointer by, so that the sums are in one place. `boxes` reads its arguments alone, as a geometry outlives its chart; a mark of kind `'dot'` needs none. One that WebGL draws lists in `gl.source` what its buffers are filled from, by which `geometry.transition` knows whether it changed. Add the mark to the test "acceptance: plot() of each mark with axes gives what each of its rows drew" in `packages/core/test/geometry.test.ts`, and a new kind to `GeometryKind`, the Interaction guide's table and `llms-full.txt`.
+
 ## Releasing
 
 Every package has the same version, and one release is one tag `vX.Y.Z`, one GitHub Release with the three tarballs and `SHA256SUMS`, and the three packages on npm with provenance. The changelog is `CHANGELOG.md`: work adds its entries under `## Unreleased`, written by hand. Two commands run on your machine, with your own `git` and `gh` logins; the build and the publish run in GitHub Actions (`.github/workflows/release.yml`):

@@ -56,8 +56,9 @@ export type GeometryItem = {
  * when first read, from copies of the marks' columns: made at the draw where a report listens, and else as a mark is first
  * read, which shows what was written in place until then. The canvas paints them exactly, but for a heatmap's cells with no
  * gap, which it puts on whole device pixels; WebGL can paint an edge that falls on half a device pixel one device pixel
- * off. Two flat shapes are boxed alike and painted apart: WebGL gives a candle that closes where it opens no body, and the
- * canvas a box plot's box of no height no ends to its outline, 0.75 px less than its `ink` on each side.
+ * off, and so the left or right of a candle or a box wherever it is off a whole one. Two flat shapes are boxed alike and
+ * painted apart: WebGL gives a candle that closes where it opens no body, and the canvas a box plot's box of no height no
+ * ends to its outline, 0.75 px less than its `ink` on each side.
  */
 export type Geometry = {
   /**
