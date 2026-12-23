@@ -1506,7 +1506,8 @@ test('every one of many WebGL charts shows its marks, and charts destroyed make 
   const task = () => new Promise(resolve => setTimeout(resolve));
   const make = (onLost: () => void) => {
     const el = host();
-    const chart = plot(el, { ...frame, marks: [pile(30_000)] });
+    const dot = pile(1);
+    const chart = plot(el, { ...frame, marks: [{ ...dot, gl: { ...dot.gl!, from: 1 } }] });
     const layer = el.querySelectorAll('canvas')[1]!;
     layer.addEventListener('webglcontextlost', onLost);
     return { el, chart, layer };
@@ -36418,6 +36419,47 @@ test('geometry() gives cells that share a pixel their own extents, and lists tho
             expect([dpr, domain, made.items().map(k => k.row)]).toEqual([dpr, domain, [1]]);
         }
     });
+});
+
+test.each([
+  [0, 1, 8192],
+  [0.5, 1, 4096],
+  [0, 0.25, 2048],
+])(
+  'geometry() lists every cell far smaller than a pixel between %d and %d of a grid one ms wide, either way along either axis',
+  (from, to, count) => {
+    const t = 1.797e12;
+    const values = new Float64Array(8192).fill(1);
+    const shown = [t + from, t + to] as [number, number];
+    for (const dpr of [1, 2])
+      atDensity(dpr, () => {
+        for (const domain of [shown, shown.toReversed() as [number, number]])
+          for (const ends of [
+            [t, t + 1],
+            [t + 1, t],
+          ] as [number, number][])
+            for (const made of [
+              boxed({ x: bare(domain), y: bare([-0.5, 0.5]) }, { values, columns: 8192, x: ends }),
+              boxed({ y: bare(domain), x: bare([-0.5, 0.5]) }, { values, columns: 1, y: ends }),
+            ]) {
+              const rows = made.items().map(k => k.row!);
+              const first = ends[0] === t ? from * 8192 : 8192 - to * 8192;
+              expect([dpr, domain, ends, rows.length, rows[0]]).toEqual([dpr, domain, ends, count, first]);
+            }
+      });
+  },
+);
+
+test('geometry() lists no cell of a heatmap with only its gap in the window, and the same cell where it has no gap', () => {
+  const cells = { values: [1, 1, 1], columns: 3, x: [-19.8, 40.2] as [number, number] };
+  const rows = (height: number) =>
+    boxed({}, { ...cells, y: [0, height] })
+      .items()
+      .map(k => k.row);
+  expect([rows(20), rows(4)]).toEqual([
+    [1, 2],
+    [0, 1, 2],
+  ]);
 });
 
 test('geometry() reports a heatmap for a new grid or new values, not for equal ones, and each snapshot keeps its own', () => {

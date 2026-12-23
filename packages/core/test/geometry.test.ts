@@ -21,11 +21,13 @@ import { captures } from '../src/chart.js';
 import {
   animate,
   arcs,
+  area,
   bar,
   box,
   candlestick,
   dots,
   errorBars,
+  heatmap,
   line,
   log,
   noHit,
@@ -33,6 +35,7 @@ import {
   plot,
   sankey,
   sequential,
+  ticks,
 } from '../src/index.js';
 import { footing } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
@@ -2483,6 +2486,55 @@ test('a boxPlotChart() is reported again for rows that change boxes under equal 
   ]);
 });
 
+const [AT, LOW, MID, TOP] = [
+  [0, 1, 2],
+  [1, 2, 3],
+  [4, 5, 6],
+  [7, 8, 9],
+] as const;
+const inked = { label: 'v', color: 'red' };
+test.each<[string, Mark]>([
+  ['bar', bar({ x: AT, y: MID, ...inked })],
+  ['dot', dots({ x: AT, y: MID, r: [3, 3, 3], ...inked })],
+  ['dot', ticks({ x: AT, y: MID, size: 4, ...inked })],
+  ['point', line({ x: AT, y: MID, ...inked })],
+  ['point', area({ x: AT, y: MID, ...inked })],
+  ['errorBar', errorBars({ x: AT, y1: LOW, y2: TOP, ...inked })],
+  ['candle', candlestick({ x: AT, open: LOW, high: TOP, low: LOW, close: MID, ...inked })],
+  ['box', box({ x: AT, min: LOW, q1: LOW, median: MID, q3: TOP, max: TOP, ...inked })],
+  ['cell', heatmap({ values: MID, columns: 3, label: 'v' })],
+])('a row below 0, past the last or between two has no %s (%#)', (kind, mark) => {
+  const made = geometryOf(plot(host(), { ...marked(), ...size, marks: [mark], use: [geometry()] }))!;
+  expect(made.items().map(i => [i.kind, i.row])).toEqual([0, 1, 2].map(row => [kind, row]));
+  for (const row of [-1, -2, -3, -4, -1.5, 3, NONE, -Infinity])
+    expect([row, made.keysOf(row), made.box('v', row)]).toEqual([row, [], undefined]);
+});
+
+test('a row below 0 has no item on the easy charts, whatever stands between their rows and the marks', () => {
+  const own = { ...frame, ...size };
+  const data = rowsOf(2, 8, 5);
+  const candles = data.map(d => ({ k: d.k, open: 1, high: 9, low: 1, close: d.v }));
+  for (const chart of [
+    barChart(host(), { data, x: 'k', y: 'v', ...own }),
+    lineChart(host(), { data: [...data, { k: null, v: 1 }], x: 'k', y: 'v', ...own } as never),
+    comboChart(host(), { data: data.map(d => ({ ...d, w: 4 })), x: 'k', bars: ['v'], lines: ['w'], ...own }),
+    candlestickChart(host(), { data: candles, x: 'k', ...own } as never),
+    boxPlotChart(host(), { data, x: 'k', y: 'v', ...own } as never),
+    histogramChart(host(), { data: [1, 2, 3], ...own }),
+    heatmapChart(host(), {
+      data: data.map(d => ({ ...d, h: 'a' })),
+      x: 'k',
+      y: 'h',
+      value: 'v',
+      ...own,
+    } as never),
+  ]) {
+    const made = geometryOf(chart as never)!;
+    expect(made.keysOf(1).length).toBeGreaterThan(0);
+    for (const row of [-1, -2, -3]) expect([row, made.keysOf(row)]).toEqual([row, []]);
+  }
+});
+
 const CELLS = [
   { d: 1, h: 'am', v: 1 },
   { d: 2, h: 'am', v: 9 },
@@ -2572,7 +2624,13 @@ test('a heatmapChart() of a million cells boxes a row with no list of items, and
   const data = Array.from({ length: N }, (_, i) => ({ d: i, h: i, v: i }));
   const set = vi.spyOn(Map.prototype, 'set');
   const freeze = vi.spyOn(Object, 'freeze');
+  const lists: unknown[] = [];
+  vi.stubGlobal(
+    'Int32Array',
+    new Proxy(Int32Array, { construct: (of, args) => (lists.push(args[0]), Reflect.construct(of, args)) }),
+  );
   onTestFinished(() => {
+    vi.unstubAllGlobals();
     set.mockRestore();
     freeze.mockRestore();
   });
@@ -2589,4 +2647,5 @@ test('a heatmapChart() of a million cells boxes a row with no list of items, and
   expect(counted(() => [made.box('v', 8), made.keysOf(9)])).toEqual([0, true]);
   chart.update({ width: 310 } as never);
   expect(counted(() => geometryOf(chart)!.box('v', 7))).toEqual([0, true]);
+  expect(lists.filter(n => n === N)).toHaveLength(1);
 });

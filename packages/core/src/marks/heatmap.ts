@@ -27,11 +27,11 @@ export type HeatmapOptions = Omit<Common, 'color' | 'yAxis'> & {
 export const readOn = new WeakMap<ColorScale, (ctx: CanvasRenderingContext2D) => ColorScale>();
 
 /** Where the first of the cells along an axis starts in device pixels, and how far on each next one does. */
-const laneOf = ({ 0: from, 1: to, 2: n }: Col, origin: number, k: number) =>
+export const laneOf = ({ 0: from, 1: to, 2: n }: Col, origin: number, k: number) =>
   [origin + from! * k, ((to! - from!) / (n || 1)) * k] as const;
 
 /** A gap of a CSS pixel, in whole device pixels, between cells of 8 CSS px or more each way; else none. */
-const gapOf = (bx: number, by: number, dpr: number) =>
+export const gapOf = (bx: number, by: number, dpr: number) =>
   Math.abs(bx) >= 8 * dpr && Math.abs(by) >= 8 * dpr ? Math.max(1, Math.round(dpr)) : 0;
 
 /** The ends of cell i of n without its gaps; the grid's own edges stay, moved out by `grown`. */

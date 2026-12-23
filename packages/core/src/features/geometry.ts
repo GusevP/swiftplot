@@ -4,6 +4,7 @@ import { layers, ownerOf } from '../gl.js';
 import { footing, type Standing } from '../marks/bar.js';
 import { rimOf, type DotsOptions } from '../marks/dots.js';
 import { spotOf, type ErrorBarsOptions } from '../marks/errorBars.js';
+import { gapOf, laneOf } from '../marks/heatmap.js';
 import type { TicksOptions } from '../marks/ticks.js';
 import { from as raised } from '../scales/log.js';
 import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
@@ -573,11 +574,12 @@ const snapshot = (picture: Picture): Geometry => {
   const { axes, density, plot, parts, transition } = picture;
   const id = String(++made);
   const drew = (k: Part, row: number) => {
+    // A negative one would count from the end of the boxes.
+    if (!Number.isInteger(row) || row < 0) return false;
     const edges = edgesOf(picture, k);
     const sides = edges && sidesOf(edges, row);
     return (
       !!sides &&
-      Number.isInteger(row) &&
       (k.rows as Col | undefined)?.[row] !== -1 &&
       [0, 1, 2, 3].every(e => Number.isFinite(sides[e]))
     );
@@ -602,20 +604,25 @@ const snapshot = (picture: Picture): Geometry => {
     const scale = Math.abs(by) / density;
     return !((v - lo) * scale < -0.01 || (v - hi) * scale > 0.01);
   };
-  /** Whether more than 0.01 px of cell i of a grid is between the ends shown, or half of a smaller one. */
-  const spans = ({ by, lo, hi }: Picture['axes'][number], { 0: from, 1: to, 2: n }: Col, i: number) => {
-    const step = (to! - from!) / n!;
-    const [a, b] = [from! + i * step, from! + (i + 1) * step];
-    const shown = Math.min(Math.max(a, b), hi) - Math.max(Math.min(a, b), lo);
+  /**
+   * Whether more than 0.01 px of cell i of a grid is between the ends shown, or half of a smaller one. Counted from the
+   * grid's start, as a small part of a cell added to a time in ms is lost.
+   */
+  const spans = ({ by, lo, hi }: Picture['axes'][number], ends: Col, i: number) => {
+    const [from, step] = laneOf(ends, 0, 1);
+    const [a, b] = [i * step, (i + 1) * step];
+    const shown = Math.min(Math.max(a, b), hi - from) - Math.max(Math.min(a, b), lo - from);
     return shown > Math.min((0.01 * density) / Math.abs(by), Math.abs(step) / 2);
   };
   const shows = (k: Part, row: number, { x1, x2, y1, y2 }: Box) => {
-    if (k.kind !== 'point') {
-      if (!meets(x1, x2, plot.x1, plot.x2) || !meets(y1, y2, plot.y1, plot.y2)) return false;
-      if (k.kind !== 'cell') return true;
+    if (k.kind === 'cell') {
       const { x, y } = k.columns!;
-      return spans(axes[0]!, x!, row % x![2]!) && spans(axes[k.y]!, y!, Math.floor(row / x![2]!));
+      const [across, up] = [axes[0]!, axes[k.y]!];
+      if (!spans(across, x!, row % x![2]!) || !spans(up, y!, Math.floor(row / x![2]!))) return false;
+      // Only a gap keeps the ink of a cell in the plot out of it, and pixels of times in ms can be off by a small cell's size.
+      if (!gapOf(laneOf(x!, 0, across.by)[1], laneOf(y!, 0, up.by)[1], density)) return true;
     }
+    if (k.kind !== 'point') return meets(x1, x2, plot.x1, plot.x2) && meets(y1, y2, plot.y1, plot.y2);
     const { x, value, y = value } = k.columns!;
     return (
       (holds(axes[0]!, x![row]!) || (x2 > x1 && meets(x1, x2, plot.x1, plot.x2))) &&

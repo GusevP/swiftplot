@@ -1,9 +1,9 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { barChart, lineChart, mount, pieChart } from '../src/charts/index.js';
+import { barChart, heatmapChart, lineChart, mount, pieChart } from '../src/charts/index.js';
 import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
 import { line, loupe, onLayout, time } from '../src/index.js';
-import type { Layout } from '../src/types.js';
+import type { Hover, Layout } from '../src/types.js';
 import { host, hover, loupeBox, shows, tipBoxOf } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
@@ -131,6 +131,29 @@ test('onGeometry without swiftplot/geometry tells nothing on a chart without axe
 });
 
 // Last, as the import stays for the rest of the file.
+test('without swiftplot/geometry a heatmapChart() makes no list of its rows, and finds the row of a hit in the columns as they are then', () => {
+  const N = 1234;
+  const lists: unknown[] = [];
+  vi.stubGlobal(
+    'Int32Array',
+    new Proxy(Int32Array, { construct: (of, args) => (lists.push(args[0]), Reflect.construct(of, args)) }),
+  );
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const d = Float64Array.from({ length: N }, (_, i) => i % 2);
+  const data = { d, h: new Float64Array(N), v: Float64Array.from({ length: N }, (_, i) => i) };
+  const sources: unknown[] = [];
+  const el = host();
+  const margin = { top: 10, right: 10, bottom: 20, left: 30 };
+  const onHover = (at: Hover | null) => void sources.push(at?.hit?.source);
+  heatmapChart(el, { data, x: 'd', y: 'h', value: 'v', ...ROOMY, margin, onHover } as never);
+  expect(lists.length).toBeGreaterThan(0);
+  expect(lists).not.toContain(N);
+  d.reverse();
+  hover(el, 100, 100);
+  hover(el, 300, 100);
+  expect(sources).toEqual([N - 1, N - 2]);
+});
+
 test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each draw also to an onLayout in use', async () => {
   const el = host();
   el.style.cssText = 'width:300px;height:200px';

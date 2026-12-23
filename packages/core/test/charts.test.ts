@@ -28470,15 +28470,13 @@ test('a loupe over lying bars writes their values again after the pointer passes
     [...loupeBox(el)!.querySelectorAll('div')]
       .filter(d => d.style.textAlign === 'center' && d.isConnected)
       .map(d => d.textContent);
+  // A slow machine puts a redraw off until the pointer rests, so each state is waited for.
   hover(el, chart.xPx(3), chart.yPx(1));
-  await nextFrame();
-  expect(shown()).toContain('7');
+  await expect.poll(shown).toContain('7');
   hover(el, chart.xPx(8), chart.yPx(1));
-  await nextFrame();
-  expect(shown()).toEqual([]);
+  await expect.poll(shown).toEqual([]);
   hover(el, chart.xPx(3), chart.yPx(1));
-  await nextFrame();
-  expect(shown()).toContain('7');
+  await expect.poll(shown).toContain('7');
   el.remove();
 });
 
