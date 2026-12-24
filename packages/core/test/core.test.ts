@@ -33481,14 +33481,14 @@ test('a loupe redraw over a frame blanks the canvas while the pointer moves, kee
   // The outline on the chart goes with the marks: it would show the window last drawn.
   const { plotted } = outlineOf(el)!;
   expect(plotted.style.display).toBe('none');
-  await vi.waitFor(() => expect(painted.length).toBe(2));
+  await expect.poll(() => painted.length).toBe(2);
   expect(plotted.style.display).toBe('');
   expect(painted[1]! - last).toBeGreaterThanOrEqual(100);
   expect(reddish(pixel(el, 40, 20, nth))).toBe(true);
   // That redraw was slow too; once one is fast, the next move draws in its frame again.
   ms.at = 0;
   hover(el, 50, 50);
-  await vi.waitFor(() => expect(painted.length).toBe(3));
+  await expect.poll(() => painted.length).toBe(3);
   hover(el, 40, 50);
   expect(reddish(pixel(el, 40, 20, nth))).toBe(true);
   await nextFrame();
@@ -33530,7 +33530,7 @@ test("a slow loupe over lying bars blanks the group's values with the canvas whi
     expect(shown()).toEqual([]);
     await rest(30);
   }
-  await vi.waitFor(() => expect(painted.length).toBe(2));
+  await expect.poll(() => painted.length).toBe(2);
   expect(shown()).toEqual(['22']);
   el.remove();
 });
@@ -33606,20 +33606,20 @@ test.each(
     if (how === 'a point the keys chose') groupOf(el).focus();
     await move(30);
     // The keys draw Home and the step after it.
-    await vi.waitFor(() => expect(painted.length).toBeGreaterThan(0));
+    await expect.poll(() => painted.length).toBeGreaterThan(0);
     await nextFrame();
     const n = painted.length;
     await move(40);
     expect(red()).toBe(!mouse);
     if (how === 'a pinned point') click(el, 40, 50);
-    await vi.waitFor(() => expect(painted.length).toBe(n + 1));
+    await expect.poll(() => painted.length).toBe(n + 1);
     for (let i = 1; i <= 5; i++) {
       await rest(50);
       // An update of the view lets a pin go.
       chart.update(how === 'a pinned point' ? { pointer: undefined } : slid(i));
       expect(red()).toBe(true);
       // Not by the clock: another file's tests can stall this page's frames past the next update.
-      await vi.waitFor(() => expect(painted.length).toBe(n + 1 + i));
+      await expect.poll(() => painted.length).toBe(n + 1 + i);
     }
     await nextFrame();
     expect(painted.length).toBe(n + 6);
@@ -33627,7 +33627,7 @@ test.each(
     if (how === 'a pinned point') return;
     await move(60);
     expect(red()).toBe(!mouse);
-    await vi.waitFor(() => expect(painted.length).toBe(n + 7));
+    await expect.poll(() => painted.length).toBe(n + 7);
     expect(red()).toBe(true);
   },
 );
@@ -33642,7 +33642,7 @@ test('a slow loupe under a still mouse is not blanked when an update shifts the 
   await nextFrame();
   const root = hover(el, 40, 50);
   const { left, top } = root.getBoundingClientRect();
-  await vi.waitFor(() => expect(painted.length).toBe(2));
+  await expect.poll(() => painted.length).toBe(2);
   for (let i = 1; i <= 5; i++) {
     await rest(50);
     el.style.marginLeft = `${10 + (i % 2) * 5}px`;
@@ -33665,7 +33665,7 @@ test('a slow loupe pinned to a point is not blanked by the pointer moving over t
   await nextFrame();
   hover(el, 40, 50);
   click(el, 40, 50);
-  await vi.waitFor(() => expect(painted.length).toBe(2));
+  await expect.poll(() => painted.length).toBe(2);
   for (const x of [50, 60, 70]) {
     hover(el, x, 50);
     expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
@@ -33733,7 +33733,7 @@ test('a slow loupe on the app pointer in mode nearest draws each update that rep
     pointer: { x: 5, y: 0.5 },
     use: [loupe({ size: [80, 40], mode: 'nearest' })],
   });
-  await vi.waitFor(() => expect(count()).toBe(1));
+  await expect.poll(() => count()).toBe(1);
   for (let i = 1; i <= 5; i++) {
     await rest(50);
     chart.update({ marks: [made(i)] });
@@ -33763,7 +33763,7 @@ test('a slow loupe on a keyed row the keys chose draws each update that moves th
   });
   groupOf(el).focus();
   await keys('{Home}{ArrowRight}{ArrowRight}{ArrowRight}');
-  await vi.waitFor(() => expect(count()).toBeGreaterThan(0));
+  await expect.poll(() => count()).toBeGreaterThan(0);
   await nextFrame();
   const n = count();
   for (let i = 1; i <= 5; i++) {
