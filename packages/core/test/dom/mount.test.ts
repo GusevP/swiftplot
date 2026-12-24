@@ -59,6 +59,7 @@ import {
   treemapChart,
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
+import { geometry, geometryOf, type Geometry } from '../../src/geometry.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { KeptContext, MockContext, contextMock, errors } from './errors.js';
@@ -2539,3 +2540,60 @@ test.each([
     if (name === 'no canvas') expect(seen).toEqual([]);
   },
 );
+
+test.each([
+  ['no canvas', false],
+  ['a 2D context from a canvas mock', true],
+] as const)('with %s, geometry() boxes a bar where a size is given, and nothing without one', (_, mocked) => {
+  if (mocked) vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+  const report = vi.fn();
+  const options = {
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    x: { domain: [0, 3] as [number, number], label: '' },
+    y: { domain: [0, 2] as [number, number], label: '' },
+    marks: [bar({ x1: [1], x2: [2], y: [1], color: 'red', label: 'a' })],
+    use: [geometry(report)],
+  };
+  const chart = plot(host(), { ...SIZE, ...options });
+  expect(geometryOf(chart)!.box('a', 0)).toEqual({ x1: 100, x2: 200, y1: 100, y2: 200 });
+  expect(report.mock.calls).toEqual([[geometryOf(chart)]]);
+  expect(geometryOf(plot(host(), options))).toBeUndefined();
+  expect(report).toHaveBeenCalledTimes(1);
+
+  const onGeometry = vi.fn();
+  const data = [{ k: 'a', v: 1 }];
+  const easy = barChart(host(), { ...SIZE, data, x: 'k', y: 'v', onGeometry });
+  expect(onGeometry.mock.calls).toEqual([[geometryOf(easy)]]);
+  expect(
+    geometryOf(easy)!
+      .items()
+      .map(i => i.row),
+  ).toEqual([0]);
+  const roomless = barChart(host(), { data, x: 'k', y: 'v', onGeometry });
+  expect(geometryOf(roomless)).toBeUndefined();
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  roomless.update(SIZE);
+  expect(onGeometry).toHaveBeenCalledTimes(2);
+  easy.update({ width: 0, height: 0 });
+  expect(onGeometry.mock.lastCall).toEqual([undefined]);
+});
+
+test("geometry() reports a Buffer written in place, whose slice() is a view, and not one that isn't", () => {
+  const y = Buffer.from([1]);
+  const got: (Geometry | undefined)[] = [];
+  const values = () => got.map(g => g!.items()[0]!.value);
+  const marks = () => [bar({ x1: [1], x2: [2], y: y.subarray(), color: 'red', label: 'a' })];
+  const chart = plot(host(), {
+    ...SIZE,
+    x: { domain: [0, 3], label: '' },
+    y: { domain: [0, 2], label: '' },
+    marks: marks(),
+    use: [geometry(g => got.push(g))],
+  });
+  chart.update({ marks: marks() });
+  expect(got).toHaveLength(1);
+  y[0] = 2;
+  chart.update({ marks: marks() });
+  y[0] = 3;
+  expect(values()).toEqual([1, 2]);
+});

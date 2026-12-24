@@ -166,6 +166,9 @@ importers:
         specifier: workspace:*
         version: link:../packages/core
     devDependencies:
+      '@ai-sdk/react':
+        specifier: 4.0.191
+        version: 4.0.191(react@19.3.1)(zod@4.6.7)
       '@astrojs/check':
         specifier: 0.9.12
         version: 0.9.12(prettier@3.10.1)(typescript@5.9.3)
@@ -236,6 +239,9 @@ importers:
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
+      '@types/react':
+        specifier: 18.3.0
+        version: 18.3.0
       '@vitest/browser-playwright':
         specifier: ^5.1.1
         version: 5.1.1(playwright@1.65.1)(vite@8.3.8(@types/node@24.19.2)(yaml@2.9.1))(vitest@5.1.1)
@@ -248,6 +254,9 @@ importers:
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
       vitest:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@24.19.2)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(happy-dom@21.0.4)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.19.2)(yaml@2.9.1))
@@ -256,7 +265,7 @@ importers:
     dependencies:
       vue:
         specifier: 3.4.0
-        version: 3.4.0(typescript@7.0.2)
+        version: 3.4.0(typescript@5.9.3)
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -273,14 +282,26 @@ importers:
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
       vitest:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@24.19.2)(@vitest/browser-playwright@5.1.1)(@vitest/ui@5.1.1)(happy-dom@21.0.4)(jsdom@31.0.1)(vite@8.3.8(@types/node@24.19.2)(yaml@2.9.1))
+      vue-tsc:
+        specifier: ^3.3.14
+        version: 3.3.14(typescript@5.9.3)
 
 packages:
 
   '@ai-sdk/gateway@4.0.159':
     resolution: {integrity: sha512-TDnLuDYTrEIGPBKSpxY0ZMXBu3VausRr4eEIx9sB70iqYJeNG2cmMaGsAJFWPF/uKyErCVbyjf/Ee+UURtFbbA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
+
+  '@ai-sdk/mcp@2.0.107':
+    resolution: {integrity: sha512-TqbxKYaEpRE7jTg/6sSeuEQIyP/MzyjccEaDMPxJIGT7GBCWV346UpN/aAKJQWhT/B9OrFmpem3rAlguZKaTyA==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -294,6 +315,12 @@ packages:
   '@ai-sdk/provider@4.0.39':
     resolution: {integrity: sha512-jRvAhvW23+TeMGVCME2WGejP/TjzyDg7TplUep3t8HcEYnC2/8zqhCy9RRrjjVs1ljcygABZ8pQ21MbCRdF01w==}
     engines: {node: '>=22'}
+
+  '@ai-sdk/react@4.0.191':
+    resolution: {integrity: sha512-c0YT1F+ReLftaOrumT6XnCW/RmbWt8J7DnS7Hzhq68if7ok067rr/6lR5Je9D3un6DC0Zf1+hMXMGMc7DEfuRA==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      react: ^18 || ~19.0.1 || ~19.1.2 || ^19.2.1
 
   '@astrojs/astro2tsx@0.1.4':
     resolution: {integrity: sha512-5dJqY4i1AlXxcsSFHkaegnrgdVs9J4U93y/YF0xmvmSOcNYVQnf4db3IhvqHZ5v8biLPlPlFmlYsqHj0c4/ZSA==}
@@ -1403,10 +1430,16 @@ packages:
   '@types/node@24.19.2':
     resolution: {integrity: sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ==}
 
+  '@types/prop-types@15.7.15':
+    resolution: {integrity: sha512-F6bEyamV9jKGAFBEmlQnesRPGOQqS2+Uwi0Em15xenOxHaf2hv6L8YCVn3rPdPJOiJfPiCnLIRyvwVaqMY3MIw==}
+
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
     peerDependencies:
       '@types/react': ^19.3.0
+
+  '@types/react@18.3.0':
+    resolution: {integrity: sha512-DiUcKjzE6soLyln8NNZmyhcQjVv+WsUIFSqetMN0p8927OztKT4VTfFTqsbAi5oAGIcgOmOajlfBqyptDDjZRw==}
 
   '@types/react@19.3.0':
     resolution: {integrity: sha512-N0rFCuH9YoxG9/m61l9MfpJKfmLOVU0em7ipIz6TRgSSkvReLB9vL85GB+yr8Bs5leqpvg96JSwF4ZS1s4viQg==}
@@ -2552,6 +2585,15 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
+  swr@2.5.1:
+    resolution: {integrity: sha512-BRw55e8r0B7SpDN20CAzoQAHl7y1yP7/Zt7oqUjMv0vSt2u2Xnkm88Ws+VypbV9BXHQVuSuyVq7zMjO16wSExw==}
+    peerDependencies:
+      react: ^16.11.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  throttleit@2.1.0:
+    resolution: {integrity: sha512-nt6AMGKW1p/70DF/hGBdJB57B8Tspmbp5gfJ8ilhLnt7kkr2ye7hzD6NVG8GGErk2HWF34igrL2CXmNIkzKqKw==}
+    engines: {node: '>=18'}
+
   tiny-inflate@1.0.3:
     resolution: {integrity: sha512-pkY1fj1cKHb2seWDy0B16HeWyczlJA9/WW3u3c4z/NiWDsO3DOU5D7nhTLE9CF0yXv/QZFY7sEJmj24dK+Rrqw==}
 
@@ -2727,6 +2769,11 @@ packages:
         optional: true
       uploadthing:
         optional: true
+
+  use-sync-external-store@1.7.0:
+    resolution: {integrity: sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
   verkit@0.5.0:
     resolution: {integrity: sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g==}
@@ -3055,6 +3102,14 @@ snapshots:
       '@vercel/oidc': 3.2.0
       zod: 4.6.7
 
+  '@ai-sdk/mcp@2.0.107(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.86(zod@4.6.7)
+      cross-spawn: 7.1.2
+      pkce-challenge: 5.0.2
+      zod: 4.6.7
+
   '@ai-sdk/provider-utils@5.0.86(zod@4.6.7)':
     dependencies:
       '@ai-sdk/provider': 4.0.39
@@ -3066,6 +3121,18 @@ snapshots:
   '@ai-sdk/provider@4.0.39':
     dependencies:
       json-schema: 0.4.0
+
+  '@ai-sdk/react@4.0.191(react@19.3.1)(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/mcp': 2.0.107(zod@4.6.7)
+      '@ai-sdk/provider': 4.0.39
+      '@ai-sdk/provider-utils': 5.0.86(zod@4.6.7)
+      ai: 7.0.186(zod@4.6.7)
+      react: 19.3.1
+      swr: 2.5.1(react@19.3.1)
+      throttleit: 2.1.0
+    transitivePeerDependencies:
+      - zod
 
   '@astrojs/astro2tsx@0.1.4':
     dependencies:
@@ -3898,9 +3965,16 @@ snapshots:
     dependencies:
       undici-types: 7.24.6
 
+  '@types/prop-types@15.7.15': {}
+
   '@types/react-dom@19.3.0(@types/react@19.3.0)':
     dependencies:
       '@types/react': 19.3.0
+
+  '@types/react@18.3.0':
+    dependencies:
+      '@types/prop-types': 15.7.15
+      csstype: 3.2.4
 
   '@types/react@19.3.0':
     dependencies:
@@ -4228,11 +4302,11 @@ snapshots:
       '@vue/shared': 3.5.46
       csstype: 3.2.4
 
-  '@vue/server-renderer@3.4.0(vue@3.4.0(typescript@7.0.2))':
+  '@vue/server-renderer@3.4.0(vue@3.4.0(typescript@5.9.3))':
     dependencies:
       '@vue/compiler-ssr': 3.4.0
       '@vue/shared': 3.4.0
-      vue: 3.4.0(typescript@7.0.2)
+      vue: 3.4.0(typescript@5.9.3)
 
   '@vue/server-renderer@3.5.46':
     dependencies:
@@ -5192,6 +5266,14 @@ snapshots:
       picocolors: 1.1.1
       sax: 1.6.1
 
+  swr@2.5.1(react@19.3.1):
+    dependencies:
+      dequal: 2.0.3
+      react: 19.3.1
+      use-sync-external-store: 1.7.0(react@19.3.1)
+
+  throttleit@2.1.0: {}
+
   tiny-inflate@1.0.3: {}
 
   tinybench@6.2.4: {}
@@ -5326,6 +5408,10 @@ snapshots:
       node-fetch-native: 1.6.7
       ofetch: 1.5.1
       ufo: 1.6.4
+
+  use-sync-external-store@1.7.0(react@19.3.1):
+    dependencies:
+      react: 19.3.1
 
   verkit@0.5.0: {}
 
@@ -5492,15 +5578,15 @@ snapshots:
       '@vue/language-core': 3.3.14
       typescript: 5.9.3
 
-  vue@3.4.0(typescript@7.0.2):
+  vue@3.4.0(typescript@5.9.3):
     dependencies:
       '@vue/compiler-dom': 3.4.0
       '@vue/compiler-sfc': 3.4.0
       '@vue/runtime-dom': 3.4.0
-      '@vue/server-renderer': 3.4.0(vue@3.4.0(typescript@7.0.2))
+      '@vue/server-renderer': 3.4.0(vue@3.4.0(typescript@5.9.3))
       '@vue/shared': 3.4.0
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 5.9.3
 
   vue@3.5.46(typescript@5.9.3):
     dependencies:

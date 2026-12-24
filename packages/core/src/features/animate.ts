@@ -1,7 +1,7 @@
 import { context } from '../blank.js';
 import type { Feature, Painter } from '../types.js';
 import { kinded } from './kinds.js';
-import { EASE, eases, repaints, replays, settles, WAIT } from './unprinted.js';
+import { EASE, eases, moves, repaints, replays, settles, WAIT } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
 const REPAINT_BUDGET = 6;
@@ -110,6 +110,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       win.cancelAnimationFrame(frame);
       frame = 0;
       entering = false;
+      moves.delete(chart);
       shown = undefined;
       from.width = to.width = 0;
       try {
@@ -146,6 +147,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       if (!drawn) show(0);
       jump = () => tick(Infinity);
       frame = win.requestAnimationFrame(tick);
+      if (!entering) moves.set(chart, { duration });
     };
     // 'copy' replaces the canvas with what is drawn, so the pictures need no clearing first.
     const blend = (mix: (t: number) => void) => (t: number) => {

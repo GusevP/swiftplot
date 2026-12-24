@@ -69,6 +69,7 @@ test('a filter hides the cards without its tag and the groups left empty', async
     'Values written on bars',
     'Bars lying down',
     'Stacked bars with a line',
+    'Your own nodes on stacked bars',
   ]);
   await expect(page.locator('.group:visible h2')).toHaveText(['Area', 'Bar']);
 

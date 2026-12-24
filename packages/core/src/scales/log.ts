@@ -36,7 +36,7 @@ const lg = (v: number, base: number) => {
 };
 const baseOf = (axis: Axis) => (axis as LogAxis).base;
 const to = (v: number, axis: Axis) => (v > 0 ? lg(v, baseOf(axis)) : NaN);
-const from = (v: number, axis: Axis) => baseOf(axis) ** v;
+export const from = (v: number, axis: Axis) => baseOf(axis) ** v;
 /** The values each column col() returned was made from. */
 export const originals = new WeakMap<Col, Col>();
 function col(this: LogAxis, values: Col): number[] | Float64Array {

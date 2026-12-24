@@ -1,3 +1,4 @@
+import { useChat } from '@ai-sdk/react';
 import type { InferUITools, UIDataTypes, UIMessage } from 'ai';
 import { ChartPart } from './chart-part';
 import type { showChart } from './show-chart';
@@ -16,4 +17,9 @@ export function Messages({ messages }: { messages: ChatMessage[] }) {
       )}
     </div>
   ));
+}
+
+export function Chat() {
+  const { messages } = useChat<ChatMessage>();
+  return <Messages messages={messages} />;
 }

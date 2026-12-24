@@ -24,6 +24,11 @@ export const noHit = (mark: Mark): Mark => ({
   options: { ...mark.options, noHit },
 });
 
-/** A mark that is no row of any series: no hit, no row, and a select that does nothing, as one left out would paint those rows. */
-export const quiet = (mark: Mark): Mark =>
-  wrapped(mark, p => ({ ...p, hit: undefined, row: undefined, select: () => {} }));
+/**
+ * A mark that is no row of any series: no hit, no row, no item of a geometry, and a select that does nothing, as one left
+ * out would paint those rows.
+ */
+export const quiet = (mark: Mark): Mark => ({
+  ...wrapped(mark, p => ({ ...p, hit: undefined, row: undefined, select: () => {} })),
+  inputs: undefined,
+});

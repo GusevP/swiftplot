@@ -166,6 +166,7 @@ export function gpuRows(
   const [x0, y0] = [first(x), first(y)];
   const zero = (at: number) => (at < x.length ? x0 : y0);
   return {
+    source: columns,
     release(gl: WebGL2RenderingContext) {
       const held = holds.get(gl);
       if (!held) return;

@@ -3,7 +3,7 @@ import { annotate, CROWD, turned, type Crowd } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, spacing, stack } from '../transforms.js';
-import type { Col, Hit, Label, Mark, Prepared, View } from '../types.js';
+import type { Col, Hit, Label, Mark, MarkColumns, Prepared, View } from '../types.js';
 import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
@@ -14,6 +14,7 @@ import {
   focused,
   gpuRows,
   pitch,
+  slid,
   type Blend,
   type Part,
   type Slot,
@@ -387,6 +388,12 @@ function boxes(
   return box;
 }
 
+const atRest: NonNullable<Mark['boxes']> = (view, columns, options) => {
+  const { slot } = options as Laid;
+  const of = { ...options, slot: slot && { ...slot, at: columns.at } } as Laid;
+  return [boxes(cut(of, columns as MarkColumns & Bounds, view), view, gapsOf(of, view.dpr))];
+};
+
 /** Each bar's box across as drawn in this view, the value axis left at 0. A lying bar needs `oy` and `ky`. */
 const acrossBoxes = (o: BarOptions, own: Bounds, view: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>) =>
   boxes(
@@ -428,6 +435,29 @@ export function laidBars(o: Pick<BarOptions, 'color' | 'horizontal' | 'maxWidth'
     part: (view: View) => barPart(l, view),
   };
 }
+
+/** Error bars laid in a slot of each category, as `laidBars` lays bars `band` of their category wide. */
+export type Standing = Pick<BarOptions, 'color' | 'maxWidth'> & {
+  slot: number;
+  of: number;
+  band?: number;
+  share?: number;
+};
+
+/** Where error bars with these options stand among the bars laid at `at`: moved as a cap moves those, or with `share` on them. */
+export const footing = (o: Standing, at: Col) => {
+  const lying = 'y' in o;
+  const slot = { at, slot: o.slot, of: o.of, width: o.band };
+  return {
+    /** How many units along a cap moves them in this view. */
+    place: ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
+      slid(o.maxWidth, lying ? ky! : kx, dpr, slot),
+    bars:
+      o.share === undefined
+        ? undefined
+        : laidBars({ color: o.color, horizontal: lying, maxWidth: o.maxWidth }, slot),
+  };
+};
 
 /**
  * `paced`: each row reads at least the chart's category about its x as well, the `pitch` holding() is given, or `paced`
@@ -796,6 +826,16 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
       drawnX: (view: Pick<View, 'ox' | 'kx' | 'dpr'>) => columns(acrossBoxes(o, own, view), 4, 2, view),
     }),
     ...(said && !flat && { above: 16 }),
+    inputs: {
+      kind: 'bar',
+      valueAxis: flat ? 'x' : 'y',
+      columns: {
+        ...own,
+        value: value ?? (flat ? x2 : y2),
+        at: o.maxWidth === undefined ? undefined : (o as Laid).slot?.at,
+      },
+    },
+    boxes: atRest,
     prepare(view, previous) {
       const { ctx } = view;
       if (previous) movePick(ctx.canvas, previous.options, o);
@@ -882,6 +922,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
       };
     },
     gl: {
+      source: [...rows.source, runs],
       webgl,
       layer: glLayer,
       under: true,

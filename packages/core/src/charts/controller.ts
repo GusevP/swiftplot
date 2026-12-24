@@ -1,5 +1,5 @@
 import { plot } from '../chart.js';
-import { equal } from '../equal.js';
+import { equal, plain } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
 import { xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
@@ -8,9 +8,11 @@ import { linked, relayed, type LinkedOptions } from '../features/linked.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
+import type { RowsOf } from '../features/geometry.js';
 import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
 import { reachIn } from '../shared.js';
+import { registry, unregistered } from './registry.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { zoneOfAxis } from '../scales/time.js';
@@ -42,6 +44,7 @@ type Passed =
   | 'onClick'
   | 'onPointerChange'
   | 'onLayout'
+  | 'onGeometry'
   | 'onHover'
   | 'reach'
   | 'sync';
@@ -58,6 +61,8 @@ export type Built = {
   rowKey?: (x: number) => number | undefined;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
+  /** The data behind all the rows of `mark`, as `swiftplot/geometry` reads it both ways: left out, no item has a row. */
+  rowsOf?: RowsOf;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
   /** Whether x, a number axis only as no rows have given it a kind yet, reads `xAxis.ticks` that are not numbers as dates. */
@@ -80,6 +85,45 @@ export type EasyChart<P> = {
    * One computed-style read of the element, plus one per distinct `var()` or `light-dark()` colour the chart draws.
    */
   refresh(): void;
+};
+
+/** Where the options stand whose type takes null, by path from the chart's name; the x is boxPlotChart's. */
+const NULLS = /^(box\w+\.x|\w+\.(data|focused|pointer|selected|(tooltip|a11y|table(\.tip)?)\.missing))$/;
+/** The options whose list holds options; any other list is data, which can be a million rows long. */
+const LISTS = /^\w+\.(rules|zones|lines|bars|y2?(Lines|Bars)?)$/;
+/**
+ * Plain props with every other null in a data property read as left out, in plain nested options too; the same object
+ * where there is none. It runs no getter and hands on an instance of a class as it is. At the top the key stays, as
+ * undefined, so that update() clears the option. `path` starts at the chart's name, so that a name the app gives a
+ * series or a node is never taken for an option; `deep` reaches a rule's text and ends a cycle.
+ */
+export const without = <T>(v: T, path: string, deep = 5): T => {
+  const list = Array.isArray(v);
+  if (
+    !deep ||
+    !plain(v) ||
+    /^\w+\.data$/.test(path) ||
+    (/^\w+\.sync/.test(path) && isLink(v)) ||
+    (list && !LISTS.test(path))
+  )
+    return v;
+  const all = Object.getOwnPropertyDescriptors(v) as PropertyDescriptorMap;
+  let same = true;
+  for (const [k, d] of Object.entries(all)) {
+    if (!('value' in d)) continue;
+    const was = v[k];
+    const at = path + '.' + k;
+    const none = was === null && !list && !NULLS.test(at);
+    d.value = none ? undefined : without(was, at, deep - 1);
+    if (none && deep < 5) delete all[k];
+    same &&= Object.is(d.value, was);
+  }
+  return same
+    ? v
+    : Object.defineProperties(
+        (list ? [] : Object.create(Object.getPrototypeOf(v) as object | null)) as T,
+        all,
+      );
 };
 
 const STATE = ['view', 'hidden', 'selected', 'pointer', 'focused'] as const;
@@ -111,7 +155,7 @@ export const syncOf = (name: string, s: unknown): { key: string | Link; view: bo
     throw new TypeError(`${name}: sync takes a string, a link from sync() or { key, view }`);
   return { key, view: !!view };
 };
-const AXISLESS = ['polar', 'blank'];
+export const axisless = (b: Built) => b.options.frame === 'polar' || b.options.frame === 'blank';
 /**
  * Checked at every build and update, as `focused`, `reach` and `sync` alone rebuild nothing; without a build, only
  * what the props take, ahead of the build that is checked once made.
@@ -120,20 +164,27 @@ export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach' | 'sync'>
   if (b?.unfocused && p.focused != null) throw new Error(b.unfocused);
   focusOf(name, p.focused);
   reachIn(name, p.reach);
-  if (syncOf(name, p.sync) && b && AXISLESS.includes(b.options.frame!))
+  if (syncOf(name, p.sync) && b && axisless(b))
     throw new Error(`${name}: sync does not apply, as there is no x axis`);
 };
+/** What the core takes of them as it is. */
+export const CORE = [...STATE, 'onHiddenChange', 'onViewChange'] as const;
 export const PASSED = new Set<string>([
-  ...STATE,
-  'onHiddenChange',
+  ...CORE,
   'onPointerChange',
   'onClick',
-  'onViewChange',
   'onLayout',
+  'onGeometry',
+  // The wrappers' own, for an overlay's nodes: told before onLayout, and never missing its import aloud.
+  'onOverlayGeometry',
   'onHover',
   'reach',
   'sync',
 ]);
+
+/** Tells of an `onGeometry` that the import would have called: not on a chart without axes, which never calls it. */
+export const ungeometric = (name: string) =>
+  unregistered(name, 'onGeometry', 'geometry', 'it is never called');
 
 /** As the core keeps a mark: by key, type and options. */
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
@@ -155,7 +206,7 @@ export function create<P extends ControllerProps>(
   build: Build<P>,
   name = 'chart',
 ): EasyChart<P> {
-  let props = initial;
+  let props = without(initial, name);
   let read: Read | undefined;
   const readSource = (p: P): Read => {
     const lengths = lengthsOf(p.data);
@@ -204,7 +255,7 @@ export function create<P extends ControllerProps>(
   const hovering = hovers(() => props.onHover && onHover, undefined, byX);
   const clicking = clicks(() => props.onClick && onClick, undefined, byX);
   const pointing = pointers(() => props.onPointerChange);
-  const reached = reaching(() => props.reach ?? undefined);
+  const reached = reaching(() => props.reach);
   // Installed on a chart only while a list is given, as focusing() changes how the legend and the pointer share the
   // focus; track() keeps what they focus meanwhile for it to start from.
   const lit = focusing();
@@ -271,6 +322,17 @@ export function create<P extends ControllerProps>(
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
   let click: ReturnType<typeof clicking>;
+  let geometry: ReturnType<NonNullable<typeof registry.geometry>['for']> | undefined;
+  // Read at each use, as an app may load the import after the chart.
+  const surveyed = () => (geometry ??= registry.geometry?.for(() => props));
+  let missed = false;
+  const survey: Feature = c => {
+    surveyed()?.open(c);
+    // First of the reports also with no import yet, so that once it is loaded an onLayout in `use` reads its own draw.
+    c.onReport(() => surveyed()?.draw(c, built.rowsOf));
+    return { destroy() {} };
+  };
+  const using = (features: readonly Feature[]) => [survey, ...features, keep, lights, links];
   const keep: Feature = c => {
     overlay ??= internals?.overlay;
     if (overlay) c.overlay = overlay;
@@ -279,7 +341,11 @@ export function create<P extends ControllerProps>(
     click = clicking(c);
     pointing(c);
     reached(c);
-    return (laid = laying(c));
+    laid = laying(c);
+    c.onReport(() => {
+      if (!applying) report();
+    });
+    return laid;
   };
   let windowed: { x?: Span; y?: Span; y2?: Span } = {};
   const remember = (v: { x?: Span; y?: Span; y2?: Span }) => {
@@ -337,19 +403,31 @@ export function create<P extends ControllerProps>(
   };
   const onClick: NonNullable<Base['onClick']> = (hit, at) => props.onClick?.(hit && sourced(hit), at);
   const onLayout = (layout: Layout) => {
-    if (applying) pending.layout = layout;
-    else props.onLayout?.(layout);
+    pending.layout = layout;
   };
   const onHover = (hover: Hover | null) => {
     if (applying) pending.hover = hover;
     else tell(hover);
   };
-  // The hover waits for the work queued until here, as an update made from onLayout reports a newer one itself.
-  const flush = () => {
+  /** The geometry is published before the layout is told, and told after it if an update made from there told none newer. */
+  const report = () => {
     const { layout } = pending;
     delete pending.layout;
+    if (props.onGeometry && !surveyed() && !missed && !axisless(built)) {
+      missed = true;
+      ungeometric(name);
+    }
+    surveyed()?.commit(live ? internals : undefined, built.rowsOf, !!layout);
     try {
-      if (layout) props.onLayout?.(layout);
+      if (layout && !destroyed) props.onLayout?.(layout);
+    } finally {
+      if (!destroyed) geometry?.tell();
+    }
+  };
+  // The hover waits for the work queued until here, as an update made from onLayout reports a newer one itself.
+  const flush = () => {
+    try {
+      report();
     } finally {
       const { hover } = pending;
       if (!later.length) {
@@ -391,6 +469,8 @@ export function create<P extends ControllerProps>(
   let built: Built;
   let sent: Record<string, unknown>;
   let chart: Chart;
+  let destroyed = false;
+  let live = true;
   try {
     built = build(props, context({ source: (read = readSource(props)).source, theme, palette }));
     zone = zoneOf(built);
@@ -398,15 +478,13 @@ export function create<P extends ControllerProps>(
     sent = wanted(props, built);
     lightUp(setOf(props));
     linkUp(props, built);
-    chart = plot(el, { ...(sent as Options), use: [...built.use(), keep, lights, links] });
+    chart = plot(el, { ...(sent as Options), use: using(built.use()) });
   } catch (e) {
     themed.dispose();
     throw e;
   }
   if (props.view) remember(props.view);
   let down = built.down;
-  let destroyed = false;
-  let live = true;
   let held: readonly string[] = [];
 
   /** undo runs only when change() throws, as a throw from the callbacks flushed after it leaves the update applied. */
@@ -500,7 +578,7 @@ export function create<P extends ControllerProps>(
         chart = plot(el, {
           ...sent,
           ...carried(props, windowed),
-          use: [...built.use(), keep, lights, links],
+          use: using(built.use()),
         } as Options);
         live = true;
       } catch {}
@@ -539,7 +617,7 @@ export function create<P extends ControllerProps>(
         drop();
         lightUp(setOf(next));
         linkUp(next, b);
-        chart = plot(el, { ...want, ...carried(next, dest), use: [...uses, keep, lights, links] } as Options);
+        chart = plot(el, { ...want, ...carried(next, dest), use: using(uses) } as Options);
         live = true;
       } catch (e) {
         fail(e);
@@ -552,7 +630,7 @@ export function create<P extends ControllerProps>(
     const kept = { ...sent };
     for (const k of ['view', 'hidden'] as const) if (!(k in want)) delete kept[k];
     const partial: Record<string, unknown> = {};
-    for (const k of new Set([...Object.keys(kept), ...Object.keys(want)])) {
+    for (const k of Object.keys({ ...kept, ...want })) {
       if (!(k in want) && (STATE as readonly string[]).includes(k)) continue;
       const [was, now] = [kept[k], want[k]];
       // A theme replaced by an equal one is how an app asks for changed CSS variables to be read again.
@@ -594,7 +672,8 @@ export function create<P extends ControllerProps>(
     get overlay() {
       return (overlay ??= chart.overlay);
     },
-    update(partial) {
+    update(given) {
+      const partial = without(given, name);
       serial(() => {
         const next = { ...props, ...partial };
         const changed =

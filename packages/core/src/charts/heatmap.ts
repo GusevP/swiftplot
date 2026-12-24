@@ -34,6 +34,7 @@ type Picked = {
   values: Col;
   some: boolean;
   rowOf: (cell: number) => number | undefined;
+  indexed: () => ReturnType<typeof indexOf>;
 };
 
 const NAME = 'heatmapChart';
@@ -79,6 +80,22 @@ function defaultRamp(first: string, surface: string): ColorScale {
   });
   return plain;
 }
+
+/** The row each cell shows: the last of its own. */
+const owning = (rows: Iterable<number>, cellOf: (row: number) => number) => {
+  // Made when first asked for rather than beside the cells, which may be millions.
+  let owners: Map<number, number> | undefined;
+  return (cell: number) => {
+    if (!owners) {
+      owners = new Map();
+      for (const i of rows) owners.set(cellOf(i), i);
+    }
+    return owners.get(cell);
+  };
+};
+
+/** The cell of each row, -1 for none, and the row of each cell: apart from pick(), whose scope a held geometry would keep. */
+const indexOf = (at: Int32Array) => ({ at, of: owning(at.keys(), i => at[i]!) });
 
 function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Picked | undefined {
   const { kinds, fail, check, sole, read, numeric } = reader(s, NAME);
@@ -129,14 +146,16 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Pic
   const cellOf = (i: number) => rows.get(ys.values[i]!)! * columns.size + columns.get(xs.values[i]!)!;
   const cells = new Float64Array(columns.size * rows.size).fill(Number.NaN);
   for (const i of kept) cells[cellOf(i)] = values[i]!;
-  // Made on the first hit rather than beside cells, which may be millions long.
-  let owners: Map<number, number> | undefined;
-  const rowOf = (cell: number) => {
-    if (!owners) {
-      owners = new Map();
-      for (const i of kept) owners.set(cellOf(i), i);
+  let index: ReturnType<typeof indexOf> | undefined;
+  const indexed = () => {
+    if (index) return index;
+    const at = new Int32Array(s.length).fill(-1);
+    for (const i of kept) {
+      const cell = cellOf(i);
+      // NaN where the app has written a new place over the row's since the build.
+      if (cell >= 0) at[i] = cell;
     }
-    return owners.get(cell);
+    return (index = indexOf(at));
   };
   return {
     x: across,
@@ -144,7 +163,8 @@ function pick<R>(s: Source<R>, p: HeatmapFields<R>, locale: Base['locale']): Pic
     label: typeof value === 'string' ? value : 'value',
     values: cells,
     some: cells.some(Number.isFinite),
-    rowOf,
+    rowOf: owning(kept, cellOf),
+    indexed,
   };
 }
 
@@ -223,6 +243,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
     features,
     text,
     rowOf: (_, row) => picked?.rowOf(row),
+    rowsOf: m => (picked && m.key === 'heatmap' ? { rows: picked.indexed() } : undefined),
     unfocused: unfocused(NAME),
     adopt,
     use: () => {

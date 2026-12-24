@@ -208,7 +208,7 @@ export function sankeyOf(
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
   const holds = new WeakMap<
     WebGL2RenderingContext,
-    { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[] }
+    { vao: WebGLVertexArrayObject; buffers: WebGLBuffer[]; drawn?: string }
   >();
   // What lights up with a row: all that flows into it and all that flows out of it, however
   // many nodes away. For a link that is what feeds its source and what its target feeds.
@@ -418,13 +418,14 @@ export function sankeyOf(
     const strengths = new Float32Array(count);
     column(3, held.buffers[2]!, strengths, [[0, 1, 0]]);
     gl.bindVertexArray(null);
-    let drawn = '';
+    // With the buffers, as a mark that shares them has just emptied the strengths.
+    held.drawn = '';
     return {
       labels,
       annotate,
       paint(k, row, rest = 1) {
         const { vao, buffers } = held;
-        if (drawn !== (drawn = `${k} ${row} ${rest}`)) {
+        if (held.drawn !== (held.drawn = `${k} ${row} ${rest}`)) {
           for (let i = 0; i < links; i++) strengths[i] = strength(k, row, rest, n + i) * 0.45;
           for (let i = 0; i < n; i++) strengths[links + i] = strength(k, row, rest, i);
           gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]!);
@@ -484,7 +485,13 @@ export function sankeyOf(
         row,
       };
     },
-    gl: { webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
+    gl: {
+      webgl,
+      layer: glLayer,
+      from: GL_FROM,
+      prepare: prepareGl,
+      source: [],
+    },
     release(layer) {
       const held = layer && holds.get(layer.gl);
       if (!held) return;

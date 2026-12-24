@@ -25,8 +25,8 @@ chart again, or in React and Vue change the component's `key`.
 tooltip as a prop instead, which follows an update: see [The tooltip as a prop](#the-tooltip-as-a-prop).
 
 In Vue, `onHiddenChange`, `onViewChange` and `onPointerChange` below arrive as the `update:hidden`, `update:view` and
-`update:pointer` events, so `v-model:hidden` and the like work, and `onClick`, `onLayout` and `onHover` as `click`,
-`layout` and `hover`.
+`update:pointer` events, so `v-model:hidden` and the like work, and `onClick`, `onLayout`, `onGeometry` and `onHover` as
+`click`, `layout`, `geometry` and `hover`.
 
 ## Legend and hidden series
 
@@ -537,7 +537,7 @@ and in mode `'x'` a `snap` that finds the nearest row, or only the pointer's x i
 
 `chart.overlay` is an element over the whole chart, under its tooltip, for your own DOM: markers, labels, or a tooltip of
 your own with `tooltip()` left out. `onLayout` and `onHover` say where to put it, in CSS pixels from the chart's top left
-corner.
+corner, and `onGeometry` where each row was drawn: [Where a mark drew a row](#where-a-mark-drew-a-row).
 
 - `onLayout(layout)` gets `{ width, height, margin, frame }`, and on a chart with axes what each shows, `x`, `y` and `y2`
   as `{ domain, ticks }`, and the functions `xPx(x)`, `yPx(y, axis)`, `xValue(px)` and `yValue(px, axis)`, all in the
@@ -625,6 +625,169 @@ The overlay lets the pointer through. A child you give `pointer-events: auto`, s
   show from `onHover` is not taken away under the press. A pointer that leaves the chart, or whose press the browser
   cancels, reports `null` as usual, and new data of the hovered mark reports what is then under it. The
   built-in tooltip hides until the mouse or pen is released.
+
+## Where a mark drew a row
+
+`onLayout` turns values into pixels. It does not know how wide a bar came out, where it stands in its group or on what
+part of a stack it lies. `swiftplot/geometry` does: it gives the box each row was drawn in, so a label, a badge or a
+button of yours stands on the bar, the dot or the cell itself. This chart writes a label over each bar and moves it with
+the bar when the data changes:
+
+```js
+import { barChart } from 'swiftplot/charts';
+import 'swiftplot/geometry'; // once in the app
+
+let rows = [
+  { month: 'January', sales: 120 },
+  { month: 'February', sales: 180 },
+  { month: 'March', sales: 90 },
+];
+const chart = barChart(document.getElementById('chart'), {
+  data: rows,
+  x: 'month',
+  y: 'sales',
+  maxBarWidth: 40,
+  yAxis: { domain: [0, 220] },
+});
+const labels = rows.map(() => {
+  const label = chart.overlay.appendChild(document.createElement('span'));
+  label.style.cssText = 'position: absolute; transform: translate(-50%, -100%)';
+  return label;
+});
+
+chart.update({
+  onGeometry(geometry) {
+    const move = geometry?.transition;
+    labels.forEach((label, row) => {
+      const bar = geometry?.box('sales', row);
+      label.hidden = !bar;
+      if (!bar) return;
+      label.textContent = `${rows[row].sales} sold`;
+      label.style.transition = move ? `all ${move.duration}ms ${move.easing}` : 'none';
+      label.style.left = `${(bar.x1 + bar.x2) / 2}px`;
+      label.style.top = `${bar.y1}px`;
+    });
+  },
+});
+
+setTimeout(() => {
+  rows = rows.map(r => ({ ...r, sales: r.sales + 30 }));
+  chart.update({ data: rows });
+}, 1000);
+```
+
+A symbol under each stack and a total over it, in plain JavaScript, React and Vue:
+
+<GuideExample id="bar-geometry" />
+
+### Reading it and being told
+
+| Where                        | Read it                            | Be told                                                        |
+| ---------------------------- | ---------------------------------- | -------------------------------------------------------------- |
+| A chart from data, `mount()` | `geometryOf(chart)`                | the `onGeometry` prop                                          |
+| `plot()`                     | `geometryOf(chart)`                | `geometry(report)` in `use`                                    |
+| `<swift-plot>`               |                                    | `onGeometry` in the `props` of a spec set through the property |
+| React                        | the third argument of the children | the `onGeometry` prop                                          |
+| Vue                          | `geometry` of the slot             | `@geometry`                                                    |
+
+`geometryOf` and `geometry` come from `swiftplot/geometry`. The charts from data, `mount()`, `<Plot>` and the element
+need the import once in the app; `swiftplot/element/all` and the CDN files `swiftplot.charts.js` and
+`swiftplot.charts.global.js` have it, the second with both functions on `window.swiftplot`. An `onGeometry` given without
+the import logs that it needs it and is never called; React's third argument and Vue's `geometry` are `undefined` with
+no message.
+
+On `plot()` it is a feature, and nothing tells you of an `onGeometry` option written there by mistake. List it before
+`onLayout()` when the layout's callback reads `geometryOf(chart)`, as the features run in their order:
+
+```js
+import { bar, onLayout, plot } from 'swiftplot';
+import { geometry } from 'swiftplot/geometry';
+
+plot(el, {
+  x: { label: 'Week' },
+  y: { label: 'Sales' },
+  marks: [bar({ x: [1, 2, 3], y: [120, 180, 90], label: 'Sales', color: '#2563eb' })],
+  use: [geometry(now => console.log(now?.box('Sales', 1))), onLayout(layout => console.log(layout.width))],
+});
+```
+
+`onGeometry` is called after the first draw and after each change that moves a box, after `onLayout`; not for the pointer,
+the focus or an update to equal data, so state set from it does not loop. The first call comes before the chart function
+returns: set it with `update()`, as above, when it uses `chart`. Two more calls to expect:
+
+- One with every box where it was, when something else about them changed: which row a box belongs to, a missing value
+  that became a zero, or a colour.
+- One with `undefined`, when a chart that had a geometry has none any more, as when it shrinks to no room.
+
+### What a row drew
+
+| Kind       | Drawn by                       | `box`                                                                           | `value`                                                 | Row                          |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------- |
+| `bar`      | bars                           | the bar as drawn, after the cap, the gap and the dodge; a stack's segment alone | the row's own, not the stack's or a running total       | `row`                        |
+| `bin`      | `histogramChart`               | the bin's bar, with the bin's ends in `x0` and `x1`                             | what the bar shows: a count, a running count or a share | `rowsOf`                     |
+| `dot`      | a scatter, `dots()`, `ticks()` | the square its radius reaches; of a tick, its own stroke                        | its y                                                   | `row`                        |
+| `point`    | lines and areas                | its marker, or a box of no size on the point; in a stack on the stacked line    | the row's own                                           | `row`                        |
+| `errorBar` | error bars                     | from cap to cap and end to end                                                  | the value it stands on, or `null`                       | `row`                        |
+| `box`      | `boxPlotChart`, `box()`        | from the first quartile to the third                                            | the median                                              | `rowsOf`; `row` with `box()` |
+| `candle`   | candlesticks                   | from the open to the close                                                      | the close                                               | `row`                        |
+| `cell`     | heatmaps                       | the cell without the gap beside it                                              | the cell's                                              | `row`                        |
+
+- `box(series, row)` is the box of what a row of a series drew. A series goes by the name of its field, or by its value in
+  long data. A function goes by its `label`, else `y1`, `y2` by its place, past an ID a field has: with
+  `y: [r => r.sales, 'y1']` it is `'y2'`. A `label` already taken gets `' (2)'`, then `' (3)'`; `item.seriesId` is the ID
+  in use. A bare list of numbers goes by `'value'`, but in a histogram. A histogram's is `'count'`, that of candles
+  `'price'`, that of a box plot its `y` field and that of a heatmap its `value` field, or `'y'` and `'value'` where
+  those are functions. A mark goes by its `group`, else its `label`.
+- An error bar is not what `box(series, row)` gives: `keysOf(row)` gives the keys of all a row drew, each error bar after
+  what it stands on, and `box(key)` the box of one.
+- `items(series)` lists what touches the plot, each with its `key`, `kind`, `seriesId`, `box`, `ink`, `inView` and
+  `value`, and in a stack its `stack`. `plot` is the box of the plot itself.
+- `box` is where to anchor a node; `ink` is all that was painted, with a dot's ring, a candle's wick or a box's
+  whiskers, for a node that must cover nothing.
+- A `row` is an index in `data`. With marks of your own it is the row of the mark, and so it is under `mount()` and
+  `<Plot>` with the `spec()` of a chart from data. `plot(el, barChart.spec(props))` goes by the `data` of that first spec, also
+  after `chart.update(barChart.spec(next))`: where rows change places, use `barChart()` itself or make the plot again.
+- `rowsOf(key)` gives the rows of `data` behind an item, such as all those counted in a bin.
+- Where two rows give one cell of a heatmap, or one bar or one layer of a stacked area in long data, the last one is drawn
+  and the earlier has no box. Lines, other areas and dots draw both.
+- A segment of a stack with no value has a box of no height and the `value` `null`.
+- A row off the plot, zoomed out of view, has a box still, outside `plot`, and is not in `items()`: hide your node when the
+  box does not meet `plot`.
+- On a heatmap of more than 100,000 cells `items()` is slow. Ask for the cells you need by `box(series, row)`: the first
+  time for new data that goes through all of its rows, and then no more.
+
+A geometry never changes: a draw that differs makes another, and an equal one keeps it. A `key` holds in the one that gave
+it alone, so key a node of yours by its series and its row. `pieChart`, `funnelChart`, `radialBarChart`, `radarChart`,
+`sankeyChart`, `treemapChart` and `sunburstChart` have none, `undefined` everywhere and no call, and so has any chart
+before its first draw, with no room, or on the server. Rules, zones, the dot on a last value and outliers are no items.
+
+The boxes are where the chart laid things out, and the canvas paints them exactly but for two shapes: heatmap cells too
+small for a gap, under 8 px, are painted on whole device pixels, within one of their box, and a box plot's box of no
+height is painted 0.75 px shorter than its `ink` at each end. WebGL, which takes over on large data, may paint an edge one
+device pixel away, and gives a candle that closes where it opens no body.
+
+An app that writes over its numbers in place has to pass a new `dataVersion`, as for the chart itself: until then a geometry
+may hold the old numbers or the new. With `onGeometry`, or in the overlay of React or Vue, each geometry keeps the numbers
+of its own draw. With `geometryOf(chart)` alone it copies those of a series when you first ask for one of its boxes, and
+shows what was written over until then.
+
+### Moving with the chart
+
+`transition` is how the chart goes to these boxes from the last ones: `{ duration, easing }`, in milliseconds and as a CSS
+timing function, or `null` where it is there at once. Put it in the `transition` of your nodes, as the chart above does,
+and set `none` for `null`. A node has to stay the same one between updates, as a new one runs no transition.
+
+- It is given when an update of the data started an animation. Bars on the canvas move, each from its old place to its new
+  one, when nothing but bars changed and each series has as many as before. Everything else cross-fades over the same time,
+  while your node moves: a line that changed beside the bars or an error bar on them, more or fewer rows, a series of over
+  2,000 bars, or a chart that takes over 6 ms to draw.
+- It is `null` on the first draw, after a resize or a zoom, with `animate: false`, with reduced motion, in a hidden tab,
+  and for an update that comes within `duration` of the last or before the last animation has ended. With marks on WebGL
+  it is `null` too, unless those marks, the axes and the plot are as they were, and always while a sankey is on WebGL.
+- When the axis changes with the data, a bar and a node take different ways to the same end. Fix the domain where that
+  shows.
+- A focus, a title or a resize during the move ends the chart's own early, and the nodes go on to the end of theirs. The
+  two can also be a frame apart.
 
 ## Where to go next
 

@@ -3045,11 +3045,19 @@ test('a slot that comes and goes while an update is failing makes no other attem
   await nextTick();
   on.value = true;
   await nextTick();
-  const forwarded = { onLayout: expect.any(Function), onHover: expect.any(Function) };
+  const forwarded = {
+    onLayout: expect.any(Function),
+    onHover: expect.any(Function),
+    onOverlayGeometry: expect.any(Function),
+  };
   expect(calls.update).toEqual([{ label: 'B' }, forwarded]);
   on.value = false;
   await nextTick();
-  expect(calls.update).toEqual([{ label: 'B' }, forwarded, { onLayout: undefined, onHover: undefined }]);
+  expect(calls.update).toEqual([
+    { label: 'B' },
+    forwarded,
+    { onLayout: undefined, onHover: undefined, onOverlayGeometry: undefined },
+  ]);
   expect(onError).toHaveBeenCalledOnce();
 });
 
@@ -3973,3 +3981,48 @@ test('AreaChart, BarChart and ScatterChart take hit as a prop: false answers no 
   expect(await answers()).toEqual(['bar', 'dots', true]);
   for (const c of [...charts, area]) expect(c.el.querySelector('[hit]')).toBeNull();
 });
+
+test('a slot without swiftplot/geometry gets undefined for it and logs nothing, where @geometry logs once', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => error.mockRestore());
+  const slot = vi.fn(() => []);
+  const data = rows(() => 0.5);
+  const own = ref<object>({});
+  slotted(
+    LineChart,
+    () => ({ data, ...own.value }),
+    () => ({ default: slot }),
+  );
+  await nextTick();
+  const [scope] = slot.mock.lastCall as unknown as [object];
+  expect(scope).toEqual({
+    layout: expect.objectContaining({ frame: 'axes' }),
+    hover: null,
+    geometry: undefined,
+  });
+  expect(error).not.toHaveBeenCalled();
+  for (let i = 0; i < 2; i++) {
+    own.value = { onGeometry() {} };
+    await nextTick();
+  }
+  expect(error.mock.calls).toEqual([
+    [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
+  ]);
+});
+
+test('a null prop reads as left out on a LineChart, first and when set later, a null height taking the fallback', async () => {
+  const props = ref<object>({ lineWidth: null, height: null, theme: null });
+  const draw = (more: object) => ({ data: STILL, width: 200, animate: false, ...more });
+  const left = mount(LineChart, () => draw({}));
+  const r = mount(LineChart, () => draw(props.value));
+  const shot = (el: HTMLElement) => [el.clientHeight, canvasOf(el).toDataURL()];
+  expect(shot(r.el)).toEqual(shot(left.el));
+  expect(r.el.clientHeight).toBeGreaterThan(0);
+  props.value = { lineWidth: 6, height: 90, theme: 'dark' };
+  await nextTick();
+  expect(shot(r.el)).not.toEqual(shot(left.el));
+  props.value = { lineWidth: null, height: null, theme: null };
+  await nextTick();
+  expect(shot(r.el)).toEqual(shot(left.el));
+});
+const STILL = [1, 3, 2];

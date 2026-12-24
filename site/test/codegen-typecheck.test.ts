@@ -31,6 +31,7 @@ const paths = {
   'swiftplot/charts': ['../../packages/core/src/charts/index.ts'],
   'swiftplot/element': ['../../packages/core/src/element/index.ts'],
   'swiftplot/element/all': ['../../packages/core/src/element/all.ts'],
+  'swiftplot/geometry': ['../../packages/core/src/geometry.ts'],
   'swiftplot/loupe': ['../../packages/core/src/loupe.ts'],
   '@swiftplot/react': ['../../packages/react/src/index.ts'],
   '@swiftplot/vue': ['../../packages/vue/src/index.ts'],

@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-24
+
+### Behaviour that changes
+
+- React children are called with a third argument and the Vue slot with a third prop, `geometry`, `undefined` unless `swiftplot/geometry` is imported. With the import, an overlay renders once more after an update that changed the geometry inside the same domain, where `onLayout` alone did not call.
+- The CDN files `swiftplot.charts.js` and `swiftplot.charts.global.js` carry the import and grow by it: 123.7 → 130.2 and 123.7 → 130.2 KB gzipped (126,695 → 133,337 and 126,716 → 133,369 B).
+- An option given as `null` reads as left out on every chart from data, at build, by `update()` and in `.spec()`, nested ones too, and on `mount()`, `<Plot>`, the element, in a JSON spec and in React and Vue. On 0.20 some threw, such as `lineWidth`, `tickWidth`, `hit`, `loupe`, `dashFrom`, `radius`, `xAxis.maxTicks`, `font.weight` and `tooltip.interval`, some failed with an error of JavaScript's own, such as `sparkline`, `bins`, and `locale` in an update, and others drew something else, such as `yAxis.step`, `alpha`, `inner` and `shade`. `null` keeps its meaning in `data`, `focused`, `selected`, `pointer`, `missing` in `tooltip`, and in `a11y` and `table` on `mount()` and `<Plot>`, and the `x` of `boxPlotChart`. A rule of `{ x: null }`, which drew nothing since 0.17, throws `takes x, y or y2` as `{}` does, and beside a `y` or `y2` the `x` gives way. The rule holds for plain data properties of plain objects: a `null` from a getter or in an instance of a class does what it did on 0.20. `update()` with `null` resets the option, except the ones just named and the live state of `hidden` and `view`, which stays, as with `undefined`. A `null` in the data is untouched, and the marks and features of `plot()` read it as before.
+- Nothing else changes for a chart drawn before: no prop, default or throw but those of `null` above, and no pixel but those under Fixed.
+- CI holds `plot-line` at 14,705 B, as 0.20.0 did. The easy charts' entries carry what the import reads and the rule for `null`: `line-chart` 86.5 → 87.4 KB (88,562 → 89,534 B), `all-charts` 110.4 → 112.4 (113,093 → 115,059 B), `react-line-chart` 88.6 → 89.6, `vue-line-chart` 89.4 → 90.3, `element-line` 88.2 → 89.2, `element-all` 118.0 → 124.4 with the import in it, `react-plot` 44.2 → 44.7, `vue-plot` 44.9 → 45.4, `react-bare-plot` 38.1 → 38.7, `vue-bare-plot` 38.6 → 39.2, `plot-line-features` 25.2 → 25.3, and `cdn/swiftplot.js` 88.5 → 89.5 (90,640 → 91,692 B). A new entry, `geometry`, is `barChart` with `geometry` and `geometryOf`: 91.8 KB.
+
+### Added
+
+- `swiftplot/geometry`: where the chart drew each row, for a label, a badge or a button of your own on a bar, a dot, a point of a line, an error bar, a candle, a box or a cell. `geometry.box(series, row)` is its box in CSS pixels, after `maxBarWidth`, the dodge, the stack and the rounding to device pixels; `items()`, `keysOf(row)` and `rowsOf(key)` list what was drawn and the rows behind it, `ink` is all an item paints, and `plot` the plot's own box. For `lineChart`, `areaChart`, `barChart`, `scatterChart`, `comboChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` and `heatmapChart`, and the marks of `plot()` with axes; the other seven charts give `undefined`.
+- Read it with `geometryOf(chart)`, or be told of each change: `onGeometry` on the charts from data, `mount()`, `<Plot>`, the element and in React, `@geometry` in Vue, the third argument of React's children, `geometry` of Vue's slot, and `geometry(report)` in the `use` of `plot()`. `import 'swiftplot/geometry'` once in the app turns it on; `onGeometry` without it logs what it needs. `swiftplot/element/all` and the CDN files with the charts have it.
+- `geometry.transition`, the duration and the easing of the chart's own move or cross-fade to new data, or `null` where it is there at once, so a CSS transition on your nodes keeps time with the bars.
+
+### Fixed
+
+These apply without the import too.
+
+- On WebGL, dots whose array was written over in place no longer shift on a resize or a zoom.
+- On WebGL, a mark stays when its `noHit()` copy is removed, a sankey listed with its `noHit()` draws both, and candles removed and added back after their arrays were written over take their new opens.
+- Candles and boxes on a reversed axis: on a reversed y a candle's body and wick are no longer 1 device pixel tall on the canvas, and candles and boxes answer the pointer over their whole height, on the canvas and on WebGL; on a reversed x both take their width, where they were drawn and hit 1 device pixel wide. A box on a reversed y has its round corners, and its blend runs the way it is given. On other axes no pixel changes.
+
+### Docs
+
+- Interaction: Where a mark drew a row, with what each kind of chart gives and how to move your nodes with the bars. React and Vue, The custom element and `llms-full.txt` have it too. An example, Your own nodes on stacked bars.
+- Marks and plot(): the width of a bar takes a node's place from `geometry.box()`, and the formula for it is gone.
+
+### Migration notes
+
+- An app that works out where a capped or dodged bar stands from `xPx`, `maxBarWidth` and `devicePixelRatio` can go on; `geometry.box(series, row)` replaces the sum.
+
 ## 0.20.0 - 2026-12-22
 
 ### Behaviour that changes

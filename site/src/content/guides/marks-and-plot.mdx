@@ -298,10 +298,31 @@ the bars at 24 px:
 barChart(el, { data: rows, x: 'quarter', y: 'sales', series: 'region', maxBarWidth: 24 });
 ```
 
-An app that places its own nodes over dodged bars by their slots in data units, as `bands()` gives them, moves them
-with the cap. With `w` the width in CSS pixels a bar would have without it, from `onLayout`'s `xPx` at the slot's two
-edges, `yPx` where the bars lie, the factor is `k = Math.min(1, Math.max(maxBarWidth, 1 / devicePixelRatio) / w)`, as a
-bar keeps a device pixel, and a slot centred at `c` in a category centred at `m` stands at `m + (c - m) * k`.
+To place nodes of your own on the bars, ask the chart where each one is, with the cap, the dodge and the stack in it.
+`geometry.box(series, row)` gives a bar's box in CSS pixels, once `import 'swiftplot/geometry'` is in the app:
+
+```js
+import { barChart } from 'swiftplot/charts';
+import 'swiftplot/geometry';
+
+const chart = barChart(el, { data: rows, x: 'quarter', y: ['north', 'south'], maxBarWidth: 24 });
+const mark = chart.overlay.appendChild(document.createElement('span'));
+mark.textContent = '▼';
+mark.style.cssText = 'position: absolute; transform: translate(-50%, -100%)';
+
+chart.update({
+  onGeometry(geometry) {
+    const bar = geometry?.box('south', 0); // the south bar of the first row
+    mark.hidden = !bar;
+    if (!bar) return;
+    mark.style.left = `${(bar.x1 + bar.x2) / 2}px`;
+    mark.style.top = `${bar.y1}px`;
+  },
+});
+```
+
+[Where a mark drew a row](/guides/interaction#where-a-mark-drew-a-row) has the rest, for every chart with axes, and
+[Your own nodes on stacked bars](/examples/bar-geometry) puts a symbol under each stack and its total over it.
 
 ## Error bars
 

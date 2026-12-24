@@ -57,6 +57,17 @@ export function checkShape(shape: string, name = 'shape') {
     throw new RangeError(`${name} takes 'circle', 'square', 'triangle', 'star' or 'star4'`);
 }
 
+/** How far every edge lies from the middle, per unit of r: an outline w wide round the glyph is r grown by w / near. */
+const nearOf = (shape: DotShape) => {
+  if (shape === 'circle') return 1;
+  const [corner, inner] = GLYPHS[shape];
+  const half = Math.PI / corner;
+  return (inner * Math.sin(half)) / Math.hypot(inner * Math.cos(half) - 1, inner * Math.sin(half));
+};
+/** How much further than r a ring's outline reaches, in CSS pixels. */
+export const rimOf = ({ ring = 0, shape = 'circle' }: Pick<DotsOptions, 'ring' | 'shape'>) =>
+  ring / 2 / nearOf(shape);
+
 export function dots(o: DotsOptions): Mark {
   const { x, y, r, color, alpha = 1, shape = 'circle' } = o;
   checkShape(shape);
@@ -65,13 +76,8 @@ export function dots(o: DotsOptions): Mark {
   // Chromium's closePath() takes time in the length of the whole path; going on to the second corner closes the glyph, its first join mitred.
   const round = unit && [...unit, unit[0]!, unit[1]!];
   const glyph: [number, number, number] = shape === 'circle' ? [0, 0, 0] : GLYPHS[shape];
-  const [corner, inner] = glyph;
-  const half = Math.PI / corner;
-  // How far every edge lies from the middle, per unit of r: an outline w wide round the glyph is r grown by w / near.
-  const near = corner
-    ? (inner * Math.sin(half)) / Math.hypot(inner * Math.cos(half) - 1, inner * Math.sin(half))
-    : 1;
-  const buffers = new WeakMap<WebGL2RenderingContext, WebGLBuffer>();
+  const near = nearOf(shape);
+  const buffers = new WeakMap<WebGL2RenderingContext, [buffer?: WebGLBuffer, x0?: number, y0?: number]>();
   let widest = 0;
   let usable = 0;
   for (let i = 0; i < n; i++) {
@@ -138,9 +144,8 @@ export function dots(o: DotsOptions): Mark {
     programs.set(gl, u);
     // The offsets are subtracted in float64: a float32 attribute cannot hold e.g. millisecond timestamps.
     // They come from the data, not the domain, so a new view changes only the uniform and never the buffer.
-    const x0 = origin(x);
-    const y0 = origin(y);
-    let buffer = buffers.get(gl);
+    // Kept with the buffer, as the app may write over the columns.
+    let [buffer, x0 = origin(x), y0 = origin(y)] = buffers.get(gl) ?? [];
     if (!buffer) {
       const data = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
@@ -152,7 +157,7 @@ export function dots(o: DotsOptions): Mark {
       buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      buffers.set(gl, buffer);
+      buffers.set(gl, [buffer, x0, y0]);
     }
     const { ctx, kx, ox, ky, oy, dpr } = view;
     const [red, green, blue, opacity = 1] = rgba(ctx, color);
@@ -203,6 +208,7 @@ export function dots(o: DotsOptions): Mark {
   return {
     ...base('dots', o, [x], [y], [x]),
     ...(unit && { swatch: { shape } }),
+    inputs: { kind: 'dot', valueAxis: 'y', columns: { x, value: y, r } },
     overhang,
     reach(wx, wy) {
       const ends = [wx.lo, wx.hi, wy.lo, wy.hi].join();
@@ -316,11 +322,10 @@ export function dots(o: DotsOptions): Mark {
         ...answers(view),
       };
     },
-    gl: o.ring ? undefined : { webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
+    gl: o.ring ? undefined : { source: [x, y, r], webgl, layer: glLayer, from: GL_FROM, prepare: prepareGl },
     release(layer) {
-      const buffer = layer && buffers.get(layer.gl);
-      if (!buffer) return;
-      layer.gl.deleteBuffer(buffer);
+      if (!layer) return;
+      layer.gl.deleteBuffer(buffers.get(layer.gl)?.[0] as WebGLBuffer);
       buffers.delete(layer.gl);
     },
   };

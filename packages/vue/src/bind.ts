@@ -1,5 +1,6 @@
 import type { Hover, Layout } from 'swiftplot';
 import { equal, fallback, plain } from 'swiftplot/charts';
+import type { Geometry } from 'swiftplot/geometry';
 import {
   defineComponent,
   effect,
@@ -29,7 +30,10 @@ export type Mount<P> = (
   el: HTMLElement,
   props: P,
 ) => { update(partial: Partial<P>): void; destroy(): void; refresh(): void; readonly overlay: HTMLElement };
-/** Rendered over the chart, in its overlay, from its layout and what the pointer is over. */
+/**
+ * Rendered over the chart, in its overlay, from its layout, what the pointer is over and, once
+ * `import 'swiftplot/geometry'` is in the app, where the chart drew each row: undefined without it or without axes.
+ */
 export type OverlaySlot = (props: Shown) => unknown;
 export type Context = { slots: { default?: OverlaySlot } };
 /** Every chart prop but the callbacks, which are listeners. */
@@ -46,6 +50,7 @@ const LISTENERS = {
   onPointerChange: 'update:pointer',
   onBrush: 'brush',
   onLayout: 'layout',
+  onGeometry: 'geometry',
   onHover: 'hover',
 } as const;
 const HOST_ONLY = new Set<string>([
@@ -169,7 +174,7 @@ function sheet(el: HTMLElement) {
   first.observe(parent, { childList: true });
 }
 
-type Shown = { layout: Layout; hover: Hover | null };
+type Shown = { layout: Layout; hover: Hover | null; geometry: Geometry | undefined };
 
 const Overlay = defineComponent({
   props: ['shown', 'stale', 'slot'],
@@ -241,6 +246,8 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
       const overlay = shallowRef<HTMLElement>();
       const layout = shallowRef<Layout>();
       const hover = shallowRef<Hover | null>(null);
+      const geometry = shallowRef<Geometry>();
+      const geometryTo = (g: Geometry | undefined) => void (geometry.value = g);
       const applied = shallowRef<Props>();
       const attempted = shallowRef<Props>();
       let reported: Key | undefined;
@@ -278,12 +285,13 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         if (changed(applied.value, chartProps()).some(k => !callback(k))) return;
         // A chart with no room takes props without reporting their layout, and the core hides its root for as long.
         if (overlay.value!.parentElement!.style.visibility === 'hidden') return;
-        return { layout: layout.value, hover: hover.value };
+        return { layout: layout.value, hover: hover.value, geometry: geometry.value };
       };
       const stale = (was: Shown) =>
         attempted.value !== applied.value &&
         // A failed update may make the last good chart again, which reports the same layout as a new object.
         (JSON.stringify(was.layout) !== JSON.stringify(layout.value) ||
+          was.geometry !== geometry.value ||
           (!!was.hover && was.hover !== hover.value));
 
       const sync = () => {
@@ -291,7 +299,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         const el = host.value!;
         const style = hostStyle(attrs.style);
         const next = [props.width, props.height, attrs.class, attrs.id, style];
-        if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height === undefined)
+        if ((!bound || !equal(next, sizing)) && style.height === undefined && props.height == null)
           drop = fallback(el, install);
         sizing = next;
         // Without layout the core sizes the chart by the host's inline size, read again only on an update.
@@ -303,6 +311,8 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         slotted = !!slots.default;
         for (const [k, e] of Object.entries(LISTENERS))
           if (listens(e) || (slotted && (e === 'layout' || e === 'hover'))) now[k] = forward[k];
+        if (slotted) now.onOverlayGeometry = geometryTo;
+        else geometry.value = undefined;
         if (!now.onLayout) layout.value = undefined;
         if (!now.onHover) hover.value = null;
 
@@ -388,8 +398,8 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
             class: attrs.class,
             id: attrs.id,
             style: {
-              ...(props.width !== undefined && { width: `${props.width as number}px` }),
-              ...(props.height !== undefined && { height: `${props.height as number}px` }),
+              ...(props.width != null && { width: `${props.width as number}px` }),
+              ...(props.height != null && { height: `${props.height as number}px` }),
               ...hostStyle(attrs.style),
             },
           },

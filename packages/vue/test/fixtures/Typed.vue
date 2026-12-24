@@ -265,8 +265,11 @@ const hosts = [
       {{ hover.px }}
     </template>
   </Plot>
-  <LineChart :data="rows" x="date" y="api" v-slot="{ layout, hover }">
-    {{ layout.width.toFixed() }} {{ hover?.px }}
+  <BarChart :data="rows" x="date" y="api" @geometry="g => g?.box('api', 0)?.x1.toFixed()" />
+  <LineChart :data="rows" x="date" y="api" v-slot="{ layout, hover, geometry }">
+    {{ layout.width.toFixed() }} {{ hover?.px }} {{ geometry?.box('api', 0)?.x1.toFixed() }}
+    <!-- @vue-expect-error undefined without axes or without the import -->
+    {{ geometry.plot }}
     <!-- @vue-expect-error not in the layout -->
     {{ layout.nope }}
   </LineChart>

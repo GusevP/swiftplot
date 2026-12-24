@@ -1,6 +1,7 @@
 // Runs in Node, which has no DOM, against the built library that ships.
 import { deepStrictEqual, strictEqual } from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { runInThisContext } from 'node:vm';
 import * as charts from '../dist/charts/index.js';
 import * as lib from '../dist/index.js';
 
@@ -180,6 +181,18 @@ deepStrictEqual(
   'charts exports',
 );
 strictEqual(await import('swiftplot/charts'), charts, 'swiftplot/charts');
+const loggedBy = props => {
+  const logged = [];
+  const error = console.error;
+  console.error = m => logged.push(m);
+  try {
+    charts.barChart.spec({ data: [1, 2], ...props });
+  } finally {
+    console.error = error;
+  }
+  return logged;
+};
+strictEqual(loggedBy({ onGeometry() {} }).length, 1, 'onGeometry without swiftplot/geometry');
 const loupeSpec = (chart = charts.lineChart) => {
   const logged = [];
   const error = console.error;
@@ -198,6 +211,14 @@ deepStrictEqual(
 );
 deepStrictEqual(Object.keys(await import('swiftplot/loupe')), [], 'swiftplot/loupe exports');
 deepStrictEqual(loupeSpec(), [], 'loupe: true with swiftplot/loupe, in the registry the charts read');
+const geometry = await import('swiftplot/geometry');
+strictEqual(geometry, await import('../dist/geometry.js'), 'swiftplot/geometry');
+deepStrictEqual(Object.keys(geometry).sort(), ['geometry', 'geometryOf'], 'swiftplot/geometry exports');
+deepStrictEqual(
+  loggedBy({ onGeometry() {} }),
+  [],
+  'onGeometry with swiftplot/geometry, in the registry the charts read',
+);
 const element = await import('../dist/element/index.js');
 deepStrictEqual(Object.keys(element), ['define'], 'element exports');
 strictEqual(await import('swiftplot/element'), element, 'swiftplot/element');
@@ -297,9 +318,12 @@ const full = await import('../dist/cdn/swiftplot.charts.js');
 deepStrictEqual(loupeSpec(full.lineChart), [], 'cdn/swiftplot.charts.js registers the loupe');
 deepStrictEqual(
   Object.keys(full).sort(),
-  [...Object.keys(lib), ...Object.keys(charts), 'define'].sort(),
+  [...Object.keys(lib), ...Object.keys(charts), 'define', 'geometry', 'geometryOf'].sort(),
   'cdn/swiftplot.charts.js exports',
 );
+const script = readFileSync(new URL('../dist/cdn/swiftplot.charts.global.js', import.meta.url), 'utf8');
+const { geometry: made, geometryOf } = runInThisContext(`${script};swiftplot`);
+deepStrictEqual([typeof made, typeof geometryOf], ['function', 'function'], 'the CDN global has geometryOf');
 const { jsdelivr, unpkg } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 for (const path of [jsdelivr, unpkg]) readFileSync(new URL(`../${path}`, import.meta.url));
 
@@ -316,10 +340,9 @@ deepStrictEqual(
   [],
   'core entry imports no charts',
 );
+const imports = path => reached.has(new URL(`../dist/features/${path}`, import.meta.url).href);
+strictEqual(imports('geometry.js'), false, 'core entry imports no geometry');
 reached.clear();
 walk(new URL('../dist/charts/index.js', import.meta.url));
-strictEqual(
-  reached.has(new URL('../dist/features/loupe.js', import.meta.url).href),
-  false,
-  'charts entry imports no loupe',
-);
+strictEqual(imports('loupe.js'), false, 'charts entry imports no loupe');
+strictEqual(imports('geometry.js'), false, 'charts entry imports no geometry');

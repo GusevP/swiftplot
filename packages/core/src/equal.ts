@@ -42,7 +42,7 @@ function alike(a: Fields, b: Fields, data: boolean, seen: Seen): boolean {
  */
 export const sameData = (a: unknown, b: unknown) => same(a, b, true, new Map());
 
-const typed = (v: unknown): v is Float64Array =>
+export const typed = (v: unknown): v is Float64Array =>
   ArrayBuffer.isView(v) && typeof (v as Float64Array).length === 'number';
 
 type Fields = Record<string, unknown>;
@@ -64,7 +64,11 @@ const LONG = 1000;
 const long = (v: unknown): v is unknown[] =>
   Array.isArray(v) && v.length > LONG && [0, v.length >> 1, v.length - 1].every(i => i in v);
 
-const every = (a: ArrayLike<unknown>, b: ArrayLike<unknown>, eq: (a: unknown, b: unknown) => boolean) => {
+export const every = (
+  a: ArrayLike<unknown>,
+  b: ArrayLike<unknown>,
+  eq: (a: unknown, b: unknown) => boolean,
+) => {
   const n = a.length;
   if (n !== b.length) return false;
   for (let i = 0; i < n; i++) if (!Object.is(a[i], b[i]) && !eq(a[i], b[i])) return false;

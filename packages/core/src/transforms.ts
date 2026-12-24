@@ -1,6 +1,24 @@
 import type { Col, Span } from './types.js';
 
 /**
+ * The bin that counts a value, among ascending edges: it holds its lower edge, and the last bin also its upper one. -1
+ * for a value outside them, and for one that is not finite.
+ */
+export function binOf(edges: Col, v: number) {
+  if (!Number.isFinite(v)) return -1;
+  const n = edges.length - 1;
+  let a = 0;
+  let b = n + 1;
+  while (a < b) {
+    const mid = (a + b) >> 1;
+    if (edges[mid]! <= v) a = mid + 1;
+    else b = mid;
+  }
+  const at = v === edges[n] ? n - 1 : a - 1;
+  return at < n ? at : -1;
+}
+
+/**
  * Counts values per bin, as the bounds of one bar per bin. A bin holds its lower edge and the last bin
  * also its upper one; NaN, infinite values and values outside the edges are not counted.
  * @param values The values to count.
@@ -34,17 +52,8 @@ export function bin(values: Col, by?: number | Col) {
   const n = Math.max(edges.length - 1, 0);
   const y2 = new Float64Array(n);
   for (let i = 0; i < values.length; i++) {
-    const v = values[i]!;
-    if (!Number.isFinite(v)) continue;
-    let a = 0;
-    let b = n + 1;
-    while (a < b) {
-      const mid = (a + b) >> 1;
-      if (edges[mid]! <= v) a = mid + 1;
-      else b = mid;
-    }
-    const at = v === edges[n] ? n - 1 : a - 1;
-    if (at >= 0 && at < n) y2[at]!++;
+    const at = binOf(edges, values[i]!);
+    if (at >= 0) y2[at]!++;
   }
   return { x1: edges.subarray(0, n), x2: edges.subarray(1), y1: new Float64Array(n), y2 };
 }

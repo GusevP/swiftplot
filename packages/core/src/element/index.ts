@@ -1,6 +1,7 @@
 import { plain } from '../equal.js';
 import { fallback } from '../fallback.js';
 import type { EasyChart } from '../charts/controller.js';
+import type { Geometry, GeometryReport } from '../features/geometry.js';
 import type { ChartRef } from '../export.js';
 
 /** What `<swift-plot>` draws: a chart name given to `define()`, and that chart's props. */
@@ -65,6 +66,8 @@ const make = () =>
     #connected = false;
     #draws = 0;
     #unfallback: (() => void) | undefined;
+    /** What the app's onGeometry was given last, kept over a change of kind, which makes another chart. */
+    #geometry: Geometry | undefined;
 
     constructor() {
       super();
@@ -169,6 +172,19 @@ const make = () =>
               }
             }
           : f;
+      const given = props.onGeometry as GeometryReport | undefined;
+      const onGeometry =
+        typeof given === 'function'
+          ? (geometry: Geometry | undefined) => {
+              this.#geometry = geometry;
+              given(geometry);
+            }
+          : given;
+      const keep = () => {
+        if (!onGeometry) this.#geometry = undefined;
+        this.#applied = props;
+        this.#shown = want;
+      };
       try {
         if (kind === this.#kind) {
           const easy = this.#easy!;
@@ -182,18 +198,39 @@ const make = () =>
             ...Object.fromEntries(Object.keys(applied).map(k => [k, undefined])),
             ...RESET,
             ...props,
+            hidden: props.hidden ?? RESET.hidden,
+            view: props.view ?? RESET.view,
             onLayout: own(props.onLayout),
+            onGeometry: own(onGeometry),
             onHover: own(props.onHover),
           } as never);
           if (!live()) return;
         } else {
           const host = this.shadowRoot!.appendChild(this.ownerDocument.createElement('div'));
           host.style.height = '100%';
-          let easy: EasyChart<never>;
+          let easy: EasyChart<never> | undefined;
+          // A chart tells its first geometry before the element knows that it stays.
+          let making = true;
+          let made: Geometry | undefined;
+          const had = this.#geometry;
+          const tell = onGeometry as GeometryReport | undefined;
+          const first = (geometry: Geometry | undefined) => {
+            if (making) made = geometry;
+            else tell!(geometry);
+          };
           try {
-            easy = kind(host, props as never);
+            easy = kind(host, {
+              ...props,
+              onGeometry: typeof onGeometry === 'function' ? first : onGeometry,
+            } as never);
+            making = false;
+            // With no chart to replace, a throw from it fails the draw, as on the chart function itself.
+            if (made && !this.#easy && live()) tell!(made);
           } catch (e) {
+            easy?.destroy();
             host.remove();
+            // No chart gave it after all, unless a spec set from the callback has told a newer one.
+            if (made && this.#geometry === made) this.#geometry = had;
             throw e;
           }
           if (!live()) {
@@ -207,15 +244,14 @@ const make = () =>
           o.append(this.#slot);
           // Deliberate override: the chart asks the overlay whether it owns a hover or press, and contains() does not follow slots.
           o.contains = n => HTMLElement.prototype.contains.call(o, n) || this.contains(n);
+          this.#applied = props;
+          if (this.#geometry !== made) (own(tell) as GeometryReport | undefined)?.(made);
+          if (!live()) return;
         }
-        this.#applied = props;
-        this.#shown = want;
+        keep();
       } catch (e) {
         [failed, error] = [true, e];
-        if (committed && live()) {
-          this.#applied = props;
-          this.#shown = want;
-        }
+        if (committed && live()) keep();
       } finally {
         this.#drawing = outer;
       }

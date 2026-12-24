@@ -21,6 +21,7 @@ export function ticks(o: TicksOptions): Mark {
   return {
     ...base('ticks', o, [x], [y], [x]),
     oneShape: true,
+    inputs: { kind: 'dot', valueAxis: 'y', columns: { x, value: y } },
     // Only for a given width: a default tick on the plot's edge stays cut in half, as on 0.8.
     ...(o.width !== undefined && { overhang: width / 2 }),
     prepare({ ctx, dpr, ox, kx, oy, ky, left, top, width: wide, height }) {

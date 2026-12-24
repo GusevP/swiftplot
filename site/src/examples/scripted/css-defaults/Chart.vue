@@ -12,26 +12,7 @@ const months = [
   { month: 'Jun', web: 49, app: 42 },
 ];
 
-const brand = ref(false);
-const right = ref<ChartRef | null>(null);
-watch(brand, () => right.value?.refresh(), { flush: 'post' });
-</script>
-
-<template>
-  <div class="charts">
-    <button @click="brand = !brand">{{ brand ? 'Plain again' : 'Brand the right chart' }}</button>
-    <div style="display: flex; gap: 12px">
-      <div style="flex: 1; min-width: 0">
-        <BarChart :data="months" x="month" :y="['web', 'app']" :height="320" />
-      </div>
-      <section :class="{ brand }" style="flex: 1; min-width: 0">
-        <BarChart ref="right" :data="months" x="month" :y="['web', 'app']" stack :height="320" />
-      </section>
-    </div>
-  </div>
-</template>
-
-<style>
+const css = `
 .charts {
   --swiftplot-text: light-dark(#1e293b, #e2e8f0);
   --swiftplot-muted: light-dark(#64748b, #94a3b8);
@@ -48,4 +29,24 @@ watch(brand, () => right.value?.refresh(), { flush: 'post' });
   --swiftplot-legend-font-style: italic;
   font-family: Georgia, serif;
 }
-</style>
+`;
+
+const brand = ref(false);
+const right = ref<ChartRef | null>(null);
+watch(brand, () => right.value?.refresh(), { flush: 'post' });
+</script>
+
+<template>
+  <div class="charts">
+    <component :is="'style'">{{ css }}</component>
+    <button @click="brand = !brand">{{ brand ? 'Plain again' : 'Brand the right chart' }}</button>
+    <div style="display: flex; gap: 12px">
+      <div style="flex: 1; min-width: 0">
+        <BarChart :data="months" x="month" :y="['web', 'app']" :height="320" />
+      </div>
+      <section :class="{ brand }" style="flex: 1; min-width: 0">
+        <BarChart ref="right" :data="months" x="month" :y="['web', 'app']" stack :height="320" />
+      </section>
+    </div>
+  </div>
+</template>

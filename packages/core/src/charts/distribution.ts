@@ -4,7 +4,8 @@ import { box } from '../marks/box.js';
 import { blended } from '../paint.js';
 import { band } from '../scales/band.js';
 import { numberText } from '../text.js';
-import { bin, cumulate, fiveNumbers } from '../transforms.js';
+import { bin, binOf, cumulate, fiveNumbers } from '../transforms.js';
+import type { Col, MarkColumns } from '../types.js';
 import {
   defined,
   easyChart,
@@ -26,7 +27,7 @@ import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
 type HistogramInput = Axes &
   Base & { data?: unknown; x?: Field<never> } & Pick<HistogramProps<undefined>, 'bins' | 'cumulative'>;
 type Bins = ReturnType<typeof bin>;
-type Counts = { label: string; bins: Bins; digits: number };
+type Counts = { label: string; bins: Bins; digits: number; counted: { data: Col; edges: Col } };
 
 const HISTOGRAM = 'histogramChart';
 const MAX_BINS = 1_000_000;
@@ -60,9 +61,18 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
     throw new Error(`${HISTOGRAM}: ${formatNumber(by)} bins are over the limit of ${formatNumber(MAX_BINS)}`);
   const given = s.shape ? 'value' : named;
   const x = sole('x', given, check([['x', given]], ['x']));
-  const bins = bin(numeric(x, 'x').values, by);
-  return { label: typeof x === 'string' ? x : '', bins, digits: edgeDigits(bins) };
+  const data = numeric(x, 'x').values;
+  const bins = bin(data, by);
+  return {
+    label: typeof x === 'string' ? x : '',
+    bins,
+    digits: edgeDigits(bins),
+    // Both ends of the bins are views of one list, the edges.
+    counted: { data, edges: new Float64Array(bins.x2.buffer) },
+  };
 }
+
+const binAt = ({ data, edges }: MarkColumns, row: number) => binOf(edges!, data![row]!);
 
 export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length)
@@ -152,6 +162,10 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat],
     text: said,
     unfocused: unfocused(HISTOGRAM),
+    rowsOf: m =>
+      picked && m.key === 'histogram' && m.inputs?.columns.x1
+        ? { kind: 'bin', columns: picked.counted, group: binAt }
+        : undefined,
     adopt,
     use: () => {
       adopt();
@@ -170,6 +184,8 @@ type Boxes = {
   categories: string[];
   at: Float64Array;
   five: ReturnType<typeof fiveNumbers>;
+  /** The box of each row, -1 for a row in none. */
+  counted: { data: Col };
 };
 
 const BOX_PLOT = 'boxPlotChart';
@@ -207,17 +223,19 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
         );
     }
   }
-  const groups = new Map<number, number[]>();
+  const groups = new Map<number, { at: number; values: number[] }>();
   let categories = [''];
-  if (x != null) {
-    const by = read(x, 'the accessor x', 'x');
-    for (let i = 0; i < s.length; i++) {
-      const g = by.values[i]!;
-      if (!Number.isFinite(g)) continue;
-      const group = groups.get(g);
-      if (group) group.push(values[i]!);
-      else groups.set(g, [values[i]!]);
-    }
+  const by = x == null ? undefined : read(x, 'the accessor x', 'x');
+  const data = new Int32Array(s.length).fill(-1);
+  for (let i = 0; i < s.length; i++) {
+    const g = by ? by.values[i]! : 0;
+    if (!Number.isFinite(g)) continue;
+    let group = by && groups.get(g);
+    if (by && !group) groups.set(g, (group = { at: groups.size, values: [] }));
+    group?.values.push(values[i]!);
+    if (Number.isFinite(values[i])) data[i] = group?.at ?? 0;
+  }
+  if (by) {
     const name = namesOf(by.kind, by.categories, [by.values], true, locale);
     categories = Array.from(groups.keys(), name);
   }
@@ -227,9 +245,12 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
     label: typeof y === 'string' ? y : 'y',
     categories,
     at: Float64Array.from(categories, (_, i) => i),
-    five: fiveNumbers(x == null ? [values] : [...groups.values()]),
+    five: fiveNumbers(by ? Array.from(groups.values(), g => g.values) : [values]),
+    counted: { data },
   };
 }
+
+const boxAt = ({ data }: MarkColumns, row: number) => data![row] ?? -1;
 
 export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length) {
@@ -285,6 +306,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
     texts: p.yAxis?.valueFormat,
     text: said,
     unfocused: unfocused(BOX_PLOT),
+    rowsOf: m => (picked && m.key === 'box' ? { columns: picked.counted, group: boxAt } : undefined),
     adopt,
     use: () => {
       adopt();

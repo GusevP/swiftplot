@@ -13,7 +13,7 @@ import {
 } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { area } from '../marks/area.js';
-import { bar, byX, labelling, laidBars } from '../marks/bar.js';
+import { bar, byX, footing, labelling } from '../marks/bar.js';
 import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
 import { checkShape, dots } from '../marks/dots.js';
 import { errorBars, PERCENT, standing, strokes } from '../marks/errorBars.js';
@@ -24,7 +24,6 @@ import { line } from '../marks/line.js';
 import { monotoneX } from '../marks/monotoneX.js';
 import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { noHit, quiet } from '../marks/noHit.js';
-import { slid } from '../marks/rects.js';
 import { rule, zone } from '../marks/rule.js';
 import { ticks } from '../marks/ticks.js';
 import { blended, gradient } from '../paint.js';
@@ -36,7 +35,7 @@ import { bands, cumulate, spacing, stack } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import { calendar } from '../zone.js';
-import type { Axis, Col, DotShape, Mark, View } from '../types.js';
+import type { Axis, Col, DotShape, Mark } from '../types.js';
 import {
   BY_X,
   dates,
@@ -73,6 +72,7 @@ import {
   valueText,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
+import { registry } from './registry.js';
 import type {
   Axes,
   Base,
@@ -444,18 +444,9 @@ type Spread = {
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
 
 /** Error bars on the bars `bar()` lays at `at` in this slot, each cap its share of its bar where `o` gives one. */
-const onBars = (o: Spread, at: Col, slot: number, of: number, place?: Parameters<typeof standing>[1]) => {
-  const lying = 'y' in o;
-  return standing(
-    o,
-    place,
-    o.share === undefined
-      ? undefined
-      : laidBars(
-          { color: o.color, horizontal: lying, maxWidth: o.maxWidth },
-          { at, slot, of, width: o.band },
-        ),
-  );
+const onBars = (o: Spread, at: Col, slot: number, of: number) => {
+  const laid = { ...o, slot, of };
+  return standing(laid, footing(laid, at));
 };
 
 /** The colour more than half of the drawn bars show, null where none does. */
@@ -482,19 +473,9 @@ const dodged = (o: Spread): Mark => {
         members.map(({ options }, i) => {
           const own = options as Spread;
           const at = 'y' in own ? own.y : own.x;
-          const slot = { at, slot: i, of: members.length };
-          const [from, to] = bands(at, slot);
+          const [from, to] = bands(at, { slot: i, of: members.length });
           const mid = from.map((v, j) => (v + to[j]!) / 2);
-          // On the middle of its bar as drawn, which a cap moves towards the category's.
-          const place = ({ kx, ky, dpr }: Pick<View, 'kx' | 'dpr'> & Partial<Pick<View, 'ky'>>) =>
-            slid(own.maxWidth, lying ? ky! : kx, dpr, slot);
-          return onBars(
-            { ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread,
-            at,
-            i,
-            members.length,
-            place,
-          );
+          return onBars({ ...own, ...(lying ? { y: mid } : { x: mid }) } as Spread, at, i, members.length);
         }),
       arranger,
     },
@@ -518,7 +499,7 @@ type Decor = {
 /** Dots on a series' rows with a value, or on row `at` alone, at `tops` where a stack lifts them; they answer no pointer. */
 const decor = (o: Decor, tops = o.y): Mark => {
   const { at, r, ...series } = o;
-  const { gl, ...m } = dots(
+  const { gl, inputs, ...m } = dots(
     at === undefined
       ? {
           ...series,
@@ -529,7 +510,11 @@ const decor = (o: Decor, tops = o.y): Mark => {
         }
       : { ...series, x: [o.x[at]!], y: [tops[at]!], r: [r] },
   );
-  return { ...quiet(gl && at === undefined ? { ...m, gl } : m), options: o };
+  return {
+    ...quiet(gl && at === undefined ? { ...m, gl } : m),
+    options: o,
+    ...(at === undefined && r > 0 && { marker: inputs!.columns }),
+  };
 };
 
 /** Decor on a series; on stacked areas at the top of its layer, laid with the shown ones. */
@@ -1381,6 +1366,14 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
+    const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
+    const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
+    const rowsOf = (m: Mark) => {
+      const i = seriesAt(m);
+      if (i < 0) return ys[errorsAt(m)]?.rows;
+      // A combo's bars already number their rows as the data does.
+      return (combo && barred(i)) || ys[i]!.rows;
+    };
     const adopt = () => void (ref.current = text);
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
@@ -1492,13 +1485,16 @@ export function xy(
       text: said,
       rowKey: v => ref.current!.rowKey(v),
       rowOf: (m, row) => {
-        const i = ys.findIndex(r => m.key === `series:${r.name}`);
-        if (i < 0) {
-          const e = ys.findIndex(r => m.key === `errorBars:${r.name}`);
-          return e < 0 ? undefined : ys[e]!.rows[row];
-        }
-        // A combo's bars already number their rows as the data does.
-        return combo && barred(i) ? row : ys[i]!.rows[row];
+        const rows = rowsOf(m);
+        return rows === true ? row : rows?.[row];
+      },
+      rowsOf: m => {
+        const rows = rowsOf(m);
+        const i = cumulative ? seriesAt(m) : -1;
+        if (rows === true) return registry.geometry?.combo(assigned, i, s.length, whole);
+        // Of an error bar too, whose `point` is the middle of its ends where the row has no value.
+        const own = i >= 0 ? placed[i]!.y : assigned.lying ? undefined : placed[errorsAt(m)]?.y;
+        return { rows, columns: { own } };
       },
       adopt,
       use: () => {

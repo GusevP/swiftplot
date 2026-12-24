@@ -22,6 +22,7 @@ import { useRef, type ReactNode } from 'react';
 import { expectTypeOf, test } from 'vitest';
 
 import { BarePlot, type BarePlotProps } from '../src/bare.js';
+import type { Box, Geometry } from '../src/index.js';
 import type { HostProps } from '../src/bind.js';
 import {
   AreaChart,
@@ -453,6 +454,7 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'a11y'
       | 'table'
       | 'onLayout'
+      | 'onGeometry'
       | 'onClick'
       | 'onHover'
       | 'onPointerChange'
@@ -466,6 +468,9 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
     string | readonly string[] | { ids: readonly string[]; pin?: boolean } | null | undefined
   >();
   expectTypeOf<PlotProps['onLayout']>().toEqualTypeOf<((layout: Layout) => void) | undefined>();
+  expectTypeOf<PlotProps['onGeometry']>().toEqualTypeOf<
+    ((geometry: Geometry | undefined) => void) | undefined
+  >();
   expectTypeOf<PlotProps['onHover']>().toEqualTypeOf<((hover: Hover | null) => void) | undefined>();
   expectTypeOf<PlotProps['onPointerChange']>().toEqualTypeOf<
     ((pointer: { x: number; y: number; y2?: number } | null) => void) | undefined
@@ -519,10 +524,12 @@ test('types: BarePlot takes the core options, tooltip, a11y and table plus the h
   expectTypeOf<BarePlotProps>().toEqualTypeOf<BarePlotOptions & HostProps>();
 });
 
-test('types: children is a function of the layout and the hover on Plot and on an easy chart', () => {
+test('types: children is a function of the layout, the hover and the geometry on Plot and on an easy chart', () => {
   const elements = [
     <Plot marks={[]}>
-      {(layout, hover) => {
+      {(layout, hover, geometry) => {
+        expectTypeOf(geometry).toEqualTypeOf<Geometry | undefined>();
+        expectTypeOf(geometry?.box('a', 0)).toEqualTypeOf<Box | undefined>();
         expectTypeOf(layout).toEqualTypeOf<Layout>();
         expectTypeOf(hover).toEqualTypeOf<Hover | null>();
         expectTypeOf(hover?.hit?.source).toEqualTypeOf<number | undefined>();
@@ -532,6 +539,9 @@ test('types: children is a function of the layout and the hover on Plot and on a
       }}
     </Plot>,
     <LineChart data={[1, 2]}>{layout => layout.width}</LineChart>,
+    <BarChart data={[1, 2]} onGeometry={g => g?.items().map(item => item.box.x1)} />,
+    // @ts-expect-error the wrapper's own is in no public type
+    <BarChart data={[1, 2]} onOverlayGeometry={() => {}} />,
     // @ts-expect-error xPx is there only with axes
     <Plot marks={[]}>{layout => layout.xPx(1)}</Plot>,
     <LineChart data={[1, 2]}>
@@ -541,7 +551,7 @@ test('types: children is a function of the layout and the hover on Plot and on a
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<HostProps['children']>().toEqualTypeOf<
-    ((layout: Layout, hover: Hover | null) => ReactNode) | undefined
+    ((layout: Layout, hover: Hover | null, geometry: Geometry | undefined) => ReactNode) | undefined
   >();
 });
 

@@ -26,11 +26,14 @@ import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js';
 import { zoneFrom } from '../zone.js';
 import {
+  axisless,
+  CORE,
   create,
   focusOf,
-  PASSED,
   refuse,
   syncOf,
+  ungeometric,
+  without,
   type Build,
   type Context,
   type ControllerProps,
@@ -38,7 +41,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { registry } from './registry.js';
+import { registry, unregistered } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
@@ -208,11 +211,7 @@ export const loupeGiven = (name: string, loupe: unknown) => {
 /** Tells once a chart that a loupe was asked for without `import 'swiftplot/loupe'`. */
 export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
   if (!registry.loupe)
-    context.memo('loupe.missing', [], () =>
-      console.error(
-        `${name}: loupe needs import 'swiftplot/loupe' in the app (two copies of swiftplot also cause this); drawn without it`,
-      ),
-    );
+    context.memo('loupe.missing', [], () => unregistered(name, 'loupe', 'loupe', 'drawn without it'));
 };
 
 /**
@@ -624,7 +623,8 @@ const themeFor = (t: Base['theme']): Theme | undefined =>
   t === 'light' ? light : t === 'dark' ? dark : t === 'auto' ? undefined : t;
 
 /** The options plot() would get, without an element: a theme of 'auto' builds with the light theme and leaves it out. */
-function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P): Options {
+function specOf<P extends ControllerProps>(name: string, build: Build<P>, props: P): Options {
+  const p = without(props, name);
   const theme = themeFor(p.theme);
   const context: Context = {
     source: source(p.data as Data | null | undefined) as Source<never>,
@@ -633,27 +633,21 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
   };
   const b = build(p, context);
   refuse(name, p, b);
-  const {
-    onLayout: _,
-    onHover: _h,
-    onClick: _c,
-    onPointerChange: _p,
-    reach,
-    sync: _s,
-    ...passed
-  } = Object.fromEntries(
-    [...PASSED].filter(k => p[k as keyof P] !== undefined).map(k => [k, p[k as keyof P]]),
-  );
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
   const use = b.use();
+  // Before onLayout, which may read it, and told after it, as on the chart itself.
+  const geometry = registry.geometry?.on;
+  if (geometry) use.push(geometry(undefined, b));
+  else if (p.onGeometry && !axisless(b)) ungeometric(name);
   if (p.onLayout) use.push(onLayout(p.onLayout));
+  if (geometry && p.onGeometry) use.push(geometry(p.onGeometry));
   const byX = () => xText(b.text);
   if (p.onHover) use.push(reports(() => p.onHover, undefined, byX));
   if (p.onClick) use.push(clicks(() => p.onClick, undefined, byX));
   if (p.onPointerChange) use.push(onPointerChange(p.onPointerChange));
-  if (reach != null) use.push(reaching(() => reach as number));
+  const { reach } = p;
+  if (reach != null) use.push(reaching(() => reach));
   const { core, set } = focusOf(name, p.focused);
-  if ('focused' in passed) (passed as Record<string, unknown>).focused = core;
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);
   if (synced)
@@ -666,7 +660,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, p: P):
           p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),
       } as LinkedOptions),
     );
-  return defined({ ...b.options, theme: given, ...passed, use }) as Options;
+  const own = Object.fromEntries(CORE.map(k => [k, p[k]]));
+  return defined({ ...b.options, theme: given, ...own, focused: core, use }) as Options;
 }
 
 export type Kinds<D> = {

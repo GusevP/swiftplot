@@ -2933,3 +2933,31 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
   expect(facesOf(render(plotted()).el)).toEqual(want);
   expect(onError).not.toHaveBeenCalled();
 });
+
+test("children without swiftplot/geometry get undefined for it and log nothing, where the app's onGeometry logs once", () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => error.mockRestore());
+  const children = vi.fn(() => null);
+  const data = rows(() => 0.5);
+  const r = mount(h(LineChart<Row[]>, { data, children }));
+  expect(children.mock.lastCall).toEqual([expect.objectContaining({ frame: 'axes' }), null, undefined]);
+  expect(error).not.toHaveBeenCalled();
+  for (let i = 0; i < 2; i++) r.rerender(h(LineChart<Row[]>, { data, children, onGeometry() {} }));
+  expect(error.mock.calls).toEqual([
+    [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
+  ]);
+});
+
+test('a null prop reads as left out on a LineChart, first and on a rerender, a null height taking the fallback', () => {
+  const draw = (props: object) =>
+    h(LineChart, { data: [1, 3, 2], width: 200, animate: false, ...props } as never);
+  const left = render(draw({}));
+  const r = render(draw({ lineWidth: null, height: null, theme: null }));
+  const shot = (el: HTMLElement) => [el.clientHeight, el.querySelector('canvas')!.toDataURL()];
+  expect(shot(r.el)).toEqual(shot(left.el));
+  expect(r.el.clientHeight).toBeGreaterThan(0);
+  r.rerender(draw({ lineWidth: 6, height: 90, theme: 'dark' }));
+  expect(shot(r.el)).not.toEqual(shot(left.el));
+  r.rerender(draw({ lineWidth: null, height: null, theme: null }));
+  expect(shot(r.el)).toEqual(shot(left.el));
+});

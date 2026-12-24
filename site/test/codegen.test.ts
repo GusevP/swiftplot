@@ -43,6 +43,33 @@ import rows from './requests.json';
 </template>
 `;
 
+const vueFiles = import.meta.glob<string>('../src/{examples,stories}/**/*.vue', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+const cssDefaults = import.meta.glob<string>('../src/examples/scripted/css-defaults/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+test('no <style> of a Vue example has light-dark(), which a Vite 8 build lowers to a colour that no longer follows the page', () => {
+  const styles = Object.entries(vueFiles).flatMap(([path, source]) =>
+    parse(source).descriptor.styles.map(({ content }) => [path, content] as const),
+  );
+  expect(styles.length).toBeGreaterThan(0);
+  expect(styles.filter(([, content]) => content.includes('light-dark(')).map(([path]) => path)).toEqual([]);
+});
+
+test('css-defaults has the same CSS in each framework, none of it for the page outside the example', () => {
+  const sheets = Object.values(cssDefaults).map(source => /const css = `([^`]*)`/.exec(source)?.[1]);
+  expect(sheets).toEqual(Array(3).fill(sheets[0]));
+  const selectors = sheets[0]!.match(/^\S.*(?= \{$)/gm)!;
+  expect(selectors).toEqual(['.charts', '.charts .brand']);
+});
+
 describe('line-zoom', () => {
   test('the starting state prints zoom, which is off by default, and nothing else', () => {
     expect(show('js')).toBe(js('    zoom: true,\n'));

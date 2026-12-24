@@ -22,6 +22,7 @@
     "swiftplot": "workspace:*"
   },
   "devDependencies": {
+    "@ai-sdk/react": "4.0.191",
     "@astrojs/check": "0.9.12",
     "@json-render/core": "0.23.2",
     "@json-render/react": "0.23.2",

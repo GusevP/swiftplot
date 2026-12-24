@@ -10,7 +10,7 @@ import site from '../../../package.json';
 In the [AI SDK](https://ai-sdk.dev), a model calls tools, and `useChat` hands each call to your page as a part of the
 message, which you can [draw as a component](https://ai-sdk.dev/docs/ai-sdk-ui/generative-user-interfaces). The recipe
 below is a tool, `showChart`, whose input is an easy chart as JSON, and the part that draws it. It is written against
-`ai` <code>{site.devDependencies.ai}</code>.
+`ai` <code>{site.devDependencies.ai}</code> and `@ai-sdk/react` <code>{site.devDependencies['@ai-sdk/react']}</code>.
 
 ## Install
 
@@ -142,6 +142,7 @@ message type the tool's types, so that a part of type `tool-showChart` carries t
 `ChartPart`:
 
 ```tsx
+import { useChat } from '@ai-sdk/react';
 import type { InferUITools, UIDataTypes, UIMessage } from 'ai';
 import { ChartPart } from './chart-part';
 import type { showChart } from './show-chart';
@@ -161,10 +162,14 @@ export function Messages({ messages }: { messages: ChatMessage[] }) {
     </div>
   ));
 }
+
+export function Chat() {
+  const { messages } = useChat<ChatMessage>();
+  return <Messages messages={messages} />;
+}
 ```
 
-`useChat` from `@ai-sdk/react` takes the message type, as `const { messages } = useChat<ChatMessage>()`, and its
-messages go to `<Messages messages={messages} />`.
+`useChat` takes the message type, so its messages go to `Messages` as they are.
 
 The tool hands the spec back as its output, so the part draws once the call has run. A chart takes the width of the
 element it is in and a height of 300 pixels unless the spec gives one. A spec can pass the schema and still not draw,
