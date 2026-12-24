@@ -129,6 +129,128 @@ stops it when the chart goes away. Turn Animate off and each update shows at onc
 
 <GuideExample id="line-live" />
 
+### Many updates a second
+
+An `update()` with new data draws a visible chart before it returns, so 200 a second draw it 200 times, more often than
+most screens show. Keep the rows in a plain array as they arrive and give the chart a copy once a frame, however many
+came in.
+
+<div data-for="js">
+
+```js
+const chart = lineChart(el, { data: firstRows, x: 'time', y: 'value' });
+const rows = [...firstRows];
+let frame = 0;
+function draw() {
+  frame = 0;
+  chart.update({ data: [...rows] });
+}
+
+socket.onmessage = e => {
+  rows.push(JSON.parse(e.data));
+  if (rows.length > 600) rows.shift();
+  frame ||= requestAnimationFrame(draw);
+};
+```
+
+When the chart goes away, close the socket and call `cancelAnimationFrame(frame)` before `chart.destroy()`.
+
+</div>
+<div data-for="react">
+
+```tsx
+const [data, setData] = useState(firstRows);
+
+useEffect(() => {
+  const rows = [...firstRows];
+  let frame = 0;
+  const draw = () => {
+    frame = 0;
+    setData([...rows]);
+  };
+  const socket = new WebSocket(url);
+  socket.onmessage = e => {
+    rows.push(JSON.parse(e.data));
+    if (rows.length > 600) rows.shift();
+    frame ||= requestAnimationFrame(draw);
+  };
+  return () => {
+    socket.onmessage = null;
+    socket.close();
+    cancelAnimationFrame(frame);
+  };
+}, [url, firstRows]);
+
+return <LineChart data={data} x="time" y="value" />;
+```
+
+The state starts from `firstRows` once. Render the component when they have loaded, with the feed's `url` as its `key`, so
+another feed starts a new chart, and pass the same array on every render: a new one opens the socket again.
+
+</div>
+<div data-for="vue">
+
+```vue
+<script setup lang="ts">
+const data = shallowRef(firstRows);
+const rows = [...firstRows];
+let socket: WebSocket | undefined;
+let frame = 0;
+function draw() {
+  frame = 0;
+  data.value = [...rows];
+}
+
+onMounted(() => {
+  socket = new WebSocket(url);
+  socket.onmessage = e => {
+    rows.push(JSON.parse(e.data));
+    if (rows.length > 600) rows.shift();
+    frame ||= requestAnimationFrame(draw);
+  };
+});
+onUnmounted(() => {
+  if (socket) socket.onmessage = null;
+  socket?.close();
+  cancelAnimationFrame(frame);
+});
+</script>
+
+<template>
+  <LineChart :data="data" x="time" y="value" />
+</template>
+```
+
+</div>
+
+A chart from data turns new rows into columns again. With `plot()` you can skip that step: move the numbers along inside
+typed arrays and pass new views of them. Here `firstRows` fills the whole window and `time` is a number, such as
+milliseconds; each new `x` has to be later than the last.
+
+```js
+const n = firstRows.length;
+const x = Float64Array.from(firstRows, r => r.time);
+const y = Float64Array.from(firstRows, r => r.value);
+const marks = () => [line({ x: x.subarray(0), y: y.subarray(0), color: '#2563eb' })];
+const chart = plot(el, { marks: marks() });
+
+let frame = 0;
+function draw() {
+  frame = 0;
+  chart.update({ marks: marks() });
+}
+
+function add(nextX, nextY) {
+  x.copyWithin(0, 1);
+  y.copyWithin(0, 1);
+  x[n - 1] = nextX;
+  y[n - 1] = nextY;
+  frame ||= requestAnimationFrame(draw);
+}
+```
+
+Here too, stop the feed and cancel the frame before the chart is destroyed.
+
 ## Where to go next
 
 - [Interaction](/guides/interaction): the legend, the tooltip, zoom and the brush.

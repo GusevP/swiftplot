@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Docs
+
+- Updates and animation: Many updates a second, a feed drawn once a frame in plain JavaScript, React and Vue, and typed arrays moved along in place for `plot()`. `llms-full.txt` has the once-a-frame update.
+
 ## 0.21.0 - 2026-12-24
 
 ### Behaviour that changes
