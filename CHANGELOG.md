@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-24
+
 ### Behaviour that changes
 
 - React children are called with a third argument and the Vue slot with a third prop, `geometry`, `undefined` unless `swiftplot/geometry` is imported. With the import, an overlay renders once more after an update that changed the geometry inside the same domain, where `onLayout` alone did not call.
