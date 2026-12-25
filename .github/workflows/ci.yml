@@ -53,6 +53,17 @@ jobs:
           git diff --exit-code site/scripts/size/sizes.json site/scripts/size/budget.json
       - run: pnpm test:import
       - run: pnpm test:smoke
+      # Last, so that lint and the format check do not read the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: gusevp/chart-bench
+          path: chart-bench
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The migration pages against chart-bench
+        run: node site/scripts/migration-snippets.mjs --check
+        env:
+          CHART_BENCH: ${{ github.workspace }}/chart-bench
 
   pack:
     needs: check

@@ -1352,7 +1352,7 @@ for the ticks.
 
 Port one chart at a time: find the pair below closest to it, map each prop through the table under it, and check what swiftplot does not do before promising a feature. The other library's code, and the column of each table headed with its name, are what you replace: take the swiftplot spelling from the "swiftplot" column, even where a name is the same, and read the "Note" column for how the behaviour differs. The swiftplot code leaves `colors` out, so the chart takes the default palette.
 
-### From Recharts 3.10.1
+### From Recharts 3.11.3
 
 Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. A text field the chart does not name, such as an `id`, has to be left out of the rows: swiftplot reads it as the series of long data and throws. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.
 
@@ -1599,7 +1599,7 @@ On `areaChart`:
 - A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.
 - A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 
-### From Chart.js 4.6.1
+### From Chart.js 4.6.3
 
 Chart.js takes `labels` and an array of values per dataset; swiftplot takes an array of rows, one object per x, so a few lines under each pair below turn `data.labels` and `datasets[].data` into rows. The function you call names the chart (`lineChart`, `barChart`, `areaChart`), `x` and `y` name the fields, and the tooltip, the axes and, with two or more series, the legend are there with nothing to register. With react-chartjs-2 or vue-chartjs, the `data` and `options` you pass map the same way: `@swiftplot/react` and `@swiftplot/vue` have a component for each chart, such as `<LineChart>`, taking the props of its function.
 

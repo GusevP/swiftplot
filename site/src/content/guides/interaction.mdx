@@ -355,8 +355,10 @@ axis, the shares `arcs()` and `funnel()` write, the rings of `radar()` and the e
 `tooltip()` writes what its own functions return. It writes dates too: the ticks of a time axis by the fields of
 their step, and on a chart from data the tooltip's titles and a bar chart's date categories. A `format` function you
 pass is left alone, and a `format` of `Intl.NumberFormatOptions` is written in the locale. Left out, ticks are written
-as `String` writes them, the other numbers of a chart from data as in `'en-US'`, and dates as they were before.
-`update({ locale })` writes them again with no new data. See [Numbers and dates in a locale](/examples/bar-locale).
+as `String` writes them, the other numbers of a chart from data as in `'en-US'`, and dates as `Nov 2` on ticks,
+`Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
+the table included. `update({ locale })` writes them again with no new data. See
+[Numbers and dates in a locale](/examples/bar-locale).
 
 <GuideExample id="bar-locale" />
 
