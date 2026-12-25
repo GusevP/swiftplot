@@ -97,6 +97,13 @@ test('the Interaction guide and llms-full.txt place a loupe by the function the 
   const [clear] = /^const clear = [\s\S]*?^};$/m.exec(example.replace('export const clear', 'const clear'))!;
   for (const path of ['../src/content/guides/interaction.mdx', '../../llms-full.txt'])
     expect(read(path), path).toContain(clear);
+  const body = clear.slice(clear.indexOf('\n'));
+  const [minute] = /minutes\[.*\]/.exec(example)!;
+  for (const file of ['Chart.tsx', 'Chart.vue']) {
+    const form = read(`../src/examples/scripted/card-and-loupe/${file}`);
+    expect(form, file).toContain(body);
+    expect(form, file).toContain(minute);
+  }
 });
 
 test('llms-full.txt points to the weather story before its first section', () => {

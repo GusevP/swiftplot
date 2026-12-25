@@ -190,7 +190,7 @@ export const scripted: readonly ScriptedExample[] = [
       'beside() stands the card by the point, above it in the lower half of the chart and below it in the upper. The loupe’s place is a function, called at each move, that puts the loupe across the point from the card, or past the card where there is no room across.',
       'at.hit is the point onHover gives the card, so the two go by one point. x and y are not: along x they are the pointer’s x and the top of the plot.',
       'The card stands by the nearest point of the two lines and writes the minute at the pointer’s x, the one the crosshair and the loupe read.',
-      'The card has a max-height, 72 px here, so the function knows the room it may take without measuring it. The loupe then shows at every point of a chart at least 292 px high: twice its own 92 px, the 72, and 36 px of gaps.',
+      'The card has a max-height, 72 px here, so the function knows the room it may take without measuring it. The loupe then shows at every point of a chart at least 182 px wide, its own width, and 292 px high: twice its own 92 px, the 72, and 36 px of gaps.',
       'A click pins the loupe while the card goes on with the pointer, so there the two can meet, the loupe on top. reach: Infinity keeps the card shown wherever the pointer is in the plot.',
     ],
     guide: {

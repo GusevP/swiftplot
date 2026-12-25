@@ -259,10 +259,11 @@ not finite as 0: a hover from a linked chart has `py` NaN and `hit: null`. In pl
 
 With a loupe and such a card, give the loupe's `place` a function, or `'beside'` puts it on the card. It gets
 `{ hit, x, y, w, h, width, height, margin }` (type `LoupeAt` from `swiftplot`): `hit` is the `{ px, py }` your card stands by,
-`null` with nothing within `reach`, for a linked chart's pointer and for the app's `pointer`; `x` and `y` along x are the
-pointer's x and the top of the plot; `w` and `h` the loupe's whole box; `width` and `height` the chart. It returns the box's
-`{ left, top }`. `null`, `undefined` or a box not wholly inside the chart shows no loupe there, and so does a `left` or `top`
-that is not finite, with one warning.
+picked within the chart's `reach` (on `plot()` 20 px, whatever `reach` its `onHover()` has), `null` with nothing within it,
+for a linked chart's pointer and for the app's `pointer`; `x` and `y` along x are the pointer's x and the top of the plot;
+`w` and `h` the loupe's whole box; `width` and `height` the chart. It returns the box's `{ left, top }`.
+`null`, `undefined` or a box not wholly inside the chart shows no loupe there, and so does a `left` or `top` that is not
+finite, with one warning.
 
 ```js
 import { place } from 'swiftplot';
@@ -272,19 +273,20 @@ const CARD = 72; // the card's max-height, with box-sizing: border-box and overf
 const clear = ({ hit, x, y, w, h, width, height }) => {
   // No hit, no card, as under a linked chart's pointer: the loupe stands where a tooltip would.
   if (!hit) return place(x, y, w, h, { width, height });
-  const { left } = place(hit.px, hit.py, w, h, { width, height });
-  const cardAbove = hit.py > height / 2; // the half in which beside() puts the card above the point
-  const across = cardAbove ? hit.py + 12 : hit.py - 12 - h;
-  const past = cardAbove ? hit.py - 24 - CARD - h : hit.py + 24 + CARD;
+  const py = Math.max(0, Math.min(hit.py, height)); // a point the y axis cuts off can be outside the chart
+  const { left } = place(hit.px, py, w, h, { width, height });
+  const cardAbove = py > height / 2; // the half in which beside() puts the card above the point
+  const across = cardAbove ? py + 12 : py - 12 - h;
+  const past = cardAbove ? py - 24 - CARD - h : py + 24 + CARD;
   return { left, top: across >= 0 && across <= height - h ? across : past };
 };
 lineChart(el, { data, tooltip: false, loupe: { size: [180, 90], place: clear } });
 ```
 
 The two never meet while `CARD` is no more than the loupe's height `h`, and the loupe shows at every point of a chart at least
-`2 * h + CARD + 36` px high. A pinned loupe stays by its pin while the card follows the pointer; where they meet the loupe
-is on top. On the `loupe` prop `place`, `caption` and `badge` may change in an update, or be written inline in a render: the
-chart and a pinned point stay.
+`w` px wide and `2 * h + CARD + 36` px high. A pinned loupe stays by its pin while the card follows the
+pointer; where they meet the loupe is on top. On the `loupe` prop `place`, `caption` and `badge` may change in an update, or
+be written inline in a render: the chart and a pinned point stay.
 
 ### Where a mark drew a row
 

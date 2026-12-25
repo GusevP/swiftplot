@@ -350,10 +350,11 @@ const CARD = 72;
 const clear = ({ hit, x, y, w, h, width, height }) => {
   // No hit, no card, as under a linked chart's pointer: the loupe stands where a tooltip would.
   if (!hit) return place(x, y, w, h, { width, height });
-  const { left } = place(hit.px, hit.py, w, h, { width, height });
-  const cardAbove = hit.py > height / 2; // the half in which beside() puts the card above the point
-  const across = cardAbove ? hit.py + 12 : hit.py - 12 - h;
-  const past = cardAbove ? hit.py - 24 - CARD - h : hit.py + 24 + CARD;
+  const py = Math.max(0, Math.min(hit.py, height)); // a point the y axis cuts off can be outside the chart
+  const { left } = place(hit.px, py, w, h, { width, height });
+  const cardAbove = py > height / 2; // the half in which beside() puts the card above the point
+  const across = cardAbove ? py + 12 : py - 12 - h;
+  const past = cardAbove ? py - 24 - CARD - h : py + 24 + CARD;
   return { left, top: across >= 0 && across <= height - h ? across : past };
 };
 
@@ -366,13 +367,15 @@ lineChart(el, {
 
 Give the card `box-sizing: border-box`, `max-height: 72px` and `overflow: auto`: the function then knows the room it may
 take without measuring it. While that is no more than the loupe's height, the two never meet. The loupe shows at every
-point of a chart at least `2 * h + CARD + 36` px high, `h` being the loupe's whole height; on a lower chart it is left out
-where neither place has room. This loupe is 92 px high with its border, so 292 px do; with a caption in `parts`, `h` grows
-by a line of text. [Your card and the loupe](/examples/card-and-loupe) is such a chart in JavaScript, React and Vue.
+point of a chart at least `w` px wide and `2 * h + CARD + 36` px high, `w` and `h` being the loupe's whole box. On a
+lower chart it is left out where neither place has room, on a narrower one everywhere. This loupe is 182 by 92 px with its
+border, so 182 by 292 px do; with a caption in `parts`, `h` grows by a line of text.
+[Your card and the loupe](/examples/card-and-loupe) is such a chart in JavaScript, React and Vue.
 
 The function is given:
 
-- `hit`, the `{ px, py }` of what the pointer is on, as `onHover` gives it, so the point your card stands by. It is `null`
+- `hit`, the `{ px, py }` of what the pointer is on within the chart's `reach`, as `onHover` gives it, so the point your
+  card stands by. On `plot()` it is what is within 20 px, whatever `reach` an `onHover()` there has of its own. It is `null`
   with nothing within `reach`, under a linked chart's pointer and for the app's own `pointer`.
 - `x` and `y`, the point the loupe goes by. Read along x, as on a line chart, they are the pointer's x and the top of the
   plot, so go by `hit` to keep clear of a card.
@@ -387,6 +390,10 @@ While a point is pinned, `hit` is the pinned point and the loupe stays by it, wh
 pointer. The two can meet then, and the loupe is drawn over the card, as it is over all of the overlay. On the `loupe` prop
 the function may be added, changed or taken away in an update with the chart and the pin kept, so one written inline in a
 React render is fine. It is JavaScript only: a JSON spec takes the five names.
+
+There is one exception for a pin: a function given where there was none, while the pointer is on a legend entry. Where
+marks lie close together its `hit` can be a point of that entry's series and not the pinned one, until the pointer is back
+on the plot.
 
 ### A long number in the tooltip or the loupe
 

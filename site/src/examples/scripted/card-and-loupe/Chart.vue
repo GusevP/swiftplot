@@ -15,9 +15,9 @@ const minutes = Array.from({ length: 1440 }, (_, m) => {
 const clock = (m: number) =>
   `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-/** The minute nearest the pointer's x, which the crosshair and the loupe read. */
+/** The minute nearest the pointer's x, the earlier of two as near, which the crosshair and the loupe read. */
 const minuteAt = ({ xValue }: Layout, px: number) =>
-  minutes[Math.min(Math.round(Number(xValue?.(px))), minutes.length - 1)];
+  minutes[Math.max(0, Math.min(Math.ceil(Number(xValue?.(px)) - 0.5), minutes.length - 1))];
 
 /** The card's height at most, its border included, in CSS pixels. */
 const CARD = 72;
@@ -26,10 +26,11 @@ const CARD = 72;
 const clear = ({ hit, x, y, w, h, width, height }: LoupeAt) => {
   // No hit, no card, as under a linked chart's pointer: the loupe stands where a tooltip would.
   if (!hit) return place(x, y, w, h, { width, height });
-  const { left } = place(hit.px, hit.py, w, h, { width, height });
-  const cardAbove = hit.py > height / 2; // the half in which beside() puts the card above the point
-  const across = cardAbove ? hit.py + 12 : hit.py - 12 - h;
-  const past = cardAbove ? hit.py - 24 - CARD - h : hit.py + 24 + CARD;
+  const py = Math.max(0, Math.min(hit.py, height)); // a point the y axis cuts off can be outside the chart
+  const { left } = place(hit.px, py, w, h, { width, height });
+  const cardAbove = py > height / 2; // the half in which beside() puts the card above the point
+  const across = cardAbove ? py + 12 : py - 12 - h;
+  const past = cardAbove ? py - 24 - CARD - h : py + 24 + CARD;
   return { left, top: across >= 0 && across <= height - h ? across : past };
 };
 
