@@ -111,7 +111,7 @@ export const recharts: Migration = {
         {
           theirs: '<Line dot>',
           ours: ['points'],
-          note: 'Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`.',
+          note: "Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. A symbol, `dot=\"square\"` or `dot={{ symbol: 'square' }}`, is `points: { shape: 'square' }`; `'circle'`, `'triangle'` and `'star'` keep their names too; `'diamond'`, `'cross'` and `'wye'` are not taken.",
         },
         { theirs: '<Line connectNulls>', ours: ['join'] },
         { theirs: '<Line strokeWidth>', ours: ['lineWidth'] },

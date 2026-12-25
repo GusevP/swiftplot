@@ -1551,7 +1551,7 @@ On `lineChart`:
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `<YAxis yAxisId orientation="right">` | `y2`, `y2Axis` | The fields in `y2` go on a second axis on the right. |
 | `<Line type>` | `curve` | `'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`, and `'stepAfter'` is `'step'`; the other d3 curves are not taken. |
-| `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. |
+| `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. A symbol, `dot="square"` or `dot={{ symbol: 'square' }}`, is `points: { shape: 'square' }`; `'circle'`, `'triangle'` and `'star'` keep their names too; `'diamond'`, `'cross'` and `'wye'` are not taken. |
 | `<Line connectNulls>` | `join` |  |
 | `<Line strokeWidth>` | `lineWidth` |  |
 | `<Line strokeDasharray>` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |

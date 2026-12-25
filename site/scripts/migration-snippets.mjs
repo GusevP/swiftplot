@@ -73,7 +73,7 @@ export function problems({ dir, commit, text }) {
   );
   if (moved.length)
     found.push(
-      `chart-bench main has drifted from ${commit} (${why ?? `${moved.join(', ')} changed`}): move COMMIT, run node site/scripts/migration-snippets.mjs, then pnpm --filter swiftplot-site migrations:llms`,
+      `chart-bench main has drifted from ${commit} (${why ?? `${moved.join(', ')} changed`}): move COMMIT, run node site/scripts/migration-snippets.mjs, check the rows and gaps in site/src/migrations/ against the release notes of a library whose version moved, then run pnpm --filter swiftplot-site migrations:llms`,
     );
   return found;
 }
