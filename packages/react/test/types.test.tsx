@@ -6,6 +6,7 @@ import {
   type Hit,
   type Hover,
   type Layout,
+  type LoupeAt,
   type Mark,
   type Options,
   type TooltipOptions,
@@ -699,6 +700,14 @@ test('types: the charts with axes take loupe, true or its options without mode o
     <HeatmapChart data={[]} loupe={false} />,
     <LineChart data={[] as Row[]} y="api" loupe={{ caption: x => String(x), badge: p => p.label ?? null }} />,
     <Plot marks={[]} loupe={{ place: 'bottom-right' }} />,
+    <LineChart
+      data={[] as Row[]}
+      y="api"
+      loupe={{ place: ({ hit, w, width, margin }) => (hit ? { left: width - w, top: margin.top } : null) }}
+    />,
+    <Plot marks={[]} loupe={{ place: (at: LoupeAt) => ({ left: at.x, top: at.y }) }} />,
+    // @ts-expect-error -- a function gives both edges
+    <Plot marks={[]} loupe={{ place: () => ({ left: 0 }) }} />,
     // @ts-expect-error -- the tooltip's text gives the mode
     <LineChart data={[] as Row[]} y="api" loupe={{ mode: 'nearest' }} />,
     <PieChart data={[] as Row[]} label="date" value="api" />,

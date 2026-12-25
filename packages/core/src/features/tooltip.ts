@@ -7,7 +7,7 @@ import { nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import type { ReadDots } from './readDots.js';
 import { kinded } from './kinds.js';
-import { reachOf } from './pointer.js';
+import { pixelOf, reachOf } from './pointer.js';
 import { bolds, follows, litAt, loupes, pxAt, readAt, xTexts, type ByX } from './pointing.js';
 import { fader, unprinted } from './unprinted.js';
 
@@ -339,9 +339,10 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             reach: () => reachOf(chart, t.reach),
             show({ hit }) {
               const { text, title, rows, color } = nearest(chart, t, hit);
+              const { px, py } = pixelOf(chart, hit);
               show(
-                chart.xPx(hit.x),
-                chart.yPx(hit.y, chart.yAxis(hit.mark)),
+                px,
+                py,
                 rows
                   ? [
                       ...(title === undefined ? [] : [{ title, color }]),

@@ -519,6 +519,9 @@ test('loupe reaches the chart as a LineChart and a Plot prop, takes new options 
     expect(width()).toBe('60px');
     r.rerender(node({ loupe: { ...corner } }));
     expect(width()).toBe('60px');
+    r.rerender(node({ loupe: { size: [70, 40], place: () => ({ left: 5, top: 6 }) } }));
+    expect(width()).toBe('70px');
+    expect(loupeBox(r.el)!.parentElement!.style.transform).toBe('translate(5px, 6px)');
     r.rerender(node({}));
     expect(width()).toBeUndefined();
   }

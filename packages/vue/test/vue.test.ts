@@ -353,6 +353,10 @@ test('loupe reaches LineChart and Plot, bare or as options, takes new options an
   given.value = { loupe: { size: [60, 40], place: 'top-left' } };
   await nextTick();
   expect(widths()).toEqual(['60px', '60px']);
+  given.value = { loupe: { size: [70, 40], place: () => ({ left: 5, top: 6 }) } };
+  await nextTick();
+  expect(widths()).toEqual(['70px', '70px']);
+  for (const c of charts) expect(loupeBox(c.el)!.parentElement!.style.transform).toBe('translate(5px, 6px)');
   given.value = {};
   await nextTick();
   expect(widths()).toEqual([undefined, undefined]);

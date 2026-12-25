@@ -3,7 +3,7 @@ import { copied, keep, sameData } from '../equal.js';
 import { NEAREST_PX, reachIn, same } from '../shared.js';
 import type { Feature, Hit, Hover, Internals, Mark } from '../types.js';
 import { realHit } from './describe.js';
-import { owns, pick, position, reachOf, released, strayed } from './pointer.js';
+import { owns, pick, pixelOf, position, reachOf, released, strayed } from './pointer.js';
 import { seriesAt, together, type ByX } from './pointing.js';
 import type { TooltipSeries } from './tooltip.js';
 
@@ -165,8 +165,7 @@ export const hovers =
       py,
       hit: hit && {
         ...realHit(chart, hit),
-        px: chart.xPx(hit.x),
-        py: chart.yPx(hit.y, chart.yAxis(hit.mark)),
+        ...pixelOf(chart, hit),
       },
       ...(synced && { synced: true as const }),
     });

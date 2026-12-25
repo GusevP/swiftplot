@@ -39,6 +39,7 @@ import {
   whenSettled,
   zone,
   type Link,
+  type LoupeAt,
 } from '../../src/index.js';
 import {
   areaChart,
@@ -2438,6 +2439,28 @@ test.each([
     if (name === 'no canvas') expect(seen).toEqual([]);
   },
 );
+
+test('with no layout a loupe goes where its place function says, given its size as its box', () => {
+  const seen = errors();
+  const el = host();
+  const place = vi.fn((at: LoupeAt) => ({ left: at.width - at.w, top: at.height - at.h }));
+  const c = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: 'red', label: 'a' })],
+    use: [loupe({ size: [80, 60], place })],
+  });
+  const root = el.firstElementChild as HTMLElement;
+  // The pointer is found by the chart's box, and nothing else has a size.
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+  root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+  expect(place.mock.lastCall![0]).toMatchObject({ x: 150, w: 80, h: 60, width: 300, height: 200 });
+  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+  expect([shows(box), box.parentElement!.style.transform]).toEqual([true, 'translate(220px, 140px)']);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
 
 test.each([
   ['beside the tooltip', undefined],

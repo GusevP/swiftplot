@@ -8,7 +8,7 @@ import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText, type Font } from '../text.js';
-import type { Axis, Feature, Hit, Internals, Label, Mark, Prepared, View } from '../types.js';
+import type { Axis, Feature, Hit, Internals, Label, Margin, Mark, Prepared, View } from '../types.js';
 import {
   categoriesOf,
   categoryAt,
@@ -24,7 +24,7 @@ import { rowXs } from './linked.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
-import { reachOf } from './pointer.js';
+import { inPlot, pick, pixelOf, reachOf } from './pointer.js';
 import {
   bolds,
   follows,
@@ -78,6 +78,30 @@ const apart = (labels: Label[], font: Font, dpr: number, h: number) => {
   }
 };
 
+/** What a loupe's `place` function is given. All are CSS pixels, from the chart's top left corner. */
+export type LoupeAt = {
+  /**
+   * The point the loupe stands by: in mode `'nearest'` the point hit; in mode `'x'` the pointer's own x, which a
+   * tooltip's `snap` does not move, and the top of the plot.
+   */
+  x: number;
+  y: number;
+  /**
+   * What the pointer is on within the chart's `reach`, as `onHover` gives its hit, in mode `'x'` too: the row the keys
+   * chose, and while a point is pinned the pinned one. Null where it is on nothing, and for a hover of a linked chart or
+   * the app's `pointer`.
+   */
+  hit: { px: number; py: number } | null;
+  /** The loupe's box, its border and caption included, never less than its `size`. */
+  w: number;
+  h: number;
+  /** The chart's size. */
+  width: number;
+  height: number;
+  /** The room round the plot, as in the layout `onLayout` gives. */
+  margin: Readonly<Margin>;
+};
+
 export type LoupeOptions = {
   /**
    * How many times the loupe magnifies the chart along x: it shows `size[0] / zoom` CSS pixels of the plot. On bars lying
@@ -112,10 +136,18 @@ export type LoupeOptions = {
   /**
    * Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is
    * none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the
-   * plot, whatever the pointer does. Where it does not fit, it is not shown.
+   * plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner
+   * itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box
+   * not wholly inside the chart, shows no loupe there.
    * @default 'beside'
    */
-  place?: 'beside' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+  place?:
+    | 'beside'
+    | 'top-left'
+    | 'top-right'
+    | 'bottom-left'
+    | 'bottom-right'
+    | ((at: LoupeAt) => { left: number; top: number } | null | undefined);
 };
 
 const PARTS = ['line', 'dot', 'grid', 'caption', 'badge', 'window'] as const;
@@ -377,9 +409,9 @@ export function loupeOf(
     throw new TypeError(
       "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'",
     );
-  if (!PLACES.includes(where))
+  if (typeof where !== 'function' && !PLACES.includes(where))
     throw new TypeError(
-      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'",
+      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
     );
   for (const [name, f] of [
     ['caption', captionOf],
@@ -400,7 +432,7 @@ export function loupeOf(
     const { doc } = chart;
     let wrap: HTMLDivElement | undefined;
     let fade: ReturnType<typeof fader> | undefined;
-    // In a corner the wrapper holds the loupe alone.
+    // In a corner or where a function puts it the wrapper holds the loupe alone.
     const wrapOf = () => {
       if (!wrap) {
         // Under both boxes. A y window wider than the chart's runs past the plot; the outline is cut there.
@@ -431,6 +463,11 @@ export function loupeOf(
     let outline: HTMLDivElement | undefined;
     let at: Along | Near | undefined;
     let page: Page = null;
+    let source: Source = 'own';
+    let quiet = false;
+    /** The hit last given to `place`, and the pin or the move it was picked for. */
+    let sampled: readonly [page: Page, hit: (Hit & { mark: Mark }) | null] | undefined;
+    let warned = false;
     /** The ends of the window shown, in the marks' space, and the categories of the bars lying on them it shows. */
     let span: { a: number; b: number; bands?: readonly string[] } | undefined;
     let notes: ReturnType<typeof annotate> | undefined;
@@ -688,6 +725,44 @@ export function loupeOf(
       stop();
       if (plotted) plotted.style.display = 'none';
     };
+    /** What the pointer is on, whatever the loupe reads: picked once every reader is shown, as the focus decides it. */
+    const underAt = (p: Along | Near) => {
+      if (source === 'keys') return nearest ? (p as Near).hit : (p as Along).key!.hit;
+      if (source !== 'own') return null;
+      // On a legend its focus would have the legend's series hit first, so a pin keeps the hit it had.
+      const had = quiet && sampled?.[0] === page ? sampled[1] : null;
+      const hit =
+        had && chart.marks().includes(had.mark)
+          ? had
+          : inPlot(chart, p.px, p.py!)
+            ? pick(chart, p.px, p.py!, reachOf(chart, undefined))
+            : null;
+      sampled = [page, hit];
+      return hit;
+    };
+    /** Where the app's function puts a box of this size, or none where it is not to be shown. */
+    const putAt = (f: Exclude<typeof where, string>, w: number, h: number) => {
+      const { width, height } = chart.size();
+      const under = underAt(at!);
+      const given: unknown = f({
+        x: anchor[0],
+        y: anchor[1],
+        hit: under && pixelOf(chart, under),
+        w,
+        h,
+        width,
+        height,
+        margin: Object.freeze({ ...chart.margin() }),
+      });
+      if (given == null) return undefined;
+      const { left, top } = given as { left: unknown; top: unknown };
+      if (finite(left) && finite(top))
+        return left >= 0 && left <= width - w && top >= 0 && top <= height - h ? { left, top } : undefined;
+      if (!warned)
+        console.warn('swiftplot: loupe: place gave no finite left and top; the loupe is not shown');
+      warned = true;
+      return undefined;
+    };
     /**
      * Once every reader is shown: beside a tooltip shown, both boxes in a row with the tooltip next to the point, else
      * in a column, measured with what they hold; the loupe is left out where it does not fit the chart.
@@ -704,6 +779,12 @@ export function loupeOf(
       let row = true;
       /** Both boxes' size where the loupe shows, which picks the sides of the point they fit in the plot on. */
       let size: readonly [number, number] | undefined;
+      let put: { left: number; top: number } | undefined;
+      const refuse = () => {
+        hide();
+        box!.style.display = 'none';
+        if (!tip) fade!.conceal();
+      };
       if (at) {
         // Every box shown is inside the chart, a corner's inside the plot GAP from its edges, summed from fractional
         // border boxes in the chart's CSS px: offsetWidth rounds each. Without layout every rect is 0.
@@ -716,9 +797,18 @@ export function loupeOf(
         const [bw, bh] = measure(box!);
         // Its canvas is the least it takes.
         const [lw, lh] = [Math.max(bw, w), Math.max(bh, h)];
+        if (typeof where === 'function')
+          try {
+            put = putAt(where, lw, lh);
+          } catch (e) {
+            refuse();
+            throw e;
+          }
         let fits = pair
           ? lw <= width && lh <= height
-          : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
+          : typeof where === 'function'
+            ? !!put
+            : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
         const tips = [...wrap!.children].filter(
           e => e !== box && (e as HTMLElement).style.display !== 'none',
         );
@@ -729,9 +819,8 @@ export function loupeOf(
           fits = row || th + lh <= height;
         }
         if (!fits) {
-          hide();
-          box!.style.display = 'none';
-          if (!tip) return fade.conceal();
+          refuse();
+          if (!tip) return;
         } else
           size = sizes.reduce(
             ([a, b], [c, d]) => (row ? [a + c + GAP, Math.max(b, d)] : [Math.max(a, c), b + d + GAP]),
@@ -754,10 +843,12 @@ export function loupeOf(
           ? size
             ? `translate(${left}px, ${top}px)`
             : besideRaw(x, y, { width, height })
-          : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
+          : typeof where === 'function'
+            ? `translate(${put!.left}px, ${put!.top}px)`
+            : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
       });
     };
-    const show = (p: Along | Near, _: boolean, from: Source, now: Page) => {
+    const show = (p: Along | Near, still: boolean, from: Source, now: Page) => {
       if (chart.frame() !== 'axes' || !chart.laid()) return hide();
       const hit: (Hit & { mark: Mark }) | undefined = nearest ? (p as Near).hit : undefined;
       const along = hit ? undefined : (p as Along);
@@ -775,6 +866,8 @@ export function loupeOf(
       const moved = page && ownPage && (page[0] !== ownPage[0] || page[1] !== ownPage[1]);
       at = p;
       page = ownPage;
+      source = from;
+      quiet = still;
       span = { a, b, bands };
       const theme = chart.theme();
       if (!box) {
@@ -880,7 +973,8 @@ export function loupeOf(
         borderColor: theme.border,
         boxShadow: shadowOf(chart),
       });
-      anchor = hit ? [chart.xPx(hit.x), chart.yPx(hit.y, chart.yAxis(hit.mark))] : [p.px, chart.margin().top];
+      const on = hit && pixelOf(chart, hit);
+      anchor = on ? [on.px, on.py] : [p.px, chart.margin().top];
       if (slow && moved) {
         stop();
         context(canvas!)?.clearRect(0, 0, canvas!.width, canvas!.height);

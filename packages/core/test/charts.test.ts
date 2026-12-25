@@ -95,6 +95,7 @@ import {
   line,
   linked,
   type Link,
+  type LoupeAt,
   monotoneX,
   nearestOnLine,
   onClick as onClickOf,
@@ -29179,7 +29180,11 @@ test.each([
   ['a mode', { mode: 'nearest' }, "lineChart: loupe: mode does not apply, as the tooltip's text gives it"],
   ['a zoom below 1', { zoom: 0.5 }, 'lineChart: loupe: zoom takes a number of 1 or more'],
   ['a size of zero', { size: [0, 40] }, 'lineChart: loupe: size takes two positive numbers'],
-  ['a place', { place: 'left' }, "lineChart: loupe: place takes 'beside'"],
+  [
+    'a place',
+    { place: 'left' },
+    "lineChart: loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
+  ],
 ])('a lineChart refuses a loupe of %s at build and at update()', (_, loupe, message) => {
   const props = { ...REACH_KINDS.LineChart, ...ROOMY };
   expect(() => lineChart(host(), { ...props, loupe } as never)).toThrow(message);
@@ -29318,6 +29323,60 @@ test.each(LOUPE_MAKERS)(
     }
   },
 );
+
+test.each(LOUPE_MAKERS)(
+  '%s puts its loupe where a place function says, takes another from update(), and refuses a wrong place with the last kept',
+  (_, make) => {
+    const el = host();
+    const put = vi.fn((_at: LoupeAt) => ({ left: 7, top: 9 }));
+    const c = make(el, { place: put });
+    const corner = () => {
+      hover(el, 200, 150);
+      const [o, r] = [el.firstElementChild!, loupeBox(el)!].map(e => e.getBoundingClientRect());
+      return [Math.round(r!.left - o!.left), Math.round(r!.top - o!.top)];
+    };
+    expect(corner()).toEqual([7, 9]);
+    expect(put.mock.lastCall![0]).toMatchObject({ width: 400, height: 300 });
+    const next = vi.fn(() => ({ left: 11, top: 13 }));
+    c.update({ loupe: { place: next } } as never);
+    put.mockClear();
+    expect(corner()).toEqual([11, 13]);
+    expect(put).not.toHaveBeenCalled();
+    expect(() => c.update({ loupe: { place: 'left' } } as never)).toThrow(
+      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
+    );
+    expect(corner()).toEqual([11, 13]);
+  },
+);
+
+test("a loupe's place function on an easy chart is given the hit onHover reports at the chart's reach, the tooltip off", () => {
+  const data = days(5, i => ({ api: i / 4 }));
+  const points = [0, 1, 2, 3, 4].map(x => ({ x, y: x }));
+  for (const [name, make, props] of [
+    ['line', lineChart, { data }],
+    ['scatter', scatterChart, { data: points, x: 'x', y: 'y' }],
+  ] as [string, typeof lineChart, object][])
+    for (const reach of [undefined, 0, 60]) {
+      const el = host();
+      const place = vi.fn((_at: LoupeAt) => ({ left: 0, top: 0 }));
+      const onHover = vi.fn<(h: Hover | null) => void>();
+      let layout!: Layout;
+      const onLayout = (l: Layout) => (layout = l);
+      make(el, { ...props, ...ROOMY, tooltip: false, loupe: { place }, reach, onHover, onLayout } as never);
+      const m = layout.margin;
+      const [cx, cy] = [(m.left + layout.width - m.right) / 2, (m.top + layout.height - m.bottom) / 2];
+      const seen = [0, 15, 45].map(off => {
+        hover(el, cx, cy + off);
+        const h = onHover.mock.lastCall![0]!.hit;
+        // By the nearest point a loupe with nothing in reach is not placed.
+        if (name === 'line' || h)
+          expect(place.mock.lastCall![0].hit, `${name} ${reach} ${off}`).toEqual(h && { px: h.px, py: h.py });
+        return !!h;
+      });
+      expect(seen, `${name} ${reach}`).toEqual([true, reach !== 0, reach === 60]);
+      el.remove();
+    }
+});
 
 test("mount() with loupe: true and loupe() in use shows the use's loupe alone", () => {
   const el = host();

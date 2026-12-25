@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { arcs, legend, toBlob, type ChartRef } from 'swiftplot';
+import { arcs, legend, toBlob, type ChartRef, type LoupeAt } from 'swiftplot';
 import { ref } from 'vue';
 
 import { BarePlot, type BarePlotProps } from '../../src/bare.js';
@@ -129,6 +129,15 @@ const hosts = [
     :loupe="{ zoom: 4, size: [240, 200], place: 'top-left', parts: ['line'] }"
   />
   <LineChart :data="rows" x="date" y="api" :loupe="{ caption: (x: number) => String(x) }" />
+  <LineChart
+    :data="rows"
+    x="date"
+    y="api"
+    :loupe="{ place: at => (at.hit ? { left: at.width - at.w, top: at.margin.top } : null) }"
+  />
+  <Plot :marks="[]" :loupe="{ place: (at: LoupeAt) => ({ left: at.x, top: at.y }) }" />
+  <!-- @vue-expect-error a function gives both edges -->
+  <Plot :marks="[]" :loupe="{ place: () => ({ left: 0 }) }" />
   <!-- @vue-expect-error the tooltip's text gives the mode -->
   <LineChart :data="rows" x="date" y="api" :loupe="{ mode: 'nearest' }" />
   <PieChart :data="rows" label="date" value="api" />

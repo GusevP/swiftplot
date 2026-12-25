@@ -1288,11 +1288,18 @@ test('the spec attribute takes loupe and the options JSON can give, refuses a fu
   el.spec = line({ loupe: { caption: (x: number) => `at ${x}` } });
   box();
   expect(loupeTexts(el.shadowRoot!)[0]).toMatch(/^at \d/);
+  el.setAttribute('spec', JSON.stringify(line({ loupe: { place: 'at => ({ left: 0, top: 0 })' } })));
+  expect(errors.slice(2)).toEqual([
+    "lineChart: loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
+  ]);
+  el.spec = line({ loupe: { size: [60, 40], place: () => ({ left: 5, top: 6 }) } });
+  expect(shows(box())).toBe(true);
+  expect(loupeBox(el.shadowRoot!)!.parentElement!.style.transform).toBe('translate(5px, 6px)');
   el.setAttribute(
     'spec',
     JSON.stringify({ chart: 'bar', props: { ...base, horizontal: true, loupe: true } }),
   );
-  expect(errors).toHaveLength(2);
+  expect(errors).toHaveLength(3);
   expect(shows(box())).toBe(true);
   el.spec = line();
   expect(box()).toBeUndefined();

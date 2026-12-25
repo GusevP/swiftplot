@@ -93,6 +93,8 @@ import type {
   Internals,
   Layout,
   Link,
+  LoupeAt,
+  LoupeOptions,
   Mark,
   Options,
   RuleOptions,
@@ -30883,10 +30885,11 @@ test('loupe() checks its options when called', () => {
   expect(() => loupe({ mode: 'y' as never })).toThrow("loupe: mode takes 'x' or 'nearest'");
   for (const place of ['left', 'top', 'Top-left', '', null, 1, ['top-left']])
     expect(() => loupe({ place: place as never })).toThrow(
-      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'",
+      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
     );
   for (const place of ['beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right', undefined] as const)
     expect(() => loupe({ place })).not.toThrow();
+  expect(() => loupe({ place: () => null })).not.toThrow();
   expect(() => loupe({ zoom: 1, size: [0.5, 0.5], mode: 'nearest' })).not.toThrow();
   const parts = "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'";
   // Holes, which every() skips: one alone, and one between two parts.
@@ -33576,6 +33579,313 @@ test.each(['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const)(
         tipBoxOf(alone)!.style.transform,
       ]);
     }
+  },
+);
+
+/** A chart whose loupe a function places, what it was last given, and what onHover last reported. */
+const placedBy = (
+  put: (at: LoupeAt) => unknown,
+  { marks = [lineA()], use = [], ...options }: Partial<Options> = {},
+  given: LoupeOptions = {},
+) => {
+  const el = host();
+  const place = vi.fn(put as (at: LoupeAt) => { left: number; top: number });
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...wide,
+    marks,
+    ...options,
+    use: [
+      ...use,
+      loupe({ size: [100, 60], ...given, place }),
+      onHoverOf(onHover),
+      grab(c => (internals = c)),
+    ],
+  });
+  const at = () => place.mock.lastCall![0];
+  const hit = () => {
+    const h = onHover.mock.lastCall?.[0]?.hit;
+    return h ? { px: h.px, py: h.py } : null;
+  };
+  return { el, chart, internals, place, at, hit };
+};
+const MARGIN = { top: 10, right: 20, bottom: 30, left: 40 };
+const CORNER_AT = { left: 0, top: 0 };
+
+test.each([
+  ['x', 1],
+  ['nearest', 1],
+  ['x', 2],
+  ['nearest', 2],
+] as const)(
+  "a loupe's place function in mode %s at %ix is given its point, the hit, the box and the chart, and the box goes where it says, the tooltip as alone",
+  async (mode, dpr) => {
+    const was = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    onTestFinished(() => {
+      if (was) Object.defineProperty(window, 'devicePixelRatio', was);
+      else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+    });
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    const tip = () =>
+      mode === 'x'
+        ? tooltip({ ...X_TIP, snap: x => Math.round(x) } as TooltipOptions)
+        : tooltip({ mode, text: String });
+    const marks = [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'A' })];
+    const { el, at, internals } = placedBy(
+      () => ({ left: 33.5, top: 21 }),
+      { margin: MARGIN, marks, use: [tip()] },
+      { mode },
+    );
+    const alone = host();
+    plot(alone, { ...wide, margin: MARGIN, marks, use: [tip()] });
+    const [px, py] = [internals.xPx(5), internals.yPx(0.5)];
+    hover(el, px + 6, py + 3);
+    hover(alone, px + 6, py + 3);
+    await nextFrame();
+    const box = rectIn(el, loupeOf(el)!);
+    expect(at()).toEqual({
+      x: expect.closeTo(mode === 'x' ? px + 6 : px, 3),
+      y: expect.closeTo(mode === 'x' ? MARGIN.top : py, 3),
+      hit: { px, py },
+      w: expect.closeTo(box.right - box.left, 1),
+      h: expect.closeTo(box.bottom - box.top, 1),
+      width: 600,
+      height: 400,
+      margin: MARGIN,
+    });
+    expect(at().h).toBeGreaterThan(60);
+    expect([box.left, box.top]).toEqual([expect.closeTo(33.5, 1), expect.closeTo(21, 1)]);
+    expect([tipBoxOf(el)!.parentElement, tipBoxOf(el)!.style.transform]).toEqual([
+      el.firstElementChild,
+      tipBoxOf(alone)!.style.transform,
+    ]);
+  },
+);
+
+test("a loupe's place function is given the hit onHover reports, on lines, dots, a mark on y2 and nothing", () => {
+  const answering = (options: Partial<Parameters<typeof line>[0]> = {}) =>
+    line({ x: [0, 10], y: [0, 1], color: RED, hit: nearestOnLine, ...options });
+  const y2 = { domain: [0, 100] as [number, number], label: '' };
+  const cases: [string, Partial<Options>, 'x' | 'nearest', [number, number][], boolean][] = [
+    ['a line', { marks: [answering()] }, 'x', [[300, 205]], true],
+    ['a line that answers no pointer', { marks: [lineA()] }, 'x', [[300, 200]], false],
+    ['off the line', { marks: [answering()] }, 'x', [[300, 300]], false],
+    ['dots by x', { marks: [dots({ x: [5], y: [0.5], r: [3], color: RED })] }, 'x', [[310, 205]], true],
+    [
+      'y2',
+      { y2, marks: [dots({ x: [5], y: [25], r: [3], color: RED, yAxis: 'y2' })] },
+      'nearest',
+      [[304, 303]],
+      true,
+    ],
+    ['y2 by x', { y2, marks: [answering({ y: [25, 25], yAxis: 'y2' })] }, 'x', [[304, 303]], true],
+    // By the nearest point a loupe answers a pointer in the margin, where onHover has no hit.
+    [
+      'in the margin',
+      { margin: MARGIN, marks: [dots({ x: [0], y: [0.5], r: [3], color: RED })] },
+      'nearest',
+      [[36, 190]],
+      false,
+    ],
+  ];
+  for (const [name, options, mode, points, some] of cases) {
+    const { el, at, hit } = placedBy(() => CORNER_AT, options, { mode });
+    for (const [px, py] of points) {
+      hover(el, px, py);
+      expect(at().hit, name).toEqual(hit());
+      expect(!!at().hit, name).toBe(some);
+    }
+    el.remove();
+  }
+});
+
+test("a loupe's place function is given the keys' hit, and none for a linked chart's pointer, keyed or not, or the app's", async () => {
+  const answering = line({ x: [0, 10], y: [0, 1], color: RED, label: 'A', hit: nearestOnLine });
+  const keyed = placedBy(() => CORNER_AT, { marks: [answering], use: [a11y(X_TIP)] });
+  groupOf(keyed.el).focus();
+  await keys('{End}');
+  expect(keyed.at().hit).toEqual({ px: 600, py: 0 });
+  expect(keyed.at().hit).toEqual(keyed.hit());
+
+  const dot = () => dots({ x: [5], y: [0.5], r: [3], color: RED, key: 'd' });
+  for (const mode of ['x', 'nearest'] as const) {
+    const link = sync();
+    const sender = host();
+    plot(sender, { ...wide, marks: [dot()], use: [linked(link, { mode })] });
+    const heard = placedBy(() => CORNER_AT, { marks: [dot()], use: [linked(link, { mode })] }, { mode });
+    hover(sender, 302, 202);
+    expect(heard.place, mode).toHaveBeenCalled();
+    expect(heard.at().hit, mode).toBeNull();
+    const app = placedBy(() => CORNER_AT, { marks: [dot()], pointer: { x: 5, y: 0.5 } }, { mode });
+    expect(app.at(), mode).toMatchObject({ x: 300, hit: null });
+  }
+});
+
+test.each([
+  ['shown', CORNER_AT],
+  ['not shown', null],
+])(
+  "a pinned loupe that is %s keeps the pin's hit as the pointer moves on, and as an update comes with the pointer on another series' legend entry",
+  (_, answer) => {
+    const block = (y: number, label: string) =>
+      bar({ x1: [4], x2: [6], y1: [0], y2: [y], color: RED, label, group: label });
+    const { el, chart, internals, at, hit, place } = placedBy(() => answer, {
+      dim: 0.3,
+      marks: [block(0.9, 'A'), block(0.6, 'B')],
+      margin: { ...MARGIN, top: 60 },
+      use: [legend()],
+    });
+    const [px, py] = [internals.xPx(5), internals.yPx(0.3)];
+    hover(el, px, py);
+    click(el, px, py);
+    const pinned = { px, py: internals.yPx(0.6) };
+    expect(at().hit).toEqual(pinned);
+    hover(el, 100, 100);
+    expect([at().hit, hit()]).toEqual([pinned, null]);
+    const entry = entriesOf(el)[0]!;
+    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    expect(internals.hit(px, py, 0)!.mark.label).toBe('A');
+    place.mockClear();
+    chart.update({ onViewChange: vi.fn() });
+    chart.update({ pointer: null });
+    expect(place).toHaveBeenCalledTimes(2);
+    expect(at().hit).toEqual(pinned);
+    // The pointer back on the plot, the pin is picked again.
+    hover(el, 100, 100);
+    expect(at().hit).toEqual(pinned);
+  },
+);
+
+test("a place function's box is shown at each edge of the chart and not a pixel past it, nor for null, undefined or no position, warned of once", async () => {
+  const warn = warnings();
+  let put: (at: LoupeAt) => unknown = () => CORNER_AT;
+  const { el } = placedBy(at => put(at));
+  const far = (dx: number, dy: number) => (a: LoupeAt) => ({
+    left: a.width - a.w + dx,
+    top: a.height - a.h + dy,
+  });
+  const tried = async (f: typeof put) => {
+    put = f;
+    hover(el, 300, 200);
+    await nextFrame();
+    const seen = shows(loupeOf(el));
+    expect(outlineOf(el)!.plotted.style.display).toBe(seen ? '' : 'none');
+    return seen;
+  };
+  expect(await tried(() => CORNER_AT)).toBe(true);
+  expect(await tried(far(0, 0))).toBe(true);
+  const r = rectIn(el, loupeOf(el)!);
+  expect([r.right, r.bottom]).toEqual([expect.closeTo(600, 1), expect.closeTo(400, 1)]);
+  const out = [
+    () => ({ left: -1, top: 0 }),
+    () => ({ left: 0, top: -1 }),
+    far(1, 0),
+    far(0, 1),
+    () => null,
+    () => undefined,
+  ];
+  for (const f of out) {
+    expect(await tried(f), String(f)).toBe(false);
+    expect(await tried(() => CORNER_AT)).toBe(true);
+  }
+  expect(warn).not.toHaveBeenCalled();
+  for (const wrong of [
+    'top-left',
+    0,
+    false,
+    {},
+    { left: NaN, top: 0 },
+    { left: 0, top: Infinity },
+    { left: '0', top: 0 },
+  ])
+    expect(await tried(() => wrong), JSON.stringify(wrong)).toBe(false);
+  expect(warn.mock.calls).toEqual([
+    ['swiftplot: loupe: place gave no finite left and top; the loupe is not shown'],
+  ]);
+  expect(await tried(() => CORNER_AT)).toBe(true);
+});
+
+test('a place function shows a box the chart holds and a corner has no room for, and never one larger than the chart', async () => {
+  const small = { ...wide, width: 110, height: 100, marks: [lineA()] };
+  const size = [100, 60] as const;
+  const corner = host();
+  plot(corner, { ...small, use: [loupe({ size, place: 'top-left' })] });
+  hover(corner, 50, 50);
+  expect(shows(loupeOf(corner))).toBe(false);
+  const { el } = placedBy(() => CORNER_AT, small);
+  hover(el, 50, 50);
+  expect(shows(loupeOf(el))).toBe(true);
+  const over = placedBy(() => CORNER_AT, { ...small, width: 90 });
+  hover(over.el, 50, 50);
+  expect(shows(loupeOf(over.el))).toBe(false);
+});
+
+test('a place function that puts a box of a fractional size at the far corner of a scaled chart shows it', () => {
+  const { el, at } = placedBy(
+    a => ({ left: a.width - a.w, top: a.height - a.h }),
+    {},
+    { size: [100 + 1 / 7, 60 + 1 / 9] },
+  );
+  el.style.cssText = 'transform:scale(0.7);transform-origin:0 0';
+  hover(el, 200, 140);
+  expect(shows(loupeOf(el))).toBe(true);
+  // In the chart's own pixels, not the page's.
+  expect(at().w).toBeCloseTo(102.1, 0);
+});
+
+test('a place function that refuses the box cancels the paint its move scheduled', async () => {
+  const { seen, traced } = loupePaints();
+  let answer: typeof CORNER_AT | null = null;
+  const { el } = placedBy(() => answer, { marks: [traced(lineA())] });
+  hover(el, 300, 200);
+  await twoFrames();
+  expect(seen).toHaveLength(0);
+  answer = CORNER_AT;
+  hover(el, 301, 200);
+  await twoFrames();
+  expect(seen.length).toBeGreaterThan(0);
+});
+
+test('under animate() a loupe its place function refuses at every move is not displayed after the first', async () => {
+  let answer: typeof CORNER_AT | null = CORNER_AT;
+  const { el } = placedBy(() => answer, { use: [animate({ duration: 600 })] });
+  hover(el, 300, 200);
+  await twoFrames();
+  expect(shows(loupeOf(el))).toBe(true);
+  answer = null;
+  for (let i = 0; i < 4; i++) {
+    hover(el, 301 + i, 200);
+    expect(loupeOf(el)!.getBoundingClientRect().width).toBe(0);
+    await nextFrame();
+  }
+});
+
+test.each([[[]], [[animate({ duration: 600 })]]])(
+  'a throw from a place function goes on up and hides the loupe, on a first hover and on one shown',
+  use => {
+    const thrown: unknown[] = [];
+    const caught = (e: ErrorEvent) => (e.preventDefault(), thrown.push(e.error));
+    window.addEventListener('error', caught);
+    onTestFinished(() => window.removeEventListener('error', caught));
+    const error = new Error('no place');
+    let throws = true;
+    const { el } = placedBy(
+      () => {
+        if (throws) throw error;
+        return CORNER_AT;
+      },
+      { use },
+    );
+    const width = () => loupeOf(el)!.getBoundingClientRect().width;
+    hover(el, 300, 200);
+    expect([thrown, width()]).toEqual([[error], 0]);
+    throws = false;
+    hover(el, 301, 200);
+    expect(width()).toBeGreaterThan(0);
+    throws = true;
+    hover(el, 302, 200);
+    expect([thrown, width()]).toEqual([[error, error], 0]);
   },
 );
 
