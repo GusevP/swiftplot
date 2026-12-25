@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-26
+
 ### Behaviour that changes
 
 - `place` on the loupe takes a function too, so one given no longer throws. The message for any other wrong value is `loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function`.
