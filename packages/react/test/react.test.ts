@@ -99,6 +99,7 @@ import {
   readDotsIn,
   render,
   runOf,
+  shows,
   texts,
   themeIn,
   tipBoxOf,
@@ -524,6 +525,42 @@ test('loupe reaches the chart as a LineChart and a Plot prop, takes new options 
     expect(loupeBox(r.el)!.parentElement!.style.transform).toBe('translate(5px, 6px)');
     r.rerender(node({}));
     expect(width()).toBeUndefined();
+  }
+});
+
+test('a loupe given new functions at each render, none, a name or true keeps a pinned point and its chart, with no null to onHover', () => {
+  const data = rows(x => x / 10);
+  const onHover = vi.fn();
+  const box = { width: 400, height: 300, animate: false, onHover };
+  const easy = (loupe: unknown) => h(LineChart<typeof data>, { ...box, data, loupe } as never);
+  const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000' })];
+  const plot = (loupe: unknown) => h(Plot, { ...box, marks, loupe } as never);
+  for (const node of [easy, plot]) {
+    const r = mount(node(true));
+    act(() => {
+      hover(r.el, 60, 150);
+      click(r.el, 60, 150);
+    });
+    const canvas = canvasOf(r.el);
+    const lens = loupeBox(r.el)!;
+    const paired = () => tipBoxOf(r.el)!.parentElement === lens.parentElement;
+    expect([shows(lens), paired()]).toEqual([true, true]);
+    onHover.mockClear();
+    for (const [left, caption] of [
+      [5, 'one'],
+      [6, 'two'],
+    ] as const) {
+      r.rerender(node({ caption: () => caption, badge: () => caption, place: () => ({ left, top: 6 }) }));
+      expect([shows(lens), shows(tipBoxOf(r.el)), paired()]).toEqual([true, true, false]);
+      expect(lens.parentElement!.style.transform).toBe(`translate(${left}px, 6px)`);
+      expect(loupeTexts(r.el)[0]).toBe(caption);
+    }
+    r.rerender(node({ place: 'beside' }));
+    expect([shows(lens), shows(tipBoxOf(r.el)), paired()]).toEqual([true, true, true]);
+    r.rerender(node(true));
+    expect([loupeBox(r.el), canvasOf(r.el)]).toEqual([lens, canvas]);
+    expect(loupeTexts(r.el)[0]).not.toBe('two');
+    expect(onHover).not.toHaveBeenCalled();
   }
 });
 

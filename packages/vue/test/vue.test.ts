@@ -98,6 +98,7 @@ import {
   readDotsIn,
   render,
   runOf,
+  shows,
   texts,
   themeIn,
   tipBoxOf,
@@ -360,6 +361,46 @@ test('loupe reaches LineChart and Plot, bare or as options, takes new options an
   given.value = {};
   await nextTick();
   expect(widths()).toEqual([undefined, undefined]);
+});
+
+test('a loupe given new functions at each render, none, a name or true keeps a pinned point and its chart, with no null to onHover', async () => {
+  const data = rows(x => x / 10);
+  const onHover = vi.fn();
+  const box = { width: 400, height: 300, animate: false, onHover };
+  const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000' })];
+  const loupe = ref<unknown>(true);
+  for (const made of [
+    () => mount(LineChart, () => ({ ...box, data, x: 'x', y: 'a', loupe: loupe.value }) as never),
+    () => mount(Plot, () => ({ ...box, marks, loupe: loupe.value }) as never),
+  ]) {
+    loupe.value = true;
+    const { el } = made();
+    hover(el, 60, 150);
+    click(el, 60, 150);
+    const canvas = el.querySelector('canvas');
+    const lens = loupeBox(el)!;
+    const paired = () => tipBoxOf(el)!.parentElement === lens.parentElement;
+    expect([shows(lens), paired()]).toEqual([true, true]);
+    onHover.mockClear();
+    for (const [left, caption] of [
+      [5, 'one'],
+      [6, 'two'],
+    ] as const) {
+      loupe.value = { caption: () => caption, badge: () => caption, place: () => ({ left, top: 6 }) };
+      await nextTick();
+      expect([shows(lens), shows(tipBoxOf(el)), paired()]).toEqual([true, true, false]);
+      expect(lens.parentElement!.style.transform).toBe(`translate(${left}px, 6px)`);
+      expect(loupeTexts(el)[0]).toBe(caption);
+    }
+    for (const again of [{ place: 'beside' }, true]) {
+      loupe.value = again;
+      await nextTick();
+      expect([shows(lens), shows(tipBoxOf(el)), paired()]).toEqual([true, true, true]);
+    }
+    expect([loupeBox(el), el.querySelector('canvas')]).toEqual([lens, canvas]);
+    expect(loupeTexts(el)[0]).not.toBe('two');
+    expect(onHover).not.toHaveBeenCalled();
+  }
 });
 
 test('a Plot with x: { format } writes the formatted x as the tooltip\'s title, and as the loupe\'s caption with :tooltip="false"', () => {

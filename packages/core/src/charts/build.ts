@@ -214,28 +214,31 @@ export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
     context.memo('loupe.missing', [], () => unregistered(name, 'loupe', 'loupe', 'drawn without it'));
 };
 
+/** The options of a `loupe` that a chart takes without being built again. */
+export const loupeSaid = (loupe: Loupe['loupe']) => {
+  const { caption, badge, place } = (loupe || {}) as LoupeProps;
+  return { caption, badge, place };
+};
+
 /**
- * `loupe` with its `caption` and `badge` read from the build last adopted, through `keep()`, so that a new function
- * rebuilds nothing.
+ * `loupe` as an object whose `caption`, `badge` and `place` are read from the build last adopted, through `keep()`, so
+ * that adding, changing or removing them rebuilds nothing.
  */
 export const loupeLive = (
   loupe: Loupe['loupe'],
   context: Pick<Context, 'memo'>,
 ): [loupe: Loupe['loupe'], keep: () => void] => {
-  const l = typeof loupe === 'object' ? loupe : undefined;
-  const live = context.memo('loupe.given', [], () => {
-    const o: Required<Pick<LoupeProps, 'caption' | 'badge'>> & { current?: LoupeProps } = {
-      current: l,
-      caption: x => o.current!.caption!(x),
-      badge: p => o.current!.badge!(p),
-    };
-    return o;
-  });
+  const said = loupeSaid(loupe);
+  const ref = context.memo<{ current?: typeof said }>('loupe.given', [], () => ({}));
+  const { zoom, size, parts } = (loupe || {}) as LoupeProps;
   return [
-    l && (l.caption || l.badge)
-      ? { ...l, caption: l.caption && live.caption, badge: l.badge && live.badge }
-      : loupe,
-    () => (live.current = l),
+    loupe &&
+      Object.defineProperties({ zoom, size, parts } as LoupeProps, {
+        caption: live(() => ref.current?.caption),
+        badge: live(() => ref.current?.badge),
+        place: live(() => ref.current?.place),
+      }),
+    () => (ref.current = said),
   ];
 };
 
@@ -318,12 +321,7 @@ const withTip =
     return {
       ...b,
       features: [b.features, own.mode],
-      texts: [
-        b.texts,
-        (p as Pick<Base, 'tooltip'>).tooltip,
-        (asked as LoupeProps)?.caption,
-        (asked as LoupeProps)?.badge,
-      ],
+      texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip, loupeSaid(asked)],
       text: tip,
       ...(rowKey && { rowKey: (x: number) => (read() as XTooltipProps | undefined)?.snap?.(x) ?? rowKey(x) }),
       adopt,

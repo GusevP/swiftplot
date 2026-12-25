@@ -179,6 +179,7 @@ import {
   DARK_SHADOW,
   LIGHT_SHADOW,
   loupeBox,
+  loupeTexts,
   lineOfRow,
   boldRows,
   isBold,
@@ -33832,6 +33833,35 @@ test('a place function that puts a box of a fractional size at the far corner of
   expect(shows(loupeOf(el))).toBe(true);
   // In the chart's own pixels, not the page's.
   expect(at().w).toBeCloseTo(102.1, 0);
+});
+
+test('loupe() keeps the options of its call, whatever is written to the object after it', () => {
+  const given: LoupeOptions = { caption: () => 'c1', badge: () => 'b1', place: () => CORNER_AT };
+  const el = host();
+  plot(el, { ...wide, marks: [lineA()], use: [loupe(given)] });
+  hover(el, 300, 200);
+  const read = () => [...loupeTexts(el), loupeOf(el)!.parentElement!.style.transform];
+  const first = read();
+  expect(first.slice(0, 2)).toEqual(['c1', 'b1']);
+  Object.assign(given, { caption: () => 'c2', badge: () => 'b2', place: 'bottom-right' });
+  hover(el, 301, 200);
+  expect(read()).toEqual(first);
+});
+
+test('of two loupes on one chart the one beside the tooltip keeps it, listed before one in a corner or after it', () => {
+  const [beside, corner] = [{ size: [80, 60] }, { size: [60, 40], place: 'top-left' }] as LoupeOptions[];
+  for (const order of [
+    [beside, corner],
+    [corner, beside],
+  ]) {
+    const el = host();
+    plot(el, { ...wide, marks: [lineA()], use: [tooltip(X_TIP), ...order.map(o => loupe(o))] });
+    hover(el, 300, 200);
+    const wrap = tipBoxOf(el)!.parentElement!;
+    expect(wrap.style.zIndex).toBe('98');
+    expect(wrap.querySelector('canvas')!.style.width).toBe('80px');
+    el.remove();
+  }
 });
 
 test('a place function that refuses the box cancels the paint its move scheduled', async () => {

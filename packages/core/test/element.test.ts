@@ -1294,7 +1294,13 @@ test('the spec attribute takes loupe and the options JSON can give, refuses a fu
   ]);
   el.spec = line({ loupe: { size: [60, 40], place: () => ({ left: 5, top: 6 }) } });
   expect(shows(box())).toBe(true);
-  expect(loupeBox(el.shadowRoot!)!.parentElement!.style.transform).toBe('translate(5px, 6px)');
+  const lens = loupeBox(el.shadowRoot!)!;
+  expect(lens.parentElement!.style.transform).toBe('translate(5px, 6px)');
+  el.spec = line({ loupe: { size: [60, 40], place: () => ({ left: 8, top: 9 }), caption: () => 'mine' } });
+  // The same box at once, with no move.
+  expect(loupeBox(el.shadowRoot!)).toBe(lens);
+  expect([shows(lens), lens.parentElement!.style.transform]).toEqual([true, 'translate(8px, 9px)']);
+  expect(loupeTexts(el.shadowRoot!)[0]).toBe('mine');
   el.setAttribute(
     'spec',
     JSON.stringify({ chart: 'bar', props: { ...base, horizontal: true, loupe: true } }),

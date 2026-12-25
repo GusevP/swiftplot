@@ -384,23 +384,23 @@ const sideOf = (p: number, size: number, lo: number, hi: number, room: number): 
  * It needs a chart with frame 'axes'; wrong options throw when it is called.
  */
 export function loupe(options: LoupeOptions = {}): Feature {
-  return loupeOf(options);
+  return loupeOf({ ...options });
 }
 
-/** loupe() reading the chart's own text: its snap is `from`'s, as a tooltip of the same text, and its reach `t`'s. */
+/**
+ * loupe() reading the chart's own text: its snap is `from`'s, as a tooltip of the same text, and its reach `t`'s.
+ * `caption`, `badge` and `place` are read from `options` at each placement.
+ */
 export function loupeOf(
-  {
-    zoom = 8,
-    size = [200, 140],
-    mode = 'x',
-    parts = PARTS,
-    caption: captionOf,
-    badge: badgeOf,
-    place: where = 'beside',
-  }: LoupeOptions,
+  options: LoupeOptions,
   t?: Grouped,
   from: HoverFocusOptions | undefined = t,
 ): Feature {
+  const { zoom = 8, size = [200, 140], mode = 'x', parts = PARTS } = options;
+  const placeOf = () => {
+    const { place = 'beside' } = options;
+    return place;
+  };
   if (!finite(zoom) || zoom < 1) throw new TypeError('loupe: zoom takes a number of 1 or more');
   if (!Array.isArray(size) || size.length - 2 || ![size[0], size[1]].every(v => finite(v) && v > 0))
     throw new TypeError('loupe: size takes two positive numbers');
@@ -409,15 +409,14 @@ export function loupeOf(
     throw new TypeError(
       "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'",
     );
-  if (typeof where !== 'function' && !PLACES.includes(where))
+  const place = placeOf();
+  if (typeof place !== 'function' && !PLACES.includes(place))
     throw new TypeError(
       "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
     );
-  for (const [name, f] of [
-    ['caption', captionOf],
-    ['badge', badgeOf],
-  ] as const)
-    if (f !== undefined && typeof f !== 'function') throw new TypeError(`loupe: ${name} takes a function`);
+  for (const name of ['caption', 'badge'] as const)
+    if (options[name] !== undefined && typeof options[name] !== 'function')
+      throw new TypeError(`loupe: ${name} takes a function`);
   const has = new Set<string>(parts);
   const [w, h] = size;
   return kinded('loupe', chart => {
@@ -432,7 +431,7 @@ export function loupeOf(
     const { doc } = chart;
     let wrap: HTMLDivElement | undefined;
     let fade: ReturnType<typeof fader> | undefined;
-    // In a corner or where a function puts it the wrapper holds the loupe alone.
+    // In a corner or where a function puts it the wrapper holds the loupe alone, once a tooltip has left it.
     const wrapOf = () => {
       if (!wrap) {
         // Under both boxes. A y window wider than the chart's runs past the plot; the outline is cut there.
@@ -449,8 +448,9 @@ export function loupeOf(
       }
       return wrap;
     };
-    const pair: Pair | undefined = where === 'beside' ? { wrap: wrapOf } : undefined;
-    if (pair) pairs.set(chart, pair);
+    const pair: Pair = { wrap: wrapOf, on: () => placeOf() === 'beside' };
+    // A second loupe in a corner leaves the tooltip to the one beside it.
+    if (pair.on() || !pairs.has(chart)) pairs.set(chart, pair);
     /** The point a box beside it is placed by, as a tooltip in the loupe's mode would be. */
     let anchor: readonly [number, number] = [0, 0];
     let box: HTMLDivElement | undefined;
@@ -741,7 +741,7 @@ export function loupeOf(
       return hit;
     };
     /** Where the app's function puts a box of this size, or none where it is not to be shown. */
-    const putAt = (f: Exclude<typeof where, string>, w: number, h: number) => {
+    const putAt = (f: Extract<LoupeOptions['place'], Function>, w: number, h: number) => {
       const { width, height } = chart.size();
       const under = underAt(at!);
       const given: unknown = f({
@@ -768,10 +768,13 @@ export function loupeOf(
      * in a column, measured with what they hold; the loupe is left out where it does not fit the chart.
      */
     const layout = () => {
-      const tip = pair?.at && pair.tip;
+      const where = placeOf();
+      const beside = where === 'beside';
+      if (typeof where !== 'function') sampled = undefined;
+      const tip = beside && pair.at ? pair.tip : undefined;
       if (!fade || (!at && !tip)) return fade?.conceal();
       fade.appear();
-      if (pair?.tip) pair.tip.style.display = tip ? 'grid' : 'none';
+      if (beside && pair.tip) pair.tip.style.display = tip ? 'grid' : 'none';
       if (box) box.style.display = at ? '' : 'none';
       const { width, height } = chart.size();
       const [x, y] = tip ? pair.at! : anchor;
@@ -808,7 +811,7 @@ export function loupeOf(
           wrap!.style.transform = `translate(${put.left}px, ${put.top}px)`;
           return;
         }
-        let fits = pair
+        let fits = beside
           ? lw <= width && lh <= height
           : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
         const tips = [...wrap!.children].filter(
@@ -841,7 +844,7 @@ export function loupeOf(
       Object.assign(wrap!.style, {
         flexDirection: `${row ? 'row' : 'column'}${(row ? ahead : above) !== (row && rtl) ? '-reverse' : ''}`,
         alignItems: across !== (!row && rtl) ? 'flex-end' : 'flex-start',
-        transform: pair
+        transform: beside
           ? size
             ? `translate(${left}px, ${top}px)`
             : besideRaw(x, y, { width, height })
@@ -850,6 +853,7 @@ export function loupeOf(
     };
     const show = (p: Along | Near, still: boolean, from: Source, now: Page) => {
       if (chart.frame() !== 'axes' || !chart.laid()) return hide();
+      const { caption: captionOf, badge: badgeOf } = options;
       const hit: (Hit & { mark: Mark }) | undefined = nearest ? (p as Near).hit : undefined;
       const along = hit ? undefined : (p as Along);
       const x = hit ? hit.x : along!.x;

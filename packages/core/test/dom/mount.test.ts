@@ -63,6 +63,7 @@ import {
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
 import { geometry, geometryOf, type Geometry } from '../../src/geometry.js';
+import '../../src/loupe.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { KeptContext, MockContext, contextMock, errors } from './errors.js';
@@ -2437,6 +2438,62 @@ test.each([
     c.destroy();
     expect(el.childElementCount).toBe(0);
     if (name === 'no canvas') expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  [
+    'lineChart',
+    (el: HTMLElement, loupe: object | true) =>
+      lineChart(el, {
+        ...SIZE,
+        animate: false,
+        data: [
+          { x: 0, y: 1 },
+          { x: 10, y: 1 },
+        ],
+        loupe,
+      }),
+  ],
+  [
+    'mount',
+    (el: HTMLElement, loupe: object | true) =>
+      mount(el, {
+        ...SIZE,
+        animate: false,
+        x: { domain: [0, 10], label: '' },
+        y: { domain: [0, 2], label: '' },
+        marks: [line({ x: [0, 10], y: [1, 1], color: 'red', label: 'a' })],
+        loupe,
+      }),
+  ],
+] as const)(
+  'with no layout %s changes the functions and the place of its loupe on the same chart, the tooltip in and out of its pair',
+  (_, make) => {
+    const el = host();
+    const c = make(el, true);
+    const root = el.firstElementChild as HTMLElement;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const tip = tipBoxOf(el)!;
+    const now = () => [shows(tip), shows(box), tip.parentElement === root, el.firstElementChild === root];
+    expect(now()).toEqual([true, true, false, true]);
+    const place = vi.fn((_at: LoupeAt) => ({ left: 3, top: 4 }));
+    c.update({ loupe: { place, caption: () => 'mine' } });
+    expect(now()).toEqual([true, true, true, true]);
+    expect(place.mock.lastCall![0]).toMatchObject({ w: 200, h: 140, width: 300, height: 200 });
+    expect([box.parentElement!.style.transform, box.textContent]).toEqual([
+      'translate(3px, 4px)',
+      expect.stringContaining('mine'),
+    ]);
+    c.update({ loupe: { place: () => null } });
+    expect(now()).toEqual([true, false, true, true]);
+    c.update({ loupe: true });
+    expect(now()).toEqual([true, true, false, true]);
+    expect(box.textContent).not.toContain('mine');
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
   },
 );
 
