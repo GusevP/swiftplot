@@ -5,7 +5,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, test } from 'vitest';
-import { CHARTS, COMMIT, GENERATED, LIBRARIES, snippets } from '../scripts/migration-snippets.mjs';
+import {
+  CHARTS,
+  COMMIT,
+  GENERATED,
+  LIBRARIES,
+  problems,
+  snippets,
+  written,
+} from '../scripts/migration-snippets.mjs';
 import type { ChartName } from '../src/examples/define';
 import { findExample as lookup } from '../src/examples/index';
 import { contents } from '../src/examples/tree';
@@ -155,21 +163,84 @@ describe('migration-snippets.mjs', () => {
     }
   });
 
-  test('run with a bad CHART_BENCH, exits 1 with the message and leaves theirs.json alone', () => {
-    const before = readFileSync(new URL('../src/migrations/theirs.json', import.meta.url), 'utf8');
-    const dir = join(tempDir(), 'absent');
-    const out = spawnSync(
-      process.execPath,
-      [fileURLToPath(new URL('../scripts/migration-snippets.mjs', import.meta.url))],
-      {
-        encoding: 'utf8',
-        env: { ...process.env, CHART_BENCH: dir },
-      },
-    );
-    expect(out.status).toBe(1);
-    expect(out.stderr).toContain(`migration-snippets: no chart-bench repository at ${dir}`);
-    expect(readFileSync(new URL('../src/migrations/theirs.json', import.meta.url), 'utf8')).toBe(before);
+  describe('problems()', () => {
+    const line = 'apps/bench/src/migration/chartjs/line.ts';
+    const pinned = () => {
+      const dir = repo();
+      const pin = commit(dir, files());
+      git(dir, 'update-ref', 'refs/remotes/origin/main', pin);
+      return { dir, pin, text: written(snippets({ dir, commit: pin })) };
+    };
+    const later = (dir: string, content: Record<string, string>) => {
+      const sha = commit(dir, content);
+      git(dir, 'update-ref', 'refs/remotes/origin/main', sha);
+      return sha;
+    };
+    const FILE = 'theirs.json is not what the script writes';
+    const DRIFT = 'chart-bench main has drifted';
+
+    test('finds none at the pin, nor after a later commit on main with the same libraries', () => {
+      const { dir, pin, text } = pinned();
+      expect(problems({ dir, commit: pin, text })).toEqual([]);
+      const lockfile = `${files()['pnpm-lock.yaml']}    dependencies:\n      chart.js:\n        specifier: ^3.0.0\n        version: 3.9.1\n`;
+      later(dir, { 'README.md': 'new\n', 'pnpm-lock.yaml': lockfile });
+      expect(problems({ dir, commit: pin, text })).toEqual([]);
+    });
+
+    test('names the file for a hand edit, and for a pin moved without it', () => {
+      const { dir, pin, text } = pinned();
+      for (const edited of [text.replace('// chartjs line', '// chartjs  line'), text.trimEnd(), ''])
+        expect(problems({ dir, commit: pin, text: edited })).toEqual([expect.stringContaining(FILE)]);
+      const next = later(dir, { 'README.md': 'new\n' });
+      expect(problems({ dir, commit: next, text })).toEqual([expect.stringContaining(FILE)]);
+    });
+
+    test('names the drift for code or a version changed on main', () => {
+      const changes = {
+        chartjs: { [line]: '// changed\n' },
+        recharts: { 'pnpm-lock.yaml': files()['pnpm-lock.yaml']!.replace('3.10.1', '3.11.3') },
+      };
+      for (const [id, change] of Object.entries(changes)) {
+        const { dir, pin, text } = pinned();
+        later(dir, change);
+        expect(problems({ dir, commit: pin, text })).toEqual([expect.stringContaining(DRIFT)]);
+        expect(problems({ dir, commit: pin, text })[0]).toContain(`(${id} changed)`);
+      }
+    });
+
+    test('names the drift for a snippet emptied on main, and both where the file is wrong too', () => {
+      const { dir, pin, text } = pinned();
+      later(dir, { [line]: '' });
+      const drift = expect.stringMatching(new RegExp(`^${DRIFT}.*${line} is missing or empty`));
+      expect(problems({ dir, commit: pin, text })).toEqual([drift]);
+      expect(problems({ dir, commit: pin, text: '' })).toEqual([expect.stringContaining(FILE), drift]);
+    });
+
+    test('still refuses a pin that is not on origin/main', () => {
+      const { dir, text } = pinned();
+      const local = commit(dir, { [line]: '// local\n' });
+      expect(() => problems({ dir, commit: local, text })).toThrow(`${local} is not on origin/main`);
+    });
   });
+
+  test.each([{ args: [] }, { args: ['--check'] }])(
+    'run with a bad CHART_BENCH, exits 1 with the message and leaves theirs.json alone ($args)',
+    ({ args }) => {
+      const before = readFileSync(new URL('../src/migrations/theirs.json', import.meta.url), 'utf8');
+      const dir = join(tempDir(), 'absent');
+      const out = spawnSync(
+        process.execPath,
+        [fileURLToPath(new URL('../scripts/migration-snippets.mjs', import.meta.url)), ...args],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, CHART_BENCH: dir },
+        },
+      );
+      expect(out.status).toBe(1);
+      expect(out.stderr).toContain(`migration-snippets: no chart-bench repository at ${dir}`);
+      expect(readFileSync(new URL('../src/migrations/theirs.json', import.meta.url), 'utf8')).toBe(before);
+    },
+  );
 });
 
 describe('the migration data', () => {

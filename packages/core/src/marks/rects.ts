@@ -67,6 +67,21 @@ export function slid(max: number | undefined, k: number, dpr: number, slot: Slot
 export const across = (max: number | undefined, k: number, dpr: number, slot?: Slot): [number, number] =>
   max === undefined ? [0, 0] : [pixels(max, dpr), slot ? k * slid(max, k, dpr, slot) : 0];
 
+/** How far in units from its category's middle `capped` cuts the two edges of a slot; undefined where it is no wider. */
+export function cutTo(
+  max: number | undefined,
+  k: number,
+  dpr: number,
+  slot: Slot,
+): [near: number, far: number] | undefined {
+  const f = max === undefined ? 1 : share(max, k, dpr, slot);
+  if (f === 1) return undefined;
+  const { slot: s, of, width = 0.8 } = slot;
+  const each = width / of;
+  // Each edge from its own offset, so the far edge of one slot is the near edge of the next to the bit.
+  return [(s * each - width / 2) * f, ((s + 1) * each - width / 2) * f];
+}
+
 /**
  * The ends `a` and `b` of each rectangle across, brought within `max` CSS pixels at `k` device pixels a unit: each
  * about its own centre, or with `slot` about its category's, so slots stay touching and centred together. A
@@ -82,13 +97,10 @@ export function capped(
 ): [Col | undefined, Col] {
   if (max === undefined) return [a, b];
   if (slot) {
-    const { at, of, width = 0.8 } = slot;
-    const each = width / of;
-    const f = share(max, k, dpr, slot);
-    if (f === 1) return [a, b];
-    // Each edge from its own offset, so the far edge of one slot is the near edge of the next to the bit.
-    const [near, far] = [slot.slot * each - width / 2, (slot.slot + 1) * each - width / 2];
-    return [Float64Array.from(at, c => c + near * f), Float64Array.from(at, c => c + far * f)];
+    const cuts = cutTo(max, k, dpr, slot);
+    if (!cuts) return [a, b];
+    const [near, far] = cuts;
+    return [Float64Array.from(slot.at, c => c + near), Float64Array.from(slot.at, c => c + far)];
   }
   const limit = pixels(max, dpr) / Math.abs(k);
   let lo: Float64Array | undefined;

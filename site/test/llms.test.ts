@@ -91,6 +91,21 @@ test('the links an assistant reads for the look say that every part of it is a p
   expect(line('/guides/default-look')).toContain('pass a prop only to change the look');
 });
 
+test('the Interaction guide and llms-full.txt place a loupe by the function the example runs', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const example = read('../src/examples/scripted/card-and-loupe/chart.js');
+  const [clear] = /^const clear = [\s\S]*?^};$/m.exec(example.replace('export const clear', 'const clear'))!;
+  for (const path of ['../src/content/guides/interaction.mdx', '../../llms-full.txt'])
+    expect(read(path), path).toContain(clear);
+  const body = clear.slice(clear.indexOf('\n'));
+  const [minute] = /minutes\[.*\]/.exec(example)!;
+  for (const file of ['Chart.tsx', 'Chart.vue']) {
+    const form = read(`../src/examples/scripted/card-and-loupe/${file}`);
+    expect(form, file).toContain(body);
+    expect(form, file).toContain(minute);
+  }
+});
+
 test('llms-full.txt points to the weather story before its first section', () => {
   const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   expect(full.split('\n## ')[0]).toContain('https://swiftplot.dev/stories/weather');

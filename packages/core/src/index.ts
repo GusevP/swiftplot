@@ -1,5 +1,5 @@
 export { plot } from './chart.js';
-export { place } from './place.js';
+export { above, beside, place } from './place.js';
 export { toBlob, whenSettled } from './export.js';
 export { annotate } from './labels.js';
 export { webgl } from './gl.js';
@@ -69,7 +69,7 @@ export type { Focusing, FocusingOptions } from './features/focusing.js';
 export type { FontFace, FontOptions, FontsFeature } from './features/fonts.js';
 export type { LegendOptions } from './features/legend.js';
 export type { LinkedOptions } from './features/linked.js';
-export type { LoupeOptions } from './features/loupe.js';
+export type { LoupeAt, LoupeOptions } from './features/loupe.js';
 export type { HoverFocusOptions } from './features/hoverFocus.js';
 export type { HoverOptions, ReachOptions } from './features/onHover.js';
 export type { TooltipOptions, TooltipSeries, TooltipText } from './features/tooltip.js';

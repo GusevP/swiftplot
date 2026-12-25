@@ -487,8 +487,9 @@ barChart(el, {
 
 `locale` writes dates too: a time axis's ticks by the fields of their step, the tooltip's titles and a bar chart's date
 categories, in that locale, on `plot()` as on an easy chart. A `format` you pass still wins, and with no `locale` dates
-are written as before. [Numbers and dates in a locale](/examples/bar-locale) writes its months, its ticks and the values
-on its bars, given as `text: { format: { maximumFractionDigits: 0 } }`, in the locale picked.
+are written as [Numbers in a locale](/guides/interaction#numbers-in-a-locale) says.
+[Numbers and dates in a locale](/examples/bar-locale) writes its months, its ticks and the values on its bars, given as
+`text: { format: { maximumFractionDigits: 0 } }`, in the locale picked.
 
 An easy chart's `xAxis.timeZone` takes the same IANA name: a date string with no offset is read as a time in that zone,
 and the ticks, the tooltip's title, the live region and the table are written in it, a bar chart's date categories too.

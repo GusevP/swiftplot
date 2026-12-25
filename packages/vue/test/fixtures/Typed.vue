@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { arcs, legend, toBlob, type ChartRef } from 'swiftplot';
+import { arcs, legend, toBlob, type ChartRef, type LoupeAt } from 'swiftplot';
 import { ref } from 'vue';
 
 import { BarePlot, type BarePlotProps } from '../../src/bare.js';
@@ -16,6 +16,8 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  above,
+  beside,
   type AreaChartProps,
   type BarChartProps,
   type LineChartProps,
@@ -127,6 +129,15 @@ const hosts = [
     :loupe="{ zoom: 4, size: [240, 200], place: 'top-left', parts: ['line'] }"
   />
   <LineChart :data="rows" x="date" y="api" :loupe="{ caption: (x: number) => String(x) }" />
+  <LineChart
+    :data="rows"
+    x="date"
+    y="api"
+    :loupe="{ place: at => (at.hit ? { left: at.width - at.w, top: at.margin.top } : null) }"
+  />
+  <Plot :marks="[]" :loupe="{ place: (at: LoupeAt) => ({ left: at.x, top: at.y }) }" />
+  <!-- @vue-expect-error a function gives both edges -->
+  <Plot :marks="[]" :loupe="{ place: () => ({ left: 0 }) }" />
   <!-- @vue-expect-error the tooltip's text gives the mode -->
   <LineChart :data="rows" x="date" y="api" :loupe="{ mode: 'nearest' }" />
   <PieChart :data="rows" label="date" value="api" />
@@ -265,6 +276,12 @@ const hosts = [
       {{ hover.px }}
     </template>
   </Plot>
+  <ScatterChart :data="rows" x="date" y="api" :tooltip="false" v-slot="{ layout, hover }">
+    <b v-if="hover?.hit" :style="{ transform: beside(hover.hit.px, hover.hit.py, layout) }" />
+    <b v-if="hover" :style="{ transform: above(hover.px, hover.py, layout) }" />
+    <!-- @vue-expect-error the chart's size is needed -->
+    <b v-if="hover" :style="{ transform: beside(hover.px, hover.py) }" />
+  </ScatterChart>
   <BarChart :data="rows" x="date" y="api" @geometry="g => g?.box('api', 0)?.x1.toFixed()" />
   <LineChart :data="rows" x="date" y="api" v-slot="{ layout, hover, geometry }">
     {{ layout.width.toFixed() }} {{ hover?.px }} {{ geometry?.box('api', 0)?.x1.toFixed() }}

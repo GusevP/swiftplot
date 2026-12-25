@@ -1860,7 +1860,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -4522,7 +4522,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -7090,7 +7090,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -9759,7 +9759,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -13193,7 +13193,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -14073,7 +14073,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -14872,7 +14872,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -16356,7 +16356,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },
@@ -18342,7 +18342,7 @@
                   }
                 },
                 "place": {
-                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown.",
+                  "description": "Where the box goes: `'beside'` the tooltip, beyond it from the pointer, or where a tooltip would go where there is none, on the side of the point where both fit inside the plot, else in the chart; or 12 px inside a corner of the plot, whatever the pointer does. Where it does not fit, it is not shown. A function gives the box's top left corner itself, in CSS pixels from the chart's, at each move, and the tooltip then goes where it goes alone; `null`, or a box not wholly inside the chart, shows no loupe there.",
                   "enum": ["beside", "top-left", "top-right", "bottom-left", "bottom-right"]
                 }
               },

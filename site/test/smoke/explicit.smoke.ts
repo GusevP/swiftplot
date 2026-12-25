@@ -14,18 +14,26 @@ const chart = '[data-example] .chart';
 const code = '[data-scope] code[data-live]:visible';
 // The brushed axes show only once a drag is made, which the brush tests in plot.smoke.ts do.
 // A live chart never settles; its own test in plot.smoke.ts checks that it moves.
-// A tooltip, a loupe, hoverColor and reach show only on hover, and zoom on bars changes nothing until a gesture is made.
+// A tooltip, a loupe, hoverColor, reach and hit show only on hover, and zoom on bars changes nothing until a gesture is made.
 const still = (id: string, key: string) =>
   key === 'tooltip' ||
   key.startsWith('tooltip.') ||
   key.startsWith('loupe.') ||
   key === 'hoverColor' ||
   key === 'reach' ||
+  key === 'hit' ||
+  key.endsWith('.hit') ||
   (id === 'plot-last-dot' && key === 'tip') ||
   (id === 'line-brush' && key === 'axes') ||
   (id === 'bar-time-target' && key === 'zoom');
 const quiet = (id: string, s: Switch | PlotSwitch) =>
   still(id, switchKey(s)) || (s.sets !== undefined && targetsOf(s).every(t => still(id, t)));
+
+test('a switch that changes only what answers the pointer need not redraw the chart', () => {
+  const exempt = examples.get('combo-lines-answer')!.switches.filter(s => quiet('combo-lines-answer', s));
+  expect(exempt.map(switchKey)).toContain('y2Bars.hit');
+  expect(['hit', 'whit', 'hit.x'].map(key => still('', key))).toEqual([true, false, false]);
+});
 
 for (const e of examples.values()) {
   const live = e.kind === 'plot' ? e.tree.live : e.live;

@@ -39,7 +39,7 @@ import {
 
 import { bind, type HostProps, type Mount } from './bind.js';
 
-export { place, sync } from 'swiftplot';
+export { above, beside, place, sync } from 'swiftplot';
 export type {
   Box,
   Geometry,

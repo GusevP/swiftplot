@@ -129,7 +129,7 @@ Every chart takes:
 | `grid` | `boolean \| 'x' \| 'y' \| 'both'` | default `true`: the grid lines of the value axis, y or on horizontal bars x; `'x'` draws the vertical lines at the x ticks, `'y'` the horizontal ones at the y ticks, `'both'` both, and another string throws; `false` leaves them out and keeps the ticks and their text. A hidden axis takes its lines with it. A linear axis of numbers with no `ticks`, and no `step` without `integer` or `maxTicks`, keeps every line where it is too short for all its labels |
 | `zoom` | `boolean \| { axes?, wheel?, drag?, min?, max? }` | default off; `min` and `max` limit the x span the wheel and a pinch reach, in axis units (milliseconds for dates), and `min` the span a brush shows |
 | `view`, `onViewChange` | `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` | the zoom window; kept by the chart unless given. `onViewChange` is called once zoom, pan or `follow` has moved it, never for `update()` |
-| `loupe` | `boolean \| { zoom, size, parts, place, caption, badge }` | default off. Needs `import 'swiftplot/loupe'` once in the app, beside the charts' import; `swiftplot/element/all` and the CDN files have it, and without it a chart logs `loupe needs import 'swiftplot/loupe'` and shows its tooltip alone. A box beside the tooltip that draws the chart's own marks again from the data, `zoom` (8) times wider round the point the tooltip reads, `size` `[200, 140]` in CSS px. On line, area, combo and upright bar charts it follows one series at full strength, the one whose row the tooltip then writes in bold, the others faint, y centred on the value read and never magnified more than x; a stack or a group of bars whole, with its baseline. On the charts read by the nearest point (scatter, histogram, horizontal bar, box plot, candlestick, heatmap) every mark is at full strength round the hit, and a dot or a cell is magnified on y too. On horizontal bars it shows the whole of x and magnifies y: the whole group of bars at the category hit, with as many groups round it as fit `zoom` times higher, moving only when the category changes, each of that group's bars with its value written as the tooltip writes it. `parts` lists `'line'`, `'dot'`, `'grid'`, `'caption'` (the x read, as the tooltip's title), `'badge'` (the value read, as the tooltip's row: a lying bar's along x; none on box plots, candlesticks and heatmaps) and `'window'` (an outline on the chart of what it shows), all six by default. `place` is `'beside'` (default) or a corner of the plot: `'top-left'`, `'top-right'`, `'bottom-left'`, `'bottom-right'`; beside, the pair goes to the side of the point where it fits inside the plot, else the other side, else into the chart; where it does not fit it is not shown. `caption(x)` and `badge(read)` replace the texts, in real units, `null` showing none; `badge` gets the hit, or along x the focused row, with `x` the x read, `y` where the point read stands on its y axis, `value` (the value read, on the axis `valueAxis` names: `'x'` for a lying bar or a level error bar, else the mark's y, a band's thickness; none where `valueAxis` is `null`), `row` (the hit's or the bar's, or along x the row the keys chose, else the focused series' row at the x read; absent where no row stands there), `mark` and `label`; functions, so not in a JSON spec. Not `mode`, which the tooltip gives. `mount()` and `<Plot>` take it too, on frame `'axes'`. Labels and rule lines are not drawn in it, but for the values it writes on a horizontal bar's group, and it adds nothing to the live region, the table or `toBlob()` |
+| `loupe` | `boolean \| { zoom, size, parts, place, caption, badge }` | default off. Needs `import 'swiftplot/loupe'` once in the app, beside the charts' import; `swiftplot/element/all` and the CDN files have it, and without it a chart logs `loupe needs import 'swiftplot/loupe'` and shows its tooltip alone. A box beside the tooltip that draws the chart's own marks again from the data, `zoom` (8) times wider round the point the tooltip reads, `size` `[200, 140]` in CSS px. On line, area, combo and upright bar charts it follows one series at full strength, the one whose row the tooltip then writes in bold, the others faint, y centred on the value read and never magnified more than x; a stack or a group of bars whole, with its baseline. On the charts read by the nearest point (scatter, histogram, horizontal bar, box plot, candlestick, heatmap) every mark is at full strength round the hit, and a dot or a cell is magnified on y too. On horizontal bars it shows the whole of x and magnifies y: the whole group of bars at the category hit, with as many groups round it as fit `zoom` times higher, moving only when the category changes, each of that group's bars with its value written as the tooltip writes it. `parts` lists `'line'`, `'dot'`, `'grid'`, `'caption'` (the x read, as the tooltip's title), `'badge'` (the value read, as the tooltip's row: a lying bar's along x; none on box plots, candlesticks and heatmaps) and `'window'` (an outline on the chart of what it shows), all six by default. `place` is `'beside'` (default) or a corner of the plot: `'top-left'`, `'top-right'`, `'bottom-left'`, `'bottom-right'`, or in JavaScript a function `(at) => ({ left, top })` that puts it itself, clear of a card of your own ("Your own tooltip or card" below); beside, the pair goes to the side of the point where it fits inside the plot, else the other side, else into the chart; where it does not fit it is not shown. `caption(x)` and `badge(read)` replace the texts, in real units, `null` showing none; `badge` gets the hit, or along x the focused row, with `x` the x read, `y` where the point read stands on its y axis, `value` (the value read, on the axis `valueAxis` names: `'x'` for a lying bar or a level error bar, else the mark's y, a band's thickness; none where `valueAxis` is `null`), `row` (the hit's or the bar's, or along x the row the keys chose, else the focused series' row at the x read; absent where no row stands there), `mark` and `label`; functions, so not in a JSON spec. Not `mode`, which the tooltip gives. `mount()` and `<Plot>` take it too, on frame `'axes'`. Labels and rule lines are not drawn in it, but for the values it writes on a horizontal bar's group, and it adds nothing to the live region, the table or `toBlob()` |
 | `follow` | `boolean` | default `false`: keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data. Line, area, scatter, candlestick and combo; an x of text throws |
 
 `boxPlotChart` takes `xAxis: { label, rotate, tickPadding }` and the whole of `yAxis`, `heatmapChart` takes `xAxis: { label, rotate, tickPadding }` and
@@ -203,7 +203,8 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 The chart handle has `overlay`, an element over the chart (under its tooltip) that lets the pointer through. Append
 absolutely positioned nodes to it and place them from `onLayout`, `onHover` and, with its import, `onGeometry`
-("Where a mark drew a row" below), or use the React children or the Vue slot (sections 3 and 4). The first `onLayout`
+("Where a mark drew a row" below), or use the React children or the Vue slot (sections 3 and 4). **A tooltip or a card of
+your own needs no measuring**: `card.style.transform = beside(hit.px, hit.py, layout)`. The first `onLayout`
 runs before the chart function returns, so set it with `update()` when it uses `chart.overlay`:
 
 ```ts
@@ -211,13 +212,11 @@ const chart = scatterChart(el, { data: rows, x: 'price', y: 'rating', tooltip: f
 const tip = chart.overlay.appendChild(document.createElement('div'));
 tip.style.cssText = 'position:absolute;left:0;top:0;width:max-content';
 let room = { width: 0, height: 0 };
-let hit: Hover['hit'] | undefined; // the type Hover and place are imported from 'swiftplot'
+let hit: Hover['hit'] | undefined; // the type Hover and beside are imported from 'swiftplot'
 // beside the point and inside the chart, as the built-in tooltip
 const placeTip = () => {
   tip.hidden = !hit;
-  if (!hit) return;
-  const { left, top } = place(hit.px, hit.py, tip.offsetWidth, tip.offsetHeight, room);
-  tip.style.translate = `${left}px ${top}px`;
+  if (hit) tip.style.transform = beside(hit.px, hit.py, room);
 };
 chart.update({
   onLayout: ({ width, height, xPx, yPx }) => {
@@ -233,14 +232,61 @@ chart.update({
 });
 ```
 
-- `place(px, py, w, h, bounds)`, from `swiftplot`, `@swiftplot/react` or `@swiftplot/vue`, gives the `{ left, top }` of a
-  box of that size beside the point: 12 px right of it and below, left of it in the right half and above it in the lower
-  half, kept inside `bounds` (the layout, or any `{ width, height }`). Measure the box after its content is set.
+- The functions that place it, `beside`, `above` and `place`, are in "Your own tooltip or card" below.
 - `xPx`, `yPx`, `xValue` and `yValue` are there only on a chart with axes.
 - Neither callback loops on data made anew with equal values.
 - A child with `pointer-events: auto` passes the hover, `onPointerChange` and the built-in tooltip to the chart. Clicks,
   the wheel, drags, double clicks and pinches on it stay its own. While it is pressed no hover is reported, until the
   pointer leaves the chart or is cancelled, which reports `null`, or the hovered mark gets new data.
+
+### Your own tooltip or card
+
+Pass `tooltip: false` and draw the card in the overlay, absolutely positioned at `left: 0; top: 0; width: max-content`. These
+place it, from `swiftplot`, `@swiftplot/react` or `@swiftplot/vue`; `bounds` is the layout, or any `{ width, height }`:
+
+- `beside(px, py, bounds)` returns a value for the CSS `transform` property that stands the card where the built-in tooltip
+  would be: 12 px right of the point and below, left of it in the right half and above it in the lower half. Do not measure
+  the card: no ref, layout effect, `offsetWidth` or `ResizeObserver`. It stays placed when its size changes.
+- `above(px, py, bounds)`, the same but centred on the point, 12 px over it, or under it where the point is in the upper
+  half of the chart.
+- `place(px, py, w, h, bounds)` returns the `{ left, top }` of `beside()` for a card whose size you have measured, for an app
+  that needs the numbers.
+
+All three keep the card inside `bounds`, over the point where its side has too little room; one larger than they are starts at
+0. A card with a `transform` of its own needs an element round it for this one. `beside` and `above` read a `px` or `py` that is
+not finite as 0: a hover from a linked chart has `py` NaN and `hit: null`. In plain JavaScript set the transform from
+`onLayout` too, as a resize changes the room and not the point.
+
+With a loupe and such a card, give the loupe's `place` a function, or `'beside'` puts it on the card. It gets
+`{ hit, x, y, w, h, width, height, margin }` (type `LoupeAt` from `swiftplot`): `hit` is the `{ px, py }` your card stands by,
+picked within the chart's `reach` (on `plot()` 20 px, whatever `reach` its `onHover()` has), `null` with nothing within it,
+for a linked chart's pointer and for the app's `pointer`; `x` and `y` along x are the pointer's x and the top of the plot;
+`w` and `h` the loupe's whole box; `width` and `height` the chart. It returns the box's `{ left, top }`.
+`null`, `undefined` or a box not wholly inside the chart shows no loupe there, and so does a `left` or `top` that is not
+finite, with one warning.
+
+```js
+import { place } from 'swiftplot';
+
+const CARD = 72; // the card's max-height, with box-sizing: border-box and overflow: auto
+// across the point from a card placed by beside(), else past the card on its own side
+const clear = ({ hit, x, y, w, h, width, height }) => {
+  // No hit, no card, as under a linked chart's pointer: the loupe stands where a tooltip would.
+  if (!hit) return place(x, y, w, h, { width, height });
+  const py = Math.max(0, Math.min(hit.py, height)); // a point the y axis cuts off can be outside the chart
+  const { left } = place(hit.px, py, w, h, { width, height });
+  const cardAbove = py > height / 2; // the half in which beside() puts the card above the point
+  const across = cardAbove ? py + 12 : py - 12 - h;
+  const past = cardAbove ? py - 24 - CARD - h : py + 24 + CARD;
+  return { left, top: across >= 0 && across <= height - h ? across : past };
+};
+lineChart(el, { data, tooltip: false, loupe: { size: [180, 90], place: clear } });
+```
+
+The two never meet while `CARD` is no more than the loupe's height `h`, and the loupe shows at every point of a chart at least
+`w` px wide and `2 * h + CARD + 36` px high. A pinned loupe stays by its pin while the card follows the
+pointer; where they meet the loupe is on top. On the `loupe` prop `place`, `caption` and `badge` may change in an update, or
+be written inline in a render: the chart and a pinned point stay.
 
 ### Where a mark drew a row
 
@@ -672,7 +718,7 @@ the fields with their kinds and says which prop to pass.
 | line | `linked: by is an option of sync(), not of linked()` | `by` given in the options of `linked()`, with a string or a link | pass `sync({ by })` as the link, the same object to every chart it joins |
 | line | `loupe: zoom takes a number of 1 or more`, `loupe: size takes two positive numbers`, `loupe: mode takes 'x' or 'nearest'` | `loupe()` given a `zoom` below 1 or not a finite number, a `size` other than two finite numbers above 0, or a `mode` other than `'x'` and `'nearest'` | pass a `zoom` from 1 up, a `size` of a width and a height in CSS pixels such as `[200, 140]`, and a `mode` of `'x'` or `'nearest'`, or leave them out |
 | line | `loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'`, `loupe: caption takes a function`, `loupe: badge takes a function` | `loupe()` given a `parts` that is not a list or names a part other than those six, or a `caption` or `badge` that is not a function | pass `parts` as a list of those names, `[]` for none, and `caption` and `badge` as functions that return a string or `null`, or leave them out |
-| line | `loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'` | `loupe()` given a `place` other than those five | pass `place` as `'beside'`, the default, or a corner of the plot such as `'top-right'`, or leave it out |
+| line | `loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function` | `loupe()` given a `place` that is neither one of those five names nor a function | pass `place` as `'beside'`, the default, a corner of the plot such as `'top-right'`, or a function that returns `{ left, top }` or `null`, or leave it out |
 | line | `fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'`, `fonts: <name> takes a positive number of px`, `fonts: <name> takes 'normal' or 'italic'` | `fonts()` or its `set()` given a `weight`, `size` or `style` it does not take, chart-wide or for a role (`<name>` is then `tick.weight`, say) | pass a `weight` from 1 to 1000, `'normal'` or `'bold'`, a `size` in px above 0, and a `style` of `'normal'` or `'italic'`, or leave them out |
 | pie | `arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'`, `arcs: center.font.size takes a positive number of px`, `arcs: center.font.style takes 'normal' or 'italic'` | a `center` whose `font` object has a `weight`, `size` or `style` it does not take, given to `pieChart` or `arcs()`, or returned by a `center` function, which runs when the mark is made: in `arcs()`, before `plot()`, and in `pieChart` at build and in `update()` | pass a `weight` from 1 to 1000, `'normal'` or `'bold'`, a `size` in px above 0, and a `style` of `'normal'` or `'italic'`, or leave them out |
 | pie | `arcs: center.font takes a CSS font-family or { family, weight, size, style }`, `arcs: center.font.<name> is not an option` | a `center` whose `font` is neither a string nor an object, whose `family` is not a string, or which has a key other than those four | pass a family such as `'Georgia, serif'`, or `{ family, weight, size, style }` |
@@ -995,8 +1041,9 @@ export function Requests({ rows }: { rows: Row[] }) {
 - `children` is a function `(layout, hover, geometry) => nodes`, `geometry` being where the chart drew each row, `undefined` without
   `import 'swiftplot/geometry'` ("Where a mark drew a row", section 2), rendered over the chart with the layout it has taken:
   `{(layout, hover) => hover?.hit && <div style={{ position: 'absolute', left: hover.hit.px, top: hover.hit.py }}>…</div>}`.
-  To keep such a card inside the chart, set its `left` and `top` to 0 and render it in a component whose
-  `useLayoutEffect`, with no dependencies, measures it and sets its `translate` from `place(px, py, w, h, layout)`.
+  To keep such a card inside the chart, set its `left` and `top` to 0 and its `transform` to
+  `beside(hover.hit.px, hover.hit.py, layout)`, or `above(…)`, from `@swiftplot/react`: no ref and no effect (section 2,
+  "Your own tooltip or card").
   While an update fails the last good function stays.
 - Field names are type-checked against `data` in JSX.
 - With no height from `height`, `style` or CSS, the chart fills a parent that has a height, else is
@@ -1087,8 +1134,8 @@ const failed = ref<unknown>();
 - The default slot, `v-slot="{ layout, hover, geometry }"`, `geometry` being where the chart drew each row, `undefined` without
   `import 'swiftplot/geometry'` ("Where a mark drew a row", section 2), is rendered over the chart with the layout it has taken. While an update
   fails, a slot whose hover, layout or geometry changed is hidden. To keep a card in it inside the chart, set the card's
-  `left` and `top` to 0 and its `translate` from `place(px, py, w, h, layout)` in a function ref, `:ref="card => …"`,
-  which runs again on each update.
+  `left` and `top` to 0 and its `transform` to `beside(hover.hit.px, hover.hit.py, layout)`, or `above(…)`, from
+  `@swiftplot/vue`, in `:style`: no template ref (section 2, "Your own tooltip or card").
 - `class`, `style` and `id` go to the chart's `div`.
 - A template ref typed `ref<ChartRef | null>(null)` is what `toBlob(chart.value)` exports the chart from, and
   `chart.value.refresh()` reads the chart's styles again; call it from a `watch` with `flush: 'post'`.
@@ -1148,7 +1195,7 @@ Rules of the explicit API:
   the chart's next resize or update of anything but `pointer` and the callbacks.
 - **Your own DOM**: `mount()` and `Plot` take `onLayout` and `onHover` as the easy charts do (section 2); `plot()` takes
   them as `use: [onLayout(cb), onHover(cb)]`, and its first `onLayout` runs before `plot()` returns, so make your nodes
-  first and append them to `overlay` after. `place()` (section 2) puts a tooltip of yours beside the point. `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
+  first and append them to `overlay` after. `beside()` or `above()` (section 2) places a tooltip of yours by the point. `plot()` and `mount()` return `overlay`; `Plot` takes the React children or the Vue slot. An axis's `to` and `from`
   must stay the same functions between updates: `onLayout` compares them by identity, and state set from it would loop.
 - **Where a mark drew a row**: `mount()` and `Plot` take `onGeometry` (section 2, with its import); `plot()` takes `use: [geometry(report)]`, or
   `geometry()` with nothing to report, from `swiftplot/geometry`, before `onLayout()` in the list when the layout's callback reads `geometryOf(chart)`.
@@ -1352,7 +1399,7 @@ for the ticks.
 
 Port one chart at a time: find the pair below closest to it, map each prop through the table under it, and check what swiftplot does not do before promising a feature. The other library's code, and the column of each table headed with its name, are what you replace: take the swiftplot spelling from the "swiftplot" column, even where a name is the same, and read the "Note" column for how the behaviour differs. The swiftplot code leaves `colors` out, so the chart takes the default palette.
 
-### From Recharts 3.10.1
+### From Recharts 3.11.3
 
 Recharts and swiftplot both take an array of rows, so `data` passes as it is, with nothing to reshape: date strings such as `'2026-01-05'` make a time axis. A text field the chart does not name, such as an `id`, has to be left out of the rows: swiftplot reads it as the series of long data and throws. The fields a Recharts chart names with `dataKey` on its children, swiftplot names in `x` and `y` on the chart itself, and the tooltip, the legend, the grid and the axes are there without a child component each.
 
@@ -1535,7 +1582,7 @@ On `lineChart`:
 | `<Tooltip />` | `tooltip` | On by default. |
 | `<Tooltip formatter>` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `<Tooltip labelFormatter>` | `tooltip`, `locale` | `tooltip: { title: x => … }` writes the title, or `{ prefix: 'Week ' }` goes before the chart's own; dates are written in the chart's `locale`. |
-| `<Tooltip content>` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it. |
+| `<Tooltip content>` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring. |
 | `<Tooltip cursor>` | `crosshair` | The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
 | `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
 | `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
@@ -1551,7 +1598,7 @@ On `lineChart`:
 | `<XAxis hide />` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `<YAxis yAxisId orientation="right">` | `y2`, `y2Axis` | The fields in `y2` go on a second axis on the right. |
 | `<Line type>` | `curve` | `'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`, and `'stepAfter'` is `'step'`; the other d3 curves are not taken. |
-| `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. |
+| `<Line dot>` | `points` | Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. A symbol, `dot="square"` or `dot={{ symbol: 'square' }}`, is `points: { shape: 'square' }`; `'circle'`, `'triangle'` and `'star'` keep their names too; `'diamond'`, `'cross'` and `'wye'` are not taken. |
 | `<Line connectNulls>` | `join` |  |
 | `<Line strokeWidth>` | `lineWidth` |  |
 | `<Line strokeDasharray>` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |
@@ -1599,7 +1646,7 @@ On `areaChart`:
 - A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.
 - A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 
-### From Chart.js 4.6.1
+### From Chart.js 4.6.3
 
 Chart.js takes `labels` and an array of values per dataset; swiftplot takes an array of rows, one object per x, so a few lines under each pair below turn `data.labels` and `datasets[].data` into rows. The function you call names the chart (`lineChart`, `barChart`, `areaChart`), `x` and `y` name the fields, and the tooltip, the axes and, with two or more series, the legend are there with nothing to register. With react-chartjs-2 or vue-chartjs, the `data` and `options` you pass map the same way: `@swiftplot/react` and `@swiftplot/vue` have a component for each chart, such as `<LineChart>`, taking the props of its function.
 
@@ -1882,7 +1929,7 @@ On `lineChart`:
 | `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x. |
 | `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns the box off, and `dim: false` and `crosshair: false` what else the pointer shows. |
 | `plugins.tooltip.callbacks.label` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
-| `plugins.tooltip.external` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it. |
+| `plugins.tooltip.external` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring. |
 | `plugins.legend` | `legend` | On with two or more series, where Chart.js shows one for a single dataset too; a click hides or shows a series. |
 | `plugins.legend.onClick` | `hidden`, `onHiddenChange` |  |
 | `plugins.legend.position` | not yet | The legend sits in rows above the plot. |

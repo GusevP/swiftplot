@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ComboChart, place } from '@swiftplot/vue';
-import type { Hover, Layout } from 'swiftplot';
+import { beside, ComboChart } from '@swiftplot/vue';
+import type { Hover } from 'swiftplot';
 import { ref } from 'vue';
 
 const nights = [
@@ -18,11 +18,6 @@ const crosshair = ref(true);
 const hoverColor = ref(true);
 
 const nightOf = (hover: Hover | null) => nights[hover?.hit?.source ?? -1];
-const put = (card: unknown, hover: Hover | null, layout: Layout) => {
-  if (!(card instanceof HTMLElement) || !hover?.hit) return;
-  const { left, top } = place(hover.hit.px, hover.hit.py, card.offsetWidth, card.offsetHeight, layout);
-  card.style.translate = `${left}px ${top}px`;
-};
 </script>
 
 <template>
@@ -43,7 +38,11 @@ const put = (card: unknown, hover: Hover | null, layout: Layout) => {
     :hover-color="hoverColor ? '#f59e0b' : undefined"
     v-slot="{ layout, hover }"
   >
-    <div v-if="nightOf(hover)" :ref="card => put(card, hover, layout)" class="card">
+    <div
+      v-if="hover?.hit && nightOf(hover)"
+      class="card"
+      :style="{ transform: beside(hover.hit.px, hover.hit.py, layout) }"
+    >
       <b>{{ nightOf(hover)?.night }}</b>
       <div>{{ nightOf(hover)?.booked }} of {{ nightOf(hover)?.seats }} seats booked</div>
     </div>

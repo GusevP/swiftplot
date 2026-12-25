@@ -1,9 +1,9 @@
 {
   "generated": "by node site/scripts/migration-snippets.mjs from chart-bench; do not edit",
-  "commit": "399df40258b425b5a0a7900e9e429ab70429225b",
+  "commit": "f70ae85e8cc442e4af7f567e259a6ad211d65b88",
   "libraries": {
     "chartjs": {
-      "version": "4.6.1",
+      "version": "4.6.3",
       "charts": {
         "area": {
           "path": "apps/bench/src/migration/chartjs/area.ts",
@@ -20,7 +20,7 @@
       }
     },
     "recharts": {
-      "version": "3.10.1",
+      "version": "3.11.3",
       "charts": {
         "area": {
           "path": "apps/bench/src/migration/recharts/area.tsx",

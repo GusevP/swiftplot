@@ -119,6 +119,15 @@ test(
     const fences = [...guide.matchAll(/^```(js|tsx|vue)\n([\s\S]*?)^```$/gm)];
     expect(fences.map(([, lang]) => lang)).toEqual(['js', 'tsx', 'vue']);
     for (const [, lang, source] of fences) put(`guide--getting-started.${lang}`, source!);
+    const overlays = readFileSync(
+      new URL('../src/content/guides/react-and-vue.mdx', import.meta.url),
+      'utf8',
+    );
+    const cards = [...overlays.matchAll(/^```(tsx|vue)\n([\s\S]*?)^```$/gm)].filter(([, , source]) =>
+      source!.includes('beside('),
+    );
+    expect(cards.map(([, lang]) => lang)).toEqual(['tsx', 'vue']);
+    for (const [, lang, source] of cards) put(`guide--react-and-vue.${lang}`, source!);
     const lineZoom = examples.get('line-zoom')!;
     const control = write(
       example({ ...(lineZoom as EasyExample), id: 'control', props: { curve: 'wavy' }, switches: [] }),

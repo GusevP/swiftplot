@@ -44,14 +44,17 @@ import {
   ALL_SPECIMENS,
   AXISLESS,
   CHARTS,
+  LOUPE_HOLDS,
+  LOUPE_STEPS,
   REACH_KINDS,
   answered,
   answers,
   facesOf,
+  heldLoupe,
   specOf,
   spies,
 } from '../../core/test/acceptance.js';
-import { said } from '../../core/test/keyboard.js';
+import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/loupe.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -74,6 +77,8 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  above,
+  beside,
   place,
 } from '../src/index.js';
 import {
@@ -94,6 +99,7 @@ import {
   other,
   pixel,
   readDotsIn,
+  rectInParent,
   render,
   runOf,
   texts,
@@ -351,10 +357,47 @@ test('loupe reaches LineChart and Plot, bare or as options, takes new options an
   given.value = { loupe: { size: [60, 40], place: 'top-left' } };
   await nextTick();
   expect(widths()).toEqual(['60px', '60px']);
+  given.value = { loupe: { size: [70, 40], place: () => ({ left: 5, top: 6 }) } };
+  await nextTick();
+  expect(widths()).toEqual(['70px', '70px']);
+  for (const c of charts) expect(loupeBox(c.el)!.parentElement!.style.transform).toBe('translate(5px, 6px)');
   given.value = {};
   await nextTick();
   expect(widths()).toEqual([undefined, undefined]);
 });
+
+test.each(LOUPE_HOLDS)(
+  "a loupe's functions and place change at each render under a point held by %s, on the same chart and with nothing to onHover",
+  async (_, by, tooltip) => {
+    const data = rows(x => x / 10);
+    const onHover = vi.fn();
+    const box = { width: 400, height: 300, animate: false, onHover, tooltip };
+    const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000', label: 'a' })];
+    const given = ref<unknown>(true);
+    for (const made of [
+      () => mount(LineChart, () => ({ ...box, data, x: 'x', y: 'a', loupe: given.value }) as never),
+      () => mount(Plot, () => ({ ...box, marks, loupe: given.value }) as never),
+    ]) {
+      given.value = true;
+      const { el } = made();
+      if (by === 'pin') {
+        hover(el, 60, 150);
+        click(el, 60, 150);
+      } else {
+        groupOf(el).focus();
+        await keys('{Home}');
+      }
+      const check = heldLoupe(el, by, tooltip !== false);
+      onHover.mockClear();
+      for (const [i, [loupe]] of LOUPE_STEPS.entries()) {
+        given.value = loupe;
+        await nextTick();
+        check(i);
+      }
+      expect(onHover).not.toHaveBeenCalled();
+    }
+  },
+);
 
 test('a Plot with x: { format } writes the formatted x as the tooltip\'s title, and as the loupe\'s caption with :tooltip="false"', () => {
   let layout!: Layout;
@@ -2842,6 +2885,54 @@ test('a card measured in a function ref follows the hover where place() puts it'
   }
   expect(new Set(sizes.map(([px]) => px)).size).toBe(4);
 });
+
+test.each([
+  ['beside', beside, (px, py, w, high) => place(px, py, w, high, { width: 300, height: 200 })],
+  [
+    'above',
+    above,
+    (px, py, w, high) => ({
+      left: Math.max(0, Math.min(px - w / 2, 300 - w)),
+      top: py > 100 ? py - 12 - high : py + 12,
+    }),
+  ],
+] as [string, typeof beside, (...at: [number, number, number, number]) => { left: number; top: number }][])(
+  'a card under %s() is in its place on its first commit, with nothing measured',
+  async (_, by, want) => {
+    const first: ReturnType<typeof rectInParent>[] = [];
+    const seen = (card: unknown) => {
+      if (card instanceof HTMLElement) first.push(rectInParent(card));
+    };
+    const r = render(() =>
+      h(
+        ScatterChart<Row[]>,
+        { data: rows(x => x / 10), width: 300, height: 200, ...look, tooltip: false } as never,
+        {
+          default: ({ layout, hover: at }: Scope) => {
+            const hit = at?.hit;
+            const style = 'position: absolute; left: 0; top: 0; width: max-content; transform: ';
+            return hit
+              ? h(
+                  'i',
+                  { key: hit.row, ref: seen, style: style + by(hit.px, hit.py, layout) },
+                  'wide '.repeat(hit.row! + 1),
+                )
+              : [];
+          },
+        },
+      ),
+    );
+    mounted.push(r.unmount);
+    await nextTick();
+    for (const [i, row] of [1, 4, 6, 9].entries()) {
+      await point(r.el, 30 * row, 200 - 20 * row);
+      expect(first).toHaveLength(i + 1);
+      const [left, top, w, high] = first[i]!;
+      const at = want(30 * row, 200 - 20 * row, w, high);
+      near([left, top], [at.left, at.top]);
+    }
+  },
+);
 
 test('@hover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', async () => {
   const marks = dot();

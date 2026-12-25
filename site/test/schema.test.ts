@@ -143,6 +143,15 @@ describe('schema.json', () => {
   });
 });
 
+test("a loupe's place lists its five names on every kind, and refuses a function's text", () => {
+  const places = ['beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right'];
+  for (const chart of LOUPED) {
+    const { props } = fixtures.valid.find(f => f.chart === chart)!;
+    const takes = (place: string) => validate({ chart, props: { ...props, loupe: { place } } });
+    expect([...places, 'at => null'].filter(takes), chart).toEqual(places);
+  }
+});
+
 describe('the fixtures', () => {
   test.each([
     ['crosshair', ['line', 'area', 'combo'], { crosshair: false }],

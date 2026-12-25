@@ -8,10 +8,20 @@ import type { GeometryReport } from '../features/geometry.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import { dimOf, featuresOf, fontsFor, hovers, live, loupeGiven, loupeLive, unloaded } from './build.js';
+import {
+  dimOf,
+  featuresOf,
+  fontsFor,
+  hovers,
+  live,
+  loupeGiven,
+  loupeLive,
+  loupeSaid,
+  unloaded,
+} from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
-import type { Base, Loupe, LoupeProps } from './types.js';
+import type { Base, Loupe } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
 export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
@@ -195,7 +205,7 @@ function open(
           listed ? [listed.tip.mode, listed.label, listed.x] : false,
           added.features,
         ],
-        texts: [tipped, listed && listed.tip, (louped as LoupeProps)?.caption, (louped as LoupeProps)?.badge],
+        texts: [tipped, listed && listed.tip, loupeSaid(louped)],
         adopt: hold,
         use: () => {
           hold();

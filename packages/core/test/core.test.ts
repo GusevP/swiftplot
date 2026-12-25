@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser';
 
 import {
   a11y,
+  above,
   animate,
   annotate,
   arcs,
@@ -11,6 +12,7 @@ import {
   band,
   bands,
   bare,
+  beside,
   brand,
   brush,
   dark,
@@ -91,6 +93,8 @@ import type {
   Internals,
   Layout,
   Link,
+  LoupeAt,
+  LoupeOptions,
   Mark,
   Options,
   RuleOptions,
@@ -116,7 +120,7 @@ import { columns, extent, hull, span, turnAt, type Curve } from '../src/marks/co
 import { glLayer } from '../src/gl.js';
 import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
-import { laidBars } from '../src/marks/bar.js';
+import { footing, laidBars } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
 import { geometry, geometryOf, type Geometry, type GeometryItem } from '../src/geometry.js';
 import { scale } from '../src/scale.js';
@@ -126,7 +130,7 @@ import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { extentOver, loupeOf as loupeWith } from '../src/features/loupe.js';
 import { loupes } from '../src/features/pointing.js';
-import { beside, grouped as groupedTip, grouping } from '../src/features/tooltip.js';
+import { grouped as groupedTip, grouping } from '../src/features/tooltip.js';
 import { GAP } from '../src/place.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
@@ -175,6 +179,7 @@ import {
   DARK_SHADOW,
   LIGHT_SHADOW,
   loupeBox,
+  loupeTexts,
   lineOfRow,
   boldRows,
   isBold,
@@ -6311,6 +6316,195 @@ test.each([
 test('place() in bounds of no size puts the box at 0', () => {
   expect(place(0, 0, 20, 10, { width: 0, height: 0 })).toEqual({ left: 0, top: 0 });
 });
+
+/** A box w by h under a transform, in a box of these bounds. */
+const carded = (transform: string, w: number, h: number, bounds = { width: 200, height: 100 }) => {
+  const room = document.body.appendChild(document.createElement('div'));
+  room.style.cssText = `position:relative;width:${bounds.width}px;height:${bounds.height}px`;
+  const card = room.appendChild(document.createElement('div'));
+  card.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px`;
+  card.style.transform = transform;
+  expect(card.style.transform).not.toBe('');
+  const at = () => {
+    const [r, c] = [room.getBoundingClientRect(), card.getBoundingClientRect()];
+    return [c.left - r.left, c.top - r.top];
+  };
+  return { room, card, at };
+};
+const corner = (...want: number[]) => want.map(v => expect.closeTo(v, 1));
+
+test.each([
+  ['in the upper left', 50, 30, 20, 10],
+  ['in the upper right', 150, 30, 20, 10],
+  ['in the lower left', 50, 80, 20, 10],
+  ['in the lower right', 150, 80, 20, 10],
+  ['at both middles', 100, 50, 20, 10],
+  ['just past both middles', 100.5, 50.5, 20, 10],
+  ['at the near corner', 0, 0, 20, 10],
+  ['at the far corner', 200, 100, 20, 10],
+  ['past the near corner', -40, -40, 20, 10],
+  ['past the far corner', 240, 140, 20, 10],
+  ['of a card wider than the chart', 150, 30, 300, 10],
+  ['of a card higher than the chart', 50, 70, 20, 150],
+  ['of a card larger both ways', 150, 70, 300, 150],
+  ['at a fraction of a pixel', 60.25, 30.1, 33.5, 17.5],
+  ['with no y', 50, NaN, 20, 10],
+  ['with no x', NaN, 30, 20, 10],
+  ['at no finite place', Infinity, -Infinity, 20, 10],
+])('beside() puts a card where place() does for a point %s', (_, px, py, w, h) => {
+  const bounds = { width: 200, height: 100 };
+  const [x, y] = [px, py].map(p => (Number.isFinite(p) ? p : 0)) as [number, number];
+  const { left, top } = place(x, y, w, h, bounds);
+  expect(carded(beside(px, py, bounds), w, h).at()).toEqual(corner(left, top));
+});
+
+test.each([
+  ['in the upper left', 50, 30, 20, 10, 40, 42],
+  ['in the upper right', 150, 30, 20, 10, 140, 42],
+  ['in the lower left', 50, 80, 20, 10, 40, 58],
+  ['in the lower right', 150, 80, 20, 10, 140, 58],
+  ['at both middles', 100, 50, 20, 10, 90, 62],
+  ['just past both middles', 100.5, 50.5, 20, 10, 90.5, 28.5],
+  ['at the near corner', 0, 0, 20, 10, 0, 12],
+  ['at the far corner', 200, 100, 20, 10, 180, 78],
+  ['past the near corner', -40, -40, 20, 10, 0, 0],
+  ['past the far corner', 240, 140, 20, 10, 180, 90],
+  ['of a card wider than the chart', 150, 30, 300, 10, 0, 42],
+  ['of a card higher than the chart', 50, 70, 20, 150, 40, 0],
+  ['of a card larger both ways', 150, 70, 300, 150, 0, 0],
+  ['of a card higher than the room over it', 50, 60, 20, 70, 40, 0],
+  ['of a card higher than the room under it', 50, 45, 20, 70, 40, 30],
+  ['at a fraction of a pixel', 60.25, 30.1, 33.5, 17.5, 43.5, 42.1],
+  ['with no y', 50, NaN, 20, 10, 40, 12],
+  ['with no x', NaN, 30, 20, 10, 0, 42],
+  ['at no finite place', -Infinity, Infinity, 20, 10, 0, 12],
+])('above() centres a card over a point %s, or under it in the upper half', (_, px, py, w, h, left, top) => {
+  expect(carded(above(px, py, { width: 200, height: 100 }), w, h).at()).toEqual(corner(left, top));
+});
+
+test('beside() gives the transform the built-in tooltip had on 0.21.0, and above() one of the same form', () => {
+  const bounds = { width: 200, height: 100 };
+  expect([
+    beside(50, 30, bounds),
+    beside(100.5, 50.5, bounds),
+    beside(100, 50, bounds),
+    beside(-40, 140, bounds),
+    beside(60.25, 30.1, bounds),
+    beside(50, NaN, bounds),
+    above(50, 30, bounds),
+    above(100.5, 50.5, bounds),
+    above(NaN, NaN, bounds),
+  ]).toEqual([
+    'translate(clamp(0px, 62px, 200px - 100%), clamp(0px, 42px, 100px - 100%))',
+    'translate(clamp(0px, 88.5px - 100%, 200px - 100%), clamp(0px, 38.5px - 100%, 100px - 100%))',
+    'translate(clamp(0px, 112px, 200px - 100%), clamp(0px, 62px, 100px - 100%))',
+    'translate(clamp(0px, -28px, 200px - 100%), clamp(0px, 128px - 100%, 100px - 100%))',
+    'translate(clamp(0px, 72.25px, 200px - 100%), clamp(0px, 42.1px, 100px - 100%))',
+    'translate(clamp(0px, 62px, 200px - 100%), clamp(0px, 12px, 100px - 100%))',
+    'translate(clamp(0px, 50px - 50%, 200px - 100%), clamp(0px, 42px, 100px - 100%))',
+    'translate(clamp(0px, 100.5px - 50%, 200px - 100%), clamp(0px, 38.5px - 100%, 100px - 100%))',
+    'translate(clamp(0px, 0px - 50%, 200px - 100%), clamp(0px, 12px, 100px - 100%))',
+  ]);
+});
+
+test.each([
+  ['beside', beside, [62, 42], [118, 58], [88, 28]],
+  ['above', above, [40, 42], [140, 58], [125, 28]],
+] as const)(
+  '%s() puts a card at 0 in a chart of no size, and keeps one placed as it grows, in rtl and under a scale',
+  (_, by, start, end, grown) => {
+    const none = { width: 0, height: 0 };
+    for (const p of [0, 30]) expect(carded(by(p, p, none), 20, 10, none).at()).toEqual(corner(0, 0));
+    const bounds = { width: 200, height: 100 };
+    const { room, card, at } = carded(by(150, 80, bounds), 20, 10);
+    expect(at()).toEqual(corner(...end));
+    Object.assign(card.style, { width: '50px', height: '40px' });
+    expect(at()).toEqual(corner(...grown));
+    room.style.transform = 'scale(0.5)';
+    expect(at()).toEqual(corner(...grown.map(v => v / 2)));
+    const rtl = carded(by(50, 30, bounds), 20, 10);
+    rtl.room.dir = 'rtl';
+    expect(rtl.at()).toEqual(corner(...start));
+  },
+);
+
+/** The transform as the browser writes it back. */
+const asCss = (transform: string) => {
+  const probe = document.createElement('div');
+  probe.style.transform = transform;
+  return probe.style.transform;
+};
+
+test("the built-in tooltip's transform is the one of 0.21.0, on plot(), beside a loupe with no room and on an easy chart", () => {
+  const sized = { ...frame, width: 200 };
+  const marks = [dots({ x: [2, 8], y: [0.7, 0.2], r: [3, 3], color: RED, label: 'A' })];
+  const tip = tooltip({ mode: 'nearest', text: label => label });
+  const alone = host();
+  plot(alone, { ...sized, marks, use: [tip] });
+  const beyond = host();
+  plot(beyond, { ...sized, marks, use: [tip, loupe({ mode: 'nearest', size: [700, 500] })] });
+  const easy = host();
+  scatterChart(easy, {
+    data: [
+      { x: 2, y: 0.7 },
+      { x: 8, y: 0.2 },
+    ],
+    x: 'x',
+    y: 'y',
+    width: 200,
+    height: 100,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    xAxis: { domain: [0, 10] },
+    yAxis: { domain: [0, 1] },
+    animate: false,
+  });
+  for (const [el, at] of [
+    [alone, () => tipBoxOf(alone)!],
+    [beyond, () => tipBoxOf(beyond)!.parentElement!],
+    [easy, () => tipBoxOf(easy)!],
+  ] as const) {
+    hover(el, 40, 30);
+    expect(shows(tipBoxOf(el))).toBe(true);
+    expect(at().style.transform).toBe(
+      asCss('translate(clamp(0px, 52px, 200px - 100%), clamp(0px, 42px, 100px - 100%))'),
+    );
+    hover(el, 160, 80);
+    expect(at().style.transform).toBe(
+      asCss('translate(clamp(0px, 148px - 100%, 200px - 100%), clamp(0px, 68px - 100%, 100px - 100%))'),
+    );
+  }
+  expect(shows(loupeOf(beyond))).toBe(false);
+});
+
+test.each([NaN, Infinity])(
+  'a tooltip whose snap gives %s stays where it was, alone and beside a loupe with no room, as on 0.21.0',
+  bad => {
+    for (const use of [[], [loupe({ size: [700, 500] })]]) {
+      let wrong = true;
+      const el = host();
+      plot(el, {
+        ...frame,
+        width: 200,
+        marks: [line({ x: [0, 10], y: [0, 1], color: RED, label: 'A' })],
+        use: [tooltip({ mode: 'x', title: String, value: String, snap: v => (wrong ? bad : v) }), ...use],
+      });
+      const placed = () => {
+        const tip = tipBoxOf(el)!;
+        expect(shows(tip)).toBe(true);
+        return (use.length ? tip.parentElement! : tip).style.transform;
+      };
+      hover(el, 50, 50);
+      expect(placed()).toBe('');
+      wrong = false;
+      hover(el, 60, 50);
+      const good = asCss('translate(clamp(0px, 72px, 200px - 100%), clamp(0px, 12px, 100px - 100%))');
+      expect(placed()).toBe(good);
+      wrong = true;
+      hover(el, 150, 50);
+      expect(placed()).toBe(good);
+    }
+  },
+);
 
 test('the built-in tooltip stands where place() puts a box of its size', () => {
   const el = host();
@@ -30556,7 +30750,7 @@ test("a loupe frame leaves a capped dodge's error bars standing where they stood
 });
 
 test.each([false, true])(
-  "percent-capped error bars on WebGL build their bars' boxes for a hit or stand(), not for a pan, lying: %s",
+  "percent-capped error bars on WebGL build their bars' boxes for stand(), not for a pan, a zoom or a hit, lying: %s",
   async lying => {
     const n = 10_000;
     const at = Float64Array.from({ length: n }, (_, i) => i);
@@ -30586,14 +30780,14 @@ test.each([false, true])(
       await nextFrame();
     }
     expect(onGl).toBeGreaterThanOrEqual(3);
-    expect(built).toBe(0);
     const stem = (i: number) => (laid.ends[0]![i]! + laid.ends[1]![i]!) / 2;
     expect(stem(205)).not.toBeCloseTo(205, 1);
-    expect(mark.stand!(205)).toBeCloseTo(stem(205), 1);
-    expect(built).toBe(1);
     const hitAt = (v: number) =>
       lying ? internals.hit(50, internals.yPx(v), 4) : internals.hit(internals.xPx(v), 50, 4);
     expect(hitAt(stem(205))?.row).toBe(205);
+    expect(built).toBe(0);
+    expect(mark.stand!(205)).toBeCloseTo(stem(205), 1);
+    expect(mark.stand!(206)).toBeCloseTo(stem(206), 1);
     expect(built).toBe(1);
     const drawn = onGl;
     internals.propose({ [across]: [300.5, 310.5] });
@@ -30601,7 +30795,100 @@ test.each([false, true])(
     expect(onGl).toBeGreaterThan(drawn);
     expect(built).toBe(1);
     expect(hitAt(stem(305))?.row).toBe(305);
-    expect(built).toBe(2);
+    expect(built).toBe(1);
+  },
+);
+
+/** Ten categories 20 device pixels apart, from 10 px into a plot 200 px wide and high at 20 px from the canvas' edges. */
+const onTen = (lying: boolean, k = 20, first = 0): View => {
+  const o = (k > 0 ? 30 : 210) - first * k;
+  return {
+    ...(lying ? { ox: 20, kx: 200, oy: o, ky: -k } : { ox: o, kx: k, oy: 220, ky: 200 }),
+    left: 20,
+    top: 20,
+    width: 200,
+    height: 200,
+    dpr: 1.5,
+    size: [240, 240],
+    ctx: document.createElement('canvas').getContext('2d')!,
+    theme: light,
+  } as unknown as View;
+};
+const TEN = Float64Array.from({ length: 10 }, (_, i) => i);
+const ON_BARS: [
+  string,
+  { at?: Col; slot?: number; of?: number; band?: number; share?: number; maxWidth?: number; k?: number },
+][] = [
+  ['alone', {}],
+  ['alone with a cap as wide as the bar, snapped outwards', { share: 1, k: 19.3 }],
+  ['alone under a cap', { maxWidth: 5 }],
+  ['the first of a dodge', { slot: 0, of: 2 }],
+  ['the last of a dodge under a cap', { slot: 2, of: 3, maxWidth: 2.3 }],
+  ['a dodge under a cap no bar reaches', { slot: 1, of: 2, maxWidth: 100 }],
+  ['a cap of 0', { slot: 1, of: 2, maxWidth: 0 }],
+  ['a band of no width', { band: 0, maxWidth: 5 }],
+  ['a band wider than its category', { slot: 1, of: 2, band: 3 }],
+  ['an axis the other way', { slot: 1, of: 2, maxWidth: 4, k: -20 }],
+  [
+    'categories so far from zero that a place is rounded by pixels',
+    { at: TEN.map(i => 1e15 + i), band: 0.9, share: 1, k: 190 },
+  ],
+  ['the same under a cap', { at: TEN.map(i => 1e15 + i), slot: 1, of: 2, maxWidth: 40, k: 190 }],
+  ['categories missing', { at: TEN.map(i => (i === 3 ? NaN : i === 5 ? Infinity : i)), maxWidth: 5 }],
+  ['none', { at: [] }],
+];
+
+test.each(ON_BARS.flatMap(([name, o]) => [false, true].map(lying => [name, lying, o] as const)))(
+  "a percent-capped error bar's hit on WebGL is the one the canvas gives from its bars' boxes: %s, lying: %s",
+  (_, lying, { at = TEN, slot = 0, of = 1, band, share = 0.5, maxWidth, k = 20 }) => {
+    const view = onTen(lying, k, Number.isFinite(at[0]) ? at[0] : 0);
+    const n = at.length;
+    const [lo, hi] = [new Float64Array(n).fill(0.2), new Float64Array(n).fill(0.8)];
+    if (n) hi[7] = NaN;
+    const ends = lying ? { y: at, x1: lo, x2: hi } : { x: at, y1: lo, y2: hi };
+    const o = { ...ends, color: RED, maxWidth, slot, of, band, share };
+    const on = footing(o, at);
+    const box = on.bars!.boxes(view);
+    const edges = on.bars!.edges(view)(0, Infinity);
+    for (let i = 0; i < n; i++)
+      expect(edges(i), `row ${i}`).toEqual([box[i * 4 + +lying], box[i * 4 + 2 + +lying]]);
+    const mark = standing(o, on);
+    const layer = glLayer(document.createElement('canvas'))!;
+    onTestFinished(() => (mark.release!(layer), layer.destroy()));
+    const painted = mark.prepare(view);
+    const onGl = mark.gl!.prepare(view, layer);
+    const rows = new Set<number>();
+    // From 10 px before the plot to 10 px past it across, at an end, the middle and off the plot along.
+    for (let v = 10; v <= 230; v += 0.5)
+      for (const u of [100, 60, 57, 10])
+        for (const reach of [0, 2, 20]) {
+          const [px, py] = (lying ? [240 - u, v] : [v, u]).map(p => p / 1.5) as [number, number];
+          const hit = painted.hit!(px, py, reach);
+          expect(onGl.hit!(px, py, reach), `${v} ${u} ${reach}`).toEqual(hit);
+          if (hit) rows.add(hit.row!);
+        }
+    const seen = [...TEN.keys()].filter(i => i < n && Number.isFinite(at[i]) && i !== 7);
+    // A band of 3 hides rows behind their neighbours, and at 190 px a category most are off the plot.
+    if (band === 3 || k === 190) expect(rows.size).toBeGreaterThan(0);
+    else expect(rows).toEqual(new Set(seen));
+  },
+);
+
+test.each([undefined, 6])(
+  'error bars stand on the edges a stack beside a dodge draws, capped at %s',
+  maxWidth => {
+    const view = onTen(false);
+    const own = { x: TEN, y: TEN.map(() => 0.3), color: RED, dodge: 'd', maxWidth };
+    const [a, b, c] = [bar({ ...own }), bar({ ...own, stack: 's' }), bar({ ...own, stack: 's' })];
+    const drawn = a.arrange!.lay([a, b, c]);
+    const edges = laidBars({ color: RED, maxWidth }, { at: TEN, slot: 1, of: 2 }).edges(view)(0, Infinity);
+    for (const k of drawn.slice(1)) {
+      const [from, to] = k.drawnX!(view);
+      for (const i of TEN) {
+        expect(view.ox + from![i]! * view.kx - 0.5).toBeCloseTo(edges(i)![0], 6);
+        expect(view.ox + to![i]! * view.kx + 0.5).toBeCloseTo(edges(i)![1], 6);
+      }
+    }
   },
 );
 
@@ -30692,10 +30979,11 @@ test('loupe() checks its options when called', () => {
   expect(() => loupe({ mode: 'y' as never })).toThrow("loupe: mode takes 'x' or 'nearest'");
   for (const place of ['left', 'top', 'Top-left', '', null, 1, ['top-left']])
     expect(() => loupe({ place: place as never })).toThrow(
-      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left' or 'bottom-right'",
+      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
     );
   for (const place of ['beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right', undefined] as const)
     expect(() => loupe({ place })).not.toThrow();
+  expect(() => loupe({ place: () => null })).not.toThrow();
   expect(() => loupe({ zoom: 1, size: [0.5, 0.5], mode: 'nearest' })).not.toThrow();
   const parts = "loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'";
   // Holes, which every() skips: one alone, and one between two parts.
@@ -33388,6 +33676,382 @@ test.each(['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const)(
   },
 );
 
+/** A chart whose loupe a function places, what it was last given, and what onHover last reported. */
+const placedBy = (
+  put: (at: LoupeAt) => unknown,
+  { marks = [lineA()], use = [], ...options }: Partial<Options> = {},
+  given: LoupeOptions = {},
+) => {
+  const el = host();
+  const place = vi.fn(put as (at: LoupeAt) => { left: number; top: number });
+  const onHover = vi.fn<(hover: Hover | null) => void>();
+  let internals!: Internals;
+  const chart = plot(el, {
+    ...wide,
+    marks,
+    ...options,
+    use: [
+      ...use,
+      loupe({ size: [100, 60], ...given, place }),
+      onHoverOf(onHover),
+      grab(c => (internals = c)),
+    ],
+  });
+  const at = () => place.mock.lastCall![0];
+  const hit = () => {
+    const h = onHover.mock.lastCall?.[0]?.hit;
+    return h ? { px: h.px, py: h.py } : null;
+  };
+  return { el, chart, internals, place, at, hit };
+};
+const MARGIN = { top: 10, right: 20, bottom: 30, left: 40 };
+const CORNER_AT = { left: 0, top: 0 };
+
+test.each([
+  ['x', 1],
+  ['nearest', 1],
+  ['x', 2],
+  ['nearest', 2],
+] as const)(
+  "a loupe's place function in mode %s at %ix is given its point, the hit, the box and the chart, and the box goes where it says, the tooltip as alone",
+  async (mode, dpr) => {
+    const was = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    onTestFinished(() => {
+      if (was) Object.defineProperty(window, 'devicePixelRatio', was);
+      else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+    });
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    const tip = () =>
+      mode === 'x'
+        ? tooltip({ ...X_TIP, snap: x => Math.round(x) } as TooltipOptions)
+        : tooltip({ mode, text: String });
+    const marks = [dots({ x: [5], y: [0.5], r: [3], color: RED, label: 'A' })];
+    const { el, at, internals } = placedBy(
+      () => ({ left: 33.5, top: 21 }),
+      { margin: MARGIN, marks, use: [tip()] },
+      { mode },
+    );
+    const alone = host();
+    plot(alone, { ...wide, margin: MARGIN, marks, use: [tip()] });
+    const [px, py] = [internals.xPx(5), internals.yPx(0.5)];
+    hover(el, px + 6, py + 3);
+    hover(alone, px + 6, py + 3);
+    await nextFrame();
+    const box = rectIn(el, loupeOf(el)!);
+    expect(at()).toEqual({
+      x: expect.closeTo(mode === 'x' ? px + 6 : px, 3),
+      y: expect.closeTo(mode === 'x' ? MARGIN.top : py, 3),
+      hit: { px, py },
+      w: expect.closeTo(box.right - box.left, 1),
+      h: expect.closeTo(box.bottom - box.top, 1),
+      width: 600,
+      height: 400,
+      margin: MARGIN,
+    });
+    expect(at().h).toBeGreaterThan(60);
+    expect([box.left, box.top]).toEqual([expect.closeTo(33.5, 1), expect.closeTo(21, 1)]);
+    expect([tipBoxOf(el)!.parentElement, tipBoxOf(el)!.style.transform]).toEqual([
+      el.firstElementChild,
+      tipBoxOf(alone)!.style.transform,
+    ]);
+  },
+);
+
+test("a loupe's place function is given the hit onHover reports, on lines, dots, a mark on y2 and nothing", () => {
+  const answering = (options: Partial<Parameters<typeof line>[0]> = {}) =>
+    line({ x: [0, 10], y: [0, 1], color: RED, hit: nearestOnLine, ...options });
+  const y2 = { domain: [0, 100] as [number, number], label: '' };
+  const cases: [string, Partial<Options>, 'x' | 'nearest', [number, number][], boolean][] = [
+    ['a line', { marks: [answering()] }, 'x', [[300, 205]], true],
+    ['a line that answers no pointer', { marks: [lineA()] }, 'x', [[300, 200]], false],
+    ['off the line', { marks: [answering()] }, 'x', [[300, 300]], false],
+    ['dots by x', { marks: [dots({ x: [5], y: [0.5], r: [3], color: RED })] }, 'x', [[310, 205]], true],
+    [
+      'y2',
+      { y2, marks: [dots({ x: [5], y: [25], r: [3], color: RED, yAxis: 'y2' })] },
+      'nearest',
+      [[304, 303]],
+      true,
+    ],
+    ['y2 by x', { y2, marks: [answering({ y: [25, 25], yAxis: 'y2' })] }, 'x', [[304, 303]], true],
+    // By the nearest point a loupe answers a pointer in the margin, where onHover has no hit.
+    [
+      'in the margin',
+      { margin: MARGIN, marks: [dots({ x: [0], y: [0.5], r: [3], color: RED })] },
+      'nearest',
+      [[36, 190]],
+      false,
+    ],
+  ];
+  for (const [name, options, mode, points, some] of cases) {
+    const { el, at, hit } = placedBy(() => CORNER_AT, options, { mode });
+    for (const [px, py] of points) {
+      hover(el, px, py);
+      expect(at().hit, name).toEqual(hit());
+      expect(!!at().hit, name).toBe(some);
+    }
+    el.remove();
+  }
+});
+
+test("a loupe's place function is given the keys' hit, and none for a linked chart's pointer, keyed or not, or the app's", async () => {
+  const answering = line({ x: [0, 10], y: [0, 1], color: RED, label: 'A', hit: nearestOnLine });
+  const keyed = placedBy(() => CORNER_AT, { marks: [answering], use: [a11y(X_TIP)] });
+  groupOf(keyed.el).focus();
+  await keys('{End}');
+  expect(keyed.at().hit).toEqual({ px: 600, py: 0 });
+  expect(keyed.at().hit).toEqual(keyed.hit());
+
+  const dot = () => dots({ x: [5], y: [0.5], r: [3], color: RED, key: 'd' });
+  for (const mode of ['x', 'nearest'] as const) {
+    const link = sync();
+    const sender = host();
+    plot(sender, { ...wide, marks: [dot()], use: [linked(link, { mode })] });
+    const heard = placedBy(() => CORNER_AT, { marks: [dot()], use: [linked(link, { mode })] }, { mode });
+    hover(sender, 302, 202);
+    expect(heard.place, mode).toHaveBeenCalled();
+    expect(heard.at().hit, mode).toBeNull();
+    const app = placedBy(() => CORNER_AT, { marks: [dot()], pointer: { x: 5, y: 0.5 } }, { mode });
+    expect(app.at(), mode).toMatchObject({ x: 300, hit: null });
+  }
+});
+
+test.each([
+  ['shown', CORNER_AT],
+  ['not shown', null],
+])(
+  "a pinned loupe that is %s keeps the pin's hit as the pointer moves on, and as an update comes with the pointer on another series' legend entry",
+  (_, answer) => {
+    const block = (y: number, label: string) =>
+      bar({ x1: [4], x2: [6], y1: [0], y2: [y], color: RED, label, group: label });
+    const { el, chart, internals, at, hit, place } = placedBy(() => answer, {
+      dim: 0.3,
+      marks: [block(0.9, 'A'), block(0.6, 'B')],
+      margin: { ...MARGIN, top: 60 },
+      use: [legend()],
+    });
+    const [px, py] = [internals.xPx(5), internals.yPx(0.3)];
+    hover(el, px, py);
+    click(el, px, py);
+    const pinned = { px, py: internals.yPx(0.6) };
+    expect(at().hit).toEqual(pinned);
+    hover(el, 100, 100);
+    expect([at().hit, hit()]).toEqual([pinned, null]);
+    const entry = entriesOf(el)[0]!;
+    entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    expect(internals.hit(px, py, 0)!.mark.label).toBe('A');
+    place.mockClear();
+    chart.update({ onViewChange: vi.fn() });
+    chart.update({ pointer: null });
+    expect(place).toHaveBeenCalledTimes(2);
+    expect(at().hit).toEqual(pinned);
+    // The pointer back on the plot, the pin is picked again.
+    hover(el, 100, 100);
+    expect(at().hit).toEqual(pinned);
+  },
+);
+
+test("a place function's box is shown at each edge of the chart and not a pixel past it, nor for null, undefined or no position, warned of once", async () => {
+  const warn = warnings();
+  let put: (at: LoupeAt) => unknown = () => CORNER_AT;
+  const { el } = placedBy(at => put(at));
+  const far = (dx: number, dy: number) => (a: LoupeAt) => ({
+    left: a.width - a.w + dx,
+    top: a.height - a.h + dy,
+  });
+  const tried = async (f: typeof put) => {
+    put = f;
+    hover(el, 300, 200);
+    await nextFrame();
+    const seen = shows(loupeOf(el));
+    expect(outlineOf(el)!.plotted.style.display).toBe(seen ? '' : 'none');
+    return seen;
+  };
+  expect(await tried(() => CORNER_AT)).toBe(true);
+  expect(await tried(far(0, 0))).toBe(true);
+  const r = rectIn(el, loupeOf(el)!);
+  expect([r.right, r.bottom]).toEqual([expect.closeTo(600, 1), expect.closeTo(400, 1)]);
+  const out = [
+    () => ({ left: -1, top: 0 }),
+    () => ({ left: 0, top: -1 }),
+    far(1, 0),
+    far(0, 1),
+    () => null,
+    () => undefined,
+  ];
+  for (const f of out) {
+    expect(await tried(f), String(f)).toBe(false);
+    expect(await tried(() => CORNER_AT)).toBe(true);
+  }
+  expect(warn).not.toHaveBeenCalled();
+  for (const wrong of [
+    'top-left',
+    0,
+    false,
+    {},
+    { left: NaN, top: 0 },
+    { left: 0, top: Infinity },
+    { left: '0', top: 0 },
+  ])
+    expect(await tried(() => wrong), JSON.stringify(wrong)).toBe(false);
+  expect(warn.mock.calls).toEqual([
+    ['swiftplot: loupe: place gave no finite left and top; the loupe is not shown'],
+  ]);
+  expect(await tried(() => CORNER_AT)).toBe(true);
+});
+
+test('a place function shows a box the chart holds and a corner has no room for, and never one larger than the chart', async () => {
+  const small = { ...wide, width: 110, height: 100, marks: [lineA()] };
+  const size = [100, 60] as const;
+  const corner = host();
+  plot(corner, { ...small, use: [loupe({ size, place: 'top-left' })] });
+  hover(corner, 50, 50);
+  expect(shows(loupeOf(corner))).toBe(false);
+  const { el } = placedBy(() => CORNER_AT, small);
+  hover(el, 50, 50);
+  expect(shows(loupeOf(el))).toBe(true);
+  const over = placedBy(() => CORNER_AT, { ...small, width: 90 });
+  hover(over.el, 50, 50);
+  expect(shows(loupeOf(over.el))).toBe(false);
+});
+
+test('a place function that puts a box of a fractional size at the far corner of a scaled chart shows it', () => {
+  const { el, at } = placedBy(
+    a => ({ left: a.width - a.w, top: a.height - a.h }),
+    {},
+    { size: [100 + 1 / 7, 60 + 1 / 9] },
+  );
+  el.style.cssText = 'transform:scale(0.7);transform-origin:0 0';
+  hover(el, 200, 140);
+  expect(shows(loupeOf(el))).toBe(true);
+  // In the chart's own pixels, not the page's.
+  expect(at().w).toBeCloseTo(102.1, 0);
+});
+
+test('loupe() keeps the options of its call, whatever is written to the object after it', () => {
+  const given: LoupeOptions = { caption: () => 'c1', badge: () => 'b1', place: () => CORNER_AT };
+  const el = host();
+  plot(el, { ...wide, marks: [lineA()], use: [loupe(given)] });
+  hover(el, 300, 200);
+  const read = () => [...loupeTexts(el), loupeOf(el)!.parentElement!.style.transform];
+  const first = read();
+  expect(first.slice(0, 2)).toEqual(['c1', 'b1']);
+  Object.assign(given, { caption: () => 'c2', badge: () => 'b2', place: 'bottom-right' });
+  hover(el, 301, 200);
+  expect(read()).toEqual(first);
+});
+
+test('loupe() reads options that are inherited or not enumerable, and takes no null', () => {
+  class Given {
+    get size() {
+      return [60, 40] as const;
+    }
+    caption() {
+      return 'mine';
+    }
+    badge() {
+      return 'ours';
+    }
+    place() {
+      return CORNER_AT;
+    }
+  }
+  const unlisted = (o: object) =>
+    Object.defineProperties(
+      {},
+      Object.fromEntries(Object.entries(o).map(([name, value]) => [name, { value }])),
+    );
+  for (const given of [
+    new Given(),
+    unlisted({ size: [60, 40], caption: () => 'mine', badge: () => 'ours', place: () => CORNER_AT }),
+  ]) {
+    const el = host();
+    plot(el, { ...wide, marks: [lineA()], use: [loupe(given)] });
+    hover(el, 300, 200);
+    expect(loupeTexts(el)).toEqual(['mine', 'ours']);
+    expect(loupeOf(el)!.querySelector('canvas')!.style.width).toBe('60px');
+    expect(loupeOf(el)!.parentElement!.style.transform).toBe(
+      `translate(${CORNER_AT.left}px, ${CORNER_AT.top}px)`,
+    );
+  }
+  for (const name of ['zoom', 'size', 'mode', 'parts', 'caption', 'badge', 'place'])
+    for (const wrong of [Object.create({ [name]: 0 }), unlisted({ [name]: 0 })])
+      expect(() => loupe(wrong as LoupeOptions)).toThrow(`loupe: ${name} takes`);
+  expect(() => loupe(null as never)).toThrow(TypeError);
+  expect(() => loupe(undefined)).not.toThrow();
+});
+
+test('of two loupes on one chart the one beside the tooltip keeps it, listed before one in a corner or after it', () => {
+  const [beside, corner] = [{ size: [80, 60] }, { size: [60, 40], place: 'top-left' }] as LoupeOptions[];
+  for (const order of [
+    [beside, corner],
+    [corner, beside],
+  ]) {
+    const el = host();
+    plot(el, { ...wide, marks: [lineA()], use: [tooltip(X_TIP), ...order.map(o => loupe(o))] });
+    hover(el, 300, 200);
+    const wrap = tipBoxOf(el)!.parentElement!;
+    expect(wrap.style.zIndex).toBe('98');
+    expect(wrap.querySelector('canvas')!.style.width).toBe('80px');
+    el.remove();
+  }
+});
+
+test('a place function that refuses the box cancels the paint its move scheduled', async () => {
+  const { seen, traced } = loupePaints();
+  let answer: typeof CORNER_AT | null = null;
+  const { el } = placedBy(() => answer, { marks: [traced(lineA())] });
+  hover(el, 300, 200);
+  await twoFrames();
+  expect(seen).toHaveLength(0);
+  answer = CORNER_AT;
+  hover(el, 301, 200);
+  await twoFrames();
+  expect(seen.length).toBeGreaterThan(0);
+});
+
+test('under animate() a loupe its place function refuses at every move is not displayed after the first', async () => {
+  let answer: typeof CORNER_AT | null = CORNER_AT;
+  const { el } = placedBy(() => answer, { use: [animate({ duration: 600 })] });
+  hover(el, 300, 200);
+  await twoFrames();
+  expect(shows(loupeOf(el))).toBe(true);
+  answer = null;
+  for (let i = 0; i < 4; i++) {
+    hover(el, 301 + i, 200);
+    expect(loupeOf(el)!.getBoundingClientRect().width).toBe(0);
+    await nextFrame();
+  }
+});
+
+test.each([[[]], [[animate({ duration: 600 })]]])(
+  'a throw from a place function goes on up and hides the loupe, on a first hover and on one shown',
+  use => {
+    const thrown: unknown[] = [];
+    const caught = (e: ErrorEvent) => (e.preventDefault(), thrown.push(e.error));
+    window.addEventListener('error', caught);
+    onTestFinished(() => window.removeEventListener('error', caught));
+    const error = new Error('no place');
+    let throws = true;
+    const { el } = placedBy(
+      () => {
+        if (throws) throw error;
+        return CORNER_AT;
+      },
+      { use },
+    );
+    const width = () => loupeOf(el)!.getBoundingClientRect().width;
+    hover(el, 300, 200);
+    expect([thrown, width()]).toEqual([[error], 0]);
+    throws = false;
+    hover(el, 301, 200);
+    expect(width()).toBeGreaterThan(0);
+    throws = true;
+    hover(el, 302, 200);
+    expect([thrown, width()]).toEqual([[error, error], 0]);
+  },
+);
+
 test('a pin keeps both boxes across update({ focused }); a theme, a resize and new marks let both go, and a move shows both again', async () => {
   for (const change of [
     { theme: dark },
@@ -33549,8 +34213,8 @@ test('a slow loupe keeps its deadline while updates reread a pointer at rest, th
     if (painted.length > 1) expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
   }
   expect(painted[1]! - last).toBeGreaterThanOrEqual(100);
-  expect(painted.length).toBeGreaterThan(2);
   await nextFrame();
+  expect(painted.length).toBeGreaterThan(2);
   expect(outlineOf(el)!.plotted.style.display).toBe('');
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
 });
@@ -33785,14 +34449,15 @@ test('a slow loupe waiting for the mouse to rest draws in the next frame once th
   plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] }), a11y(X_TIP)] });
   hover(el, 30, 50);
   await nextFrame();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   hover(el, 40, 50);
-  const last = performance.now();
+  expect(vi.getTimerCount()).toBe(1);
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(false);
   groupOf(el).focus();
   await keys('{Home}{ArrowRight}{ArrowRight}{ArrowRight}');
+  expect(vi.getTimerCount()).toBe(0);
   await nextFrame();
   expect(painted.length).toBeGreaterThan(1);
-  expect(painted[1]! - last).toBeLessThan(100);
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
   expect(outlineOf(el)!.plotted.style.display).toBe('');
 });
@@ -33858,7 +34523,7 @@ test("without a loupe the tooltip's box sits in the chart as on 0.16.0, placed b
   hover(el, 100, 200);
   const tip = tipBoxOf(el)!;
   const probe = document.createElement('div');
-  probe.style.transform = beside(100, 0, 600, 400);
+  probe.style.transform = 'translate(clamp(0px, 112px, 600px - 100%), clamp(0px, 12px, 400px - 100%))';
   expect([tip.parentElement, tip.style.transform, tip.style.position]).toEqual([
     el.firstElementChild,
     probe.style.transform,

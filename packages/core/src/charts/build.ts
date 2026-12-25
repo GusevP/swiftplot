@@ -215,27 +215,50 @@ export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
 };
 
 /**
- * `loupe` with its `caption` and `badge` read from the build last adopted, through `keep()`, so that a new function
- * rebuilds nothing.
+ * What a `loupe`'s functions say depends on: the object they are called on, a class's compared by identity, and what
+ * it holds now, as an app may write to the one it gave. A held loupe is left unread only where these are equal.
+ */
+export const loupeSaid = (loupe: Loupe['loupe']) => {
+  const given = (loupe || {}) as LoupeProps;
+  const { caption, badge, place } = given;
+  return [given, { ...given, caption, badge, place }];
+};
+
+/**
+ * `loupe` as an object whose `caption`, `badge` and `place` are read from the build last adopted, through `keep()`, so
+ * that adding, changing or removing them rebuilds nothing. Each is called on the app's own object. An update with that
+ * same object may build nothing, so a `caption` or `badge` is what is there now, a function or undefined; anything
+ * else written there, null too, leaves the last one.
  */
 export const loupeLive = (
   loupe: Loupe['loupe'],
   context: Pick<Context, 'memo'>,
 ): [loupe: Loupe['loupe'], keep: () => void] => {
-  const l = typeof loupe === 'object' ? loupe : undefined;
-  const live = context.memo('loupe.given', [], () => {
-    const o: Required<Pick<LoupeProps, 'caption' | 'badge'>> & { current?: LoupeProps } = {
-      current: l,
-      caption: x => o.current!.caption!(x),
-      badge: p => o.current!.badge!(p),
+  const given = (loupe || {}) as LoupeProps;
+  const { zoom, size, parts, place } = given;
+  const read = (k: 'caption' | 'badge') => {
+    let f: unknown = given[k];
+    const say = (v: unknown) => (f as (v: unknown) => string | null).call(given, v);
+    return () => {
+      const now: unknown = given[k];
+      if (now === undefined || typeof now === 'function') f = now;
+      return f ? say : undefined;
     };
-    return o;
-  });
+  };
+  const said = {
+    caption: read('caption'),
+    badge: read('badge'),
+    place: typeof place === 'function' ? place.bind(given) : place,
+  };
+  const ref = context.memo<{ current?: typeof said }>('loupe.given', [], () => ({}));
   return [
-    l && (l.caption || l.badge)
-      ? { ...l, caption: l.caption && live.caption, badge: l.badge && live.badge }
-      : loupe,
-    () => (live.current = l),
+    loupe &&
+      Object.defineProperties({ zoom, size, parts } as LoupeProps, {
+        caption: live(() => ref.current?.caption()),
+        badge: live(() => ref.current?.badge()),
+        place: live(() => ref.current?.place),
+      }),
+    () => (ref.current = said),
   ];
 };
 
@@ -318,12 +341,7 @@ const withTip =
     return {
       ...b,
       features: [b.features, own.mode],
-      texts: [
-        b.texts,
-        (p as Pick<Base, 'tooltip'>).tooltip,
-        (asked as LoupeProps)?.caption,
-        (asked as LoupeProps)?.badge,
-      ],
+      texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip, loupeSaid(asked)],
       text: tip,
       ...(rowKey && { rowKey: (x: number) => (read() as XTooltipProps | undefined)?.snap?.(x) ?? rowKey(x) }),
       adopt,

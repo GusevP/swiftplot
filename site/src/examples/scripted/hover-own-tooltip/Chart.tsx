@@ -1,5 +1,5 @@
-import { ComboChart, place } from '@swiftplot/react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { beside, ComboChart } from '@swiftplot/react';
+import { useState } from 'react';
 import type { Hover, Layout } from 'swiftplot';
 
 const nights = [
@@ -13,22 +13,15 @@ const nights = [
 ];
 
 function Card({ hit, layout }: { hit: NonNullable<Hover['hit']>; layout: Layout }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const card = ref.current;
-    if (!card) return;
-    const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, layout);
-    card.style.translate = `${left}px ${top}px`;
-  });
   const night = nights[hit.source ?? -1];
   return (
     night && (
       <div
-        ref={ref}
         style={{
           position: 'absolute',
           left: 0,
           top: 0,
+          transform: beside(hit.px, hit.py, layout),
           width: 'max-content',
           padding: '8px 12px',
           border: '1px solid',

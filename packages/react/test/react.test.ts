@@ -41,7 +41,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
-import { said } from '../../core/test/keyboard.js';
+import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/loupe.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -51,10 +51,13 @@ import {
   ALL_SPECIMENS,
   AXISLESS,
   CHARTS,
+  LOUPE_HOLDS,
+  LOUPE_STEPS,
   REACH_KINDS,
   answered,
   answers,
   facesOf,
+  heldLoupe,
   specOf,
   spies,
 } from '../../core/test/acceptance.js';
@@ -76,6 +79,8 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  above,
+  beside as besideOf,
   place,
   type PlotProps,
 } from '../src/index.js';
@@ -95,6 +100,7 @@ import {
   other,
   pixel,
   readDotsIn,
+  rectInParent,
   render,
   runOf,
   texts,
@@ -517,10 +523,45 @@ test('loupe reaches the chart as a LineChart and a Plot prop, takes new options 
     expect(width()).toBe('60px');
     r.rerender(node({ loupe: { ...corner } }));
     expect(width()).toBe('60px');
+    r.rerender(node({ loupe: { size: [70, 40], place: () => ({ left: 5, top: 6 }) } }));
+    expect(width()).toBe('70px');
+    expect(loupeBox(r.el)!.parentElement!.style.transform).toBe('translate(5px, 6px)');
     r.rerender(node({}));
     expect(width()).toBeUndefined();
   }
 });
+
+test.each(LOUPE_HOLDS)(
+  "a loupe's functions and place change at each render under a point held by %s, on the same chart and with nothing to onHover",
+  async (_, by, tooltip) => {
+    const data = rows(x => x / 10);
+    const onHover = vi.fn();
+    const box = { width: 400, height: 300, animate: false, onHover, tooltip };
+    const easy = (loupe: unknown) => h(LineChart<typeof data>, { ...box, data, loupe } as never);
+    const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000', label: 'a' })];
+    const plot = (loupe: unknown) => h(Plot, { ...box, marks, loupe } as never);
+    for (const node of [easy, plot]) {
+      const r = mount(node(true));
+      const { el } = r;
+      if (by === 'pin')
+        act(() => {
+          hover(el, 60, 150);
+          click(el, 60, 150);
+        });
+      else {
+        groupOf(el).focus();
+        await keys('{Home}');
+      }
+      const check = heldLoupe(el, by, tooltip !== false);
+      onHover.mockClear();
+      for (const [i, [loupe]] of LOUPE_STEPS.entries()) {
+        r.rerender(node(loupe));
+        check(i);
+      }
+      expect(onHover).not.toHaveBeenCalled();
+    }
+  },
+);
 
 test("a Plot with x: { format } writes the formatted x as the tooltip's title, and as the loupe's caption with tooltip={false}", () => {
   let layout!: Layout;
@@ -1965,6 +2006,59 @@ test('a card measured in a layout effect follows the hover where place() puts it
   }
   expect(new Set(sizes.map(([px]) => px)).size).toBe(4);
 });
+
+test.each([
+  ['beside', besideOf, (px, py, w, high) => place(px, py, w, high, { width: 300, height: 200 })],
+  [
+    'above',
+    above,
+    (px, py, w, high) => ({
+      left: Math.max(0, Math.min(px - w / 2, 300 - w)),
+      top: py > 100 ? py - 12 - high : py + 12,
+    }),
+  ],
+] as [string, typeof besideOf, (...at: [number, number, number, number]) => { left: number; top: number }][])(
+  'a card under %s() is in its place on its first commit, with nothing measured',
+  (_, by, want) => {
+    const first: ReturnType<typeof rectInParent>[] = [];
+    const seen = (card: HTMLElement | null) => {
+      if (card) first.push(rectInParent(card));
+    };
+    const r = mount(
+      h(ScatterChart<Row[]>, {
+        data: rows(x => x / 10),
+        width: 300,
+        height: 200,
+        ...look,
+        tooltip: false,
+        children: (layout: Layout, hover: Hover | null) =>
+          hover?.hit &&
+          h(
+            'i',
+            {
+              key: hover.hit.row,
+              ref: seen,
+              style: {
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: 'max-content',
+                transform: by(hover.hit.px, hover.hit.py, layout),
+              },
+            },
+            'wide '.repeat(hover.hit.row! + 1),
+          ),
+      }),
+    );
+    for (const [i, row] of [1, 4, 6, 9].entries()) {
+      point(r.el, 30 * row, 200 - 20 * row);
+      expect(first).toHaveLength(i + 1);
+      const [left, top, w, high] = first[i]!;
+      const at = want(30 * row, 200 - 20 * row, w, high);
+      near([left, top], [at.left, at.top]);
+    }
+  },
+);
 
 test('onLayout taken away and given back reports the unchanged layout at once, each time, on Plot and an easy chart', () => {
   const data = rows(() => 0.5);

@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockedVersion } from '../../scripts/check-tarballs.mjs';
 
-export const COMMIT = '399df40258b425b5a0a7900e9e429ab70429225b';
+export const COMMIT = 'f70ae85e8cc442e4af7f567e259a6ad211d65b88';
+const MAIN = 'refs/remotes/origin/main';
 const DIR = 'apps/bench/src/migration';
 export const LIBRARIES = {
   chartjs: { package: 'chart.js', extension: 'ts' },
@@ -18,7 +19,7 @@ export function snippets({ dir, commit }) {
   const git = args => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', maxBuffer: 256 << 20 });
   if (!existsSync(dir) || git(['rev-parse', '--git-dir']).status !== 0)
     throw new Error(`no chart-bench repository at ${dir}: clone gusevp/chart-bench there or set CHART_BENCH`);
-  const onMain = git(['merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main']).status;
+  const onMain = git(['merge-base', '--is-ancestor', commit, MAIN]).status;
   if (onMain === 1) throw new Error(`${commit} is not on origin/main of ${dir}: push chart-bench main first`);
   if (onMain !== 0) throw new Error(`${dir} has no commit ${commit} or no origin/main: run git fetch there`);
   const show = path => {
@@ -48,13 +49,46 @@ export function snippets({ dir, commit }) {
   };
 }
 
+export const written = out => JSON.stringify(out, null, 2) + '\n';
+
+/** What is wrong with `text`, the content of theirs.json: nothing, or a line for the file and one for the pin. */
+export function problems({ dir, commit, text }) {
+  const pinned = snippets({ dir, commit });
+  const found = [];
+  if (text !== written(pinned))
+    found.push(
+      `theirs.json is not what the script writes at ${commit} (edited by hand, or COMMIT moved without it): run node site/scripts/migration-snippets.mjs`,
+    );
+  let drift;
+  try {
+    const now = snippets({ dir, commit: MAIN }).libraries;
+    const moved = Object.keys(LIBRARIES).filter(
+      id => JSON.stringify(now[id]) !== JSON.stringify(pinned.libraries[id]),
+    );
+    if (moved.length) drift = `${moved.join(', ')} changed`;
+  } catch (error) {
+    drift = error.message;
+  }
+  if (drift)
+    found.push(
+      `chart-bench main has drifted from ${commit} (${drift}): move COMMIT, run node site/scripts/migration-snippets.mjs, check the rows and gaps in site/src/migrations/ against the release notes of a library whose version moved, then run pnpm --filter swiftplot-site migrations:llms`,
+    );
+  return found;
+}
+
 if (fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     const dir = resolve(
       process.env.CHART_BENCH || fileURLToPath(new URL('../../../chart-bench', import.meta.url)),
     );
-    writeFileSync(OUT, JSON.stringify(snippets({ dir, commit: COMMIT }), null, 2) + '\n');
-    console.log(`wrote ${OUT} from chart-bench ${COMMIT}`);
+    if (process.argv[2] === '--check') {
+      const found = problems({ dir, commit: COMMIT, text: readFileSync(OUT, 'utf8') });
+      if (found.length) throw new Error(found.join('\nmigration-snippets: '));
+      console.log(`theirs.json is chart-bench ${COMMIT}, and its main has the same libraries`);
+    } else {
+      writeFileSync(OUT, written(snippets({ dir, commit: COMMIT })));
+      console.log(`wrote ${OUT} from chart-bench ${COMMIT}`);
+    }
   } catch (error) {
     console.error(`migration-snippets: ${error.message}`);
     process.exitCode = 1;

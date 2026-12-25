@@ -1,4 +1,4 @@
-import { place } from 'swiftplot';
+import { beside } from 'swiftplot';
 import { comboChart } from 'swiftplot/charts';
 
 const nights = [
@@ -64,8 +64,7 @@ export function mount(el) {
     if (!hit || !night) return;
     name.textContent = night.night;
     figures.textContent = `${night.booked} of ${night.seats} seats booked`;
-    const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, room);
-    card.style.translate = `${left}px ${top}px`;
+    card.style.transform = beside(hit.px, hit.py, room);
   };
   // Set after the handle is there: given to comboChart(), onLayout would first run before it returns.
   chart.update({

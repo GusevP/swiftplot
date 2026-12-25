@@ -1,13 +1,13 @@
 import { context } from '../blank.js';
 import { isDark } from '../paint.js';
-import { before, GAP } from '../place.js';
+import { besideRaw } from '../place.js';
 import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
 import { nearest, type Cell, type Interval, type Words } from './describe.js';
 import type { HoverFocusOptions } from './hoverFocus.js';
 import type { ReadDots } from './readDots.js';
 import { kinded } from './kinds.js';
-import { reachOf } from './pointer.js';
+import { pixelOf, reachOf } from './pointer.js';
 import { bolds, follows, litAt, loupes, pxAt, readAt, xTexts, type ByX } from './pointing.js';
 import { fader, unprinted } from './unprinted.js';
 
@@ -184,18 +184,17 @@ export const nearTexts = new WeakMap<Internals, Grouped>();
 
 /**
  * A loupe's boxes beside a chart's tooltip: the wrapper, made at its first call, which holds, places and fades both,
- * and while the tooltip shows, its box and the point it is beside.
+ * and while the tooltip shows, its box and the point it is beside. `on` says whether the loupe goes beside the tooltip
+ * now, which its `place` can change on a live chart; while it does not, the tooltip stands by itself.
  */
-export type Pair = { wrap: () => HTMLElement; tip?: HTMLElement; at?: readonly [number, number] };
-/** Per chart with a loupe beside its tooltip, the pair the tooltip's box goes into. */
-export const pairs = new WeakMap<Internals, Pair>();
-
-/** place()'s rule as a CSS transform of a box beside x, y, which needs no measuring of the box. */
-export const beside = (x: number, y: number, width: number, height: number) => {
-  const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
-  const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
-  return `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
+export type Pair = {
+  wrap: () => HTMLElement;
+  on: () => boolean;
+  tip?: HTMLElement;
+  at?: readonly [number, number];
 };
+/** Per chart with a loupe, the pair the tooltip's box goes into while it is on. */
+export const pairs = new WeakMap<Internals, Pair>();
 
 /** The tooltip's and the loupe's box, less its colours and the tooltip's padding. */
 export const BOX = 'border:1px solid;border-radius:8px';
@@ -246,6 +245,27 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
     restyle();
     const { style } = tip;
     const fade = fader(chart, tip, 'grid');
+    const inside = () => tip.parentNode !== chart.root;
+    /** The pair while it is on, the box freed of what placed it alone, or none, the box back in the chart as it was made. */
+    const paired = () => {
+      const pair = pairs.get(chart);
+      if (pair?.on()) {
+        if (!inside()) {
+          fade.settle();
+          Object.assign(style, { transform: '', opacity: '', visibility: '', transition: '' });
+        }
+        return pair;
+      }
+      if (inside()) {
+        if (pair?.tip === tip) {
+          if (!pair.at) style.display = 'none';
+          pair.tip = pair.at = undefined;
+        }
+        Object.assign(style, { position: 'absolute', flex: '', maxWidth: '100%', maxHeight: '100%' });
+        tip.parentElement?.before(tip);
+      }
+      return undefined;
+    };
     const show = (x: number, y: number, rows: Row[]) => {
       const { width, height } = chart.size();
       const { border } = chart.theme();
@@ -304,7 +324,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
           return e;
         }),
       );
-      const pair = pairs.get(chart);
+      const pair = paired();
       if (pair) {
         if (pair.tip !== tip) {
           // The box held before is left showing only while its own tooltip still does, which holds the anchor.
@@ -322,13 +342,17 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
         pair.at = [x, y];
       } else {
         fade.appear();
-        style.transform = beside(x, y, width, height);
+        style.transform = besideRaw(x, y, { width, height });
       }
     };
     const hide = () => {
-      const pair = pairs.get(chart);
-      if (!pair) fade.conceal();
-      else if (pair.tip === tip) pair.at = undefined;
+      const was = inside();
+      const pair = paired();
+      if (!pair) {
+        // The wrapper placed it, so it has no place of its own to fade out at.
+        if (was) style.display = 'none';
+        fade.conceal();
+      } else if (pair.tip === tip) pair.at = undefined;
       else style.display = 'none';
     };
     const reach = () => from.reach;
@@ -346,9 +370,10 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
             reach: () => reachOf(chart, t.reach),
             show({ hit }) {
               const { text, title, rows, color } = nearest(chart, t, hit);
+              const { px, py } = pixelOf(chart, hit);
               show(
-                chart.xPx(hit.x),
-                chart.yPx(hit.y, chart.yAxis(hit.mark)),
+                px,
+                py,
                 rows
                   ? [
                       ...(title === undefined ? [] : [{ title, color }]),

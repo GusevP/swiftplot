@@ -70,16 +70,30 @@ export function pick(
   return line?.mark.type === 'line' && line.distance < other.distance ? line : other;
 }
 
-/** Where a point of the page is on the chart in CSS pixels, and whether it is inside the plot rectangle. */
-export function position(chart: Internals, clientX: number, clientY: number) {
+/** Where a hit is on the chart in CSS pixels, on its mark's own y axis. */
+export const pixelOf = (chart: Internals, hit: Pick<Hit, 'x' | 'y'> & { mark: Mark }) => ({
+  px: chart.xPx(hit.x),
+  py: chart.yPx(hit.y, chart.yAxis(hit.mark)),
+});
+
+/** Where a point of the chart in CSS pixels is on its plot rectangle, and whether it is inside. */
+export const onPlot = (chart: Internals, px: number, py: number) => {
   const { width, height } = chart.size();
   const m = chart.margin();
-  const box = chart.root.getBoundingClientRect();
-  const px = ((clientX - box.left) * width) / box.width;
-  const py = ((clientY - box.top) * height) / box.height;
   const [w, h] = [width - m.left - m.right, height - m.top - m.bottom];
   const inside = px >= m.left && px <= m.left + w && py >= m.top && py <= m.top + h;
   return { px, py, inside, w, h, at: { x: (px - m.left) / w, y: 1 - (py - m.top) / h } };
+};
+
+/** Where a point of the page is on the chart in CSS pixels, and whether it is inside the plot rectangle. */
+export function position(chart: Internals, clientX: number, clientY: number) {
+  const { width, height } = chart.size();
+  const box = chart.root.getBoundingClientRect();
+  return onPlot(
+    chart,
+    ((clientX - box.left) * width) / box.width,
+    ((clientY - box.top) * height) / box.height,
+  );
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   type Hit,
   type Hover,
   type Layout,
+  type LoupeAt,
   type Mark,
   type Options,
   type TooltipOptions,
@@ -42,6 +43,8 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  above,
+  beside,
   sync,
   type AreaChartProps,
   type BarChartProps,
@@ -539,6 +542,16 @@ test('types: children is a function of the layout, the hover and the geometry on
       }}
     </Plot>,
     <LineChart data={[1, 2]}>{layout => layout.width}</LineChart>,
+    <ScatterChart data={[1, 2]} tooltip={false}>
+      {(layout, hover) =>
+        hover?.hit && <b style={{ transform: beside(hover.hit.px, hover.hit.py, layout) }}>{hover.hit.row}</b>
+      }
+    </ScatterChart>,
+    <Plot marks={[]}>
+      {(layout, hover) => hover && <b style={{ transform: above(hover.px, hover.py, layout) }} />}
+    </Plot>,
+    // @ts-expect-error the chart's size is needed
+    <Plot marks={[]}>{(_, hover) => hover && <b style={{ transform: beside(hover.px, hover.py) }} />}</Plot>,
     <BarChart data={[1, 2]} onGeometry={g => g?.items().map(item => item.box.x1)} />,
     // @ts-expect-error the wrapper's own is in no public type
     <BarChart data={[1, 2]} onOverlayGeometry={() => {}} />,
@@ -687,6 +700,14 @@ test('types: the charts with axes take loupe, true or its options without mode o
     <HeatmapChart data={[]} loupe={false} />,
     <LineChart data={[] as Row[]} y="api" loupe={{ caption: x => String(x), badge: p => p.label ?? null }} />,
     <Plot marks={[]} loupe={{ place: 'bottom-right' }} />,
+    <LineChart
+      data={[] as Row[]}
+      y="api"
+      loupe={{ place: ({ hit, w, width, margin }) => (hit ? { left: width - w, top: margin.top } : null) }}
+    />,
+    <Plot marks={[]} loupe={{ place: (at: LoupeAt) => ({ left: at.x, top: at.y }) }} />,
+    // @ts-expect-error -- a function gives both edges
+    <Plot marks={[]} loupe={{ place: () => ({ left: 0 }) }} />,
     // @ts-expect-error -- the tooltip's text gives the mode
     <LineChart data={[] as Row[]} y="api" loupe={{ mode: 'nearest' }} />,
     <PieChart data={[] as Row[]} label="date" value="api" />,

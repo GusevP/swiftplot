@@ -61,7 +61,7 @@ import { GAP } from '../src/place.js';
 import { channels } from '../src/scales/color.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
 import '../src/loupe.js';
-import { nearTexts } from '../src/features/tooltip.js';
+import { grouped as groupedTip, grouping, nearTexts } from '../src/features/tooltip.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
@@ -95,6 +95,7 @@ import {
   line,
   linked,
   type Link,
+  type LoupeAt,
   monotoneX,
   nearestOnLine,
   onClick as onClickOf,
@@ -29179,7 +29180,11 @@ test.each([
   ['a mode', { mode: 'nearest' }, "lineChart: loupe: mode does not apply, as the tooltip's text gives it"],
   ['a zoom below 1', { zoom: 0.5 }, 'lineChart: loupe: zoom takes a number of 1 or more'],
   ['a size of zero', { size: [0, 40] }, 'lineChart: loupe: size takes two positive numbers'],
-  ['a place', { place: 'left' }, "lineChart: loupe: place takes 'beside'"],
+  [
+    'a place',
+    { place: 'left' },
+    "lineChart: loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
+  ],
 ])('a lineChart refuses a loupe of %s at build and at update()', (_, loupe, message) => {
   const props = { ...REACH_KINDS.LineChart, ...ROOMY };
   expect(() => lineChart(host(), { ...props, loupe } as never)).toThrow(message);
@@ -29253,14 +29258,14 @@ test("a bare plot() with loupe() and x: { format } has no tooltip and writes the
 const LOUPE_MAKERS = [
   [
     'lineChart',
-    (el: HTMLElement, loupe: unknown) =>
-      lineChart(el, { ...REACH_KINDS.LineChart, ...ROOMY, loupe } as never),
+    (el: HTMLElement, loupe: unknown, more: object = {}) =>
+      lineChart(el, { ...REACH_KINDS.LineChart, ...ROOMY, loupe, ...more } as never),
     { tooltip: 7 },
   ],
   [
     'mount',
-    (el: HTMLElement, loupe: unknown) =>
-      mount(el, { ...explicit(), width: 400, height: 300, loupe } as never),
+    (el: HTMLElement, loupe: unknown, more: object = {}) =>
+      mount(el, { ...explicit(), width: 400, height: 300, loupe, ...more } as never),
     { frame: 'polar' },
   ],
 ] as const;
@@ -29312,12 +29317,535 @@ test.each(LOUPE_MAKERS)(
       ).toThrow();
       expect(loupeTexts(el)).toEqual(['c2', 'b2']);
       c.update({ loupe: { caption: () => 'c3' } } as never);
-      await hold();
+      expect(loupeBox(el)).toBe(box);
+      expect(boxShows(box)).toBe(true);
       expect(loupeTexts(el)[0]).toBe('c3');
       expect(loupeTexts(el)[1]).not.toBe('b2');
     }
   },
 );
+
+const UNIT = {
+  caption(this: { unit: string }) {
+    return `in ${this.unit}`;
+  },
+  badge(this: { unit: string }) {
+    return this.unit;
+  },
+  place(this: { unit: string }) {
+    return { left: this.unit.length, top: 9 };
+  },
+};
+class Private {
+  #unit: string;
+  constructor(unit: string) {
+    this.#unit = unit;
+  }
+  caption() {
+    return UNIT.caption.call({ unit: this.#unit });
+  }
+  badge() {
+    return this.#unit;
+  }
+  place() {
+    return UNIT.place.call({ unit: this.#unit });
+  }
+}
+const units = new WeakMap<object, string>();
+class Getter {
+  constructor(unit: string) {
+    units.set(this, unit);
+  }
+  get unit() {
+    return units.get(this)!;
+  }
+}
+Object.assign(Getter.prototype, UNIT);
+/** Each makes a loupe that says its unit; what tells one unit from another is only where the name says. */
+const UNIT_KEPT: [string, (unit: string) => object][] = [
+  ['a field of a literal', unit => ({ unit, ...UNIT })],
+  ['a field of an object with no prototype', unit => Object.assign(Object.create(null), { unit, ...UNIT })],
+  ['a private field', unit => new Private(unit)],
+  ['a getter of the class', unit => new Getter(unit)],
+  ['an inherited value', unit => Object.create({ unit, ...UNIT })],
+];
+
+test.each(
+  LOUPE_MAKERS.flatMap(([name, make, bad]) =>
+    UNIT_KEPT.map(([where, given]) => [name, where, make, given, bad] as const),
+  ),
+)(
+  '%s reads a held loupe again at once when only %s changed, and keeps it past a refused update',
+  (_, _where, make, given, bad) => {
+    const el = host();
+    const c = make(el, given('kg'));
+    hover(el, 200, 150);
+    const canvas = el.querySelector('canvas');
+    const now = () => [...loupeTexts(el), loupeBox(el)!.parentElement!.style.transform];
+    expect(now()).toEqual(['in kg', 'kg', 'translate(2px, 9px)']);
+    c.update({ loupe: given('stone') } as never);
+    const stone = ['in stone', 'stone', 'translate(5px, 9px)'];
+    expect(now()).toEqual(stone);
+    expect(() => c.update({ loupe: given('lb'), ...bad } as never)).toThrow();
+    hover(el, 201, 150);
+    expect(now()).toEqual(stone);
+    expect(el.querySelector('canvas')).toBe(canvas);
+  },
+);
+
+test.each(LOUPE_MAKERS)(
+  '%s reads a held loupe again when a build finds a new function or field written to the same object',
+  (_, make) => {
+    const el = host();
+    const loupe = {
+      unit: 'kg',
+      badge: () => 'b1',
+      caption(this: { unit: string }) {
+        return this.unit;
+      },
+    };
+    const equalLine = () => ({ crosshair: { color: RED } });
+    const c = make(el, loupe, equalLine());
+    hover(el, 200, 150);
+    expect(loupeTexts(el)).toEqual(['kg', 'b1']);
+    loupe.badge = () => 'b2';
+    c.update({ loupe, ...equalLine() } as never);
+    expect(loupeTexts(el)).toEqual(['kg', 'b2']);
+    loupe.unit = 'lb';
+    c.update({ loupe, ...equalLine() } as never);
+    expect(loupeTexts(el)).toEqual(['lb', 'b2']);
+  },
+);
+
+test.each(LOUPE_MAKERS)(
+  '%s says at the next move what a caption and badge written to the same object say, with nothing else in the update',
+  (_, make, bad) => {
+    const el = host();
+    const loupe: Record<string, unknown> = { unit: 'kg', caption: () => 'c1', badge: () => 'b1' };
+    const c = make(el, loupe);
+    const canvas = el.querySelector('canvas');
+    let x = 200;
+    const said = () => (hover(el, x++, 150), loupeTexts(el));
+    expect(said()).toEqual(['c1', 'b1']);
+    Object.assign(loupe, UNIT, { place: 'beside' });
+    c.update({ loupe } as never);
+    expect(said()).toEqual(['in kg', 'kg']);
+    Object.assign(loupe, { caption: 'c', badge: 7 });
+    c.update({ loupe } as never);
+    expect(said()).toEqual(['in kg', 'kg']);
+    expect(() => c.update({ loupe, ...bad } as never)).toThrow();
+    expect(said()).toEqual(['in kg', 'kg']);
+    loupe.caption = null;
+    delete loupe.badge;
+    c.update({ loupe } as never);
+    const own = host();
+    make(own, true);
+    hover(own, x, 150);
+    expect(said()).toEqual(loupeTexts(own));
+    Object.assign(loupe, { caption: () => 'c3', badge: () => null });
+    c.update({ loupe } as never);
+    expect(said()).toEqual(['c3', null]);
+    expect(el.querySelector('canvas')).toBe(canvas);
+  },
+);
+
+test.each(
+  LOUPE_MAKERS.flatMap(([name, make, bad]) =>
+    [null, false, 0, '', 'c', {}].map(wrong => [name, JSON.stringify(wrong), make, wrong, bad] as const),
+  ),
+)(
+  '%s keeps the last caption and badge when %s is written to the held object, the update skipped or refused',
+  (_, _wrong, make, wrong, bad) => {
+    for (const k of ['caption', 'badge'] as const)
+      // An update takes a null in a plain object as left out, and one in an instance of a class as it is.
+      for (const proto of [Object.prototype, {}]) {
+        const el = host();
+        const loupe = Object.create(proto) as Record<string, unknown>;
+        Object.assign(loupe, { caption: () => 'c1', badge: () => 'b1' });
+        const c = make(el, loupe);
+        let x = 200;
+        const said = () => (hover(el, x++, 150), loupeTexts(el));
+        expect(said()).toEqual(['c1', 'b1']);
+        loupe[k] = wrong;
+        expect(said()).toEqual(['c1', 'b1']);
+        expect(() => c.update({ crosshair: { color: RED } } as never)).toThrow(
+          `loupe: ${k} takes a function`,
+        );
+        expect(said()).toEqual(['c1', 'b1']);
+        const refused = () => expect(() => c.update({ loupe, ...bad } as never)).toThrow();
+        refused();
+        expect(said()).toEqual(['c1', 'b1']);
+        if (wrong !== null || proto !== Object.prototype) {
+          c.update({ loupe } as never);
+          expect(said()).toEqual(['c1', 'b1']);
+        }
+        for (const update of [refused, () => c.update({ loupe } as never)]) {
+          loupe[k] = () => 'new';
+          update();
+          expect(said()).toEqual(k === 'caption' ? ['new', 'b1'] : ['c1', 'new']);
+          loupe[k] = undefined;
+          update();
+          const left = said();
+          expect(left[k === 'caption' ? 0 : 1]).toBeTruthy();
+          expect(left).not.toContain('new');
+        }
+      }
+  },
+);
+
+test.each(LOUPE_MAKERS)('%s does not read a held loupe again for an equal literal', (_, make) => {
+  const el = host();
+  const badge = vi.fn(() => 'b');
+  const c = make(el, { zoom: 4, badge });
+  hover(el, 200, 150);
+  expect(loupeTexts(el)[1]).toBe('b');
+  badge.mockClear();
+  c.update({ loupe: { zoom: 4, badge } } as never);
+  expect(badge).not.toHaveBeenCalled();
+  c.update({ loupe: { zoom: 4, badge, unit: 'kg' } } as never);
+  expect(badge).toHaveBeenCalled();
+});
+
+test.each(LOUPE_MAKERS)(
+  '%s puts its loupe where a place function says, takes another from update(), and refuses a wrong place with the last kept',
+  (_, make) => {
+    const el = host();
+    const put = vi.fn((_at: LoupeAt) => ({ left: 7, top: 9 }));
+    const c = make(el, { place: put });
+    const corner = () => {
+      hover(el, 200, 150);
+      const [o, r] = [el.firstElementChild!, loupeBox(el)!].map(e => e.getBoundingClientRect());
+      return [Math.round(r!.left - o!.left), Math.round(r!.top - o!.top)];
+    };
+    expect(corner()).toEqual([7, 9]);
+    expect(put.mock.lastCall![0]).toMatchObject({ width: 400, height: 300 });
+    const next = vi.fn(() => ({ left: 11, top: 13 }));
+    c.update({ loupe: { place: next } } as never);
+    put.mockClear();
+    expect(corner()).toEqual([11, 13]);
+    expect(put).not.toHaveBeenCalled();
+    expect(() => c.update({ loupe: { place: 'left' } } as never)).toThrow(
+      "loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function",
+    );
+    expect(corner()).toEqual([11, 13]);
+  },
+);
+
+const holdPoint = async (el: HTMLElement, by: 'pin' | 'keys') => {
+  if (by === 'pin') {
+    hover(el, 200, 150);
+    return click(el, 200, 150);
+  }
+  groupOf(el).focus();
+  await keys('{Home}');
+};
+/** What each tooltip and the loupe show, where, and what holds the box: the chart itself or the loupe's wrapper. */
+const standing = (el: HTMLElement) => {
+  const root = el.firstElementChild!;
+  const o = root.getBoundingClientRect();
+  return [...tipBoxesOf(el), loupeBox(el)].map(e => {
+    if (!e || !boxShows(e)) return undefined;
+    const r = e.getBoundingClientRect();
+    return {
+      in: e.parentElement === root ? 'chart' : e.parentElement!.style.zIndex,
+      at: [r.left - o.left, r.top - o.top, r.width, r.height].map(v => expect.closeTo(v, 1) as number),
+      text: e.textContent,
+    };
+  });
+};
+const PUT = { left: 7, top: 9 };
+const [TOP, PUTS] = [{ place: 'top-left' }, { place: () => PUT }];
+/** Each option added, replaced and removed, `place` from each of a name, a corner, none and a function to each other. */
+const LIVE_LOUPES: [string, unknown][] = [
+  ['true', true],
+  ['an object', {}],
+  ['a caption', { caption: () => 'c1' }],
+  ['another caption', { caption: () => 'c2' }],
+  ['a badge for it', { badge: () => 'b1' }],
+  ['another badge', { badge: () => 'b2' }],
+  ['neither, and true', true],
+  ['all three', { caption: () => 'c', badge: () => null, place: () => ({ left: 30, top: 20 }) }],
+  ['beside', { place: 'beside' }],
+  ['a corner', TOP],
+  ['beside again', { place: 'beside' }],
+  ['no place', {}],
+  ['a name for none', { place: 'beside' }],
+  ['a function for a name', PUTS],
+  ['a corner for a function', TOP],
+  ['none for a corner', {}],
+  ['a corner for none', TOP],
+  ['a function for a corner', PUTS],
+  ['another function', { place: () => ({ left: 11, top: 13 }) }],
+  ['none for a function', {}],
+  ['a function for none', PUTS],
+  ['a name for a function', { place: 'beside' }],
+];
+
+test.each(LOUPE_MAKERS)(
+  "%s adds, changes and removes its loupe's functions and place under a held point on the same chart",
+  async (_, make) => {
+    for (const by of ['pin', 'keys'] as const)
+      for (const tooltip of [undefined, false]) {
+        const onHover = vi.fn();
+        const more = { tooltip, onHover, legend: false };
+        const el = host();
+        const c = make(el, true, more);
+        await holdPoint(el, by);
+        const canvas = el.querySelector('canvas');
+        onHover.mockClear();
+        const seen = LIVE_LOUPES.map(([, loupe]) => {
+          c.update({ loupe } as never);
+          return standing(el);
+        });
+        expect(el.querySelector('canvas'), `${by} ${tooltip}`).toBe(canvas);
+        expect(onHover).not.toHaveBeenCalled();
+        for (const [i, [name, loupe]] of LIVE_LOUPES.entries()) {
+          const fresh = host();
+          make(fresh, loupe, more);
+          await holdPoint(fresh, by);
+          const want = standing(fresh);
+          expect(want.at(-1), name).toBeDefined();
+          expect(seen[i], `${by} ${tooltip} ${name}`).toEqual(want);
+          fresh.remove();
+        }
+        c.update({ loupe: { ...PUTS, size: [60, 40] } } as never);
+        expect(el.querySelector('canvas')).not.toBe(canvas);
+        el.remove();
+      }
+  },
+);
+
+test.each(LOUPE_MAKERS)(
+  '%s hides a held loupe where a new place function answers null, and shows it where the next one puts it',
+  async (_, make) => {
+    for (const more of [{}, { animate: { duration: 600 } }]) {
+      const el = host();
+      const c = make(el, true, more);
+      await holdPoint(el, 'pin');
+      c.update({ loupe: { place: () => null } } as never);
+      expect([tipBoxOf(el), loupeBox(el)].map(boxShows)).toEqual([true, false]);
+      expect(loupeBox(el)!.getBoundingClientRect().width).toBe(0);
+      c.update({ loupe: { place: () => PUT } } as never);
+      expect([tipBoxOf(el), loupeBox(el)].map(boxShows)).toEqual([true, true]);
+      expect(loupeBox(el)!.parentElement!.style.transform).toBe('translate(7px, 9px)');
+      c.update({ loupe: { place: () => null } } as never);
+      c.update({ loupe: true } as never);
+      expect([tipBoxOf(el), loupeBox(el)].map(boxShows)).toEqual([true, true]);
+      expect(tipBoxOf(el)!.parentElement).toBe(loupeBox(el)!.parentElement);
+      el.remove();
+    }
+  },
+);
+
+test('mount() with two tooltips in use takes both out of its pair with a live loupe and back into it, in their order', async () => {
+  const texts = ['a', 'b'].map(text => ({ ...grouping({ mode: 'nearest', text: () => text }), reach: 20 }));
+  const made = (loupe: unknown) => {
+    const el = host();
+    const use = texts.map(t => groupedTip(t));
+    const marks = [dots({ x: [XS[5]!], y: [0.5], r: [3], color: RED, label: 'd' })];
+    const c = mount(el, { ...explicit(), marks, width: 400, height: 300, loupe, use } as never);
+    // An overlay the app has asked for stays the last child.
+    return { el, c, root: el.firstElementChild!, overlay: c.overlay };
+  };
+  const { el, c, root, overlay } = made(true);
+  await holdPoint(el, 'pin');
+  const steps = [
+    ['out', TOP],
+    ['back', true],
+    ['out to a function', PUTS],
+    ['back again', {}],
+  ] as const;
+  // All before a fresh chart's click, which lets this pin go.
+  const seen = steps.map(([name, loupe]) => {
+    c.update({ loupe } as never);
+    expect(root.lastElementChild, name).toBe(overlay);
+    return standing(el);
+  });
+  for (const [i, [name, loupe]] of steps.entries()) {
+    const fresh = made(loupe);
+    await holdPoint(fresh.el, 'pin');
+    expect(seen[i], name).toEqual(standing(fresh.el));
+    expect(seen[i], name).not.toContain(undefined);
+    fresh.el.remove();
+  }
+  // The one that held the anchor, then the other, loses its hit in the placement that parts them.
+  for (const lost of [1, 0]) {
+    const one = made(true);
+    hover(one.el, 200, 140);
+    expect(standing(one.el)).not.toContain(undefined);
+    texts[lost]!.reach = 5;
+    one.c.update({ loupe: TOP } as never);
+    const boxes = tipBoxesOf(one.el);
+    expect(boxes.map(b => b.textContent)).toEqual(['a', 'b']);
+    expect(boxes.map(boxShows)).toEqual([lost !== 0, lost !== 1]);
+    expect(boxes.map(b => b.parentElement)).toEqual([one.root, one.root]);
+    texts[lost]!.reach = 20;
+    hover(one.el, 201, 140);
+    expect(boxes.map(boxShows)).toEqual([true, true]);
+    one.el.remove();
+  }
+});
+
+test.each(LOUPE_MAKERS)(
+  '%s moves its tooltip in and out of the pair during a fade with nothing of the fade left on it',
+  async (_, make) => {
+    const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+    const leave = (el: HTMLElement) =>
+      el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+    const fades = { animate: { duration: 600 } };
+    const faded = (e: HTMLElement) => [e.style.opacity, e.style.visibility, e.style.transition];
+    // Into it while the tooltip alone fades in, and while it fades out.
+    for (const fading of ['in', 'out']) {
+      const el = host();
+      const c = make(el, TOP, fades);
+      hover(el, 200, 150);
+      const tip = tipBoxOf(el)!;
+      expect(tip.style.opacity).toBe('0');
+      if (fading === 'out') {
+        await twoFrames();
+        leave(el);
+        expect(boxShows(tip)).toBe(false);
+        expect(tip.style.display).not.toBe('none');
+      }
+      c.update({ loupe: { place: 'beside' } } as never);
+      if (fading === 'out') hover(el, 201, 150);
+      expect(tip.parentElement).toBe(loupeBox(el)!.parentElement);
+      expect([...faded(tip), tip.style.transform], fading).toEqual(['', '', '', '']);
+      await wait(260);
+      expect([...faded(tip), tip.style.transform], fading).toEqual(['', '', '', '']);
+      expect([tip, loupeBox(el)].map(boxShows), fading).toEqual([true, true]);
+      el.remove();
+    }
+    // Out of it while the pair fades out: the tooltip fades in anew, and the pair's own fade ends.
+    const el = host();
+    const c = make(el, true, fades);
+    hover(el, 200, 150);
+    await twoFrames();
+    leave(el);
+    const [tip, wrap] = [tipBoxOf(el)!, loupeBox(el)!.parentElement!];
+    expect([wrap.style.visibility, tip.parentElement]).toEqual(['hidden', wrap]);
+    c.update({ loupe: { place: () => PUT } } as never);
+    hover(el, 201, 150);
+    expect([tip.parentElement, tip.style.opacity]).toEqual([el.firstElementChild, '0']);
+    await wait(260);
+    expect([tip, loupeBox(el)].map(boxShows)).toEqual([true, true]);
+    expect([tip.style.opacity, wrap.style.opacity]).toEqual(['1', '1']);
+  },
+);
+
+test.each([
+  [
+    'scatterChart',
+    // The pointer at y 5 is as far from either dot, a tie the one the legend lights wins.
+    (el: HTMLElement, props: object) =>
+      scatterChart(el, {
+        data: [3, 7].flatMap(x => [
+          { x, v: 5.5, s: 'a' },
+          { x, v: 4.5, s: 'b' },
+        ]),
+        x: 'x',
+        y: 'v',
+        series: 's',
+        xAxis: { domain: [0, 10] },
+        yAxis: { domain: [0, 10] },
+        ...props,
+      } as never),
+  ],
+  [
+    'mount',
+    (el: HTMLElement, props: object) =>
+      mount(el, {
+        x: { domain: [0, 10], label: '' },
+        y: { domain: [0, 10], label: '' },
+        marks: [5.5, 4.5].map((v, i) =>
+          bar({
+            x1: [2, 6],
+            x2: [4, 8],
+            y1: [0, 0],
+            y2: [v, v],
+            color: [RED, BLUE][i]!,
+            label: 'ab'[i],
+            group: 'ab'[i],
+          }),
+        ),
+        use: [legend()],
+        ...props,
+      } as never),
+  ],
+] as const)(
+  "%s keeps a pin's at.hit only between placements by a function, and picks anew under a legend's focus after a name",
+  (name, make) => {
+    const el = host();
+    const place = vi.fn((_at: LoupeAt) => PUT);
+    let layout!: Layout;
+    // With the legend's 24 px a plot 200 px high, so that y 5 is a whole pixel halfway from 4.5 to 5.5.
+    const margin = { top: 26, right: 0, bottom: 50, left: 0 };
+    const c = make(el, { ...ROOMY, margin, loupe: TOP, onLayout: (l: Layout) => (layout = l) });
+    const y = layout.yPx!(name === 'mount' ? 2 : 5);
+    const given = (loupe: object) => {
+      place.mockClear();
+      c.update({ loupe } as never);
+      return place.mock.lastCall?.[0].hit;
+    };
+    const point = (x: number, y: number) => ({
+      px: expect.closeTo(layout.xPx!(x), 3) as number,
+      py: expect.closeTo(layout.yPx!(y), 3) as number,
+    });
+    const onLegend = () => {
+      const entry = entriesOf(el)[0]!;
+      entry.dispatchEvent(new PointerEvent('pointermove', middleOf(entry)));
+    };
+    const pinAt = (x: number) => {
+      hover(el, layout.xPx!(x), y);
+      click(el, layout.xPx!(x), y);
+    };
+    pinAt(3);
+    onLegend();
+    // Never sampled under this pin: the series the legend lights is hit first.
+    expect(given({ place })).toEqual(point(3, 5.5));
+    pinAt(3);
+    expect(place.mock.lastCall![0].hit).toEqual(point(3, 4.5));
+    onLegend();
+    expect(given({ place, caption: () => 'c' })).toEqual(point(3, 4.5));
+    expect(given(TOP)).toBeUndefined();
+    expect(given({ place })).toEqual(point(3, 5.5));
+    // Sampled for one pin, then a name while the pin moves to another row.
+    pinAt(3);
+    given(TOP);
+    pinAt(7);
+    onLegend();
+    expect(given({ place })).toEqual(point(7, 5.5));
+  },
+);
+
+test("a loupe's place function on an easy chart is given the hit onHover reports at the chart's reach, the tooltip off", () => {
+  const data = days(5, i => ({ api: i / 4 }));
+  const points = [0, 1, 2, 3, 4].map(x => ({ x, y: x }));
+  for (const [name, make, props] of [
+    ['line', lineChart, { data }],
+    ['scatter', scatterChart, { data: points, x: 'x', y: 'y' }],
+  ] as [string, typeof lineChart, object][])
+    for (const reach of [undefined, 0, 60]) {
+      const el = host();
+      const place = vi.fn((_at: LoupeAt) => ({ left: 0, top: 0 }));
+      const onHover = vi.fn<(h: Hover | null) => void>();
+      let layout!: Layout;
+      const onLayout = (l: Layout) => (layout = l);
+      make(el, { ...props, ...ROOMY, tooltip: false, loupe: { place }, reach, onHover, onLayout } as never);
+      const m = layout.margin;
+      const [cx, cy] = [(m.left + layout.width - m.right) / 2, (m.top + layout.height - m.bottom) / 2];
+      const seen = [0, 15, 45].map(off => {
+        hover(el, cx, cy + off);
+        const h = onHover.mock.lastCall![0]!.hit;
+        // By the nearest point a loupe with nothing in reach is not placed.
+        if (name === 'line' || h)
+          expect(place.mock.lastCall![0].hit, `${name} ${reach} ${off}`).toEqual(h && { px: h.px, py: h.py });
+        return !!h;
+      });
+      expect(seen, `${name} ${reach}`).toEqual([true, reach !== 0, reach === 60]);
+      el.remove();
+    }
+});
 
 test("mount() with loupe: true and loupe() in use shows the use's loupe alone", () => {
   const el = host();

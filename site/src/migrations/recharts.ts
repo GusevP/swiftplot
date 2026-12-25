@@ -47,7 +47,7 @@ export const recharts: Migration = {
         {
           theirs: '<Tooltip content>',
           ours: ['tooltip'],
-          note: "`after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it.",
+          note: "`after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring.",
         },
         {
           theirs: '<Tooltip cursor>',
@@ -111,7 +111,7 @@ export const recharts: Migration = {
         {
           theirs: '<Line dot>',
           ours: ['points'],
-          note: 'Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`.',
+          note: "Recharts draws a dot on each point unless told not to; swiftplot draws none until `points: true`. A symbol, `dot=\"square\"` or `dot={{ symbol: 'square' }}`, is `points: { shape: 'square' }`; `'circle'`, `'triangle'` and `'star'` keep their names too; `'diamond'`, `'cross'` and `'wye'` are not taken.",
         },
         { theirs: '<Line connectNulls>', ours: ['join'] },
         { theirs: '<Line strokeWidth>', ours: ['lineWidth'] },

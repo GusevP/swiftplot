@@ -2,10 +2,12 @@ import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import {
+  above,
   area,
   arranger,
   band,
   bar,
+  beside,
   brand,
   dark,
   dashed,
@@ -37,6 +39,7 @@ import {
   whenSettled,
   zone,
   type Link,
+  type LoupeAt,
 } from '../../src/index.js';
 import {
   areaChart,
@@ -60,12 +63,14 @@ import {
 } from '../../src/charts/index.js';
 import { timeTitle } from '../../src/charts/defaults.js';
 import { geometry, geometryOf, type Geometry } from '../../src/geometry.js';
+import '../../src/loupe.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { KeptContext, MockContext, contextMock, errors } from './errors.js';
 import {
   DARK_SHADOW,
   LIGHT_SHADOW,
+  loupeBox,
   shadowAlphas,
   shows,
   swatchOf,
@@ -2385,6 +2390,14 @@ test('an upright bar chart steps its columns with the keys and is hovered withou
   expect(seen).toEqual([]);
 });
 
+/** The chart's root after a pointermove to its middle: the pointer is found by its box, the only one given a size. */
+const pointed = (el: HTMLElement) => {
+  const root = el.firstElementChild as HTMLElement;
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+  root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+  return root;
+};
+
 test.each([
   ['no canvas', () => {}],
   [
@@ -2411,11 +2424,9 @@ test.each([
       marks,
       use: [loupe({ size: [80, 60] })],
     });
-    const root = el.firstElementChild as HTMLElement;
-    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
-    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    const root = pointed(el);
     await new Promise(r => setTimeout(r, 50));
-    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const box = loupeBox(el)!;
     expect([shows(box), box.querySelector('canvas')!.style.width]).toEqual([true, '80px']);
     // Caption and badge are written without a 2D context, as text.
     const texts = ([...box.children] as HTMLElement[])
@@ -2438,6 +2449,79 @@ test.each([
 );
 
 test.each([
+  [
+    'lineChart',
+    (el: HTMLElement, loupe: object | true) =>
+      lineChart(el, {
+        ...SIZE,
+        animate: false,
+        data: [
+          { x: 0, y: 1 },
+          { x: 10, y: 1 },
+        ],
+        loupe,
+      }),
+  ],
+  [
+    'mount',
+    (el: HTMLElement, loupe: object | true) =>
+      mount(el, {
+        ...SIZE,
+        animate: false,
+        x: { domain: [0, 10], label: '' },
+        y: { domain: [0, 2], label: '' },
+        marks: [line({ x: [0, 10], y: [1, 1], color: 'red', label: 'a' })],
+        loupe,
+      }),
+  ],
+] as const)(
+  'with no layout %s changes the functions and the place of its loupe on the same chart, the tooltip in and out of its pair',
+  (_, make) => {
+    const el = host();
+    const c = make(el, true);
+    const root = pointed(el);
+    const box = loupeBox(el)!;
+    const tip = tipBoxOf(el)!;
+    const now = () => [shows(tip), shows(box), tip.parentElement === root, el.firstElementChild === root];
+    expect(now()).toEqual([true, true, false, true]);
+    const place = vi.fn((_at: LoupeAt) => ({ left: 3, top: 4 }));
+    c.update({ loupe: { place, caption: () => 'mine' } });
+    expect(now()).toEqual([true, true, true, true]);
+    expect(place.mock.lastCall![0]).toMatchObject({ w: 200, h: 140, width: 300, height: 200 });
+    expect([box.parentElement!.style.transform, box.textContent]).toEqual([
+      'translate(3px, 4px)',
+      expect.stringContaining('mine'),
+    ]);
+    c.update({ loupe: { place: () => null } });
+    expect(now()).toEqual([true, false, true, true]);
+    c.update({ loupe: true });
+    expect(now()).toEqual([true, true, false, true]);
+    expect(box.textContent).not.toContain('mine');
+    c.destroy();
+    expect(el.childElementCount).toBe(0);
+  },
+);
+
+test('with no layout a loupe goes where its place function says, given its size as its box', () => {
+  const seen = errors();
+  const el = host();
+  const place = vi.fn((at: LoupeAt) => ({ left: at.width - at.w, top: at.height - at.h }));
+  const c = plot(el, {
+    ...SIZE,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [line({ x: [0, 10], y: [0.5, 0.5], color: 'red', label: 'a' })],
+    use: [loupe({ size: [80, 60], place })],
+  });
+  pointed(el);
+  expect(place.mock.lastCall![0]).toMatchObject({ x: 150, w: 80, h: 60, width: 300, height: 200 });
+  const box = loupeBox(el)!;
+  expect([shows(box), box.parentElement!.style.transform]).toEqual([true, 'translate(220px, 140px)']);
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test.each([
   ['beside the tooltip', undefined],
   ['in a corner', 'top-right'],
 ] as const)(
@@ -2451,10 +2535,8 @@ test.each([
       marks: [line({ x: [0, 10], y: [0, 1], color: 'red', label: 'a' })],
       use: [tooltip({ mode: 'x', title: String, value: String }), loupe({ size: [80, 60], place })],
     });
-    const root = el.firstElementChild as HTMLElement;
-    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
-    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
-    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const root = pointed(el);
+    const box = loupeBox(el)!;
     const tip = tipBoxOf(el)!;
     expect([shows(tip), shows(box), tip.parentElement === box.parentElement]).toEqual([true, true, !place]);
     root.dispatchEvent(new MouseEvent('pointerleave'));
@@ -2596,4 +2678,16 @@ test("geometry() reports a Buffer written in place, whose slice() is a view, and
   chart.update({ marks: marks() });
   y[0] = 3;
   expect(values()).toEqual([1, 2]);
+});
+
+test('beside() and above() place a card with no layout, by the size the chart reports', () => {
+  const onLayout = vi.fn<Parameters<typeof onLayoutOf>[0]>();
+  plot(host(), { ...SIZE, marks: [], use: [onLayoutOf(onLayout)] });
+  const layout = onLayout.mock.lastCall![0];
+  const { width, height } = layout;
+  expect([width, height]).toEqual([SIZE.width, SIZE.height]);
+  expect([beside(10, 10, layout), above(10, NaN, layout)]).toEqual([
+    `translate(clamp(0px, 22px, ${width}px - 100%), clamp(0px, 22px, ${height}px - 100%))`,
+    `translate(clamp(0px, 10px - 50%, ${width}px - 100%), clamp(0px, 12px, ${height}px - 100%))`,
+  ]);
 });
