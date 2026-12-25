@@ -70,6 +70,7 @@ import { KeptContext, MockContext, contextMock, errors } from './errors.js';
 import {
   DARK_SHADOW,
   LIGHT_SHADOW,
+  loupeBox,
   shadowAlphas,
   shows,
   swatchOf,
@@ -2389,6 +2390,14 @@ test('an upright bar chart steps its columns with the keys and is hovered withou
   expect(seen).toEqual([]);
 });
 
+/** The chart's root after a pointermove to its middle: the pointer is found by its box, the only one given a size. */
+const pointed = (el: HTMLElement) => {
+  const root = el.firstElementChild as HTMLElement;
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
+  root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+  return root;
+};
+
 test.each([
   ['no canvas', () => {}],
   [
@@ -2415,11 +2424,9 @@ test.each([
       marks,
       use: [loupe({ size: [80, 60] })],
     });
-    const root = el.firstElementChild as HTMLElement;
-    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
-    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+    const root = pointed(el);
     await new Promise(r => setTimeout(r, 50));
-    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const box = loupeBox(el)!;
     expect([shows(box), box.querySelector('canvas')!.style.width]).toEqual([true, '80px']);
     // Caption and badge are written without a 2D context, as text.
     const texts = ([...box.children] as HTMLElement[])
@@ -2472,10 +2479,8 @@ test.each([
   (_, make) => {
     const el = host();
     const c = make(el, true);
-    const root = el.firstElementChild as HTMLElement;
-    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
-    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
-    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const root = pointed(el);
+    const box = loupeBox(el)!;
     const tip = tipBoxOf(el)!;
     const now = () => [shows(tip), shows(box), tip.parentElement === root, el.firstElementChild === root];
     expect(now()).toEqual([true, true, false, true]);
@@ -2508,12 +2513,9 @@ test('with no layout a loupe goes where its place function says, given its size 
     marks: [line({ x: [0, 10], y: [0.5, 0.5], color: 'red', label: 'a' })],
     use: [loupe({ size: [80, 60], place })],
   });
-  const root = el.firstElementChild as HTMLElement;
-  // The pointer is found by the chart's box, and nothing else has a size.
-  root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
-  root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+  pointed(el);
   expect(place.mock.lastCall![0]).toMatchObject({ x: 150, w: 80, h: 60, width: 300, height: 200 });
-  const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+  const box = loupeBox(el)!;
   expect([shows(box), box.parentElement!.style.transform]).toEqual([true, 'translate(220px, 140px)']);
   c.destroy();
   expect(seen).toEqual([]);
@@ -2533,10 +2535,8 @@ test.each([
       marks: [line({ x: [0, 10], y: [0, 1], color: 'red', label: 'a' })],
       use: [tooltip({ mode: 'x', title: String, value: String }), loupe({ size: [80, 60], place })],
     });
-    const root = el.firstElementChild as HTMLElement;
-    root.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE, right: 300, bottom: 200 }) as DOMRect;
-    root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
-    const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
+    const root = pointed(el);
+    const box = loupeBox(el)!;
     const tip = tipBoxOf(el)!;
     expect([shows(tip), shows(box), tip.parentElement === box.parentElement]).toEqual([true, true, !place]);
     root.dispatchEvent(new MouseEvent('pointerleave'));

@@ -24,7 +24,7 @@ import { rowXs } from './linked.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';
-import { inPlot, pick, pixelOf, reachOf } from './pointer.js';
+import { onPlot, pick, pixelOf, reachOf } from './pointer.js';
 import {
   bolds,
   follows,
@@ -735,7 +735,7 @@ export function loupeOf(
       const hit =
         had && chart.marks().includes(had.mark)
           ? had
-          : inPlot(chart, p.px, p.py!)
+          : onPlot(chart, p.px, p.py!).inside
             ? pick(chart, p.px, p.py!, reachOf(chart, undefined))
             : null;
       sampled = [page, hit];

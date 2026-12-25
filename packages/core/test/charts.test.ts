@@ -29325,58 +29325,6 @@ test.each(LOUPE_MAKERS)(
   },
 );
 
-test.each(LOUPE_MAKERS)(
-  "%s calls its loupe's functions on the app's own object, the one last taken, and reads them again as only its fields change",
-  (_, make, bad) => {
-    class Lens {
-      zoom = 4;
-      #unit: string;
-      left: number;
-      constructor(unit: string, left: number) {
-        this.#unit = unit;
-        this.left = left;
-      }
-      caption() {
-        return `${this.zoom} ${this.#unit}`;
-      }
-      badge() {
-        return this.#unit;
-      }
-      place() {
-        return { left: this.left, top: 9 };
-      }
-    }
-    const shared = {
-      caption(this: { zoom: number; unit: string }) {
-        return `${this.zoom} ${this.unit}`;
-      },
-      badge(this: { unit: string }) {
-        return this.unit;
-      },
-      place(this: { left: number }) {
-        return { left: this.left, top: 9 };
-      },
-    };
-    const literal = (unit: string, left: number) => ({ zoom: 4, unit, left, ...shared });
-    const instance = (unit: string, left: number) => new Lens(unit, left);
-    for (const given of [literal, instance]) {
-      const el = host();
-      const c = make(el, given('kg', 7));
-      hover(el, 200, 150);
-      const canvas = el.querySelector('canvas');
-      const now = () => [...loupeTexts(el), loupeBox(el)!.parentElement!.style.transform];
-      expect(now()).toEqual(['4 kg', 'kg', 'translate(7px, 9px)']);
-      c.update({ loupe: given('lb', 11) } as never);
-      expect(now()).toEqual(['4 lb', 'lb', 'translate(11px, 9px)']);
-      expect(() => c.update({ loupe: given('st', 13), ...bad } as never)).toThrow();
-      hover(el, 201, 150);
-      expect(now()).toEqual(['4 lb', 'lb', 'translate(11px, 9px)']);
-      expect(el.querySelector('canvas')).toBe(canvas);
-      el.remove();
-    }
-  },
-);
-
 const UNIT = {
   caption(this: { unit: string }) {
     return `in ${this.unit}`;
@@ -29423,20 +29371,27 @@ const UNIT_KEPT: [string, (unit: string) => object][] = [
 ];
 
 test.each(
-  LOUPE_MAKERS.flatMap(([name, make]) =>
-    UNIT_KEPT.map(([where, given]) => [name, where, make, given] as const),
+  LOUPE_MAKERS.flatMap(([name, make, bad]) =>
+    UNIT_KEPT.map(([where, given]) => [name, where, make, given, bad] as const),
   ),
-)('%s reads a held loupe again at once when only %s changed', (_, _where, make, given) => {
-  const el = host();
-  const c = make(el, given('kg'));
-  hover(el, 200, 150);
-  const canvas = el.querySelector('canvas');
-  const now = () => [...loupeTexts(el), loupeBox(el)!.parentElement!.style.transform];
-  expect(now()).toEqual(['in kg', 'kg', 'translate(2px, 9px)']);
-  c.update({ loupe: given('stone') } as never);
-  expect(now()).toEqual(['in stone', 'stone', 'translate(5px, 9px)']);
-  expect(el.querySelector('canvas')).toBe(canvas);
-});
+)(
+  '%s reads a held loupe again at once when only %s changed, and keeps it past a refused update',
+  (_, _where, make, given, bad) => {
+    const el = host();
+    const c = make(el, given('kg'));
+    hover(el, 200, 150);
+    const canvas = el.querySelector('canvas');
+    const now = () => [...loupeTexts(el), loupeBox(el)!.parentElement!.style.transform];
+    expect(now()).toEqual(['in kg', 'kg', 'translate(2px, 9px)']);
+    c.update({ loupe: given('stone') } as never);
+    const stone = ['in stone', 'stone', 'translate(5px, 9px)'];
+    expect(now()).toEqual(stone);
+    expect(() => c.update({ loupe: given('lb'), ...bad } as never)).toThrow();
+    hover(el, 201, 150);
+    expect(now()).toEqual(stone);
+    expect(el.querySelector('canvas')).toBe(canvas);
+  },
+);
 
 test.each(LOUPE_MAKERS)(
   '%s reads a held loupe again when a build finds a new function or field written to the same object',

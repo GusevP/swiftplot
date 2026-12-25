@@ -405,6 +405,12 @@ export const shows = (box: Element | null | undefined) => {
   return !!box && !hidden(box as HTMLElement) && !(layer?.style.position === 'absolute' && hidden(layer));
 };
 
+/** A box in its parent, the overlay for a card put on a chart: left, top, width and height. */
+export const rectInParent = (el: HTMLElement): [number, number, number, number] => {
+  const [r, p] = [el.getBoundingClientRect(), el.parentElement!.getBoundingClientRect()];
+  return [r.left - p.left, r.top - p.top, r.width, r.height];
+};
+
 /** The loupe's box in el: the box beside the tooltip that holds its canvas. */
 export const loupeBox = (el: ParentNode) =>
   [...el.querySelectorAll('div')].find(

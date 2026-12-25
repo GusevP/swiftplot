@@ -20,7 +20,7 @@ import {
 } from '../src/charts/index.js';
 import type { Geometry, GeometryKind } from '../src/geometry.js';
 import { named } from '../src/sync.js';
-import { host } from './helpers.js';
+import { host, loupeBox, loupeTexts, shows, tipBoxOf } from './helpers.js';
 
 /** Rows for the line specimens: a dips below zero, so y2Axis.align 'zero' moves the right axis. */
 const rows = Array.from({ length: 11 }, (_, x) => ({
@@ -617,6 +617,59 @@ export const REACH_KINDS: Record<string, object> = {
   TreemapChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
   SunburstChart: { data: { name: 'r', children: [{ name: 'a', value: 1 }] } },
 };
+
+/** Each function of a loupe added, replaced and removed: what it writes over the loupe's own texts, and where it puts it. */
+export const LOUPE_STEPS: [loupe: unknown, caption?: string, badge?: string, at?: string][] = [
+  [{ caption: () => 'c1' }, 'c1'],
+  [{ caption: () => 'c2' }, 'c2'],
+  [{ badge: () => 'b1' }, undefined, 'b1'],
+  [{ badge: () => 'b2' }, undefined, 'b2'],
+  [{ place: () => ({ left: 5, top: 6 }) }, undefined, undefined, 'translate(5px, 6px)'],
+  [{ place: () => ({ left: 7, top: 6 }) }, undefined, undefined, 'translate(7px, 6px)'],
+  [
+    { caption: () => 'c', badge: () => 'b', place: () => ({ left: 8, top: 6 }) },
+    'c',
+    'b',
+    'translate(8px, 6px)',
+  ],
+  [{ place: 'beside' }],
+  [true],
+];
+
+/** What holds a point while a wrapper's test goes through LOUPE_STEPS, and its tooltip prop. */
+export const LOUPE_HOLDS = [
+  ['a pin', 'pin', undefined],
+  ['a pin, the tooltip off', 'pin', false],
+  ['the keys', 'keys', undefined],
+  ['the keys, the tooltip off', 'keys', false],
+] as const;
+
+/** Checks the loupe: true held in el, and gives the check of each of LOUPE_STEPS after it, on the same chart and loupe. */
+export function heldLoupe(el: HTMLElement, by: 'pin' | 'keys', tip: boolean) {
+  const canvas = el.querySelector('canvas');
+  const lens = loupeBox(el)!;
+  const group = el.querySelector('[role=group]');
+  const now = () => ({
+    shown: [shows(lens), shows(tipBoxOf(el))],
+    paired: tipBoxOf(el)?.parentElement === lens.parentElement,
+    texts: loupeTexts(el),
+    at: lens.parentElement!.style.transform,
+    focused: document.activeElement === group,
+  });
+  const first = now();
+  expect(first).toMatchObject({ shown: [true, tip], paired: tip, focused: by === 'keys' });
+  expect(first.texts).toEqual([expect.stringMatching(/./), expect.stringMatching(/./)]);
+  return (step: number) => {
+    const [, caption, badge, at] = LOUPE_STEPS[step]!;
+    expect(now(), `step ${step}`).toEqual({
+      ...first,
+      paired: tip && !at,
+      texts: [caption ?? first.texts[0], badge ?? first.texts[1]],
+      at: at ?? first.at,
+    });
+    expect(loupeBox(el) === lens && el.querySelector('canvas') === canvas).toBe(true);
+  };
+}
 
 /** The components REACH_KINDS names that have no x axis, so refuse sync. */
 export const AXISLESS = [

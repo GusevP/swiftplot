@@ -51,14 +51,6 @@ export function snippets({ dir, commit }) {
 
 export const written = out => JSON.stringify(out, null, 2) + '\n';
 
-const librariesOnMain = dir => {
-  try {
-    return { now: snippets({ dir, commit: MAIN }).libraries };
-  } catch (error) {
-    return { why: error.message };
-  }
-};
-
 /** What is wrong with `text`, the content of theirs.json: nothing, or a line for the file and one for the pin. */
 export function problems({ dir, commit, text }) {
   const pinned = snippets({ dir, commit });
@@ -67,13 +59,19 @@ export function problems({ dir, commit, text }) {
     found.push(
       `theirs.json is not what the script writes at ${commit} (edited by hand, or COMMIT moved without it): run node site/scripts/migration-snippets.mjs`,
     );
-  const { now, why } = librariesOnMain(dir);
-  const moved = Object.keys(LIBRARIES).filter(
-    id => JSON.stringify(now?.[id]) !== JSON.stringify(pinned.libraries[id]),
-  );
-  if (moved.length)
+  let drift;
+  try {
+    const now = snippets({ dir, commit: MAIN }).libraries;
+    const moved = Object.keys(LIBRARIES).filter(
+      id => JSON.stringify(now[id]) !== JSON.stringify(pinned.libraries[id]),
+    );
+    if (moved.length) drift = `${moved.join(', ')} changed`;
+  } catch (error) {
+    drift = error.message;
+  }
+  if (drift)
     found.push(
-      `chart-bench main has drifted from ${commit} (${why ?? `${moved.join(', ')} changed`}): move COMMIT, run node site/scripts/migration-snippets.mjs, check the rows and gaps in site/src/migrations/ against the release notes of a library whose version moved, then run pnpm --filter swiftplot-site migrations:llms`,
+      `chart-bench main has drifted from ${commit} (${drift}): move COMMIT, run node site/scripts/migration-snippets.mjs, check the rows and gaps in site/src/migrations/ against the release notes of a library whose version moved, then run pnpm --filter swiftplot-site migrations:llms`,
     );
   return found;
 }

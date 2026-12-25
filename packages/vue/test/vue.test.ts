@@ -44,10 +44,13 @@ import {
   ALL_SPECIMENS,
   AXISLESS,
   CHARTS,
+  LOUPE_HOLDS,
+  LOUPE_STEPS,
   REACH_KINDS,
   answered,
   answers,
   facesOf,
+  heldLoupe,
   specOf,
   spies,
 } from '../../core/test/acceptance.js';
@@ -96,9 +99,9 @@ import {
   other,
   pixel,
   readDotsIn,
+  rectInParent,
   render,
   runOf,
-  shows,
   texts,
   themeIn,
   tipBoxOf,
@@ -363,30 +366,7 @@ test('loupe reaches LineChart and Plot, bare or as options, takes new options an
   expect(widths()).toEqual([undefined, undefined]);
 });
 
-/** Each function of a loupe added, replaced and removed: what it writes over the loupe's own texts, and where it puts it. */
-const LOUPE_STEPS: [loupe: unknown, caption?: string, badge?: string, at?: string][] = [
-  [{ caption: () => 'c1' }, 'c1'],
-  [{ caption: () => 'c2' }, 'c2'],
-  [{ badge: () => 'b1' }, undefined, 'b1'],
-  [{ badge: () => 'b2' }, undefined, 'b2'],
-  [{ place: () => ({ left: 5, top: 6 }) }, undefined, undefined, 'translate(5px, 6px)'],
-  [{ place: () => ({ left: 7, top: 6 }) }, undefined, undefined, 'translate(7px, 6px)'],
-  [
-    { caption: () => 'c', badge: () => 'b', place: () => ({ left: 8, top: 6 }) },
-    'c',
-    'b',
-    'translate(8px, 6px)',
-  ],
-  [{ place: 'beside' }],
-  [true],
-];
-
-test.each([
-  ['a pin', 'pin', undefined],
-  ['a pin, the tooltip off', 'pin', false],
-  ['the keys', 'keys', undefined],
-  ['the keys, the tooltip off', 'keys', false],
-] as const)(
+test.each(LOUPE_HOLDS)(
   "a loupe's functions and place change at each render under a point held by %s, on the same chart and with nothing to onHover",
   async (_, by, tooltip) => {
     const data = rows(x => x / 10);
@@ -407,35 +387,12 @@ test.each([
         groupOf(el).focus();
         await keys('{Home}');
       }
-      const canvas = canvasOf(el);
-      const lens = loupeBox(el)!;
-      const group = groupOf(el);
-      const now = () => ({
-        shown: [shows(lens), shows(tipBoxOf(el))],
-        paired: tipBoxOf(el)?.parentElement === lens.parentElement,
-        texts: loupeTexts(el),
-        at: lens.parentElement!.style.transform,
-        focused: document.activeElement === group,
-      });
-      const tip = tooltip !== false;
-      const first = now();
-      expect(first).toMatchObject({
-        shown: [true, tip],
-        paired: tip,
-        focused: by === 'keys',
-      });
-      expect(first.texts).toEqual([expect.stringMatching(/./), expect.stringMatching(/./)]);
+      const check = heldLoupe(el, by, tooltip !== false);
       onHover.mockClear();
-      for (const [i, [loupe, caption, badge, at]] of LOUPE_STEPS.entries()) {
+      for (const [i, [loupe]] of LOUPE_STEPS.entries()) {
         given.value = loupe;
         await nextTick();
-        expect(now(), `step ${i}`).toEqual({
-          ...first,
-          paired: tip && !at,
-          texts: [caption ?? first.texts[0], badge ?? first.texts[1]],
-          at: at ?? first.at,
-        });
-        expect(loupeBox(el) === lens && canvasOf(el) === canvas).toBe(true);
+        check(i);
       }
       expect(onHover).not.toHaveBeenCalled();
     }
@@ -2942,11 +2899,9 @@ test.each([
 ] as [string, typeof beside, (...at: [number, number, number, number]) => { left: number; top: number }][])(
   'a card under %s() is in its place on its first commit, with nothing measured',
   async (_, by, want) => {
-    const first: number[][] = [];
+    const first: ReturnType<typeof rectInParent>[] = [];
     const seen = (card: unknown) => {
-      if (!(card instanceof HTMLElement)) return;
-      const [c, r] = [card, card.closest('div[style*="300px"]')!].map(e => e.getBoundingClientRect());
-      first.push([c!.left - r!.left, c!.top - r!.top, c!.width, c!.height]);
+      if (card instanceof HTMLElement) first.push(rectInParent(card));
     };
     const r = render(() =>
       h(
@@ -2972,7 +2927,7 @@ test.each([
     for (const [i, row] of [1, 4, 6, 9].entries()) {
       await point(r.el, 30 * row, 200 - 20 * row);
       expect(first).toHaveLength(i + 1);
-      const [left, top, w, high] = first[i] as [number, number, number, number];
+      const [left, top, w, high] = first[i]!;
       const at = want(30 * row, 200 - 20 * row, w, high);
       near([left, top], [at.left, at.top]);
     }

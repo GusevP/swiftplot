@@ -680,17 +680,14 @@ test('the loupe of card-and-loupe never meets the card, and shows at every point
         walked[`${name} ${width}x${height}`] = await walk(make, width, height);
 
     // The pointer halfway between two minutes, and at each end of the plot.
-    const probe = await stand(mount, 800, 320);
+    const halved = await stand(mount, 810, 320);
     let layout!: import('swiftplot').Layout;
-    probe.chart.update({ onLayout: (l: typeof layout) => void (layout = l) });
-    probe.el.style.width = '810px';
-    for (let i = 0; i < 3; i++) await frame();
-    probe.chart.destroy();
-    probe.el.remove();
+    // An onLayout given where there was none is told the layout at once.
+    halved.chart.update({ onLayout: undefined });
+    halved.chart.update({ onLayout: (l: typeof layout) => void (layout = l) });
     const { margin, width, xPx, xValue } = layout;
     const ends = [margin.left, width - margin.right] as const;
     const px = xPx!(719.5);
-    const halved = await stand(mount, width, 320);
     const read = [px, ...ends].map(x => {
       halved.move(x, 160);
       const card = halved.chart.overlay.lastElementChild!;
