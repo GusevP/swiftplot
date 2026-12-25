@@ -33848,6 +33848,46 @@ test('loupe() keeps the options of its call, whatever is written to the object a
   expect(read()).toEqual(first);
 });
 
+test('loupe() reads options that are inherited or not enumerable, and takes no null', () => {
+  class Given {
+    get size() {
+      return [60, 40] as const;
+    }
+    caption() {
+      return 'mine';
+    }
+    badge() {
+      return 'ours';
+    }
+    place() {
+      return CORNER_AT;
+    }
+  }
+  const unlisted = (o: object) =>
+    Object.defineProperties(
+      {},
+      Object.fromEntries(Object.entries(o).map(([name, value]) => [name, { value }])),
+    );
+  for (const given of [
+    new Given(),
+    unlisted({ size: [60, 40], caption: () => 'mine', badge: () => 'ours', place: () => CORNER_AT }),
+  ]) {
+    const el = host();
+    plot(el, { ...wide, marks: [lineA()], use: [loupe(given)] });
+    hover(el, 300, 200);
+    expect(loupeTexts(el)).toEqual(['mine', 'ours']);
+    expect(loupeOf(el)!.querySelector('canvas')!.style.width).toBe('60px');
+    expect(loupeOf(el)!.parentElement!.style.transform).toBe(
+      `translate(${CORNER_AT.left}px, ${CORNER_AT.top}px)`,
+    );
+  }
+  for (const name of ['zoom', 'size', 'mode', 'parts', 'caption', 'badge', 'place'])
+    for (const wrong of [Object.create({ [name]: 0 }), unlisted({ [name]: 0 })])
+      expect(() => loupe(wrong as LoupeOptions)).toThrow(`loupe: ${name} takes`);
+  expect(() => loupe(null as never)).toThrow(TypeError);
+  expect(() => loupe(undefined)).not.toThrow();
+});
+
 test('of two loupes on one chart the one beside the tooltip keeps it, listed before one in a corner or after it', () => {
   const [beside, corner] = [{ size: [80, 60] }, { size: [60, 40], place: 'top-left' }] as LoupeOptions[];
   for (const order of [

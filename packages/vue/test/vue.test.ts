@@ -51,7 +51,7 @@ import {
   specOf,
   spies,
 } from '../../core/test/acceptance.js';
-import { said } from '../../core/test/keyboard.js';
+import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/loupe.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -363,45 +363,84 @@ test('loupe reaches LineChart and Plot, bare or as options, takes new options an
   expect(widths()).toEqual([undefined, undefined]);
 });
 
-test('a loupe given new functions at each render, none, a name or true keeps a pinned point and its chart, with no null to onHover', async () => {
-  const data = rows(x => x / 10);
-  const onHover = vi.fn();
-  const box = { width: 400, height: 300, animate: false, onHover };
-  const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000' })];
-  const loupe = ref<unknown>(true);
-  for (const made of [
-    () => mount(LineChart, () => ({ ...box, data, x: 'x', y: 'a', loupe: loupe.value }) as never),
-    () => mount(Plot, () => ({ ...box, marks, loupe: loupe.value }) as never),
-  ]) {
-    loupe.value = true;
-    const { el } = made();
-    hover(el, 60, 150);
-    click(el, 60, 150);
-    const canvas = el.querySelector('canvas');
-    const lens = loupeBox(el)!;
-    const paired = () => tipBoxOf(el)!.parentElement === lens.parentElement;
-    expect([shows(lens), paired()]).toEqual([true, true]);
-    onHover.mockClear();
-    for (const [left, caption] of [
-      [5, 'one'],
-      [6, 'two'],
-    ] as const) {
-      loupe.value = { caption: () => caption, badge: () => caption, place: () => ({ left, top: 6 }) };
-      await nextTick();
-      expect([shows(lens), shows(tipBoxOf(el)), paired()]).toEqual([true, true, false]);
-      expect(lens.parentElement!.style.transform).toBe(`translate(${left}px, 6px)`);
-      expect(loupeTexts(el)[0]).toBe(caption);
+/** Each function of a loupe added, replaced and removed: what it writes over the loupe's own texts, and where it puts it. */
+const LOUPE_STEPS: [loupe: unknown, caption?: string, badge?: string, at?: string][] = [
+  [{ caption: () => 'c1' }, 'c1'],
+  [{ caption: () => 'c2' }, 'c2'],
+  [{ badge: () => 'b1' }, undefined, 'b1'],
+  [{ badge: () => 'b2' }, undefined, 'b2'],
+  [{ place: () => ({ left: 5, top: 6 }) }, undefined, undefined, 'translate(5px, 6px)'],
+  [{ place: () => ({ left: 7, top: 6 }) }, undefined, undefined, 'translate(7px, 6px)'],
+  [
+    { caption: () => 'c', badge: () => 'b', place: () => ({ left: 8, top: 6 }) },
+    'c',
+    'b',
+    'translate(8px, 6px)',
+  ],
+  [{ place: 'beside' }],
+  [true],
+];
+
+test.each([
+  ['a pin', 'pin', undefined],
+  ['a pin, the tooltip off', 'pin', false],
+  ['the keys', 'keys', undefined],
+  ['the keys, the tooltip off', 'keys', false],
+] as const)(
+  "a loupe's functions and place change at each render under a point held by %s, on the same chart and with nothing to onHover",
+  async (_, by, tooltip) => {
+    const data = rows(x => x / 10);
+    const onHover = vi.fn();
+    const box = { width: 400, height: 300, animate: false, onHover, tooltip };
+    const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000', label: 'a' })];
+    const given = ref<unknown>(true);
+    for (const made of [
+      () => mount(LineChart, () => ({ ...box, data, x: 'x', y: 'a', loupe: given.value }) as never),
+      () => mount(Plot, () => ({ ...box, marks, loupe: given.value }) as never),
+    ]) {
+      given.value = true;
+      const { el } = made();
+      if (by === 'pin') {
+        hover(el, 60, 150);
+        click(el, 60, 150);
+      } else {
+        groupOf(el).focus();
+        await keys('{Home}');
+      }
+      const canvas = canvasOf(el);
+      const lens = loupeBox(el)!;
+      const group = groupOf(el);
+      const now = () => ({
+        shown: [shows(lens), shows(tipBoxOf(el))],
+        paired: tipBoxOf(el)?.parentElement === lens.parentElement,
+        texts: loupeTexts(el),
+        at: lens.parentElement!.style.transform,
+        focused: document.activeElement === group,
+      });
+      const tip = tooltip !== false;
+      const first = now();
+      expect(first).toMatchObject({
+        shown: [true, tip],
+        paired: tip,
+        focused: by === 'keys',
+      });
+      expect(first.texts).toEqual([expect.stringMatching(/./), expect.stringMatching(/./)]);
+      onHover.mockClear();
+      for (const [i, [loupe, caption, badge, at]] of LOUPE_STEPS.entries()) {
+        given.value = loupe;
+        await nextTick();
+        expect(now(), `step ${i}`).toEqual({
+          ...first,
+          paired: tip && !at,
+          texts: [caption ?? first.texts[0], badge ?? first.texts[1]],
+          at: at ?? first.at,
+        });
+        expect(loupeBox(el) === lens && canvasOf(el) === canvas).toBe(true);
+      }
+      expect(onHover).not.toHaveBeenCalled();
     }
-    for (const again of [{ place: 'beside' }, true]) {
-      loupe.value = again;
-      await nextTick();
-      expect([shows(lens), shows(tipBoxOf(el)), paired()]).toEqual([true, true, true]);
-    }
-    expect([loupeBox(el), el.querySelector('canvas')]).toEqual([lens, canvas]);
-    expect(loupeTexts(el)[0]).not.toBe('two');
-    expect(onHover).not.toHaveBeenCalled();
-  }
-});
+  },
+);
 
 test('a Plot with x: { format } writes the formatted x as the tooltip\'s title, and as the loupe\'s caption with :tooltip="false"', () => {
   let layout!: Layout;

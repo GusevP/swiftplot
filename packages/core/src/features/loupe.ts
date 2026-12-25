@@ -384,7 +384,8 @@ const sideOf = (p: number, size: number, lo: number, hi: number, room: number): 
  * It needs a chart with frame 'axes'; wrong options throw when it is called.
  */
 export function loupe(options: LoupeOptions = {}): Feature {
-  return loupeOf({ ...options });
+  const { zoom, size, mode, parts, caption, badge, place } = options;
+  return loupeOf({ zoom, size, mode, parts, caption, badge, place });
 }
 
 /**
