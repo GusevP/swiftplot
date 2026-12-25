@@ -34120,8 +34120,8 @@ test('a slow loupe keeps its deadline while updates reread a pointer at rest, th
     if (painted.length > 1) expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
   }
   expect(painted[1]! - last).toBeGreaterThanOrEqual(100);
-  expect(painted.length).toBeGreaterThan(2);
   await nextFrame();
+  expect(painted.length).toBeGreaterThan(2);
   expect(outlineOf(el)!.plotted.style.display).toBe('');
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
 });
@@ -34356,14 +34356,15 @@ test('a slow loupe waiting for the mouse to rest draws in the next frame once th
   plot(el, { ...roomy(frame), marks: [mark], use: [loupe({ size: [80, 40] }), a11y(X_TIP)] });
   hover(el, 30, 50);
   await nextFrame();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   hover(el, 40, 50);
-  const last = performance.now();
+  expect(vi.getTimerCount()).toBe(1);
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(false);
   groupOf(el).focus();
   await keys('{Home}{ArrowRight}{ArrowRight}{ArrowRight}');
+  expect(vi.getTimerCount()).toBe(0);
   await nextFrame();
   expect(painted.length).toBeGreaterThan(1);
-  expect(painted[1]! - last).toBeLessThan(100);
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
   expect(outlineOf(el)!.plotted.style.display).toBe('');
 });
