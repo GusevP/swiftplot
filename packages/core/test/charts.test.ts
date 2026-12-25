@@ -29326,6 +29326,58 @@ test.each(LOUPE_MAKERS)(
 );
 
 test.each(LOUPE_MAKERS)(
+  "%s calls its loupe's functions on the app's own object, the one last taken, and reads them again as only its fields change",
+  (_, make, bad) => {
+    class Lens {
+      zoom = 4;
+      #unit: string;
+      left: number;
+      constructor(unit: string, left: number) {
+        this.#unit = unit;
+        this.left = left;
+      }
+      caption() {
+        return `${this.zoom} ${this.#unit}`;
+      }
+      badge() {
+        return this.#unit;
+      }
+      place() {
+        return { left: this.left, top: 9 };
+      }
+    }
+    const shared = {
+      caption(this: { zoom: number; unit: string }) {
+        return `${this.zoom} ${this.unit}`;
+      },
+      badge(this: { unit: string }) {
+        return this.unit;
+      },
+      place(this: { left: number }) {
+        return { left: this.left, top: 9 };
+      },
+    };
+    const literal = (unit: string, left: number) => ({ zoom: 4, unit, left, ...shared });
+    const instance = (unit: string, left: number) => new Lens(unit, left);
+    for (const given of [literal, instance]) {
+      const el = host();
+      const c = make(el, given('kg', 7));
+      hover(el, 200, 150);
+      const canvas = el.querySelector('canvas');
+      const now = () => [...loupeTexts(el), loupeBox(el)!.parentElement!.style.transform];
+      expect(now()).toEqual(['4 kg', 'kg', 'translate(7px, 9px)']);
+      c.update({ loupe: given('lb', 11) } as never);
+      expect(now()).toEqual(['4 lb', 'lb', 'translate(11px, 9px)']);
+      expect(() => c.update({ loupe: given('st', 13), ...bad } as never)).toThrow();
+      hover(el, 201, 150);
+      expect(now()).toEqual(['4 lb', 'lb', 'translate(11px, 9px)']);
+      expect(el.querySelector('canvas')).toBe(canvas);
+      el.remove();
+    }
+  },
+);
+
+test.each(LOUPE_MAKERS)(
   '%s puts its loupe where a place function says, takes another from update(), and refuses a wrong place with the last kept',
   (_, make) => {
     const el = host();

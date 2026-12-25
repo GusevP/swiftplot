@@ -214,23 +214,25 @@ export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
     context.memo('loupe.missing', [], () => unregistered(name, 'loupe', 'loupe', 'drawn without it'));
 };
 
-/** The options of a `loupe` that a chart takes without being built again. */
+/** A `loupe`'s options to compare: its `caption`, `badge` and `place`, inherited or not, and what they may read of it. */
 export const loupeSaid = (loupe: Loupe['loupe']) => {
-  const { caption, badge, place } = (loupe || {}) as LoupeProps;
-  return { caption, badge, place };
+  const given = (loupe || {}) as LoupeProps;
+  const { caption, badge, place } = given;
+  return { ...given, caption, badge, place };
 };
 
 /**
  * `loupe` as an object whose `caption`, `badge` and `place` are read from the build last adopted, through `keep()`, so
- * that adding, changing or removing them rebuilds nothing.
+ * that adding, changing or removing them rebuilds nothing. Each is called on the app's own object.
  */
 export const loupeLive = (
   loupe: Loupe['loupe'],
   context: Pick<Context, 'memo'>,
 ): [loupe: Loupe['loupe'], keep: () => void] => {
-  const said = loupeSaid(loupe);
+  const { zoom, size, parts, caption, badge, place } = (loupe || {}) as LoupeProps;
+  const bound = <T>(f: T): T => (typeof f === 'function' ? f.bind(loupe) : f);
+  const said = { caption: bound(caption), badge: bound(badge), place: bound(place) };
   const ref = context.memo<{ current?: typeof said }>('loupe.given', [], () => ({}));
-  const { zoom, size, parts } = (loupe || {}) as LoupeProps;
   return [
     loupe &&
       Object.defineProperties({ zoom, size, parts } as LoupeProps, {
