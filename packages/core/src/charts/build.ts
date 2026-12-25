@@ -226,8 +226,9 @@ export const loupeSaid = (loupe: Loupe['loupe']) => {
 
 /**
  * `loupe` as an object whose `caption`, `badge` and `place` are read from the build last adopted, through `keep()`, so
- * that adding, changing or removing them rebuilds nothing. Each is called on the app's own object, a `caption` or
- * `badge` as it is there now: an update with that same object may build nothing.
+ * that adding, changing or removing them rebuilds nothing. Each is called on the app's own object. An update with that
+ * same object may build nothing, so a `caption` or `badge` is what is there now, a function or undefined; anything
+ * else written there, null too, leaves the last one.
  */
 export const loupeLive = (
   loupe: Loupe['loupe'],
@@ -240,7 +241,7 @@ export const loupeLive = (
     const say = (v: unknown) => (f as (v: unknown) => string | null).call(given, v);
     return () => {
       const now: unknown = given[k];
-      if (now == null || typeof now === 'function') f = now;
+      if (now === undefined || typeof now === 'function') f = now;
       return f ? say : undefined;
     };
   };

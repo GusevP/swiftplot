@@ -6,6 +6,7 @@
 
 - `place` on the loupe takes a function too, so one given no longer throws. The message for any other wrong value is `loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function`.
 - On the `loupe` prop of the charts from data, `mount()` and `<Plot>`, a `caption` or `badge` added or taken away, a `place` added, changed or taken away, or `loupe: true` turned into an object of only those, no longer makes the chart again (see Fixed). `zoom`, `size` and `parts` still do.
+- A wrong value written as `caption` or `badge` to the `loupe` object a chart already has leaves the last function in force, where 0.21.0 threw at the next move of the pointer.
 - Nothing else changes for a chart drawn before: the built-in tooltip stands where it did.
 - CI holds `plot-line` at 14,705 B, as 0.21.0 did. The CDN files carry the loupe and grow by its function form, `beside()` and `above()`, and the hit test of the error bars: `swiftplot.js` 89.5 → 90.2 KB gzipped, `swiftplot.charts.js` and `swiftplot.charts.global.js` 130.2 → 131.1 (91,692 → 92,360, 133,337 → 134,231 and 133,369 → 134,283 B). `line-chart` 87.4 → 87.9 KB, `all-charts` 112.4 → 112.8, `geometry` 91.8 → 92.3, `react-line-chart` 89.6 → 90.0, `vue-line-chart` 90.3 → 90.7, `element-line` 89.2 → 89.7, `element-all` 124.4 → 125.2, `react-plot` 44.7 → 45.0, `vue-plot` 45.4 → 45.7, `react-bare-plot` 38.7 → 38.8, `vue-bare-plot` 39.2 → 39.4 and `plot-line-features` 25.3 → 25.4.
 

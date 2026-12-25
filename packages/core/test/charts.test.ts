@@ -29430,7 +29430,6 @@ test.each(LOUPE_MAKERS)(
     Object.assign(loupe, UNIT, { place: 'beside' });
     c.update({ loupe } as never);
     expect(said()).toEqual(['in kg', 'kg']);
-    // What loupe() refuses leaves the last function in force, as the refused update does.
     Object.assign(loupe, { caption: 'c', badge: 7 });
     c.update({ loupe } as never);
     expect(said()).toEqual(['in kg', 'kg']);
@@ -29447,6 +29446,50 @@ test.each(LOUPE_MAKERS)(
     c.update({ loupe } as never);
     expect(said()).toEqual(['c3', null]);
     expect(el.querySelector('canvas')).toBe(canvas);
+  },
+);
+
+test.each(
+  LOUPE_MAKERS.flatMap(([name, make, bad]) =>
+    [null, false, 0, '', 'c', {}].map(wrong => [name, JSON.stringify(wrong), make, wrong, bad] as const),
+  ),
+)(
+  '%s keeps the last caption and badge when %s is written to the held object, the update skipped or refused',
+  (_, _wrong, make, wrong, bad) => {
+    for (const k of ['caption', 'badge'] as const)
+      // An update takes a null in a plain object as left out, and one in an instance of a class as it is.
+      for (const proto of [Object.prototype, {}]) {
+        const el = host();
+        const loupe = Object.create(proto) as Record<string, unknown>;
+        Object.assign(loupe, { caption: () => 'c1', badge: () => 'b1' });
+        const c = make(el, loupe);
+        let x = 200;
+        const said = () => (hover(el, x++, 150), loupeTexts(el));
+        expect(said()).toEqual(['c1', 'b1']);
+        loupe[k] = wrong;
+        expect(said()).toEqual(['c1', 'b1']);
+        expect(() => c.update({ crosshair: { color: RED } } as never)).toThrow(
+          `loupe: ${k} takes a function`,
+        );
+        expect(said()).toEqual(['c1', 'b1']);
+        const refused = () => expect(() => c.update({ loupe, ...bad } as never)).toThrow();
+        refused();
+        expect(said()).toEqual(['c1', 'b1']);
+        if (wrong !== null || proto !== Object.prototype) {
+          c.update({ loupe } as never);
+          expect(said()).toEqual(['c1', 'b1']);
+        }
+        for (const update of [refused, () => c.update({ loupe } as never)]) {
+          loupe[k] = () => 'new';
+          update();
+          expect(said()).toEqual(k === 'caption' ? ['new', 'b1'] : ['c1', 'new']);
+          loupe[k] = undefined;
+          update();
+          const left = said();
+          expect(left[k === 'caption' ? 0 : 1]).toBeTruthy();
+          expect(left).not.toContain('new');
+        }
+      }
   },
 );
 
