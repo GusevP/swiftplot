@@ -56,6 +56,9 @@ import millionJs from './line-million/chart.js?raw';
 import geometryReact from './bar-geometry/Chart.tsx?raw';
 import geometryVue from './bar-geometry/Chart.vue?raw';
 import geometryJs from './bar-geometry/chart.js?raw';
+import clearReact from './card-and-loupe/Chart.tsx?raw';
+import clearVue from './card-and-loupe/Chart.vue?raw';
+import clearJs from './card-and-loupe/chart.js?raw';
 import paddingReact from './axis-tick-padding/Chart.tsx?raw';
 import paddingVue from './axis-tick-padding/Chart.vue?raw';
 import paddingJs from './axis-tick-padding/chart.js?raw';
@@ -78,6 +81,7 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'line-dashed': { js: dashedJs, react: dashedReact, vue: dashedVue },
   'line-hit': { js: hitJs, react: hitReact, vue: hitVue },
   'loupe-own-badge': { js: loupeJs, react: loupeReact, vue: loupeVue },
+  'card-and-loupe': { js: clearJs, react: clearReact, vue: clearVue },
   'own-design': { js: designJs, react: designReact, vue: designVue },
   'line-million': { js: millionJs, react: millionReact, vue: millionVue },
   'bar-geometry': { js: geometryJs, react: geometryReact, vue: geometryVue },

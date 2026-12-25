@@ -162,32 +162,31 @@ moves the chart to the other link with no remount. Both packages re-export `sync
 Every component renders nodes of yours over its chart, with the layout and the hover that `onLayout` and `onHover` report,
 and the [geometry](#on-the-bar-the-dot-or-the-cell-itself) of `onGeometry`:
 [Drawing over the chart](/guides/interaction#drawing-over-the-chart) has what is in them and how a child that takes the
-pointer behaves. In React give a function as children:
+pointer behaves. For a card or a tooltip of your own, `transform: beside(hit.px, hit.py, layout)` stands it where the
+built-in tooltip would be, with no ref, no effect and no measuring. In React give a function as children:
 
 ```tsx
-import { place, ScatterChart } from '@swiftplot/react';
-import { useLayoutEffect, useRef } from 'react';
-import type { Hover, Layout } from 'swiftplot';
+import { beside, ScatterChart } from '@swiftplot/react';
 import rows from './points.json';
-
-function Card({ hit, layout }: { hit: NonNullable<Hover['hit']>; layout: Layout }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const card = ref.current!;
-    const { left, top } = place(hit.px, hit.py, card.offsetWidth, card.offsetHeight, layout);
-    card.style.translate = `${left}px ${top}px`;
-  });
-  return (
-    <div ref={ref} style={{ position: 'absolute', left: 0, top: 0, width: 'max-content' }}>
-      {hit.x}, {hit.y}
-    </div>
-  );
-}
 
 export function Points() {
   return (
     <ScatterChart data={rows} tooltip={false}>
-      {(layout, hover) => hover?.hit && <Card hit={hover.hit} layout={layout} />}
+      {(layout, hover) =>
+        hover?.hit && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: 'max-content',
+              transform: beside(hover.hit.px, hover.hit.py, layout),
+            }}
+          >
+            {hover.hit.x}, {hover.hit.y}
+          </div>
+        )
+      }
     </ScatterChart>
   );
 }
@@ -197,23 +196,21 @@ In Vue it is the default slot:
 
 ```vue
 <script setup lang="ts">
-import { place, ScatterChart } from '@swiftplot/vue';
-import type { Hover, Layout } from 'swiftplot';
+import { beside, ScatterChart } from '@swiftplot/vue';
 import rows from './points.json';
-
-const put = (card: unknown, hover: Hover | null, layout: Layout) => {
-  if (!(card instanceof HTMLElement) || !hover?.hit) return;
-  const { left, top } = place(hover.hit.px, hover.hit.py, card.offsetWidth, card.offsetHeight, layout);
-  card.style.translate = `${left}px ${top}px`;
-};
 </script>
 
 <template>
   <ScatterChart :data="rows" :tooltip="false" v-slot="{ layout, hover }">
     <div
       v-if="hover?.hit"
-      :ref="card => put(card, hover, layout)"
-      style="position: absolute; left: 0; top: 0; width: max-content"
+      :style="{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: 'max-content',
+        transform: beside(hover.hit.px, hover.hit.py, layout),
+      }"
     >
       {{ hover.hit.x }}, {{ hover.hit.y }}
     </div>
@@ -221,9 +218,9 @@ const put = (card: unknown, hover: Hover | null, layout: Layout) => {
 </template>
 ```
 
-[`place`](/guides/interaction#drawing-over-the-chart) puts the card beside the point and keeps it inside the chart, as the
-built-in tooltip is. It takes the card's size, so each example calls it once the card is drawn: React from a layout effect,
-Vue from a function ref, which runs again on each update.
+`above()` takes the same arguments and centres the card over the point, or under it in the upper half of the chart. Both
+packages export the two, and `place()`, which gives a `left` and a `top` for a card whose size you have measured.
+[A card or a tooltip of your own](/guides/interaction#a-card-or-a-tooltip-of-your-own) has what each does at the edges.
 
 - `layout.xPx` and `layout.yPx` are there only on a chart with axes. On a pie, radial bars or a sunburst, `layout.cx`,
   `layout.cy` and `layout.r` give the centre of the circle they fill and its radius, in CSS pixels; a radar draws
@@ -259,8 +256,8 @@ Vue from a function ref, which runs again on each update.
   inline, with state set from `onLayout`, they would loop. State set from `onHover` does not loop, also with data made anew
   with equal values.
 
-[Your own markers and tooltip](/examples/overlay-tooltip) and [Your own tooltip](/examples/hover-own-tooltip) are full
-examples in each framework.
+[Your own markers and tooltip](/examples/overlay-tooltip), [Your own tooltip](/examples/hover-own-tooltip) and
+[Your card and the loupe](/examples/card-and-loupe) are full examples in each framework.
 
 ### On the bar, the dot or the cell itself
 

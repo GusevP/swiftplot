@@ -88,7 +88,9 @@ class toggled on an element around it, `document.querySelector('swift-plot').ref
 
 The chart lives in the element's shadow root, so a framework that diffs the element's children, or an htmx swap
 around it, leaves the canvas alone. The element's own children are shown in the chart's overlay, over the chart and
-under its tooltip; place them from `onLayout` and `onHover` in a spec set through the property. The pointer passes
+under its tooltip; place them from `onLayout` and `onHover` in a spec set through the property. A card of your own takes
+its `transform` from `beside()` or `above()`
+([A card or a tooltip of your own](/guides/interaction#a-card-or-a-tooltip-of-your-own)). The pointer passes
 through them to the chart unless a child takes it with `pointer-events: auto`. To stand one on a bar, a dot or a cell, take
 `onGeometry` there too: `swiftplot/element/all` and the CDN files below with the charts have it, and with `define()` it
 needs `import 'swiftplot/geometry'` ([Where a mark drew a row](/guides/interaction#where-a-mark-drew-a-row)).

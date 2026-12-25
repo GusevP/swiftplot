@@ -47,7 +47,7 @@ export const recharts: Migration = {
         {
           theirs: '<Tooltip content>',
           ours: ['tooltip'],
-          note: "`after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `place()` puts your box beside it.",
+          note: "`after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring.",
         },
         {
           theirs: '<Tooltip cursor>',

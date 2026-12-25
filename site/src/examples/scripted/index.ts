@@ -173,10 +173,30 @@ export const scripted: readonly ScriptedExample[] = [
       'Made-up bookings of a cinema over a week: the tooltip is the page’s own card, and checkboxes switch the dim, the crosshair and the colour of the bar pointed at.',
     notes: [
       'tooltip: false takes away the built-in box alone: the dim and the crosshair stay, as dim: false and crosshair: false take those away.',
-      'onHover gives the bar under the pointer, whose source is its row in data, and the point to put the card at. place() turns that point and the card’s size into a left and a top beside it, inside the chart.',
+      'onHover gives the bar under the pointer, whose source is its row in data, and the point to put the card at. beside() turns that point into a CSS transform that stands the card beside it, inside the chart, as the built-in tooltip stands, with no measuring.',
       'The card is placed from onLayout too: a resize can change the room and leave the point where it is.',
       'hoverColor fills the bar under the pointer. The line across takes the place of a bar within 30 px of it, and onHover gives its row as it gives a bar’s, so the card names the night either way.',
     ],
+  },
+  {
+    kind: 'scripted',
+    group: 'Line',
+    tags: ['time'],
+    id: 'card-and-loupe',
+    title: 'Your card and the loupe',
+    summary:
+      'A made-up day of response times, minute by minute: the tooltip is the page’s own card, and a loupe that keeps clear of it.',
+    notes: [
+      'beside() stands the card by the point, above it in the lower half of the chart and below it in the upper. The loupe’s place is a function, called at each move, that puts the loupe across the point from the card, or past the card where there is no room across.',
+      'at.hit is the point onHover gives the card, so the two go by one point. x and y are not: along x they are the pointer’s x and the top of the plot.',
+      'The card stands by the nearest point of the two lines and writes the minute at the pointer’s x, the one the crosshair and the loupe read.',
+      'The card has a max-height, 72 px here, so the function knows the room it may take without measuring it. The loupe then shows at every point of a chart at least 292 px high: twice its own 92 px, the 72, and 36 px of gaps.',
+      'A click pins the loupe while the card goes on with the pointer, so there the two can meet, the loupe on top. reach: Infinity keeps the card shown wherever the pointer is in the plot.',
+    ],
+    guide: {
+      href: '/guides/interaction#keep-the-loupe-clear-of-your-card',
+      label: 'Keep the loupe clear of your card',
+    },
   },
   {
     kind: 'scripted',

@@ -2,9 +2,35 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- `place` on the loupe takes a function too, so one given no longer throws. The message for any other wrong value is `loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function`.
+- On the `loupe` prop of the charts from data, `mount()` and `<Plot>`, a `caption` or `badge` added or taken away, a `place` added, changed or taken away, or `loupe: true` turned into an object of only those, no longer makes the chart again (see Fixed). `zoom`, `size` and `parts` still do.
+- Nothing else changes for a chart drawn before: the built-in tooltip stands where it did.
+- CI holds `plot-line` at 14,705 B, as 0.21.0 did. The CDN files carry the loupe and grow by its function form, `beside()` and `above()`, and the hit test of the error bars: `swiftplot.js` 89.5 → 90.2 KB gzipped, `swiftplot.charts.js` and `swiftplot.charts.global.js` 130.2 → 131.1 (91,692 → 92,381, 133,337 → 134,222 and 133,369 → 134,272 B). `line-chart` 87.4 → 87.9 KB, `all-charts` 112.4 → 112.8, `geometry` 91.8 → 92.3, `react-line-chart` 89.6 → 90.0, `vue-line-chart` 90.3 → 90.7, `element-line` 89.2 → 89.7, `element-all` 124.4 → 125.2, `react-plot` 44.7 → 45.0, `vue-plot` 45.4 → 45.7, `react-bare-plot` 38.7 → 38.9, `vue-bare-plot` 39.2 → 39.4 and `plot-line-features` 25.3 → 25.4.
+
+### Added
+
+- `beside(px, py, bounds)` and `above(px, py, bounds)`, from `swiftplot`, `@swiftplot/react` and `@swiftplot/vue`: a value for the CSS `transform` of a card or a tooltip of your own at `left: 0; top: 0` of the overlay, with no measuring. `beside()` stands it where the built-in tooltip would be; `above()` centres it 12 px over the point, or under it in the upper half of the chart. Both keep it inside the chart, also when its size changes, and read a `px` or `py` that is not finite, as the `py` of a hover from a linked chart, as 0. `place()` stays, for an app that needs the numbers.
+- The loupe's `place` as a function, `(at) => ({ left, top })`, on `loupe()` and on the `loupe` prop in JavaScript, React, Vue and the element's `spec` property: the app puts the loupe itself, such as clear of its own card. `at` has the point it goes by, `x` and `y`, what the pointer is on, `hit`, the loupe's box, `w` and `h`, and the chart's `width`, `height` and `margin`. `null`, or a box not wholly inside the chart, shows no loupe there. The type `LoupeAt` is exported from `swiftplot`. A JSON spec takes the five names, as before.
+
+### Fixed
+
+- A pinned point, the keys' point and the app's own hover stay when a loupe's `caption`, `badge` or `place` is added or taken away, or `place` changes: the chart was made again and dropped them. The loupe takes the new option at once, with no move of the pointer.
+- On WebGL, pointing at bars whose error bars have a `cap` in percent no longer works out the box of every bar: with a million rows the hit test after a wheel step takes 7 ms, where it took 57 to 147, and a pointer move 7 ms, where it took about 43.
+
 ### Docs
 
+- Interaction: A card or a tooltip of your own, with what `beside()`, `above()` and `place()` each do at the edges, and Keep the loupe clear of your card. React and Vue places its card with `beside()`. The custom element and `llms-full.txt` have them too.
+- Examples: Your card and the loupe, a card and a loupe that never meet while the point is not pinned. Your own tooltip uses `beside()`, its measuring gone.
+- Interaction and Marks and plot() say how dates are written with a `locale` left out: in words in the title of a line, area or combo tooltip, and as `2026-11-02` elsewhere.
+- From Recharts and From Chart.js are checked against Recharts 3.11.3 and Chart.js 4.6.3, from 3.10.1 and 4.6.1, with the dot shapes of Recharts 3.11.
 - Updates and animation: Many updates a second, a feed drawn once a frame in plain JavaScript, React and Vue, and typed arrays moved along in place for `plot()`. `llms-full.txt` has the once-a-frame update.
+
+### Migration notes
+
+- An app that measures its card to place it, with a ref and `useLayoutEffect` in React, a function ref in Vue or `offsetWidth` in plain JavaScript, then `place()` and `style.translate`, can delete those lines and set `transform: beside(hit.px, hit.py, layout)` on the card, still at `left: 0; top: 0`. In plain JavaScript keep the call in `onLayout` as well as in `onHover`, as a resize changes the room. A card with a `transform` of its own needs an element round it, or keeps `place()`.
+- A card centred over the point by a fixed `translate(-50%, calc(-100% - 12px))` can take `above()`, which keeps it inside the chart. In the upper half of the chart it then goes under the point.
 
 ## 0.21.0 - 2026-12-24
 

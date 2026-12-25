@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { scripted } from '../../src/examples/index';
 import { hover, inWords, loupeOf, tooltipOf, watch, xTicks, zoomIn } from './charts';
@@ -487,6 +488,205 @@ test('/examples/loupe-own-badge shows a loupe beside the tooltip, its badge the 
       })
       .toEqual([true, true]);
   }
+  expect(errors).toEqual([]);
+});
+
+test('/examples/card-and-loupe keeps the loupe clear of the card, and by its pin once clicked', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  const canvas = await open(page, 'card-and-loupe');
+  const card = demo(page).locator('div:has(> b)');
+  const lens = loupeOf(demo(page));
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  const at = (x: number, y: number) => page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+  await expect(card).toBeHidden();
+  for (const [x, y] of [
+    [0.3, 0.2],
+    [0.5, 0.75],
+    [0.9, 0.5],
+  ] as const) {
+    await at(x, y);
+    await expect(card).toContainText(/^\d\d:\d\dapi \d+ ms, web \d+ ms$/);
+    await expect(lens).toBeVisible();
+    await expect(tooltipOf(demo(page))).toHaveCount(0);
+    expect(await card.textContent()).toContain(` ${await lens.textContent()} ms`);
+    const [c, l] = [(await card.boundingBox())!, (await lens.boundingBox())!];
+    expect(l.y >= c.y + c.height || l.y + l.height <= c.y).toBe(true);
+  }
+  await at(0.3, 0.75);
+  await page.mouse.down();
+  await page.mouse.up();
+  const [pinned, first] = [(await lens.boundingBox())!, await card.textContent()];
+  await at(0.8, 0.75);
+  await expect(card).not.toHaveText(first!);
+  expect(await lens.boundingBox()).toEqual(pinned);
+  expect(errors).toEqual([]);
+});
+
+test('the loupe of card-and-loupe never meets the card, and shows at every point of a chart as high as the guide says', async ({
+  page,
+}) => {
+  const root = new URL('../../../', import.meta.url);
+  await page.route('**/clear/**', route => {
+    const path = new URL(route.request().url()).pathname.slice('/clear/'.length);
+    if (path === 'page.html')
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><script type="importmap">{"imports":{"swiftplot":"/clear/packages/core/dist/index.js","swiftplot/charts":"/clear/packages/core/dist/charts/index.js","swiftplot/loupe":"/clear/packages/core/dist/loupe.js"}}</script><body style="margin: 0; font: 16px/1.5 sans-serif"></body>`,
+      });
+    return route.fulfill({ contentType: 'text/javascript', body: readFileSync(new URL(path, root), 'utf8') });
+  });
+  const errors = watch(page);
+  await page.goto('/clear/page.html');
+  const seen = await page.evaluate(async () => {
+    type Box = { left: number; top: number };
+    type At = Record<'w' | 'h' | 'width' | 'height' | 'x' | 'y', number> & {
+      hit: { px: number; py: number } | null;
+    };
+    type Hit = { px: number; py: number };
+    type Handle = { overlay: HTMLElement; update(o: object): void; destroy(): void };
+    const example = '/clear/site/src/examples/scripted/card-and-loupe/chart.js';
+    const [{ mount, clear }, { beside, place }, { lineChart, scatterChart }] = (await Promise.all(
+      [example, 'swiftplot', 'swiftplot/charts'].map(m => import(m)),
+    )) as [
+      { mount: (el: HTMLElement) => Handle; clear: (at: At) => Box },
+      {
+        beside: (px: number, py: number, bounds: object) => string;
+        place: (px: number, py: number, w: number, h: number, bounds: object) => Box;
+      },
+      Record<'lineChart' | 'scatterChart', (el: HTMLElement, o: object) => Handle>,
+    ];
+
+    // The rule by itself, at each quarter pixel of the chart's height: the least height is the guide's, to the pixel.
+    const [w, h] = [182, 92];
+    const least = 2 * h + 72 + 36;
+    const sweep = (height: number) => {
+      const out = { left: 0, met: 0 };
+      for (let py = 0; py <= height; py += 0.25)
+        for (const px of [0, 299, 300, 301, 600]) {
+          const { left, top } = clear({ hit: { px, py }, x: px, y: 0, w, h, width: 600, height });
+          if (left < 0 || left > 600 - w || top < 0 || top > height - h) {
+            out.left++;
+            continue;
+          }
+          for (const tall of [20, 72]) {
+            const card = place(px, py, 100, tall, { width: 600, height });
+            if (top < card.top + tall && card.top < top + h) out.met++;
+          }
+        }
+      return out;
+    };
+
+    const own = (make: (el: HTMLElement, o: object) => Handle, options: object) => (el: HTMLElement) => {
+      const chart = make(el, {
+        ...options,
+        tooltip: false,
+        loupe: { size: [180, 90], parts: ['dot'], place: clear },
+      });
+      const card = chart.overlay.appendChild(document.createElement('div'));
+      card.style.cssText =
+        'position: absolute; left: 0; top: 0; width: max-content; box-sizing: border-box; max-height: 72px; overflow: auto; white-space: pre; border: 1px solid';
+      card.hidden = true;
+      let room = {};
+      chart.update({
+        onLayout: (layout: object) => void (room = layout),
+        onHover(hover: { hit: Hit | null } | null) {
+          card.hidden = !hover?.hit;
+          if (!hover?.hit) return;
+          const { px, py } = hover.hit;
+          // Of three heights, the last cut by the cap.
+          const lines = 1 + (Math.round(px) % 3) * 2;
+          card.textContent = 'line\n'.repeat(lines);
+          card.style.transform = beside(px, py, room);
+        },
+      });
+      return chart;
+    };
+    const dots = Array.from({ length: 400 }, (_, i) => ({ x: (i * 37) % 101, y: (i * 53) % 97 }));
+    const wave = Array.from({ length: 200 }, (_, i) => ({ x: i, y: Math.sin(i / 9) }));
+
+    const walk = async (make: (el: HTMLElement) => Handle, width: number, height: number) => {
+      const el = document.body.appendChild(document.createElement('div'));
+      el.style.cssText = `width: ${width}px; height: ${height}px`;
+      const chart = make(el);
+      const frame = () => new Promise(done => requestAnimationFrame(done));
+      for (let i = 0; i < 3; i++) await frame();
+      const canvas = el.querySelector('canvas')!;
+      const out = { cards: 0, alone: 0, met: 0, loupes: 0, h: 0 };
+      const { left, top } = el.getBoundingClientRect();
+      for (let y = 1; y < height; y += 9)
+        for (let x = 1; x < width; x += 23) {
+          canvas.parentElement!.dispatchEvent(
+            new PointerEvent('pointermove', {
+              clientX: left + x,
+              clientY: top + y,
+              bubbles: true,
+              pointerType: 'mouse',
+            }),
+          );
+          const card = chart.overlay.lastElementChild!.getBoundingClientRect();
+          const lens = el.querySelector('div[style*="z-index: 99"]')?.getBoundingClientRect();
+          if (lens?.height) {
+            out.loupes++;
+            out.h = lens.height;
+          }
+          if (!card.height) continue;
+          out.cards++;
+          if (!lens?.height) out.alone++;
+          else if (
+            lens.top < card.bottom - 0.01 &&
+            card.top < lens.bottom - 0.01 &&
+            lens.left < card.right - 0.01 &&
+            card.left < lens.right - 0.01
+          )
+            out.met++;
+        }
+      chart.destroy();
+      el.remove();
+      return out;
+    };
+
+    const charts = {
+      example: mount,
+      line: own(lineChart!, { data: wave, x: 'x', y: 'y' }),
+      scatter: own(scatterChart!, { data: dots, x: 'x', y: 'y' }),
+    };
+    const walked: Record<string, Awaited<ReturnType<typeof walk>>> = {};
+    for (const [name, make] of Object.entries(charts))
+      for (const [width, height] of [
+        [600, least],
+        [260, least],
+        [600, 420],
+        [600, least - 60],
+      ] as const)
+        walked[`${name} ${width}x${height}`] = await walk(make, width, height);
+    return {
+      least,
+      sweeps: [least, least + 0.5, 420, 900].map(sweep),
+      under: [least - 1, 240, 150, 100].map(sweep),
+      walked,
+    };
+  });
+
+  expect(seen.least).toBe(292);
+  for (const s of seen.sweeps) expect(s).toEqual({ left: 0, met: 0 });
+  for (const s of seen.under) {
+    expect(s.left).toBeGreaterThan(0);
+    expect(s.met).toBe(0);
+  }
+  for (const [name, { cards, alone, met, loupes, h }] of Object.entries(seen.walked)) {
+    expect(cards, name).toBeGreaterThan(20);
+    expect(loupes, name).toBeGreaterThan(20);
+    expect(h, name).toBeCloseTo(92, 2);
+    expect(met, name).toBe(0);
+    if (name.endsWith('x232')) expect(alone, name).toBeGreaterThan(0);
+    else expect(alone, name).toBe(0);
+  }
+  // With nothing in reach there is no card, and a loupe read along x still shows.
+  const { cards, loupes } = seen.walked['line 600x292']!;
+  expect(loupes).toBeGreaterThan(cards);
   expect(errors).toEqual([]);
 });
 
