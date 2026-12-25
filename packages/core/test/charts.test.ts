@@ -29417,6 +29417,39 @@ test.each(LOUPE_MAKERS)(
   },
 );
 
+test.each(LOUPE_MAKERS)(
+  '%s says at the next move what a caption and badge written to the same object say, with nothing else in the update',
+  (_, make, bad) => {
+    const el = host();
+    const loupe: Record<string, unknown> = { unit: 'kg', caption: () => 'c1', badge: () => 'b1' };
+    const c = make(el, loupe);
+    const canvas = el.querySelector('canvas');
+    let x = 200;
+    const said = () => (hover(el, x++, 150), loupeTexts(el));
+    expect(said()).toEqual(['c1', 'b1']);
+    Object.assign(loupe, UNIT, { place: 'beside' });
+    c.update({ loupe } as never);
+    expect(said()).toEqual(['in kg', 'kg']);
+    // What loupe() refuses leaves the last function in force, as the refused update does.
+    Object.assign(loupe, { caption: 'c', badge: 7 });
+    c.update({ loupe } as never);
+    expect(said()).toEqual(['in kg', 'kg']);
+    expect(() => c.update({ loupe, ...bad } as never)).toThrow();
+    expect(said()).toEqual(['in kg', 'kg']);
+    loupe.caption = null;
+    delete loupe.badge;
+    c.update({ loupe } as never);
+    const own = host();
+    make(own, true);
+    hover(own, x, 150);
+    expect(said()).toEqual(loupeTexts(own));
+    Object.assign(loupe, { caption: () => 'c3', badge: () => null });
+    c.update({ loupe } as never);
+    expect(said()).toEqual(['c3', null]);
+    expect(el.querySelector('canvas')).toBe(canvas);
+  },
+);
+
 test.each(LOUPE_MAKERS)('%s does not read a held loupe again for an equal literal', (_, make) => {
   const el = host();
   const badge = vi.fn(() => 'b');

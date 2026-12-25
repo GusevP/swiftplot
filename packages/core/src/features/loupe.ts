@@ -88,8 +88,9 @@ export type LoupeAt = {
   y: number;
   /**
    * What the pointer is on within the chart's `reach`, as `onHover` gives its hit, in mode `'x'` too: the row the keys
-   * chose, and while a point is pinned the pinned one. Null where it is on nothing, and for a hover of a linked chart or
-   * the app's `pointer`.
+   * chose, and while a point is pinned the pinned one, but for a function given where there was none while the pointer is
+   * on a legend entry: until the pointer is back on the plot it can get a point of that entry's series. Null where it is
+   * on nothing, and for a hover of a linked chart or the app's `pointer`.
    */
   hit: { px: number; py: number } | null;
   /** The loupe's box, its border and caption included, never less than its `size`. */

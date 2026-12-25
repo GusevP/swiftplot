@@ -226,21 +226,35 @@ export const loupeSaid = (loupe: Loupe['loupe']) => {
 
 /**
  * `loupe` as an object whose `caption`, `badge` and `place` are read from the build last adopted, through `keep()`, so
- * that adding, changing or removing them rebuilds nothing. Each is called on the app's own object.
+ * that adding, changing or removing them rebuilds nothing. Each is called on the app's own object, a `caption` or
+ * `badge` as it is there now: an update with that same object may build nothing.
  */
 export const loupeLive = (
   loupe: Loupe['loupe'],
   context: Pick<Context, 'memo'>,
 ): [loupe: Loupe['loupe'], keep: () => void] => {
-  const { zoom, size, parts, caption, badge, place } = (loupe || {}) as LoupeProps;
-  const bound = <T>(f: T): T => (typeof f === 'function' ? f.bind(loupe) : f);
-  const said = { caption: bound(caption), badge: bound(badge), place: bound(place) };
+  const given = (loupe || {}) as LoupeProps;
+  const { zoom, size, parts, place } = given;
+  const read = (k: 'caption' | 'badge') => {
+    let f: unknown = given[k];
+    const say = (v: unknown) => (f as (v: unknown) => string | null).call(given, v);
+    return () => {
+      const now: unknown = given[k];
+      if (now == null || typeof now === 'function') f = now;
+      return f ? say : undefined;
+    };
+  };
+  const said = {
+    caption: read('caption'),
+    badge: read('badge'),
+    place: typeof place === 'function' ? place.bind(given) : place,
+  };
   const ref = context.memo<{ current?: typeof said }>('loupe.given', [], () => ({}));
   return [
     loupe &&
       Object.defineProperties({ zoom, size, parts } as LoupeProps, {
-        caption: live(() => ref.current?.caption),
-        badge: live(() => ref.current?.badge),
+        caption: live(() => ref.current?.caption()),
+        badge: live(() => ref.current?.badge()),
         place: live(() => ref.current?.place),
       }),
     () => (ref.current = said),
