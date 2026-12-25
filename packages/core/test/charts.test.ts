@@ -29377,6 +29377,104 @@ test.each(LOUPE_MAKERS)(
   },
 );
 
+const UNIT = {
+  caption(this: { unit: string }) {
+    return `in ${this.unit}`;
+  },
+  badge(this: { unit: string }) {
+    return this.unit;
+  },
+  place(this: { unit: string }) {
+    return { left: this.unit.length, top: 9 };
+  },
+};
+class Private {
+  #unit: string;
+  constructor(unit: string) {
+    this.#unit = unit;
+  }
+  caption() {
+    return UNIT.caption.call({ unit: this.#unit });
+  }
+  badge() {
+    return this.#unit;
+  }
+  place() {
+    return UNIT.place.call({ unit: this.#unit });
+  }
+}
+const units = new WeakMap<object, string>();
+class Getter {
+  constructor(unit: string) {
+    units.set(this, unit);
+  }
+  get unit() {
+    return units.get(this)!;
+  }
+}
+Object.assign(Getter.prototype, UNIT);
+/** Each makes a loupe that says its unit; what tells one unit from another is only where the name says. */
+const UNIT_KEPT: [string, (unit: string) => object][] = [
+  ['a field of a literal', unit => ({ unit, ...UNIT })],
+  ['a field of an object with no prototype', unit => Object.assign(Object.create(null), { unit, ...UNIT })],
+  ['a private field', unit => new Private(unit)],
+  ['a getter of the class', unit => new Getter(unit)],
+  ['an inherited value', unit => Object.create({ unit, ...UNIT })],
+];
+
+test.each(
+  LOUPE_MAKERS.flatMap(([name, make]) =>
+    UNIT_KEPT.map(([where, given]) => [name, where, make, given] as const),
+  ),
+)('%s reads a held loupe again at once when only %s changed', (_, _where, make, given) => {
+  const el = host();
+  const c = make(el, given('kg'));
+  hover(el, 200, 150);
+  const canvas = el.querySelector('canvas');
+  const now = () => [...loupeTexts(el), loupeBox(el)!.parentElement!.style.transform];
+  expect(now()).toEqual(['in kg', 'kg', 'translate(2px, 9px)']);
+  c.update({ loupe: given('stone') } as never);
+  expect(now()).toEqual(['in stone', 'stone', 'translate(5px, 9px)']);
+  expect(el.querySelector('canvas')).toBe(canvas);
+});
+
+test.each(LOUPE_MAKERS)(
+  '%s reads a held loupe again when a build finds a new function or field written to the same object',
+  (_, make) => {
+    const el = host();
+    const loupe = {
+      unit: 'kg',
+      badge: () => 'b1',
+      caption(this: { unit: string }) {
+        return this.unit;
+      },
+    };
+    const equalLine = () => ({ crosshair: { color: RED } });
+    const c = make(el, loupe, equalLine());
+    hover(el, 200, 150);
+    expect(loupeTexts(el)).toEqual(['kg', 'b1']);
+    loupe.badge = () => 'b2';
+    c.update({ loupe, ...equalLine() } as never);
+    expect(loupeTexts(el)).toEqual(['kg', 'b2']);
+    loupe.unit = 'lb';
+    c.update({ loupe, ...equalLine() } as never);
+    expect(loupeTexts(el)).toEqual(['lb', 'b2']);
+  },
+);
+
+test.each(LOUPE_MAKERS)('%s does not read a held loupe again for an equal literal', (_, make) => {
+  const el = host();
+  const badge = vi.fn(() => 'b');
+  const c = make(el, { zoom: 4, badge });
+  hover(el, 200, 150);
+  expect(loupeTexts(el)[1]).toBe('b');
+  badge.mockClear();
+  c.update({ loupe: { zoom: 4, badge } } as never);
+  expect(badge).not.toHaveBeenCalled();
+  c.update({ loupe: { zoom: 4, badge, unit: 'kg' } } as never);
+  expect(badge).toHaveBeenCalled();
+});
+
 test.each(LOUPE_MAKERS)(
   '%s puts its loupe where a place function says, takes another from update(), and refuses a wrong place with the last kept',
   (_, make) => {

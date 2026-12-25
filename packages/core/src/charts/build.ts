@@ -214,11 +214,14 @@ export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
     context.memo('loupe.missing', [], () => unregistered(name, 'loupe', 'loupe', 'drawn without it'));
 };
 
-/** A `loupe`'s options to compare: its `caption`, `badge` and `place`, inherited or not, and what they may read of it. */
+/**
+ * What a `loupe`'s functions say depends on: the object they are called on, a class's compared by identity, and what
+ * it holds now, as an app may write to the one it gave. A held loupe is left unread only where these are equal.
+ */
 export const loupeSaid = (loupe: Loupe['loupe']) => {
   const given = (loupe || {}) as LoupeProps;
   const { caption, badge, place } = given;
-  return { ...given, caption, badge, place };
+  return [given, { ...given, caption, badge, place }];
 };
 
 /**
