@@ -11,6 +11,7 @@ import {
   across,
   capped,
   columns,
+  cutTo,
   focused,
   gpuRows,
   pitch,
@@ -363,8 +364,15 @@ const beyond = (v: number, from: number, size: number) => v < from - 1e-6 || v >
 // ponytail: a morph rebuilds every bar each frame, so beyond this many they cross-fade instead.
 const MORPH_MAX = 2000;
 
-// Edges are snapped to device pixels so neighbours meet without a seam. Holds l, t, r, b per bar,
-// as doubles: a bar far outside the domain must not wrap round into view as a 32-bit integer would.
+// Edges are snapped to device pixels so neighbours meet without a seam.
+// A bar with a size keeps one pixel of it, so a narrow bin or a small value stays visible.
+const snapped = (p: number, q: number, sized: boolean, gap: number): [lo: number, hi: number] => {
+  const lo = Math.round(Math.min(p, q));
+  const hi = Math.max(Math.round(Math.max(p, q)), lo + +sized);
+  return [lo, hi - Math.max(0, Math.min(gap, hi - lo - 1))];
+};
+
+// Holds l, t, r, b per bar, as doubles: a bar far outside the domain must not wrap round into view as a 32-bit integer would.
 function boxes(
   { x1, x2, y1, y2 }: Bounds,
   { ox, kx, oy, ky }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky'>,
@@ -376,14 +384,8 @@ function boxes(
     const xb = x2[i]!;
     const ya = y1 ? y1[i]! : 0;
     const yb = y2[i]!;
-    const [pa, pb, qa, qb] = [ox + xa * kx, ox + xb * kx, oy - ya * ky, oy - yb * ky];
-    const l = (box[j] = Math.round(Math.min(pa, pb)));
-    const t = (box[j + 1] = Math.round(Math.min(qa, qb)));
-    // A bar with a size keeps one pixel of it, so a narrow bin or a small value stays visible.
-    const r = Math.max(Math.round(Math.max(pa, pb)), l + +(xa !== xb));
-    const b = Math.max(Math.round(Math.max(qa, qb)), t + +(ya !== yb));
-    box[j + 2] = r - Math.max(0, Math.min(gapX, r - l - 1));
-    box[j + 3] = b - Math.max(0, Math.min(gapY, b - t - 1));
+    [box[j], box[j + 2]] = snapped(ox + xa * kx, ox + xb * kx, xa !== xb, gapX);
+    [box[j + 1], box[j + 3]] = snapped(oy - ya * ky, oy - yb * ky, ya !== yb, gapY);
   }
   return box;
 }
@@ -418,8 +420,9 @@ const barPart = (o: BarOptions, view: View): Part => {
 };
 
 /**
- * The bars `bar()` lays in `slot`, across alone: each one's band, and in a view each one's box as drawn and the part
- * that draws it on the GPU, for a mark that stands on them.
+ * The bars `bar()` lays in `slot`, across alone: each one's band, and in a view each one's box as drawn, the two edges
+ * of that box for a row whose category is within `reach` device pixels of `v` across, with no column built, and the
+ * part that draws it on the GPU, for a mark that stands on them.
  */
 export function laidBars(o: Pick<BarOptions, 'color' | 'horizontal' | 'maxWidth'>, slot: Slot) {
   const ends = bands(slot.at, slot);
@@ -432,6 +435,23 @@ export function laidBars(o: Pick<BarOptions, 'color' | 'horizontal' | 'maxWidth'
   return {
     ends,
     boxes: (view: Pick<View, 'ox' | 'kx' | 'dpr'> & Partial<View>) => acrossBoxes(l, own, view),
+    edges({ ox, kx, oy, ky, dpr }: View) {
+      const { at, width = 0.8 } = slot;
+      const [near, far] = ends;
+      const [from, k, gap] = o.horizontal ? [oy, -ky, gapsOf(l, dpr)[1]] : [ox, kx, gapsOf(l, dpr)[0]];
+      const cuts = cutTo(o.maxWidth, k, dpr, slot);
+      // Snapping moves an edge by up to a pixel, and a place far from zero is rounded by more.
+      const loose = Math.abs(width * k) / 2 + 2 + 8 * Number.EPSILON * Math.abs(from);
+      return (v: number, reach: number) => {
+        const most = reach + loose;
+        return (i: number) => {
+          const c = at[i]!;
+          if (Math.abs(from + c * k - v) > most) return undefined;
+          const [a, b] = cuts ? [c + cuts[0], c + cuts[1]] : [near[i]!, far[i]!];
+          return snapped(from + a * k, from + b * k, a !== b, gap);
+        };
+      };
+    },
     part: (view: View) => barPart(l, view),
   };
 }

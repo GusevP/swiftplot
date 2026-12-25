@@ -120,7 +120,7 @@ import { columns, extent, hull, span, turnAt, type Curve } from '../src/marks/co
 import { glLayer } from '../src/gl.js';
 import { pick } from '../src/features/pointer.js';
 import { most, solve } from '../src/marks/reach.js';
-import { laidBars } from '../src/marks/bar.js';
+import { footing, laidBars } from '../src/marks/bar.js';
 import { standing } from '../src/marks/errorBars.js';
 import { geometry, geometryOf, type Geometry, type GeometryItem } from '../src/geometry.js';
 import { scale } from '../src/scale.js';
@@ -30750,7 +30750,7 @@ test("a loupe frame leaves a capped dodge's error bars standing where they stood
 });
 
 test.each([false, true])(
-  "percent-capped error bars on WebGL build their bars' boxes for a hit or stand(), not for a pan, lying: %s",
+  "percent-capped error bars on WebGL build their bars' boxes for stand(), not for a pan, a zoom or a hit, lying: %s",
   async lying => {
     const n = 10_000;
     const at = Float64Array.from({ length: n }, (_, i) => i);
@@ -30780,14 +30780,14 @@ test.each([false, true])(
       await nextFrame();
     }
     expect(onGl).toBeGreaterThanOrEqual(3);
-    expect(built).toBe(0);
     const stem = (i: number) => (laid.ends[0]![i]! + laid.ends[1]![i]!) / 2;
     expect(stem(205)).not.toBeCloseTo(205, 1);
-    expect(mark.stand!(205)).toBeCloseTo(stem(205), 1);
-    expect(built).toBe(1);
     const hitAt = (v: number) =>
       lying ? internals.hit(50, internals.yPx(v), 4) : internals.hit(internals.xPx(v), 50, 4);
     expect(hitAt(stem(205))?.row).toBe(205);
+    expect(built).toBe(0);
+    expect(mark.stand!(205)).toBeCloseTo(stem(205), 1);
+    expect(mark.stand!(206)).toBeCloseTo(stem(206), 1);
     expect(built).toBe(1);
     const drawn = onGl;
     internals.propose({ [across]: [300.5, 310.5] });
@@ -30795,7 +30795,100 @@ test.each([false, true])(
     expect(onGl).toBeGreaterThan(drawn);
     expect(built).toBe(1);
     expect(hitAt(stem(305))?.row).toBe(305);
-    expect(built).toBe(2);
+    expect(built).toBe(1);
+  },
+);
+
+/** Ten categories 20 device pixels apart, from 10 px into a plot 200 px wide and high at 20 px from the canvas' edges. */
+const onTen = (lying: boolean, k = 20, first = 0): View => {
+  const o = (k > 0 ? 30 : 210) - first * k;
+  return {
+    ...(lying ? { ox: 20, kx: 200, oy: o, ky: -k } : { ox: o, kx: k, oy: 220, ky: 200 }),
+    left: 20,
+    top: 20,
+    width: 200,
+    height: 200,
+    dpr: 1.5,
+    size: [240, 240],
+    ctx: document.createElement('canvas').getContext('2d')!,
+    theme: light,
+  } as unknown as View;
+};
+const TEN = Float64Array.from({ length: 10 }, (_, i) => i);
+const ON_BARS: [
+  string,
+  { at?: Col; slot?: number; of?: number; band?: number; share?: number; maxWidth?: number; k?: number },
+][] = [
+  ['alone', {}],
+  ['alone with a cap as wide as the bar, snapped outwards', { share: 1, k: 19.3 }],
+  ['alone under a cap', { maxWidth: 5 }],
+  ['the first of a dodge', { slot: 0, of: 2 }],
+  ['the last of a dodge under a cap', { slot: 2, of: 3, maxWidth: 2.3 }],
+  ['a dodge under a cap no bar reaches', { slot: 1, of: 2, maxWidth: 100 }],
+  ['a cap of 0', { slot: 1, of: 2, maxWidth: 0 }],
+  ['a band of no width', { band: 0, maxWidth: 5 }],
+  ['a band wider than its category', { slot: 1, of: 2, band: 3 }],
+  ['an axis the other way', { slot: 1, of: 2, maxWidth: 4, k: -20 }],
+  [
+    'categories so far from zero that a place is rounded by pixels',
+    { at: TEN.map(i => 1e15 + i), band: 0.9, share: 1, k: 190 },
+  ],
+  ['the same under a cap', { at: TEN.map(i => 1e15 + i), slot: 1, of: 2, maxWidth: 40, k: 190 }],
+  ['categories missing', { at: TEN.map(i => (i === 3 ? NaN : i === 5 ? Infinity : i)), maxWidth: 5 }],
+  ['none', { at: [] }],
+];
+
+test.each(ON_BARS.flatMap(([name, o]) => [false, true].map(lying => [name, lying, o] as const)))(
+  "a percent-capped error bar's hit on WebGL is the one the canvas gives from its bars' boxes: %s, lying: %s",
+  (_, lying, { at = TEN, slot = 0, of = 1, band, share = 0.5, maxWidth, k = 20 }) => {
+    const view = onTen(lying, k, Number.isFinite(at[0]) ? at[0] : 0);
+    const n = at.length;
+    const [lo, hi] = [new Float64Array(n).fill(0.2), new Float64Array(n).fill(0.8)];
+    if (n) hi[7] = NaN;
+    const ends = lying ? { y: at, x1: lo, x2: hi } : { x: at, y1: lo, y2: hi };
+    const o = { ...ends, color: RED, maxWidth, slot, of, band, share };
+    const on = footing(o, at);
+    const box = on.bars!.boxes(view);
+    const edges = on.bars!.edges(view)(0, Infinity);
+    for (let i = 0; i < n; i++)
+      expect(edges(i), `row ${i}`).toEqual([box[i * 4 + +lying], box[i * 4 + 2 + +lying]]);
+    const mark = standing(o, on);
+    const layer = glLayer(document.createElement('canvas'))!;
+    onTestFinished(() => (mark.release!(layer), layer.destroy()));
+    const painted = mark.prepare(view);
+    const onGl = mark.gl!.prepare(view, layer);
+    const rows = new Set<number>();
+    // From 10 px before the plot to 10 px past it across, at an end, the middle and off the plot along.
+    for (let v = 10; v <= 230; v += 0.5)
+      for (const u of [100, 60, 57, 10])
+        for (const reach of [0, 2, 20]) {
+          const [px, py] = (lying ? [240 - u, v] : [v, u]).map(p => p / 1.5) as [number, number];
+          const hit = painted.hit!(px, py, reach);
+          expect(onGl.hit!(px, py, reach), `${v} ${u} ${reach}`).toEqual(hit);
+          if (hit) rows.add(hit.row!);
+        }
+    const seen = [...TEN.keys()].filter(i => i < n && Number.isFinite(at[i]) && i !== 7);
+    // A band of 3 hides rows behind their neighbours, and at 190 px a category most are off the plot.
+    if (band === 3 || k === 190) expect(rows.size).toBeGreaterThan(0);
+    else expect(rows).toEqual(new Set(seen));
+  },
+);
+
+test.each([undefined, 6])(
+  'error bars stand on the edges a stack beside a dodge draws, capped at %s',
+  maxWidth => {
+    const view = onTen(false);
+    const own = { x: TEN, y: TEN.map(() => 0.3), color: RED, dodge: 'd', maxWidth };
+    const [a, b, c] = [bar({ ...own }), bar({ ...own, stack: 's' }), bar({ ...own, stack: 's' })];
+    const drawn = a.arrange!.lay([a, b, c]);
+    const edges = laidBars({ color: RED, maxWidth }, { at: TEN, slot: 1, of: 2 }).edges(view)(0, Infinity);
+    for (const k of drawn.slice(1)) {
+      const [from, to] = k.drawnX!(view);
+      for (const i of TEN) {
+        expect(view.ox + from![i]! * view.kx - 0.5).toBeCloseTo(edges(i)![0], 6);
+        expect(view.ox + to![i]! * view.kx + 0.5).toBeCloseTo(edges(i)![1], 6);
+      }
+    }
   },
 );
 

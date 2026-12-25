@@ -51,6 +51,8 @@ export function errorBars(o: ErrorBarsOptions): Mark {
   return standing(o);
 }
 
+const onBar = (a: number, b: number, share: number) => [(a + b) / 2, (share * (b - a)) / 2] as const;
+
 type Spot = { at: Col; upright: boolean; cap?: number; share?: number };
 /**
  * Where row i stands across and half its cap, in device pixels: on the middle of its bar's box, its cap `share` of that
@@ -64,8 +66,7 @@ export const spotOf = (
   i: number,
 ) => {
   if (!box) return [upright ? ox + (at[i]! + by) * kx : oy! - (at[i]! + by) * ky!, cap * dpr] as const;
-  const [a, b] = [box[i * 4 + +!upright]!, box[i * 4 + 2 + +!upright]!];
-  return [(a + b) / 2, (share * (b - a)) / 2] as const;
+  return onBar(box[i * 4 + +!upright]!, box[i * 4 + 2 + +!upright]!, share);
 };
 
 /**
@@ -94,7 +95,9 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
   const answers = (
     view: View,
     moved: number,
-    boxOf: () => Float64Array | undefined,
+    // Where row i stands and half its cap, for a pointer at v across; a row out of its reach may give none.
+    spots: (v: number, reach: number) => (i: number) => ReturnType<typeof spotOf> | undefined = () => i =>
+      spotOf(own, view, undefined, moved, i),
   ): Pick<Prepared, 'hit'> => {
     const { ox, kx, oy, ky, dpr, left, top, width: w, height: h } = view;
     return {
@@ -109,13 +112,14 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
         const along = (c: number) => (upright ? oy - c * ky : ox + c * kx) / dpr;
         // Only this close to its strokes, so a bar or dot it stands on keeps the rest of its body.
         const reach = Math.min(max, 4) + width / 2;
-        const box = boxOf();
+        const spot = spots(v * dpr, reach * dpr);
         let best = Infinity;
         let row = -1;
         for (let i = 0; i < at.length; i++) {
           if (!isWhole(i)) continue;
-          const [p, c] = spotOf(own, view, box, moved, i);
-          const [s, half] = [p / dpr, c / dpr];
+          const stood = spot(i);
+          if (!stood) continue;
+          const [s, half] = [stood[0] / dpr, stood[1] / dpr];
           const [a, b] = [along(from[i]!), along(to[i]!)];
           const capped = (e: number) => toShown(v, u, e, s - half, s + half, vs, us, width / 2);
           const d = Math.min(toShown(u, v, s, a, b, us, vs, width / 2), capped(a), capped(b));
@@ -213,7 +217,7 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
           ctx.strokeStyle = color;
           ctx.stroke(path);
         },
-        ...answers(view, shift, () => box),
+        ...answers(view, shift, () => i => spotOf(own, view, box, shift, i)),
       };
     },
     gl: {
@@ -228,6 +232,7 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
         if (!view.aside) stood = stemsIn(view, box);
         const shift: [number, number] = upright ? [moved * view.kx, 0] : [0, -moved * view.ky];
         const { draw, once } = rows.on(view, gl, color, overhang);
+        const edges = bars?.edges(view);
         // A line keeps a device pixel of width and is fainter instead, or it would fall between pixels.
         const [half, c] = [Math.max(width * view.dpr, 1) / 2, cap * view.dpr];
         const thin = Math.min(width * view.dpr, 1);
@@ -259,7 +264,18 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
               ];
         return {
           paint: a => once(() => parts.forEach(part => draw(part, alpha * a * thin))),
-          ...answers(view, moved, box),
+          ...answers(
+            view,
+            moved,
+            edges &&
+              ((v, reach) => {
+                const edgesOf = edges(v, reach);
+                return i => {
+                  const e = edgesOf(i);
+                  return e && onBar(e[0], e[1], share);
+                };
+              }),
+          ),
         };
       },
     },
