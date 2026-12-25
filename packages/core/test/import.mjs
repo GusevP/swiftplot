@@ -9,6 +9,7 @@ deepStrictEqual(
   Object.keys(lib).sort(),
   [
     'a11y',
+    'above',
     'animate',
     'annotate',
     'arcs',
@@ -18,6 +19,7 @@ deepStrictEqual(
     'bands',
     'bar',
     'bare',
+    'beside',
     'bin',
     'box',
     'candlestick',

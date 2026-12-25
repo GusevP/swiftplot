@@ -3,6 +3,7 @@ import { userEvent } from 'vitest/browser';
 
 import {
   a11y,
+  above,
   animate,
   annotate,
   arcs,
@@ -11,6 +12,7 @@ import {
   band,
   bands,
   bare,
+  beside,
   brand,
   brush,
   dark,
@@ -126,7 +128,7 @@ import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { extentOver, loupeOf as loupeWith } from '../src/features/loupe.js';
 import { loupes } from '../src/features/pointing.js';
-import { beside, grouped as groupedTip, grouping } from '../src/features/tooltip.js';
+import { grouped as groupedTip, grouping } from '../src/features/tooltip.js';
 import { GAP } from '../src/place.js';
 import { tabled } from '../src/features/table.js';
 import { comboChart } from '../src/charts/combo.js';
@@ -6311,6 +6313,195 @@ test.each([
 test('place() in bounds of no size puts the box at 0', () => {
   expect(place(0, 0, 20, 10, { width: 0, height: 0 })).toEqual({ left: 0, top: 0 });
 });
+
+/** A box w by h under a transform, in a box of these bounds. */
+const carded = (transform: string, w: number, h: number, bounds = { width: 200, height: 100 }) => {
+  const room = document.body.appendChild(document.createElement('div'));
+  room.style.cssText = `position:relative;width:${bounds.width}px;height:${bounds.height}px`;
+  const card = room.appendChild(document.createElement('div'));
+  card.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px`;
+  card.style.transform = transform;
+  expect(card.style.transform).not.toBe('');
+  const at = () => {
+    const [r, c] = [room.getBoundingClientRect(), card.getBoundingClientRect()];
+    return [c.left - r.left, c.top - r.top];
+  };
+  return { room, card, at };
+};
+const corner = (...want: number[]) => want.map(v => expect.closeTo(v, 1));
+
+test.each([
+  ['in the upper left', 50, 30, 20, 10],
+  ['in the upper right', 150, 30, 20, 10],
+  ['in the lower left', 50, 80, 20, 10],
+  ['in the lower right', 150, 80, 20, 10],
+  ['at both middles', 100, 50, 20, 10],
+  ['just past both middles', 100.5, 50.5, 20, 10],
+  ['at the near corner', 0, 0, 20, 10],
+  ['at the far corner', 200, 100, 20, 10],
+  ['past the near corner', -40, -40, 20, 10],
+  ['past the far corner', 240, 140, 20, 10],
+  ['of a card wider than the chart', 150, 30, 300, 10],
+  ['of a card higher than the chart', 50, 70, 20, 150],
+  ['of a card larger both ways', 150, 70, 300, 150],
+  ['at a fraction of a pixel', 60.25, 30.1, 33.5, 17.5],
+  ['with no y', 50, NaN, 20, 10],
+  ['with no x', NaN, 30, 20, 10],
+  ['at no finite place', Infinity, -Infinity, 20, 10],
+])('beside() puts a card where place() does for a point %s', (_, px, py, w, h) => {
+  const bounds = { width: 200, height: 100 };
+  const [x, y] = [px, py].map(p => (Number.isFinite(p) ? p : 0)) as [number, number];
+  const { left, top } = place(x, y, w, h, bounds);
+  expect(carded(beside(px, py, bounds), w, h).at()).toEqual(corner(left, top));
+});
+
+test.each([
+  ['in the upper left', 50, 30, 20, 10, 40, 42],
+  ['in the upper right', 150, 30, 20, 10, 140, 42],
+  ['in the lower left', 50, 80, 20, 10, 40, 58],
+  ['in the lower right', 150, 80, 20, 10, 140, 58],
+  ['at both middles', 100, 50, 20, 10, 90, 62],
+  ['just past both middles', 100.5, 50.5, 20, 10, 90.5, 28.5],
+  ['at the near corner', 0, 0, 20, 10, 0, 12],
+  ['at the far corner', 200, 100, 20, 10, 180, 78],
+  ['past the near corner', -40, -40, 20, 10, 0, 0],
+  ['past the far corner', 240, 140, 20, 10, 180, 90],
+  ['of a card wider than the chart', 150, 30, 300, 10, 0, 42],
+  ['of a card higher than the chart', 50, 70, 20, 150, 40, 0],
+  ['of a card larger both ways', 150, 70, 300, 150, 0, 0],
+  ['of a card higher than the room over it', 50, 60, 20, 70, 40, 0],
+  ['of a card higher than the room under it', 50, 45, 20, 70, 40, 30],
+  ['at a fraction of a pixel', 60.25, 30.1, 33.5, 17.5, 43.5, 42.1],
+  ['with no y', 50, NaN, 20, 10, 40, 12],
+  ['with no x', NaN, 30, 20, 10, 0, 42],
+  ['at no finite place', -Infinity, Infinity, 20, 10, 0, 12],
+])('above() centres a card over a point %s, or under it in the upper half', (_, px, py, w, h, left, top) => {
+  expect(carded(above(px, py, { width: 200, height: 100 }), w, h).at()).toEqual(corner(left, top));
+});
+
+test('beside() gives the transform the built-in tooltip had on 0.21.0, and above() one of the same form', () => {
+  const bounds = { width: 200, height: 100 };
+  expect([
+    beside(50, 30, bounds),
+    beside(100.5, 50.5, bounds),
+    beside(100, 50, bounds),
+    beside(-40, 140, bounds),
+    beside(60.25, 30.1, bounds),
+    beside(50, NaN, bounds),
+    above(50, 30, bounds),
+    above(100.5, 50.5, bounds),
+    above(NaN, NaN, bounds),
+  ]).toEqual([
+    'translate(clamp(0px, 62px, 200px - 100%), clamp(0px, 42px, 100px - 100%))',
+    'translate(clamp(0px, 88.5px - 100%, 200px - 100%), clamp(0px, 38.5px - 100%, 100px - 100%))',
+    'translate(clamp(0px, 112px, 200px - 100%), clamp(0px, 62px, 100px - 100%))',
+    'translate(clamp(0px, -28px, 200px - 100%), clamp(0px, 128px - 100%, 100px - 100%))',
+    'translate(clamp(0px, 72.25px, 200px - 100%), clamp(0px, 42.1px, 100px - 100%))',
+    'translate(clamp(0px, 62px, 200px - 100%), clamp(0px, 12px, 100px - 100%))',
+    'translate(clamp(0px, 50px - 50%, 200px - 100%), clamp(0px, 42px, 100px - 100%))',
+    'translate(clamp(0px, 100.5px - 50%, 200px - 100%), clamp(0px, 38.5px - 100%, 100px - 100%))',
+    'translate(clamp(0px, 0px - 50%, 200px - 100%), clamp(0px, 12px, 100px - 100%))',
+  ]);
+});
+
+test.each([
+  ['beside', beside, [62, 42], [118, 58], [88, 28]],
+  ['above', above, [40, 42], [140, 58], [125, 28]],
+] as const)(
+  '%s() puts a card at 0 in a chart of no size, and keeps one placed as it grows, in rtl and under a scale',
+  (_, by, start, end, grown) => {
+    const none = { width: 0, height: 0 };
+    for (const p of [0, 30]) expect(carded(by(p, p, none), 20, 10, none).at()).toEqual(corner(0, 0));
+    const bounds = { width: 200, height: 100 };
+    const { room, card, at } = carded(by(150, 80, bounds), 20, 10);
+    expect(at()).toEqual(corner(...end));
+    Object.assign(card.style, { width: '50px', height: '40px' });
+    expect(at()).toEqual(corner(...grown));
+    room.style.transform = 'scale(0.5)';
+    expect(at()).toEqual(corner(...grown.map(v => v / 2)));
+    const rtl = carded(by(50, 30, bounds), 20, 10);
+    rtl.room.dir = 'rtl';
+    expect(rtl.at()).toEqual(corner(...start));
+  },
+);
+
+/** The transform as the browser writes it back. */
+const asCss = (transform: string) => {
+  const probe = document.createElement('div');
+  probe.style.transform = transform;
+  return probe.style.transform;
+};
+
+test("the built-in tooltip's transform is the one of 0.21.0, on plot(), beside a loupe with no room and on an easy chart", () => {
+  const sized = { ...frame, width: 200 };
+  const marks = [dots({ x: [2, 8], y: [0.7, 0.2], r: [3, 3], color: RED, label: 'A' })];
+  const tip = tooltip({ mode: 'nearest', text: label => label });
+  const alone = host();
+  plot(alone, { ...sized, marks, use: [tip] });
+  const beyond = host();
+  plot(beyond, { ...sized, marks, use: [tip, loupe({ mode: 'nearest', size: [700, 500] })] });
+  const easy = host();
+  scatterChart(easy, {
+    data: [
+      { x: 2, y: 0.7 },
+      { x: 8, y: 0.2 },
+    ],
+    x: 'x',
+    y: 'y',
+    width: 200,
+    height: 100,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    xAxis: { domain: [0, 10] },
+    yAxis: { domain: [0, 1] },
+    animate: false,
+  });
+  for (const [el, at] of [
+    [alone, () => tipBoxOf(alone)!],
+    [beyond, () => tipBoxOf(beyond)!.parentElement!],
+    [easy, () => tipBoxOf(easy)!],
+  ] as const) {
+    hover(el, 40, 30);
+    expect(shows(tipBoxOf(el))).toBe(true);
+    expect(at().style.transform).toBe(
+      asCss('translate(clamp(0px, 52px, 200px - 100%), clamp(0px, 42px, 100px - 100%))'),
+    );
+    hover(el, 160, 80);
+    expect(at().style.transform).toBe(
+      asCss('translate(clamp(0px, 148px - 100%, 200px - 100%), clamp(0px, 68px - 100%, 100px - 100%))'),
+    );
+  }
+  expect(shows(loupeOf(beyond))).toBe(false);
+});
+
+test.each([NaN, Infinity])(
+  'a tooltip whose snap gives %s stays where it was, alone and beside a loupe with no room, as on 0.21.0',
+  bad => {
+    for (const use of [[], [loupe({ size: [700, 500] })]]) {
+      let wrong = true;
+      const el = host();
+      plot(el, {
+        ...frame,
+        width: 200,
+        marks: [line({ x: [0, 10], y: [0, 1], color: RED, label: 'A' })],
+        use: [tooltip({ mode: 'x', title: String, value: String, snap: v => (wrong ? bad : v) }), ...use],
+      });
+      const placed = () => {
+        const tip = tipBoxOf(el)!;
+        expect(shows(tip)).toBe(true);
+        return (use.length ? tip.parentElement! : tip).style.transform;
+      };
+      hover(el, 50, 50);
+      expect(placed()).toBe('');
+      wrong = false;
+      hover(el, 60, 50);
+      const good = asCss('translate(clamp(0px, 72px, 200px - 100%), clamp(0px, 12px, 100px - 100%))');
+      expect(placed()).toBe(good);
+      wrong = true;
+      hover(el, 150, 50);
+      expect(placed()).toBe(good);
+    }
+  },
+);
 
 test('the built-in tooltip stands where place() puts a box of its size', () => {
   const el = host();
@@ -33858,7 +34049,7 @@ test("without a loupe the tooltip's box sits in the chart as on 0.16.0, placed b
   hover(el, 100, 200);
   const tip = tipBoxOf(el)!;
   const probe = document.createElement('div');
-  probe.style.transform = beside(100, 0, 600, 400);
+  probe.style.transform = 'translate(clamp(0px, 112px, 600px - 100%), clamp(0px, 12px, 400px - 100%))';
   expect([tip.parentElement, tip.style.transform, tip.style.position]).toEqual([
     el.firstElementChild,
     probe.style.transform,

@@ -1,6 +1,6 @@
 import { context } from '../blank.js';
 import { isDark } from '../paint.js';
-import { before, GAP } from '../place.js';
+import { besideRaw } from '../place.js';
 import { reachIn } from '../shared.js';
 import type { Feature, Hit, Internals, Mark } from '../types.js';
 import { nearest, type Cell, type Interval, type Words } from './describe.js';
@@ -190,13 +190,6 @@ export type Pair = { wrap: () => HTMLElement; tip?: HTMLElement; at?: readonly [
 /** Per chart with a loupe beside its tooltip, the pair the tooltip's box goes into. */
 export const pairs = new WeakMap<Internals, Pair>();
 
-/** place()'s rule as a CSS transform of a box beside x, y, which needs no measuring of the box. */
-export const beside = (x: number, y: number, width: number, height: number) => {
-  const left = before(x, width) ? `${x - GAP}px - 100%` : `${x + GAP}px`;
-  const top = before(y, height) ? `${y - GAP}px - 100%` : `${y + GAP}px`;
-  return `translate(clamp(0px, ${left}, ${width}px - 100%), clamp(0px, ${top}, ${height}px - 100%))`;
-};
-
 /** The tooltip's and the loupe's box, less its colours and the tooltip's padding. */
 export const BOX = 'border:1px solid;border-radius:8px';
 const PAD = 11;
@@ -322,7 +315,7 @@ export function grouped(t: Grouped, from: HoverFocusOptions = t): Feature {
         pair.at = [x, y];
       } else {
         fade.appear();
-        style.transform = beside(x, y, width, height);
+        style.transform = besideRaw(x, y, { width, height });
       }
     };
     const hide = () => {

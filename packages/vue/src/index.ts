@@ -40,7 +40,7 @@ import type { AllowedComponentProps, VNode, VNodeProps } from 'vue';
 import { bind, type Context, type Mount } from './bind.js';
 import { bool, choice, flag, plotProps } from './props.js';
 
-export { place, sync } from 'swiftplot';
+export { above, beside, place, sync } from 'swiftplot';
 export type {
   Box,
   Geometry,

@@ -74,6 +74,8 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  above,
+  beside,
   place,
 } from '../src/index.js';
 import {
@@ -2842,6 +2844,56 @@ test('a card measured in a function ref follows the hover where place() puts it'
   }
   expect(new Set(sizes.map(([px]) => px)).size).toBe(4);
 });
+
+test.each([
+  ['beside', beside, (px, py, w, high) => place(px, py, w, high, { width: 300, height: 200 })],
+  [
+    'above',
+    above,
+    (px, py, w, high) => ({
+      left: Math.max(0, Math.min(px - w / 2, 300 - w)),
+      top: py > 100 ? py - 12 - high : py + 12,
+    }),
+  ],
+] as [string, typeof beside, (...at: [number, number, number, number]) => { left: number; top: number }][])(
+  'a card under %s() is in its place on its first commit, with nothing measured',
+  async (_, by, want) => {
+    const first: number[][] = [];
+    const seen = (card: unknown) => {
+      if (!(card instanceof HTMLElement)) return;
+      const [c, r] = [card, card.closest('div[style*="300px"]')!].map(e => e.getBoundingClientRect());
+      first.push([c!.left - r!.left, c!.top - r!.top, c!.width, c!.height]);
+    };
+    const r = render(() =>
+      h(
+        ScatterChart<Row[]>,
+        { data: rows(x => x / 10), width: 300, height: 200, ...look, tooltip: false } as never,
+        {
+          default: ({ layout, hover: at }: Scope) => {
+            const hit = at?.hit;
+            const style = 'position: absolute; left: 0; top: 0; width: max-content; transform: ';
+            return hit
+              ? h(
+                  'i',
+                  { key: hit.row, ref: seen, style: style + by(hit.px, hit.py, layout) },
+                  'wide '.repeat(hit.row! + 1),
+                )
+              : [];
+          },
+        },
+      ),
+    );
+    mounted.push(r.unmount);
+    await nextTick();
+    for (const [i, row] of [1, 4, 6, 9].entries()) {
+      await point(r.el, 30 * row, 200 - 20 * row);
+      expect(first).toHaveLength(i + 1);
+      const [left, top, w, high] = first[i] as [number, number, number, number];
+      const at = want(30 * row, 200 - 20 * row, w, high);
+      near([left, top], [at.left, at.top]);
+    }
+  },
+);
 
 test('@hover taken away and given back reports what a resting pointer is over at once, each time, on Plot and an easy chart', async () => {
   const marks = dot();

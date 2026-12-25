@@ -76,6 +76,8 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  above,
+  beside as besideOf,
   place,
   type PlotProps,
 } from '../src/index.js';
@@ -1965,6 +1967,61 @@ test('a card measured in a layout effect follows the hover where place() puts it
   }
   expect(new Set(sizes.map(([px]) => px)).size).toBe(4);
 });
+
+test.each([
+  ['beside', besideOf, (px, py, w, high) => place(px, py, w, high, { width: 300, height: 200 })],
+  [
+    'above',
+    above,
+    (px, py, w, high) => ({
+      left: Math.max(0, Math.min(px - w / 2, 300 - w)),
+      top: py > 100 ? py - 12 - high : py + 12,
+    }),
+  ],
+] as [string, typeof besideOf, (...at: [number, number, number, number]) => { left: number; top: number }][])(
+  'a card under %s() is in its place on its first commit, with nothing measured',
+  (_, by, want) => {
+    const first: number[][] = [];
+    const seen = (card: HTMLElement | null) => {
+      if (!card) return;
+      const [c, r] = [card, card.closest('div[style*="300px"]')!].map(e => e.getBoundingClientRect());
+      first.push([c!.left - r!.left, c!.top - r!.top, c!.width, c!.height]);
+    };
+    const r = mount(
+      h(ScatterChart<Row[]>, {
+        data: rows(x => x / 10),
+        width: 300,
+        height: 200,
+        ...look,
+        tooltip: false,
+        children: (layout: Layout, hover: Hover | null) =>
+          hover?.hit &&
+          h(
+            'i',
+            {
+              key: hover.hit.row,
+              ref: seen,
+              style: {
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: 'max-content',
+                transform: by(hover.hit.px, hover.hit.py, layout),
+              },
+            },
+            'wide '.repeat(hover.hit.row! + 1),
+          ),
+      }),
+    );
+    for (const [i, row] of [1, 4, 6, 9].entries()) {
+      point(r.el, 30 * row, 200 - 20 * row);
+      expect(first).toHaveLength(i + 1);
+      const [left, top, w, high] = first[i] as [number, number, number, number];
+      const at = want(30 * row, 200 - 20 * row, w, high);
+      near([left, top], [at.left, at.top]);
+    }
+  },
+);
 
 test('onLayout taken away and given back reports the unchanged layout at once, each time, on Plot and an easy chart', () => {
   const data = rows(() => 0.5);

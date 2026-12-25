@@ -41,8 +41,8 @@ import {
   type Page,
   type Source,
 } from './pointing.js';
-import { along, before, GAP } from '../place.js';
-import { beside, BOX, nearTexts, pairs, shadowOf, type Grouped, type Pair } from './tooltip.js';
+import { along, before, besideRaw, GAP } from '../place.js';
+import { BOX, nearTexts, pairs, shadowOf, type Grouped, type Pair } from './tooltip.js';
 import { DIM, fader, nextFrame, unprinted } from './unprinted.js';
 
 /**
@@ -753,7 +753,7 @@ export function loupeOf(
         transform: pair
           ? size
             ? `translate(${left}px, ${top}px)`
-            : beside(x, y, width, height)
+            : besideRaw(x, y, { width, height })
           : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
       });
     };

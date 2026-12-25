@@ -2,10 +2,12 @@ import { JSDOM } from 'jsdom';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import {
+  above,
   area,
   arranger,
   band,
   bar,
+  beside,
   brand,
   dark,
   dashed,
@@ -2596,4 +2598,16 @@ test("geometry() reports a Buffer written in place, whose slice() is a view, and
   chart.update({ marks: marks() });
   y[0] = 3;
   expect(values()).toEqual([1, 2]);
+});
+
+test('beside() and above() place a card with no layout, by the size the chart reports', () => {
+  const onLayout = vi.fn<Parameters<typeof onLayoutOf>[0]>();
+  plot(host(), { ...SIZE, marks: [], use: [onLayoutOf(onLayout)] });
+  const layout = onLayout.mock.lastCall![0];
+  const { width, height } = layout;
+  expect([width, height]).toEqual([SIZE.width, SIZE.height]);
+  expect([beside(10, 10, layout), above(10, NaN, layout)]).toEqual([
+    `translate(clamp(0px, 22px, ${width}px - 100%), clamp(0px, 22px, ${height}px - 100%))`,
+    `translate(clamp(0px, 10px - 50%, ${width}px - 100%), clamp(0px, 12px, ${height}px - 100%))`,
+  ]);
 });

@@ -16,6 +16,8 @@ import {
   ScatterChart,
   SunburstChart,
   TreemapChart,
+  above,
+  beside,
   type AreaChartProps,
   type BarChartProps,
   type LineChartProps,
@@ -265,6 +267,12 @@ const hosts = [
       {{ hover.px }}
     </template>
   </Plot>
+  <ScatterChart :data="rows" x="date" y="api" :tooltip="false" v-slot="{ layout, hover }">
+    <b v-if="hover?.hit" :style="{ transform: beside(hover.hit.px, hover.hit.py, layout) }" />
+    <b v-if="hover" :style="{ transform: above(hover.px, hover.py, layout) }" />
+    <!-- @vue-expect-error the chart's size is needed -->
+    <b v-if="hover" :style="{ transform: beside(hover.px, hover.py) }" />
+  </ScatterChart>
   <BarChart :data="rows" x="date" y="api" @geometry="g => g?.box('api', 0)?.x1.toFixed()" />
   <LineChart :data="rows" x="date" y="api" v-slot="{ layout, hover, geometry }">
     {{ layout.width.toFixed() }} {{ hover?.px }} {{ geometry?.box('api', 0)?.x1.toFixed() }}

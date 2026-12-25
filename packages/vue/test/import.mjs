@@ -26,6 +26,8 @@ deepStrictEqual(
     'ScatterChart',
     'SunburstChart',
     'TreemapChart',
+    'above',
+    'beside',
     'place',
     'sync',
   ],
