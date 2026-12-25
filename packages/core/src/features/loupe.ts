@@ -779,7 +779,6 @@ export function loupeOf(
       let row = true;
       /** Both boxes' size where the loupe shows, which picks the sides of the point they fit in the plot on. */
       let size: readonly [number, number] | undefined;
-      let put: { left: number; top: number } | undefined;
       const refuse = () => {
         hide();
         box!.style.display = 'none';
@@ -797,18 +796,21 @@ export function loupeOf(
         const [bw, bh] = measure(box!);
         // Its canvas is the least it takes.
         const [lw, lh] = [Math.max(bw, w), Math.max(bh, h)];
-        if (typeof where === 'function')
+        if (typeof where === 'function') {
+          let put: { left: number; top: number } | undefined;
           try {
             put = putAt(where, lw, lh);
           } catch (e) {
             refuse();
             throw e;
           }
+          if (!put) return refuse();
+          wrap!.style.transform = `translate(${put.left}px, ${put.top}px)`;
+          return;
+        }
         let fits = pair
           ? lw <= width && lh <= height
-          : typeof where === 'function'
-            ? !!put
-            : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
+          : lw + GAP <= width - m.left - m.right && lh + GAP <= height - m.top - m.bottom;
         const tips = [...wrap!.children].filter(
           e => e !== box && (e as HTMLElement).style.display !== 'none',
         );
@@ -843,9 +845,7 @@ export function loupeOf(
           ? size
             ? `translate(${left}px, ${top}px)`
             : besideRaw(x, y, { width, height })
-          : typeof where === 'function'
-            ? `translate(${put!.left}px, ${put!.top}px)`
-            : `translate(${where.endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${where.startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
+          : `translate(${(where as string).endsWith('left') ? `${m.left + GAP}px` : `calc(${width - m.right - GAP}px - 100%)`}, ${(where as string).startsWith('top') ? `${m.top + GAP}px` : `calc(${height - m.bottom - GAP}px - 100%)`})`,
       });
     };
     const show = (p: Along | Near, still: boolean, from: Source, now: Page) => {
