@@ -48,6 +48,7 @@ export const scripted: readonly ScriptedExample[] = [
       'Made-up visits and errors over the same sixty days: point at one chart and the other shows the same day; zoom or pan one and the other follows.',
     notes: [
       'sync gives the charts one link by its key: what the pointer, a tap or the keys show on one, the other shows at the same day, its tooltip and crosshair included: the day nearest the pointer, which the chart pointed at names in its own tooltip too. Only x is shared, as the two y axes measure different things.',
+      "sync needs import 'swiftplot/sync' once in the app; swiftplot/element/all and the CDN files with the charts have it. Without it a chart logs that it needs the import and is drawn on its own.",
       'view: true in { key, view } shares the window on x too: a zoom, a pan or a double-click to reset on one shows the same days on the other.',
       'pointer and onPointerChange still link charts by hand, for an app that moves the pointer itself: a chart shows the pointer it is given only while the reader’s own is not on it, and sends it to no link.',
     ],
@@ -61,6 +62,7 @@ export const scripted: readonly ScriptedExample[] = [
       'Two made-up weeks of visits as a line and signups as bars: point at a day on either chart and the other shows that day.',
     notes: [
       'Both charts are given sync: "week". On the line the day nearest the pointer is sent; the bars light that day’s bar and show its tooltip, and a bar pointed at puts the crosshair and the tooltip on the line at its day.',
+      "sync needs import 'swiftplot/sync' once in the app; swiftplot/element/all and the CDN files with the charts have it.",
       'Days meet by value: the line’s dates and the dates behind the bars’ categories are the same instants. A day one chart lacks shows nothing on it, never the nearest day.',
       'Shared zoom: sync: { key, view: true } shares the window only between x axes of one kind, dates with dates, numbers with numbers, or categories of the same values in the same order. A time axis and categories are not, so zooming the line leaves the bars as they are.',
     ],
@@ -121,6 +123,21 @@ export const scripted: readonly ScriptedExample[] = [
       'reach is in CSS pixels, 20 when left out. A line is measured to its stroke and a bin to its drawn edge, 0 inside, so a bin two pixels wide answers from beside it. 0 answers only on contact, and Infinity anywhere in the plot.',
       'The crosshair and its dots stand on the row nearest the pointer only within the same reach of it: at 0 they show only with the pointer on the x of a row, here every second month, and at Infinity anywhere in the plot.',
     ],
+  },
+  {
+    kind: 'scripted',
+    group: 'Line',
+    tags: ['time'],
+    id: 'small-line',
+    title: 'A small line chart, through plot()',
+    summary:
+      'A made-up day of requests by the hour: plot() and line() with a tooltip and keyboard access, and nothing else to load.',
+    notes: [
+      'tip is the text of both features: tooltip(tip) shows it at the pointer, and a11y(tip) reads the same words to a screen reader as the arrow keys step along the line.',
+      'snap: Math.round makes the tooltip read a whole hour. Without it the box gives the value between two points.',
+      'plot() has the light theme unless it is given one. BarePlot, the small component of React and Vue, follows the page.',
+    ],
+    guide: { href: '/guides/small-charts', label: 'Small charts' },
   },
   {
     kind: 'scripted',

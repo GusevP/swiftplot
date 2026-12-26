@@ -47,7 +47,11 @@ import 'swiftplot/loupe';
 lineChart(document.getElementById('chart')!, { data: rows, loupe: true });
 ```
 
+Charts given the same `sync` share the pointer and, if asked, the zoom, once `import 'swiftplot/sync'` is in the app ([linked charts](https://swiftplot.dev/guides/interaction#linked-charts)).
+
 To stand a label or a button of your own on a bar, a dot or a cell, `import 'swiftplot/geometry'` and take `onGeometry`: `geometry.box(series, row)` is where the chart drew that row, in CSS pixels ([how](https://swiftplot.dev/guides/interaction#where-a-mark-drew-a-row)).
+
+A page that shows one line can load less: [Small charts](https://swiftplot.dev/guides/small-charts) builds it from `plot()`, with a tooltip and keyboard access.
 
 ```tsx
 import { LineChart } from '@swiftplot/react';
@@ -113,6 +117,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | ------------------------------ | ------------------------------------------------------------------------ | ----: |
 | plot-line                      | `plot` and `line` from `swiftplot`                                       |  14.4 |
 | plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  25.4 |
+| small-line                     | the line chart of the guide Small charts, with `tooltip` and `a11y`      |  23.2 |
 | geometry                       | `barChart` with `geometry` and `geometryOf` from `swiftplot/geometry`    |  81.8 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  78.6 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  36.5 |

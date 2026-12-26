@@ -127,6 +127,7 @@ const guides = [
   'default-look',
   'react-and-vue',
   'large-data',
+  'small-charts',
   'mantine',
   'chakra',
   'mcp-apps',
@@ -159,7 +160,7 @@ for (const id of guides.slice(1).filter(id => !chartless.has(id)))
   test(`/guides/${id} loads and draws every embedded chart`, async ({ page }) => {
     const errors = watch(page);
     await page.goto(`/guides/${id}`);
-    const charts = page.locator('.doc [data-example] .chart');
+    const charts = page.locator('.doc :is([data-example], [data-scripted]) .chart');
     expect(await charts.count()).toBeGreaterThan(0);
     for (const chart of await charts.all()) await expectChartDrawn(page, chart);
     expect(errors).toEqual([]);

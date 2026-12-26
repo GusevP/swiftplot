@@ -127,6 +127,33 @@ test('/examples/bar-drill-down draws the days of the bar clicked', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('/examples/small-line reads the same words to the pointer and to the keys, in both themes', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'small-line');
+  const chart = demo(page);
+  const words = async (from: Locator) => ((await from.textContent()) ?? '').match(/\d\d:00|\d+$/g);
+  for (const dark of [false, true]) {
+    if (dark) {
+      await page.getByRole('button', { name: 'Dark' }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    }
+    await expect.poll(() => onMark(chart.locator('canvas').first()).catch(() => null)).not.toBeNull();
+    await chart.getByRole('group').focus();
+    await page.keyboard.press('Home');
+    const said = chart.locator('[aria-live]');
+    await expect.poll(() => words(said)).toEqual(['00:00', '208']);
+    const box = (await chart.locator('canvas').first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect
+      .poll(() => words(tooltipOf(chart)))
+      .toEqual([expect.stringMatching(/^1\d:00$/), expect.any(String)]);
+    await page.mouse.move(0, 0);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('/examples/linked-crosshairs shows the day pointed at in both charts', async ({ page }) => {
   const errors = watch(page);
   const canvas = await open(page, 'linked-crosshairs');

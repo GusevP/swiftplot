@@ -4,9 +4,32 @@
 
 ### Behaviour that changes
 
-- CI holds `cdn/swiftplot.js` at 92,363 B gzipped, where 0.22.0 held it at 92,360: a helper that the loupe and `linked()` share moved into a file of its own.
-- CI holds `cdn/swiftplot.charts.js` and `cdn/swiftplot.charts.global.js` at 134,764 and 134,792 B gzipped, where 0.22.0 held them at 134,231 and 134,283, for the split of the shared code that the next entry describes.
-- CI holds a page with one chart from data, with a line and a bar chart (`line-bar-charts`) or with all of them (`all-charts`) to a limit too, each under what the page measures on 0.22.0. The line, area, bar, scatter and combo charts share their axes, rows and text, and each now brings the marks it draws and no other's: `line-chart` 89,974 → 78,350 B, `area-chart` 89,976 → 77,145, `bar-chart` 89,977 → 79,229, `scatter-chart` 89,968 → 73,864, `combo-chart` 90,477 → 85,522, `line-bar-charts` 89,981 → 86,465 and `all-charts` 115,497 → 113,221. Handing the marks over, and cutting the shared code into named steps, raised the limit of `all-charts` by 697 B, from the 112,524 it was at before the split; the steps alone raised each of these by 28 to 77 B.
+- Linked charts need an import. An app that gives `sync` to a chart from data, `mount()`, `<Plot>`, `<BarePlot>` or a `<swift-plot>` set up with `define()` adds one line, once:
+
+  ```ts
+  import 'swiftplot/sync';
+  ```
+
+  The `sync` prop itself is as before. Without the import the chart is drawn, not linked, and logs `sync needs import 'swiftplot/sync'` once a chart. `swiftplot/element/all` and the CDN files with the charts bring the import; `cdn/swiftplot.js` does not, as it has no charts that take the prop. `linked()` in the `use` of `plot()` needs no import. The import adds 2.8 KB to a page with `lineChart`.
+
+- `import 'swiftplot/loupe'` adds 12.6 KB to a page with `lineChart`, where it added 6.3 on 0.22.0: a loupe can draw bars, and a line chart no longer brings their code. The two together are smaller, 94.2 → 89.2 KB.
+- CI now holds each chart of `swiftplot/charts`, a line with a bar chart and all sixteen together to a size limit, each below what it measures on 0.22.0. Limits raised, in bytes gzipped:
+  - against 0.22.0's limits: `cdn/swiftplot.js` 92,360 → 92,363, `cdn/swiftplot.charts.js` 134,231 → 134,764 and `cdn/swiftplot.charts.global.js` 134,283 → 134,792;
+  - while this version was made: `all-charts` 112,524 → 113,221 as the shared chart code was split. The last step of the split is part of that, and raised `line-chart` 78,302 → 78,350, `area-chart` 77,093 → 77,145, `bar-chart` 79,187 → 79,229, `scatter-chart` 73,787 → 73,864, `combo-chart` 85,472 → 85,522 and `line-bar-charts` 86,437 → 86,465.
+
+### Smaller charts
+
+- A page carries only the chart it imports, with nothing to change in your code. In KB gzipped, on a page with that chart alone: `lineChart` 87.9 → 76.5, `areaChart` 87.9 → 75.3, `barChart` 87.9 → 77.4, `scatterChart` 87.9 → 72.1, `comboChart` 88.4 → 83.5, `histogramChart` 65.9 → 59.5, `boxPlotChart` 65.9 → 55.3, `sankeyChart` 61.5 → 54.8, `treemapChart` 61.5 → 50.6, `sunburstChart` 61.5 → 50.4, `candlestickChart` 58.5 → 55.9, `pieChart` 56.3 → 51.5, `funnelChart` 56.3 → 50.6, `radialBarChart` 56.3 → 49.8, `heatmapChart` 54.4 → 51.8 and `radarChart` 52.7 → 50.1.
+- A line with a bar chart is 87.9 → 84.4 KB, and all sixteen 112.8 → 110.6. The components follow: `LineChart` is 90.0 → 78.6 KB in React and 90.7 → 79.4 in Vue, `<Plot>` 45.0 → 42.5 and 45.7 → 43.2, `<BarePlot>` 38.8 → 36.5 and 39.4 → 37.0.
+
+### Docs
+
+- Small charts, a new guide: a line chart from `plot()` with a tooltip and keyboard access in 23.2 KB, what each further import adds, and when `lineChart` is the better choice. Its chart is an example too, A small line chart, and `llms-full.txt` has it.
+- Interaction, React and Vue, Custom element, Marks and plot(), From Recharts, the two linked examples and `llms-full.txt` show `import 'swiftplot/sync'` beside the `sync` prop.
+
+### Migration notes
+
+- Search your app for `sync=`, `:sync=`, `sync:` and `"sync"`. If a chart takes it, add `import 'swiftplot/sync'` beside the import of the charts. No other code changes.
 
 ## 0.22.0 - 2026-12-26
 

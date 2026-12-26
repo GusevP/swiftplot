@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { APIContext } from 'astro';
 import { describe, expect, test } from 'vitest';
+import sizes from '../scripts/size/sizes.json';
 import { chartNames, referencePath } from '../src/examples/define';
 import { examples, unlisted } from '../src/examples/index';
 import { featureNames, markNames } from '../src/examples/tree';
@@ -103,6 +104,28 @@ test('the Interaction guide and llms-full.txt place a loupe by the function the 
     const form = read(`../src/examples/scripted/card-and-loupe/${file}`);
     expect(form, file).toContain(body);
     expect(form, file).toContain(minute);
+  }
+});
+
+test('llms-full.txt has linked charts of 0.23: the sync prop with its import, and linked() without one', () => {
+  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
+  const row = props.split('\n').find(line => line.startsWith('| `sync` |'))!;
+  for (const words of ["import 'swiftplot/sync'", 'swiftplot/element/all', 'drawn unlinked'])
+    expect(row).toContain(words);
+  const explicit = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))!;
+  expect(explicit).toContain('needs no import of `swiftplot/sync`');
+});
+
+test("the small line chart of llms-full.txt is the example's, with the sizes measured", () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const section = read('../../llms-full.txt').split('\n### A small line chart\n')[1]!.split('\n### ')[0]!;
+  expect(section).toContain(`${sizes['small-line'].toFixed(1)} KB gzip`);
+  expect(section).toContain(`is ${sizes['line-chart'].toFixed(1)} KB`);
+  const example = read('../src/examples/scripted/small-line/chart.js');
+  for (const start of ['const clock =', 'const tip =', 'marks: [', 'use: [']) {
+    const line = example.split('\n').find(l => l.trim().startsWith(start))!;
+    expect(section, start).toContain(line.trim());
   }
 });
 
