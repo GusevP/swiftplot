@@ -63,6 +63,8 @@ export default defineConfig({
   trailingSlash: 'never',
   build: { format: 'file' },
   integrations: [mdx(), sitemap(), fixtures, devSearch],
+  // Nothing on a page waits for the toolbar's chunks, so a smoke test that navigates on would abort them: failed requests.
+  devToolbar: { enabled: !process.env.SMOKE },
   markdown: {
     shikiConfig: {
       theme,
