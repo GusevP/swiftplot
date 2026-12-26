@@ -352,6 +352,8 @@ test('swiftplot/sync loaded after the charts links each at its next update, tell
   ];
   const own = host();
   const both = mount(own, { ...explicit(), use: [linked('own')], sync: 'late' });
+  const peer = host();
+  mount(peer, { ...explicit(), use: [linked('own')] });
   expect(error).toHaveBeenCalledTimes(6);
   await import('../src/syncing.js');
 
@@ -379,7 +381,11 @@ test('swiftplot/sync loaded after the charts links each at its next update, tell
   hover(a.el, 200, 150);
   expect([still, called].map(({ el }) => shows(tipBoxOf(el)))).toEqual([true, true]);
 
-  for (let i = 0; i < 2; i++) expect(() => both.update({ height: 200 + i })).toThrow('linked: one per chart');
+  for (let i = 0; i < 2; i++) {
+    expect(() => both.update({ height: 200 + i })).toThrow('linked: one per chart');
+    hover(own, 200, 125);
+    expect([own, peer].map(el => shows(tipBoxOf(el)))).toEqual([true, true]);
+  }
   both.update({ sync: undefined, height: 250 });
   hover(own, 200, 125);
   expect(shows(tipBoxOf(own))).toBe(true);

@@ -26252,6 +26252,72 @@ test('a chart made later takes the last window and sends nothing, unless it has 
   expect(got).toHaveLength(2);
 });
 
+test.each([
+  ['a string', () => 'the only chart'],
+  ['a link', () => sync()],
+])(
+  'the only chart of %s hands its window to one made later, also once an update made it again or was refused',
+  async (_, made) => {
+    const shared = { key: made(), view: true };
+    const el = host();
+    const onViewChange = vi.fn();
+    const a = mount(el, { ...explicit(), sync: shared, onViewChange, use: [zoom()] });
+    const whole = shownX(a);
+    await zoomIn(el);
+    const zoomed = onViewChange.mock.lastCall![0].x;
+    narrower(zoomed, whole);
+    const remade = (change: () => void) => {
+      const drawn = a.chart;
+      change();
+      expect(a.chart).not.toBe(drawn);
+      const b = mount(host(), { ...explicit(), sync: shared });
+      expect([shownX(b), shownX(a)]).toEqual([zoomed, zoomed]);
+      b.destroy();
+    };
+    const refused = (more: object) =>
+      remade(() => expect(() => a.update({ marks: [throwing], ...more })).toThrow('boom'));
+    remade(() => a.update({ tooltip: false }));
+    refused({});
+    refused({ tooltip: true });
+    refused({ tooltip: true, sync: { key: 'refused', view: true } });
+    expect(named()?.has('refused')).not.toBe(true);
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('a string lets go of its window with its last chart, re-keyed, unlinked or destroyed, also by an update of its own', async () => {
+  const key = 'let go';
+  const shared = { key, view: true };
+  const zoomed = async () => {
+    const z = zoomingOf(shared);
+    expect(shownX(z.c)).toEqual([day(1), day(10)]);
+    await zoomIn(z.el);
+    return z;
+  };
+  const gone = () => expect([key, 'moved to'].map(k => !!named()?.has(k))).toEqual([false, false]);
+  for (const more of [{}, { tooltip: false }]) {
+    for (const sync of [{ key: 'moved to', view: true }, undefined]) {
+      const z = await zoomed();
+      z.c.update({ ...more, sync } as never);
+      expect([key, 'moved to'].map(k => !!named()?.has(k))).toEqual([false, !!sync]);
+      z.c.destroy();
+      gone();
+    }
+    const z = await zoomed();
+    z.c.update(more as never);
+    z.c.destroy();
+    gone();
+  }
+  let leaves = () => {};
+  const leaving: Feature = () => (leaves(), { destroy() {} });
+  const m = mount(host(), { ...explicit(), sync: shared, use: [leaving] });
+  leaves = vi.fn(() => m.destroy());
+  m.update({ tooltip: false });
+  expect(leaves).toHaveBeenCalledTimes(1);
+  gone();
+  expect(shownX(zoomingOf(shared).c)).toEqual([day(1), day(10)]);
+});
+
 test('a chart with a view of its own is told each window received, live, re-keyed and as view turns on, and shows one only when its app gives it back', async () => {
   const [link, other] = [sync(), sync()];
   const a = zoomingOf({ key: link, view: true });

@@ -427,6 +427,7 @@ export function relayed() {
   let last: SyncView | undefined;
   let holding = false;
   let pending: (() => void) | undefined;
+  let letGo: (() => void) | undefined;
   const drop = () => viewer?.();
   const join = () => {
     if (!member || key === undefined) return;
@@ -487,12 +488,17 @@ export function relayed() {
         join();
       } else if (on && last) viewer?.(last);
     },
-    /** Shows no window received, pending or new, until release(), as an update applies the props it is shown against. */
+    /**
+     * Shows no window received, pending or new, until release(), as an update applies the props it is shown against. The
+     * link a string names is kept meanwhile, as an update may make its only chart again.
+     */
     hold() {
       holding = true;
+      letGo = typeof joined === 'string' ? target!.join(() => {}) : undefined;
     },
     release() {
       holding = false;
+      letGo?.();
       const take = pending;
       pending = undefined;
       take?.();

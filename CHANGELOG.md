@@ -14,13 +14,17 @@
 
 - `import 'swiftplot/loupe'` adds 12.6 KB to a page with `lineChart`, where it added 6.3 on 0.22.0: a loupe can draw bars, and a line chart no longer brings their code. The two together are smaller, 94.2 → 89.2 KB.
 - CI now holds each chart of `swiftplot/charts`, a line with a bar chart and all sixteen together to a size limit, each below what it measures on 0.22.0. Limits raised, in bytes gzipped:
-  - against 0.22.0's limits: `cdn/swiftplot.js` 92,360 → 92,363, `cdn/swiftplot.charts.js` 134,231 → 134,764 and `cdn/swiftplot.charts.global.js` 134,283 → 134,792;
+  - against 0.22.0's limits: `cdn/swiftplot.js` 92,360 → 92,363, `cdn/swiftplot.charts.js` 134,231 → 134,783 and `cdn/swiftplot.charts.global.js` 134,283 → 134,810;
   - while this version was made: `all-charts` 112,524 → 113,221 as the shared chart code was split. The last step of the split is part of that, and raised `line-chart` 78,302 → 78,350, `area-chart` 77,093 → 77,145, `bar-chart` 79,187 → 79,229, `scatter-chart` 73,787 → 73,864, `combo-chart` 85,472 → 85,522 and `line-bar-charts` 86,437 → 86,465.
 
 ### Smaller charts
 
 - A page carries only the chart it imports, with nothing to change in your code. In KB gzipped, on a page with that chart alone: `lineChart` 87.9 → 76.5, `areaChart` 87.9 → 75.3, `barChart` 87.9 → 77.4, `scatterChart` 87.9 → 72.1, `comboChart` 88.4 → 83.5, `histogramChart` 65.9 → 59.5, `boxPlotChart` 65.9 → 55.3, `sankeyChart` 61.5 → 54.8, `treemapChart` 61.5 → 50.6, `sunburstChart` 61.5 → 50.4, `candlestickChart` 58.5 → 55.9, `pieChart` 56.3 → 51.5, `funnelChart` 56.3 → 50.6, `radialBarChart` 56.3 → 49.8, `heatmapChart` 54.4 → 51.8 and `radarChart` 52.7 → 50.1.
 - A line with a bar chart is 87.9 → 84.4 KB, and all sixteen 112.8 → 110.6. The components follow: `LineChart` is 90.0 → 78.6 KB in React and 90.7 → 79.4 in Vue, `<Plot>` 45.0 → 42.5 and 45.7 → 43.2, `<BarePlot>` 38.8 → 36.5 and 39.4 → 37.0.
+
+### Fixed
+
+- The only chart of `sync={{ key: 'traffic', view: true }}` keeps the window it shares when an update makes the chart again, such as one that turns `tooltip` off, or is refused. A chart added later opens on that window, where it opened on all its data. If your app moved `view` itself after the zoom, such an update can bring the zoom back and call `onViewChange` with it, as it already did with two or more charts.
 
 ### Docs
 
