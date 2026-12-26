@@ -499,6 +499,7 @@ export function relayed() {
     release() {
       holding = false;
       letGo?.();
+      letGo = undefined;
       const take = pending;
       pending = undefined;
       take?.();

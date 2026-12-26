@@ -14,7 +14,7 @@
 
 - `import 'swiftplot/loupe'` adds 12.6 KB to a page with `lineChart`, where it added 6.3 on 0.22.0: a loupe can draw bars, and a line chart no longer brings their code. The two together are smaller, 94.2 → 89.2 KB.
 - CI now holds each chart of `swiftplot/charts`, a line with a bar chart and all sixteen together to a size limit, each below what it measures on 0.22.0. Limits raised, in bytes gzipped:
-  - against 0.22.0's limits: `cdn/swiftplot.js` 92,360 → 92,363, `cdn/swiftplot.charts.js` 134,231 → 134,783 and `cdn/swiftplot.charts.global.js` 134,283 → 134,810;
+  - against 0.22.0's limits: `cdn/swiftplot.js` 92,360 → 92,363, `cdn/swiftplot.charts.js` 134,231 → 134,787 and `cdn/swiftplot.charts.global.js` 134,283 → 134,813;
   - while this version was made: `all-charts` 112,524 → 113,221 as the shared chart code was split. The last step of the split is part of that, and raised `line-chart` 78,302 → 78,350, `area-chart` 77,093 → 77,145, `bar-chart` 79,187 → 79,229, `scatter-chart` 73,787 → 73,864, `combo-chart` 85,472 → 85,522 and `line-bar-charts` 86,437 → 86,465.
 
 ### Smaller charts
