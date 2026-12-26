@@ -4,13 +4,13 @@
 
 ### Behaviour that changes
 
-- Linked charts need an import. An app that gives `sync` to a chart from data, `mount()`, `<Plot>`, `<BarePlot>` or a `<swift-plot>` set up with `define()` adds one line, once:
+- Linked charts need an import. An app that gives `sync` to a chart from data or its `.spec()`, `mount()`, `mountBare()`, `<Plot>`, `<BarePlot>` or a `<swift-plot>` set up with `define()` adds one line, once:
 
   ```ts
   import 'swiftplot/sync';
   ```
 
-  The `sync` prop itself is as before. Without the import the chart is drawn, not linked, and logs `sync needs import 'swiftplot/sync'` once a chart. `swiftplot/element/all` and the CDN files with the charts bring the import; `cdn/swiftplot.js` does not, as it has no charts that take the prop. `linked()` in the `use` of `plot()` needs no import. The import adds 2.8 KB to a page with `lineChart`.
+  The `sync` prop itself is as before. Without the import the chart is drawn, not linked, and logs `sync needs import 'swiftplot/sync'` once a chart. A `mount()` given both `sync` and a `linked()` in its `use` does the same and keeps its own `linked()`, where 0.22.0 threw `linked: one per chart`; with the import it still throws. `swiftplot/element/all` and the CDN files with the charts bring the import; `cdn/swiftplot.js` does not, as it has no charts that take the prop. `linked()` in the `use` of `plot()` needs no import. The import adds 2.8 KB to a page with `lineChart`.
 
 - `import 'swiftplot/loupe'` adds 12.6 KB to a page with `lineChart`, where it added 6.3 on 0.22.0: a loupe can draw bars, and a line chart no longer brings their code. The two together are smaller, 94.2 → 89.2 KB.
 - CI now holds each chart of `swiftplot/charts`, a line with a bar chart and all sixteen together to a size limit, each below what it measures on 0.22.0. Limits raised, in bytes gzipped:
