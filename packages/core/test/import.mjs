@@ -331,7 +331,8 @@ const reached = new Set();
 const walk = url => {
   if (reached.has(url.href)) return;
   reached.add(url.href);
-  for (const [, path] of readFileSync(url, 'utf8').matchAll(/from '(\.[^']+)'/g)) walk(new URL(path, url));
+  for (const [, path] of readFileSync(url, 'utf8').matchAll(/(?:from|import) '(\.[^']+)'/g))
+    walk(new URL(path, url));
 };
 walk(new URL('../dist/index.js', import.meta.url));
 const chartsDir = new URL('../dist/charts/', import.meta.url).href;
