@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 import { build } from 'vite';
-import { settle } from './budget.mjs';
+import { ruleOf, settle } from './budget.mjs';
 
 const root = resolve(import.meta.dirname, 'size');
 const cdn = resolve(import.meta.dirname, '../../packages/core/dist/cdn');
@@ -33,15 +33,15 @@ for (const file of readdirSync(cdn).sort()) bytes[`cdn/${file}`] = gzipped(readF
 const sizes = Object.fromEntries(Object.entries(bytes).map(([k, b]) => [k, +(b / 1024).toFixed(1)]));
 writeFileSync(resolve(root, 'sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
 console.table(sizes);
-for (const entry of ['plot-line', 'line-chart', 'all-charts']) console.log(`${entry}: ${bytes[entry]} B`);
 
 const budgetFile = resolve(root, 'budget.json');
 const budget = JSON.parse(readFileSync(budgetFile, 'utf8'));
 const { over, next } = settle(bytes, budget);
+for (const entry of Object.keys(budget)) console.log(`${entry}: ${bytes[entry]} B`);
 if (over.length) {
   for (const entry of over)
     console.error(
-      `${entry} is ${bytes[entry]} B, over its budget of ${budget[entry]} B (CONTRIBUTING.md, "The size of plot-line")`,
+      `${entry} is ${bytes[entry]} B, over its budget of ${budget[entry]} B (CONTRIBUTING.md, "${ruleOf(entry)}")`,
     );
   process.exit(1);
 }

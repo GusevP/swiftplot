@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import budget from '../scripts/size/budget.json';
 import sizes from '../scripts/size/sizes.json';
 import { firstDraw, pan } from '../src/data/measured';
 
@@ -41,8 +42,12 @@ test('a wrapper with one chart imported is closer to that chart alone than to ev
   expect(sizes['vue-line-chart']).toBeLessThan(bound);
 });
 
-test('the size table is sizes.json, one row per entry', () => {
-  const table = tableAfter('Gzip size of the minified bundle');
-  expect(table.rows).toHaveLength(Object.keys(sizes).length);
-  for (const [entry, kb] of Object.entries(sizes)) expect(table.cell(entry, 'KB'), entry).toBe(kb.toFixed(1));
+test('the two size tables are sizes.json, one row per entry, the budgeted charts in their own', () => {
+  const rest = tableAfter('Gzip size of the minified bundle');
+  const charts = tableAfter('The charts of `swiftplot/charts`');
+  expect(rest.rows.length + charts.rows.length).toBe(Object.keys(sizes).length);
+  for (const [entry, kb] of Object.entries(sizes)) {
+    const table = entry in budget && entry !== 'plot-line' && !entry.startsWith('cdn/') ? charts : rest;
+    expect(table.cell(entry, 'KB'), entry).toBe(kb.toFixed(1));
+  }
 });

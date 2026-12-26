@@ -107,14 +107,12 @@ Time until the chart's own code has finished, which leaves out the wait for the 
 - uPlot has no built-in scatter, so its scatter numbers include circle-drawing code written for the benchmark.
 - Only these two chart types are in the benchmark. Bars, areas, the time axis, the legend and animation are not measured against uPlot.
 
-Gzip size of the minified bundle of each entry in `site/scripts/size/`, built from the packages' `dist` with Vite, and of the files in the package's `dist/cdn/`, measured by `pnpm size` into `site/scripts/size/sizes.json`, in KB. Each entry uses what it imports, so nothing it names is shaken out. CI holds `plot-line` and the three files of `dist/cdn/` to budgets in bytes, `site/scripts/size/budget.json`. That of `plot-line` a change may raise only as a correctness fix or a measured speed fix the owner approves, named in the changelog ([CONTRIBUTING.md](CONTRIBUTING.md#the-size-of-plot-line)).
+Gzip size of the minified bundle of each entry in `site/scripts/size/`, built from the packages' `dist` with Vite, and of the files in the package's `dist/cdn/`, measured by `pnpm size` into `site/scripts/size/sizes.json`, in KB. Each entry uses what it imports, so nothing it names is shaken out. CI holds `plot-line`, the three files of `dist/cdn/` and every row of the charts' table below to budgets in bytes, `site/scripts/size/budget.json`. That of `plot-line` a change may raise only as a correctness fix or a measured speed fix the owner approves, named in the changelog ([CONTRIBUTING.md](CONTRIBUTING.md#the-size-of-plot-line)); any other a change may raise by naming it there ([CONTRIBUTING.md](CONTRIBUTING.md#the-size-of-a-chart)).
 
 | entry                          | imports                                                                  |    KB |
 | ------------------------------ | ------------------------------------------------------------------------ | ----: |
 | plot-line                      | `plot` and `line` from `swiftplot`                                       |  14.4 |
 | plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  25.4 |
-| line-chart                     | `lineChart` from `swiftplot/charts`                                      |  87.9 |
-| all-charts                     | every chart of `swiftplot/charts`                                        | 112.8 |
 | geometry                       | `barChart` with `geometry` and `geometryOf` from `swiftplot/geometry`    |  92.3 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  90.0 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  38.8 |
@@ -127,6 +125,29 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 219.1 before gzip                |  90.2 |
 | cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 324.2 before gzip | 131.1 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 324.2 before gzip                        | 131.1 |
+
+The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
+
+| entry             | imports                    |    KB |
+| ----------------- | -------------------------- | ----: |
+| line-chart        | `lineChart`                |  87.9 |
+| area-chart        | `areaChart`                |  87.9 |
+| bar-chart         | `barChart`                 |  87.9 |
+| scatter-chart     | `scatterChart`             |  87.9 |
+| pie-chart         | `pieChart`                 |  56.3 |
+| funnel-chart      | `funnelChart`              |  56.3 |
+| radial-bar-chart  | `radialBarChart`           |  56.3 |
+| radar-chart       | `radarChart`               |  52.7 |
+| heatmap-chart     | `heatmapChart`             |  54.4 |
+| histogram-chart   | `histogramChart`           |  65.9 |
+| box-plot-chart    | `boxPlotChart`             |  65.9 |
+| candlestick-chart | `candlestickChart`         |  58.5 |
+| combo-chart       | `comboChart`               |  88.4 |
+| sankey-chart      | `sankeyChart`              |  61.5 |
+| treemap-chart     | `treemapChart`             |  61.5 |
+| sunburst-chart    | `sunburstChart`            |  61.5 |
+| line-bar-charts   | `lineChart` and `barChart` |  87.9 |
+| all-charts        | every chart                | 112.8 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 
