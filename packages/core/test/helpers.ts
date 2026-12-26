@@ -2,13 +2,17 @@ import { onTestFinished } from 'vitest';
 
 import { captures } from '../src/chart.js';
 import { barChart, lineChart } from '../src/charts/index.js';
-import { xy as unbarred } from '../src/charts/xy.js';
+import { xy as shared } from '../src/charts/xy.js';
 import { build as barBuild } from '../src/charts/xyBars.js';
+import { dotParts } from '../src/charts/xyDots.js';
+import { areaParts, lineParts } from '../src/charts/xyLines.js';
 import type { Internals } from '../src/types.js';
+
+const parts = { line: lineParts, area: areaParts, scatter: dotParts };
 
 /** The builder of a chart of one x and its y, with the parts its kind brings. */
 export const xy = (name: string, kind: 'line' | 'area' | 'bar' | 'scatter' = 'line') =>
-  kind === 'bar' ? barBuild : unbarred(name, kind);
+  kind === 'bar' ? barBuild : shared(name, kind, parts[kind]);
 
 export function host() {
   const el = document.body.appendChild(document.createElement('div'));

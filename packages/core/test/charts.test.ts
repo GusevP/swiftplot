@@ -22904,6 +22904,16 @@ test('a compared tooltip snaps to a day and adds the earlier date and the change
   expect(rows[2]).toMatch(/^Previous: 100 € \(.+, \+27\xa0%\)$/);
 });
 
+test('compare draws the earlier line with the label its marks are keyed by', () => {
+  let reads = 0;
+  const compare = Object.defineProperty({ days: 2 }, 'label', {
+    enumerable: true,
+    get: () => (reads++ ? 'later' : 'first'),
+  });
+  const { marks } = lineChart.spec({ data: daily(4, i => i), compare } as never);
+  expect(marks.filter(m => m.type === 'line').map(m => m.label)).toEqual(['v', 'first']);
+});
+
 test('compare: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
   const onHover = vi.fn();
   const el = host();

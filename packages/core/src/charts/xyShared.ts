@@ -1,6 +1,7 @@
 import type { spacing } from '../transforms.js';
-import type { Col, Mark } from '../types.js';
-import type { Base, BarText } from './types.js';
+import type { LineOptions } from '../marks/line.js';
+import type { Col, DotShape, Mark } from '../types.js';
+import type { Base, BarText, LineProps } from './types.js';
 import type { Assigned, Series } from './fields.js';
 
 export type Placed = Series & { order?: number[] };
@@ -17,10 +18,16 @@ export type Spread = {
   band?: number;
 } & ({ x: Col; y1: Col; y2: Col } | { y: Col; x1: Col; x2: Col });
 
+/** The options a `compare` does not go with. */
+type Whole = { series?: unknown; stack?: boolean; y2?: unknown; cumulative?: boolean };
+
+export type Points = { r: number; shape: DotShape };
+
 type OnAxis = 'y' | 'y2' | undefined;
 
 /** What the shared builder has worked out by the time it draws the series, for a part's `draw`. */
 export type Drawing = {
+  name: string;
   combo: boolean;
   assigned: Assigned;
   /** How many rows the data has. */
@@ -47,8 +54,40 @@ export type Drawing = {
   rotate: BarText['rotate'];
   overlap: BarText['overlap'];
   textAt: BarText['at'];
+  /** Whether a scatter draws ticks, each `radius` long. */
+  ticked: boolean;
+  radius: number;
+  /** The radius of each dot, by series. */
+  radii: Col[] | undefined;
+  shapes: (string | undefined)[];
+  alpha: number | undefined;
+  ring: number | undefined;
+  tickWidth: number | undefined;
+  curve: NonNullable<LineProps<undefined>['curve']>;
+  join: boolean | undefined;
+  /** The fill of the lines as the chart was given it, and the paint made of it. */
+  fill: unknown;
+  shade: LineOptions['fill'];
+  lineWidth: number;
+  dashes: (number[] | null | undefined)[];
+  dashFrom: number | undefined;
+  /** Whether the rows are those of a `compare`, and whether the second series is the earlier one. */
+  compared: boolean;
+  prior: boolean;
+  points: Points | undefined;
+  /** The series before any running total. */
+  placed: Placed[];
+  /** Whether a sparkline's edge takes its margins from the fill. */
+  cut: boolean;
+  labelOf: (r: Series, i: number) => string;
+  /** The opacity of series `i` where it is faded. */
+  fade: (i: number) => number | undefined;
   number: (v: number) => string;
   formatOn: (axis: OnAxis) => (v: number) => string;
+  /** Whether each series answers the pointer. */
+  hits: boolean[];
+  /** Whether series `i` is drawn as bars. */
+  barred: (i: number) => boolean;
   /** The mark of series `i`, silenced where its `hit` is false. */
   answering: (i: number, m: Mark) => Mark;
 };
@@ -57,17 +96,35 @@ export type Drawing = {
 export type Parts = {
   /** Throws on a wrong `text`; gives it back where it is an object of options. */
   checkText?: (name: string, text: unknown) => BarText | undefined;
-  categorical: (
+  categorical?: (
     assigned: Assigned,
     zone: string | false,
     long: boolean,
     locale: Base['locale'],
   ) => { categories: string[]; ys: Series[]; slots: ArrayLike<number> };
+  /** Throws on wrong `points`; gives them back where they are drawn. */
+  checkPoints?: (name: string, points: LineProps<undefined>['points']) => Points | undefined;
+  /** Throws on wrong `days` of a `compare`, or an option it does not go with; gives the days back. */
+  checkCompare?: (name: string, p: Whole, days: unknown) => number;
+  /** Throws on fields a `compare` cannot take. */
+  checkCompared?: (name: string, assigned: Assigned) => void;
+  /** The rows of a `compare`: the newest days, and those before them moved forward, with their own dates in `from`. */
+  compared?: (s: Series, days: number, zone: string | false) => { ys: Series[]; from?: Float64Array };
   /** The mark of series `i`. */
   draw: (i: number, r: Placed, c: Drawing) => Mark;
+  /** The paint of the lines' `fill`, made once for all of them. */
+  shadeOf?: (fill: LineProps<undefined>['fill']) => LineOptions['fill'];
+  /** The dots on its rows, given with `checkPoints`. */
+  drawPoints?: (i: number, r: Placed, c: Drawing) => Mark;
+  /** A dot on each series' last point with a value, for a sparkline. */
+  lastDots?: (ys: Series[], colors: string[], stacked: boolean) => Mark[];
   /** Error bars of a series whose rows stand at `x`, `beside` other series or alone. */
   placeErrors?: (o: Spread, x: Col, beside: boolean) => Mark;
 };
+
+export const LINE_WIDTH = 2;
+/** The id of the earlier series of a `compare`. */
+export const PREVIOUS = 'previous';
 
 export const columns = (s: Series, cut: (c: Col) => Col) => ({
   y: cut(s.y),

@@ -1,4 +1,3 @@
-import { arranger } from '../arrange.js';
 import { brush } from '../features/brush.js';
 import { readDots } from '../features/readDots.js';
 import {
@@ -12,34 +11,24 @@ import {
   type Words,
 } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
-import { area } from '../marks/area.js';
-import { middle, nearest, stackKey, upTo, widthOf } from '../marks/common.js';
-import { checkShape, dots } from '../marks/dots.js';
+import { middle, nearest, upTo, widthOf } from '../marks/common.js';
 import { errorBars, PERCENT, strokes } from '../marks/errorBars.js';
 import { hoverColorOf } from '../marks/hovered.js';
-import { DASH, dashed } from '../marks/dashed.js';
-import { lastAt } from '../marks/lastDot.js';
-import { line } from '../marks/line.js';
-import { monotoneX } from '../marks/monotoneX.js';
-import { nearestOnLine } from '../marks/nearestOnLine.js';
-import { noHit, quiet } from '../marks/noHit.js';
+import { DASH } from '../marks/dashed.js';
+import { noHit } from '../marks/noHit.js';
 import { rule, zone } from '../marks/rule.js';
-import { ticks } from '../marks/ticks.js';
-import { blended, gradient } from '../paint.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
 import { sharedZero } from '../scales/sharedZero.js';
-import { cumulate, spacing, stack } from '../transforms.js';
+import { cumulate, spacing } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
-import { calendar } from '../zone.js';
-import type { Axis, Col, DotShape, Mark } from '../types.js';
+import type { Axis, Col, Mark } from '../types.js';
 import {
   BY_X,
   dates,
   defined,
-  easyChart,
   featuresOf,
   install,
   linear,
@@ -88,7 +77,17 @@ import type {
   XTooltipProps,
   XValue,
 } from './types.js';
-import { aligned, columns, whole, type Drawing, type Parts, type Placed, type Spread } from './xyShared.js';
+import {
+  aligned,
+  columns,
+  LINE_WIDTH,
+  PREVIOUS,
+  whole,
+  type Drawing,
+  type Parts,
+  type Placed,
+  type Spread,
+} from './xyShared.js';
 
 type XyProps = Axes &
   Following &
@@ -206,58 +205,6 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
   });
 }
 
-const PREVIOUS = 'previous';
-
-/**
- * The rows of the newest `days` and those of the `days` before them moved forward by `days` onto them, sorted again
- * by where they land, with their own dates in `from`. A day is a fixed 24 hours where every row is whole days from
- * the first, else a calendar day in the zone. No earlier series where no row lands in the window.
- */
-function compared(s: Series, days: number, zone: string | false): { ys: Series[]; from?: Float64Array } {
-  const { x } = s;
-  const first = x[0]!;
-  const daily = Array.prototype.every.call(x, (v: number) => (v - first) % DAY === 0);
-  const clock = calendar(zone);
-  const shift = (v: number) => {
-    if (daily) return v + days * DAY;
-    const f = clock.fields(v);
-    f[2]! += days;
-    return clock.instant(f);
-  };
-  const newest = x[x.length - 1]!;
-  // Both periods go by wall time: a bound taken as an instant moves with a skipped or repeated hour.
-  const wall = (v: number) => (daily ? v : v + clock.offset(v));
-  const end = wall(newest) - days * DAY;
-  const now: number[] = [];
-  const kept: number[] = [];
-  const at: number[] = [];
-  for (let i = upTo(x, newest - 2 * days * DAY - 2 * DAY); i < x.length; i++) {
-    const w = wall(x[i]!);
-    if (w > end) now.push(i);
-    else if (w > end - days * DAY) {
-      const v = shift(x[i]!);
-      // The spring gap can move a shifted time past the newest row, out of the current window.
-      if (v <= newest) {
-        kept.push(i);
-        at.push(v);
-      }
-    }
-  }
-  if (now.length === x.length) return { ys: [s] };
-  const order = kept.map((_, j) => j).sort((a, b) => at[a]! - at[b]! || a - b);
-  const pick = (c: Col) => Float64Array.from(order, j => c[kept[j]!]!);
-  const nowOf = (c: Col) => Float64Array.from(now, i => c[i]!);
-  const current: Series = { ...s, x: nowOf(x), rows: nowOf(s.rows), ...columns(s, nowOf) };
-  if (!kept.length) return { ys: [current] };
-  return {
-    ys: [
-      current,
-      { name: PREVIOUS, x: Float64Array.from(order, j => at[j]!), rows: pick(s.rows), ...columns(s, pick) },
-    ],
-    from: pick(x),
-  };
-}
-
 const anX = (v: unknown): v is XValue => typeof v === 'number' || typeof v === 'string' || v instanceof Date;
 
 function overlays(
@@ -344,86 +291,26 @@ function overlays(
   };
 }
 
-type Decor = {
-  key: string;
-  group: string;
-  color: string;
-  yAxis?: 'y2';
-  alpha?: number;
-  x: Col;
-  y: Col;
-  r: number;
-  shape?: DotShape;
-  at?: number;
-  valued?: Col;
-};
-
-/** Dots on a series' rows with a value, or on row `at` alone, at `tops` where a stack lifts them; they answer no pointer. */
-const decor = (o: Decor, tops = o.y): Mark => {
-  const { at, r, ...series } = o;
-  const { gl, inputs, ...m } = dots(
-    at === undefined
-      ? {
-          ...series,
-          y: tops,
-          r: Float64Array.from(o.y, (v, k) =>
-            Number.isFinite(v) && (!o.valued || Number.isFinite(o.valued[k])) ? r : 0,
-          ),
-        }
-      : { ...series, x: [o.x[at]!], y: [tops[at]!], r: [r] },
-  );
-  return {
-    ...quiet(gl && at === undefined ? { ...m, gl } : m),
-    options: o,
-    ...(at === undefined && r > 0 && { marker: inputs!.columns }),
-  };
-};
-
-/** Decor on a series; on stacked areas at the top of its layer, laid with the shown ones. */
-const decorOn = (o: Decor, stacked: boolean): Mark =>
-  stacked
-    ? {
-        ...decor(o),
-        arrange: {
-          key: `${o.key.split(':')[0]}:${stackKey('area', { yAxis: o.yAxis, stack: 'stack' })}`,
-          lay: members => {
-            const own = members.map(k => k.options as Decor);
-            return stack(own.map(k => k.y)).map(({ y2 }, j) => decor(own[j]!, y2));
-          },
-          arranger,
-        },
-      }
-    : decor(o);
-
-/** A dot on each series' last point with a value. */
-const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
-  ys.flatMap((r, i) => {
-    const at = lastAt(r.y);
-    if (at < 0) return [];
-    const o: Decor = defined({
-      key: `last:${stacked ? 'stack:' : ''}${r.name}`,
-      group: r.name,
-      color: colors[i]!,
-      yAxis: r.yAxis,
-      x: r.x,
-      y: r.y,
-      r: 3,
-      at,
-    });
-    return [decorOn(o, stacked)];
-  });
-
-const LINE_WIDTH = 2;
 const BAR_RADIUS = 4;
 const LONE_BAR = 0.62;
-const ONE_AREA = gradient(0.5, 0.12);
-const OVERLAPPING = gradient(0.35, 0.35);
 
-type Parted = [name: string, kind: 'bar' | 'combo', parts: Parts];
-type Bare = [name: string, kind?: 'line' | 'area' | 'scatter', parts?: undefined];
-
-export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<XyProps>> {
-  const { checkText, categorical, draw, placeErrors }: Partial<Parts> = parts ?? {};
+export function xy(
+  name: string,
+  kind: 'line' | 'area' | 'scatter' | 'bar' | 'combo',
+  {
+    checkText,
+    checkPoints,
+    categorical,
+    checkCompare,
+    checkCompared,
+    compared,
+    draw,
+    drawPoints,
+    lastDots,
+    placeErrors,
+    shadeOf,
+  }: Parts,
+): Build<Shown<XyProps>> {
   return (p, { source: s, theme, palette, memo, zoneMoves, local }) => {
     const zone = zoneOfX(name, p.xAxis, kind === 'bar');
     const keyed = zoneKey(zone, zoneMoves);
@@ -486,17 +373,7 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
     const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
     hoverColorOf(name, hoverColor);
     const shaped = checkText?.(name, p.text);
-    const pts =
-      (kind === 'line' || kind === 'area' || combo) && p.points != null && p.points !== false
-        ? asChart(name, () => {
-            const on: unknown = p.points;
-            if (on !== true && (typeof on !== 'object' || Array.isArray(on)))
-              throw new Error('points takes true, false or { r, shape }');
-            const { r = 3, shape = 'circle' } = typeof p.points === 'object' ? p.points : {};
-            checkShape(shape, 'points.shape');
-            return { r: widthOf('points.r', r), shape };
-          })
-        : undefined;
+    const pts = checkPoints?.(name, p.points);
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = kind === 'bar' ? p.color : undefined;
     const group = (kind === 'bar' || combo ? p.group : undefined) ?? undefined;
@@ -512,23 +389,8 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
       const off = spread ? 'errorBars' : y2Bars ? (combo ? 'y2Bars' : 'y2') : undefined;
       if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
     }
-    const compare = kind === 'line' && p.compare != null ? p.compare : undefined;
-    const days = compare?.days;
-    if (compare) {
-      if (!(typeof days === 'number' && Number.isInteger(days) && days > 0))
-        throw new Error(`${name}: compare.days takes a whole number of days above 0, not ${String(days)}`);
-      const off =
-        p.series !== undefined
-          ? 'series'
-          : p.stack
-            ? 'stack'
-            : list(p.y2).length
-              ? 'y2'
-              : p.cumulative
-                ? 'cumulative'
-                : undefined;
-      if (off) throw new Error(`${name}: compare does not apply with ${off}. Leave out compare or ${off}.`);
-    }
+    const compare = compared && p.compare != null ? p.compare : undefined;
+    const days = compare && checkCompare!(name, p, compare.days);
     const assigned = memo(
       'fields',
       [
@@ -591,14 +453,7 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
             categorical(assigned, zone, p.series !== undefined, p.locale),
           )
         : undefined;
-    if (compare && s.length) {
-      if (assigned.x.kind !== 'time')
-        throw new Error(`${name}: compare needs dates on x, as it moves the earlier rows forward by days`);
-      if (assigned.ys.length > 1 || assigned.ys[0]?.name === PREVIOUS)
-        throw new Error(
-          `${name}: compare takes one y, not named ${PREVIOUS}, the id of the earlier series. Pass one other field.`,
-        );
-    }
+    if (compare && s.length) checkCompared!(name, assigned);
     const drawnRows: Placed[] =
       bars?.ys ??
       (scatter ? assigned.ys : undefined) ??
@@ -607,7 +462,7 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
       );
     const only = drawnRows[0];
     const cmp =
-      compare && only ? memo('compare', [only, days, keyed], () => compared(only, days!, zone)) : undefined;
+      compare && only ? memo('compare', [only, days, keyed], () => compared!(only, days!, zone)) : undefined;
     const placed: Placed[] = cmp?.ys ?? drawnRows;
     const prior = cmp?.from ? placed[1] : undefined;
     const { x: ax, y: ay } = assigned;
@@ -739,8 +594,8 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
           prior && i ? (lineDash ?? [...DASH]) : lineDash,
         )
       : [];
-    const labelOf = (r: Series, i: number) =>
-      prior && i ? (compare!.label ?? 'Previous') : (r.label ?? r.name);
+    const earlier = compare?.label ?? 'Previous';
+    const labelOf = (r: Series, i: number) => (prior && i ? earlier : (r.label ?? r.name));
     const from = p.dashFrom;
     const dashFrom = lined && from !== undefined ? (anX(from) ? xAt(from) : Number.NaN) : undefined;
     const shapes =
@@ -749,6 +604,7 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
             s === 'dot' ? undefined : s,
           )
         : [];
+    const { alpha, join, ring, tickWidth } = p;
     const radius = typeof p.r === 'number' ? p.r : 4;
     const radii =
       scatter && !ticked
@@ -767,7 +623,7 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
     // A compare chart counts as several series even with no earlier rows to draw.
     const fill =
       p.fill ?? ((kind === 'line' && ys.length === 1 && !compare && p.lineWidth !== 0) || undefined);
-    const spark = (kind === 'line' || kind === 'area') && p.sparkline;
+    const spark = lastDots && p.sparkline;
     // A sparkline's own margins are only what its marks overhang, so its edge would take them from the fill; a margin
     // given on every side, or a dot that reserves as much, leaves the plot where it is.
     const cut =
@@ -780,13 +636,13 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
       stacked,
       ...(stacks ?? []),
       curve,
-      p.join,
+      join,
       fill,
       ticked ? radius : radii,
-      p.alpha,
-      p.ring,
+      alpha,
+      ring,
       p.shape,
-      p.tickWidth,
+      tickWidth,
       pts?.r,
       pts?.shape,
       ...shapes,
@@ -825,9 +681,32 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
     const fade = (i: number) => (prior && i === 1 && faded ? 0.5 : undefined);
     const marks = memo('marks', deps, () => {
       const answering = (i: number, m: Mark) => (hits[i] ? m : noHit(m));
-      const shade = fill === true ? gradient(0.18, 0) : blended(fill || undefined);
       const tints = ys.map((r, i) => r.colors && Array.from(r.colors, c => c ?? colors[i]!));
       const c: Drawing = {
+        name,
+        ticked,
+        radius,
+        radii,
+        shapes,
+        alpha,
+        ring,
+        tickWidth,
+        curve,
+        join,
+        fill,
+        shade: shadeOf?.(fill),
+        lineWidth,
+        dashes,
+        dashFrom,
+        compared: !!cmp,
+        prior: !!prior,
+        points: pts,
+        placed,
+        cut,
+        labelOf,
+        fade,
+        hits,
+        barred,
         combo,
         assigned,
         length: s.length,
@@ -852,111 +731,8 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
         formatOn,
         answering,
       };
-      const drawn = ys.map((r, i) => {
-        if (scatter) {
-          const at = {
-            key: `series:${r.name}`,
-            label: r.label ?? r.name,
-            group: r.name,
-            x: r.x,
-            y: r.y,
-            yAxis: r.yAxis,
-            color: colors[i]!,
-            alpha: p.alpha,
-          };
-          return answering(
-            i,
-            ticked
-              ? ticks(defined({ ...at, size: radius, width: p.tickWidth }))
-              : asChart(name, () =>
-                  dots(
-                    defined({ ...at, r: radii![i]!, ring: p.ring, shape: shapes[i] as DotShape | undefined }),
-                  ),
-                ),
-          );
-        }
-        const o = {
-          key: `series:${r.name}`,
-          label: labelOf(r, i),
-          group: r.name,
-          x: r.x,
-          y: r.y,
-          color: colors[i]!,
-          curve: curve === 'smooth' ? monotoneX : curve,
-          join: p.join,
-          ...(r.yAxis && { yAxis: r.yAxis }),
-        };
-        if (draw && barred(i)) return draw(i, r, c);
-        const drawn = lined
-          ? asChart(name, () => {
-              const dash = dashes[i];
-              const fromX = prior && i === 1 ? undefined : dashFrom;
-              const made = line(
-                defined({
-                  ...o,
-                  fill: shade,
-                  dash:
-                    dash != null || fromX !== undefined ? dashed(dash ?? undefined, { fromX }) : undefined,
-                  hit: hits[i] ? nearestOnLine : undefined,
-                  alpha: fade(i),
-                  width: lineWidth,
-                  ...(lineWidth === 0 && { stroke: 'transparent' }),
-                }),
-              );
-              // Keyed by the fill as a prop, not the paint made of it: an update keeps the mark as it did on 0.12.
-              return answering(i, {
-                ...made,
-                options: defined({ ...made.options, fill, dash, dashFrom: fromX }),
-              });
-            })
-          : answering(
-              i,
-              area(
-                defined({
-                  ...o,
-                  ...(stacked
-                    ? { stack: 'stack', alpha: assigned.y2 && ys.length >= 2 ? 0.5 : undefined }
-                    : {
-                        fill: ys.length >= 2 ? OVERLAPPING : ONE_AREA,
-                        stroke: colors[i]!,
-                        strokeWidth: LINE_WIDTH,
-                      }),
-                }),
-              ),
-            );
-        const own = {
-          ...(cmp && { atRows: true as const }),
-          ...(pts && pts.shape !== 'circle' && !dashes[i] && { swatch: { shape: pts.shape } }),
-          // Here, not in area(): an explicit area() keeps the clip it had on 0.18.
-          ...(!lined && !stacked && !cut && { overhang: LINE_WIDTH / 2 }),
-        };
-        // In the options too, which decide whether an update keeps the mark it replaces.
-        return Object.keys(own).length ? { ...drawn, ...own, options: { ...drawn.options, ...own } } : drawn;
-      });
-      const layered = kind === 'area' && stacked;
-      const dotted = pts
-        ? ys.flatMap((r, i) =>
-            barred(i)
-              ? []
-              : [
-                  decorOn(
-                    defined({
-                      key: `points:${layered ? 'stack:' : ''}${r.name}`,
-                      group: r.name,
-                      color: colors[i]!,
-                      yAxis: r.yAxis,
-                      alpha: fade(i),
-                      x: r.x,
-                      y: r.y,
-                      r: pts.r,
-                      shape: pts.shape,
-                      valued: cumulative ? placed[i]!.y : undefined,
-                    }),
-                    layered,
-                  ),
-                ],
-          )
-        : [];
+      const drawn = ys.map((r, i) => draw(i, r, c));
+      const dotted = pts ? ys.flatMap((r, i) => (barred(i) ? [] : [drawPoints!(i, r, c)])) : [];
       const errors = ys.flatMap((r, i) => {
         if (!r.low || !r.high) return [];
         const common = defined({
@@ -985,7 +761,9 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
 
     const ends =
       typeof spark === 'object' && spark.last && !pts
-        ? memo('last', [ys, stacked, ...colors], () => lastDots(prior ? ys.slice(0, 1) : ys, colors, stacked))
+        ? memo('last', [ys, stacked, ...colors], () =>
+            lastDots!(prior ? ys.slice(0, 1) : ys, colors, stacked),
+          )
         : [];
     const rowed = kind === 'line' || kind === 'area' || combo;
     const timed = (key: string, locale: Base['locale']) =>
@@ -1280,10 +1058,3 @@ export function xy(...[name, kind = 'line', parts]: Parted | Bare): Build<Shown<
     };
   };
 }
-
-export const lineChart = /* @__PURE__ */ easyChart('line', /* @__PURE__ */ xy('lineChart'));
-export const areaChart = /* @__PURE__ */ easyChart('area', /* @__PURE__ */ xy('areaChart', 'area'));
-export const scatterChart = /* @__PURE__ */ easyChart(
-  'scatter',
-  /* @__PURE__ */ xy('scatterChart', 'scatter'),
-);
