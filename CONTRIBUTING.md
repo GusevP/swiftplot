@@ -41,7 +41,7 @@ The budget is in `site/scripts/size/budget.json`. `pnpm size` fails when an entr
 
 ## The size of a chart
 
-Each chart of `swiftplot/charts` has a budget in the same file, for a page that imports it alone, as do a line with a bar chart (`line-bar-charts`), every chart together (`all-charts`) and the three files of `dist/cdn/`, which carry every chart. They are checked and lowered as `plot-line` is, but a change may raise one without the owner's approval: edit `budget.json` in the same commit and name the raise in the changelog. A new chart comes with its entry, `site/scripts/size/<kind>-chart.js`, its budget and its row in the README.
+Each chart of `swiftplot/charts` has a budget in the same file, for a page that imports it alone, as do a line with a bar chart (`line-bar-charts`), every chart together (`all-charts`) and the three files of `dist/cdn/`. They are checked and lowered as `plot-line` is, but a change may raise one without the owner's approval: edit `budget.json` in the same commit and name the raise in the changelog. A new chart comes with its entry, `site/scripts/size/<kind>-chart.js`, its budget and its row in the README.
 
 ## A new mark
 
