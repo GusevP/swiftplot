@@ -43,6 +43,10 @@ export type Drawing = {
   labels: boolean | ((v: number, source?: number) => string) | undefined;
   /** What `text` was given as an object. */
   shaped: BarText | undefined;
+  /** Its `rotate`, `overlap` and `at`, as the marks are keyed. */
+  rotate: BarText['rotate'];
+  overlap: BarText['overlap'];
+  textAt: BarText['at'];
   number: (v: number) => string;
   formatOn: (axis: OnAxis) => (v: number) => string;
   /** The mark of series `i`, silenced where its `hit` is false. */

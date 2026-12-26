@@ -14329,6 +14329,34 @@ test("barChart text: { overlap: 'drop' } hands the bars textOverlap and drops cr
   expect(barTexts(el).map(l => l.mid)).toEqual([45, 105, 165]);
 });
 
+test('barChart draws every series with the text.rotate, text.overlap and text.at its marks are keyed by', () => {
+  // Validation reads each once and the key once; a read after those would draw what the key does not name.
+  const turning = (first: unknown, later: unknown) => {
+    let reads = 0;
+    return { enumerable: true, get: () => (++reads > 2 ? later : first) };
+  };
+  const text = Object.defineProperties(
+    {},
+    { rotate: turning(0, 45), overlap: turning(undefined, 'drop'), at: turning('end', 'cap') },
+  );
+  const { marks } = barChart.spec({
+    data: ['p', 'q'].map(s => ({ c: 'a', s, v: 5, lo: 3, hi: 8 })),
+    x: 'c',
+    y: 'v',
+    series: 's',
+    errorBars: { low: 'lo', high: 'hi' },
+    text,
+  } as never);
+  const said = marks
+    .filter(m => m.type === 'bar')
+    .map(m => m.options as BarOptions)
+    .map(o => [o.textRotate, o.textOverlap, o.textAt]);
+  expect(said).toEqual([
+    [0, undefined, undefined],
+    [0, undefined, undefined],
+  ]);
+});
+
 test('barChart update() of text.at, text.rotate or text.overlap lays the labels out as a chart mounted with it, and back', () => {
   const css = (el: HTMLElement) => labelsIn(el).map(d => d.style.cssText);
   const eight = Array.from({ length: 8 }, (_, i) => ({ c: `c${i}`, v: 1234 }));

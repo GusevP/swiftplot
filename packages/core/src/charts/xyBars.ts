@@ -158,8 +158,7 @@ function sampled(
 export function drawBars(i: number, r: Placed, drawing: Drawing): Mark {
   const { combo, assigned, length, slotted, lying, stacked, cumulative, stacks, colors, tints } = drawing;
   const { barWidth, barRadius, maxBarWidth, hoverColor, room } = drawing;
-  const { labels, shaped, number, formatOn, answering } = drawing;
-  const { rotate, overlap, at: textAt } = shaped ?? {};
+  const { labels, shaped, rotate, overlap, textAt, number, formatOn, answering } = drawing;
   // The format a label is written in where it is the library's, which the step may call with the value axis' ends.
   const builtIn = (axis: 'y' | 'y2' | undefined) => {
     const f = labels === true ? formatOn(axis) : labels;
