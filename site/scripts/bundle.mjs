@@ -2,7 +2,6 @@ import { resolve } from 'node:path';
 
 import { build } from 'vite';
 
-/** Where each entry pnpm size measures is a file. */
 export const entries = resolve(import.meta.dirname, 'size');
 
 /**

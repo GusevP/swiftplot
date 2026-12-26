@@ -20,6 +20,10 @@ const stories = entries(
   import.meta.glob<Omit<Guide, 'id'>>('../src/content/stories/*.mdx', { eager: true, import: 'frontmatter' }),
 );
 
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const full = read('../../llms-full.txt');
+const explicit = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))!;
+
 const site = new URL('https://swiftplot.dev');
 const text = llms(site, guides, stories);
 const links = [...text.matchAll(/^- \[[^\]]+\]\(([^)]+)\): \S/gm)].map(m => m[1]);
@@ -93,7 +97,6 @@ test('the links an assistant reads for the look say that every part of it is a p
 });
 
 test('the Interaction guide and llms-full.txt place a loupe by the function the example runs', () => {
-  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
   const example = read('../src/examples/scripted/card-and-loupe/chart.js');
   const [clear] = /^const clear = [\s\S]*?^};$/m.exec(example.replace('export const clear', 'const clear'))!;
   for (const path of ['../src/content/guides/interaction.mdx', '../../llms-full.txt'])
@@ -108,18 +111,15 @@ test('the Interaction guide and llms-full.txt place a loupe by the function the 
 });
 
 test('llms-full.txt has linked charts of 0.23: the sync prop with its import, and linked() without one', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   const row = props.split('\n').find(line => line.startsWith('| `sync` |'))!;
   for (const words of ["import 'swiftplot/sync'", 'swiftplot/element/all', 'drawn unlinked'])
     expect(row).toContain(words);
-  const explicit = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))!;
   expect(explicit).toContain('needs no import of `swiftplot/sync`');
 });
 
 test("the small line chart of llms-full.txt is the example's, with the sizes measured", () => {
-  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const section = read('../../llms-full.txt').split('\n### A small line chart\n')[1]!.split('\n### ')[0]!;
+  const section = full.split('\n### A small line chart\n')[1]!.split('\n### ')[0]!;
   expect(section).toContain(`${sizes['small-line'].toFixed(1)} KB gzip`);
   expect(section).toContain(`is ${sizes['line-chart'].toFixed(1)} KB`);
   const example = read('../src/examples/scripted/small-line/chart.js');
@@ -128,20 +128,15 @@ test("the small line chart of llms-full.txt is the example's, with the sizes mea
 });
 
 test('llms-full.txt points to the weather story before its first section', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   expect(full.split('\n## ')[0]).toContain('https://swiftplot.dev/stories/weather');
 });
 
 test('llms-full.txt gives the explicit API the overlay, its callbacks and the axis rule of onLayout', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
-  const section = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'));
   for (const name of ['overlay', 'onLayout', 'onHover', 'to', 'from'])
-    expect(section).toContain(`\`${name}\``);
+    expect(explicit).toContain(`\`${name}\``);
 });
 
 test('llms-full.txt gives the explicit API the imports of 0.13 and none of the spellings they replace', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
-  const section = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))!;
   for (const name of [
     'onHover(cb)',
     'onClick(cb)',
@@ -154,15 +149,14 @@ test('llms-full.txt gives the explicit API the imports of 0.13 and none of the s
     'webgl',
     'arranger',
   ])
-    expect(section).toContain(name);
-  expect(section).toContain('dashed([4, 4], { fromX: x })');
-  expect(section).toContain('ticked(axis, { step })');
+    expect(explicit).toContain(name);
+  expect(explicit).toContain('dashed([4, 4], { fromX: x })');
+  expect(explicit).toContain('ticked(axis, { step })');
   for (const old of ["'smooth'", 'dashFrom', 'hit: true', "align: 'zero'", 'step?'])
-    expect(section).not.toContain(old);
+    expect(explicit).not.toContain(old);
 });
 
 test('llms-full.txt has a section for each feature of 0.7, a Testing section, and their props in the props table', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   for (const heading of [
     '### Series labels, a donut centre, a number locale',
     '### Keyboard and screen readers',
@@ -177,7 +171,6 @@ test('llms-full.txt has a section for each feature of 0.7, a Testing section, an
 });
 
 test('llms-full.txt has a section for bar labels and lying bars, and the props of 0.8 in the props table', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   for (const heading of ['### Labels on bars', '### Bars lying down'])
     expect(full).toContain(`\n${heading}\n`);
   expect(full.split('\n### Bars lying down\n')[1]!.split('```')[0]).toContain('horizontal: true');
@@ -187,7 +180,6 @@ test('llms-full.txt has a section for bar labels and lying bars, and the props o
 });
 
 test('llms-full.txt has a section for colours and a font from CSS, with every variable and refresh()', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   const section = full.split('\n### Colours and a font from CSS\n')[1]!.split('\n### ')[0];
   for (const name of ['text', 'muted', 'grid', 'surface', 'border', 'color-1', 'font-size'])
     expect(section).toContain(`--swiftplot-${name}`);
@@ -196,7 +188,6 @@ test('llms-full.txt has a section for colours and a font from CSS, with every va
 });
 
 test('llms-full.txt says where the installed copy is, has the props of 0.9 in the props tables and a dashboard section', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   expect(full.split('\n## ')[0]).toContain('`node_modules/swiftplot/llms-full.txt`');
   expect(full).toContain('\n### A dashboard in Next.js\n');
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0];
@@ -205,7 +196,6 @@ test('llms-full.txt says where the installed copy is, has the props of 0.9 in th
 });
 
 test('llms-full.txt has the props of 0.10 in the props tables and a recipe each for a survival curve and a compared period', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   for (const heading of ["### A survival curve's tooltip", '### Compare with the previous period'])
     expect(full).toContain(`\n${heading}\n`);
   const survival = full.split("\n### A survival curve's tooltip\n")[1]!.split('```')[1];
@@ -226,7 +216,6 @@ test('llms-full.txt has the props of 0.10 in the props tables and a recipe each 
 });
 
 test('llms-full.txt has the props of 0.11: tooltip on <Plot> and mount(), tickWidth, yAxis.reverse and the text of an error bar', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   expect(props).toContain('| `tickWidth` |');
   expect(props.split('\n').find(row => row.startsWith('| `yAxis` |'))).toContain('reverse');
@@ -236,7 +225,6 @@ test('llms-full.txt has the props of 0.11: tooltip on <Plot> and mount(), tickWi
 });
 
 test('llms-full.txt has the tooltip of 0.16: valueFormat, a title and rows, after and missing, and the bar column', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   const row = (name: string) => props.split('\n').find(line => line.startsWith(`| \`${name}\` |`))!;
   for (const axis of ['xAxis', 'yAxis']) expect(row(axis)).toContain('valueFormat');
@@ -247,7 +235,6 @@ test('llms-full.txt has the tooltip of 0.16: valueFormat, a title and rows, afte
 });
 
 test('llms-full.txt has the loupe of 0.17: the prop, its import and loupe() in use', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   const row = props.split('\n').find(line => line.startsWith('| `loupe` |'))!;
   for (const text of [
@@ -256,12 +243,10 @@ test('llms-full.txt has the loupe of 0.17: the prop, its import and loupe() in u
     '{ zoom, size, parts, place, caption, badge }',
   ])
     expect(row).toContain(text);
-  const explicit = full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))!;
   expect(explicit).toContain('loupe({ zoom, size, mode, parts, place, caption, badge })');
 });
 
 test('llms-full.txt has the geometry of 0.21: the prop, its import, what each kind gives and geometry() in use', () => {
-  const full = readFileSync(new URL('../../llms-full.txt', import.meta.url), 'utf8');
   const of = (heading: string) => full.split(`\n${heading}\n`)[1]!.split(/\n##+ /)[0]!;
   const row = of('### Every prop (there are no others)')
     .split('\n')
@@ -289,9 +274,7 @@ test('llms-full.txt has the geometry of 0.21: the prop, its import, what each ki
     expect(section).toContain(text);
   expect(full).toContain('`(layout, hover, geometry) => nodes`');
   expect(full).toContain('v-slot="{ layout, hover, geometry }"');
-  expect(full.split(/^(?=## )/m).find(s => s.startsWith('## 5. The explicit API'))).toContain(
-    'use: [geometry(report)]',
-  );
+  expect(explicit).toContain('use: [geometry(report)]');
 });
 
 test('/llms-full.txt is the root llms-full.txt byte for byte', async () => {

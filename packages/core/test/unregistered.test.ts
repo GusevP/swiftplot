@@ -22,6 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const spyErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 const CORNER = { size: [60, 40], place: 'top-left' } as const;
 const ROOMY = { width: 400, height: 300, animate: false };
 const data = [
@@ -32,7 +33,7 @@ const told = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.filter(([m]) => String(m).includes("loupe needs import 'swiftplot/loupe'")).length;
 
 test('loupe: true without swiftplot/loupe tells it once a chart and shows the tooltip with no loupe', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const el = host();
   const c = lineChart(el, { data, x: 'x', y: 'v', ...ROOMY, loupe: true });
   expect(error).toHaveBeenCalledTimes(1);
@@ -54,7 +55,7 @@ test('loupe: true without swiftplot/loupe tells it once a chart and shows the to
 });
 
 test("without swiftplot/loupe the prop's own checks still throw", () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  spyErrors();
   const props = { data, x: 'x', y: 'v', ...ROOMY };
   expect(() => lineChart(host(), { ...props, loupe: 'x' } as never)).toThrow(
     'lineChart: loupe takes true, false or an object',
@@ -71,7 +72,7 @@ test("without swiftplot/loupe the prop's own checks still throw", () => {
 });
 
 test('without swiftplot/loupe a loupe the chart refuses throws its own error and tells nothing', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   expect(() => pieChart(host(), { data, label: 'x', value: 'v', ...ROOMY, loupe: true } as never)).toThrow(
     'pieChart: loupe does not apply, as there are no axes',
   );
@@ -90,7 +91,7 @@ const explicit = () => ({
 });
 
 test('mount() tells a loupe without swiftplot/loupe, unless the app brings loupe() in use, which shows', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const brought = host();
   mount(brought, { ...explicit(), loupe: true, use: [loupe(CORNER)] });
   expect(told(error)).toBe(0);
@@ -105,7 +106,7 @@ test('mount() tells a loupe without swiftplot/loupe, unless the app brings loupe
 });
 
 test("onGeometry without swiftplot/geometry tells it once a chart, set at first or later, and a wrapper's own never", () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const onGeometry = vi.fn();
   const c = barChart(host(), { data, x: 'x', y: 'v', ...ROOMY, onGeometry });
   expect(error.mock.calls).toEqual([
@@ -127,7 +128,7 @@ test("onGeometry without swiftplot/geometry tells it once a chart, set at first 
 });
 
 test('onGeometry without swiftplot/geometry tells nothing on a chart without axes, until it has some', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const onGeometry = vi.fn();
   pieChart(host(), { data: [1, 2], ...ROOMY, onGeometry }).update({ data: [2, 1] });
   pieChart.spec({ data: [1, 2], onGeometry });
@@ -210,7 +211,7 @@ const rootOf = (el: HTMLElement) => el.querySelector('swift-plot')?.shadowRoot?.
 test.each(DOORS)(
   'sync without swiftplot/sync on %s is told once and draws a chart that shares no pointer',
   (_, name, draw) => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = spyErrors();
     const [a, b] = [host(), host()];
     for (const el of [a, b]) draw(el, { sync: 'apart' });
     expect(error.mock.calls).toEqual([[`${name}: ${UNLINKED}`], [`${name}: ${UNLINKED}`]]);
@@ -220,7 +221,7 @@ test.each(DOORS)(
 );
 
 test('sync without swiftplot/sync is told once a chart, given at first or later, and not where it is left out', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const chart = lineChart(host(), days);
   chart.update({ sync: undefined });
   chart.update({ sync: null } as never);
@@ -236,7 +237,7 @@ test('sync without swiftplot/sync is told once a chart, given at first or later,
 });
 
 test('without swiftplot/sync a sync the chart refuses throws its own error and tells nothing', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const shape = 'sync takes a string, a link from sync() or { key, view }';
   const none = 'sync does not apply, as there is no x axis';
   const by = { key: 'apart', by: Number };
@@ -257,7 +258,7 @@ test('without swiftplot/sync a sync the chart refuses throws its own error and t
 });
 
 test('linked() in use needs no swiftplot/sync', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const [a, b] = [host(), host()];
   for (const el of [a, b]) mount(el, { ...explicit(), use: [linked('own')] });
   hover(a, 200, 150);
@@ -335,7 +336,7 @@ test('swiftplot/geometry loaded after a chart gives it geometryOf() from an upda
 });
 
 test('swiftplot/sync loaded after the charts links each at its next update, telling the window to the new onViewChange alone', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const shared = { ...days, zoom: true, sync: { key: sync(), view: true } };
   const late = (own: object = {}) => {
     const el = host();

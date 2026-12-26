@@ -642,7 +642,7 @@ export function xy(
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
     const written = isBar ? p.text : undefined;
     const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
-    const labels: boolean | ((v: number, source?: number) => string) | undefined = shaped
+    const labels: Drawing['labels'] = shaped
       ? ((numberOptions(format) ? formatter(`${name}: text.format`, format, p.locale, memo) : format) ?? true)
       : (written as Exclude<typeof written, BarText>);
     const ids = ys.map(r => r.name);

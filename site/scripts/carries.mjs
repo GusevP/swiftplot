@@ -40,9 +40,12 @@ const draws = {
   'bar-chart': ['bar'],
   'combo-chart': ['line', 'bar', 'dots'],
 };
+const drawn = [...new Set(Object.values(draws).flat())];
+// Only `swiftplot/sync` brings linked charts, and a page that has it must keep what it registers.
+const linked = 'linked: one per chart';
 for (const [entry, brings] of Object.entries(draws)) {
   const code = (await bundle(entry)).join('\n');
-  const carried = ['line', 'area', 'bar', 'dots', 'ticks'].filter(type => begun(type).test(code));
+  const carried = drawn.filter(type => begun(type).test(code));
   console.log(`${entry}: ${carried.join(', ')}`);
   for (const type of brings)
     if (!carried.includes(type))
@@ -50,22 +53,11 @@ for (const [entry, brings] of Object.entries(draws)) {
   for (const type of carried)
     if (!brings.includes(type))
       wrong.push(`${entry} carries the mark ${type}: does charts/xy.ts, or its part, import what draws it?`);
+  if (code.includes(linked))
+    wrong.push(`${entry} carries linked charts, which only swiftplot/sync may bring`);
 }
-// Only `swiftplot/sync` brings linked charts, and a page that has it must keep what it registers.
-const linked = 'linked: one per chart';
-for (const [entry, brings] of [
-  ['line-chart', false],
-  ['element-all', true],
-]) {
-  const carried = (await bundle(entry)).join('\n').includes(linked);
-  console.log(`${entry}: ${carried ? 'linked charts' : 'no linked charts'}`);
-  if (carried !== brings)
-    wrong.push(
-      brings
-        ? `${entry} lost linked charts: is dist/syncing.js among the core's sideEffects?`
-        : `${entry} carries linked charts, which only swiftplot/sync may bring`,
-    );
-}
+if (!(await bundle('element-all')).join('\n').includes(linked))
+  wrong.push("element-all lost linked charts: is dist/syncing.js among the core's sideEffects?");
 if (wrong.length) {
   console.error(wrong.join('\n'));
   process.exit(1);

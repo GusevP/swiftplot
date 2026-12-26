@@ -25,11 +25,10 @@
 ### Docs
 
 - Small charts, a new guide: a line chart from `plot()` with a tooltip and keyboard access in 23.2 KB, what each further import adds, and when `lineChart` is the better choice. Its chart is an example too, A small line chart, and `llms-full.txt` has it.
-- Interaction, React and Vue, Custom element, Marks and plot(), From Recharts, the two linked examples and `llms-full.txt` show `import 'swiftplot/sync'` beside the `sync` prop.
 
 ### Migration notes
 
-- Search your app for `sync=`, `:sync=`, `sync:` and `"sync"`. If a chart takes it, add `import 'swiftplot/sync'` beside the import of the charts. No other code changes.
+- Search your app for `sync=`, `:sync=`, `sync:` and `"sync"`. If a chart takes it, add the import shown above. No other code changes.
 
 ## 0.22.0 - 2026-12-26
 
