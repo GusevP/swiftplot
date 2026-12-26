@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.23.0 - 2026-12-26
+
 ### Behaviour that changes
 
 - Linked charts need an import. An app that gives `sync` to a chart from data or its `.spec()`, `mount()`, `mountBare()`, `<Plot>`, `<BarePlot>` or a `<swift-plot>` set up with `define()` adds one line, once:
