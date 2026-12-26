@@ -30,6 +30,23 @@ for (const entry of Object.keys(marks)) {
     if (type !== marks[entry])
       wrong.push(`${entry} carries the mark ${type}: is a call at the top of its module not marked pure?`);
 }
+// The charts of one x and its y share a builder, which must not bring bars where none are drawn.
+for (const [entry, brings] of [
+  ['line-chart', false],
+  ['area-chart', false],
+  ['scatter-chart', false],
+  ['bar-chart', true],
+  ['combo-chart', true],
+]) {
+  const carried = made('bar').test((await bundle(entry)).join('\n'));
+  console.log(`${entry}: ${carried ? 'bars' : 'no bars'}`);
+  if (carried !== brings)
+    wrong.push(
+      brings
+        ? `${entry}: its bars are not found, so this check would miss them elsewhere`
+        : `${entry} carries bars: does charts/xy.ts import marks/bar.ts or charts/xyBars.ts?`,
+    );
+}
 // Only `swiftplot/sync` brings linked charts, and a page that has it must keep what it registers.
 const linked = 'linked: one per chart';
 for (const [entry, brings] of [

@@ -5,6 +5,7 @@
 ### Behaviour that changes
 
 - CI holds `cdn/swiftplot.js` at 92,363 B gzipped, where 0.22.0 held it at 92,360: a helper that the loupe and `linked()` share moved into a file of its own.
+- CI holds `cdn/swiftplot.charts.js` and `cdn/swiftplot.charts.global.js` at 134,355 and 134,379 B gzipped, where 0.22.0 held them at 134,231 and 134,283. The bars moved out of the code that the line, area and scatter charts share, so those three carry none, and handing the bars over costs a page that draws them a little: the limits of `bar-chart`, `line-bar-charts` and `all-charts` are raised by 536, 548 and 331 B, to 87,516, 87,553 and 112,855 B.
 
 ## 0.22.0 - 2026-12-26
 

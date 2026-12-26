@@ -52,7 +52,7 @@ import { boxPlotChart, buildBoxPlot, buildHistogram, histogramChart } from '../s
 import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap.js';
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
-import { xy } from '../src/charts/xy.js';
+import { xy } from './helpers.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
 import { kindsOf } from '../src/features/kinds.js';
