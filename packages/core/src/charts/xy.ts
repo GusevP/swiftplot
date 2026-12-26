@@ -41,7 +41,7 @@ import {
   zoneOfX,
   type Shown,
 } from './build.js';
-import type { Build } from './controller.js';
+import type { Build, Built } from './controller.js';
 import {
   asChart,
   bandTitle,
@@ -57,7 +57,7 @@ import {
   topDown,
   valueText,
 } from './defaults.js';
-import { assign, keysOf, list, type Field, type FieldProps, type Series } from './fields.js';
+import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { registry } from './registry.js';
 import type {
   Axes,
@@ -294,9 +294,211 @@ function overlays(
 const BAR_RADIUS = 4;
 const LONE_BAR = 0.62;
 
+type Kind = 'line' | 'area' | 'scatter' | 'bar' | 'combo';
+type Given = Shown<XyProps>;
+type Tip = Exclude<NonNullable<Given['tooltip']>, boolean>;
+
+const hitOf = (g: unknown) =>
+  typeof g === 'object' && g !== null ? (g as { hit?: unknown }).hit : undefined;
+
+/** Throws on wrong options of the dots, the lines and `hit`. */
+function checkMarks(
+  name: string,
+  p: Given,
+  scatter: boolean,
+  ticked: boolean,
+  lined: boolean,
+  rField: unknown,
+): void {
+  for (const [prop, on] of [
+    ['a field of r', rField !== undefined],
+    ['ring', p.ring !== undefined],
+    ['shapes', p.shapes !== undefined],
+  ] as const)
+    if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
+  if (scatter && p.tickWidth !== undefined) {
+    if (!ticked) throw new Error(`${name}: tickWidth applies to shape 'tick' only`);
+    asChart(name, () => widthOf('tickWidth', p.tickWidth));
+  }
+  for (const g of [p, ...list(p.y), ...list(p.y2)]) {
+    const hit = hitOf(g);
+    if (hit !== undefined && typeof hit !== 'boolean') throw new Error(`${name}: hit takes true or false`);
+  }
+  if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
+}
+
+function checkBars(name: string, p: Given, lying: boolean, tip: Tip | undefined): void {
+  if (!lying && p.yAxis?.reverse) throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
+  const across = lying ? 'yAxis' : 'xAxis';
+  if (p[across] && p[across].ticks !== undefined)
+    throw new Error(`${name}: ${across}.ticks does not apply to bars' categories`);
+  if (p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
+  if (lying && (list(p.y2).length || p.y2Axis !== undefined))
+    throw new Error(
+      `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
+    );
+  const byX =
+    lying && tip
+      ? tip.mode === 'x'
+        ? "mode 'x'"
+        : BY_X.find(k => (tip as Record<string, unknown>)[k] !== undefined)
+      : undefined;
+  if (byX)
+    throw new Error(`${name}: tooltip: ${byX} does not apply to horizontal bars, which show what is nearest`);
+}
+
+function checkGroup(
+  name: string,
+  p: Given,
+  field: string | undefined,
+  combo: boolean,
+  barred: (i: number) => boolean,
+  spread: boolean,
+): void {
+  if (!p.stack) throw new Error(`${name}: group needs stack: true. Pass stack: true, or leave out group.`);
+  if (field !== undefined && p.series === undefined)
+    throw new Error(
+      `${name}: group as a field needs series. Pass group as an object by series id${combo ? '' : ', or series'}.`,
+    );
+  const y2Bars = list(p.y2).some((_, j) => barred(list(p.y).length + j));
+  const off = spread ? 'errorBars' : y2Bars ? (combo ? 'y2Bars' : 'y2') : undefined;
+  if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
+}
+
+/** Throws on options that do not go with the fields; gives back whether the error bars' cap is a share of the bar. */
+function checkRows(
+  name: string,
+  kind: Kind,
+  p: Given,
+  assigned: Assigned,
+  spread: Given['errorBars'],
+  color: Given['color'],
+  stacked: boolean,
+  cumulative: boolean,
+  barred: (i: number) => boolean,
+): boolean {
+  if (spread && cumulative)
+    throw new Error(`${name}: errorBars do not apply to running totals. Leave out cumulative or errorBars.`);
+  if (spread && stacked && assigned.ys.length > 1)
+    throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
+  const byShare = typeof spread?.cap === 'string' && PERCENT.test(spread.cap);
+  if (byShare && kind !== 'bar') throw new Error(`${name}: errorBars.cap takes a percent only on bars`);
+  if (spread)
+    strokes(
+      `${name}: errorBars.`,
+      byShare ? undefined : spread.cap,
+      spread.width,
+      kind === 'bar' ? ", or a percent from '0%' to '100%'" : '',
+    );
+  hoverColorOf(name, spread?.color, 'errorBars.color');
+  if (
+    color !== undefined &&
+    stacked &&
+    p.series === undefined &&
+    Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1
+  )
+    throw new Error(
+      `${name}: color does not apply to several y stacked, as a row would paint its whole stack alike. Leave out color or stack, or pass one y.`,
+    );
+  if (stacked && new Set(assigned.ys.filter((_, i) => barred(i)).map(r => r.yAxis)).size > 1)
+    throw new Error(
+      `${name}: stack does not apply to bars on both y and y2. Leave out stack or ${kind === 'bar' ? 'y2' : 'y2Bars'}.`,
+    );
+  return byShare;
+}
+
+/** An axis of values, y or y2, in numbers or on a log scale. */
+function valueAxis(
+  name: string,
+  kind: Kind,
+  p: Given,
+  role: 'yAxis' | 'y2Axis',
+  own: { label: string; titled?: true },
+  textY = false,
+): Axis & { col?: LogAxis['col'] } {
+  const a = p[role];
+  if (a?.scale !== 'log') return linear(a, own.label, own.titled);
+  const onY = list(p.y).length;
+  const barsOn = role === 'yAxis' ? p.barred?.slice(0, onY) : p.barred?.slice(onY);
+  if (kind === 'area' || kind === 'bar' || barsOn?.includes(true))
+    throw new Error(
+      `${name}: ${role}.scale 'log' does not apply, as ${kind === 'area' ? 'area' : 'bar'}s start at zero, which it cannot show`,
+    );
+  for (const k of ['step', 'integer', 'maxTicks'] as const)
+    if (a[k] !== undefined && a[k] !== false)
+      throw new Error(`${name}: ${role}.${k} does not apply to a log scale`);
+  if (textY) throw new Error(`${name}: yAxis.scale 'log' does not apply to a text y`);
+  const { domain } = a;
+  closed(domain, `${name}: ${role}.domain`, 'a log scale');
+  if (Array.isArray(domain) && !domain.every(v => v > 0 && v < Infinity))
+    throw new Error(`${name}: ${role}.domain must be above zero and finite on a log scale`);
+  const t = titleFrom(a.label, own.label, own.titled);
+  return { ...log(defined({ label: t.label, domain, format: a.format, fit: a.fit })), ...t };
+}
+
+/** The x of the row nearest v, the lower of two as near. */
+function nearestX(ys: Series[], v: number): number | undefined {
+  let best: number | undefined;
+  for (const { x } of ys) {
+    const own = x[nearest(x, v)];
+    if (
+      own !== undefined &&
+      (best === undefined ||
+        Math.abs(own - v) < Math.abs(best - v) ||
+        (Math.abs(own - v) === Math.abs(best - v) && own < best))
+    )
+      best = own;
+  }
+  return best;
+}
+
+/** The rows of the data behind a mark's own. */
+function sourceRows(
+  assigned: Assigned,
+  ys: Series[],
+  placed: Series[],
+  cumulative: boolean,
+  combo: boolean,
+  barred: (i: number) => boolean,
+  length: number,
+): Pick<Built, 'rowOf' | 'rowsOf'> {
+  const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
+  const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
+  const rowsOf = (m: Mark) => {
+    const i = seriesAt(m);
+    if (i < 0) return ys[errorsAt(m)]?.rows;
+    // A combo's bars already number their rows as the data does.
+    return (combo && barred(i)) || ys[i]!.rows;
+  };
+  return {
+    rowOf: (m, row) => {
+      const rows = rowsOf(m);
+      return rows === true ? row : rows?.[row];
+    },
+    rowsOf: m => {
+      const rows = rowsOf(m);
+      const i = cumulative ? seriesAt(m) : -1;
+      if (rows === true) return registry.geometry?.combo(assigned, i, length, whole);
+      // Of an error bar too, whose `point` is the middle of its ends where the row has no value.
+      const own = i >= 0 ? placed[i]!.y : assigned.lying ? undefined : placed[errorsAt(m)]?.y;
+      return { rows, columns: { own } };
+    },
+  };
+}
+
+/** The ids with the last stack first, those of a stack kept in its order: lying bars turned over stand bottom-up. */
+function turned(ids: string[], stackOf: (id: string, i: number) => string): string[] {
+  const slots = new Map<string, string[]>();
+  ids.forEach((id, i) => {
+    const key = stackOf(id, i);
+    slots.set(key, [...(slots.get(key) ?? []), id]);
+  });
+  return [...slots.values()].reverse().flat();
+}
+
 export function xy(
   name: string,
-  kind: 'line' | 'area' | 'scatter' | 'bar' | 'combo',
+  kind: Kind,
   {
     checkText,
     checkPoints,
@@ -310,85 +512,42 @@ export function xy(
     placeErrors,
     shadeOf,
   }: Parts,
-): Build<Shown<XyProps>> {
+): Build<Given> {
+  const isBar = kind === 'bar';
   return (p, { source: s, theme, palette, memo, zoneMoves, local }) => {
-    const zone = zoneOfX(name, p.xAxis, kind === 'bar');
+    const zone = zoneOfX(name, p.xAxis, isBar);
     const keyed = zoneKey(zone, zoneMoves);
     const scatter = kind === 'scatter';
     const rField = typeof p.r === 'number' ? undefined : p.r;
     const ticked = scatter && p.shape === 'tick';
-    for (const [prop, on] of [
-      ['a field of r', rField !== undefined],
-      ['ring', p.ring !== undefined],
-      ['shapes', p.shapes !== undefined],
-    ] as const)
-      if (ticked && on) throw new Error(`${name}: ${prop} does not apply to shape 'tick'`);
-    if (scatter && p.tickWidth !== undefined) {
-      if (!ticked) throw new Error(`${name}: tickWidth applies to shape 'tick' only`);
-      asChart(name, () => widthOf('tickWidth', p.tickWidth));
-    }
     const lined = kind === 'line' || kind === 'combo';
-    const hitOf = (g: unknown) =>
-      typeof g === 'object' && g !== null ? (g as { hit?: unknown }).hit : undefined;
-    for (const g of [p, ...list(p.y), ...list(p.y2)]) {
-      const hit = hitOf(g);
-      if (hit !== undefined && typeof hit !== 'boolean') throw new Error(`${name}: hit takes true or false`);
-    }
-    if (lined && p.lineWidth !== undefined) asChart(name, () => widthOf('lineWidth', p.lineWidth));
-    const lying = kind === 'bar' && !!p.horizontal;
+    checkMarks(name, p, scatter, ticked, lined, rField);
+    const lying = isBar && !!p.horizontal;
     const asked = p.tooltip;
     const tip = typeof asked === 'object' && asked !== null && !Array.isArray(asked) ? asked : undefined;
     // Upright bars read their column, unless the app asks for the bar nearest, by mode or by a text of its own.
     const column =
-      kind === 'bar' &&
+      isBar &&
       !lying &&
       (tip?.mode === undefined
         ? (tip as { text?: unknown } | undefined)?.text === undefined
         : tip.mode !== 'nearest');
-    if (kind === 'bar' && !lying && p.yAxis?.reverse)
-      throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
-    const across = lying ? 'yAxis' : 'xAxis';
-    if (kind === 'bar' && p[across] && p[across].ticks !== undefined)
-      throw new Error(`${name}: ${across}.ticks does not apply to bars' categories`);
-    if (kind === 'bar' && p.follow !== undefined) throw new Error(`${name}: follow does not apply to bars`);
-    if (lying && (list(p.y2).length || p.y2Axis !== undefined))
-      throw new Error(
-        `${name}: horizontal does not apply with y2 or y2Axis, as lying bars have one value axis`,
-      );
-    const byX =
-      lying && tip
-        ? tip.mode === 'x'
-          ? "mode 'x'"
-          : BY_X.find(k => (tip as Record<string, unknown>)[k] !== undefined)
-        : undefined;
-    if (byX)
-      throw new Error(
-        `${name}: tooltip: ${byX} does not apply to horizontal bars, which show what is nearest`,
-      );
-    const barred = (i: number) => kind === 'bar' || !!p.barred?.[i];
+    if (isBar) checkBars(name, p, lying, tip);
+    const barred = (i: number) => isBar || !!p.barred?.[i];
     const combo = kind === 'combo';
-    const capping = (kind === 'bar' || combo) && p.maxBarWidth !== undefined;
+    const boxed = isBar || combo;
+    const capping = boxed && p.maxBarWidth !== undefined;
     if (capping) asChart(name, () => widthOf('maxBarWidth', p.maxBarWidth));
-    if ((kind === 'bar' || combo) && p.radius !== undefined) asChart(name, () => widthOf('radius', p.radius));
-    const hoverColor = kind === 'bar' || combo ? p.hoverColor : undefined;
+    if (boxed && p.radius !== undefined) asChart(name, () => widthOf('radius', p.radius));
+    const hoverColor = boxed ? p.hoverColor : undefined;
     hoverColorOf(name, hoverColor);
     const shaped = checkText?.(name, p.text);
     const pts = checkPoints?.(name, p.points);
     const spread = kind === 'area' ? undefined : p.errorBars;
-    const color = kind === 'bar' ? p.color : undefined;
-    const group = (kind === 'bar' || combo ? p.group : undefined) ?? undefined;
+    const color = isBar ? p.color : undefined;
+    const group = (boxed ? p.group : undefined) ?? undefined;
     const field = typeof group === 'string' ? group : undefined;
-    if (group !== undefined) {
-      if (!p.stack)
-        throw new Error(`${name}: group needs stack: true. Pass stack: true, or leave out group.`);
-      if (field !== undefined && p.series === undefined)
-        throw new Error(
-          `${name}: group as a field needs series. Pass group as an object by series id${combo ? '' : ', or series'}.`,
-        );
-      const y2Bars = list(p.y2).some((_, j) => barred(list(p.y).length + j));
-      const off = spread ? 'errorBars' : y2Bars ? (combo ? 'y2Bars' : 'y2') : undefined;
-      if (off) throw new Error(`${name}: group does not apply with ${off}. Leave out group or ${off}.`);
-    }
+    if (group !== undefined) checkGroup(name, p, field, combo, barred, !!spread);
     const compare = compared && p.compare != null ? p.compare : undefined;
     const days = compare && checkCompare!(name, p, compare.days);
     const assigned = memo(
@@ -413,42 +572,14 @@ export function xy(
           { ...p, group: field, errorBars: spread, color, xAxis: inZone(zone) },
           scatter ? 'scatter' : 'xy',
           name,
-          kind === 'bar',
+          isBar,
         ),
     );
     const stacked = kind !== 'line' && !scatter && !!p.stack;
     const cumulative = !scatter && !!p.cumulative;
-    if (spread && cumulative)
-      throw new Error(
-        `${name}: errorBars do not apply to running totals. Leave out cumulative or errorBars.`,
-      );
-    if (spread && stacked && assigned.ys.length > 1)
-      throw new Error(`${name}: errorBars do not apply to stacked bars. Leave out stack or errorBars.`);
-    const byShare = typeof spread?.cap === 'string' && PERCENT.test(spread.cap);
-    if (byShare && kind !== 'bar') throw new Error(`${name}: errorBars.cap takes a percent only on bars`);
-    if (spread)
-      strokes(
-        `${name}: errorBars.`,
-        byShare ? undefined : spread.cap,
-        spread.width,
-        kind === 'bar' ? ", or a percent from '0%' to '100%'" : '',
-      );
-    hoverColorOf(name, spread?.color, 'errorBars.color');
-    if (
-      color !== undefined &&
-      stacked &&
-      p.series === undefined &&
-      Math.max(assigned.ys.length, list(p.y).length + list(p.y2).length) > 1
-    )
-      throw new Error(
-        `${name}: color does not apply to several y stacked, as a row would paint its whole stack alike. Leave out color or stack, or pass one y.`,
-      );
-    if (stacked && new Set(assigned.ys.filter((_, i) => barred(i)).map(r => r.yAxis)).size > 1)
-      throw new Error(
-        `${name}: stack does not apply to bars on both y and y2. Leave out stack or ${kind === 'bar' ? 'y2' : 'y2Bars'}.`,
-      );
+    const byShare = checkRows(name, kind, p, assigned, spread, color, stacked, cumulative, barred);
     const bars =
-      categorical && (kind === 'bar' || assigned.x.kind === 'text')
+      categorical && (isBar || assigned.x.kind === 'text')
         ? memo('bars', [assigned, keyed, String(p.locale)], () =>
             categorical(assigned, zone, p.series !== undefined, p.locale),
           )
@@ -494,32 +625,7 @@ export function xy(
         : ax.kind === 'time'
           ? dates(xa, ax.label, zone)
           : linear(xa, ax.label);
-    const scaled = (
-      role: 'yAxis' | 'y2Axis',
-      own: { label: string; titled?: true },
-    ): Axis & { col?: LogAxis['col'] } => {
-      const a = p[role];
-      if (a?.scale !== 'log') return linear(a, own.label, own.titled);
-      const owner = kind === 'area' ? 'area' : 'bar';
-      const onY = list(p.y).length;
-      const barsOn = role === 'yAxis' ? p.barred?.slice(0, onY) : p.barred?.slice(onY);
-      if (kind === 'area' || kind === 'bar' || barsOn?.includes(true))
-        throw new Error(
-          `${name}: ${role}.scale 'log' does not apply, as ${owner}s start at zero, which it cannot show`,
-        );
-      for (const k of ['step', 'integer', 'maxTicks'] as const)
-        if (a[k] !== undefined && a[k] !== false)
-          throw new Error(`${name}: ${role}.${k} does not apply to a log scale`);
-      if (role === 'yAxis' && ay.categories)
-        throw new Error(`${name}: yAxis.scale 'log' does not apply to a text y`);
-      const { domain } = a;
-      closed(domain, `${name}: ${role}.domain`, 'a log scale');
-      if (Array.isArray(domain) && !domain.every(v => v > 0 && v < Infinity))
-        throw new Error(`${name}: ${role}.domain must be above zero and finite on a log scale`);
-      const t = titleFrom(a.label, own.label, own.titled);
-      return { ...log(defined({ label: t.label, domain, format: a.format, fit: a.fit })), ...t };
-    };
-    const numeric = scaled('yAxis', ay);
+    const numeric = valueAxis(name, kind, p, 'yAxis', ay, !!ay.categories);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const down =
       lying || (scatter && s.length) ? topDown(name, lying || !!ay.categories, ya.reverse) : undefined;
@@ -541,7 +647,7 @@ export function xy(
       if (off) throw new Error(`${name}: y2Axis.align 'zero' does not apply to ${off}`);
     }
     const y2 = assigned.y2 && {
-      ...scaled('y2Axis', assigned.y2),
+      ...valueAxis(name, kind, p, 'y2Axis', assigned.y2),
       ...(align === 'zero' && { align: sharedZero }),
     };
     const totals = cumulative
@@ -568,7 +674,7 @@ export function xy(
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
-    const written = kind === 'bar' ? p.text : undefined;
+    const written = isBar ? p.text : undefined;
     const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
     const labels: boolean | ((v: number, source?: number) => string) | undefined = shaped
       ? ((numberOptions(format) ? formatter(`${name}: text.format`, format, p.locale, memo) : format) ?? true)
@@ -775,15 +881,11 @@ export function xy(
       rowed && listed !== number && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
     const titleOf = (time: (x: number) => string) =>
       banded || lying ? (v: number) => bandTitle(categories, v) : (xa.valueFormat ?? time);
-    const slots = new Map<string, string[]>();
-    if (lying && !down)
-      ids.forEach((id, i) => {
-        const key = stacks?.[i] ?? (stacked ? '' : id);
-        slots.set(key, [...(slots.get(key) ?? []), id]);
-      });
     const text: Text = {
       lying,
-      ...(slots.size && { order: [...slots.values()].reverse().flat() }),
+      ...(lying &&
+        !down &&
+        ids.length && { order: turned(ids, (id, i) => stacks?.[i] ?? (stacked ? '' : id)) }),
       xLabel: label,
       x: (v: number) => (banded ? text.title : (valueText(xa) ?? text.title))(v),
       title: titleOf(titled),
@@ -793,18 +895,7 @@ export function xy(
       rowKey: v => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        let best: number | undefined;
-        for (const { x } of cmp ? ys.slice(0, 1) : ys) {
-          const own = x[nearest(x, v)];
-          if (
-            own !== undefined &&
-            (best === undefined ||
-              Math.abs(own - v) < Math.abs(best - v) ||
-              (Math.abs(own - v) === Math.abs(best - v) && own < best))
-          )
-            best = own;
-        }
-        return best;
+        return nearestX(cmp ? ys.slice(0, 1) : ys, v);
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
@@ -906,14 +997,6 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
-    const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
-    const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
-    const rowsOf = (m: Mark) => {
-      const i = seriesAt(m);
-      if (i < 0) return ys[errorsAt(m)]?.rows;
-      // A combo's bars already number their rows as the data does.
-      return (combo && barred(i)) || ys[i]!.rows;
-    };
     const adopt = () => void (ref.current = text);
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
@@ -991,7 +1074,7 @@ export function xy(
           },
           key: x => (ref.current!.alongX ? undefined : x),
         }
-      : kind === 'bar' && !column
+      : isBar && !column
         ? {
             mode: 'nearest',
             xTitle: (_x, row) => ref.current!.title(row!),
@@ -1024,18 +1107,7 @@ export function xy(
       texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat],
       text: said,
       rowKey: v => ref.current!.rowKey(v),
-      rowOf: (m, row) => {
-        const rows = rowsOf(m);
-        return rows === true ? row : rows?.[row];
-      },
-      rowsOf: m => {
-        const rows = rowsOf(m);
-        const i = cumulative ? seriesAt(m) : -1;
-        if (rows === true) return registry.geometry?.combo(assigned, i, s.length, whole);
-        // Of an error bar too, whose `point` is the middle of its ends where the row has no value.
-        const own = i >= 0 ? placed[i]!.y : assigned.lying ? undefined : placed[errorsAt(m)]?.y;
-        return { rows, columns: { own } };
-      },
+      ...sourceRows(assigned, ys, placed, cumulative, combo, barred, s.length),
       adopt,
       use: () => {
         adopt();
