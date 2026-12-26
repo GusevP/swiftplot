@@ -594,8 +594,8 @@ export function xy(
           prior && i ? (lineDash ?? [...DASH]) : lineDash,
         )
       : [];
-    const earlier = compare?.label ?? 'Previous';
-    const labelOf = (r: Series, i: number) => (prior && i ? earlier : (r.label ?? r.name));
+    let earlier: string | undefined;
+    const labelOf = (r: Series, i: number) => (prior && i ? earlier! : (r.label ?? r.name));
     const from = p.dashFrom;
     const dashFrom = lined && from !== undefined ? (anX(from) ? xAt(from) : Number.NaN) : undefined;
     const shapes =
@@ -658,7 +658,7 @@ export function xy(
       hoverColor,
       cmp,
       faded,
-      prior && labelOf(prior, 1),
+      prior && (earlier = compare!.label ?? 'Previous'),
       cap,
       width,
       whiskers,

@@ -22914,6 +22914,17 @@ test('compare draws the earlier line with the label its marks are keyed by', () 
   expect(marks.filter(m => m.type === 'line').map(m => m.label)).toEqual(['v', 'first']);
 });
 
+test('compare leaves its label unread while there are no earlier rows to draw', () => {
+  const compare = Object.defineProperty({ days: 30 }, 'label', {
+    enumerable: true,
+    get: () => {
+      throw new Error('label read');
+    },
+  });
+  const { marks } = lineChart.spec({ data: daily(20, i => i), x: 'date', y: 'v', compare } as never);
+  expect(marks.map(m => m.key)).toEqual(['series:v']);
+});
+
 test('compare: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
   const onHover = vi.fn();
   const el = host();

@@ -5,8 +5,8 @@
 ### Behaviour that changes
 
 - CI holds `cdn/swiftplot.js` at 92,363 B gzipped, where 0.22.0 held it at 92,360: a helper that the loupe and `linked()` share moved into a file of its own.
-- CI holds `cdn/swiftplot.charts.js` and `cdn/swiftplot.charts.global.js` at 134,695 and 134,756 B gzipped, where 0.22.0 held them at 134,231 and 134,283, for the split of the shared code that the next entry describes.
-- CI holds a page with one chart from data, with a line and a bar chart (`line-bar-charts`) or with all of them (`all-charts`) to a limit too, each under what the page measures on 0.22.0. The line, area, bar, scatter and combo charts share their axes, rows and text, and each now brings the marks it draws and no other's: `line-chart` 89,974 → 78,306 B, `area-chart` 89,976 → 77,098, `bar-chart` 89,977 → 79,191, `scatter-chart` 89,968 → 73,806, `combo-chart` 90,477 → 85,476, `line-bar-charts` 89,981 → 86,439 and `all-charts` 115,497 → 113,173. Handing the marks over raised the limit of `all-charts` by 649 B, from the 112,524 it was at before the split.
+- CI holds `cdn/swiftplot.charts.js` and `cdn/swiftplot.charts.global.js` at 134,694 and 134,749 B gzipped, where 0.22.0 held them at 134,231 and 134,283, for the split of the shared code that the next entry describes.
+- CI holds a page with one chart from data, with a line and a bar chart (`line-bar-charts`) or with all of them (`all-charts`) to a limit too, each under what the page measures on 0.22.0. The line, area, bar, scatter and combo charts share their axes, rows and text, and each now brings the marks it draws and no other's: `line-chart` 89,974 → 78,302 B, `area-chart` 89,976 → 77,093, `bar-chart` 89,977 → 79,187, `scatter-chart` 89,968 → 73,787, `combo-chart` 90,477 → 85,472, `line-bar-charts` 89,981 → 86,437 and `all-charts` 115,497 → 113,170. Handing the marks over raised the limit of `all-charts` by 646 B, from the 112,524 it was at before the split.
 
 ## 0.22.0 - 2026-12-26
 
