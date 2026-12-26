@@ -54,7 +54,7 @@ function check<R>(s: Source<R>, p: ComboFields<R>) {
   }
 }
 
-const drawn = xy(NAME, 'combo');
+const drawn = /* @__PURE__ */ xy(NAME, 'combo');
 
 export const build: Build<Shown<ComboInput>> = (p, context) => {
   const { source: s, memo } = context;
@@ -82,4 +82,4 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   );
 };
 
-export const comboChart = easyChart('combo', build);
+export const comboChart = /* @__PURE__ */ easyChart('combo', build);

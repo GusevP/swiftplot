@@ -1519,7 +1519,10 @@ export function xy(
   };
 }
 
-export const lineChart = easyChart('line', xy('lineChart'));
-export const areaChart = easyChart('area', xy('areaChart', 'area'));
-export const barChart = easyChart('bar', xy('barChart', 'bar'));
-export const scatterChart = easyChart('scatter', xy('scatterChart', 'scatter'));
+export const lineChart = /* @__PURE__ */ easyChart('line', /* @__PURE__ */ xy('lineChart'));
+export const areaChart = /* @__PURE__ */ easyChart('area', /* @__PURE__ */ xy('areaChart', 'area'));
+export const barChart = /* @__PURE__ */ easyChart('bar', /* @__PURE__ */ xy('barChart', 'bar'));
+export const scatterChart = /* @__PURE__ */ easyChart(
+  'scatter',
+  /* @__PURE__ */ xy('scatterChart', 'scatter'),
+);

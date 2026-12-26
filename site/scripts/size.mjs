@@ -2,39 +2,27 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-import { build } from 'vite';
 import { ruleOf, settle } from './budget.mjs';
+import { bundle, entries } from './bundle.mjs';
 
-const root = resolve(import.meta.dirname, 'size');
 const cdn = resolve(import.meta.dirname, '../../packages/core/dist/cdn');
 const gzipped = code => gzipSync(code, { level: 9 }).length;
 
-async function gzipBytes(input) {
-  const out = await build({
-    root,
-    configFile: false,
-    logLevel: 'silent',
-    build: { write: false, rollupOptions: { input, external: /^(react|react-dom|vue)(\/|$)/ } },
-  });
-  return [out]
-    .flat()
-    .flatMap(o => o.output)
-    .reduce((bytes, file) => (file.type === 'chunk' ? bytes + gzipped(file.code) : bytes), 0);
-}
-
 const bytes = {};
-for (const file of readdirSync(root)
+for (const file of readdirSync(entries)
   .filter(f => f.endsWith('.js'))
-  .sort())
-  bytes[file.replace(/\.js$/, '')] = await gzipBytes(resolve(root, file));
+  .sort()) {
+  const entry = file.replace(/\.js$/, '');
+  bytes[entry] = (await bundle(entry)).reduce((sum, code) => sum + gzipped(code), 0);
+}
 if (!Number.isInteger(bytes['plot-line']))
-  throw new Error(`${root}/plot-line.js is missing: the plot-line budget cannot be checked`);
+  throw new Error(`${entries}/plot-line.js is missing: the plot-line budget cannot be checked`);
 for (const file of readdirSync(cdn).sort()) bytes[`cdn/${file}`] = gzipped(readFileSync(resolve(cdn, file)));
 const sizes = Object.fromEntries(Object.entries(bytes).map(([k, b]) => [k, +(b / 1024).toFixed(1)]));
-writeFileSync(resolve(root, 'sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
+writeFileSync(resolve(entries, 'sizes.json'), JSON.stringify(sizes, null, 2) + '\n');
 console.table(sizes);
 
-const budgetFile = resolve(root, 'budget.json');
+const budgetFile = resolve(entries, 'budget.json');
 const budget = JSON.parse(readFileSync(budgetFile, 'utf8'));
 const { over, next } = settle(bytes, budget);
 for (const entry of Object.keys(budget)) console.log(`${entry}: ${bytes[entry]} B`);

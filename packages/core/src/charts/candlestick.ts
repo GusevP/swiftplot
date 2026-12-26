@@ -197,4 +197,4 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
   };
 };
 
-export const candlestickChart = easyChart('candlestick', build);
+export const candlestickChart = /* @__PURE__ */ easyChart('candlestick', build);

@@ -98,4 +98,4 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
   };
 };
 
-export const radarChart = easyChart('radar', build);
+export const radarChart = /* @__PURE__ */ easyChart('radar', build);
