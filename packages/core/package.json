@@ -28,8 +28,10 @@
     "./dist/element/all.js",
     "./dist/geometry.js",
     "./dist/loupe.js",
+    "./dist/syncing.js",
     "./src/geometry.ts",
-    "./src/loupe.ts"
+    "./src/loupe.ts",
+    "./src/syncing.ts"
   ],
   "jsdelivr": "./dist/cdn/swiftplot.charts.global.js",
   "unpkg": "./dist/cdn/swiftplot.charts.global.js",
@@ -57,6 +59,10 @@
     "./loupe": {
       "types": "./dist/loupe.d.ts",
       "default": "./dist/loupe.js"
+    },
+    "./sync": {
+      "types": "./dist/syncing.d.ts",
+      "default": "./dist/syncing.js"
     },
     "./schema.json": "./dist/schema.json"
   },

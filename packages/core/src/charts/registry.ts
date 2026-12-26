@@ -1,8 +1,16 @@
 import type { geometries } from '../features/geometry.js';
+import type { linked, relayed } from '../features/linked.js';
 import type { loupeOf } from '../features/loupe.js';
 
-/** What the easy charts install once `import 'swiftplot/loupe'` and `import 'swiftplot/geometry'` set it, so that a chart without them carries none of their code. */
-export const registry: { loupe?: typeof loupeOf; geometry?: typeof geometries } = {};
+/**
+ * What the easy charts install once `import 'swiftplot/loupe'`, `import 'swiftplot/geometry'` and
+ * `import 'swiftplot/sync'` set it, so that a chart without them carries none of their code.
+ */
+export const registry: {
+  loupe?: typeof loupeOf;
+  geometry?: typeof geometries;
+  linked?: { linked: typeof linked; relayed: typeof relayed };
+} = {};
 
 /** Tells that a prop was given without the import it needs. */
 export const unregistered = (name: string, prop: string, entry: string, then: string) =>

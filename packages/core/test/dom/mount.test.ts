@@ -64,6 +64,7 @@ import {
 import { timeTitle } from '../../src/charts/defaults.js';
 import { geometry, geometryOf, type Geometry } from '../../src/geometry.js';
 import '../../src/loupe.js';
+import '../../src/syncing.js';
 import { rgba } from '../../src/gl.js';
 import { CHARTS, SPECIMENS } from '../acceptance.js';
 import { KeptContext, MockContext, contextMock, errors } from './errors.js';

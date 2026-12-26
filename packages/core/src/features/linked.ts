@@ -13,6 +13,7 @@ import type { Feature, Internals, Mark, Span } from '../types.js';
 import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
 import { reachOf } from './pointer.js';
 import { follows, type Source } from './pointing.js';
+import { rowXs } from './rowXs.js';
 import { tipReach } from './tooltip.js';
 
 export type LinkedOptions = {
@@ -77,21 +78,6 @@ const keysOf = (band: Band) => {
   return keys;
 };
 const bandOf = (axis: object | undefined) => (axis && 'categories' in axis ? (axis as Band) : undefined);
-/**
- * The place of each row of a mark that has rows: its `rows`, else its one x, else its first x as long as its rows; on y,
- * the category of each bar lying down, and none for another mark.
- */
-export const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
-  if (onY) {
-    if (!lying(k)) return [];
-    const [a, b] = k.channels.y;
-    return Float64Array.from(a!, (v, i) => Math.round((v + b![i]!) / 2));
-  }
-  const xs = xsOf(k);
-  const first = k.channels.x[0];
-  return xs.length || !first || first.length !== k.points ? xs : first;
-};
-
 /**
  * Shares the pointer with the other charts given the same link, a `sync()` or a string that names one: what the
  * user's pointer, a pin, a tap or a11y()'s keys show here, the others show, one rung under their app's `pointer`; the

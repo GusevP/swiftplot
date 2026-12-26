@@ -43,6 +43,7 @@ import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/loupe.js';
+import '../../core/src/syncing.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
 import { bind } from '../src/bind.js';

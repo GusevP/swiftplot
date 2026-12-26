@@ -4,7 +4,7 @@ import { clicks, hovers, pointers } from '../features/onHover.js';
 import { xText } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { focusing, track } from '../features/focusing.js';
-import { linked, relayed, type LinkedOptions } from '../features/linked.js';
+import type { LinkedOptions, relayed } from '../features/linked.js';
 import { layouts } from '../features/onLayout.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
@@ -186,6 +186,9 @@ export const PASSED = new Set<string>([
 export const ungeometric = (name: string) =>
   unregistered(name, 'onGeometry', 'geometry', 'it is never called');
 
+/** Tells of a `sync` that the import would have linked. */
+export const unlinked = (name: string) => unregistered(name, 'sync', 'sync', 'drawn unlinked');
+
 /** As the core keeps a mark: by key, type and options. */
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
   a.length === b.length &&
@@ -279,8 +282,10 @@ export function create<P extends ControllerProps>(
       lighting = undefined;
     }
   };
-  // One linked() a chart, installed the first time `sync` is given: its link is swapped as `sync` changes.
-  const relay = relayed();
+  // One linked() a chart, installed the first time `sync` is given and `swiftplot/sync` is there, which an app may load
+  // after the chart: its link is swapped as `sync` changes.
+  let relay: ReturnType<typeof relayed> | undefined;
+  let toldUnlinked = false;
   const modeOf = (b: Built) => b.text?.mode ?? 'x';
   /** The build the next linked() is made from, and whether `sync` is given. */
   let wired: Built | undefined;
@@ -288,9 +293,9 @@ export function create<P extends ControllerProps>(
   let linkOn: Internals | undefined;
   let linking: ReturnType<Feature> | undefined;
   const install = () => {
-    if (linking || !linkOn || !syncing) return;
+    if (linking || !linkOn || !syncing || !relay) return;
     // The relay decides whether the window is shared, as `sync` changes without a new linked().
-    linking = linked(relay.link, {
+    linking = registry.linked!.linked(relay.link, {
       mode: modeOf(wired!),
       snap: x => wired?.rowKey?.(x),
       view: true,
@@ -310,14 +315,25 @@ export function create<P extends ControllerProps>(
       },
     };
   };
-  const linkUp = (p: P, b: Built, shown = false) => {
+  const linkUp = (p: P, b: Built, { shown = false, late = true } = {}) => {
     const synced = syncOf(name, p.sync);
     wired = b;
     syncing = !!synced;
+    if (synced && late && !relay && registry.linked) {
+      relay = registry.linked.relayed();
+      if (applying) relay.hold();
+    }
+    if (!relay) return;
     relay.to(synced?.key, synced?.view);
     // The first linked() comes in under a resting pointer: its tooltip snaps now, before the link could hear it.
     if (shown && syncing && !linking) internals!.sync();
     install();
+  };
+  /** Told once the chart is drawn, as one that is refused throws its own error alone. */
+  const missLink = (p: P) => {
+    if (relay || toldUnlinked || p.sync == null) return;
+    toldUnlinked = true;
+    unlinked(name);
   };
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
@@ -483,6 +499,7 @@ export function create<P extends ControllerProps>(
     themed.dispose();
     throw e;
   }
+  missLink(props);
   if (props.view) remember(props.view);
   let down = built.down;
   let held: readonly string[] = [];
@@ -491,7 +508,7 @@ export function create<P extends ControllerProps>(
   function apply(next: P, r?: Read, undo?: () => void) {
     guarded(() => {
       // A window the link replays as `sync` changes is shown on the axes and told to the callbacks committed.
-      relay.hold();
+      relay?.hold();
       try {
         change(next, r);
       } catch (e) {
@@ -502,7 +519,7 @@ export function create<P extends ControllerProps>(
         undo?.();
         throw e;
       } finally {
-        relay.release();
+        relay?.release();
       }
     });
   }
@@ -526,6 +543,7 @@ export function create<P extends ControllerProps>(
   function change(next: P, r?: Read) {
     refuse(name, next, r ? undefined : built);
     const was = given;
+    const wasRelay = relay;
     // An update of callbacks alone reaches no chart.update(), so one set where there was none reports after the commit,
     // onHover going forgets its last hover, and onClick coming or going sets the cursor.
     const asked = !props.onLayout && !!next.onLayout;
@@ -574,7 +592,9 @@ export function create<P extends ControllerProps>(
       held = hidden;
       try {
         lightUp(was);
-        linkUp(props, built);
+        // A link that came in late with this update goes with it, as it may be what threw: the chart stays unlinked.
+        relay = wasRelay;
+        linkUp(props, built, { late: false });
         chart = plot(el, {
           ...sent,
           ...carried(props, windowed),
@@ -610,6 +630,7 @@ export function create<P extends ControllerProps>(
       if (asked) laid.again();
       if (hoverMoved) hover.again();
       if (clickMoved) click.again();
+      missLink(next);
     };
     if (!live) uses ??= b.use();
     if (uses) {
@@ -647,7 +668,7 @@ export function create<P extends ControllerProps>(
     try {
       b.adopt?.();
       lightUp(setOf(next));
-      linkUp(next, b, true);
+      linkUp(next, b, { shown: true });
       if (Object.keys(partial).length) chart.update(partial);
       if (reread) internals!.sync();
     } catch (e) {

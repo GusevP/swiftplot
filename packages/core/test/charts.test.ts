@@ -61,6 +61,7 @@ import { GAP } from '../src/place.js';
 import { channels } from '../src/scales/color.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
 import '../src/loupe.js';
+import '../src/syncing.js';
 import { grouped as groupedTip, grouping, nearTexts } from '../src/features/tooltip.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
@@ -26263,6 +26264,19 @@ test('a chart that an update gives sync with view takes the window shown and eac
   expect(b.x()).toEqual(a.x());
   await zoomIn(a.el);
   expect(b.x()).toEqual(a.x());
+});
+
+test('a first sync with view given in one update with a new onViewChange tells the window to the new one alone', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  for (const more of [{}, { tooltip: false }]) {
+    const b = zoomingOf(undefined);
+    const fresh = vi.fn();
+    b.c.update({ sync: { key: link, view: true }, onViewChange: fresh, ...more } as never);
+    expect(fresh.mock.calls.map(([v]) => (v as { x: number[] }).x)).toEqual([a.x()]);
+    expect(b.onViewChange).not.toHaveBeenCalled();
+  }
 });
 
 test('one update that turns an x of numbers into dates and joins a zoomed link of dates shows its window and tells the new onViewChange', async () => {

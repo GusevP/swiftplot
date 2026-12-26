@@ -56,6 +56,7 @@ import {
 } from '../../core/test/acceptance.js';
 import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/loupe.js';
+import '../../core/src/syncing.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
 import { bind, type Declared } from '../src/bind.js';

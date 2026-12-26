@@ -1,5 +1,5 @@
-// A page that imports one chart must not carry another's mark: each entry below is bundled from the built packages, and
-// its mark is looked for in all of them.
+// A page that imports one chart must not carry another's mark, nor linked charts without their import: each entry below is
+// bundled from the built packages, and its mark is looked for in all of them.
 import { bundle } from './bundle.mjs';
 
 /** The type of the mark that only this chart, of those listed, draws. */
@@ -29,6 +29,21 @@ for (const entry of Object.keys(marks)) {
   for (const type of carried)
     if (type !== marks[entry])
       wrong.push(`${entry} carries the mark ${type}: is a call at the top of its module not marked pure?`);
+}
+// Only `swiftplot/sync` brings linked charts, and a page that has it must keep what it registers.
+const linked = 'linked: one per chart';
+for (const [entry, brings] of [
+  ['line-chart', false],
+  ['element-all', true],
+]) {
+  const carried = (await bundle(entry)).join('\n').includes(linked);
+  console.log(`${entry}: ${carried ? 'linked charts' : 'no linked charts'}`);
+  if (carried !== brings)
+    wrong.push(
+      brings
+        ? `${entry} lost linked charts: is dist/syncing.js among the core's sideEffects?`
+        : `${entry} carries linked charts, which only swiftplot/sync may bring`,
+    );
 }
 if (wrong.length) {
   console.error(wrong.join('\n'));

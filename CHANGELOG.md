@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- CI holds `cdn/swiftplot.js` at 92,363 B gzipped, where 0.22.0 held it at 92,360: a helper that the loupe and `linked()` share moved into a file of its own.
+
 ## 0.22.0 - 2026-12-26
 
 ### Behaviour that changes
