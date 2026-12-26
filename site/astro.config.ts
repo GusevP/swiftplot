@@ -71,6 +71,8 @@ export default defineConfig({
     },
   },
   vite: {
+    // Vite keeps a reload sent with no page open for the first page that opens, whose requests it would then abort.
+    server: { hmr: !process.env.SMOKE },
     plugins: [storyFiles],
     resolve: {
       alias: [
