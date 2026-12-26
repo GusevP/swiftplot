@@ -41,7 +41,7 @@ import {
   zoneOfX,
   type Shown,
 } from './build.js';
-import type { Build, Built } from './controller.js';
+import type { Build } from './controller.js';
 import {
   asChart,
   bandTitle,
@@ -450,40 +450,6 @@ function nearestX(ys: Series[], v: number): number | undefined {
       best = own;
   }
   return best;
-}
-
-/** The rows of the data behind a mark's own. */
-function sourceRows(
-  assigned: Assigned,
-  ys: Series[],
-  placed: Series[],
-  cumulative: boolean,
-  combo: boolean,
-  barred: (i: number) => boolean,
-  length: number,
-): Pick<Built, 'rowOf' | 'rowsOf'> {
-  const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
-  const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
-  const rowsOf = (m: Mark) => {
-    const i = seriesAt(m);
-    if (i < 0) return ys[errorsAt(m)]?.rows;
-    // A combo's bars already number their rows as the data does.
-    return (combo && barred(i)) || ys[i]!.rows;
-  };
-  return {
-    rowOf: (m, row) => {
-      const rows = rowsOf(m);
-      return rows === true ? row : rows?.[row];
-    },
-    rowsOf: m => {
-      const rows = rowsOf(m);
-      const i = cumulative ? seriesAt(m) : -1;
-      if (rows === true) return registry.geometry?.combo(assigned, i, length, whole);
-      // Of an error bar too, whose `point` is the middle of its ends where the row has no value.
-      const own = i >= 0 ? placed[i]!.y : assigned.lying ? undefined : placed[errorsAt(m)]?.y;
-      return { rows, columns: { own } };
-    },
-  };
 }
 
 /** The ids with the last stack first, those of a stack kept in its order: lying bars turned over stand bottom-up. */
@@ -997,6 +963,14 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
+    const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
+    const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
+    const rowsOf = (m: Mark) => {
+      const i = seriesAt(m);
+      if (i < 0) return ys[errorsAt(m)]?.rows;
+      // A combo's bars already number their rows as the data does.
+      return (combo && barred(i)) || ys[i]!.rows;
+    };
     const adopt = () => void (ref.current = text);
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
@@ -1107,7 +1081,18 @@ export function xy(
       texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat],
       text: said,
       rowKey: v => ref.current!.rowKey(v),
-      ...sourceRows(assigned, ys, placed, cumulative, combo, barred, s.length),
+      rowOf: (m, row) => {
+        const rows = rowsOf(m);
+        return rows === true ? row : rows?.[row];
+      },
+      rowsOf: m => {
+        const rows = rowsOf(m);
+        const i = cumulative ? seriesAt(m) : -1;
+        if (rows === true) return registry.geometry?.combo(assigned, i, s.length, whole);
+        // Of an error bar too, whose `point` is the middle of its ends where the row has no value.
+        const own = i >= 0 ? placed[i]!.y : assigned.lying ? undefined : placed[errorsAt(m)]?.y;
+        return { rows, columns: { own } };
+      },
       adopt,
       use: () => {
         adopt();

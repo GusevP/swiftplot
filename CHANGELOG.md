@@ -5,8 +5,8 @@
 ### Behaviour that changes
 
 - CI holds `cdn/swiftplot.js` at 92,363 B gzipped, where 0.22.0 held it at 92,360: a helper that the loupe and `linked()` share moved into a file of its own.
-- CI holds `cdn/swiftplot.charts.js` and `cdn/swiftplot.charts.global.js` at 134,779 and 134,818 B gzipped, where 0.22.0 held them at 134,231 and 134,283, for the split of the shared code that the next entry describes.
-- CI holds a page with one chart from data, with a line and a bar chart (`line-bar-charts`) or with all of them (`all-charts`) to a limit too, each under what the page measures on 0.22.0. The line, area, bar, scatter and combo charts share their axes, rows and text, and each now brings the marks it draws and no other's: `line-chart` 89,974 → 78,374 B, `area-chart` 89,976 → 77,165, `bar-chart` 89,977 → 79,248, `scatter-chart` 89,968 → 73,885, `combo-chart` 90,477 → 85,542, `line-bar-charts` 89,981 → 86,478 and `all-charts` 115,497 → 113,245. Handing the marks over, and cutting the shared code into named steps, raised the limit of `all-charts` by 721 B, from the 112,524 it was at before the split; the steps alone raised each of these by 41 to 98 B.
+- CI holds `cdn/swiftplot.charts.js` and `cdn/swiftplot.charts.global.js` at 134,764 and 134,792 B gzipped, where 0.22.0 held them at 134,231 and 134,283, for the split of the shared code that the next entry describes.
+- CI holds a page with one chart from data, with a line and a bar chart (`line-bar-charts`) or with all of them (`all-charts`) to a limit too, each under what the page measures on 0.22.0. The line, area, bar, scatter and combo charts share their axes, rows and text, and each now brings the marks it draws and no other's: `line-chart` 89,974 → 78,350 B, `area-chart` 89,976 → 77,145, `bar-chart` 89,977 → 79,229, `scatter-chart` 89,968 → 73,864, `combo-chart` 90,477 → 85,522, `line-bar-charts` 89,981 → 86,465 and `all-charts` 115,497 → 113,221. Handing the marks over, and cutting the shared code into named steps, raised the limit of `all-charts` by 697 B, from the 112,524 it was at before the split; the steps alone raised each of these by 28 to 77 B.
 
 ## 0.22.0 - 2026-12-26
 
