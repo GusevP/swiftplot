@@ -1269,25 +1269,35 @@ For a page where size matters more than options, such as a landing page. This is
 is 76.5 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
 
 ```js
-import { a11y, line, plot, tooltip } from 'swiftplot';
+import { a11y, dark, light, line, plot, tooltip } from 'swiftplot';
 
-const hours = [0, 1, 2, 3];
-const requests = [208, 196, 202, 129];
+const hours = Array.from({ length: 24 }, (_, h) => h);
+const requests = hours.map(h =>
+  Math.round(420 - 300 * Math.cos((Math.PI * (h - 3)) / 12) + ((h * 37) % 11) * 9),
+);
+
 const clock = h => `${String(h).padStart(2, '0')}:00`;
+
 const tip = { mode: 'x', snap: Math.round, title: clock, value: v => v.toFixed(0) };
 
-plot(document.getElementById('chart'), {
-  x: { domain: [0, 3], label: 'Hour', format: clock },
-  y: { domain: 'nice', label: 'Requests' },
-  marks: [line({ x: hours, y: requests, color: '#0891b2', label: 'Requests' })],
-  description: 'Requests by the hour',
-  use: [tooltip(tip), a11y(tip)],
-});
+export function mount(el) {
+  return plot(el, {
+    x: { domain: [0, 23], label: 'Hour', format: clock },
+    y: { domain: 'nice', label: 'Requests' },
+    theme: document.documentElement.dataset.theme === 'dark' ? dark : light,
+    marks: [line({ x: hours, y: requests, color: '#0891b2', label: 'Requests' })],
+    description: 'Requests in each hour of one day',
+    use: [tooltip(tip), a11y(tip)],
+  });
+}
+
+const el = document.getElementById('chart');
+export const chart = el ? mount(el) : undefined;
 ```
 
-Give `tooltip` and `a11y` the same `tip`, so a screen reader hears what the box shows. The theme is `light` unless given:
-pass `theme: dark`, imported from `swiftplot`, on a dark page. In React and Vue use `BarePlot` with `tooltip={tip}` and
-`a11y={tip}`; it follows the page's theme.
+Give `tooltip` and `a11y` the same `tip`, so a screen reader hears what the box shows. `plot()` has the `light` theme
+unless given one: `mount` here reads `data-theme` on `<html>`, so put your page's own dark check there. In React and Vue
+use `BarePlot` with `tooltip={tip}` and `a11y={tip}`; it follows the page's theme.
 
 ### A pie needs no plot()
 

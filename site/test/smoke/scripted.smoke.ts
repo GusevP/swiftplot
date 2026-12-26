@@ -133,7 +133,9 @@ test('/examples/small-line reads the same words to the pointer and to the keys, 
   const errors = watch(page);
   await open(page, 'small-line');
   const chart = demo(page);
-  const words = async (from: Locator) => ((await from.textContent()) ?? '').match(/\d\d:00|\d+$/g);
+  const words = async (from: Locator) =>
+    /^(\d\d:00)\D+(\d+)$/.exec((await from.textContent()) ?? '')?.slice(1);
+  const said = chart.locator('[aria-live]');
   for (const dark of [false, true]) {
     if (dark) {
       await page.getByRole('button', { name: 'Dark' }).click();
@@ -142,14 +144,26 @@ test('/examples/small-line reads the same words to the pointer and to the keys, 
     await expect.poll(() => onMark(chart.locator('canvas').first()).catch(() => null)).not.toBeNull();
     await chart.getByRole('group').focus();
     await page.keyboard.press('Home');
-    const said = chart.locator('[aria-live]');
     await expect.poll(() => words(said)).toEqual(['00:00', '208']);
     const box = (await chart.locator('canvas').first().boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await expect
-      .poll(() => words(tooltipOf(chart)))
-      .toEqual([expect.stringMatching(/^1\d:00$/), expect.any(String)]);
-    await page.mouse.move(0, 0);
+    const hours = new Set(['00:00']);
+    for (const at of [0.4, 0.5, 0.6]) {
+      await page.mouse.move(box.x + box.width * at, box.y + box.height / 2);
+      await expect
+        .poll(async () => {
+          const hour = (await words(tooltipOf(chart)))?.[0];
+          return hour !== undefined && !hours.has(hour);
+        })
+        .toBe(true);
+      const shown = (await words(tooltipOf(chart)))!;
+      hours.add(shown[0]!);
+      await page.mouse.move(0, 0);
+      await chart.getByRole('group').focus();
+      await page.keyboard.press('Home');
+      for (let h = 0; h < Number.parseInt(shown[0]!); h++) await page.keyboard.press('ArrowRight');
+      await expect.poll(() => words(said)).toEqual(shown);
+    }
+    expect(hours.size).toBe(4);
   }
   expect(errors).toEqual([]);
 });

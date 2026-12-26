@@ -123,10 +123,8 @@ test("the small line chart of llms-full.txt is the example's, with the sizes mea
   expect(section).toContain(`${sizes['small-line'].toFixed(1)} KB gzip`);
   expect(section).toContain(`is ${sizes['line-chart'].toFixed(1)} KB`);
   const example = read('../src/examples/scripted/small-line/chart.js');
-  for (const start of ['const clock =', 'const tip =', 'marks: [', 'use: [']) {
-    const line = example.split('\n').find(l => l.trim().startsWith(start))!;
-    expect(section, start).toContain(line.trim());
-  }
+  const [, code] = /^```js\n([\s\S]*?)^```$/m.exec(section)!;
+  expect(code).toBe(example.replace(/^\/\*\* .*\n/gm, ''));
 });
 
 test('llms-full.txt points to the weather story before its first section', () => {

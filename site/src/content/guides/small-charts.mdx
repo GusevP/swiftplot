@@ -9,10 +9,10 @@ import GuideExample from '../../components/GuideExample.astro';
 
 export const kb = entry => `${sizes[entry].toFixed(1)} KB`;
 
-`lineChart` reads your rows, guesses the fields and draws the legend, the tooltip, the zoom and the labels, so it brings
-the code for all of that: {kb('line-chart')} on a page with no other chart. A page that shows one line, such as a landing
-page or a widget in somebody else's site, can build it from [`plot()`](/guides/marks-and-plot) and load only the parts it
-names.
+`lineChart` reads your rows, guesses the fields and draws the tooltip and the crosshair. It also brings the code for what
+one line does not show by default: the legend, which it draws from two series on, and options such as `zoom`. That is
+{kb('line-chart')} on a page with no other chart. A page that shows one line, such as a landing page or a widget in
+somebody else's site, can build it from [`plot()`](/guides/marks-and-plot) and load only the parts it names.
 
 All sizes here are gzip of the minified JavaScript.
 
@@ -46,20 +46,20 @@ page's theme. Pick React or Vue in the top bar for the code. It starts at {kb('r
 
 Added alone to the chart above, measured on 0.23:
 
-| Import                    | What you get                                               | Adds, KB |
-| ------------------------- | ---------------------------------------------------------- | -------: |
-| `monotoneX`               | a smooth line                                              |      0.3 |
-| `gradient()`              | a fill that fades under the line                           |      0.4 |
-| `animate()`               | the entrance and moving to new data                        |      1.1 |
-| `hover()` for `tooltip()` | the crosshair and the dim of the other lines, with the box |      1.4 |
-| `area()`                  | an area                                                    |      1.8 |
-| `table()`                 | the View data button and its table                         |      1.8 |
-| `legend()`                | a legend that hides series                                 |      2.0 |
-| `zoom()`                  | zoom and pan                                               |      2.0 |
-| `linked()`                | [linked charts](/guides/interaction#linked-charts)         |      2.4 |
-| `time()`                  | a date axis                                                |      2.5 |
-| `dots()`                  | points, on WebGL when there are many                       |      4.0 |
-| `bar()`                   | bars, with their labels, stacks and WebGL                  |     12.0 |
+| Import                    | What you get                                                                 | Adds, KB |
+| ------------------------- | ---------------------------------------------------------------------------- | -------: |
+| `monotoneX`               | a smooth line                                                                |      0.3 |
+| `gradient()`              | a fill that fades under the line                                             |      0.4 |
+| `animate()`               | the entrance and moving to new data                                          |      1.1 |
+| `hover()` for `tooltip()` | the crosshair with the box, and, with `dim: 0.3`, the dim of the other lines |      1.3 |
+| `area()`                  | an area                                                                      |      1.8 |
+| `table()`                 | the View data button and its table                                           |      1.8 |
+| `legend()`                | a legend that hides series                                                   |      1.9 |
+| `zoom()`                  | zoom and pan                                                                 |      2.0 |
+| `linked()`                | [linked charts](/guides/interaction#linked-charts)                           |      2.4 |
+| `time()`                  | a date axis                                                                  |      2.5 |
+| `dots()`                  | points, on WebGL when there are many                                         |      4.0 |
+| `bar()`                   | bars, with their labels, stacks and WebGL                                    |     12.0 |
 
 With `hover()`, `animate()`, `legend()`, `zoom()`, `table()`, `time()`, `monotoneX` and `gradient()` all in, the chart is
 34.6 KB.

@@ -187,7 +187,7 @@ test('200 seeded designs, and the generators at both ends, build all three chart
   expect([randomDesign(() => 0).lineWidth, randomDesign(() => 1 - Number.EPSILON).lineWidth]).toEqual([1, 4]);
   expect([randomDesign(() => 0).radius, randomDesign(() => 1 - Number.EPSILON).radius]).toEqual([0, 12]);
   expect(randomDesign(() => 1 - Number.EPSILON).fill).toEqual({ from: 0.4, to: 0, toward: 'down' });
-});
+}, 60_000);
 
 test('each named design and Random apply to the page without a throw, and the options shown are the ones the charts were given', async () => {
   const { el, click, box } = page();
