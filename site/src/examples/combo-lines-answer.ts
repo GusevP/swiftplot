@@ -8,7 +8,6 @@ export default example({
   title: 'A line that answers over bars',
   summary:
     'A made-up town’s rain as bars and its temperature as a line: with the bars silenced, a pointer inside a bar lights the line.',
-  group: 'Bar',
   tags: ['compare', 'click'],
   chart: 'comboChart',
   data: { file: 'weather.json', rows: weather },

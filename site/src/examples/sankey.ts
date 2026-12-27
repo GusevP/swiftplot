@@ -6,7 +6,6 @@ export default example({
   id: 'sankey',
   title: 'Sankey',
   summary: "Where a month's income of 5,000 goes, from two sources through a budget to what it is spent on.",
-  group: 'Flow',
   tags: ['share'],
   chart: 'sankeyChart',
   palette: true,
@@ -15,7 +14,7 @@ export default example({
   switches: [
     {
       prop: 'text',
-      label: 'Node text',
+      label: 'Text',
       kind: 'choice',
       values: ['names', 'values', 'shares'],
       value: 'names',

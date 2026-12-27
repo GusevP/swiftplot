@@ -18,7 +18,6 @@ export default example({
   title: 'Hot months, wet months',
   summary:
     "Tokyo's mean temperature and rain in each month of the year, as lines and bars on two axes, for 1961-1990 and 1991-2020.",
-  group: 'Line',
   tags: ['compare'],
   chart: 'comboChart',
   data: { file: 'climate.json', rows },

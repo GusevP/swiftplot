@@ -6,7 +6,6 @@ export default example({
   title: 'Line chart with zoom',
   summary:
     'Three series over a month that you can zoom, hover for values, and filter by clicking a legend entry.',
-  group: 'Line',
   tags: ['time', 'zoom'],
   chart: 'lineChart',
   data: { file: 'requests.json', rows: requests },

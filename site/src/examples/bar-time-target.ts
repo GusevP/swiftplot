@@ -7,7 +7,6 @@ export default example({
   id: 'bar-time-target',
   title: 'Bars over time with a target',
   summary: 'A made-up shop’s orders on each day of a month, against the 180 it aims for.',
-  group: 'Bar',
   tags: ['time', 'zoom'],
   chart: 'barChart',
   data: { file: 'orders.json', rows: orders },

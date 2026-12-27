@@ -10,7 +10,6 @@ export default example({
   title: 'Rows left out and a total',
   summary:
     'Made-up daily rain at three stations, one of them offline for three days, with a total under the rows.',
-  group: 'Line',
   tags: ['compare'],
   chart: 'lineChart',
   data: { file: 'stations.json', rows: stations },

@@ -7,7 +7,6 @@ export default example({
   id: 'box-plot',
   title: 'Box plot',
   summary: 'Forty commutes on each weekday, in minutes: the middle half in the box and the median across it.',
-  group: 'Distribution',
   tags: ['compare', 'gradient'],
   chart: 'boxPlotChart',
   data: { file: 'commute.json', rows: commute },

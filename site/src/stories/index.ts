@@ -64,7 +64,6 @@ const periods: StoryScripted = {
   title: 'Two periods, one distribution',
   summary:
     "The share of Tokyo's days at each whole degree of their high, 1961-1990 against a period picked by a button or a brush.",
-  group: 'Line',
   tags: ['compare'],
   notes: [],
   files: ['periods-years.json', 'periods-degrees.json'],
@@ -77,7 +76,6 @@ const heatWave: StoryScripted = {
   title: 'One heat wave, hour by hour',
   summary:
     "Every hour of Tokyo's temperature since 1940, opened on the seven months round its hottest week, with zoom and a loupe.",
-  group: 'Line',
   tags: ['time', 'zoom'],
   notes: [],
   files: ['heat-wave.json'],
@@ -91,7 +89,6 @@ const cities: StoryScripted = {
   title: 'Five cities',
   summary:
     "Tokyo, Phoenix, Sydney, New York and London: each city's hot days a year in 1961-1990 and 1991-2020, sorted by the change.",
-  group: 'Scatter',
   tags: ['compare'],
   notes: [],
   files: ['cities.json'],
@@ -104,7 +101,6 @@ const newest: StoryScripted = {
   title: 'The newest days',
   summary:
     "The snapshot's last 60 days of Tokyo's daily mean over the range each date has had since 1940, and a button that adds the days since from Open-Meteo, dashed.",
-  group: 'Line',
   tags: ['time'],
   notes: [],
   files: ['newest-days.json', 'newest-range.json'],

@@ -15,6 +15,7 @@ import {
 } from '../src/examples/define';
 import { examples, scripted, unlisted } from '../src/examples/index';
 import { scriptedCode } from '../src/examples/scripted/code';
+import { chartPages, composed } from '../src/examples/pages';
 import { contents } from '../src/examples/tree';
 import { reference } from '../src/reference/index';
 import { storyExamples, storyScripted } from '../src/stories/index';
@@ -92,6 +93,10 @@ test(
     mkdirSync(root);
     for (const e of [...examples.values(), ...unlisted, ...definitions, ...storyExamples])
       checkedStates(e.switches).forEach((state, i) => write(e, `${e.id}--${i}`, state));
+    for (const { id } of chartPages.flatMap(p => p.members)) {
+      const { definition } = composed(examples.get(id)!);
+      checkedStates(definition.switches).forEach((state, i) => write(definition, `${id}--page-${i}`, state));
+    }
     for (const s of scripted)
       for (const [fw, extension] of Object.entries(extensions) as [Framework, string][])
         put(`scripted--${s.id}${extension}`, scriptedCode[s.id]![fw]);

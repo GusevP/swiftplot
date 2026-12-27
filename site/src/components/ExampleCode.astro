@@ -3,20 +3,28 @@ import { code, frameworks, type Defaults } from '../codegen/index';
 import type { Example } from '../examples/define';
 import type { Framework } from '../scripts/preferences';
 import Code from './Code.astro';
+import CodePanel from './CodePanel.astro';
 
 interface Props {
   definition: Example;
   defaults: Defaults;
   live?: boolean;
   prefix?: string;
+  /** One panel with the framework and the data file on it, for an example page. */
+  panel?: boolean;
 }
 
-const { definition, defaults, live, prefix = '' } = Astro.props;
+const { definition, defaults, live, prefix = '', panel } = Astro.props;
+const written = (fw: Framework) => code(fw, definition, {}, defaults);
 ---
 
 {
-  (Object.keys(frameworks) as Framework[]).map(fw => (
-    <Code label={prefix + frameworks[fw].file} tokens={code(fw, definition, {}, defaults)} for={fw} live={live} />
-  ))
+  panel ? (
+    <CodePanel code={written} live={live} data={definition.data} />
+  ) : (
+    (Object.keys(frameworks) as Framework[]).map(fw => (
+      <Code label={prefix + frameworks[fw].file} tokens={written(fw)} for={fw} live={live} />
+    ))
+  )
 }
 <p class="palette">The colours in the code are this site's light palette.</p>

@@ -1,6 +1,7 @@
 import root from '../../llms.txt?raw';
-import { chartNames, referencePath } from './examples/define';
+import { chartLabel, chartNames, referencePath, type ChartPage } from './examples/define';
 import { listed } from './examples/index';
+import { chartPageHref, chartPages } from './examples/pages';
 import { featureNames, markNames } from './examples/tree';
 import { api, intros, scalesIntro } from './reference/index';
 
@@ -9,6 +10,19 @@ export type Guide = { id: string; title: string; summary: string; llms?: string 
 export function llms(site: URL, guides: readonly Guide[], stories: readonly Guide[]): string {
   const link = (label: string, path: string, line: string) => `- [${label}](${new URL(path, site)}): ${line}`;
   const section = (title: string, lines: string[]) => `## ${title}\n\n${lines.join('\n')}\n`;
+  const example = (e: (typeof listed)[number]) => link(e.title, `/examples/${e.id}`, e.summary);
+  const chartPage = (p: ChartPage) => {
+    const same = listed.find(e => e.id === p.slug);
+    const tabs = p.members.flatMap(m => m.tab ?? []).join(', ');
+    return same
+      ? example(same)
+      : link(
+          `${chartLabel(p.chart)} chart`,
+          chartPageHref(p),
+          `the chart's main page, a tab for each dataset: ${tabs}`,
+        );
+  };
+  const slugs = new Set(chartPages.map(p => p.slug));
   return [
     root.slice(0, root.indexOf('\n## ')),
     section('Docs', [
@@ -32,10 +46,7 @@ export function llms(site: URL, guides: readonly Guide[], stories: readonly Guid
       ),
       link('define', referencePath('define'), api.define!.intro),
     ]),
-    section(
-      'Examples',
-      listed.map(e => link(e.title, `/examples/${e.id}`, e.summary)),
-    ),
+    section('Examples', [...chartPages.map(chartPage), ...listed.filter(e => !slugs.has(e.id)).map(example)]),
     section('Optional', [link('Changelog', '/changelog', 'what changed in each version')]),
   ].join('\n');
 }

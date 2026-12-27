@@ -7,7 +7,6 @@ export default example({
   title: 'Stepped and smooth areas',
   summary:
     'A made-up sensor with seven lost readings, as an area that curves, steps or runs straight between them.',
-  group: 'Area',
   tags: ['rows'],
   chart: 'areaChart',
   data: { file: 'sensor.json', rows: sensor },

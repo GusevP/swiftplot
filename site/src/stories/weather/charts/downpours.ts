@@ -28,7 +28,6 @@ export default example({
   title: 'How often it pours',
   summary:
     "The share of Tokyo's days with at least each amount of rain, on a log axis, for 1961-1990 and 1991-2020.",
-  group: 'Line',
   tags: ['compare'],
   chart: 'lineChart',
   data: { file: 'downpours.json', rows },

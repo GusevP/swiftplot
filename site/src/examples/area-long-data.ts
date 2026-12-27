@@ -6,7 +6,6 @@ export default example({
   id: 'area-long-data',
   title: 'Areas from long data',
   summary: 'Made-up response times in three regions, one row per region and day, with a slow week shaded.',
-  group: 'Area',
   tags: ['rows', 'time'],
   chart: 'areaChart',
   data: { file: 'latency.json', rows: latency },

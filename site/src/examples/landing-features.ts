@@ -5,7 +5,6 @@ export default example({
   id: 'landing-features',
   title: 'Switch things on',
   summary: 'The tooltip, legend, zoom and animation, each one prop on the chart.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'requests.json', rows: requests },

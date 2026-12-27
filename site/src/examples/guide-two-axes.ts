@@ -32,7 +32,6 @@ export default example({
   id: 'guide-two-axes',
   title: 'Two y axes',
   summary: 'A made-up town’s year: the mean temperature each month on the left axis, the rain on the right.',
-  group: 'Line',
   tags: ['compare'],
   kind: 'plot',
   tree,

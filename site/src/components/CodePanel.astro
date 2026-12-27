@@ -1,0 +1,59 @@
+---
+import { frameworks } from '../codegen/index';
+import type { Token } from '../codegen/tokens';
+import type { Data } from '../examples/tree';
+import type { Framework } from '../scripts/preferences';
+import FrameworkPick from './FrameworkPick.astro';
+import { firstRows } from './rows';
+
+interface Props {
+  code: (fw: Framework) => readonly Token[];
+  live?: boolean | undefined;
+  /** The data file the code imports: its first rows get a tab beside the code. */
+  data?: Data | undefined;
+}
+
+const { code, live, data } = Astro.props;
+const ids = Object.keys(frameworks) as Framework[];
+---
+
+<div class="snip panel" data-copy-scope>
+  <header data-pagefind-ignore>
+    {
+      data ? (
+        <div class="files" role="radiogroup" aria-label="File">
+          <label>
+            <input type="radio" name="file" value="code" checked />
+            <span class="file">{ids.map(fw => <span data-for={fw}>{frameworks[fw].file}</span>)}</span>
+          </label>
+          <label>
+            <input type="radio" name="file" value="data" />
+            <span>{data.file}</span>
+          </label>
+        </div>
+      ) : (
+        <span class="file">{ids.map(fw => <span data-for={fw}>{frameworks[fw].file}</span>)}</span>
+      )
+    }
+    <FrameworkPick />
+    <button type="button" data-copy>Copy</button>
+  </header>
+  {
+    ids.map(fw => (
+      <pre data-for={fw}><code data-live={live ? fw : undefined}>{code(fw).map(t => (t.kind === 'plain' ? t.text : <span class={t.kind}>{t.text}</span>))}</code></pre>
+    ))
+  }
+  {data && <pre class="rows"><code>{firstRows(data)}</code></pre>}
+</div>
+
+<script>
+  import '../scripts/copy';
+
+  // Another file or framework changes the panel's height, and a sticky panel can then slide under the top bar.
+  const sticky = matchMedia('(min-width: 941px)');
+  for (const panel of document.querySelectorAll('.panel'))
+    panel.addEventListener('change', event => {
+      const control = event.target as HTMLElement;
+      if (sticky.matches && control.matches(':focus-visible')) control.scrollIntoView({ block: 'nearest' });
+    });
+</script>

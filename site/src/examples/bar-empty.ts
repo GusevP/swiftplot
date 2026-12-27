@@ -10,7 +10,6 @@ export default example({
   title: 'No data yet',
   summary:
     'The survey of languages again, emptied and filled every two seconds: while it is empty the frame says so.',
-  group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'languages.json', rows: languages },

@@ -7,7 +7,6 @@ export default example({
   id: 'candlesticks',
   title: 'Candlesticks',
   summary: 'A month of daily prices for a made-up share: where each day opened, closed and how far it swung.',
-  group: 'Candlestick',
   tags: ['time'],
   chart: 'candlestickChart',
   data: { file: 'prices.json', rows: prices },

@@ -7,7 +7,6 @@ export default example({
   title: 'Long names on a turned axis',
   summary:
     'Staff in ten made-up departments with long names, the names turned so that every one can be shown.',
-  group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'departments.json', rows: departments },

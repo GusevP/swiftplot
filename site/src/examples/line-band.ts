@@ -30,7 +30,6 @@ export default example({
   title: 'A line with its range band',
   summary:
     'A made-up temperature forecast for a month: the expected value as a line, inside a band that widens with time.',
-  group: 'Area',
   tags: ['time'],
   kind: 'plot',
   tree,

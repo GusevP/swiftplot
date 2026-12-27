@@ -51,12 +51,10 @@ test('every hand-written example is listed, shows its three files and one at a t
   for (const { id, title } of scripted) {
     await page.goto(`/examples/${id}`);
     await expect(page.locator('h1')).toHaveText(title);
-    const files = page.locator('.snip', {
-      has: page.locator('header span', { hasText: /^(chart\.js|Chart\.tsx|Chart\.vue)$/ }),
-    });
+    const files = page.locator('.panel code');
     await expect(files).toHaveCount(3);
     await expect(files.locator('visible=true')).toHaveCount(1);
-    await expect(files.locator('visible=true').locator('code')).toContainText('swiftplot');
+    await expect(files.locator('visible=true')).toContainText('swiftplot');
   }
 });
 

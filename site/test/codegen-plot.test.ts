@@ -385,7 +385,6 @@ test('a params switch whose param sits in a feature changes the key', () => {
     id: 'param-zoom',
     title: 'Test',
     summary: 'A test.',
-    group: 'Test',
     tags: [],
     notes: [],
     kind: 'plot',

@@ -9,14 +9,17 @@ interface Props {
   title: string;
   description?: string;
   onStage?: boolean;
+  /** The path of the page to list in its place, when another has the same content. */
+  canonical?: string;
 }
 
 const {
   title,
   description = 'Fast charts from one line of code. A small charting library for the browser.',
   onStage,
+  canonical: path = pagePath(Astro.url),
 } = Astro.props;
-const canonical = new URL(pagePath(Astro.url), Astro.site);
+const canonical = new URL(path, Astro.site);
 ---
 
 <html lang="en">

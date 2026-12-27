@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { chartPages } from '../../src/examples/pages';
 import { dist, pages, site } from './built';
 
 const read = (file: string) => readFileSync(new URL(file, dist), 'utf8');
@@ -26,19 +27,31 @@ test('every internal link and asset in the built site resolves', () => {
   expect(pages.size).toBeGreaterThan(10);
 });
 
-test('every page names its own https://swiftplot.dev URL as canonical', () => {
+/** The first tabs with an address beside their chart page's, which they name as canonical. */
+const twins = new Map(
+  chartPages
+    .filter(p => p.slug !== p.members[0]!.id)
+    .map(p => [`/examples/${p.members[0]!.id}`, `/examples/${p.slug}`]),
+);
+
+test('every page names its own https://swiftplot.dev URL as canonical, but six first tabs their chart page', () => {
+  expect([...twins.values()].sort()).toEqual(
+    ['line', 'area', 'bar', 'scatter', 'pie', 'combo'].map(slug => `/examples/${slug}`).sort(),
+  );
+  for (const [path, canonical] of twins)
+    expect([pages.has(path), pages.has(canonical)], path).toEqual([true, true]);
   for (const [path, file] of pages) {
     const canonical = [...read(file).matchAll(/<link rel="canonical" href="([^"]*)"/g)].map(m => m[1]);
-    expect(canonical, file).toEqual([new URL(path, site).href]);
+    expect(canonical, file).toEqual([new URL(twins.get(path) ?? path, site).href]);
   }
 });
 
-test('the sitemap lists every page but the 404, in the extensionless form', () => {
+test('the sitemap lists every page but the 404 and those six, in the extensionless form', () => {
   const locs = (xml: string) => [...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map(m => m[1]!);
   const urls = locs(read('sitemap-index.xml')).flatMap(index => locs(read(new URL(index).pathname.slice(1))));
   expect(urls.toSorted()).toEqual(
     [...pages.keys()]
-      .filter(p => p !== '/404')
+      .filter(p => p !== '/404' && !twins.has(p))
       .map(p => new URL(p, site).href)
       .toSorted(),
   );

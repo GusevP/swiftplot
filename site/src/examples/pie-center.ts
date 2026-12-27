@@ -6,7 +6,6 @@ export default example({
   id: 'pie-center',
   title: 'A total in the middle of a donut',
   summary: 'Visits by source as a ring, with their total written in the hole over a caption.',
-  group: 'Pie and polar',
   tags: ['share'],
   chart: 'pieChart',
   palette: true,

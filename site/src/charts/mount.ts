@@ -70,7 +70,7 @@ const root = document.documentElement;
 
 const modules = import.meta.glob<{ default: Example }>([
   '../examples/*.ts',
-  '!../examples/{define,fixtures,index,tree}.ts',
+  '!../examples/{check-pages,define,fixtures,index,pages,tree}.ts',
 ]);
 
 /** A story's charts by id, `<story>-<name>`, so a page loads only its own story's data. */

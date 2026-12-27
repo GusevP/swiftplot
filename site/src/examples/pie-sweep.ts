@@ -5,9 +5,7 @@ import { omit } from './tree';
 export default example({
   id: 'pie-sweep',
   title: 'Donut with a sweep',
-  summary:
-    'Visits by source as a ring whose slices each fade in from their start, so the eye follows them round.',
-  group: 'Pie and polar',
+  summary: 'Visits by source, each slice fading in from its start, so the eye follows the slices round.',
   tags: ['share', 'gradient'],
   chart: 'pieChart',
   palette: true,
@@ -22,7 +20,7 @@ export default example({
       value: '0.35',
       puts: { '0.35': 0.35, '0.6': 0.6, none: omit },
     },
-    { prop: 'text', label: 'Share text', kind: 'boolean', value: true },
+    { prop: 'text', label: 'Text', kind: 'boolean', value: true },
   ],
   notes: [
     'sweep is the opacity each slice starts at: it reaches its full colour at its end.',

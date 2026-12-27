@@ -1,6 +1,6 @@
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
@@ -58,11 +58,18 @@ const storyFiles: Plugin = {
   },
 };
 
+/** Read from the built page: the list of chart pages imports `swiftplot`, which this file could load only from a package build. */
+const isCanonical = (url: string) => {
+  const file = `${new URL(url).pathname.slice(1) || 'index'}.html`;
+  const html = readFileSync(new URL(`dist/${file}`, import.meta.url), 'utf8');
+  return html.includes(`<link rel="canonical" href="${url}"`);
+};
+
 export default defineConfig({
   site: 'https://swiftplot.dev',
   trailingSlash: 'never',
   build: { format: 'file' },
-  integrations: [mdx(), sitemap(), fixtures, devSearch],
+  integrations: [mdx(), sitemap({ filter: isCanonical }), fixtures, devSearch],
   // Nothing on a page waits for the toolbar's chunks, so a smoke test that navigates on would abort them: failed requests.
   devToolbar: { enabled: !process.env.SMOKE },
   markdown: {

@@ -1,9 +1,11 @@
-import { plain } from 'swiftplot/charts';
+import { equal, plain } from 'swiftplot/charts';
 import {
   checkIds,
   contents,
   evaluate,
   evaluateProps,
+  isNode,
+  omit,
   put,
   setIn,
   type Data,
@@ -34,6 +36,12 @@ export type ChartName = (typeof chartNames)[number];
 
 export const referencePath = (name: string) =>
   `/reference/${name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`;
+
+/** A chart's name in the site's navigation: `boxPlotChart` is "Box plot". */
+export const chartLabel = (chart: ChartName) => {
+  const words = chart.replace(/Chart$/, '').replace(/[A-Z]/g, c => ` ${c.toLowerCase()}`);
+  return words[0]!.toUpperCase() + words.slice(1);
+};
 
 export const tagLabels: Readonly<Record<string, string>> = {
   time: 'Change over time',
@@ -98,7 +106,6 @@ type Page = {
   id: string;
   title: string;
   summary: string;
-  group: string;
   tags: readonly string[];
   notes: readonly string[];
   /** Listed examples the notes end on, by id, each naming this one back. */
@@ -274,10 +281,94 @@ export function resolve(definition: Example, state: State): Record<string, unkno
   });
   if (definition.kind === 'plot')
     return puts.reduce((tree, p) => put(tree, p.target, p.value), definition.tree);
-  return puts.reduce<Record<string, unknown>>(
-    (props, p) => setIn(props, p.target.split('.'), p.value, p.target),
-    { data: contents(definition.data), ...definition.props },
-  );
+  return withPuts({ data: contents(definition.data), ...definition.props }, puts);
+}
+
+const withPuts = (props: Record<string, unknown>, puts: readonly Put[]) =>
+  puts.reduce((at, p) => setIn(at, p.target.split('.'), p.value, p.target), props);
+
+/** One of a chart page's datasets: a tab of its own, or an example the tab `under` stands for. `unavailable` gives the reason for each shared switch that does not fit it. */
+export type Member = { id: string; unavailable?: Readonly<Record<string, string>> } & (
+  | { tab: string; under?: never }
+  | { under: string; tab?: never }
+);
+
+/** A chart's main page: its first member is the tab it opens on. A group lists the switches every member shares, and by key those a member has of its own. */
+export type ChartPage = {
+  slug: string;
+  chart: ChartName;
+  members: readonly Member[];
+  groups: readonly { label: string; switches: readonly (Switch | string)[] }[];
+  /** The listed examples that link back to this page. */
+  recipes: readonly string[];
+};
+
+export type Control = { switch: Switch | PlotSwitch; unavailable?: string };
+/** An example as its page shows it: the definition to draw and print, its controls by group, and its own switches that no group names. */
+export type Composed<E extends Example = Example> = {
+  definition: E;
+  groups: readonly { label: string; controls: readonly Control[] }[];
+  rest: E['switches'];
+};
+
+const heldAt = (props: Record<string, unknown>, target: string) =>
+  target
+    .split('.')
+    .reduce<unknown>((v, key) => (plain(v) && !Array.isArray(v) && !isNode(v) ? v[key] : undefined), props);
+
+/** The UI value whose puts leave `props` as they are at the targets of `s`, the one that puts the most of what they hold first: `bare` where they hold nothing there, undefined where no value does. */
+function startOf(s: Switch, props: Record<string, unknown>, bare: unknown): unknown {
+  const targets = [...new Set(targetsOf(s))];
+  const held = targets.filter(target => heldAt(props, target) !== undefined);
+  if (!held.length) return bare;
+  const keeps = (puts: readonly Put[]) => {
+    try {
+      const now = withPuts(props, puts);
+      return targets.every(target => equal(heldAt(now, target), heldAt(props, target)));
+    } catch {
+      return false;
+    }
+  };
+  const [best] = settings(s)
+    .map(value => ({ value, puts: putsOf(s, value) }))
+    .filter(({ puts }) => keeps(puts))
+    .map(({ value, puts }) => ({ value, given: held.filter(t => puts.some(p => p.target === t)).length }))
+    .sort((x, y) => y.given - x.given);
+  return best?.value;
+}
+
+/** A member with its page's shared switches after its own, which win on the same key. An unavailable one is a control only, so no state or query reaches it, and a toggle is off unless the props fix it. */
+export function compose(page: ChartPage, own: EasyExample): Composed<EasyExample> {
+  const { unavailable = {} } = page.members.find(m => m.id === own.id)!;
+  const left = new Map(own.switches.map(s => [switchKey(s), s]));
+  const shared: Switch[] = [];
+  const control = (s: Switch | string): Control[] => {
+    const key = typeof s === 'string' ? s : switchKey(s);
+    const mine = left.get(key);
+    if (mine) {
+      left.delete(key);
+      return [{ switch: mine }];
+    }
+    if (typeof s === 'string') return [];
+    const barred = Object.hasOwn(unavailable, key);
+    const start = startOf(s, own.props, barred && s.kind === 'boolean' ? false : s.value);
+    const started = { ...s, value: start ?? s.value } as Switch;
+    if (barred) return [{ switch: started, unavailable: unavailable[key]! }];
+    if (start === undefined)
+      throw new Error(
+        `example "${own.id}": its props hold what no value of the shared switch "${key}" gives: mark it unavailable`,
+      );
+    shared.push(started);
+    return [{ switch: started }];
+  };
+  const groups = page.groups
+    .map(g => ({ label: g.label, controls: g.switches.flatMap(control) }))
+    .filter(g => g.controls.length);
+  return {
+    definition: { ...own, switches: [...own.switches, ...shared] },
+    groups,
+    rest: [...left.values()],
+  };
 }
 
 export function fromQuery(definition: Example, query: URLSearchParams): State {
@@ -290,6 +381,40 @@ export function fromQuery(definition: Example, query: URLSearchParams): State {
     }),
   );
 }
+
+/** What a switch puts for each UI value, `omit` as the UI value it stands for: `{ on: omit, off: false }` and `{ on: true, off: omit }` are one switch over two defaults. */
+const meant = (s: Switch | PlotSwitch) =>
+  s.sets || !s.puts
+    ? undefined
+    : Object.fromEntries(
+        Object.entries(s.puts).map(([key, value]) => [
+          key,
+          value !== omit ? value : s.kind === 'boolean' ? key === 'on' : key,
+        ]),
+      );
+
+/** The switches whose value means the same in both examples: of one kind, with the same values, which put the same where both say what they put. */
+export function sharedKeys(from: Composed, to: Composed): string[] {
+  const theirs = new Map(to.definition.switches.map(s => [switchKey(s), s]));
+  return from.definition.switches.flatMap((mine): string[] => {
+    const key = switchKey(mine);
+    const other = theirs.get(key);
+    if (!other || mine.kind !== other.kind) return [];
+    if (mine.kind === 'choice' && other.kind === 'choice')
+      if (!equal(mine.values.toSorted(), other.values.toSorted())) return [];
+    const [puts, theirPuts] = [meant(mine), meant(other)];
+    return puts && theirPuts && !equal(puts, theirPuts) ? [] : [key];
+  });
+}
+
+/** The part of the state `now` a reader chose: what the address gave, and what has left its start. */
+export const chosen = (definition: Example, given: State, now: State): State =>
+  Object.fromEntries(
+    definition.switches
+      .map(s => [switchKey(s), s.value] as const)
+      .filter(([key, start]) => Object.hasOwn(given, key) || now[key] !== start)
+      .map(([key]) => [key, now[key]]),
+  );
 
 export function exampleHref(id: string, state: State = {}): string {
   const query = new URLSearchParams(Object.entries(state).map(([k, v]) => [k, String(v)])).toString();

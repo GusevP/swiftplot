@@ -7,7 +7,6 @@ export default example({
   title: 'The newest 365 days against the 365 before',
   summary:
     "Each day's mean temperature in Tokyo over the snapshot's newest 365 days, and under it the 365 days before, moved forward onto them.",
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'year-on-year.json', rows: newestDays(daily, 2 * 365) },

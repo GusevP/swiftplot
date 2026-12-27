@@ -7,7 +7,6 @@ export default example({
   title: 'Numbers and dates in a locale',
   summary:
     'A made-up harvest in tonnes by month, with the ticks, the months, the values on the bars and the tooltip written the way a reader of each locale writes them.',
-  group: 'Bar',
   tags: ['compare', 'time'],
   chart: 'barChart',
   data: { file: 'harvest.json', rows: harvest },

@@ -7,7 +7,6 @@ export default example({
   id: 'treemap',
   title: 'Treemap',
   summary: 'What fills a laptop disk, in gigabytes, from four folders down to the files in them.',
-  group: 'Hierarchy',
   tags: ['share'],
   chart: 'treemapChart',
   palette: true,

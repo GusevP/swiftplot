@@ -7,7 +7,6 @@ export default example({
   title: 'Legend with many series',
   summary:
     'Twelve services in one chart: the legend keeps to the rows it is given and folds the rest behind a count.',
-  group: 'Line',
   tags: ['rows', 'time'],
   chart: 'lineChart',
   data: { file: 'services.json', rows: services },

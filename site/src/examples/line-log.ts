@@ -1,14 +1,13 @@
 import { siteColors } from '../codegen/index';
 import { growth } from './data/growth';
 import { example } from './define';
-import { fn } from './tree';
+import { fn, omit } from './tree';
 
 export default example({
   id: 'line-log',
   title: 'Log scale',
   summary:
     'A made-up app’s weekly users over its first year, from forty to over a hundred thousand, on a log axis.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'growth.json', rows: growth },
@@ -29,6 +28,7 @@ export default example({
       values: ['log', 'linear'],
       value: 'log',
     },
+    { prop: 'fill', label: 'Fill', kind: 'boolean', value: true, puts: { on: omit, off: false } },
   ],
   notes: [
     'On a log axis each step up multiplies, so steady growth is a straight line and a slowdown bends it.',

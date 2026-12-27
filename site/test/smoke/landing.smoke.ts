@@ -486,7 +486,7 @@ test('the package manager picked rewrites every install line, is what Copy copie
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('pnpm add swiftplot');
 
   await page.goto('/examples/line-zoom');
-  const install = page.locator('.snip:visible').first();
+  const install = page.locator('.snip:visible', { has: page.locator('.pm') });
   await expect(install.locator('code')).toHaveText('pnpm add swiftplot', { useInnerText: true });
   await expect(install.getByRole('button', { name: 'pnpm' })).toHaveAttribute('aria-pressed', 'true');
   await install.getByRole('button', { name: 'bun' }).click();

@@ -1,0 +1,32 @@
+---
+import { exampleHref, sharedKeys, type ChartPage, type Composed } from '../examples/define';
+import { examples } from '../examples/index';
+import { composed } from '../examples/pages';
+
+interface Props {
+  page: ChartPage;
+  current: Composed;
+}
+
+const { page, current } = Astro.props;
+const { id } = current.definition;
+const lit = page.members.find(m => m.id === id)?.under ?? id;
+const tabs = page.members.filter(m => m.tab !== undefined);
+---
+
+{
+  tabs.length > 1 && (
+    <nav class="strip tabs" aria-label="Datasets" data-pagefind-ignore>
+      {tabs.map(m => (
+        <a
+          href={exampleHref(m.id)}
+          data-tab={m.id}
+          data-carries={sharedKeys(current, composed(examples.get(m.id)!)).join(' ')}
+          aria-current={m.id !== lit ? undefined : m.id === id ? 'page' : 'true'}
+        >
+          {m.tab}
+        </a>
+      ))}
+    </nav>
+  )
+}

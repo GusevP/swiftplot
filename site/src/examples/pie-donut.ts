@@ -6,7 +6,6 @@ export default example({
   id: 'pie-donut',
   title: 'Pie and donut',
   summary: 'Visits by source as slices of a pie, or of a ring with a hole in the middle.',
-  group: 'Pie and polar',
   tags: ['share'],
   chart: 'pieChart',
   palette: true,
@@ -21,7 +20,7 @@ export default example({
       value: 'none',
       puts: { none: omit, '0.6': 0.6 },
     },
-    { prop: 'text', label: 'Share text', kind: 'boolean', value: true },
+    { prop: 'text', label: 'Text', kind: 'boolean', value: true },
     {
       id: 'outline',
       label: 'Outline',

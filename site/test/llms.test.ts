@@ -3,7 +3,8 @@ import type { APIContext } from 'astro';
 import { describe, expect, test } from 'vitest';
 import sizes from '../scripts/size/sizes.json';
 import { chartNames, referencePath } from '../src/examples/define';
-import { examples, unlisted } from '../src/examples/index';
+import { listed, unlisted } from '../src/examples/index';
+import { chartPages } from '../src/examples/pages';
 import { featureNames, markNames } from '../src/examples/tree';
 import { type Guide, llms } from '../src/llms';
 import { GET } from '../src/pages/llms-full.txt';
@@ -47,7 +48,8 @@ describe('llms()', () => {
   test('links every listed example, every reference page and every guide, and no unlisted example', () => {
     expect(guides.length).toBeGreaterThan(0);
     const pages = links.map(l => new URL(l!).pathname);
-    for (const id of examples.keys()) expect(pages).toContain(`/examples/${id}`);
+    for (const e of listed)
+      expect(text).toContain(`- [${e.title}](https://swiftplot.dev/examples/${e.id}): ${e.summary}\n`);
     expect(chartNames).toHaveLength(16);
     expect(pages).toEqual(
       expect.arrayContaining([
@@ -62,6 +64,16 @@ describe('llms()', () => {
     for (const e of unlisted) expect(pages).not.toContain(`/examples/${e.id}`);
     expect(pages).toContain('/llms-full.txt');
     expect(pages).toContain('/changelog');
+  });
+
+  test('lists the sixteen chart pages before the other examples, and no address twice', () => {
+    const pages = links.map(l => new URL(l!).pathname).filter(p => p.startsWith('/examples/'));
+    expect(pages.slice(0, 16)).toEqual(chartPages.map(p => `/examples/${p.slug}`));
+    expect(pages).toHaveLength(listed.length + 6);
+    expect(new Set(pages).size).toBe(pages.length);
+    expect(text).toContain(
+      "- [Area chart](https://swiftplot.dev/examples/area): the chart's main page, a tab for each dataset: Several series, Long data, With gaps\n",
+    );
   });
 
   test("describes each guide by its llms note, which leaves out the site's own controls", () => {

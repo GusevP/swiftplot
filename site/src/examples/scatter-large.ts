@@ -6,7 +6,6 @@ export default example({
   title: 'Scatter of 40,000 points',
   summary:
     'Forty thousand random dots that stay quick to zoom and pan, because WebGL draws them where the browser has it.',
-  group: 'Scatter',
   tags: ['large', 'zoom'],
   chart: 'scatterChart',
   data: { file: 'points.json', rows: points },

@@ -8,15 +8,18 @@ import {
   type Switch,
 } from '../../src/examples/define';
 import { examples } from '../../src/examples/index';
-import { countIntervals, expectChartDrawn, settled, timers, watch } from './charts';
+import { composed } from '../../src/examples/pages';
+import { countIntervals, expectChartDrawn, settledInView, timers, watch } from './charts';
 
 const chart = '[data-example] .chart';
 const code = '[data-scope] code[data-live]:visible';
 // The brushed axes show only once a drag is made, which the brush tests in plot.smoke.ts do.
 // A live chart never settles; its own test in plot.smoke.ts checks that it moves.
-// A tooltip, a loupe, hoverColor, reach and hit show only on hover, and zoom on bars changes nothing until a gesture is made.
+// A tooltip, a crosshair, a loupe, hoverColor, reach and hit show only on hover, and zoom changes nothing until a gesture is made.
+// The large counts of bar-counts, which the switch before Whole numbers shows, have whole ticks either way.
 const still = (id: string, key: string) =>
   key === 'tooltip' ||
+  key === 'crosshair' ||
   key.startsWith('tooltip.') ||
   key.startsWith('loupe.') ||
   key === 'hoverColor' ||
@@ -25,7 +28,8 @@ const still = (id: string, key: string) =>
   key.endsWith('.hit') ||
   (id === 'plot-last-dot' && key === 'tip') ||
   (id === 'line-brush' && key === 'axes') ||
-  (id === 'bar-time-target' && key === 'zoom');
+  (id === 'bar-counts' && key === 'yAxis.integer') ||
+  key === 'zoom';
 const quiet = (id: string, s: Switch | PlotSwitch) =>
   still(id, switchKey(s)) || (s.sets !== undefined && targetsOf(s).every(t => still(id, t)));
 
@@ -35,17 +39,18 @@ test('a switch that changes only what answers the pointer need not redraw the ch
   expect(['hit', 'whit', 'hit.x'].map(key => still('', key))).toEqual([true, false, false]);
 });
 
-for (const e of examples.values()) {
+for (const e of [...examples.values()].map(e => composed(e).definition)) {
   const live = e.kind === 'plot' ? e.tree.live : e.live;
 
   test(`/examples/${e.id} draws in both themes with no error`, async ({ page }) => {
     const errors = watch(page);
     await page.goto(`/examples/${e.id}`);
     await expectChartDrawn(page, page.locator(chart));
-    const light = live ? undefined : await settled(page.locator(chart));
+    const light = live ? undefined : await settledInView(page.locator(chart));
     await page.getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    if (light) await expect.poll(async () => (await settled(page.locator(chart))).equals(light)).toBe(false);
+    if (light)
+      await expect.poll(async () => (await settledInView(page.locator(chart))).equals(light)).toBe(false);
     await expectChartDrawn(page, page.locator(chart));
     expect(errors).toEqual([]);
   });
@@ -56,15 +61,17 @@ for (const e of examples.values()) {
     await expectChartDrawn(page, page.locator(chart));
     for (const s of e.switches) {
       const before = {
-        chart: live ? undefined : await settled(page.locator(chart)),
+        chart: live ? undefined : await settledInView(page.locator(chart)),
         code: await page.locator(code).textContent(),
       };
       const control = page.locator(`[data-scope] form [name="${switchKey(s)}"]`);
+      const other = s.kind === 'choice' ? s.values.find(v => v !== s.value)! : '';
       if (s.kind === 'boolean') await control.setChecked(!s.value);
-      else await control.selectOption(s.values.find(v => v !== s.value)!);
+      else if (s.values.length > 3) await control.selectOption(other);
+      else await control.and(page.locator(`[value="${other}"]`)).check();
       await expect.poll(() => page.locator(code).textContent(), s.label).not.toEqual(before.code);
       if (before.chart && !quiet(e.id, s))
-        expect((await settled(page.locator(chart))).equals(before.chart), s.label).toBe(false);
+        expect((await settledInView(page.locator(chart))).equals(before.chart), s.label).toBe(false);
     }
     expect(errors).toEqual([]);
   });

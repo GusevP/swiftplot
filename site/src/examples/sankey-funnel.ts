@@ -9,7 +9,6 @@ export default example({
   title: 'A checkout funnel as a sankey',
   summary:
     'Made-up carts of a week through checkout to paid or failed, each node with its count and its share of the carts.',
-  group: 'Flow',
   tags: ['share'],
   chart: 'sankeyChart',
   data: { file: 'checkout.json', rows: checkout },
@@ -17,7 +16,7 @@ export default example({
   switches: [
     {
       prop: 'text',
-      label: 'Node text',
+      label: 'Text',
       kind: 'choice',
       values: ['name, count and share', 'names', 'counts', 'shares'],
       value: 'name, count and share',

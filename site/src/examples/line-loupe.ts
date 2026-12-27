@@ -14,7 +14,6 @@ export default example({
   title: 'A closer look',
   summary:
     'A made-up week of three services’ usage every ten minutes: beside the tooltip, a loupe draws the lines again, eight times wider, round the time pointed at.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'usage.json', rows: usage },

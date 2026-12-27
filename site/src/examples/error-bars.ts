@@ -8,7 +8,6 @@ export default example({
   title: 'Error bars',
   summary:
     'Made-up mean reaction times in milliseconds at five doses of caffeine, with one standard deviation either side.',
-  group: 'Distribution',
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'doses.json', rows: doses },

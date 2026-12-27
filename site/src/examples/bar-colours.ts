@@ -7,13 +7,12 @@ export default example({
   title: 'A colour per bar',
   summary:
     'The made-up response at eight sites of a trial, each bar in the colour of the arm the site ran: blue treated, teal control.',
-  group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'sites.json', rows: sites },
   props: { x: 'site', y: 'response', color: 'colour', yAxis: { label: 'Response (%)' } },
   switches: [
-    { prop: 'horizontal', label: 'Lying', kind: 'boolean', value: false },
+    { prop: 'horizontal', label: 'Horizontal', kind: 'boolean', value: false },
     { prop: 'text', label: 'Values', kind: 'boolean', value: true },
     {
       prop: 'hoverColor',

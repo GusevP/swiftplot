@@ -9,7 +9,6 @@ export default example({
   title: 'A glyph per cohort, a colour per arm',
   summary:
     'Forty-eight made-up patients of two cohorts and two arms, by their baseline score and its change: the glyph tells the cohort, the colour the arm.',
-  group: 'Scatter',
   tags: ['compare', 'rows'],
   chart: 'scatterChart',
   data: { file: 'trial.json', rows: trial },

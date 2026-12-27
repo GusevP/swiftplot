@@ -8,7 +8,6 @@ export default example({
   title: 'Bars with error bars',
   summary:
     'Made-up mean reaction times at five doses of caffeine as bars, each with its spread drawn over it.',
-  group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'doses.json', rows: doses },
@@ -37,9 +36,23 @@ export default example({
       value: 'text',
       puts: { text: omit, grey: 'rgba(100, 116, 139, 0.8)' },
     },
+    {
+      id: 'horizontal',
+      label: 'Horizontal',
+      kind: 'boolean',
+      value: false,
+      sets: {
+        on: [
+          { prop: 'horizontal', value: true },
+          { prop: 'xAxis.label', value: 'Reaction time (ms)' },
+          { prop: 'yAxis.label', value: 'Caffeine' },
+        ],
+        off: [],
+      },
+    },
   ],
   notes: [
-    'errorBars names the columns each bar’s spread runs between, as values on the y axis and not distances from the bar.',
+    'errorBars names the columns each bar’s spread runs between, as values on the value axis and not distances from the bar.',
     'y is named, as the columns of the spread are numbers too and would otherwise become bars.',
     'Over bars the error bars are drawn in the text colour, so they show against the fill; color takes any CSS colour, its alpha included.',
     "cap is half the length of the line across each end, 4 px when left out; on bars it also takes a share of the bar's width as drawn, '50%' a cap half as wide as its bar, from '0%' to '100%'. 0 draws none.",

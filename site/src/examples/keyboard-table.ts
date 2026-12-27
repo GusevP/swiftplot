@@ -6,7 +6,6 @@ export default example({
   title: 'Keyboard access and a data table',
   summary:
     'Thirty made-up days of requests that a keyboard can step through, read aloud by a screen reader, and show as a table.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'requests.json', rows: requests },

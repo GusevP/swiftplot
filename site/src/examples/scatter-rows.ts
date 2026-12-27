@@ -8,7 +8,6 @@ export default example({
   title: 'A tooltip of a title and rows',
   summary:
     'The made-up plants of Scatter by group, each named in bold over its height and leaf length in two columns.',
-  group: 'Scatter',
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'plants.json', rows: plants },

@@ -1,0 +1,40 @@
+---
+import { chartLabel, type ChartPage } from '../examples/define';
+import { chartPageHref, chartPages } from '../examples/pages';
+import Base from './Base.astro';
+import '../styles/docs.css';
+
+interface Props {
+  title: string;
+  description: string;
+  /** The chart page to mark among the chart types: the one shown, or the one its recipe belongs to. */
+  page?: ChartPage | undefined;
+  canonical: string;
+  /** Whether the site search lists it: of two addresses with the same content, one. */
+  indexed: boolean;
+}
+
+const { title, description, page, canonical, indexed } = Astro.props;
+---
+
+<Base title={title} description={description} canonical={canonical}>
+  <div class="chart-page">
+    <nav class="strip types" aria-label="Chart types">
+      {
+        chartPages.map(p => (
+          <a href={chartPageHref(p)} aria-current={p !== page ? undefined : chartPageHref(p) === canonical ? 'page' : 'true'}>
+            {chartLabel(p.chart)}
+          </a>
+        ))
+      }
+    </nav>
+    <main class="doc" data-pagefind-body={indexed ? '' : undefined}><slot /></main>
+  </div>
+</Base>
+
+<script>
+  for (const strip of document.querySelectorAll<HTMLElement>('.strip')) {
+    const current = strip.querySelector<HTMLElement>('[aria-current]');
+    if (current) strip.scrollLeft = current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2;
+  }
+</script>

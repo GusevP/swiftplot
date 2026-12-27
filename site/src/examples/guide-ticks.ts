@@ -27,7 +27,6 @@ export default example({
   id: 'guide-ticks',
   title: 'Strip plot',
   summary: 'Fifty made-up delivery times for each of four couriers, one tick per delivery.',
-  group: 'Distribution',
   tags: ['compare'],
   kind: 'plot',
   tree,

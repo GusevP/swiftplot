@@ -7,7 +7,6 @@ export default example({
   id: 'line-gaps',
   title: 'Line across gaps',
   summary: 'A made-up sensor that lost seven readings: the line breaks at each, or is drawn straight across.',
-  group: 'Line',
   tags: ['rows'],
   chart: 'lineChart',
   data: { file: 'sensor.json', rows: sensor },
@@ -38,6 +37,7 @@ export default example({
       value: '2',
       puts: { '2': omit, '3': 3 },
     },
+    { prop: 'fill', label: 'Fill', kind: 'boolean', value: true, puts: { on: omit, off: false } },
   ],
   notes: [
     'A reading that is null, missing, an empty string or NaN is a gap: the line stops before it and starts again after it.',

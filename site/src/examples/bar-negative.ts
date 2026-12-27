@@ -7,7 +7,6 @@ export default example({
   id: 'bar-negative',
   title: 'Bars above and below zero',
   summary: 'A made-up company’s profit each month of a year, in thousands: some months it loses money.',
-  group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'profit.json', rows: profit },

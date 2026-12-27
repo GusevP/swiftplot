@@ -1,11 +1,10 @@
 import type { ScriptedExample } from '../define';
 
-const page = { kind: 'scripted', group: 'Interaction', tags: ['click'] } as const;
+const page = { kind: 'scripted', tags: ['click'] } as const;
 
 export const scripted: readonly ScriptedExample[] = [
   {
     kind: 'scripted',
-    group: 'Bar',
     tags: ['compare'],
     id: 'bar-new-data',
     title: 'Bars that move to new data',
@@ -81,7 +80,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Line',
     tags: ['time'],
     id: 'line-dashed',
     title: 'Dashed forecasts, and a series picked out from outside',
@@ -97,7 +95,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Line',
     tags: ['large', 'zoom'],
     id: 'line-million',
     followsTheme: true,
@@ -111,7 +108,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Line',
     tags: ['click'],
     id: 'line-hit',
     title: 'How far the pointer reaches',
@@ -126,7 +122,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Line',
     tags: ['time'],
     id: 'small-line',
     title: 'A small line chart, through plot()',
@@ -141,7 +136,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Line',
     tags: ['time'],
     id: 'loupe-own-badge',
     title: 'A loupe with a badge of your own',
@@ -167,7 +161,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Bar',
     tags: ['compare', 'stack'],
     id: 'bar-geometry',
     followsTheme: true,
@@ -197,7 +190,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Line',
     tags: ['time'],
     id: 'card-and-loupe',
     title: 'Your card and the loupe',
@@ -217,7 +209,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Bar',
     tags: ['compare'],
     id: 'css-variables',
     title: 'Light and dark by CSS variables',
@@ -231,7 +222,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Line',
     tags: ['time'],
     id: 'own-design',
     followsTheme: true,
@@ -249,7 +239,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Bar',
     tags: ['compare'],
     id: 'css-defaults',
     followsTheme: true,
@@ -265,7 +254,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Bar',
     tags: ['compare'],
     id: 'text-fonts',
     followsTheme: true,
@@ -306,7 +294,6 @@ export const scripted: readonly ScriptedExample[] = [
   },
   {
     kind: 'scripted',
-    group: 'Bar',
     tags: ['compare'],
     id: 'axis-tick-padding',
     title: 'Room under the axis',

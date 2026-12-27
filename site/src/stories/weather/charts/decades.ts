@@ -7,7 +7,6 @@ export default example({
   id: 'weather-decades',
   title: 'The year by decade',
   summary: 'The high of every July and August day in Tokyo, one box a decade from 1941 to 2025.',
-  group: 'Distribution',
   tags: ['compare'],
   chart: 'boxPlotChart',
   data: { file: 'decades.json', rows: decadeHighs(daily) },

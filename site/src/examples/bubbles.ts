@@ -7,7 +7,6 @@ export default example({
   id: 'bubbles',
   title: 'Bubbles',
   summary: 'Twenty-four made-up cafés: seats against cups sold a day, each bubble as large as its staff.',
-  group: 'Scatter',
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'cafes.json', rows: cafes },

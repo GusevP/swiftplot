@@ -17,7 +17,7 @@ import {
   type Tree,
 } from '../src/examples/tree';
 
-const page = { title: 'Test', summary: 'A test.', group: 'Test', tags: [], notes: [] };
+const page = { title: 'Test', summary: 'A test.', tags: [], notes: [] };
 const rows = [
   { day: '2026-11-01', v: 1 },
   { day: '2026-11-02', v: 3 },

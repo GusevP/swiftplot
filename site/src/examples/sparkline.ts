@@ -6,7 +6,6 @@ export default example({
   title: 'A sparkline',
   summary:
     'Thirty made-up days of orders as a small line for a tile: no axes, grid or legend, and the tooltip kept.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'orders.json', rows: orders },

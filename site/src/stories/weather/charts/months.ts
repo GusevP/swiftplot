@@ -11,7 +11,6 @@ export default example({
   title: 'Every month since 1941',
   summary:
     "Each month in Tokyo from 1941, coloured by how far its mean temperature stood from that month's 1961-1990 mean.",
-  group: 'Heatmap',
   tags: ['time', 'gradient'],
   chart: 'heatmapChart',
   palette: true,

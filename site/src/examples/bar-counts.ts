@@ -8,7 +8,6 @@ export default example({
   title: 'Counts',
   summary:
     'A made-up app’s crashes a day, up to 3, or its visits, up to 175, on an axis whose ticks suit a count.',
-  group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'crashes.json', rows: crashes },

@@ -8,7 +8,6 @@ export default example({
   title: 'Annotated line',
   summary:
     'A made-up server’s CPU load over a day, with the working hours shaded and the alert level ruled across.',
-  group: 'Line',
   tags: ['time', 'gradient'],
   chart: 'lineChart',
   data: { file: 'cpu.json', rows: cpu },

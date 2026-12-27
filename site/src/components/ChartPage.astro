@@ -1,0 +1,77 @@
+---
+import type { Defaults } from '../codegen/index';
+import { tokenize } from '../codegen/tokens';
+import {
+  chartLabel,
+  referencePath,
+  type ChartPage,
+  type Composed,
+  type Example,
+  type ScriptedExample,
+} from '../examples/define';
+import { chartPageHref } from '../examples/pages';
+import { scriptedCode } from '../examples/scripted/code';
+import type { Framework } from '../scripts/preferences';
+import ChartTabs from './ChartTabs.astro';
+import CodePanel from './CodePanel.astro';
+import ExampleDemo from './Example.astro';
+import ExampleCode from './ExampleCode.astro';
+import Install from './Install.astro';
+import ScriptedDemo from './ScriptedDemo.astro';
+
+interface Props {
+  shown: Example | ScriptedExample;
+  /** What `composed()` gives for `shown`; none for a scripted one. */
+  composed: Composed | undefined;
+  /** The chart page `shown` is on, as a member or a recipe. */
+  page: ChartPage | undefined;
+  defaults: Defaults;
+}
+
+const { shown, composed, page, defaults } = Astro.props;
+const chart = shown.kind === 'plot' ? 'plot' : shown.kind === 'scripted' ? page?.chart : shown.chart;
+const byHand = (fw: Framework) => tokenize(scriptedCode[shown.id]![fw]);
+const isRecipe = !page?.members.some(m => m.id === shown.id);
+---
+
+{
+  isRecipe && (
+    <p class="back" data-pagefind-ignore>
+      <a href={page ? chartPageHref(page) : '/examples'}>
+        {page ? `Back to ${chartLabel(page.chart).toLowerCase()} chart` : 'All examples'}
+      </a>
+    </p>
+  )
+}
+<div class="heading">
+  <div>
+    <h1>{shown.title}</h1>
+    <p class="intro">{shown.summary}</p>
+  </div>
+  <p class="refs" data-pagefind-ignore>
+    <a href={chart ? referencePath(chart) : '/reference'}>All options</a>
+    <a href="/llms-full.txt">For AI assistants</a>
+  </p>
+</div>
+<div data-scope>
+  {page && !isRecipe && composed && <ChartTabs page={page} current={composed} />}
+  <div class="split">
+    {
+      composed ? (
+        <ExampleDemo definition={composed.definition} defaults={defaults} composed={composed} />
+      ) : (
+        <ScriptedDemo id={shown.id} />
+      )
+    }
+    <section class="beside" id="code" aria-label="Code">
+      {
+        composed ? (
+          <ExampleCode definition={composed.definition} defaults={defaults} live panel />
+        ) : (
+          <CodePanel code={byHand} />
+        )
+      }
+      <Install />
+    </section>
+  </div>
+</div>

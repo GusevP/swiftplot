@@ -7,7 +7,6 @@ export default example({
   id: 'running-total',
   title: 'Running total',
   summary: 'A made-up shop’s orders on each day of a month, added up as the month goes on.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'orders.json', rows: orders },
@@ -18,6 +17,7 @@ export default example({
   },
   switches: [
     { prop: 'cumulative', label: 'Cumulative', kind: 'boolean', value: true, puts: { on: true, off: omit } },
+    { prop: 'fill', label: 'Fill', kind: 'boolean', value: true, puts: { on: omit, off: false } },
   ],
   notes: [
     'cumulative draws each series as its running total in the order of x; a missing value adds nothing, so the line goes on flat.',

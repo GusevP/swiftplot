@@ -1,0 +1,30 @@
+---
+import { frameworks } from '../scripts/preferences';
+---
+
+<div class="seg" role="radiogroup" aria-label="Code for">
+  {
+    frameworks.map((f, i) => (
+      <label>
+        <input type="radio" name="fw" value={f.id} checked={i === 0} disabled data-fw-pick />
+        <span>{f.label}</span>
+      </label>
+    ))
+  }
+</div>
+
+<script>
+  import { setFramework, type Framework } from '../scripts/preferences';
+
+  const root = document.documentElement;
+  const picks = [...document.querySelectorAll<HTMLInputElement>('[data-fw-pick]')];
+  const follow = () => {
+    for (const pick of picks) pick.checked = pick.value === root.dataset.fw;
+  };
+  for (const pick of picks) {
+    pick.addEventListener('change', () => setFramework(pick.value as Framework));
+    pick.disabled = false;
+  }
+  follow();
+  new MutationObserver(follow).observe(root, { attributes: true, attributeFilter: ['data-fw'] });
+</script>

@@ -1,27 +1,32 @@
 ---
-import ExampleDemo from '../../components/Example.astro';
-import ExampleCode from '../../components/ExampleCode.astro';
+import Cards from '../../components/Cards.astro';
+import ChartPage from '../../components/ChartPage.astro';
 import ExampleData from '../../components/ExampleData.astro';
-import Install from '../../components/Install.astro';
 import Pager from '../../components/Pager.astro';
 import Prose from '../../components/Prose.astro';
-import Code from '../../components/Code.astro';
-import ScriptedDemo from '../../components/ScriptedDemo.astro';
-import { defaults, frameworks } from '../../codegen/index';
-import { tokenize } from '../../codegen/tokens';
-import { scriptedCode } from '../../examples/scripted/code';
-import { referencePath, registry, type Example, type ScriptedExample } from '../../examples/define';
+import { defaults } from '../../codegen/index';
+import {
+  chartLabel,
+  exampleHref,
+  referencePath,
+  registry,
+  type Example,
+  type ScriptedExample,
+} from '../../examples/define';
+import '../../examples/check-pages';
 import { fixtures } from '../../examples/fixtures';
 import { examples, listed, scripted } from '../../examples/index';
-import Docs from '../../layouts/Docs.astro';
+import { canonicalHref, chartPageOf, chartPages, composed, loneRecipes } from '../../examples/pages';
+import Chart from '../../layouts/Chart.astro';
 import { api, pages, reference } from '../../reference/index';
 import { join, rows } from '../../reference/join';
 
 export function getStaticPaths() {
-  return [...registry([...examples.values(), ...fixtures]).values(), ...scripted].map(definition => ({
-    params: { id: definition.id },
-    props: { definition },
-  }));
+  const all = [...registry([...examples.values(), ...fixtures]).values(), ...scripted];
+  const slugs = chartPages.flatMap(({ slug, members: [first] }) =>
+    first!.id === slug ? [] : [{ params: { id: slug }, props: { definition: examples.get(first!.id)! } }],
+  );
+  return [...all.map(definition => ({ params: { id: definition.id }, props: { definition } })), ...slugs];
 }
 
 interface Props {
@@ -30,7 +35,8 @@ interface Props {
 
 const { definition: shown } = Astro.props;
 const hand = shown.kind === 'scripted' ? shown : undefined;
-const definition = shown.kind === 'scripted' ? undefined : shown;
+const whole = shown.kind === 'scripted' ? undefined : composed(shown);
+const definition = whole?.definition;
 const entries = !definition || definition.kind === 'plot' ? [] : reference[definition.chart];
 const chartDefaults = defaults(entries);
 const options = !definition
@@ -42,51 +48,18 @@ const options = !definition
       ...join([definition], pages, api).get(definition.id)!,
     ];
 
-const all = listed;
-const groups = [...new Set(all.map(e => e.group))];
-const sidebar = [
-  ...groups.map(group => ({
-    label: group,
-    links: all.filter(e => e.group === group).map(e => ({ href: `/examples/${e.id}`, label: e.title })),
-  })),
-  { label: 'More', links: [{ href: '/examples', label: 'All examples' }] },
-];
-const seeAlso = (shown.see ?? []).flatMap(id => all.filter(e => e.id === id));
-const siblings = all.filter(e => e.group === shown.group);
-const at = siblings.indexOf(shown);
-const previous = siblings[at - 1];
-const next = siblings[at + 1];
-
-const sections = [
-  { id: 'code', label: 'Code' },
-  ...(shown.notes.length ? [{ id: 'notes', label: 'Notes' }] : []),
-  ...(options.length ? [{ id: 'options', label: 'Options used' }] : []),
-  ...(definition ? [{ id: 'data', label: 'Data' }] : []),
-];
+const seeAlso = (shown.see ?? []).flatMap(id => listed.filter(e => e.id === id));
+const page = chartPageOf(shown.id);
+const canonical = canonicalHref(shown.id);
+const recipes = (page ? page.recipes : loneRecipes).map(id => listed.find(e => e.id === id)!);
+const at = recipes.indexOf(shown);
+const isRecipe = at >= 0;
+const previous = isRecipe ? recipes[at - 1] : undefined;
+const next = isRecipe ? recipes[at + 1] : undefined;
 ---
 
-<Docs title={`${shown.title} · swiftplot`} description={shown.summary} sidebar={sidebar} sections={sections}>
-  <h1>{shown.title}</h1>
-  <p class="intro">{shown.summary}</p>
-  <div data-scope>
-    {
-      definition ? (
-        <ExampleDemo definition={definition} defaults={chartDefaults} />
-      ) : (
-        <ScriptedDemo id={shown.id} />
-      )
-    }
-
-    <h2 id="code">Code</h2>
-    <Install />
-    {definition && <ExampleCode definition={definition} defaults={chartDefaults} live />}
-    {
-      hand &&
-        (Object.keys(frameworks) as (keyof typeof frameworks)[]).map(fw => (
-          <Code label={frameworks[fw].file} tokens={tokenize(scriptedCode[hand.id]![fw])} for={fw} />
-        ))
-    }
-  </div>
+<Chart title={`${shown.title} · swiftplot`} description={shown.summary} page={page} canonical={canonical} indexed={canonical === exampleHref(Astro.params.id!)}>
+  <ChartPage shown={shown} composed={whole} page={page} defaults={chartDefaults} />
 
   {
     shown.notes.length > 0 && (
@@ -145,8 +118,21 @@ const sections = [
     )
   }
 
-  <Pager
-    previous={previous && { href: `/examples/${previous.id}`, title: previous.title }}
-    next={next && { href: `/examples/${next.id}`, title: next.title }}
-  />
-</Docs>
+  {
+    (previous || next) && (
+      <Pager
+        previous={previous && { href: `/examples/${previous.id}`, title: previous.title }}
+        next={next && { href: `/examples/${next.id}`, title: next.title }}
+      />
+    )
+  }
+
+  {
+    page && !isRecipe && recipes.length > 0 && (
+      <section data-pagefind-ignore>
+        <h2 id="recipes">{chartLabel(page.chart)} recipes</h2>
+        <Cards examples={recipes} note="none" />
+      </section>
+    )
+  }
+</Chart>

@@ -8,7 +8,6 @@ export default example({
   title: 'Tick step and format',
   summary:
     'A made-up share of failed requests over four weeks, with the ticks placed and written by the axes.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'errors.json', rows: errors },

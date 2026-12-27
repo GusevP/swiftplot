@@ -7,7 +7,6 @@ export default example({
   title: 'Two-slice pie with outside labels',
   summary:
     'Made-up patients of a trial split into responders and non-responders, each named outside its slice.',
-  group: 'Pie and polar',
   tags: ['share'],
   chart: 'pieChart',
   data: { file: 'responders.json', rows: responders },

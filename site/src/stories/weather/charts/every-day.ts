@@ -57,7 +57,6 @@ export default example({
   title: 'Every day',
   summary:
     'Each day in Tokyo since 2 January 1940 as a band from its low to its high, to zoom in on any stretch.',
-  group: 'Area',
   tags: ['time', 'zoom', 'large'],
   kind: 'plot',
   tree,

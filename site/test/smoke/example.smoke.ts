@@ -1,7 +1,19 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { examples } from '../../src/examples/index';
-import { days, hover, loupeOf, seriesPixels, tooltipOf, watch, xTicks, yTicks, zoomIn } from './charts';
+import { contents } from '../../src/examples/tree';
+import {
+  days,
+  hover,
+  loupeOf,
+  segment,
+  seriesPixels,
+  tooltipOf,
+  watch,
+  xTicks,
+  yTicks,
+  zoomIn,
+} from './charts';
 
 const chart = '[data-example] .chart';
 const plot = (page: Page) => page.locator(chart);
@@ -51,7 +63,7 @@ test('each switch on /examples/line-zoom changes what it should, and the code wi
   await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
   const smooth = await seriesPixels(plot(page));
   const unsaid = await shownCode(page);
-  await page.getByLabel('Curve').selectOption('step');
+  await segment(page, 'Curve', 'step').check();
   await expect.poll(() => seriesPixels(plot(page))).not.toEqual(smooth);
   expect(unsaid).not.toContain('curve');
   expect(await shownCode(page)).toContain("curve: 'step'");
@@ -105,14 +117,158 @@ test('switch values in the URL set those switches and the code; unknown keys and
   expect(await shownCode(page)).not.toContain('legend');
 
   await page.goto('/examples/line-zoom?curve=step');
-  await expect(page.getByLabel('Curve')).toHaveValue('step');
+  await expect(segment(page, 'Curve', 'step')).toBeChecked();
   await expect.poll(() => shownCode(page)).toContain("curve: 'step'");
 
   await page.goto('/examples/line-zoom?curve=bogus');
   await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
-  await expect(page.getByLabel('Curve')).toHaveValue('smooth');
+  await expect(segment(page, 'Curve', 'smooth')).toBeChecked();
   expect(await shownCode(page)).not.toContain('curve');
   expect(errors).toEqual([]);
+});
+
+test('a switch that does not fit the data is off, says why, and stays out of the code and the tabs', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await page.goto('/examples/bar-grouped-stacked?stack=false&text=true');
+  const stack = page.getByRole('switch', { name: 'Stack' });
+  await expect(stack).toBeDisabled();
+  await expect(stack).toBeChecked();
+  await expect(stack).toHaveAccessibleDescription('Always stacked here');
+  await expect(page.getByText('Always stacked here')).toBeVisible();
+  await expect.poll(() => shownCode(page)).toContain('text: true');
+  expect(await shownCode(page)).toContain('stack: true');
+  await expect(page.getByRole('link', { name: 'Several series' })).toHaveAttribute(
+    'href',
+    '/examples/bar-grouped?text=true',
+  );
+
+  await page.goto('/examples/bar-time-target');
+  for (const [name, why] of [
+    ['Legend', 'Needs several series'],
+    ['Stack', 'Needs several series'],
+    ['Horizontal', 'Not with a line on y'],
+  ] as const) {
+    const control = page.getByRole('switch', { name });
+    await expect(control).toBeDisabled();
+    await expect(control).not.toBeChecked();
+    await expect(control).toHaveAccessibleDescription(why);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the lines the last switch changed are marked, in the code of every framework, and none at the start', async ({
+  page,
+}) => {
+  await page.goto('/examples/bar-grouped?stack=true');
+  await expect.poll(() => shownCode(page)).toContain('stack: true');
+  const marks = page.locator('.panel mark');
+  const inJs = page.locator('.panel [data-live="js"] mark');
+  await expect(marks).toHaveCount(0);
+  await page.getByRole('switch', { name: 'Values' }).check();
+  await expect(marks).toHaveText([/^\s*text: true,$/, /<BarChart .* text /, /<BarChart .* text /]);
+  await page.getByRole('switch', { name: 'Legend' }).uncheck();
+  await expect(inJs).toHaveText([/^\s*legend: false,$/]);
+  await page.getByRole('switch', { name: 'Legend' }).check();
+  await expect(inJs).toHaveCount(0);
+});
+
+test('a line marked below the edge of the code box is scrolled to, and the page stays where it is', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 560 });
+  await page.goto('/examples/bar-error-bars');
+  await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
+  const grid = page.getByRole('switch', { name: 'Grid' });
+  await grid.scrollIntoViewIfNeeded();
+  const at = await page.evaluate(() => scrollY);
+  await grid.uncheck();
+  const mark = page.locator('.panel mark:visible');
+  await expect(mark).toHaveCount(1);
+  const [line, box] = [
+    (await mark.boundingBox())!,
+    (await page.locator('.panel pre:visible').boundingBox())!,
+  ];
+  expect(line.y).toBeGreaterThanOrEqual(box.y);
+  expect(line.y + line.height).toBeLessThanOrEqual(box.y + box.height);
+  expect(await page.evaluate(() => scrollY)).toBe(at);
+});
+
+test('a tab beside the code shows the first rows of the data file, and how many more it has', async ({
+  page,
+}) => {
+  await page.goto('/examples/scatter-large');
+  const panel = page.locator('.panel');
+  await segment(page, 'File', 'points.json').check();
+  const rows = (await panel.locator('code:visible').textContent())!.split('\n');
+  expect(rows).toHaveLength(13);
+  expect(rows.at(-1)).toBe('… 39,988 more rows');
+  await expect(panel.getByRole('button', { name: 'Copy' })).toBeHidden();
+  await segment(page, 'File', 'chart.js').check();
+  await expect(panel.locator('code:visible')).toContainText('scatterChart');
+
+  await page.goto('/examples/bar-grouped');
+  await segment(page, 'File', 'sales.json').check();
+  expect(JSON.parse((await panel.locator('code:visible').textContent())!)).toEqual(
+    contents(examples.get('bar-grouped')!.data),
+  );
+});
+
+for (const [id, reference] of [
+  ['bar-grouped', '/reference/bar-chart'],
+  ['plot-last-dot', '/reference/plot'],
+  ['line-dashed', '/reference/line-chart'],
+  ['click-pin', '/reference'],
+] as const)
+  test(`/examples/${id} links to ${reference} and to the text for AI assistants`, async ({ page }) => {
+    await page.goto(`/examples/${id}`);
+    await expect(page.getByRole('link', { name: 'All options' })).toHaveAttribute('href', reference);
+    await expect(page.getByRole('link', { name: 'For AI assistants' })).toHaveAttribute(
+      'href',
+      '/llms-full.txt',
+    );
+  });
+
+test('a tab keeps what the reader switched where its data takes it, and nothing else', async ({ page }) => {
+  const tab = (name: string) =>
+    page.getByRole('navigation', { name: 'Datasets' }).getByRole('link', { name });
+  await page.goto('/examples/bar-grouped');
+  await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
+  await expect(tab('Below zero')).toHaveAttribute('href', '/examples/bar-negative');
+  await page.getByRole('switch', { name: 'Horizontal' }).check();
+  await page.getByRole('switch', { name: 'Grid' }).uncheck();
+  await page.getByRole('switch', { name: 'Tooltip' }).uncheck();
+  await page.getByRole('switch', { name: 'Values' }).check();
+  await page.getByRole('switch', { name: 'Values' }).uncheck();
+  await expect(tab('Below zero')).toHaveAttribute('href', '/examples/bar-negative?grid=false&tooltip=false');
+  await expect(tab('Written values')).toHaveAttribute('href', '/examples/bar-labels?grid=false');
+
+  await tab('One series').click();
+  await expect(page).toHaveURL(/\/examples\/bar-from-rows\?/);
+  await expect(page.getByRole('switch', { name: 'Horizontal' })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Grid' })).not.toBeChecked();
+  await expect.poll(() => shownCode(page)).toContain('grid: false');
+  await expect(tab('Several series')).toHaveAttribute('href', /horizontal=true/);
+});
+
+test('the switches and the segments work by keyboard, and Enter leaves the page as it is', async ({
+  page,
+}) => {
+  await page.goto('/examples/line-zoom');
+  await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
+  await page.getByRole('switch', { name: 'Legend' }).focus();
+  await page.keyboard.press('Space');
+  await expect.poll(() => shownCode(page)).toContain('legend: false');
+  await page.keyboard.press('Enter');
+  await segment(page, 'Curve', 'smooth').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(segment(page, 'Curve', 'step')).toBeChecked();
+  await expect.poll(() => shownCode(page)).toContain("curve: 'step'");
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
+  await expect(page).toHaveURL(/\/examples\/line-zoom$/);
+  expect(await shownCode(page)).toContain('legend: false');
 });
 
 test('the switches of /examples/bar-counts tick its counts as its notes say', async ({ page }) => {
@@ -122,7 +278,7 @@ test('the switches of /examples/bar-counts tick its counts as its notes say', as
   await expect.poll(ticks).toEqual([0, 1, 2, 3]);
   await page.getByLabel('Whole numbers').uncheck();
   await expect.poll(ticks).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
-  await page.getByLabel('Counts').selectOption('large');
+  await segment(page, 'Counts', 'large').check();
   await expect.poll(ticks).toEqual([0, 20, 40, 60, 80, 100, 120, 140, 160, 180]);
   await page.getByLabel('At most 5 ticks').check();
   await expect.poll(ticks).toEqual([0, 50, 100, 150, 200]);
@@ -135,7 +291,8 @@ test('the framework select swaps the file name, the code and the install line; C
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/examples/line-zoom');
-  const visible = page.locator('.snip:visible');
+  const panel = page.locator('.panel');
+  const installs = page.locator('.snip:visible').nth(1);
   const select = page.getByLabel('Framework');
 
   for (const [fw, file, install, marker] of [
@@ -144,16 +301,26 @@ test('the framework select swaps the file name, the code and the install line; C
     ['vue', 'Chart.vue', 'npm i swiftplot @swiftplot/vue', '<LineChart :data="rows"'],
   ] as const) {
     await select.selectOption(fw);
-    await expect(visible.locator('header span')).toHaveText(['Install', file]);
-    await expect(visible.first().locator('code')).toHaveText(install, { useInnerText: true });
-    const shown = visible.nth(1).locator('code');
+    await expect(panel.locator('.file')).toHaveText(file, { useInnerText: true });
+    await expect(installs.locator('code')).toHaveText(install, { useInnerText: true });
+    const shown = panel.locator('code:visible');
     await expect(shown).toContainText(marker);
-    await visible.nth(1).getByRole('button', { name: 'Copy' }).click();
+    await panel.getByRole('button', { name: 'Copy' }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await shown.textContent());
   }
 
-  await page.getByLabel('Curve').selectOption('linear');
-  await expect(visible.nth(1).locator('code')).toContainText('curve="linear"');
+  await segment(page, 'Curve', 'linear').check();
+  const shown = panel.locator('code:visible');
+  await expect(shown).toContainText('curve="linear"');
+  await expect(shown.locator('mark')).toHaveCount(1);
+  await panel.getByRole('button', { name: 'Copy' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await shown.textContent());
+
+  await segment(page, 'Code for', 'React').check();
+  await expect(select).toHaveValue('react');
+  await expect(shown).toContainText('<LineChart data={rows}');
+  await select.selectOption('js');
+  await expect(segment(page, 'Code for', 'JavaScript')).toBeChecked();
 });
 
 for (const [id, component] of [
@@ -212,18 +379,118 @@ for (const e of examples.values()) {
   });
 }
 
-test('the sidebar marks the current example, and only it', async ({ page }) => {
-  await page.goto('/examples/line-zoom');
-  await expect(page.locator('.side [aria-current="page"]')).toHaveText(['Line chart with zoom']);
+test('the chart types and the tabs mark the page shown, or the one it stands under', async ({ page }) => {
+  const types = page.getByRole('navigation', { name: 'Chart types' });
+  const tabs = page.getByRole('navigation', { name: 'Datasets' });
+  const marked = (nav: Locator) =>
+    nav.locator('[aria-current]').evaluateAll(as => as.map(a => [a.textContent.trim(), a.ariaCurrent]));
+
+  await page.goto('/examples/bar-grouped');
+  await expect(types.getByRole('link')).toHaveCount(16);
+  expect(await marked(types)).toEqual([['Bar', 'page']]);
+  expect(await marked(tabs)).toEqual([['Several series', 'page']]);
+
+  await page.goto('/examples/bar-horizontal');
+  expect(await marked(types)).toEqual([['Bar', 'true']]);
+  expect(await marked(tabs)).toEqual([['Several series', 'true']]);
+  await tabs.getByRole('link', { name: 'Over time' }).click();
+  await expect(page).toHaveURL(/\/examples\/bar-time-target$/);
+
+  await page.goto('/examples/funnel');
+  await expect(tabs).toHaveCount(0);
 });
 
-test('the docs layout is one column on a phone, with no sidebar', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('/examples/line-zoom');
-  await expect(page.locator('.side')).toBeHidden();
-  await expect(page.locator('.toc')).toBeHidden();
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(width).toBeLessThanOrEqual(360);
+for (const [id, back, to] of [
+  ['bar-colours', 'Back to bar chart', 'bar'],
+  ['line-dashed', 'Back to line chart', 'line'],
+] as const)
+  test(`the recipe /examples/${id} leads back to its chart page`, async ({ page }) => {
+    await page.goto(`/examples/${id}`);
+    await page.getByRole('link', { name: back }).click();
+    await expect(page).toHaveURL(new RegExp(`/examples/${to}$`));
+  });
+
+test('the pager stays among the recipes of one page, and a page of its own chart has none', async ({
+  page,
+}) => {
+  const pager = page.locator('nav.pager a');
+  const titles = (ids: string[]) => ids.map(id => new RegExp(examples.get(id)!.title));
+  await page.goto('/examples/bar-empty');
+  await expect(pager).toHaveText(titles(['bar-locale']));
+  await page.goto('/examples/bar-locale');
+  await expect(pager).toHaveText(titles(['bar-empty', 'bar-turned-labels']));
+  await page.goto('/examples/line-band');
+  await expect(pager).toHaveCount(0);
+  await page.goto('/examples/bar-grouped');
+  await expect(pager).toHaveCount(0);
+  await expect(page.locator('.cards a')).toHaveCount(11);
+  await page.goto('/examples/click-pin');
+  await expect(page.locator('.back a')).toHaveAttribute('href', '/examples');
+  await expect(pager).toHaveCount(1);
+});
+
+test('the chart and its code stand side by side, and in one column with no sideways scroll when narrow', async ({
+  page,
+}) => {
+  const boxes = async () => [
+    (await page.locator('.split .demo').boundingBox())!,
+    (await page.locator('.beside').boundingBox())!,
+  ];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/examples/bar-grouped');
+  const [chart, code] = await boxes();
+  expect(code!.x).toBeGreaterThanOrEqual(chart!.x + chart!.width);
+  expect(code!.y).toBe(chart!.y);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const id of [
+    'bar-grouped',
+    'bar-time-target',
+    'bar-error-bars',
+    'bar-turned-labels',
+    'time-zone',
+    'line-dashed',
+  ]) {
+    await page.goto(`/examples/${id}`);
+    const [chart, code] = await boxes();
+    expect(code!.y, id).toBeGreaterThanOrEqual(chart!.y + chart!.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), id).toBeLessThanOrEqual(390);
+  }
+});
+
+test('a chart of a set width wider than its panel scrolls to its right edge in its own box', async ({
+  page,
+}) => {
+  const box = plot(page);
+  for (const [view, width, beyond] of [
+    [390, 560, true],
+    [390, 360, true],
+    [390, 240, false],
+    [1010, 560, true],
+  ] as const) {
+    const at = `${width} px at ${view}`;
+    await page.setViewportSize({ width: view, height: 844 });
+    await page.goto(`/examples/bar-turned-labels?width=${width}`);
+    await expect.poll(() => seriesPixels(box).then(p => p.length), at).toBeGreaterThan(0);
+    const seen = await box.evaluate(el => {
+      el.scrollTo(el.scrollWidth, el.scrollHeight);
+      const [frame, drawn] = [el, el.querySelector('canvas')!].map(e => e.getBoundingClientRect());
+      return {
+        width: drawn!.width,
+        past: drawn!.right - frame!.right,
+        left: el.scrollLeft,
+        top: el.scrollTop,
+        page: document.documentElement.scrollWidth,
+        controls: el.parentElement!.querySelector('form')!.getBoundingClientRect().right,
+      };
+    });
+    expect(seen.width, at).toBe(width);
+    expect(seen.past, at).toBeLessThanOrEqual(0.5);
+    expect(seen.left > 0, at).toBe(beyond);
+    expect(seen.top, at).toBe(0);
+    expect(seen.page, at).toBeLessThanOrEqual(view);
+    expect(seen.controls, at).toBeLessThanOrEqual(view);
+  }
 });
 
 test('the code carries the light theme colours the chart is drawn in', async ({ page }) => {
@@ -253,13 +520,16 @@ test.describe('without JavaScript', () => {
   test('the page already shows the starting code for JavaScript', async ({ page }) => {
     await page.goto('/examples/line-zoom');
     const visible = page.locator('.snip:visible');
-    await expect(visible.locator('header span')).toHaveText(['Install', 'chart.js']);
-    await expect(visible.first().locator('code')).toHaveText('npm i swiftplot', { useInnerText: true });
-    await expect(visible.nth(1).locator('code')).toContainText('zoom: true');
+    await expect(page.locator('.file')).toHaveText('chart.js', { useInnerText: true });
+    await expect(visible.first().locator('code:visible')).toContainText('zoom: true');
+    await expect(page.getByRole('radiogroup', { name: 'Code for', includeHidden: true })).toBeHidden();
+    await segment(page, 'File', 'requests.json').check();
+    await expect(visible.first().locator('code:visible')).toContainText('"date":"2026-11-01"');
+    await expect(visible.nth(1).locator('code')).toHaveText('npm i swiftplot', { useInnerText: true });
   });
 });
 
-test('line-from-rows draws its lines with no error and links to the next example', async ({ page }) => {
+test('line-from-rows draws its lines with no error and links to the tabs', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
@@ -267,17 +537,16 @@ test('line-from-rows draws its lines with no error and links to the next example
   });
   await page.goto('/examples/line-from-rows');
   await expect.poll(() => seriesPixels(plot(page)).then(p => p.length)).toBeGreaterThan(0);
-  await page.getByRole('link', { name: /Next/ }).click();
+  await page.getByRole('link', { name: 'Several series' }).click();
   await expect(page).toHaveURL(/\/examples\/line-zoom\/?$/);
   expect(errors).toEqual([]);
 });
 
 test('re-rendered code shows quotes, backslashes, <, > and & literally', async ({ page }) => {
   await page.goto('/examples/line-zoom');
-  await page.getByLabel('Curve').evaluate((select: HTMLSelectElement) => {
-    select.options[0]!.value = 'a\'b"c\\d<e>f&g';
-    select.selectedIndex = 0;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+  await segment(page, 'Curve', 'linear').evaluate((radio: HTMLInputElement) => {
+    radio.value = 'a\'b"c\\d<e>f&g';
+    radio.click();
   });
   await expect(page.locator('code[data-live="js"]')).toContainText(`curve: 'a\\'b"c\\\\d<e>f&g',`);
   await expect(page.locator('code[data-live="vue"]')).toContainText(`curve="a'b&quot;c\\d&lt;e&gt;f&amp;g"`);

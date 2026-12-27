@@ -7,7 +7,6 @@ export default example({
   title: 'Heatmap with your own colours',
   summary:
     'The requests of each hour of a week again, coloured from cold to hot instead of in the default ramp.',
-  group: 'Heatmap',
   tags: ['time', 'gradient'],
   chart: 'heatmapChart',
   palette: true,
@@ -27,12 +26,12 @@ export default example({
         default: omit,
       },
     },
-    { prop: 'legend', label: 'Colour legend', kind: 'boolean', value: true },
+    { prop: 'legend', label: 'Legend', kind: 'boolean', value: true },
   ],
   notes: [
     'color takes a scale: sequential() runs through its stops in equal steps, from the smallest value drawn to the largest.',
     'Two stops blend one colour into another; three put a middle colour halfway.',
     'Left out, the cells run from near the surface through the first series colour to a deep step of it, which is lighter on the dark theme.',
-    "The days run down from the first day of the week in the chart's locale, Sunday in en-US, as byWeek orders the rows of hourly.json, which start on Monday. locale: navigator.language gives a reader their own week.",
+    "The first day is the first of the week in the chart's locale, Sunday in en-US, as byWeek orders the rows of hourly.json, which start on Monday. locale: navigator.language gives a reader their own week.",
   ],
 });

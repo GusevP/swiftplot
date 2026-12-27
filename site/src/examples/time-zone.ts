@@ -6,7 +6,6 @@ export default example({
   id: 'time-zone',
   title: 'Dates in a chosen time zone',
   summary: "Two made-up days of a building's power use, hour by hour, read off in the time zone picked.",
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'meter.json', rows: meter },

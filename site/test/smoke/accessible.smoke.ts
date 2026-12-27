@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { watch } from './charts';
+import { segment, watch } from './charts';
 
 const chart = '[data-example] .chart';
 
@@ -48,7 +48,7 @@ test('/examples/pie-center writes the total in its own colour and font over a mu
   await expect(value).toHaveCSS('color', 'rgb(8, 145, 178)');
   await expect(value).toHaveCSS('font-family', 'Georgia, serif');
   await expect(caption).toHaveCSS('color', 'rgb(136, 136, 136)');
-  await page.getByLabel('Centre').selectOption('one line');
+  await segment(page, 'Centre', 'one line').check();
   await expect(page.locator(chart).getByText('1000 visits', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

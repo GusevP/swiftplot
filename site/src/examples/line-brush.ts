@@ -7,7 +7,6 @@ export default example({
   id: 'line-brush',
   title: 'Brush to zoom',
   summary: 'A month of made-up API requests: drag across the plot to zoom into the days you mark out.',
-  group: 'Line',
   tags: ['time', 'zoom'],
   chart: 'lineChart',
   data: { file: 'requests.json', rows: requests },

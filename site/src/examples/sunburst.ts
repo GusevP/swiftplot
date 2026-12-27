@@ -7,7 +7,6 @@ export default example({
   id: 'sunburst',
   title: 'Sunburst',
   summary: 'The same laptop disk as the treemap, as rings: folders at the centre, the files in them outside.',
-  group: 'Hierarchy',
   tags: ['share'],
   chart: 'sunburstChart',
   palette: true,

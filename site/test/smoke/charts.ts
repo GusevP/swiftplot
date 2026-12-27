@@ -34,11 +34,16 @@ const watching = (page: Page, answered: readonly RegExp[]) => {
 
 export const chartOf = (scope: Locator) => scope.locator('[data-example] .chart');
 export const codeOf = (scope: Locator) => scope.locator('code[data-live]:visible').textContent();
+/** One value of a choice drawn as a segment of radios. */
+export const segment = (scope: Page | Locator, label: string, value: string) =>
+  scope
+    .getByRole('radiogroup', { name: label, exact: true })
+    .getByRole('radio', { name: value, exact: true });
 export const drawing = (chart: Locator) =>
   chart.locator('canvas').evaluateAll(cs => cs.map(c => (c as HTMLCanvasElement).toDataURL()).join());
 
 export async function mountCharts(page: Page) {
-  for (const chart of await page.locator('.chart, #million-chart, #first-draw').all()) {
+  for (const chart of await page.locator('.chart:not(.members .chart), #million-chart, #first-draw').all()) {
     await chart.scrollIntoViewIfNeeded();
     await expect(chart.locator('canvas').first()).toBeAttached();
   }
@@ -135,6 +140,12 @@ export async function settled(chart: Locator) {
     })
     .toBe(true);
   return last;
+}
+
+/** `settled` with the chart scrolled clear of the top bar, so a control scrolled to in between does not change the screenshot. */
+export async function settledInView(chart: Locator) {
+  await chart.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  return settled(chart);
 }
 
 export const xTicks = (chart: Locator) =>

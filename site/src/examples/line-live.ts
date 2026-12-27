@@ -16,7 +16,6 @@ export default example({
   title: 'Live updates',
   summary:
     'A minute of made-up readings that moves on by one every second, as a feed would: zoom in on the newest and the window keeps to them.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'pulse.json', rows: pulse },

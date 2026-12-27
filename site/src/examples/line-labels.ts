@@ -7,7 +7,6 @@ export default example({
   title: 'Series named apart from their fields',
   summary:
     'Thirty made-up days of requests, with each series named for the reader rather than by its column.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'requests.json', rows: requests },

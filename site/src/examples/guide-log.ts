@@ -25,7 +25,6 @@ export default example({
   title: 'Log scale',
   summary:
     'A made-up app’s weekly users over its first year, from forty to over a hundred thousand, on a log axis.',
-  group: 'Line',
   tags: ['time'],
   kind: 'plot',
   tree,

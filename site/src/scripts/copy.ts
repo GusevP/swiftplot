@@ -1,6 +1,7 @@
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
   button.addEventListener('click', async () => {
-    const code = button.closest('[data-copy-scope]')?.querySelector('code');
+    const codes = [...(button.closest('[data-copy-scope]')?.querySelectorAll('code') ?? [])];
+    const code = codes.find(c => c.getClientRects().length > 0);
     try {
       await navigator.clipboard.writeText(code?.innerText ?? '');
       button.textContent = 'Copied';

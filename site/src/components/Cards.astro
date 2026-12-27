@@ -1,38 +1,28 @@
 ---
-import { tagLabels, type Example, type ScriptedExample } from '../examples/define';
+import { chartLabel, tagLabels, type Example, type ScriptedExample } from '../examples/define';
+import { chartPageOf } from '../examples/pages';
+import Card from './Card.astro';
 
 interface Props {
   examples: readonly (Example | ScriptedExample)[];
+  /** The line under each title. */
+  note?: 'tags' | 'summary' | 'none';
+  /** Four to a row, with lower charts. */
+  small?: boolean;
 }
 
-const { examples } = Astro.props;
+const { examples, note = 'tags', small } = Astro.props;
+const notes = {
+  tags: (e: Example | ScriptedExample) => e.tags.map(t => tagLabels[t]!.toLowerCase()).join(' · '),
+  summary: (e: Example | ScriptedExample) => e.summary,
+  none: () => undefined,
+};
+const chartOf = (id: string) => {
+  const page = chartPageOf(id);
+  return page && chartLabel(page.chart);
+};
 ---
 
-<div class="cards">
-  {
-    examples.map(e => (
-      <a href={`/examples/${e.id}`} data-tags={e.tags.join(' ')}>
-        <div class="chart" data-id={e.id} data-scripted={e.kind === 'scripted' ? '' : undefined} inert />
-        <b>{e.title}</b>
-        <span>{e.tags.map(t => tagLabels[t]!.toLowerCase()).join(' · ')}</span>
-      </a>
-    ))
-  }
+<div class:list={['cards', { small }]}>
+  {examples.map(e => <Card example={e} note={notes[note](e)} chart={chartOf(e.id)} />)}
 </div>
-
-<script>
-  import { load, loadScripted, mountExample } from '../charts/mount';
-  import { whileNear } from '../charts/visible';
-
-  for (const el of document.querySelectorAll<HTMLElement>('.cards .chart'))
-    whileNear(
-      el,
-      async () => {
-        const id = el.dataset.id!;
-        if (el.dataset.scripted !== undefined) return loadScripted(id);
-        const definition = await load(id);
-        return (at: HTMLElement) => mountExample(at, definition, {}, { legend: false, props: { width: undefined } });
-      },
-      mount => mount(el),
-    );
-</script>

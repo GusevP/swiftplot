@@ -7,8 +7,9 @@ import {
   drag,
   drawing,
   expectChartDrawn,
+  segment,
   seriesPixels,
-  settled,
+  settledInView,
   span,
   timers,
   tooltipOf,
@@ -64,14 +65,14 @@ test('each switch changes the chart and the code', async ({ page }) => {
   const errors = watch(page);
   const scope = await open(page);
   for (const [label, act] of [
-    ['Legend', (l: Locator) => l.uncheck()],
-    ['Line width', (l: Locator) => l.selectOption('6')],
-    ['Y range', (l: Locator) => l.selectOption('0-10')],
+    ['Legend', () => page.getByLabel('Legend').uncheck()],
+    ['Line width', () => segment(page, 'Line width', '6').check()],
+    ['Y range', () => segment(page, 'Y range', '0-10').check()],
   ] as const) {
-    const before = { chart: await settled(chartOf(scope)), code: await codeOf(scope) };
-    await act(page.getByLabel(label));
+    const before = { chart: await settledInView(chartOf(scope)), code: await codeOf(scope) };
+    await act();
     await expect.poll(() => codeOf(scope)).not.toEqual(before.code);
-    expect((await settled(chartOf(scope))).equals(before.chart), label).toBe(false);
+    expect((await settledInView(chartOf(scope))).equals(before.chart), label).toBe(false);
   }
   expect(errors).toEqual([]);
 });
@@ -87,19 +88,19 @@ test('the legend turned off and on again shows its legend', async ({ page }) => 
 
 test('an option left out after being set draws as a fresh mount without it', async ({ page }) => {
   const scope = await open(page);
-  const fresh = await settled(chartOf(scope));
-  await page.getByLabel('Y range').selectOption('0-10');
-  await expect.poll(async () => (await settled(chartOf(scope))).equals(fresh)).toBe(false);
+  const fresh = await settledInView(chartOf(scope));
+  await segment(page, 'Y range', '0-10').check();
+  await expect.poll(async () => (await settledInView(chartOf(scope))).equals(fresh)).toBe(false);
   await stamp(chartOf(scope));
-  await page.getByLabel('Y range').selectOption('auto');
-  await expect.poll(async () => (await settled(chartOf(scope))).equals(fresh)).toBe(true);
+  await segment(page, 'Y range', 'auto').check();
+  await expect.poll(async () => (await settledInView(chartOf(scope))).equals(fresh)).toBe(true);
   expect(await stamped(chartOf(scope))).toBe(1);
 });
 
 test('a change to a mark alone keeps the chart, a change to use replaces it', async ({ page }) => {
   const scope = await open(page);
   await stamp(chartOf(scope));
-  await page.getByLabel('Line width').selectOption('6');
+  await segment(page, 'Line width', '6').check();
   await expect.poll(() => codeOf(scope)).toContain('width: 6');
   expect(await stamped(chartOf(scope))).toBe(1);
   await page.getByLabel('Legend').uncheck();
@@ -110,15 +111,13 @@ test('a change to a mark alone keeps the chart, a change to use replaces it', as
 test('every checked switch state mounts with no console error', async ({ page }) => {
   const errors = watch(page);
   const scope = await open(page);
-  const settings = await scope
-    .locator('form')
-    .evaluate((form: HTMLFormElement) =>
-      [...form.elements].map(el =>
-        el instanceof HTMLSelectElement
-          ? [el.name, [...el.options].map(o => o.value)]
-          : [(el as HTMLInputElement).name, ['true', 'false']],
-      ),
-    );
+  const settings = await scope.locator('form').evaluate((form: HTMLFormElement) => {
+    const inputs = [...form.querySelectorAll('input')];
+    return [...new Set(inputs.map(i => i.name))].map(name => {
+      const own = inputs.filter(i => i.name === name);
+      return [name, own[0]!.type === 'radio' ? own.map(i => i.value) : ['true', 'false']];
+    });
+  });
   const states = (settings as [string, string[]][]).reduce<string[][][]>(
     (all, [name, values]) => all.flatMap(state => values.map(v => [...state, [name, v]])),
     [[]],

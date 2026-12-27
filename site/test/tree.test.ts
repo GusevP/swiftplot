@@ -51,7 +51,6 @@ const base = {
   id: 'plot-test',
   title: 'Plot test',
   summary: 'A test.',
-  group: 'Line',
   tags: [],
   tree,
   data: { kind: 'rows', file: 'test.json', rows },

@@ -7,7 +7,6 @@ export default example({
   title: 'Bars lying down',
   summary:
     'Made-up sales by region for each quarter, the quarters down the left and the bars reaching right.',
-  group: 'Bar',
   tags: ['compare', 'stack'],
   chart: 'barChart',
   data: { file: 'sales.json', rows: sales },

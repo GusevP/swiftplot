@@ -5,7 +5,6 @@ export default example({
   id: 'area-stacked',
   title: 'Stacked areas',
   summary: 'Three kinds of storage piled up week by week, so the top edge is the total.',
-  group: 'Area',
   tags: ['time', 'stack'],
   chart: 'areaChart',
   data: { file: 'storage.json', rows: storage },

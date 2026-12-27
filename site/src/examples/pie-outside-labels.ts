@@ -7,7 +7,6 @@ export default example({
   title: 'Pie labels outside the slices',
   summary:
     'Made-up visits by browser, where the narrow slices write their shares outside the pie on leader lines.',
-  group: 'Pie and polar',
   tags: ['share'],
   chart: 'pieChart',
   palette: true,

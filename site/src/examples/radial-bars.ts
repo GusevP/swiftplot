@@ -6,7 +6,6 @@ export default example({
   id: 'radial-bars',
   title: 'Radial bars',
   summary: 'How far along four goals are, out of 100, each as a bar bent round the centre.',
-  group: 'Pie and polar',
   tags: ['compare', 'gradient'],
   chart: 'radialBarChart',
   palette: true,
@@ -22,7 +21,7 @@ export default example({
     },
   ],
   notes: [
-    'Each bar has a ring of its own, the first outermost. Three quarters of a turn stand for max, and the last quarter holds the names, so the legend is off.',
+    'Each bar has a ring of its own, the first outermost. Three quarters of a turn stand for max, and the last quarter holds the names, so the bars need no legend.',
     'Sweep starts each bar at that opacity and brings it to its full colour at its end.',
   ],
 });

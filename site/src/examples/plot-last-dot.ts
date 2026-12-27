@@ -39,7 +39,6 @@ export default example({
   title: 'A dot on the last value, through plot()',
   summary:
     'Thirty made-up days of orders as a sparkline, drawn by plot() with a line and lastDot(), the dot that answers no pointer.',
-  group: 'Line',
   tags: ['time'],
   kind: 'plot',
   tree,

@@ -22,7 +22,6 @@ export default example({
   id: 'guide-plot',
   title: 'A radar through plot()',
   summary: 'Two phones rated from 0 to 10 on six features, as marks given to plot().',
-  group: 'Pie and polar',
   tags: ['compare'],
   kind: 'plot',
   tree,

@@ -6,7 +6,6 @@ export default example({
   id: 'radar',
   title: 'Radar',
   summary: 'Two phones rated from 0 to 10 on six features, one spoke a feature.',
-  group: 'Pie and polar',
   tags: ['compare'],
   chart: 'radarChart',
   data: { file: 'ratings.json', rows: ratings },

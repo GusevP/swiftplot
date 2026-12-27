@@ -8,7 +8,6 @@ export default example({
   title: 'Scatter by group',
   summary:
     'Seventy-two made-up plants of three kinds, by height and leaf length: each kind in its own colour.',
-  group: 'Scatter',
   tags: ['compare', 'rows'],
   chart: 'scatterChart',
   data: { file: 'plants.json', rows: plants },

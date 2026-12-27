@@ -1,0 +1,38 @@
+---
+import { exampleHref, type Example, type ScriptedExample } from '../examples/define';
+
+interface Props {
+  example: Example | ScriptedExample;
+  /** The example's own address when left out. */
+  href?: string;
+  title?: string;
+  note?: string | undefined;
+  /** The chart type's name, for a search over the cards. */
+  chart?: string | undefined;
+}
+
+const { example, href = exampleHref(example.id), title = example.title, note, chart } = Astro.props;
+---
+
+<a href={href} data-chart={chart}>
+  <div class="chart" data-id={example.id} data-scripted={example.kind === 'scripted' ? '' : undefined} inert />
+  <b>{title}</b>
+  {note && <span>{note}</span>}
+</a>
+
+<script>
+  import { load, loadScripted, mountExample } from '../charts/mount';
+  import { whileNear } from '../charts/visible';
+
+  for (const el of document.querySelectorAll<HTMLElement>('.cards .chart'))
+    whileNear(
+      el,
+      async () => {
+        const id = el.dataset.id!;
+        if (el.dataset.scripted !== undefined) return loadScripted(id);
+        const definition = await load(id);
+        return (at: HTMLElement) => mountExample(at, definition, {}, { legend: false, props: { width: undefined } });
+      },
+      mount => mount(el),
+    );
+</script>

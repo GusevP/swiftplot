@@ -46,7 +46,6 @@ export default example({
   title: 'Days without data',
   summary:
     'A made-up month of daily visits with two runs of days that recorded nothing, each marked by a hatched band and named in it.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'visits.json', rows: days },

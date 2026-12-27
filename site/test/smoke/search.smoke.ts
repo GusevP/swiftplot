@@ -12,7 +12,8 @@ const entry = JSON.parse(
 const charts = chartNames.map(referencePath);
 const onAnyChart = (anchor: string) => charts.map(path => `${path}#${anchor}`);
 
-const field = (page: Page) => page.getByRole('searchbox', { name: 'Search' });
+const box = (page: Page) => page.locator('[data-search]');
+const field = (page: Page) => box(page).getByRole('searchbox', { name: 'Search' });
 const results = (page: Page) => page.locator('#search-results a');
 
 async function search(page: Page, query: string) {
@@ -21,7 +22,7 @@ async function search(page: Page, query: string) {
 }
 
 async function found(page: Page) {
-  await expect(page.getByRole('status')).toHaveText(/^\d+ results?$/);
+  await expect(box(page).getByRole('status')).toHaveText(/^\d+ results?$/);
   const hrefs = await results(page).evaluateAll(as => as.map(a => a.getAttribute('href')!));
   for (const href of hrefs) expect(href).toMatch(/^\/([^./#]+(\/[^./#]+)*)?(#[^/]+)?$/);
   return hrefs;
@@ -32,7 +33,7 @@ test('searching "zoom" from the landing finds the zoom example, and the keyboard
 }) => {
   const errors = watch(page);
   await page.goto('/');
-  expect(await search(page, 'zoom')).toContain('/examples/line-zoom');
+  expect(await search(page, 'zoom')).toContain('/examples/line');
 
   await page.keyboard.press('ArrowDown');
   await expect(results(page).first()).toBeFocused();
@@ -41,21 +42,29 @@ test('searching "zoom" from the landing finds the zoom example, and the keyboard
   await expect(field(page)).toBeFocused();
 
   await field(page).fill('');
-  const at = (await search(page, 'zoom')).indexOf('/examples/line-zoom');
-  expect(at, '/examples/line-zoom is not in the results').toBeGreaterThanOrEqual(0);
+  const at = (await search(page, 'zoom')).indexOf('/examples/line');
+  expect(at, '/examples/line is not in the results').toBeGreaterThanOrEqual(0);
   for (let i = 0; i <= at; i++) await page.keyboard.press('ArrowDown');
-  await expect(page.locator('#search-results a[href="/examples/line-zoom"]')).toBeFocused();
+  await expect(page.locator('#search-results a[href="/examples/line"]')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/examples\/line-zoom$/);
+  await expect(page).toHaveURL(/\/examples\/line$/);
   await expect(page.locator('h1')).toHaveText('Line chart with zoom');
   expect(errors).toEqual([]);
+});
+
+test('"examples" and "recipes" find the examples index by its name', async ({ page }) => {
+  await page.goto('/');
+  for (const query of ['examples', 'recipes']) {
+    expect(await search(page, query)).toContain('/examples');
+    await expect(page.locator('#search-results a[href="/examples"] b')).toHaveText('Examples');
+  }
 });
 
 test("a second query clears the first one's results at once, so the keyboard cannot open a stale one", async ({
   page,
 }) => {
   await page.goto('/');
-  expect(await search(page, 'zoom')).toContain('/examples/line-zoom');
+  expect(await search(page, 'zoom')).toContain('/examples/line');
   let release!: () => void;
   const held = new Promise<void>(resolve => (release = resolve));
   await page.route('**/pagefind/fragment/**', async route => {
@@ -72,7 +81,7 @@ test("a second query clears the first one's results at once, so the keyboard can
   release();
   const hrefs = await found(page);
   expect(onAnyChart('dataVersion')).toContain(hrefs[0]);
-  expect(hrefs).not.toContain('/examples/line-zoom');
+  expect(hrefs).not.toContain('/examples/line');
 });
 
 test('a prop name finds its row in the reference, and the chart name before it finds the row of that chart', async ({
@@ -143,13 +152,13 @@ test('pressing a result keeps focus in the field, so the list stays open until t
 }) => {
   await page.goto('/');
   await search(page, 'zoom');
-  const target = page.locator('#search-results a[href="/examples/line-zoom"]');
+  const target = page.locator('#search-results a[href="/examples/line"]');
   await target.hover();
   await page.mouse.down();
   await expect(field(page)).toBeFocused();
   await expect(page.locator('#search-results')).toBeVisible();
   await page.mouse.up();
-  await expect(page).toHaveURL(/\/examples\/line-zoom$/);
+  await expect(page).toHaveURL(/\/examples\/line$/);
 });
 
 test('no indexed word comes only from a framework-specific region, on any indexed page', async ({ page }) => {

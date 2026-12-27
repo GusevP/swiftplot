@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { chartNames, example, type EasyExample, type Example } from '../src/examples/define';
 import { examples, unlisted } from '../src/examples/index';
+import { composed } from '../src/examples/pages';
 import { call, col, feature, fn, mark, type Tree } from '../src/examples/tree';
 import source from '../../packages/core/src/charts/types.ts?raw';
 import { extract, extractApi, type Entry } from '../src/reference/extract';
@@ -302,7 +303,6 @@ const sample = (over: Partial<EasyExample>): Example =>
     id: 'sample',
     title: 'Sample',
     summary: 'A sample.',
-    group: 'Line',
     tags: [],
     chart: 'lineChart',
     data: { file: 'sample.json', rows },
@@ -398,26 +398,56 @@ describe('join()', () => {
   });
 
   test("the site's examples, the unlisted definitions and the test plots all resolve, with the fields a spread supplies", () => {
-    const options = join([...examples.values(), ...unlisted, ...definitions], pages, api);
-    expect(options.get('line-zoom')!.map(u => u.entry.name)).toEqual(['zoom', 'legend', 'tooltip', 'curve']);
+    const options = join(
+      [...[...examples.values()].map(e => composed(e).definition), ...unlisted, ...definitions],
+      pages,
+      api,
+    );
+    expect(options.get('line-zoom')!.map(u => u.entry.name)).toEqual([
+      'zoom',
+      'legend',
+      'tooltip',
+      'curve',
+      'lineWidth',
+      'points',
+      'fill',
+      'grid',
+      'crosshair',
+    ]);
     for (const [id, page, names] of [
-      ['pie-donut', 'pieChart', ['inner', 'text', 'stroke', 'colors', 'center']],
-      ['funnel', 'funnelChart', ['legend', 'fill']],
-      ['radial-bars', 'radialBarChart', ['max', 'legend', 'sweep']],
-      ['radar', 'radarChart', ['max', 'legend', 'fill']],
+      [
+        'pie-donut',
+        'pieChart',
+        ['inner', 'text', 'stroke', 'colors', 'center', 'sweep', 'legend', 'tooltip'],
+      ],
+      ['funnel', 'funnelChart', ['legend', 'fill', 'text', 'tooltip']],
+      ['radial-bars', 'radialBarChart', ['max', 'legend', 'sweep', 'inner', 'tooltip']],
+      ['radar', 'radarChart', ['max', 'legend', 'fill', 'tooltip']],
       [
         'heatmap',
         'heatmapChart',
-        ['x', 'y', 'xAxis.label', 'yAxis.label', 'locale', 'legend', 'yAxis.reverse'],
+        ['x', 'y', 'xAxis.label', 'yAxis.label', 'locale', 'legend', 'yAxis.reverse', 'tooltip'],
       ],
-      ['histogram', 'histogramChart', ['xAxis.label', 'colors', 'bins', 'cumulative', 'xAxis.ticks']],
-      ['box-plot', 'boxPlotChart', ['xAxis.label', 'yAxis.label', 'colors', 'fill']],
-      ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down']],
-      ['sankey', 'sankeyChart', ['text', 'blend', 'colors']],
-      ['treemap', 'treemapChart', ['shade', 'colors']],
-      ['sunburst', 'sunburstChart', ['shade', 'colors']],
+      [
+        'histogram',
+        'histogramChart',
+        ['xAxis.label', 'colors', 'bins', 'cumulative', 'xAxis.ticks', 'grid', 'tooltip', 'zoom'],
+      ],
+      [
+        'box-plot',
+        'boxPlotChart',
+        ['xAxis.label', 'yAxis.label', 'colors', 'fill', 'grid', 'xAxis.rotate', 'tooltip'],
+      ],
+      ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down', 'grid', 'tooltip', 'zoom']],
+      ['sankey', 'sankeyChart', ['text', 'blend', 'colors', 'tooltip']],
+      ['treemap', 'treemapChart', ['shade', 'colors', 'text', 'tooltip']],
+      ['sunburst', 'sunburstChart', ['shade', 'colors', 'text', 'tooltip']],
       ['error-bars', 'scatterChart', ['x', 'errorBars', 'xAxis.label', 'yAxis.label', 'colors', 'y']],
-      ['bubbles', 'scatterChart', ['r', 'alpha', 'xAxis.label', 'yAxis.label', 'colors', 'ring']],
+      [
+        'bubbles',
+        'scatterChart',
+        ['r', 'alpha', 'xAxis.label', 'yAxis.label', 'colors', 'ring', 'grid', 'tooltip', 'zoom'],
+      ],
       [
         'two-y-axes',
         'comboChart',
@@ -430,19 +460,55 @@ describe('join()', () => {
           'colors',
           'y2Axis.align',
           'rules',
-          'y2Axis',
-          'bars',
+          'curve',
+          'lineWidth',
+          'points',
+          'legend',
+          'grid',
+          'tooltip',
+          'crosshair',
         ],
       ],
       [
         'line-log',
         'lineChart',
-        ['xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.scale', 'yAxis.format', 'colors'],
+        [
+          'xAxis.label',
+          'xAxis.domain',
+          'yAxis.label',
+          'yAxis.scale',
+          'yAxis.format',
+          'colors',
+          'fill',
+          'curve',
+          'lineWidth',
+          'points',
+          'grid',
+          'tooltip',
+          'crosshair',
+          'zoom',
+        ],
       ],
       [
         'line-annotated',
         'lineChart',
-        ['rules', 'zones', 'xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'colors', 'fill'],
+        [
+          'rules',
+          'zones',
+          'xAxis.label',
+          'xAxis.domain',
+          'yAxis.label',
+          'yAxis.domain',
+          'colors',
+          'fill',
+          'curve',
+          'lineWidth',
+          'points',
+          'grid',
+          'tooltip',
+          'crosshair',
+          'zoom',
+        ],
       ],
       [
         'line-brush',
@@ -504,7 +570,6 @@ const plotted = example({
   id: 'plotted',
   title: 'Plotted',
   summary: 'A plot.',
-  group: 'Line',
   tags: [],
   notes: [],
   kind: 'plot',

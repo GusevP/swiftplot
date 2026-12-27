@@ -5,7 +5,6 @@ export default example({
   id: 'guide-fields',
   title: 'Name the fields yourself',
   summary: 'The same rows with x and y named: one line, for api.',
-  group: 'Line',
   tags: ['rows', 'time'],
   chart: 'lineChart',
   data: { file: 'requests.json', rows: requests },

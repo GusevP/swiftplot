@@ -5,6 +5,7 @@ const kinds = [
   '/',
   '/guides/getting-started',
   '/examples',
+  '/examples/area',
   '/examples/area-stacked',
   '/stories',
   '/stories/weather',

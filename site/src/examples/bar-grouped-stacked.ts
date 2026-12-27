@@ -7,7 +7,6 @@ export default example({
   title: 'Stacked bars in groups',
   summary:
     'Made-up phones and laptops sold in two regions each quarter: a stack per region, the regions side by side.',
-  group: 'Bar',
   tags: ['compare', 'stack'],
   chart: 'barChart',
   palette: true,
@@ -39,6 +38,6 @@ export default example({
     'group names a group for each series by its id, here its field: the series of one group stack, and the stacks of the groups stand side by side in each quarter.',
     'group needs stack: true. Without group every series stacks into one bar a quarter.',
     'With series, group takes the name of the field that gives each series its group; a series whose rows name two groups throws.',
-    'text writes the total of each stack over it.',
+    'text writes the total of each stack at its end.',
   ],
 });

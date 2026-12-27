@@ -22,7 +22,6 @@ export default example({
   title: 'Turned labels over error bars',
   summary:
     'A made-up mean response time each month with its spread, the value of each bar written at the top of its error bar, level, turned or not at all as the room allows.',
-  group: 'Bar',
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'response-times.json', rows: months },

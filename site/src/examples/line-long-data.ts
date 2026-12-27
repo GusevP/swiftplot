@@ -5,7 +5,6 @@ export default example({
   id: 'line-long-data',
   title: 'Line chart from long data',
   summary: 'One row per region and day: series names the column whose values each become a line.',
-  group: 'Line',
   tags: ['rows', 'time'],
   chart: 'lineChart',
   data: { file: 'latency.json', rows: latency },

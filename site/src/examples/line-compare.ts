@@ -1,13 +1,11 @@
 import { revenueDays } from './data/revenue-days';
 import { example } from './define';
-import { omit } from './tree';
 
 export default example({
   id: 'line-compare',
   title: 'Compared with the previous period',
   summary:
     'Sixty made-up days of revenue: the newest thirty, and under them the thirty before, moved forward to match.',
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'revenue-days.json', rows: revenueDays },
@@ -17,9 +15,9 @@ export default example({
       prop: 'compare',
       label: 'Compare',
       kind: 'choice',
-      values: ['30 days', '7 days', 'off'],
+      values: ['30 days', '7 days'],
       value: '30 days',
-      puts: { '30 days': { days: 30 }, '7 days': { days: 7 }, off: omit },
+      puts: { '30 days': { days: 30 }, '7 days': { days: 7 } },
     },
     { prop: 'legend', label: 'Legend', kind: 'boolean', value: true },
   ],

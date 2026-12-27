@@ -733,14 +733,13 @@ if (el) {
       expect.stringContaining('y2Bars="rain"'),
       expect.stringContaining('y2Bars="rain"'),
     ]);
-    const oneAxis = print('two-y-axes', { y2: false });
-    expect(oneAxis[0]).toContain(`    lines: 'temperature',
-    xAxis: { label: '' },
-    yAxis: { label: '°C and mm' },
-    colors: ['#0891b2', '#2563eb'],
-    bars: 'rain',
+    const lying = print('bar-from-rows', { horizontal: true });
+    expect(lying[0]).toContain(`    data: rows,
+    colors: ['#0891b2'],
+    horizontal: true,
+    xAxis: { label: 'Developers (%)' },
 `);
-    for (const source of oneAxis) expect(source).not.toContain('y2');
+    for (const source of lying) expect(source).not.toContain('yAxis');
 
     expect(print('line-log')).toEqual([
       `import { lineChart } from 'swiftplot/charts';

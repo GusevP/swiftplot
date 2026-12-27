@@ -7,7 +7,6 @@ export default example({
   id: 'funnel',
   title: 'Funnel',
   summary: 'How many of a thousand visitors reach each stage, from a first visit to a renewal.',
-  group: 'Flow',
   tags: ['share', 'gradient'],
   chart: 'funnelChart',
   palette: true,
@@ -16,7 +15,7 @@ export default example({
   switches: [
     {
       prop: 'fill',
-      label: 'Gradient',
+      label: 'Gradient fill',
       kind: 'boolean',
       value: false,
       puts: { on: call('gradient', [siteColors[0]!, siteColors[2]!]), off: omit },
@@ -24,7 +23,7 @@ export default example({
   ],
   notes: [
     'Every stage is as tall as the others and as wide as its value against the largest.',
-    'Each stage shows its name and its share of the first stage, so the legend is off.',
+    'Each stage shows its name and its share of the first stage, unless text is false, so the legend is off.',
     'A fill gradient runs one blend down the whole funnel in place of a colour per stage.',
   ],
 });

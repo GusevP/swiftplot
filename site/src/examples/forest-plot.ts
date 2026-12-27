@@ -7,7 +7,6 @@ export default example({
   id: 'forest-plot',
   title: 'A forest plot',
   summary: 'Made-up hazard ratios of five studies and their pooled estimate, each with its 95% interval.',
-  group: 'Distribution',
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'studies.json', rows: studies },

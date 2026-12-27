@@ -1,31 +1,98 @@
 ---
-import { switchKey, type Example } from '../examples/define';
+import { switchKey, type Composed, type Control, type Example } from '../examples/define';
 
 interface Props {
   switches: Example['switches'];
   class: string;
+  /** The page's controls, for an example page: drawn by group as toggles and segments in place of `switches` in a row. */
+  composed?: Composed | undefined;
 }
 
-const { switches, class: className } = Astro.props;
+const { switches, class: className, composed } = Astro.props;
+const own = (composed?.rest ?? []).map((s): Control => ({ switch: s }));
+const groups: { label?: string; controls: readonly Control[] }[] = composed
+  ? [
+      ...composed.groups,
+      ...(own.length ? [{ ...(composed.groups.length && { label: 'More' }), controls: own }] : []),
+    ]
+  : [];
+const segments = 3;
 ---
 
-<form class={className}>
-  {
-    switches.map(s =>
-      s.kind === 'boolean' ? (
-        <label>
-          <input type="checkbox" name={switchKey(s)} checked={s.value} /> {s.label}
-        </label>
-      ) : (
-        <label>
-          {s.label}
-          <select name={switchKey(s)}>
-            {s.values.map(v => (
-              <option selected={v === s.value}>{v}</option>
-            ))}
-          </select>
-        </label>
-      ),
-    )
-  }
-</form>
+{
+  composed ? (
+    <form class="controls">
+      {groups.map(({ label, controls }) => {
+        const Group = label ? 'fieldset' : 'div';
+        return (
+          <Group class:list={[{ flat: !label }]}>
+            {label && <legend>{label}</legend>}
+            {controls.map(({ switch: s, unavailable }) => {
+              const key = switchKey(s);
+              const off = unavailable !== undefined;
+              const why = off ? `why-${key}` : undefined;
+              return (
+                <div class:list={['control', { off }]}>
+                  {s.kind === 'boolean' ? (
+                    <label class="toggle">
+                      <span>{s.label}</span>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        name={key}
+                        checked={s.value}
+                        disabled={off}
+                        aria-describedby={why}
+                      />
+                    </label>
+                  ) : s.values.length <= segments ? (
+                    <div class="choice" role="radiogroup" aria-labelledby={`label-${key}`} aria-describedby={why}>
+                      <span id={`label-${key}`}>{s.label}</span>
+                      <div class="seg">
+                        {s.values.map(v => (
+                          <label>
+                            <input type="radio" name={key} value={v} checked={v === s.value} disabled={off} />
+                            <span>{v}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <label class="choice">
+                      <span>{s.label}</span>
+                      <select name={key} disabled={off} aria-describedby={why}>
+                        {s.values.map(v => (
+                          <option selected={v === s.value}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {off && <small id={why}>{unavailable}</small>}
+                </div>
+              );
+            })}
+          </Group>
+        );
+      })}
+    </form>
+  ) : (
+    <form class={className}>
+      {switches.map(s =>
+        s.kind === 'boolean' ? (
+          <label>
+            <input type="checkbox" name={switchKey(s)} checked={s.value} /> {s.label}
+          </label>
+        ) : (
+          <label>
+            {s.label}
+            <select name={switchKey(s)}>
+              {s.values.map(v => (
+                <option selected={v === s.value}>{v}</option>
+              ))}
+            </select>
+          </label>
+        ),
+      )}
+    </form>
+  )
+}

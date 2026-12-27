@@ -9,7 +9,6 @@ export default example({
   id: 'histogram',
   title: 'Histogram',
   summary: 'Four hundred made-up page load times, counted into bins of equal width.',
-  group: 'Distribution',
   tags: ['rows'],
   chart: 'histogramChart',
   data: { file: 'loads.json', rows: loads },

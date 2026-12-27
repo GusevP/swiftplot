@@ -7,7 +7,6 @@ export default example({
   title: 'Stacked bars with a line',
   summary:
     'A made-up company’s revenue by channel each quarter, stacked, with the target for the total as a line.',
-  group: 'Bar',
   tags: ['compare', 'stack'],
   chart: 'comboChart',
   data: { file: 'revenue.json', rows: revenue },

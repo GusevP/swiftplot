@@ -15,7 +15,6 @@ export default example({
   title: 'Warm nights, year by year',
   summary:
     'Nights in Tokyo whose low stayed at 25 C or above, each year from 1941, with the two 30-year periods shaded.',
-  group: 'Bar',
   tags: ['time'],
   chart: 'barChart',
   data: { file: 'warm-nights.json', rows },

@@ -6,7 +6,6 @@ export default example({
   id: 'strip-plot',
   title: 'Strip plot',
   summary: 'Fifty made-up delivery times for each of four couriers, one tick per delivery.',
-  group: 'Distribution',
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'deliveries.json', rows: deliveries },

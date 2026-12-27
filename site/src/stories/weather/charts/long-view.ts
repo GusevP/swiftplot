@@ -21,7 +21,6 @@ export default example({
   title: 'The long view',
   summary:
     "The mean of Tokyo's daily highs and lows each year from 1941, ruled across at their means for the two 30-year periods.",
-  group: 'Line',
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'long-view.json', rows },

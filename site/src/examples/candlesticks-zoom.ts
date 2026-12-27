@@ -7,7 +7,6 @@ export default example({
   title: 'Candlesticks with zoom',
   summary:
     'The made-up share’s month of prices again, with rises and falls in their own colours and a zoom on the days.',
-  group: 'Candlestick',
   tags: ['time', 'zoom'],
   chart: 'candlestickChart',
   data: { file: 'prices.json', rows: prices },

@@ -112,7 +112,6 @@ describe('a hand-written story chart', () => {
     id: 'weather-hand',
     title: 'By hand',
     summary: 'A chart of the story written by hand.',
-    group: 'Line',
     tags: [],
     notes: [],
     files: ['hand.json'],

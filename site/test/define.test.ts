@@ -25,7 +25,6 @@ const base: Example = {
   id: 'line-test',
   title: 'Line test',
   summary: 'A test.',
-  group: 'Line',
   tags: [],
   chart: 'lineChart',
   data: { file: 'test.json', rows },
