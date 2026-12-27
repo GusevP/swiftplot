@@ -209,6 +209,12 @@ test('Fill is on where a line on its own has the fade, and off takes it away', (
   expect(resolve(compared, fromQuery(compared, new URLSearchParams('fill=true')))).not.toHaveProperty('fill');
 });
 
+test('line-rows offers to join its gaps, and starts with them open', () => {
+  expect(definitionOf('line-rows').switches).toContainEqual(
+    expect.objectContaining({ prop: 'join', value: false }),
+  );
+});
+
 test('line-compare always compares, so its Legend has two lines and its Fill is off', () => {
   const { definition, groups } = composed(easy('line-compare'));
   const compare = definition.switches.find(s => switchKey(s) === 'compare') as Switch;

@@ -23,11 +23,11 @@ export default example({
     { prop: 'points', label: 'Points', kind: 'boolean', value: false },
     {
       prop: 'tooltip',
-      label: 'Missing',
+      label: 'Gap in tooltip',
       kind: 'choice',
-      values: ['dash', 'no reading', 'left out'],
-      value: 'dash',
-      puts: { dash: omit, 'no reading': { missing: 'no reading' }, 'left out': { missing: null } },
+      values: ['–', 'no reading', 'left out'],
+      value: '–',
+      puts: { '–': omit, 'no reading': { missing: 'no reading' }, 'left out': { missing: null } },
     },
     {
       prop: 'lineWidth',

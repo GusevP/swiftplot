@@ -21,7 +21,7 @@ export default example({
     colors: [siteColors[0]!, siteColors[1]!, siteColors[2]!],
     tooltip: {
       title: { prefix: 'Day ' },
-      value: fn('v => `${v} mm`', (v: number) => `${v} mm`),
+      value: fn('v => `${+v.toFixed(1)} mm`', (v: number) => `${+v.toFixed(1)} mm`),
       after: fn(
         "(x, series) => [{ label: 'Total', value: `${series.reduce((sum, s) => sum + (s.y ?? 0), 0).toFixed(1)} mm` }]",
         (_: number, series: readonly Series[]) => [
@@ -31,19 +31,21 @@ export default example({
     },
   },
   switches: [
+    { prop: 'join', label: 'Join across gaps', kind: 'boolean', value: false },
     {
       prop: 'tooltip.missing',
-      label: 'Missing',
+      label: 'Gap in tooltip',
       kind: 'choice',
-      values: ['dash', 'offline', 'left out'],
+      values: ['–', 'offline', 'left out'],
       value: 'offline',
-      puts: { dash: omit, offline: 'offline', 'left out': null },
+      puts: { '–': omit, offline: 'offline', 'left out': null },
     },
   ],
   notes: [
-    "The tooltip reads every series at the day nearest the pointer, so each value is a day's reading, never a point drawn between two: title writes the first line, here after the prefix 'Day ', and value each series' value.",
+    "The tooltip reads every series at the day nearest the pointer, never between two days: title writes the first line, here after the prefix 'Day ', and value each series' value.",
+    'join draws straight across each gap: the tooltip reads the value on that line there and the total counts it, so missing applies only to the gaps left open.',
     "missing is the value of a series with none at that day, '–' when left out; null leaves its row out.",
-    'after returns rows to put under the series, with no swatch: here a total of the rain the stations measured. It is given each series read there as { label, y, axis, visible }, y null for a gap.',
+    'after returns rows to put under the series, with no swatch: here their total. It is given each series read there as { label, y, axis, visible }, y null for a gap left open.',
     'The live region the keys move reads the same rows. The table keeps the data: View data writes a gap as it is, and no total.',
     'The rain is made up for this page.',
   ],
