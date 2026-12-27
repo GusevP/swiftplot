@@ -8,9 +8,12 @@
       "swiftplot/element/all": ["../packages/core/src/element/all.ts"],
       "swiftplot/geometry": ["../packages/core/src/geometry.ts"],
       "swiftplot/loupe": ["../packages/core/src/loupe.ts"],
+      "swiftplot/sync": ["../packages/core/src/syncing.ts"],
       "swiftplot/schema.json": ["../packages/core/schema.json"],
       "@swiftplot/react": ["../packages/react/src/index.ts"],
-      "@swiftplot/vue": ["../packages/vue/src/index.ts"]
+      "@swiftplot/vue": ["../packages/vue/src/index.ts"],
+      "@swiftplot/react/bare": ["../packages/react/src/bare.ts"],
+      "@swiftplot/vue/bare": ["../packages/vue/src/bare.ts"]
     }
   },
   "include": [".astro/types.d.ts", "**/*"],
@@ -18,6 +21,7 @@
     "dist",
     ".codegen-check",
     ".recipes-check",
+    "scripts/size/small-line.js",
     "src/examples/scripted/**/*.vue",
     "src/stories/*/scripted/*/Chart.*"
   ]

@@ -10,7 +10,7 @@ import { follow } from '../features/follow.js';
 import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { kindsOf, preset } from '../features/kinds.js';
 import { legend } from '../features/legend.js';
-import { linked, type LinkedOptions } from '../features/linked.js';
+import type { LinkedOptions } from '../features/linked.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { xText } from '../features/pointing.js';
@@ -33,6 +33,7 @@ import {
   refuse,
   syncOf,
   ungeometric,
+  unlinked,
   without,
   type Build,
   type Context,
@@ -668,9 +669,10 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   const { core, set } = focusOf(name, p.focused);
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);
-  if (synced)
+  if (synced && !registry.linked) unlinked(name);
+  else if (synced)
     use.push(
-      linked(synced.key, {
+      registry.linked!.linked(synced.key, {
         mode: b.text?.mode ?? 'x',
         snap: b.rowKey,
         view: synced.view,

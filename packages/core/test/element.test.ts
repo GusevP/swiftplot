@@ -20,6 +20,7 @@ import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
 import type { TooltipSeries } from '../src/features/tooltip.js';
 import '../src/loupe.js';
+import '../src/syncing.js';
 import {
   at,
   decode,

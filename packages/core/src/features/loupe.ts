@@ -20,7 +20,7 @@ import {
   titleArgs,
   valueOf,
 } from './describe.js';
-import { rowXs } from './linked.js';
+import { rowXs } from './rowXs.js';
 import { pinnedTest } from './focusing.js';
 import { focusers, groupAt, type HoverFocusOptions } from './hoverFocus.js';
 import { kinded } from './kinds.js';

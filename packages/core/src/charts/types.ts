@@ -381,7 +381,8 @@ export type Base = {
    * last span. One given a `view` is only told the span, which it shows once the app gives it back, as `v-model:view`
    * does. Only between x axes of one kind (dates, numbers, log) or categories of the same values in the same order;
    * another pair keeps its own window and warns once. A chart with no x axis (pie, funnel, radial bars, radar, sankey,
-   * treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`.
+   * treemap, sunburst) throws, as do another shape and a `by` here, which goes on `sync()`. Needs `swiftplot/sync`
+   * imported once in the app.
    */
   sync?: string | Link | { key: string | Link; view?: boolean };
 };

@@ -4,6 +4,8 @@ import { keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Axes, Base, ComboProps, Entry, Overlays, ScaledAxes, XTooltipProps } from './types.js';
 import { xy } from './xy.js';
+import { categorical, drawBars } from './xyBars.js';
+import { checkPoints, drawLine, drawPoints } from './xyLines.js';
 
 const NAME = 'comboChart';
 const ROLES = ['lines', 'bars', 'y2Lines', 'y2Bars'] as const;
@@ -54,7 +56,12 @@ function check<R>(s: Source<R>, p: ComboFields<R>) {
   }
 }
 
-const drawn = xy(NAME, 'combo');
+const drawn = /* @__PURE__ */ xy(NAME, 'combo', {
+  categorical,
+  checkPoints,
+  draw: (i, r, c) => (c.barred(i) ? drawBars : drawLine)(i, r, c),
+  drawPoints,
+});
 
 export const build: Build<Shown<ComboInput>> = (p, context) => {
   const { source: s, memo } = context;
@@ -82,4 +89,4 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   );
 };
 
-export const comboChart = easyChart('combo', build);
+export const comboChart = /* @__PURE__ */ easyChart('combo', build);

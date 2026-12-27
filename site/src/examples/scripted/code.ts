@@ -44,6 +44,9 @@ import dashedJs from './line-dashed/chart.js?raw';
 import hitReact from './line-hit/Chart.tsx?raw';
 import hitVue from './line-hit/Chart.vue?raw';
 import hitJs from './line-hit/chart.js?raw';
+import smallReact from './small-line/Chart.tsx?raw';
+import smallVue from './small-line/Chart.vue?raw';
+import smallJs from './small-line/chart.js?raw';
 import loupeReact from './loupe-own-badge/Chart.tsx?raw';
 import loupeVue from './loupe-own-badge/Chart.vue?raw';
 import loupeJs from './loupe-own-badge/chart.js?raw';
@@ -80,6 +83,7 @@ export const scriptedCode: Readonly<Record<string, Readonly<Record<Framework, st
   'custom-element': { js: elementJs, react: elementReact, vue: elementVue },
   'line-dashed': { js: dashedJs, react: dashedReact, vue: dashedVue },
   'line-hit': { js: hitJs, react: hitReact, vue: hitVue },
+  'small-line': { js: smallJs, react: smallReact, vue: smallVue },
   'loupe-own-badge': { js: loupeJs, react: loupeReact, vue: loupeVue },
   'card-and-loupe': { js: clearJs, react: clearReact, vue: clearVue },
   'own-design': { js: designJs, react: designReact, vue: designVue },

@@ -639,8 +639,9 @@ The package imports in Node, where the marks and helpers such as `bin()` and `st
 
 `plot()` with `line()` is held to a size budget, so an option that most line charts leave out is a value or a feature you
 import, which brings its own code: a chart that does not use it does not load it. The charts from data, as functions,
-the element or components, import them for you and keep their props. `mount()` and `<Plot>` keep their callbacks, and
-take the marks and axes of `plot()` with the same imports.
+the element or components, import them for you and keep their props. Three props need an import of their own, once in the
+app: `sync` takes `import 'swiftplot/sync'`, `loupe` `'swiftplot/loupe'` and `onGeometry` `'swiftplot/geometry'`.
+`mount()` and `<Plot>` keep their callbacks, and take the marks and axes of `plot()` with the same imports.
 
 - `use: [onHover(cb)]`, and `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` the same way
 - `curve: monotoneX` on `line()` and `area()`
@@ -650,7 +651,7 @@ take the marks and axes of `plot()` with the same imports.
 - `fill: gradient(0.18, 0)` or `stroke: gradient(...)` on `line()`
 - `ticked(axis, { step: 5 })` for ticks on multiples of a value, and `{ integer: true }` and `{ maxTicks: 5 }`
 - `y2: { align: sharedZero }`
-- `use: [linked(key)]` for the `sync` prop, and `use: [focusing(ids, { pin })]` for a `focused` list; `plot()`'s own
+- `use: [linked(key)]` for the `sync` prop, with no `import 'swiftplot/sync'`, and `use: [focusing(ids, { pin })]` for a `focused` list; `plot()`'s own
   `focused` takes one id
 - `reach` as an option of `tooltip()`, `hoverFocus()`, `onHover(cb, { reach })` and `onClick(cb, { reach })`, where
   the charts from data, `mount()` and `<Plot>` take one `reach` prop for all four
@@ -662,4 +663,5 @@ throws naming the import.
 
 - [Interaction](/guides/interaction): the legend, the tooltip, zoom, the brush and clicks.
 - [Updates and animation](/guides/updates-and-animation): changing a chart once it is drawn.
+- [Small charts](/guides/small-charts): one line chart for a page where size matters, and what each import adds.
 - [The plot() reference](/reference/plot): every option `plot()` takes.

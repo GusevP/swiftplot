@@ -20,6 +20,7 @@ import {
 } from '../src/charts/index.js';
 import type { Geometry, GeometryKind } from '../src/geometry.js';
 import { named } from '../src/sync.js';
+import '../src/syncing.js';
 import { host, loupeBox, loupeTexts, shows, tipBoxOf } from './helpers.js';
 
 /** Rows for the line specimens: a dips below zero, so y2Axis.align 'zero' moves the right axis. */

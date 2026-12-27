@@ -325,8 +325,8 @@ function trees(
   };
 }
 
-export const sankeyChart = easyChart('sankey', sankeyBuild);
-export const treemapBuild = trees('treemap', 'blank', treemap);
-export const sunburstBuild = trees('sunburst', 'polar', sunburst);
-export const treemapChart = easyChart('treemap', treemapBuild);
-export const sunburstChart = easyChart('sunburst', sunburstBuild);
+export const sankeyChart = /* @__PURE__ */ easyChart('sankey', sankeyBuild);
+export const treemapBuild = /* @__PURE__ */ trees('treemap', 'blank', treemap);
+export const sunburstBuild = /* @__PURE__ */ trees('sunburst', 'polar', sunburst);
+export const treemapChart = /* @__PURE__ */ easyChart('treemap', treemapBuild);
+export const sunburstChart = /* @__PURE__ */ easyChart('sunburst', sunburstBuild);

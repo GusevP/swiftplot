@@ -1,0 +1,82 @@
+---
+title: Small charts
+summary: One line chart with a tooltip and keyboard access from plot(), about a third the size of lineChart, what each further import adds, and when lineChart is the better choice.
+order: 7.5
+---
+
+import sizes from '../../../scripts/size/sizes.json';
+import GuideExample from '../../components/GuideExample.astro';
+
+export const kb = entry => `${sizes[entry].toFixed(1)} KB`;
+
+`lineChart` reads your rows, guesses the fields and draws the tooltip and the crosshair. It also brings the code for what
+one line does not show by default: the legend, which it draws from two series on, and options such as `zoom`. That is
+{kb('line-chart')} on a page with no other chart. A page that shows one line, such as a landing page or a widget in
+somebody else's site, can build it from [`plot()`](/guides/marks-and-plot) and load only the parts it names.
+
+All sizes here are gzip of the minified JavaScript.
+
+## One line, a tooltip and the keyboard
+
+This chart is {kb('small-line')}: `plot()` and `line()`, which are {kb('plot-line')} together, with `tooltip()`,
+`a11y()`, the two themes and its data.
+
+<GuideExample id="small-line" />
+
+`tip` is the text of both features. `tooltip(tip)` shows it in a box at the pointer, and `a11y(tip)` lets Tab and the
+arrow keys reach the points and gives a screen reader the same words, so the two never disagree. `snap` makes the box
+read a whole hour, not a value between two points. `description` names the chart for a screen reader.
+
+What `lineChart` does for you is yours here:
+
+- The marks take columns of numbers, not rows, and a date is milliseconds.
+- Each line needs a `color`, and a `label` to have a row in the tooltip and a step for the keys.
+- The tooltip has no text of its own: `title` and `value` write it.
+- The theme is `light` unless given. Pass `dark` on a dark page, and again with `chart.update({ theme })` when it changes.
+- `use` is read once. For another tooltip text, destroy the chart and make it again.
+
+## In React and Vue
+
+`BarePlot` is the small component: it turns nothing on by itself, takes `tooltip` and `a11y` as props and follows the
+page's theme. Pick React or Vue in the top bar for the code. It starts at {kb('react-bare-plot')} in React and
+{kb('vue-bare-plot')} in Vue, the framework not counted; `LineChart` is {kb('react-line-chart')} and
+{kb('vue-line-chart')}.
+
+## What each import adds
+
+Added alone to the chart above, measured on 0.23:
+
+| Import                    | What you get                                                                 | Adds, KB |
+| ------------------------- | ---------------------------------------------------------------------------- | -------: |
+| `monotoneX`               | a smooth line                                                                |      0.3 |
+| `gradient()`              | a fill that fades under the line                                             |      0.4 |
+| `animate()`               | the entrance and moving to new data                                          |      1.1 |
+| `hover()` for `tooltip()` | the crosshair with the box, and, with `dim: 0.3`, the dim of the other lines |      1.3 |
+| `area()`                  | an area                                                                      |      1.8 |
+| `table()`                 | the View data button and its table                                           |      1.8 |
+| `legend()`                | a legend that hides series                                                   |      1.9 |
+| `zoom()`                  | zoom and pan                                                                 |      2.0 |
+| `linked()`                | [linked charts](/guides/interaction#linked-charts)                           |      2.4 |
+| `time()`                  | a date axis                                                                  |      2.5 |
+| `dots()`                  | points, on WebGL when there are many                                         |      4.0 |
+| `bar()`                   | bars, with their labels, stacks and WebGL                                    |     12.0 |
+
+With `hover()`, `animate()`, `legend()`, `zoom()`, `table()`, `time()`, `monotoneX` and `gradient()` all in, the chart is
+34.6 KB.
+
+## When lineChart is the better choice
+
+- **The page already has a line, area, bar or scatter chart from data.** They share most of their code. Beside one
+  `lineChart` another costs nothing, and beside a `barChart` it adds 7.1 KB, where the small chart adds 2.3.
+- **Your data is rows with dates.** `lineChart(el, { data: rows })` finds the fields and writes the axes and the tooltip.
+- **The chart changes with your app.** `update()` takes a new tooltip, legend or zoom, and the chart follows the page's
+  theme and its [CSS variables](/guides/themes-and-colours#set-it-once-in-css).
+- **The chart comes from JSON**, as in [`<swift-plot>`](/guides/custom-element) or a model's answer.
+
+A few tens of KB matter on a page people open once on a phone. In an app they keep open, take `lineChart`.
+
+## Where to go next
+
+- [Marks and plot()](/guides/marks-and-plot): the axes, the marks and mixing them.
+- [Interaction](/guides/interaction): what `tooltip()`, `hover()`, `legend()` and `zoom()` take.
+- [Accessibility](/guides/accessibility): the keys, and what is read out.

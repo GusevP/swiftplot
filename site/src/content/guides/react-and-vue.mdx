@@ -46,7 +46,7 @@ options in `<script setup>`, typed `PlotProps` from `@swiftplot/vue`, and binds 
 `Plot` animates, dims on hover, shows a tooltip and takes the keyboard, as the easy charts do. A prop replaces each:
 `animate`, `dim`, `tooltip`, `crosshair` and `a11y` take `false`, and `defaults={false}`, `:defaults="false"` in Vue,
 turns off all that is not given. `BarePlot`, from `@swiftplot/react/bare` or `@swiftplot/vue/bare`, has none of them and
-is smaller; [What each way in turns on](/guides/marks-and-plot#what-each-way-in-turns-on) sets the two side by side.
+is smaller ([Small charts](/guides/small-charts)); [What each way in turns on](/guides/marks-and-plot#what-each-way-in-turns-on) sets the two side by side.
 
 ```tsx
 import { BarePlot } from '@swiftplot/react/bare';
@@ -144,12 +144,15 @@ A list lights several, and `{ ids, pin: true }` keeps them lit over the pointer 
 can be written inline. Start a list's state from `null`, not `useState([])` or `ref([])`: an empty list dims every
 series.
 
-`sync` links charts with no state of your own: `<LineChart sync="traffic" />` above `<BarChart sync="traffic" />`
-share the pointer ([Linked charts](/guides/interaction#linked-charts)). `sync={{ key: 'traffic', view: true }}` shares
+`sync` links charts with no state of your own, once `import 'swiftplot/sync'` is in the app:
+`<LineChart sync="traffic" />` above `<BarChart sync="traffic" />` share the pointer ([Linked charts](/guides/interaction#linked-charts)). `sync={{ key: 'traffic', view: true }}` shares
 the zoom too, between x axes of one kind only: a line of dates above bars of days keeps its own window, as its x is time
 and theirs categories, where two lines of dates zoom together.
 
 ```tsx
+import { LineChart } from '@swiftplot/react';
+import 'swiftplot/sync'; // once in the app, or the charts are not linked
+
 <LineChart data={visits} x="date" y="visits" zoom sync={{ key: 'traffic', view: true }} />
 <LineChart data={errors} x="date" y="errors" zoom sync={{ key: 'traffic', view: true }} />
 ```

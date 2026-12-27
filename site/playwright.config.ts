@@ -28,6 +28,7 @@ export default defineConfig({
     },
     {
       command: 'astro dev --port 4330 --ignore-lock',
+      env: { SMOKE: '1' },
       url: 'http://localhost:4330/test/guide',
       reuseExistingServer: false,
       timeout: 120_000,

@@ -1,4 +1,4 @@
-// Bundles what tsc emitted from src/cdn into the files a <script> tag loads, with the bundler and settings of site/scripts/size.mjs.
+// Bundles what tsc emitted from src/cdn into the files a <script> tag loads, with the bundler and settings of site/scripts/bundle.mjs.
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'vite';

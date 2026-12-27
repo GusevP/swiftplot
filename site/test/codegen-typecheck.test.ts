@@ -33,8 +33,11 @@ const paths = {
   'swiftplot/element/all': ['../../packages/core/src/element/all.ts'],
   'swiftplot/geometry': ['../../packages/core/src/geometry.ts'],
   'swiftplot/loupe': ['../../packages/core/src/loupe.ts'],
+  'swiftplot/sync': ['../../packages/core/src/syncing.ts'],
   '@swiftplot/react': ['../../packages/react/src/index.ts'],
   '@swiftplot/vue': ['../../packages/vue/src/index.ts'],
+  '@swiftplot/react/bare': ['../../packages/react/src/bare.ts'],
+  '@swiftplot/vue/bare': ['../../packages/vue/src/bare.ts'],
 };
 
 const written = new Map<string, string>();

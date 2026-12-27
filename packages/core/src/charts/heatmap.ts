@@ -253,4 +253,4 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
   };
 };
 
-export const heatmapChart = easyChart('heatmap', build);
+export const heatmapChart = /* @__PURE__ */ easyChart('heatmap', build);

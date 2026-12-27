@@ -63,12 +63,16 @@ export default defineConfig({
   trailingSlash: 'never',
   build: { format: 'file' },
   integrations: [mdx(), sitemap(), fixtures, devSearch],
+  // Nothing on a page waits for the toolbar's chunks, so a smoke test that navigates on would abort them: failed requests.
+  devToolbar: { enabled: !process.env.SMOKE },
   markdown: {
     shikiConfig: {
       theme,
     },
   },
   vite: {
+    // Vite keeps a reload sent with no page open for the first page that opens, whose requests it would then abort.
+    server: { hmr: !process.env.SMOKE },
     plugins: [storyFiles],
     resolve: {
       alias: [
@@ -77,6 +81,7 @@ export default defineConfig({
         { find: /^swiftplot\/element$/, replacement: source('core/src/element/index.ts') },
         { find: /^swiftplot\/element\/all$/, replacement: source('core/src/element/all.ts') },
         { find: /^swiftplot\/loupe$/, replacement: source('core/src/loupe.ts') },
+        { find: /^swiftplot\/sync$/, replacement: source('core/src/syncing.ts') },
         { find: /^swiftplot\/schema\.json$/, replacement: source('core/schema.json') },
         { find: /^@swiftplot\/react$/, replacement: source('react/src/index.ts') },
         { find: /^@swiftplot\/vue$/, replacement: source('vue/src/index.ts') },

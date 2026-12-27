@@ -52,7 +52,7 @@ import { boxPlotChart, buildBoxPlot, buildHistogram, histogramChart } from '../s
 import { build as heatmapBuild, fits, heatmapChart } from '../src/charts/heatmap.js';
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
 import { build as radarBuild, radarChart } from '../src/charts/radar.js';
-import { xy } from '../src/charts/xy.js';
+import { xy } from './helpers.js';
 import { defaultTip } from '../src/charts/defaultTip.js';
 import { calendar } from '../src/zone.js';
 import { kindsOf } from '../src/features/kinds.js';
@@ -61,6 +61,7 @@ import { GAP } from '../src/place.js';
 import { channels } from '../src/scales/color.js';
 import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.js';
 import '../src/loupe.js';
+import '../src/syncing.js';
 import { grouped as groupedTip, grouping, nearTexts } from '../src/features/tooltip.js';
 import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
@@ -14328,6 +14329,34 @@ test("barChart text: { overlap: 'drop' } hands the bars textOverlap and drops cr
   expect(barTexts(el).map(l => l.mid)).toEqual([45, 105, 165]);
 });
 
+test('barChart draws every series with the text.rotate, text.overlap and text.at its marks are keyed by', () => {
+  // Validation reads each once and the key once; a read after those would draw what the key does not name.
+  const turning = (first: unknown, later: unknown) => {
+    let reads = 0;
+    return { enumerable: true, get: () => (++reads > 2 ? later : first) };
+  };
+  const text = Object.defineProperties(
+    {},
+    { rotate: turning(0, 45), overlap: turning(undefined, 'drop'), at: turning('end', 'cap') },
+  );
+  const { marks } = barChart.spec({
+    data: ['p', 'q'].map(s => ({ c: 'a', s, v: 5, lo: 3, hi: 8 })),
+    x: 'c',
+    y: 'v',
+    series: 's',
+    errorBars: { low: 'lo', high: 'hi' },
+    text,
+  } as never);
+  const said = marks
+    .filter(m => m.type === 'bar')
+    .map(m => m.options as BarOptions)
+    .map(o => [o.textRotate, o.textOverlap, o.textAt]);
+  expect(said).toEqual([
+    [0, undefined, undefined],
+    [0, undefined, undefined],
+  ]);
+});
+
 test('barChart update() of text.at, text.rotate or text.overlap lays the labels out as a chart mounted with it, and back', () => {
   const css = (el: HTMLElement) => labelsIn(el).map(d => d.style.cssText);
   const eight = Array.from({ length: 8 }, (_, i) => ({ c: `c${i}`, v: 1234 }));
@@ -22875,6 +22904,27 @@ test('a compared tooltip snaps to a day and adds the earlier date and the change
   expect(rows[2]).toMatch(/^Previous: 100 € \(.+, \+27\xa0%\)$/);
 });
 
+test('compare draws the earlier line with the label its marks are keyed by', () => {
+  let reads = 0;
+  const compare = Object.defineProperty({ days: 2 }, 'label', {
+    enumerable: true,
+    get: () => (reads++ ? 'later' : 'first'),
+  });
+  const { marks } = lineChart.spec({ data: daily(4, i => i), compare } as never);
+  expect(marks.filter(m => m.type === 'line').map(m => m.label)).toEqual(['v', 'first']);
+});
+
+test('compare leaves its label unread while there are no earlier rows to draw', () => {
+  const compare = Object.defineProperty({ days: 30 }, 'label', {
+    enumerable: true,
+    get: () => {
+      throw new Error('label read');
+    },
+  });
+  const { marks } = lineChart.spec({ data: daily(20, i => i), x: 'date', y: 'v', compare } as never);
+  expect(marks.map(m => m.key)).toEqual(['series:v']);
+});
+
 test('compare: the earlier line answers with its own row, dated days before the x it is drawn at', () => {
   const onHover = vi.fn();
   const el = host();
@@ -26202,6 +26252,72 @@ test('a chart made later takes the last window and sends nothing, unless it has 
   expect(got).toHaveLength(2);
 });
 
+test.each([
+  ['a string', () => 'the only chart'],
+  ['a link', () => sync()],
+])(
+  'the only chart of %s hands its window to one made later, also once an update made it again or was refused',
+  async (_, made) => {
+    const shared = { key: made(), view: true };
+    const el = host();
+    const onViewChange = vi.fn();
+    const a = mount(el, { ...explicit(), sync: shared, onViewChange, use: [zoom()] });
+    const whole = shownX(a);
+    await zoomIn(el);
+    const zoomed = onViewChange.mock.lastCall![0].x;
+    narrower(zoomed, whole);
+    const remade = (change: () => void) => {
+      const drawn = a.chart;
+      change();
+      expect(a.chart).not.toBe(drawn);
+      const b = mount(host(), { ...explicit(), sync: shared });
+      expect([shownX(b), shownX(a)]).toEqual([zoomed, zoomed]);
+      b.destroy();
+    };
+    const refused = (more: object) =>
+      remade(() => expect(() => a.update({ marks: [throwing], ...more })).toThrow('boom'));
+    remade(() => a.update({ tooltip: false }));
+    refused({});
+    refused({ tooltip: true });
+    refused({ tooltip: true, sync: { key: 'refused', view: true } });
+    expect(named()?.has('refused')).not.toBe(true);
+    expect(onViewChange).toHaveBeenCalledTimes(1);
+  },
+);
+
+test('a string lets go of its window with its last chart, re-keyed, unlinked or destroyed, also by an update of its own', async () => {
+  const key = 'let go';
+  const shared = { key, view: true };
+  const zoomed = async () => {
+    const z = zoomingOf(shared);
+    expect(shownX(z.c)).toEqual([day(1), day(10)]);
+    await zoomIn(z.el);
+    return z;
+  };
+  const gone = () => expect([key, 'moved to'].map(k => !!named()?.has(k))).toEqual([false, false]);
+  for (const more of [{}, { tooltip: false }]) {
+    for (const sync of [{ key: 'moved to', view: true }, undefined]) {
+      const z = await zoomed();
+      z.c.update({ ...more, sync } as never);
+      expect([key, 'moved to'].map(k => !!named()?.has(k))).toEqual([false, !!sync]);
+      z.c.destroy();
+      gone();
+    }
+    const z = await zoomed();
+    z.c.update(more as never);
+    z.c.destroy();
+    gone();
+  }
+  let leaves = () => {};
+  const leaving: Feature = () => (leaves(), { destroy() {} });
+  const m = mount(host(), { ...explicit(), sync: shared, use: [leaving] });
+  leaves = vi.fn(() => m.destroy());
+  m.update({ tooltip: false });
+  expect(leaves).toHaveBeenCalledTimes(1);
+  gone();
+  expect(shownX(zoomingOf(shared).c)).toEqual([day(1), day(10)]);
+});
+
 test('a chart with a view of its own is told each window received, live, re-keyed and as view turns on, and shows one only when its app gives it back', async () => {
   const [link, other] = [sync(), sync()];
   const a = zoomingOf({ key: link, view: true });
@@ -26263,6 +26379,19 @@ test('a chart that an update gives sync with view takes the window shown and eac
   expect(b.x()).toEqual(a.x());
   await zoomIn(a.el);
   expect(b.x()).toEqual(a.x());
+});
+
+test('a first sync with view given in one update with a new onViewChange tells the window to the new one alone', async () => {
+  const link = sync();
+  const a = zoomingOf({ key: link, view: true });
+  await zoomIn(a.el);
+  for (const more of [{}, { tooltip: false }]) {
+    const b = zoomingOf(undefined);
+    const fresh = vi.fn();
+    b.c.update({ sync: { key: link, view: true }, onViewChange: fresh, ...more } as never);
+    expect(fresh.mock.calls.map(([v]) => (v as { x: number[] }).x)).toEqual([a.x()]);
+    expect(b.onViewChange).not.toHaveBeenCalled();
+  }
 });
 
 test('one update that turns an x of numbers into dates and joins a zoomed link of dates shows its window and tells the new onViewChange', async () => {

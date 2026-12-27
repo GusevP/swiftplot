@@ -47,6 +47,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build
+      - name: What a page with one chart must not carry
+        run: node site/scripts/carries.mjs
       - name: Size, and the plot-line budget
         run: |
           pnpm size

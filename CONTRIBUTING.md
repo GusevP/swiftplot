@@ -12,7 +12,7 @@ swiftplot is before 1.0, so its API may still change between minor versions. Eve
 
 ## Develop
 
-From the repository root. `build` and `typecheck` run in every package under `packages/` and in the site (`site/`), `test` there and in `tests/`, whose two private packages run the wrappers' tests on the lowest React and Vue they support, `test:import` in the packages only. GitHub runs these checks, re-measures the bundle sizes, compares the migration pages' snippets with chart-bench (`node site/scripts/migration-snippets.mjs --check`), then packs the packages and checks the tarballs, on every push to `main` and every pull request (`.github/workflows/ci.yml`, read-only):
+From the repository root. `build` and `typecheck` run in every package under `packages/` and in the site (`site/`), `test` there and in `tests/`, whose two private packages run the wrappers' tests on the lowest React and Vue they support, `test:import` in the packages only. GitHub runs these checks, checks that the charts listed in `site/scripts/carries.mjs`, each imported alone, carry only the marks they draw, and that linked charts, which `swiftplot/sync` brings, are absent from the line, area, scatter, bar and combo charts and present in `element-all` (`node site/scripts/carries.mjs`, after `pnpm build`), re-measures the bundle sizes, compares the migration pages' snippets with chart-bench (`node site/scripts/migration-snippets.mjs --check`), then packs the packages and checks the tarballs, on every push to `main` and every pull request (`.github/workflows/ci.yml`, read-only):
 
 ```sh
 pnpm install
@@ -26,7 +26,7 @@ pnpm --filter swiftplot run test   # one package
 pnpm lint        # oxlint, type-aware
 pnpm format      # oxfmt
 pnpm format:check
-pnpm size        # bundle sizes into site/scripts/size/sizes.json and the plot-line budget, after pnpm build
+pnpm size        # bundle sizes into site/scripts/size/sizes.json, held to budget.json, after pnpm build
 ```
 
 The site is the Astro project in `site/`. `pnpm --filter swiftplot-site dev` serves it while you edit; `pnpm --filter swiftplot-site build`, then `pnpm --filter swiftplot-site exec astro preview`, serves the build, with search. `pnpm test:smoke` needs that build in `site/dist` and the Chromium installed above, and starts the preview itself. The site's other commands are in [site/README.md](site/README.md).
@@ -37,7 +37,11 @@ The site is the Astro project in `site/`. `pnpm --filter swiftplot-site dev` ser
 
 The hooks to compose through, beside `Axis.scale`: on a mark, `Mark.reach` (`{ edges, solve }`, the margin solver dots bring), `Prepared.annotate` (the writer of labels and rule lines), `Mark.gl.webgl` (the WebGL layer's choice, passes and loss) and `Mark.arrange.arranger` (stacking and dodging); on a feature, `Internals.onReport(report, phase)`, `Internals.laid()` and `Internals.origin(mark)`, which `onLayout()` and `onHover()` use, and `Internals.typeset(set)`, through which `fonts()` hands the chart a font per role before the layout; on a value, a `curve` with `trace` and `sample` (`monotoneX`), a `dash` with `stroke` (`dashed()`), a `hit` that is a `LineHit` (`nearestOnLine`), a `fill` or `stroke` with `paint` (`gradient()`) and a `y2.align` with `check`, `scale` and `fit` (`sharedZero`). A stepped axis is `ticked(axis, { step })`, an `Axis.scale`.
 
-The budget is in `site/scripts/size/budget.json`, beside those of the three files of `dist/cdn/`. `pnpm size` fails when one of the four measures more than its budget, naming both numbers, and lowers the file when one measures less: commit the lowered file, or CI fails on the diff. Only the owner raises the number of `plot-line`: the raise is a change to `budget.json` in the same commit, named in the changelog.
+The budget is in `site/scripts/size/budget.json`. `pnpm size` fails when an entry there measures more than its budget, naming both numbers, and lowers the file when one measures less: commit the lowered file, or CI fails on the diff. Only the owner raises the number of `plot-line`: the raise is a change to `budget.json` in the same commit, named in the changelog.
+
+## The size of a chart
+
+Each chart of `swiftplot/charts` has a budget in the same file, for a page that imports it alone, as do a line with a bar chart (`line-bar-charts`), every chart together (`all-charts`) and the three files of `dist/cdn/`. They are checked and lowered as `plot-line` is, but a change may raise one without the owner's approval: edit `budget.json` in the same commit and name the raise in the changelog. A new chart comes with its entry, `site/scripts/size/<kind>-chart.js`, its budget and its row in the README.
 
 ## A new mark
 

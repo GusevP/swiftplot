@@ -1,4 +1,10 @@
 /**
+ * The section of CONTRIBUTING.md that says who may raise an entry's budget.
+ * @param {string} entry
+ */
+export const ruleOf = entry => (entry === 'plot-line' ? 'The size of plot-line' : 'The size of a chart');
+
+/**
  * Holds each measured size to its budget, both in bytes. `over` lists the entries above theirs; `next` is the budget
  * with every entry that measures less lowered to what it measures. An entry with no budget is only measured.
  * @param {Record<string, number>} bytes

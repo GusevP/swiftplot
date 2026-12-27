@@ -48,10 +48,11 @@ test('the small file gives plot and line to a module on a page with no bundler',
   expect(errors).toEqual([]);
 });
 
-for (const [how, module, draw] of [
+for (const [how, module, brings, draw] of [
   [
     "linked('smoke') in plot()",
     '../index.js',
+    '',
     `(s, el) => s.plot(el, {
   x: s.time({ label: '' }),
   marks: [s.line({ x: [0, 864e6], y: [1, 2], color: '#e15759', width: 3 })],
@@ -61,6 +62,7 @@ for (const [how, module, draw] of [
   [
     "sync: 'a' on a lineChart",
     '../charts/index.js',
+    "import '../syncing.js';",
     `(s, el) => s.lineChart(el, {
   data: [{ d: '2026-01-01', v: 1 }, { d: '2026-01-06', v: 3 }, { d: '2026-01-11', v: 2 }],
   x: 'd',
@@ -81,6 +83,7 @@ for (const [how, module, draw] of [
 <script>(${draw})(swiftplot, document.getElementById('a'));</script>
 <script type="module">
   import * as s from '${module}';
+  ${brings}
   (${draw})(s, document.getElementById('b'));
 </script>`,
     );

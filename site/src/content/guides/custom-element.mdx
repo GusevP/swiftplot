@@ -69,7 +69,8 @@ A `focused` list or `{ ids, pin }` is read again with each spec, so a spec that 
 Two elements whose specs give the same `sync` share the pointer, with no script between them:
 `"sync": "traffic"` in both, or `"sync": { "key": "traffic", "view": true }` to share the zoom on x too
 ([Linked charts](/guides/interaction#linked-charts)). A link object from `sync()`, as for `by`, is not JSON and goes
-through the property. A spec that changes the key moves the chart to that link, and removing the element takes it off.
+through the property. `swiftplot/element/all` and the CDN files below with the charts link them as they are; with
+`define()` add `import 'swiftplot/sync'` once. A spec that changes the key moves the chart to that link, and removing the element takes it off.
 
 Removing the element destroys its chart, and putting it back draws its spec again.
 

@@ -129,7 +129,7 @@ export const recharts: Migration = {
         {
           theirs: 'syncId',
           ours: ['sync'],
-          note: 'The same string on each chart links their pointers, and `{ key, view: true }` their zoom too. Rows meet by their x value, not by index, as `syncMethod="value"` does.',
+          note: 'The same string on each chart links their pointers, and `{ key, view: true }` their zoom too. Rows meet by their x value, not by index, as `syncMethod="value"` does. Needs `import \'swiftplot/sync\'` once in the app.',
         },
         {
           theirs: '<Brush>',

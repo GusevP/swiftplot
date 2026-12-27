@@ -265,8 +265,9 @@ lineChart(el, { data: rows, x: 'time', loupe: { size: [240, 200] } });
 
 The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/loupe'` is in the app, so a
 chart without one carries none of its code; without the import a `loupe` given logs that it needs it and the chart
-shows its tooltip alone. `swiftplot/element/all` and the CDN files have it. `loupe()` from `swiftplot`, in the `use`
-of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 5.9 KB gzip to a page with `lineChart`.
+shows its tooltip alone. `swiftplot/element/all` and the CDN files with the charts have it. `loupe()` from
+`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.6 KB gzip to a
+page with `lineChart` and 6.4 to one with `barChart`, which already has the bars a loupe can draw.
 
 <GuideExample id="line-loupe" />
 
@@ -572,9 +573,17 @@ chart pointed at reads its own tooltip at that row too, the row nearest the poin
 without `sync` too.
 
 ```js
+import { barChart, lineChart } from 'swiftplot/charts';
+import 'swiftplot/sync'; // once in the app, or the charts are not linked
+
 lineChart(top, { data: days, x: 'date', y: 'visits', sync: 'traffic' });
 barChart(below, { data: days, x: 'date', y: 'signups', sync: 'traffic' });
 ```
+
+The charts from data, `mount()`, `<Plot>`, `<BarePlot>` and the element take `sync` only once `import 'swiftplot/sync'` is
+in the app, so a page with no linked charts carries none of their code. Without it a chart given `sync` logs that it
+needs the import and is drawn unlinked. `swiftplot/element/all` and the CDN files with the charts have it. The import adds
+2.8 KB gzip to a page with `lineChart`. `linked()` from `swiftplot`, in the `use` of `plot()`, needs no import.
 
 A row is matched by its key: its x as the app gives it, the ms of a date or a number, and on bars of categories the value
 behind the category, a date's ms where the categories are dates, else its text. So a line on a time axis above bars of

@@ -127,6 +127,47 @@ test('/examples/bar-drill-down draws the days of the bar clicked', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('/examples/small-line reads the same words to the pointer and to the keys, in both themes', async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await open(page, 'small-line');
+  const chart = demo(page);
+  const words = async (from: Locator) =>
+    /^(\d\d:00)\D+(\d+)$/.exec((await from.textContent()) ?? '')?.slice(1);
+  const said = chart.locator('[aria-live]');
+  for (const dark of [false, true]) {
+    if (dark) {
+      await page.getByRole('button', { name: 'Dark' }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    }
+    await expect.poll(() => onMark(chart.locator('canvas').first()).catch(() => null)).not.toBeNull();
+    await chart.getByRole('group').focus();
+    await page.keyboard.press('Home');
+    await expect.poll(() => words(said)).toEqual(['00:00', '208']);
+    const box = (await chart.locator('canvas').first().boundingBox())!;
+    const hours = new Set(['00:00']);
+    for (const at of [0.4, 0.5, 0.6]) {
+      await page.mouse.move(box.x + box.width * at, box.y + box.height / 2);
+      await expect
+        .poll(async () => {
+          const hour = (await words(tooltipOf(chart)))?.[0];
+          return hour !== undefined && !hours.has(hour);
+        })
+        .toBe(true);
+      const shown = (await words(tooltipOf(chart)))!;
+      hours.add(shown[0]!);
+      await page.mouse.move(0, 0);
+      await chart.getByRole('group').focus();
+      await page.keyboard.press('Home');
+      for (let h = 0; h < Number.parseInt(shown[0]!); h++) await page.keyboard.press('ArrowRight');
+      await expect.poll(() => words(said)).toEqual(shown);
+    }
+    expect(hours.size).toBe(4);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('/examples/linked-crosshairs shows the day pointed at in both charts', async ({ page }) => {
   const errors = watch(page);
   const canvas = await open(page, 'linked-crosshairs');

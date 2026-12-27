@@ -1,18 +1,28 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
-import { barChart, comboChart, heatmapChart, lineChart, mount, pieChart } from '../src/charts/index.js';
+import {
+  barChart,
+  comboChart,
+  heatmapChart,
+  lineChart,
+  mount,
+  mountBare,
+  pieChart,
+} from '../src/charts/index.js';
+import { define } from '../src/element/index.js';
 import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
-import { line, loupe, onLayout, time } from '../src/index.js';
+import { line, linked, loupe, onLayout, plot, sync, time } from '../src/index.js';
 import type { Hover, Layout } from '../src/types.js';
-import { host, hover, loupeBox, shows, tipBoxOf } from './helpers.js';
+import { host, hover, loupeBox, nextFrame, shows, tipBoxOf, wheel } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
-// This file never imports '../src/loupe.js', and '../src/geometry.js' only in its last test, so the easy charts find neither registered.
+// This file never imports '../src/loupe.js', and '../src/geometry.js' and '../src/syncing.js' only in its last tests, so the easy charts find none registered.
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const spyErrors = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 const CORNER = { size: [60, 40], place: 'top-left' } as const;
 const ROOMY = { width: 400, height: 300, animate: false };
 const data = [
@@ -23,7 +33,7 @@ const told = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.filter(([m]) => String(m).includes("loupe needs import 'swiftplot/loupe'")).length;
 
 test('loupe: true without swiftplot/loupe tells it once a chart and shows the tooltip with no loupe', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const el = host();
   const c = lineChart(el, { data, x: 'x', y: 'v', ...ROOMY, loupe: true });
   expect(error).toHaveBeenCalledTimes(1);
@@ -45,7 +55,7 @@ test('loupe: true without swiftplot/loupe tells it once a chart and shows the to
 });
 
 test("without swiftplot/loupe the prop's own checks still throw", () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  spyErrors();
   const props = { data, x: 'x', y: 'v', ...ROOMY };
   expect(() => lineChart(host(), { ...props, loupe: 'x' } as never)).toThrow(
     'lineChart: loupe takes true, false or an object',
@@ -62,7 +72,7 @@ test("without swiftplot/loupe the prop's own checks still throw", () => {
 });
 
 test('without swiftplot/loupe a loupe the chart refuses throws its own error and tells nothing', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   expect(() => pieChart(host(), { data, label: 'x', value: 'v', ...ROOMY, loupe: true } as never)).toThrow(
     'pieChart: loupe does not apply, as there are no axes',
   );
@@ -81,7 +91,7 @@ const explicit = () => ({
 });
 
 test('mount() tells a loupe without swiftplot/loupe, unless the app brings loupe() in use, which shows', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const brought = host();
   mount(brought, { ...explicit(), loupe: true, use: [loupe(CORNER)] });
   expect(told(error)).toBe(0);
@@ -96,7 +106,7 @@ test('mount() tells a loupe without swiftplot/loupe, unless the app brings loupe
 });
 
 test("onGeometry without swiftplot/geometry tells it once a chart, set at first or later, and a wrapper's own never", () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const onGeometry = vi.fn();
   const c = barChart(host(), { data, x: 'x', y: 'v', ...ROOMY, onGeometry });
   expect(error.mock.calls).toEqual([
@@ -118,7 +128,7 @@ test("onGeometry without swiftplot/geometry tells it once a chart, set at first 
 });
 
 test('onGeometry without swiftplot/geometry tells nothing on a chart without axes, until it has some', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const error = spyErrors();
   const onGeometry = vi.fn();
   pieChart(host(), { data: [1, 2], ...ROOMY, onGeometry }).update({ data: [2, 1] });
   pieChart.spec({ data: [1, 2], onGeometry });
@@ -174,7 +184,89 @@ test('without swiftplot/geometry the bars of a cumulative comboChart() with a ro
   expect(sources).toEqual([0, 2]);
 });
 
-// Last, as the import stays for the rest of the file.
+const UNLINKED =
+  "sync needs import 'swiftplot/sync' in the app (two copies of swiftplot also cause this); drawn unlinked";
+const DAYS = [1, 2, 3, 4, 5].map(v => ({ d: `2024-01-0${v}`, v }));
+const days = { data: DAYS, x: 'd' as const, y: 'v' as const, ...ROOMY };
+const TIP = { mode: 'x', title: String, value: String } as const;
+
+const DOORS: [door: string, name: string, draw: (el: HTMLElement, own: object) => void][] = [
+  ['lineChart()', 'lineChart', (el, own) => lineChart(el, { ...days, ...own })],
+  ['mount()', 'mount', (el, own) => mount(el, { ...explicit(), ...own })],
+  ['mountBare()', 'mountBare', (el, own) => mountBare(el, { ...explicit(), tooltip: TIP, ...own })],
+  ['spec()', 'lineChart', (el, own) => plot(el, lineChart.spec({ ...days, ...own }))],
+  [
+    '<swift-plot>',
+    'lineChart',
+    (el, own) => {
+      define({ line: lineChart });
+      const child = el.appendChild(document.createElement('swift-plot'));
+      child.style.cssText = 'display:block;width:400px;height:300px';
+      child.spec = { chart: 'line', props: { ...days, ...own } };
+    },
+  ],
+];
+const rootOf = (el: HTMLElement) => el.querySelector('swift-plot')?.shadowRoot?.querySelector('div') ?? el;
+
+test.each(DOORS)(
+  'sync without swiftplot/sync on %s is told once and draws a chart that shares no pointer',
+  (_, name, draw) => {
+    const error = spyErrors();
+    const [a, b] = [host(), host()];
+    for (const el of [a, b]) draw(el, { sync: 'apart' });
+    expect(error.mock.calls).toEqual([[`${name}: ${UNLINKED}`], [`${name}: ${UNLINKED}`]]);
+    hover(rootOf(a), 200, 150);
+    expect([a, b].map(el => shows(tipBoxOf(rootOf(el))))).toEqual([true, false]);
+  },
+);
+
+test('sync without swiftplot/sync is told once a chart, given at first or later, and not where it is left out', () => {
+  const error = spyErrors();
+  const chart = lineChart(host(), days);
+  chart.update({ sync: undefined });
+  chart.update({ sync: null } as never);
+  lineChart.spec(days);
+  expect(error).not.toHaveBeenCalled();
+  const drawn = chart.chart;
+  chart.update({ sync: 'apart' });
+  chart.update({ sync: undefined });
+  chart.update({ sync: { key: sync(), view: true } });
+  expect(chart.chart).toBe(drawn);
+  chart.update({ tooltip: false });
+  expect(error).toHaveBeenCalledTimes(1);
+});
+
+test('without swiftplot/sync a sync the chart refuses throws its own error and tells nothing', () => {
+  const error = spyErrors();
+  const shape = 'sync takes a string, a link from sync() or { key, view }';
+  const none = 'sync does not apply, as there is no x axis';
+  const by = { key: 'apart', by: Number };
+  const wrong = (own: object) => own as never;
+  expect(() => lineChart(host(), wrong({ ...days, sync: 1 }))).toThrow(`lineChart: ${shape}`);
+  expect(() => lineChart.spec(wrong({ ...days, sync: { view: true } }))).toThrow(`lineChart: ${shape}`);
+  expect(() => lineChart(host(), wrong({ ...days, sync: by }))).toThrow('by is an option of sync()');
+  expect(() => mount(host(), wrong({ ...explicit(), sync: 1 }))).toThrow(`mount: ${shape}`);
+  expect(() => mount(host(), { ...explicit(), frame: 'polar', sync: 'apart' })).toThrow(`mount: ${none}`);
+  expect(() => pieChart(host(), wrong({ data: [1, 2], ...ROOMY, sync: 'apart' }))).toThrow(
+    `pieChart: ${none}`,
+  );
+  expect(() => pieChart.spec(wrong({ data: [1, 2], sync: 'apart' }))).toThrow(`pieChart: ${none}`);
+  const chart = lineChart(host(), days);
+  expect(() => chart.update(wrong({ sync: 1 }))).toThrow(`lineChart: ${shape}`);
+  expect(() => chart.update(wrong({ sync: 'apart', grid: 'z' }))).toThrow('grid takes');
+  expect(error).not.toHaveBeenCalled();
+});
+
+test('linked() in use needs no swiftplot/sync', () => {
+  const error = spyErrors();
+  const [a, b] = [host(), host()];
+  for (const el of [a, b]) mount(el, { ...explicit(), use: [linked('own')] });
+  hover(a, 200, 150);
+  expect(shows(tipBoxOf(b))).toBe(true);
+  expect(error).not.toHaveBeenCalled();
+});
+
+// The rest are last, as each import stays for the rest of the file.
 test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each draw also to an onLayout in use', async () => {
   const el = host();
   el.style.cssText = 'width:300px;height:200px';
@@ -241,4 +333,61 @@ test('swiftplot/geometry loaded after a chart gives it geometryOf() from an upda
     resize(350);
     await matches(4);
   }
+});
+
+test('swiftplot/sync loaded after the charts links each at its next update, telling the window to the new onViewChange alone', async () => {
+  const error = spyErrors();
+  const shared = { ...days, zoom: true, sync: { key: sync(), view: true } };
+  const late = (own: object = {}) => {
+    const el = host();
+    const old = vi.fn();
+    return { el, old, c: lineChart(el, { ...shared, onViewChange: old, ...own }) };
+  };
+  const [a, still, called, remade, held] = [
+    late(),
+    late(),
+    late(),
+    late(),
+    late({ view: { x: [Date.UTC(2024, 0, 2), Date.UTC(2024, 0, 3)] } }),
+  ];
+  const own = host();
+  const both = mount(own, { ...explicit(), use: [linked('own')], sync: 'late' });
+  const peer = host();
+  mount(peer, { ...explicit(), use: [linked('own')] });
+  expect(error).toHaveBeenCalledTimes(6);
+  await import('../src/syncing.js');
+
+  const kept = a.c.chart;
+  a.c.update({});
+  expect(a.c.chart).toBe(kept);
+  wheel(a.el, 200, 150, -300, { ctrlKey: true });
+  await nextFrame();
+  const { x } = a.old.mock.lastCall![0];
+  expect(still.old).not.toHaveBeenCalled();
+
+  for (const [{ c, old }, more] of [
+    [called, {}],
+    [remade, { tooltip: false }],
+    [held, {}],
+  ] as const) {
+    const fresh = vi.fn();
+    c.update({ onViewChange: fresh, ...more });
+    expect(fresh.mock.calls.map(([v]) => v.x)).toEqual([x]);
+    expect(old).not.toHaveBeenCalled();
+  }
+
+  still.c.update({});
+  expect(still.old.mock.calls.map(([v]) => v.x)).toEqual([x]);
+  hover(a.el, 200, 150);
+  expect([still, called].map(({ el }) => shows(tipBoxOf(el)))).toEqual([true, true]);
+
+  for (let i = 0; i < 2; i++) {
+    expect(() => both.update({ height: 200 + i })).toThrow('linked: one per chart');
+    hover(own, 200, 125);
+    expect([own, peer].map(el => shows(tipBoxOf(el)))).toEqual([true, true]);
+  }
+  both.update({ sync: undefined, height: 250 });
+  hover(own, 200, 125);
+  expect(shows(tipBoxOf(own))).toBe(true);
+  expect(error).toHaveBeenCalledTimes(6);
 });

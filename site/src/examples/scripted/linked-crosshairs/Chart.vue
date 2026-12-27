@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { LineChart } from '@swiftplot/vue';
+import 'swiftplot/sync'; // once in the app, or the charts are not linked
 
 const days = Array.from({ length: 60 }, (_, i) => ({
   date: new Date(Date.UTC(2026, 9, 1 + i)),
