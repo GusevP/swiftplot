@@ -138,9 +138,9 @@ export async function toBlob(
     unpicked(chart.canvas, was => {
       hovered = was;
       try {
-        capture!();
+        chartOf(capture, 'toBlob');
       } finally {
-        live = replays.get(chart)?.(was || !!lay);
+        if (!lay) live = replays.get(chart)?.(was);
       }
     });
     const { root, win } = chart;
@@ -327,6 +327,8 @@ export async function toBlob(
       try {
         if (lay) lay(false);
         else capture!();
+      } catch {
+        capture!();
       } finally {
         live = replays.get(chart)?.();
       }

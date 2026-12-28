@@ -253,7 +253,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
         if (performance.now() - now < REPAINT_BUDGET)
           return run(t => {
             at = t;
-            if (cut !== undefined) return fade((t - cut) / (1 - cut));
+            if (cut !== undefined && t < 1) return fade((t - cut) / (1 - cut));
             chart.morph(t);
             draw();
           }, true);

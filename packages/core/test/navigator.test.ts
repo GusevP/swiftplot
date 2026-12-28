@@ -1736,9 +1736,8 @@ test.each<[string, Parameters<typeof animate>[0], ((y: number) => Mark[])?]>([
   }
 });
 
-test('a paint that throws, or a picture too large, leaves the chart as it was, also part-way through an entrance', async () => {
-  onTestFinished(() => void vi.useRealTimers());
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+/** A mark whose nth paint from fail(n) throws; fail() gives how many are left. */
+const failingPaint = () => {
   let breaks = 0;
   const failing: Mark = {
     type: 'failing',
@@ -1749,12 +1748,20 @@ test('a paint that throws, or a picture too large, leaves the chart as it was, a
     places: [],
     prepare: () => ({
       paint: () => {
-        if (breaks && breaks--) throw new Error('paint failed');
+        if (breaks && !--breaks) throw new Error('paint failed');
       },
     }),
   };
+  const fail = (n = breaks) => (breaks = n);
+  return { failing, fail };
+};
+
+test('a paint that throws, or a picture too large, leaves the chart as it was, also part-way through an entrance', async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  const { failing, fail } = failingPaint();
   const { el, c, chart, shown } = made({
-    marks: [slope(), failing],
+    marks: [failing, slope()],
     use: [animate({ duration: 600 }), navigator()],
   });
   for (const wait of [100, 700]) {
@@ -1765,11 +1772,73 @@ test('a paint that throws, or a picture too large, leaves the chart as it was, a
       expect(shown()).toBe(true);
       expect(alike(plotOf(el), live), `${wait}`).toBe(true);
     };
-    breaks = 1;
+    fail(1);
     await expect(toBlob(chart)).rejects.toThrow('paint failed');
-    expect(breaks).toBe(0);
+    expect(fail()).toBe(0);
     same();
     await expect(toBlob(chart, { scale: 1e6 })).rejects.toThrow('the picture would be');
     same();
+    fail(3);
+    await toBlob(chart);
+    expect(fail()).toBe(0);
+    same();
   }
+});
+
+test('a chart whose axis text leaves no room without the strip gives no picture, and stays as it was', async () => {
+  const y = {
+    label: '',
+    domain: [0, 1],
+    scale: (_: unknown, _extent: unknown, room?: { length: number }) => ({
+      lo: 0,
+      hi: 1,
+      ticks: [{ value: 0, label: room && room.length > 240 ? 'W'.repeat(60) : '0' }],
+    }),
+  };
+  const { el, c, chart, shown } = made({ y: y as unknown as Options['y'] });
+  const [live, margin] = [plotOf(el), c.margin()];
+  await expect(toBlob(chart)).rejects.toThrow('the chart has no room to draw');
+  expect(c.margin()).toEqual(margin);
+  expect(shown()).toBe(true);
+  expect(alike(plotOf(el), live)).toBe(true);
+});
+
+test('after a PNG taken during a move the next change moves as if none had been taken', async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  const both = [false, true].map(taken => {
+    const got = made({ marks: bars(0.2), use: [animate({ duration: 600 }), navigator()] });
+    return { ...got, taken };
+  });
+  const change = (y: number) => both.forEach(({ chart }) => chart.update({ marks: bars(y) }));
+  vi.advanceTimersByTime(700);
+  change(0.7);
+  vi.advanceTimersByTime(100);
+  for (const { chart, taken } of both) if (taken) await toBlob(chart);
+  vi.advanceTimersByTime(700);
+  const before = plotOf(both[1]!.el);
+  change(0.3);
+  vi.advanceTimersByTime(100);
+  const [one, other] = both.map(({ el }) => plotOf(el));
+  expect(alike(one!, before)).toBe(false);
+  expect(alike(one!, plotOf(made({ marks: bars(0.3) }).el))).toBe(false);
+  expect(alike(one!, other!)).toBe(true);
+});
+
+test('a move whose chart fails to paint as it is put back after a PNG still ends on its last frame', async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  const { failing, fail } = failingPaint();
+  const { el, chart } = made({
+    marks: [failing, ...bars(0.2)],
+    use: [animate({ duration: 600 }), navigator()],
+  });
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: [failing, ...bars(0.7)] });
+  vi.advanceTimersByTime(100);
+  fail(3);
+  await toBlob(chart);
+  expect(fail()).toBe(0);
+  vi.advanceTimersByTime(700);
+  expect(alike(plotOf(el), plotOf(made({ marks: bars(0.7) }).el))).toBe(true);
 });

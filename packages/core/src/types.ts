@@ -746,7 +746,10 @@ export type Internals = {
    * One slot, whose last caller wins.
    */
   reserve(space: (margin: Margin, width: number) => void): void;
-  /** Lays out and paints again, as when the room asked for has changed, and tells neither the features nor the app. */
+  /**
+   * Lays out and paints again, as when the room asked for has changed, and tells neither the features nor the app: a
+   * layer that a feature places in its update() stays where it is.
+   */
   relay(): void;
   /**
    * Uncovers the WebGL layer and the marks' labels to this progress, at an opacity; the next
