@@ -325,10 +325,18 @@ export async function toBlob(
   } finally {
     if (lay || hovered)
       try {
-        if (lay) lay(false);
-        else capture!();
-      } catch {
-        capture!();
+        if (!lay) capture!();
+        else
+          try {
+            lay(false);
+          } catch {
+            // The other layout first: the chart prepares and paints its marks again only where its layout has changed.
+            try {
+              lay(true);
+            } finally {
+              lay(false);
+            }
+          }
       } finally {
         live = replays.get(chart)?.();
       }

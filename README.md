@@ -116,10 +116,10 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | entry                          | imports                                                                  |    KB |
 | ------------------------------ | ------------------------------------------------------------------------ | ----: |
 | plot-line                      | `plot` and `line` from `swiftplot`                                       |  14.4 |
-| plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  25.7 |
+| plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  25.6 |
 | small-line                     | the line chart of the guide Small charts, with `tooltip` and `a11y`      |  23.2 |
 | geometry                       | `barChart` with `geometry` and `geometryOf` from `swiftplot/geometry`    |  82.2 |
-| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  79.1 |
+| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  79.0 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  36.5 |
 | react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  42.6 |
 | vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  79.8 |

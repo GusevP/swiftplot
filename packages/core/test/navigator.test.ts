@@ -1736,9 +1736,9 @@ test.each<[string, Parameters<typeof animate>[0], ((y: number) => Mark[])?]>([
   }
 });
 
-/** A mark whose nth paint from fail(n) throws; fail() gives how many are left. */
+/** A mark whose nth paint from fail(n) throws, and with fail(n, m) the mth after it too; fail() gives how many throws are left. */
 const failingPaint = () => {
-  let breaks = 0;
+  let left: number[] = [];
   const failing: Mark = {
     type: 'failing',
     color: RED,
@@ -1748,11 +1748,16 @@ const failingPaint = () => {
     places: [],
     prepare: () => ({
       paint: () => {
-        if (breaks && !--breaks) throw new Error('paint failed');
+        if (!left.length || --left[0]!) return;
+        left.shift();
+        throw new Error('paint failed');
       },
     }),
   };
-  const fail = (n = breaks) => (breaks = n);
+  const fail = (...at: number[]) => {
+    if (at.length) left = at;
+    return left.length;
+  };
   return { failing, fail };
 };
 
@@ -1825,7 +1830,7 @@ test('after a PNG taken during a move the next change moves as if none had been 
   expect(alike(one!, other!)).toBe(true);
 });
 
-test('a move whose chart fails to paint as it is put back after a PNG still ends on its last frame', async () => {
+test('a move whose chart fails to paint as it is put back after a PNG goes on without the layout of the picture', async () => {
   onTestFinished(() => void vi.useRealTimers());
   vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   const { failing, fail } = failingPaint();
@@ -1839,6 +1844,41 @@ test('a move whose chart fails to paint as it is put back after a PNG still ends
   fail(3);
   await toBlob(chart);
   expect(fail()).toBe(0);
+  const under = () => plotOf(el).slice(-300 * 40 * 4);
+  const live = under();
+  vi.advanceTimersByTime(200);
+  expect(alike(under(), live)).toBe(true);
   vi.advanceTimersByTime(700);
   expect(alike(plotOf(el), plotOf(made({ marks: bars(0.7) }).el))).toBe(true);
+});
+
+test('a scale that throws as the chart is put back after a PNG leaves the chart as it was', async () => {
+  let armed = false;
+  const scale = (_: unknown, _extent: unknown, room?: { length: number }) => {
+    if (armed && room && room.length < 240) {
+      armed = false;
+      throw new Error('scale failed');
+    }
+    return { lo: 0, hi: 1, ticks: [{ value: 0, label: '0' }] };
+  };
+  const { el, c, chart, shown } = made({ y: { domain: [0, 1], label: '', scale } });
+  const [live, margin] = [plotOf(el), c.margin()];
+  armed = true;
+  await toBlob(chart);
+  expect(armed).toBe(false);
+  expect(c.margin()).toEqual(margin);
+  expect(shown()).toBe(true);
+  expect(alike(plotOf(el), live)).toBe(true);
+});
+
+test('a chart that fails to paint twice as it is put back after a PNG reports it, and keeps the room of its strip', async () => {
+  const { failing, fail } = failingPaint();
+  const { el, c, chart, shown } = made({ marks: [failing, slope()] });
+  const [live, margin] = [plotOf(el), c.margin()];
+  fail(3, 1);
+  await expect(toBlob(chart)).rejects.toThrow('paint failed');
+  expect(alike(plotOf(el), live)).toBe(true);
+  chart.update({ height: 320 });
+  expect(c.margin()).toEqual(margin);
+  expect(shown()).toBe(true);
 });
