@@ -42,18 +42,17 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
+import { DAY, timeTitle } from '../timeTitle.js';
 import {
   asChart,
   bandTitle,
   bySeries,
   colorsFor,
-  DAY,
   formatter,
   numberOptions,
   numbersIn,
   perSeries,
   lazy,
-  timeTitle,
   topDown,
   valueText,
 } from './defaults.js';

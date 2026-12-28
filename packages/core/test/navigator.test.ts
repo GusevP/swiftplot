@@ -1291,12 +1291,12 @@ test('three sliders, in order from the start, say the window as shares of the wh
     'Range shown',
     'End of the range shown',
   ]);
-  expect(said()).toEqual(['40 | 0 | 60 | 4', '40 | 0 | 80 | 4 to 6', '60 | 40 | 100 | 6']);
+  expect(said()).toEqual(['40 | 0 | 59.6 | 4', '40 | 0 | 80 | 4 to 6', '60 | 40.4 | 100 | 6']);
   press(0, 'ArrowRight');
   await nextFrame();
-  expect(said()).toEqual(['41 | 0 | 60 | 4.1', '41 | 0 | 81 | 4.1 to 6', '60 | 41 | 100 | 6']);
+  expect(said()).toEqual(['41 | 0 | 59.6 | 4.1', '41 | 0 | 81 | 4.1 to 6', '60 | 41.4 | 100 | 6']);
   chart.update({ view: undefined });
-  expect(said()).toEqual(['0 | 0 | 100 | 0', '0 | 0 | 0 | 0 to 10', '100 | 0 | 100 | 10']);
+  expect(said()).toEqual(['0 | 0 | 99.6 | 0', '0 | 0 | 0 | 0 to 10', '100 | 0.4 | 100 | 10']);
 });
 
 test('every key moves its slider by a hundredth, a tenth or to the end, and stops at the limits', async () => {
@@ -1337,7 +1337,7 @@ test('every key moves its slider by a hundredth, a tenth or to the end, and stop
   }
 });
 
-test('keys within one frame add up, reach the whole, and leave alone the ones that are not theirs', async () => {
+test('keys act at once and add up, reach the whole, and leave alone the ones that are not theirs', async () => {
   const { press, at, c, onViewChange, send } = keyed(VIEW);
   for (const key of ['Tab', 'Enter', ' ', 'a', 'Escape']) expect(press(1, key), key).toBe(false);
   for (const init of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }])
@@ -1345,9 +1345,8 @@ test('keys within one frame add up, reach the whole, and leave alone the ones th
   await nextFrame();
   expect(onViewChange).not.toHaveBeenCalled();
   for (let i = 0; i < 3; i++) press(1, 'ArrowRight');
-  await nextFrame();
   at(4.3, 6.3);
-  expect(onViewChange).toHaveBeenCalledTimes(1);
+  expect(onViewChange).toHaveBeenCalledTimes(3);
   send('pointerdown', 5);
   expect(press(1, 'Home')).toBe(false);
   send('pointerup', 5);
@@ -1356,6 +1355,68 @@ test('keys within one frame add up, reach the whole, and leave alone the ones th
   await nextFrame();
   at(0, 10);
   expect(c.windowed('x')).toBe(false);
+});
+
+test('the limits a slider tells are where its keys stop, with zoom() and without', async () => {
+  const px = 100 / made().canvas().clientWidth;
+  const marks = [line({ x: [1, 10, 100, 1000, 10_000], y: [0, 1, 0, 1, 0], color: RED })];
+  for (const [options, bounds] of [
+    [VIEW, [0, 60 - px, 0, 80, 40 + px, 100]],
+    [{ ...VIEW, use: [zoom({ min: 1, max: 4 }), navigator()] }, [20, 50, 0, 80, 50, 80]],
+    [{}, [0, 100 - px, 0, 0, px, 100]],
+    [
+      {
+        marks,
+        x: log({ domain: [1, 10_000], label: '' }),
+        view: { x: [100, 500] as [number, number] },
+        use: [zoom({ min: 50, max: 900 }), navigator()],
+      },
+      undefined,
+    ],
+  ] as [Partial<Options>, number[] | undefined][]) {
+    const { sliders } = keyed(options);
+    const told = sliders.flatMap(e => ['min', 'max'].map(k => +e.getAttribute(`aria-value${k}`)!));
+    bounds?.forEach((v, i) => expect(told[i], `${i}`).toBeCloseTo(v, 1));
+    for (const i of [0, 1, 2])
+      for (const [j, key] of ['Home', 'End'].entries()) {
+        const { press, sliders } = keyed(options);
+        press(i, key);
+        expect(+sliders[i]!.getAttribute('aria-valuenow')!, `${i} ${key}`).toBeCloseTo(told[i * 2 + j]!, 1);
+      }
+  }
+});
+
+test('a key leaves alone a drag on the plot, and what the brush has picked so far', async () => {
+  for (const [kind, active] of [
+    [brush({ onSelect: () => {} }), 'brush'],
+    [zoom({ drag: 'pan' }), 'pan'],
+  ] as const) {
+    const { el, c, press, onViewChange } = keyed({ ...VIEW, use: [kind, navigator()] });
+    pressRoot(el, 'pointerdown', 100, 100);
+    pressRoot(el, 'pointermove', 150, 100);
+    onViewChange.mockClear();
+    expect(press(1, 'ArrowRight'), active).toBe(false);
+    expect(onViewChange, active).not.toHaveBeenCalled();
+    expect(c.drag.active, active).toBe(true);
+    pressRoot(el, 'pointerup', 150, 100);
+    await turn();
+    expect(press(1, 'ArrowRight'), active).toBe(true);
+  }
+});
+
+test('a key just after new data leaves follow() at the end of it', async () => {
+  const { chart, press, x } = keyed({
+    ...upTo(100),
+    view: { x: [60, 100] },
+    use: [follow(), navigator()],
+  });
+  chart.update(upTo(102));
+  press(0, 'ArrowRight');
+  await twoFrames();
+  expect(x()[1]).toBeCloseTo(102, 5);
+  chart.update(upTo(110));
+  await twoFrames();
+  expect(x()[1]).toBeCloseTo(110, 5);
 });
 
 test('the limits of zoom() hold the keys, and on an x turned round the start is still the left end', async () => {
@@ -1368,7 +1429,7 @@ test('the limits of zoom() hold the keys, and on an x turned round the start is 
   await nextFrame();
   a.at(5, 9);
   const r = keyed({ x: { domain: [10, 0], label: '' }, view: { x: [6, 4] } });
-  expect(r.said()[0]).toBe('40 | 0 | 60 | 6');
+  expect(r.said()[0]).toBe('40 | 0 | 59.6 | 6');
   r.press(0, 'ArrowRight');
   await nextFrame();
   r.at(5.9, 4);
@@ -1394,7 +1455,7 @@ test('a slider says a date, a number in the locale, a category, and what the for
     says(named, [0.5, 2.5], {
       marks: [bar({ x1: [-0.4, 0.6, 1.6, 2.6], x2: [0.4, 1.4, 2.4, 3.4], y: [1, 1, 1, 1], color: RED })],
     })[2],
-  ).toMatch(/^[cd]$/);
+  ).toBe('c');
   const marks = [line({ x: [1, 10, 10_000], y: [0, 1, 0], color: RED })];
   const tens = log({ domain: [1, 10_000], label: '' });
   expect(says(tens, [1.5, 123.456], { marks })[1]).toBe('1.5 to 123.5');
@@ -1415,7 +1476,67 @@ test('a focused slider shows a ring, keeps the focus as the window moves, and is
     await nextFrame();
     expect(document.activeElement).toBe(e);
   }
+  expect(sliders[1]!.style.outlineOffset).toBe('');
+  chart.update({ view: { x: [4, 4.01] } });
+  expect(sliders[1]!.style.outlineOffset).toBe('3px');
   chart.update({ height: 100 });
   sliders[0]!.focus();
   expect(document.activeElement).not.toBe(sliders[0]);
+});
+
+test('two ends that differ read apart as far as the step of a key, a repeated hour included, and one that does not is said once', () => {
+  const at = (h: number, m = 0, s = 0, ms = 0) => Date.UTC(2026, 10, 1, h, m, s, ms);
+  const says = (o: Partial<Parameters<typeof time>[0]>, domain: [number, number], view: [number, number]) =>
+    keyed({ x: time({ domain, label: '', ...o } as Parameters<typeof time>[0]), view: { x: view } })
+      .said()
+      .map(s => s.split(' | ')[3]);
+  const minute = [at(0, 0, 59), at(0, 50, 59)] as [number, number];
+  expect(says({}, minute, [at(0, 1, 29), at(0, 1, 59)])[1]).toBe(
+    '2026-11-01 00:01:29 to 2026-11-01 00:01:59',
+  );
+  const short = [at(0), at(0, 0, 50)] as [number, number];
+  expect(says({}, short, [at(0, 0, 1, 500), at(0, 0, 2)])[0]).toBe('2026-11-01 00:00:01.500');
+  const night = [at(0), at(10)] as [number, number];
+  expect(says({ timeZone: 'America/New_York' }, night, [at(5, 30), at(6, 30)])[1]).toBe(
+    '2026-11-01 01:30 UTC-04:00 to 2026-11-01 01:30 UTC-05:00',
+  );
+  expect(says({ timeZone: 'America/New_York' }, night, [at(5), at(8)])[0]).toBe('2026-11-01 01:00');
+  expect(says({ unit: 'day' }, night, [at(5), at(6)])[1]).toBe('2026-11-01');
+});
+
+test('a slider says the category at the edge of the window from its inside, and follows a domain that grows', () => {
+  const categories = Array.from({ length: 10 }, (_, i) => `c${i}`);
+  const marks = [
+    bar({
+      x1: categories.map((_, i) => i - 0.4),
+      x2: categories.map((_, i) => i + 0.4),
+      y: categories.map(() => 1),
+      color: RED,
+    }),
+  ];
+  const named = keyed({ x: band({ categories, label: '' }), marks });
+  expect(named.said()[1]).toContain('c0 to c9');
+  named.press(2, 'PageDown');
+  expect(named.said()[2]).toContain('c8');
+  named.chart.update({ view: { x: [1.5, 2.5] } });
+  expect(named.said()[1]!.split(' | ')[3]).toBe('c2');
+  const { chart, said } = keyed({
+    x: { domain: [-1, 1], label: '' },
+    view: { x: [-0.00001, 0.5] },
+    locale: 'en',
+  });
+  expect(said()[0]!.split(' | ')[3]).toBe('0');
+  chart.update({ x: { domain: [-0.0001, 0.6], label: '' }, view: { x: [0.12345, 0.5] } });
+  expect(said()[0]).toContain('0.1235');
+  chart.update({ x: { domain: [0, 1000], label: '' }, view: { x: [0.12345, 500] } });
+  expect(said()[0]!.split(' | ')[3]).toBe('0');
+});
+
+test('data that grows alone changes how finely a slider says a number', () => {
+  const to = (end: number) => ({ marks: [line({ x: [0, end], y: [0, 1], color: RED })] });
+  const x = { domain: 'data', label: '' } as const;
+  const { chart, said } = keyed({ x, ...to(0.4), view: { x: [0.12345, 0.4] } });
+  expect(said()[0]).toContain('0.1235');
+  chart.update(to(1000));
+  expect(said()[0]!.split(' | ')[3]).toBe('0');
 });

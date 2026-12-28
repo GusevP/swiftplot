@@ -61,7 +61,7 @@ import {
   sunburstChart,
   treemapChart,
 } from '../../src/charts/index.js';
-import { timeTitle } from '../../src/charts/defaults.js';
+import { timeTitle } from '../../src/timeTitle.js';
 import { geometry, geometryOf, type Geometry } from '../../src/geometry.js';
 import '../../src/loupe.js';
 import '../../src/syncing.js';

@@ -126,7 +126,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  37.0 |
 | vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.2 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  78.5 |
-| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 125.7 |
+| element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 125.8 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 219.3 before gzip                |  90.4 |
 | cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 326.6 before gzip | 131.8 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 326.6 before gzip                        | 131.9 |
@@ -140,7 +140,7 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | bar-chart         | `barChart`                 |  77.6 |
 | scatter-chart     | `scatterChart`             |  72.3 |
 | pie-chart         | `pieChart`                 |  51.7 |
-| funnel-chart      | `funnelChart`              |  50.8 |
+| funnel-chart      | `funnelChart`              |  50.7 |
 | radial-bar-chart  | `radialBarChart`           |  49.9 |
 | radar-chart       | `radarChart`               |  50.3 |
 | heatmap-chart     | `heatmapChart`             |  52.0 |

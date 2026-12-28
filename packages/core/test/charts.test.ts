@@ -63,7 +63,8 @@ import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.j
 import '../src/loupe.js';
 import '../src/syncing.js';
 import { grouped as groupedTip, grouping, nearTexts } from '../src/features/tooltip.js';
-import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
+import { bandTitle, colorsFor, formatNumber, formatter, themeOf } from '../src/charts/defaults.js';
+import { timeTitle } from '../src/timeTitle.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';

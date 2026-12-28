@@ -21,7 +21,8 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { DAY, namesOf, numbersIn, oneColor, timeTitle, valueText } from './defaults.js';
+import { DAY, timeTitle } from '../timeTitle.js';
+import { namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { spacing } from '../transforms.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';

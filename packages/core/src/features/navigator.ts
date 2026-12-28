@@ -1,11 +1,11 @@
 import { context, Path } from '../blank.js';
 import { extend } from '../color.js';
-import { timeTitle } from '../charts/defaults.js';
 import { lying } from '../marks/bar.js';
 import type { BarOptions } from '../marks/bar.js';
 import type { CandlestickOptions } from '../marks/candlestick.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
+import { DAY, timeTitle } from '../timeTitle.js';
 import type { Feature, Internals, Mark, Span, View } from '../types.js';
 import { categoriesOf, categoryAt, xAxisOf } from './describe.js';
 import { keepRoom } from './room.js';
@@ -222,43 +222,46 @@ const STEPS: Record<string, number> = {
   Home: -1,
   End: 1,
 };
-const DAY = 864e5;
-
 /**
- * Writes an x as the chart does: a category, else through the axis' own format, else a date as the easy charts write
- * one or a number, in the chart's locale, to about a tenth of the step of a key.
+ * Writes the ends of a window as the chart does an x: a category, else through the axis' own format, else a date as the
+ * easy charts write one or a number, in the chart's locale, to about a tenth of the step of a key.
  */
 function writer(chart: Internals) {
   let made: { of: readonly unknown[]; text: (v: number) => string } | undefined;
-  return (v: number) => {
+  return (x: Span): string[] => {
     const axis = xAxisOf(chart);
     const names = categoriesOf(axis);
-    if (names?.length) return categoryAt(names, v)[1];
-    const [d0, d1] = chart
-      .domain()
-      .x.map(x => chart.real('x', x))
-      .sort((a, b) => a - b) as Span;
-    const of = [axis, d0, d1, chart.locale()];
-    if (!made || of.some((k, i) => k !== made!.of[i])) {
-      const zone = zoneOfAxis(axis);
-      const format =
-        axis?.format ??
-        (zone === undefined
-          ? numberText(chart.locale())
-          : timeTitle(
-              [[d0, d0 + (d1 - d0) / 100]],
-              zone,
-              true,
-              chart.locale(),
-              (axis as TimeAxis).unit ?? (d1 - d0 < 100 * DAY ? 'minute' : 'day'),
-            ));
-      const digits = Math.min(100, Math.max(0, 3 - Math.floor(Math.log10(d1 - d0))));
-      // On an axis such as a log one the ends say nothing of the size of a step.
-      const round = (n: number) =>
-        zone !== undefined ? Math.round(n) : +(axis?.from ? n.toPrecision(4) : n.toFixed(digits)) + 0;
-      made = { of, text: n => format(round(n)) };
+    if (names?.length) {
+      // A window that ends between two categories shows the one inside it.
+      const d = (x[1] - x[0]) * 1e-6;
+      return [x[0] + d, x[1] - d].map(v => categoryAt(names, v)[1]);
     }
-    return made.text(chart.real('x', v));
+    const [d0, d1] = chart.domain().x.map(v => chart.real('x', v)) as Span;
+    const step = Math.abs(d1 - d0) / 100;
+    const locale = chart.locale();
+    const zone = zoneOfAxis(axis);
+    const grain =
+      zone === undefined
+        ? Math.min(100, Math.max(0, 1 - Math.floor(Math.log10(step))))
+        : ([DAY, 6e4, 1e3].find(g => step >= g) ?? 1);
+    const dated = (times: number[]) =>
+      timeTitle([times], zone!, true, locale, (axis as TimeAxis).unit ?? (grain === DAY ? 'day' : 'minute'));
+    const of = [axis, locale, grain];
+    if (!made || of.some((k, i) => k !== made!.of[i]))
+      made = {
+        of,
+        text: axis?.format ?? (zone === undefined ? numberText(locale) : dated([0, grain])),
+      };
+    // On an axis such as a log one the ends say nothing of the size of a step.
+    const ends = x
+      .map(v => chart.real('x', v))
+      .map(v =>
+        zone !== undefined ? Math.round(v) : +(axis?.from ? v.toPrecision(4) : v.toFixed(grain)) + 0,
+      );
+    const { text } = made;
+    const said = ends.map(v => text(v));
+    // Two times of the hour a clock change repeats read alike until their offsets are written.
+    return zone !== undefined && !axis!.format && said[0] === said[1] ? ends.map(dated(ends)) : said;
   };
 }
 
@@ -338,11 +341,12 @@ function windowOn(chart: Internals, height: number) {
   /** Asks for the window `x` with its start at the share `to`. */
   const slide = (x: Span, to: number) => {
     const [a, b] = shares(x);
-    const at = Math.max(0, Math.min(1 - (b - a), to));
-    want(at, at + b - a);
+    const size = b - a;
+    const at = Math.max(0, Math.min(1 - size, to));
+    want(at, at + size);
   };
-  /** Asks for the window `x` with its start, or its end, at the share `to`, as near as the limits of zoom() let it. */
-  const resize = (x: Span, end: boolean, to: number) => {
+  /** The window `x` with its start, or its end, at the share `to`, as near as the limits of zoom() let it, in shares. */
+  const resized = (x: Span, end: boolean, to: number): Span => {
     const [a, b] = shares(x);
     const size = b - a;
     const asked = end ? Math.min(1, to) - a : b - Math.max(0, to);
@@ -355,8 +359,7 @@ function windowOn(chart: Internals, height: number) {
       end ? 0 : 1,
       x[end ? 0 : 1],
     );
-    if (end) want(a, a + size * k);
-    else want(b - size * k, b);
+    return end ? [a, a + size * k] : [b - size * k, b];
   };
 
   // In axis values, as the data can grow under a drag. `was` is what an Escape puts back.
@@ -393,7 +396,7 @@ function windowOn(chart: Internals, height: number) {
     const [edge, at] = shares([from.x[end ? 1 : 0], from.at]);
     const to = shareOf(e) + edge - at;
     if (from.part === 'window' || from.part === 'outside') slide(base, to);
-    else resize(base, end, to);
+    else want(...resized(base, end, to));
   };
   /** Starts the drag; a press outside takes the window to it first, which the caller asks for. */
   const begin = (press: Press) => {
@@ -493,13 +496,14 @@ function windowOn(chart: Internals, height: number) {
   const step = (e: KeyboardEvent) => {
     const i = sliders.indexOf(e.target as HTMLElement);
     const by = STEPS[e.key];
-    if (i < 0 || !by || from || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (i < 0 || !by || from || chart.drag.active || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    // Keys can come faster than frames.
-    const { x } = pending ? chart.fit(pending) : chart.view();
+    const { x } = chart.view();
     const [a, b] = shares(x);
     if (i === 1) slide(x, a + by);
-    else resize(x, i === 2, (i === 2 ? b : a) + by);
+    else want(...resized(x, i === 2, (i === 2 ? b : a) + by));
+    // At once, as follow() would take a window that comes after its own for one the user left.
+    flush();
   };
   const whole = () => ask(undefined);
   const point = (e: PointerEvent) => {
@@ -542,18 +546,19 @@ function windowOn(chart: Internals, height: number) {
       put(sliders[1]!, a, Math.max(2, b - a)).outlineOffset = b - a < 8 ? '3px' : '';
       put(sliders[0]!, a - 4, 8).background = surface;
       put(sliders[2]!, b - 4, 8).background = surface;
-      const [low, high] = at.map(t => Math.round(t * 1e4) / 100) as Span;
-      const [first, final] = [written(x[0]), written(x[1])];
+      const [first, final] = written(x) as [string, string];
+      const percent = (t: number) => String(Math.round(t * 1e4) / 100);
       const say = (i: number, now: number, min: number, max: number, text: string) => {
         const e = sliders[i]!;
-        e.setAttribute('aria-valuenow', String(now));
-        e.setAttribute('aria-valuemin', String(min));
-        e.setAttribute('aria-valuemax', String(max));
+        e.setAttribute('aria-valuenow', percent(now));
+        e.setAttribute('aria-valuemin', percent(min));
+        e.setAttribute('aria-valuemax', percent(max));
         e.setAttribute('aria-valuetext', text);
       };
-      say(0, low, 0, high, first);
-      say(1, low, 0, Math.max(low, Math.round((100 - high + low) * 100) / 100), `${first} to ${final}`);
-      say(2, high, low, 100, final);
+      const [start, end] = at;
+      say(0, start, resized(x, false, 0)[0], resized(x, false, 1)[0], first);
+      say(1, start, 0, 1 - end + start, first === final ? first : `${first} to ${final}`);
+      say(2, end, resized(x, true, 0)[1], resized(x, true, 1)[1], final);
     },
     destroy() {
       leave();
