@@ -151,8 +151,8 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | sankey-chart      | `sankeyChart`              |  55.2 |
 | treemap-chart     | `treemapChart`             |  51.0 |
 | sunburst-chart    | `sunburstChart`            |  50.8 |
-| line-bar-charts   | `lineChart` and `barChart` |  85.2 |
-| all-charts        | every chart                | 111.3 |
+| line-bar-charts   | `lineChart` and `barChart` |  85.3 |
+| all-charts        | every chart                | 111.4 |
 
 On chart-bench's page, which bundles `plot`, `line`, `area`, `ticks`, `dots`, `tooltip` and `animate`, swiftplot 0.13.1 adds 24.0 KB and uPlot 23.9 KB (`results/bundle.json`: the arm's page less the same page with no chart). uPlot ships more in its size: it is one module that comes whole, with its legend, cursor, selection and series types whether a page uses them or not.
 

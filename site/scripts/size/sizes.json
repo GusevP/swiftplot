@@ -1,5 +1,5 @@
 {
-  "all-charts": 111.3,
+  "all-charts": 111.4,
   "area-chart": 76.1,
   "bar-chart": 78.2,
   "box-plot-chart": 55.7,
@@ -11,7 +11,7 @@
   "geometry": 82.6,
   "heatmap-chart": 52.2,
   "histogram-chart": 59.9,
-  "line-bar-charts": 85.2,
+  "line-bar-charts": 85.3,
   "line-chart": 77.3,
   "pie-chart": 52,
   "plot-line-features": 25.7,

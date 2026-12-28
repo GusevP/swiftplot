@@ -116,7 +116,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       const { px, py } = locate(e);
       const [dx, dy] = [px - from.x, py - from.y];
       if (!drag.active && Math.hypot(dx, dy) < SLOP_PX) return;
-      hold(chart, 'zoom');
+      hold(chart, 'pan');
       const want: Window = {};
       if (sides.includes('x')) {
         const [lo, hi] = from.view.x;
@@ -149,7 +149,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
     const up = (e: PointerEvent) => {
       if (e.pointerId !== from?.id) return;
       end();
-      settle(chart, 'zoom');
+      settle(chart, 'pan');
     };
     const whole = () => ask(sides.length === 2 ? null : { [sides[0]!]: undefined });
     const reset = (e: MouseEvent) => {
@@ -181,7 +181,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       }
       touches.set(e.pointerId, { px, py, at });
       if (touches.size === 2) {
-        hold(chart, 'zoom');
+        hold(chart, 'pinch');
         tap = lastTap = undefined;
         again = false;
         const [a, b] = [...touches.keys()] as [number, number];
@@ -192,7 +192,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         !!lastTap &&
         performance.now() - lastTap.t < DOUBLE_TAP_MS &&
         Math.hypot(px - lastTap.x, py - lastTap.y) < DOUBLE_TAP_PX;
-      if (again) hold(chart, 'zoom');
+      if (again) hold(chart, 'pinch');
       lastTap = undefined;
       tap = { x: px, y: py, t: performance.now() };
     };
@@ -225,7 +225,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       doc.removeEventListener('pointerup', touchUp, true);
       doc.removeEventListener('pointercancel', touchCancel, true);
       win.removeEventListener('blur', touchEnd);
-      settle(chart, 'zoom');
+      settle(chart, 'pinch');
     };
     const touchUp = (e: PointerEvent) => {
       if (!touches.has(e.pointerId)) return;
@@ -257,7 +257,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
         root.removeEventListener('pointerdown', touchDown, true);
         cancel?.();
         drag.pan = false;
-        unhold(chart, 'zoom');
+        unhold(chart, 'pan');
+        unhold(chart, 'pinch');
         narrowest.delete(chart);
         widest.delete(chart);
         if (sides.includes('x')) zooming.delete(chart);

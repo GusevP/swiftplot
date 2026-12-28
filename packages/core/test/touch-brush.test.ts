@@ -474,3 +474,27 @@ test('a drag started right after another holds the chart to its own end, and des
     expect(c.drag.active).toBe(false);
   }
 });
+
+test('a pan by pen and a pinch each hold the chart to their own end', () => {
+  const PEN = { pointerType: 'pen', pointerId: 9 };
+  const { el, c } = made({}, {}, () => [zoom({ drag: 'pan' })]);
+  press(el, 'pointerdown', 25, 50, PEN);
+  press(el, 'pointermove', 65, 50, PEN);
+  press(el, 'pointerdown', 70, 50, FIRST);
+  press(el, 'pointerup', 70, 50, FIRST);
+  vi.advanceTimersByTime(1);
+  expect(c.drag.active).toBe(true);
+  press(el, 'pointerup', 65, 50, PEN);
+  vi.advanceTimersByTime(1);
+  expect(c.drag.active).toBe(false);
+  press(el, 'pointerdown', 25, 50, PEN);
+  press(el, 'pointerdown', 40, 50, FIRST);
+  press(el, 'pointerdown', 80, 50, SECOND);
+  press(el, 'pointerup', 25, 50, PEN);
+  vi.advanceTimersByTime(1);
+  expect(c.drag.active).toBe(true);
+  press(el, 'pointerup', 40, 50, FIRST);
+  press(el, 'pointerup', 80, 50, SECOND);
+  vi.advanceTimersByTime(1);
+  expect(c.drag.active).toBe(false);
+});
