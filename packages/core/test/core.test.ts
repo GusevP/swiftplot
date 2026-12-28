@@ -4369,7 +4369,11 @@ const textOf = (el: HTMLElement, text: string) =>
 
 const footed = (options: Partial<Options>, before: Feature[] = [], after: Feature[] = []) => {
   let tall = 0;
-  const asked = vi.fn(() => tall);
+  let above = 0;
+  const asked = vi.fn((margin: Margin) => {
+    above = margin.top;
+    return tall;
+  });
   const told = vi.fn();
   const foot: Feature = c => {
     keepRoom(c, 'bottom', asked);
@@ -4377,7 +4381,14 @@ const footed = (options: Partial<Options>, before: Feature[] = [], after: Featur
   };
   const got = fitted({ ...options, use: [...before, foot, ...after] });
   const titleEnd = () => parseFloat(textOf(got.el, 'title').style.top);
-  return { ...got, asked, told, titleEnd, stand: (h: number) => ((tall = h), got.c.relay()) };
+  return {
+    ...got,
+    asked,
+    told,
+    seen: () => above,
+    titleEnd,
+    stand: (h: number) => ((tall = h), got.c.relay()),
+  };
 };
 
 test('room kept below the plot adds to the bottom margin alone, whatever else the chart leaves there', () => {
@@ -4393,11 +4404,12 @@ test('room kept below the plot adds to the bottom margin alone, whatever else th
     ['a legend on a wrapper', {}, [c => legend()(Object.create(c) as Internals)]],
   ];
   for (const [name, options, before, after] of cases) {
-    const { c, stand } = footed({ marks, ...options }, before, after);
+    const { c, seen, stand } = footed({ marks, ...options }, before, after);
     const was = { ...c.margin() };
     if (before ?? after) expect(was.top, name).toBeGreaterThanOrEqual(24);
     stand(48);
     expect(c.margin(), name).toEqual({ ...was, bottom: was.bottom + 48 });
+    expect(seen(), name).toBe(was.top);
     stand(0);
     expect(c.margin(), name).toEqual(was);
   }

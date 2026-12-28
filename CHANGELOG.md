@@ -4,7 +4,7 @@
 
 ### Behaviour that changes
 
-- For a feature of your own that calls `reserve()` on the chart's `Internals`: its function is now `(margin, width) => void` and adds the room to `margin.top` or `margin.bottom` itself, where it was `(left, width) => number` for the top. TypeScript does not point at the old form, whose number is now ignored: write `reserve(margin => { margin.top += 24 })` for `reserve(() => 24)`. `relay()`, new beside it, lays the chart out and paints it again without telling the features or the app.
+- For a feature of your own that calls `reserve()` on the chart's `Internals`: its function is now `(margin, width) => void` and adds the room to `margin.top` or `margin.bottom` itself, where it was `(left, width) => number` for the top. TypeScript may not point at the old form, whose number is now ignored: write `reserve(margin => { margin.top += 24 })` for `reserve(() => 24)`. `relay()`, new beside it, lays the chart out and paints it again without telling the features or the app.
 
 ### Sizes
 
