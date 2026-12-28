@@ -1,9 +1,13 @@
 import { context, Path } from '../blank.js';
 import { extend } from '../color.js';
+import { timeTitle } from '../charts/defaults.js';
 import { lying } from '../marks/bar.js';
 import type { BarOptions } from '../marks/bar.js';
 import type { CandlestickOptions } from '../marks/candlestick.js';
+import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
+import { numberText } from '../text.js';
 import type { Feature, Internals, Mark, Span, View } from '../types.js';
+import { categoriesOf, categoryAt, xAxisOf } from './describe.js';
 import { keepRoom } from './room.js';
 import {
   claimed,
@@ -206,6 +210,58 @@ const [REACH, TOUCH_REACH, MIDDLE] = [12, 22, 8];
 /** Shares of the strip nearer than this to its ends are the ends. */
 const EDGE = 1e-9;
 
+const NAMES = ['Start of the range shown', 'Range shown', 'End of the range shown'];
+/** What a key adds to a slider, as a share of the whole. */
+const STEPS: Record<string, number> = {
+  ArrowRight: 0.01,
+  ArrowUp: 0.01,
+  ArrowLeft: -0.01,
+  ArrowDown: -0.01,
+  PageUp: 0.1,
+  PageDown: -0.1,
+  Home: -1,
+  End: 1,
+};
+const DAY = 864e5;
+
+/**
+ * Writes an x as the chart does: a category, else through the axis' own format, else a date as the easy charts write
+ * one or a number, in the chart's locale, to about a tenth of the step of a key.
+ */
+function writer(chart: Internals) {
+  let made: { of: readonly unknown[]; text: (v: number) => string } | undefined;
+  return (v: number) => {
+    const axis = xAxisOf(chart);
+    const names = categoriesOf(axis);
+    if (names?.length) return categoryAt(names, v)[1];
+    const [d0, d1] = chart
+      .domain()
+      .x.map(x => chart.real('x', x))
+      .sort((a, b) => a - b) as Span;
+    const of = [axis, d0, d1, chart.locale()];
+    if (!made || of.some((k, i) => k !== made!.of[i])) {
+      const zone = zoneOfAxis(axis);
+      const format =
+        axis?.format ??
+        (zone === undefined
+          ? numberText(chart.locale())
+          : timeTitle(
+              [[d0, d0 + (d1 - d0) / 100]],
+              zone,
+              true,
+              chart.locale(),
+              (axis as TimeAxis).unit ?? (d1 - d0 < 100 * DAY ? 'minute' : 'day'),
+            ));
+      const digits = Math.min(100, Math.max(0, 3 - Math.floor(Math.log10(d1 - d0))));
+      // On an axis such as a log one the ends say nothing of the size of a step.
+      const round = (n: number) =>
+        zone !== undefined ? Math.round(n) : +(axis?.from ? n.toPrecision(4) : n.toFixed(digits)) + 0;
+      made = { of, text: n => format(round(n)) };
+    }
+    return made.text(chart.real('x', v));
+  };
+}
+
 type Part = 'start' | 'end' | 'window' | 'outside';
 
 /** What a press at x answers on a strip `wide` px wide, with the window from `a` to `b`. */
@@ -224,9 +280,10 @@ function windowOn(chart: Internals, height: number) {
   const { doc, win } = chart;
   const box = chart.layer(
     'div',
-    `bottom:0;height:${height}px;display:none;pointer-events:auto;touch-action:pan-y`,
+    `bottom:0;height:${height}px;display:none;isolation:isolate;pointer-events:auto;touch-action:pan-y`,
   );
-  box.ariaHidden = 'true';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Navigator');
   unprinted.add(box);
   const part = (css: string) => {
     const e = box.appendChild(doc.createElement('div'));
@@ -234,8 +291,14 @@ function windowOn(chart: Internals, height: number) {
     return e;
   };
   const shades = [0, 1].map(() => part('top:0;bottom:0;opacity:0.2'));
-  const frame = part('top:0;bottom:0;border:1px solid');
-  const handles = [0, 1].map(() => part('top:25%;bottom:25%;width:8px;border:1px solid;border-radius:4px'));
+  const handle = 'top:25%;bottom:25%;width:8px;border:1px solid;border-radius:4px;z-index:1';
+  const sliders: HTMLElement[] = [handle, 'top:0;bottom:0;border:1px solid', handle].map(css => part(css));
+  sliders.forEach((e, i) => {
+    e.tabIndex = 0;
+    e.setAttribute('role', 'slider');
+    e.setAttribute('aria-label', NAMES[i]!);
+  });
+  const written = writer(chart);
 
   const wide = () => {
     const { left, right } = chart.margin();
@@ -270,6 +333,32 @@ function windowOn(chart: Internals, height: number) {
     cancel ??= nextFrame(win, flush);
   };
 
+  const want = (a: number, b: number) =>
+    ask(a <= EDGE && b >= 1 - EDGE ? undefined : [valueAt(a), valueAt(b)]);
+  /** Asks for the window `x` with its start at the share `to`. */
+  const slide = (x: Span, to: number) => {
+    const [a, b] = shares(x);
+    const at = Math.max(0, Math.min(1 - (b - a), to));
+    want(at, at + b - a);
+  };
+  /** Asks for the window `x` with its start, or its end, at the share `to`, as near as the limits of zoom() let it. */
+  const resize = (x: Span, end: boolean, to: number) => {
+    const [a, b] = shares(x);
+    const size = b - a;
+    const asked = end ? Math.min(1, to) - a : b - Math.max(0, to);
+    const k = limited(
+      chart,
+      x,
+      Math.max(asked, Math.min(1 / wide(), size)) / size,
+      narrowest.get(chart),
+      widest.get(chart),
+      end ? 0 : 1,
+      x[end ? 0 : 1],
+    );
+    if (end) want(a, a + size * k);
+    else want(b - size * k, b);
+  };
+
   // In axis values, as the data can grow under a drag. `was` is what an Escape puts back.
   type Press = {
     id: number;
@@ -300,30 +389,12 @@ function windowOn(chart: Internals, height: number) {
     // What the press took hold of goes under the hand; the rest is the window at the press as the data now has it, and
     // the whole where there was none.
     const base = from.was ? chart.fit({ x: from.x }).x : chart.domain().x;
-    const [a, b] = shares(base);
-    const size = b - a;
     const end = from.part === 'end';
     const [edge, at] = shares([from.x[end ? 1 : 0], from.at]);
     const to = shareOf(e) + edge - at;
-    if (from.part === 'window' || from.part === 'outside') {
-      const start = Math.max(0, Math.min(1 - size, to));
-      return want(start, start + size);
-    }
-    const asked = end ? Math.min(1, to) - a : b - Math.max(0, to);
-    const k = limited(
-      chart,
-      base,
-      Math.max(asked, Math.min(1 / wide(), size)) / size,
-      narrowest.get(chart),
-      widest.get(chart),
-      end ? 0 : 1,
-      base[end ? 0 : 1],
-    );
-    if (end) want(a, a + size * k);
-    else want(b - size * k, b);
+    if (from.part === 'window' || from.part === 'outside') slide(base, to);
+    else resize(base, end, to);
   };
-  const want = (a: number, b: number) =>
-    ask(a <= EDGE && b >= 1 - EDGE ? undefined : [valueAt(a), valueAt(b)]);
   /** Starts the drag; a press outside takes the window to it first, which the caller asks for. */
   const begin = (press: Press) => {
     live = true;
@@ -419,6 +490,17 @@ function windowOn(chart: Internals, height: number) {
     }
     end();
   };
+  const step = (e: KeyboardEvent) => {
+    const i = sliders.indexOf(e.target as HTMLElement);
+    const by = STEPS[e.key];
+    if (i < 0 || !by || from || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    // Keys can come faster than frames.
+    const { x } = pending ? chart.fit(pending) : chart.view();
+    const [a, b] = shares(x);
+    if (i === 1) slide(x, a + by);
+    else resize(x, i === 2, (i === 2 ? b : a) + by);
+  };
   const whole = () => ask(undefined);
   const point = (e: PointerEvent) => {
     if (from) return;
@@ -434,6 +516,7 @@ function windowOn(chart: Internals, height: number) {
   box.addEventListener('pointerdown', down);
   box.addEventListener('pointermove', point);
   box.addEventListener('dblclick', whole);
+  box.addEventListener('keydown', step);
 
   return {
     /** Puts the window where the chart's is, or takes it away. */
@@ -444,7 +527,9 @@ function windowOn(chart: Internals, height: number) {
       if (!shown) return;
       const { left } = chart.margin();
       const w = wide();
-      const [a, b] = shares().map(t => t * w) as Span;
+      const { x } = chart.view();
+      const at = shares(x);
+      const [a, b] = at.map(t => t * w) as Span;
       // The handles reach past the ends of the strip, as far as the chart goes.
       const [before, after] = [Math.min(left, TOUCH_REACH), Math.min(chart.margin().right, TOUCH_REACH)];
       Object.assign(box.style, { left: `${left - before}px`, width: `${before + w + after}px` });
@@ -453,8 +538,22 @@ function windowOn(chart: Internals, height: number) {
         Object.assign(e.style, { left: `${before + x}px`, width: `${width}px`, borderColor: muted });
       put(shades[0]!, 0, a).background = muted;
       put(shades[1]!, b, w - b).background = muted;
-      put(frame, a, Math.max(2, b - a));
-      handles.forEach((e, i) => (put(e, (i ? b : a) - 4, 8).background = surface));
+      // Chromium leaves the colour out of its ring round an element this narrow.
+      put(sliders[1]!, a, Math.max(2, b - a)).outlineOffset = b - a < 8 ? '3px' : '';
+      put(sliders[0]!, a - 4, 8).background = surface;
+      put(sliders[2]!, b - 4, 8).background = surface;
+      const [low, high] = at.map(t => Math.round(t * 1e4) / 100) as Span;
+      const [first, final] = [written(x[0]), written(x[1])];
+      const say = (i: number, now: number, min: number, max: number, text: string) => {
+        const e = sliders[i]!;
+        e.setAttribute('aria-valuenow', String(now));
+        e.setAttribute('aria-valuemin', String(min));
+        e.setAttribute('aria-valuemax', String(max));
+        e.setAttribute('aria-valuetext', text);
+      };
+      say(0, low, 0, high, first);
+      say(1, low, 0, Math.max(low, Math.round((100 - high + low) * 100) / 100), `${first} to ${final}`);
+      say(2, high, low, 100, final);
     },
     destroy() {
       leave();

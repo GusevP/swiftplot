@@ -975,8 +975,8 @@ test('the frame, the shades and the handles stand where the window is, and leave
       const want = [
         [0, lo],
         [hi, 10],
-        [lo, hi],
         [lo - half, lo + half],
+        [lo, hi],
         [hi - half, hi + half],
       ][i]!;
       expect(is[0]).toBeCloseTo(want[0]!, 1);
@@ -1267,4 +1267,155 @@ test('the limits of zoom() hold the handles on a log x and a reversed one, in re
   r.at(6, 2);
   await r.drag([6, 2.2]);
   r.at(3, 2);
+});
+
+/** The three sliders of a strip, and a key pressed on one of them. */
+const keyed = (options: Partial<Options> = {}) => {
+  const got = windowed(options);
+  const sliders = [...got.box.querySelectorAll<HTMLElement>('[role=slider]')];
+  const press = (i: number, key: string, init: KeyboardEventInit = {}) => {
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true, ...init });
+    sliders[i]!.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  const said = () =>
+    sliders.map(e => ['now', 'min', 'max', 'text'].map(k => e.getAttribute(`aria-value${k}`)).join(' | '));
+  return { ...got, sliders, press, said };
+};
+
+test('three sliders, in order from the start, say the window as shares of the whole and as the values at its ends', async () => {
+  const { box, sliders, said, press, chart } = keyed(VIEW);
+  expect(box.closest('[aria-hidden]')).toBeNull();
+  expect(sliders.map(e => e.getAttribute('aria-label'))).toEqual([
+    'Start of the range shown',
+    'Range shown',
+    'End of the range shown',
+  ]);
+  expect(said()).toEqual(['40 | 0 | 60 | 4', '40 | 0 | 80 | 4 to 6', '60 | 40 | 100 | 6']);
+  press(0, 'ArrowRight');
+  await nextFrame();
+  expect(said()).toEqual(['41 | 0 | 60 | 4.1', '41 | 0 | 81 | 4.1 to 6', '60 | 41 | 100 | 6']);
+  chart.update({ view: undefined });
+  expect(said()).toEqual(['0 | 0 | 100 | 0', '0 | 0 | 0 | 0 to 10', '100 | 0 | 100 | 10']);
+});
+
+test('every key moves its slider by a hundredth, a tenth or to the end, and stops at the limits', async () => {
+  const px = 10 / made().canvas().clientWidth;
+  const steps: [slider: number, key: string, lo: number, hi: number][] = [
+    [0, 'ArrowRight', 4.1, 6],
+    [0, 'ArrowUp', 4.1, 6],
+    [0, 'ArrowLeft', 3.9, 6],
+    [0, 'ArrowDown', 3.9, 6],
+    [0, 'PageUp', 5, 6],
+    [0, 'PageDown', 3, 6],
+    [0, 'Home', 0, 6],
+    [0, 'End', 6 - px, 6],
+    [1, 'ArrowRight', 4.1, 6.1],
+    [1, 'ArrowUp', 4.1, 6.1],
+    [1, 'ArrowLeft', 3.9, 5.9],
+    [1, 'ArrowDown', 3.9, 5.9],
+    [1, 'PageUp', 5, 7],
+    [1, 'PageDown', 3, 5],
+    [1, 'Home', 0, 2],
+    [1, 'End', 8, 10],
+    [2, 'ArrowRight', 4, 6.1],
+    [2, 'ArrowUp', 4, 6.1],
+    [2, 'ArrowLeft', 4, 5.9],
+    [2, 'ArrowDown', 4, 5.9],
+    [2, 'PageUp', 4, 7],
+    [2, 'PageDown', 4, 5],
+    [2, 'Home', 4, 4 + px],
+    [2, 'End', 4, 10],
+  ];
+  for (const [i, key, lo, hi] of steps) {
+    const { press, x, onViewChange } = keyed(VIEW);
+    expect(press(i, key), `${i} ${key}`).toBe(true);
+    await nextFrame();
+    expect(x()[0], `${i} ${key}`).toBeCloseTo(lo, 5);
+    expect(x()[1], `${i} ${key}`).toBeCloseTo(hi, 5);
+    expect(onViewChange, `${i} ${key}`).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('keys within one frame add up, reach the whole, and leave alone the ones that are not theirs', async () => {
+  const { press, at, c, onViewChange, send } = keyed(VIEW);
+  for (const key of ['Tab', 'Enter', ' ', 'a', 'Escape']) expect(press(1, key), key).toBe(false);
+  for (const init of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }])
+    expect(press(1, 'ArrowRight', init)).toBe(false);
+  await nextFrame();
+  expect(onViewChange).not.toHaveBeenCalled();
+  for (let i = 0; i < 3; i++) press(1, 'ArrowRight');
+  await nextFrame();
+  at(4.3, 6.3);
+  expect(onViewChange).toHaveBeenCalledTimes(1);
+  send('pointerdown', 5);
+  expect(press(1, 'Home')).toBe(false);
+  send('pointerup', 5);
+  press(0, 'Home');
+  press(2, 'End');
+  await nextFrame();
+  at(0, 10);
+  expect(c.windowed('x')).toBe(false);
+});
+
+test('the limits of zoom() hold the keys, and on an x turned round the start is still the left end', async () => {
+  const use = [zoom({ min: 1, max: 4 }), navigator()];
+  const a = keyed({ ...VIEW, use });
+  a.press(0, 'End');
+  await nextFrame();
+  a.at(5, 6);
+  a.press(2, 'End');
+  await nextFrame();
+  a.at(5, 9);
+  const r = keyed({ x: { domain: [10, 0], label: '' }, view: { x: [6, 4] } });
+  expect(r.said()[0]).toBe('40 | 0 | 60 | 6');
+  r.press(0, 'ArrowRight');
+  await nextFrame();
+  r.at(5.9, 4);
+});
+
+test('a slider says a date, a number in the locale, a category, and what the format of the axis writes', () => {
+  const says = (x: Options['x'], view: [number, number], options: Partial<Options> = {}) =>
+    keyed({ x, view: { x: view }, ...options })
+      .said()
+      .map(s => s.split(' | ')[3]);
+  const day = (d: number, h = 0) => Date.UTC(2026, 0, d, h);
+  const year = time({ domain: [day(1), day(366)], label: '' });
+  expect(says(year, [day(5), day(40)])).toEqual(['2026-01-05', '2026-01-05 to 2026-02-09', '2026-02-09']);
+  const week = time({ domain: [day(1), day(8)], label: '' });
+  expect(says(week, [day(2, 6), day(3)])[0]).toContain('06:00');
+  expect(says(year, [day(5), day(40)], { locale: 'de' })[0]).toContain('Jan. 2026');
+  const wide = { domain: [0, 10_000] as [number, number], label: '' };
+  expect(says(wide, [1234.4, 5000], { locale: 'de' })[0]).toBe('1.234');
+  expect(says({ domain: [0, 1], label: '' }, [0.1 + 0.2, 0.5])[0]).toBe('0.3');
+  expect(says({ ...wide, format: v => `${v} km` }, [2000, 5000])[1]).toBe('2000 km to 5000 km');
+  const named = band({ categories: ['a', 'b', 'c', 'd'], label: '' });
+  expect(
+    says(named, [0.5, 2.5], {
+      marks: [bar({ x1: [-0.4, 0.6, 1.6, 2.6], x2: [0.4, 1.4, 2.4, 3.4], y: [1, 1, 1, 1], color: RED })],
+    })[2],
+  ).toMatch(/^[cd]$/);
+  const marks = [line({ x: [1, 10, 10_000], y: [0, 1, 0], color: RED })];
+  const tens = log({ domain: [1, 10_000], label: '' });
+  expect(says(tens, [1.5, 123.456], { marks })[1]).toBe('1.5 to 123.5');
+  const { chart, said } = keyed({ x: wide, view: { x: [1234, 5000] } });
+  chart.update({ locale: 'de' });
+  expect(said()[0]).toContain('1.234');
+  chart.update({ x: { ...wide, format: v => `${v} km` } });
+  expect(said()[0]).toContain('1234 km');
+});
+
+test('a focused slider shows a ring, keeps the focus as the window moves, and is out of reach with no strip', async () => {
+  const { chart, sliders, press } = keyed(VIEW);
+  for (const [i, e] of sliders.entries()) {
+    e.focus({ focusVisible: true } as FocusOptions);
+    expect(document.activeElement).toBe(e);
+    expect(getComputedStyle(e).outlineStyle).not.toBe('none');
+    press(i, 'ArrowRight');
+    await nextFrame();
+    expect(document.activeElement).toBe(e);
+  }
+  chart.update({ height: 100 });
+  sliders[0]!.focus();
+  expect(document.activeElement).not.toBe(sliders[0]);
 });
