@@ -14,6 +14,7 @@ import {
   unhold,
   unselect,
   widest,
+  zooming,
 } from './pointer.js';
 
 /** Zooms with the wheel (ctrl or cmd held, by default) or a pinch and pans with a drag, on x, y or both; a double-click on the plot shows the whole of each zoomed axis again. */
@@ -59,6 +60,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       pending = undefined;
       if (want !== undefined) chart.propose(want);
     };
+    zooming.set(chart, () => (cancel?.(), flush()));
     const ask = (want: Window | null) => {
       pending = want;
       cancel ??= nextFrame(win, flush);
@@ -264,6 +266,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         unhold(chart, 'zoom');
         narrowest.delete(chart);
         widest.delete(chart);
+        zooming.delete(chart);
         root.removeEventListener('wheel', wheel);
         root.removeEventListener('pointerdown', down);
         root.removeEventListener('dblclick', reset);

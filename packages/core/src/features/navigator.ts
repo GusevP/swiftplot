@@ -24,6 +24,7 @@ import {
   unhold,
   unselect,
   widest,
+  zooming,
 } from './pointer.js';
 import { nextFrame, unprinted } from './unprinted.js';
 
@@ -506,6 +507,9 @@ function windowOn(chart: Internals, height: number) {
     const by = STEPS[e.key];
     if (i < 0 || !by || from || chart.drag.active || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
+    // The app hears of a zoom shown here, and may take the strip or the chart away.
+    zooming.get(chart)?.();
+    if (!chart.laid() || box.style.display) return;
     const { x } = chart.view();
     const [a, b] = shares(x);
     if (i === 1) slide(x, a + by);

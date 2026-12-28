@@ -158,6 +158,9 @@ export const narrowest = new WeakMap<Internals, number>();
 /** The widest one, in the same way. */
 export const widest = new WeakMap<Internals, number>();
 
+/** Shows now the window zoom() keeps for its next frame, for a feature that starts from the one shown. */
+export const zooming = new WeakMap<Internals, () => void>();
+
 /** The touch presses a feature drags with, by pointer id: a context menu, which the feature prevents, does not end them. */
 export const claimed = new WeakMap<Internals, Set<number>>();
 

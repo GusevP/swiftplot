@@ -1558,3 +1558,57 @@ test('data that grows alone changes how finely a slider says a number', () => {
   days.chart.update(until(Date.UTC(2027, 0, 1)));
   expect(days.said()[2]!.split(' | ')[3]).toBe('2027-01-01');
 });
+
+test('a key in the frame of a turn of the wheel starts from what the wheel asked for, on its own chart alone', async () => {
+  const use = [zoom({ wheel: 'plain' }), navigator()];
+  const wheel = (c: Internals) => {
+    const r = c.root.getBoundingClientRect();
+    const [clientX, clientY] = [r.left + 150, r.top + 100];
+    c.root.dispatchEvent(
+      new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100, clientX, clientY }),
+    );
+  };
+  const alone = keyed({ ...VIEW, use });
+  wheel(alone.c);
+  await twoFrames();
+  const [lo, hi] = alone.x();
+  expect(hi - lo).toBeLessThan(1.9);
+  const both = keyed({ ...VIEW, use });
+  const other = keyed({ ...VIEW, use });
+  wheel(both.c);
+  wheel(other.c);
+  both.press(1, 'ArrowRight');
+  both.at(lo + 0.1, hi + 0.1);
+  expect(other.onViewChange).not.toHaveBeenCalled();
+  await twoFrames();
+  both.at(lo + 0.1, hi + 0.1);
+  expect(both.onViewChange).toHaveBeenCalledTimes(2);
+  other.at(lo, hi);
+  wheel(both.c);
+  await twoFrames();
+  expect(both.onViewChange).toHaveBeenCalledTimes(3);
+
+  wheel(both.c);
+  both.press(1, 'ArrowRight');
+  wheel(both.c);
+  both.chart.destroy();
+  await twoFrames();
+  expect(both.onViewChange).toHaveBeenCalledTimes(5);
+
+  const live = keyed({ ...upTo(100), view: { x: [10, 20] }, use: [follow(), ...use] });
+  wheel(live.c);
+  live.press(1, 'End');
+  await twoFrames();
+  live.chart.update(upTo(101));
+  await twoFrames();
+  expect(live.x()[1]).toBeCloseTo(101, 5);
+
+  for (const react of [{ width: 0 }, { height: 100 }, undefined]) {
+    const onViewChange = vi.fn(() => (react ? got.chart.update(react) : got.chart.destroy()));
+    const got: ReturnType<typeof keyed> = keyed({ ...VIEW, use, onViewChange });
+    wheel(got.c);
+    got.press(1, 'ArrowRight');
+    await twoFrames();
+    expect(onViewChange, JSON.stringify(react)).toHaveBeenCalledTimes(1);
+  }
+});
