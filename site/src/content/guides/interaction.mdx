@@ -4,7 +4,10 @@ summary: The legend, the tooltip, zoom and the brush are features you add in use
 order: 3
 ---
 
+import sizes from '../../../scripts/size/sizes.json';
 import GuideExample from '../../components/GuideExample.astro';
+
+export const navigatorKb = (sizes['line-navigator'] - sizes['line-chart']).toFixed(1);
 
 ## Features
 
@@ -192,7 +195,7 @@ low and a high column, on a line, bar or scatter chart. In the nearest mode `mis
 or an error bar's row with nothing there, and `null` writes an empty value.
 
 An axis' `valueFormat` writes its values in the tooltip, the live region and the table, apart from the ticks and bar
-value labels, which keep `format`. Given
+value labels, which keep `format`; `xAxis.valueFormat` also writes what a navigator tells a screen reader. Given
 `yAxis: { format: { maximumFractionDigits: 1 }, valueFormat: { maximumFractionDigits: 3 } }`, a tick reads 0.2 and the
 tooltip 0.873. The tooltip's own `title` and `value` win over it. Left out, `format` writes both, but for three
 values that keep their own text: the title of a line, area or combo chart's tooltip takes `xAxis.valueFormat` and
@@ -266,7 +269,7 @@ lineChart(el, { data: rows, x: 'time', loupe: { size: [240, 200] } });
 The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/loupe'` is in the app, so a
 chart without one carries none of its code; without the import a `loupe` given logs that it needs it and the chart
 shows its tooltip alone. `swiftplot/element/all` and the CDN files with the charts have it. `loupe()` from
-`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.6 KB gzip to a
+`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.7 KB gzip to a
 page with `lineChart` and 6.4 to one with `barChart`, which already has the bars a loupe can draw.
 
 <GuideExample id="line-loupe" />
@@ -440,8 +443,9 @@ or a double tap shows the whole domain again. On a touch screen two fingers pinc
 - `wheel: 'plain'` zooms on a plain wheel, and `wheel: false` not on the wheel at all.
 - `drag: 'shift'` pans only with shift held.
 - `min` and `max` limit the x span a gesture reaches, in axis units (milliseconds on a time axis): `min` the narrowest
-  the wheel, a pinch and `brush({ zoom: true })` show, `max` the widest the wheel and a pinch zoom out to. A view already
-  past a limit, such as the whole domain at first or after a double click, stays until a gesture moves back inside it.
+  the wheel, a pinch, `brush({ zoom: true })` and the two handles of a navigator show, `max` the widest the wheel, a
+  pinch and those handles zoom out to. They need x among the `axes`. A view already past a limit, such as the whole
+  domain at first or after a double click, stays until a gesture moves back inside it.
   [Candlesticks with zoom](/examples/candlesticks-zoom) zooms in to three days at most.
 
 On bars lying down, `horizontal: true` on `barChart`, zoom and brush act on y, the axis of the categories, where
@@ -452,8 +456,9 @@ with `fit: 'window'` fitting. Panning up or down, or zooming y, gives both y axe
 fitting. Two fingers on a touch screen have no such threshold.
 
 Over the plot a ctrl or cmd wheel never reaches the page unless `wheel: false`, and with `wheel: 'plain'` a plain wheel
-reaches it only when the view cannot move further. Without `zoom()` the chart adds no listener that keeps the page from
-scrolling; with it the chart takes `touch-action: pan-x pan-y`, so one finger still scrolls the page.
+reaches it only when the view cannot move further. Without `zoom()` or `brush()` the chart adds no listener that keeps
+the page from scrolling, and a brush holds the page only once a finger has been still for half a second. With `zoom()`
+the chart takes `touch-action: pan-x pan-y`, so one finger still scrolls the page.
 
 The window shown is the `view` option, `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` in axis values.
 `onViewChange(view)` reports it after a gesture or a move of `follow`, never after `update()`. With `fit: 'window'` on
@@ -473,16 +478,52 @@ lineChart(el, { data: rows, zoom: true, view: { x: [40, 59] }, follow: true });
 ## Brush
 
 `brush()` reports a range. A drag draws a rectangle, and `onSelect` gets the range in axis values on release. The
-rectangle stays until the next press on the plot, a zoom or pan, a resize or change of pixel density, a hidden series,
-or an update of anything but `pointer` and the callbacks, and `onSelect` then gets `null`. `brush({ zoom: true })`
-instead shows the range brushed and drops the rectangle at once, with no `null` after it. With `zoom()` beside it, a
-plain drag brushes and shift and a drag pans. A brush takes the mouse and a pen only.
+rectangle stays until the next press on the plot (by touch, the next hold), a zoom or pan, a resize or change of pixel
+density, a hidden series, or an update of anything but `pointer` and the callbacks, and `onSelect` then gets `null`.
+`brush({ zoom: true })` instead shows the range brushed and drops the rectangle at once, with no `null` after it. With
+`zoom()` beside it, a plain drag brushes and shift and a drag pans. On a touch screen a finger holds still for half a
+second and then drags; a quicker one scrolls the page, and two fingers zoom.
 
 The chart below is a `lineChart` with `brush` and `zoom`, which add both features, the brush with `zoom: true`:
 
 <GuideExample id="line-brush" />
 
 Drag across the chart to zoom into what you mark out, and double-click to see it all again.
+
+## Navigator
+
+A navigator, which other libraries call a range slider or a brush strip, is a small copy of the whole data under the
+x axis with a window on the part the chart shows. Drag the window to move it, drag an end to resize it, or press beside
+it to bring it there. It works by mouse, touch and keyboard: Tab reaches the window and its two ends, the arrows and
+Page Up and Down move the one in focus, and Home and End take it as far as it goes. It is off until
+asked for: `navigator: true` on a line, area, bar, scatter, histogram, candlestick or combo chart, `mount()` and
+`<Plot>`, or `navigator()` in the `use` of `plot()`.
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import 'swiftplot/navigator';
+
+lineChart(el, { data: rows, navigator: { height: 48 } });
+```
+
+The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/navigator'` is in the app, in
+React and Vue too; without it the chart logs that it needs the import and is drawn without the strip.
+`swiftplot/element/all` and the CDN files with the charts have it. The import adds {navigatorKb} KB gzip to a page with
+`lineChart`. `navigator()` from `swiftplot` needs no import of its own.
+
+<GuideExample id="line-navigator" />
+
+- `height` is the strip's, 40 CSS pixels by default. The strip and an 8 px gap come out of the chart's own height, and
+  it is left out where that would leave the plot under twice as high as the strip, the room large dots at the edge take
+  not counted, and while there is no data.
+- It shows and moves the same window as `zoom`, `view` and `follow`, and `onViewChange` reports it, but needs none of
+  them. `view` gives the part shown at first.
+- The strip draws the chart's own marks, thinned where they are too many for its width, and leaves out hidden series.
+- Horizontal bars, box plots and heatmaps throw on it, as do charts without axes.
+- A PNG from [`toBlob`](/guides/export) shows the chart without the strip, with the plot taking its room.
+
+[Candlesticks with a navigator](/examples/candlesticks-navigator) is a year of prices with two months shown, its y axis
+fitted to them by `yAxis: { fit: 'window' }`.
 
 ## Clicks and the pointer
 

@@ -11,7 +11,8 @@ import { numberText } from '../text.js';
 import type { Axis, Col, Hit, Mark, Options, Span } from '../types.js';
 import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
-import { bandTitle, lazy, timeTitle } from './defaults.js';
+import { timeTitle } from '../timeTitle.js';
+import { bandTitle, lazy } from './defaults.js';
 
 /**
  * `size` is given for a difference of two values: the larger of them, whatever its sign. `slack` widens the error

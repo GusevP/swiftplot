@@ -9,6 +9,7 @@ import {
   defined,
   easyChart,
   featuresOf,
+  UNZOOMED,
   given,
   install,
   sizeOf,
@@ -172,7 +173,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
   listOnly(NAME, p.colors, 'the cells take their colours from color');
   if (s.length) {
     if (given(p, 'label')) throw new Error(`${NAME}: use x, y and value, not label and value`);
-    for (const k of ['zoom', 'follow'])
+    for (const k of ['zoom', 'navigator', 'follow'])
       if (given(p, k)) throw new Error(`${NAME}: ${k} does not apply to a grid of cells`);
   }
   const picked = memo('fields', [s, p.x, p.y, p.value, String(p.locale)], () => pick(s, p, p.locale));
@@ -195,7 +196,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
       }),
     );
   const down = picked && topDown(NAME, picked.y.kind === 'text', p.yAxis?.reverse);
-  const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
+  const features = featuresOf({ ...p, ...UNZOOMED }, picked?.some ? 2 : 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = shown);

@@ -6,6 +6,7 @@ import type { GeometryReport } from '../features/geometry.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { LoupeOptions } from '../features/loupe.js';
+import type { NavigatorOptions } from '../features/navigator.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
@@ -62,7 +63,7 @@ export type XAxisProps = TurnedAxisProps & {
   ticks?: readonly XValue[];
   /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
-  /** The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function. */
+  /** The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function. */
   valueFormat?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
@@ -89,6 +90,8 @@ export type Axes = Gridded & {
   yAxis?: false | YAxisProps;
   /** Zoom and pan, or their options. @default false */
   zoom?: boolean | ZoomOptions;
+  /** A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it. @default false */
+  navigator?: boolean | NavigatorOptions;
   /** The part of each axis shown, in its values; kept by the chart unless given. */
   view?: Options['view'];
   /** Called with the window shown once zoom, pan or `follow` has moved it; never for update(). */
@@ -194,7 +197,7 @@ export type Overlays = {
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
-  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. @default false */
+  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
   brush?: boolean | Brush;
   /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
   onBrush?: BrushOptions['onSelect'];

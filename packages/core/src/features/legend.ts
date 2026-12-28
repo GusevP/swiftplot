@@ -2,6 +2,7 @@ import { context } from '../blank.js';
 import { corners } from '../marks/common.js';
 import { fontInto, numberText } from '../text.js';
 import type { Feature, Swatch } from '../types.js';
+import { keepRoom } from './room.js';
 
 const ROW = 20;
 const SWATCH = 16;
@@ -58,7 +59,7 @@ export function legend({ toggle = true, rows: cap }: LegendOptions = {}): Featur
     let held = false;
     let current: Entry | undefined;
 
-    chart.reserve((left, width) => {
+    keepRoom(chart, 'top', ({ left }, width) => {
       // One pass over the marks. A mark's own entries come before its strip of colours, and a
       // mark with either is not also listed by its label.
       const entries: Entry[] = [];

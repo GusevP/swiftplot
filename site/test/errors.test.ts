@@ -7,6 +7,7 @@ import {
   line,
   linked,
   loupe,
+  navigator,
   onClick,
   onHover,
   plot,
@@ -409,8 +410,16 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'by is an option of sync(), not of the sync prop': () => ({ sync: { key: 'a', by: (k: number) => k } }),
   'loupe takes true, false or an object': () => ({ loupe: 'x' }),
   "loupe: mode does not apply, as the tooltip's text gives it": () => ({ loupe: { mode: 'x' } }),
+  'navigator takes true, false or an object': () => ({ navigator: 'x' }),
+  'navigator does not apply to horizontal bars, which zoom along y': () => ({
+    horizontal: true,
+    navigator: true,
+  }),
+  'navigator does not apply to boxes': () => ({ navigator: true }),
+  'navigator does not apply to a grid of cells': () => ({ navigator: true }),
   "sync needs import 'swiftplot/sync'": () => ({ sync: 'a' }),
   "loupe needs import 'swiftplot/loupe'": () => ({ loupe: true }),
+  "navigator needs import 'swiftplot/navigator'": () => ({ navigator: true }),
   "onGeometry needs import 'swiftplot/geometry'": () => ({ onGeometry() {} }),
 };
 
@@ -419,6 +428,7 @@ const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', '
 const logged = new Set([
   "sync needs import 'swiftplot/sync'",
   "loupe needs import 'swiftplot/loupe'",
+  "navigator needs import 'swiftplot/navigator'",
   "onGeometry needs import 'swiftplot/geometry'",
 ]);
 
@@ -501,12 +511,28 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       use: [loupe()],
     }),
+  'navigator: height takes a number of pixels above 0': () => navigator({ height: 0 }),
+  "navigator: needs frame 'axes'": () =>
+    charts.mount(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      frame: 'polar',
+      marks: [],
+      navigator: true,
+    }),
   'tooltip: missing takes a string or null': () =>
     tooltip({ mode: 'x', title: String, value: String, missing: 0 as never }),
   'tooltip: after takes a function': () =>
     tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
   'fonts: one per chart': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [fonts(), fonts()] }),
+  'navigator: one per chart': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      use: [navigator(), navigator()],
+    }),
   'linked: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,

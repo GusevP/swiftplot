@@ -1,6 +1,6 @@
 {
   "name": "swiftplot",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "description": "Small, fast charts on Canvas 2D and WebGL2",
   "keywords": [
     "chart",
@@ -28,9 +28,11 @@
     "./dist/element/all.js",
     "./dist/geometry.js",
     "./dist/loupe.js",
+    "./dist/navigator.js",
     "./dist/syncing.js",
     "./src/geometry.ts",
     "./src/loupe.ts",
+    "./src/navigator.ts",
     "./src/syncing.ts"
   ],
   "jsdelivr": "./dist/cdn/swiftplot.charts.global.js",
@@ -59,6 +61,10 @@
     "./loupe": {
       "types": "./dist/loupe.d.ts",
       "default": "./dist/loupe.js"
+    },
+    "./navigator": {
+      "types": "./dist/navigator.d.ts",
+      "default": "./dist/navigator.js"
     },
     "./sync": {
       "types": "./dist/syncing.d.ts",

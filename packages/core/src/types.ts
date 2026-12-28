@@ -741,11 +741,16 @@ export type Internals = {
    */
   revealed(progress: number): [number, number][];
   /**
-   * Keeps room above the plot. `space` is asked on every layout, with the plot's left edge and
-   * width in CSS pixels, for the height it needs; it must be cheap and measure nothing.
-   * ponytail: one caller, and the top only; other sides when a feature needs them.
+   * Keeps room above or below the plot: `space` adds the CSS pixels it needs to the margin's top or bottom. It is
+   * called on every layout, with the plot's width; it must be cheap and measure nothing.
+   * One slot, whose last caller wins.
    */
-  reserve(space: (left: number, width: number) => number): void;
+  reserve(space: (margin: Margin, width: number) => void): void;
+  /**
+   * Lays out and paints again, as when the room asked for has changed, and tells neither the features nor the app: a
+   * layer that a feature places in its update() stays where it is.
+   */
+  relay(): void;
   /**
    * Uncovers the WebGL layer and the marks' labels to this progress, at an opacity; the next
    * draw() shows all of them again.

@@ -230,6 +230,7 @@ for (const [name, file] of [
   ['swiftplot/element/all', 'swiftplot/dist/element/all.js'],
   ['swiftplot/geometry', 'swiftplot/dist/geometry.js'],
   ['swiftplot/loupe', 'swiftplot/dist/loupe.js'],
+  ['swiftplot/navigator', 'swiftplot/dist/navigator.js'],
   ['swiftplot/sync', 'swiftplot/dist/syncing.js'],
   ['@swiftplot/react', '@swiftplot/react/dist/index.js'],
   ['@swiftplot/react/bare', '@swiftplot/react/dist/bare.js'],

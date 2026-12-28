@@ -50,6 +50,7 @@ deepStrictEqual(
     'log',
     'loupe',
     'monotoneX',
+    'navigator',
     'nearestOnLine',
     'noHit',
     'onClick',
@@ -197,6 +198,7 @@ const loggedBy = (props, chart = charts.lineChart) => {
 strictEqual(loggedBy({ onGeometry() {} }).length, 1, 'onGeometry without swiftplot/geometry');
 for (const [entry, props] of Object.entries({
   'swiftplot/loupe': { loupe: true },
+  'swiftplot/navigator': { navigator: true },
   'swiftplot/sync': { sync: 'a' },
 })) {
   deepStrictEqual(
@@ -312,9 +314,9 @@ const small = await import('../dist/cdn/swiftplot.js');
 deepStrictEqual(Object.keys(small).sort(), Object.keys(lib).sort(), 'cdn/swiftplot.js exports');
 const full = await import('../dist/cdn/swiftplot.charts.js');
 deepStrictEqual(
-  loggedBy({ loupe: true, sync: 'a' }, full.lineChart),
+  loggedBy({ loupe: true, navigator: true, sync: 'a' }, full.lineChart),
   [],
-  'cdn/swiftplot.charts.js registers the loupe and sync',
+  'cdn/swiftplot.charts.js registers the loupe, the navigator and sync',
 );
 deepStrictEqual(
   Object.keys(full).sort(),
@@ -346,6 +348,7 @@ strictEqual(imports('geometry.js'), false, 'core entry imports no geometry');
 reached.clear();
 walk(new URL('../dist/charts/index.js', import.meta.url));
 strictEqual(imports('loupe.js'), false, 'charts entry imports no loupe');
+strictEqual(imports('navigator.js'), false, 'charts entry imports no navigator');
 strictEqual(imports('geometry.js'), false, 'charts entry imports no geometry');
 strictEqual(imports('linked.js'), false, 'charts entry imports no linked charts');
 reached.clear();

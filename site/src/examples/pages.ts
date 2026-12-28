@@ -90,6 +90,7 @@ export const chartPages: readonly ChartPage[] = [
       'line-labels',
       'keyboard-table',
       'line-brush',
+      'line-navigator',
       'line-live',
       'line-loupe',
       'sparkline',
@@ -318,7 +319,7 @@ export const chartPages: readonly ChartPage[] = [
       { label: 'Labels', switches: [grid] },
       { label: 'Pointer', switches: [tooltip, zoom] },
     ],
-    recipes: [],
+    recipes: ['candlesticks-navigator'],
   },
   {
     slug: 'combo',

@@ -8,6 +8,7 @@
       "swiftplot/element/all": ["../packages/core/src/element/all.ts"],
       "swiftplot/geometry": ["../packages/core/src/geometry.ts"],
       "swiftplot/loupe": ["../packages/core/src/loupe.ts"],
+      "swiftplot/navigator": ["../packages/core/src/navigator.ts"],
       "swiftplot/sync": ["../packages/core/src/syncing.ts"],
       "swiftplot/schema.json": ["../packages/core/schema.json"],
       "@swiftplot/react": ["../packages/react/src/index.ts"],

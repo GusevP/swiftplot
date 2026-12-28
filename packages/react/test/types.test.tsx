@@ -451,6 +451,7 @@ test('types: Plot takes the core options, tooltip, a11y and table plus the host 
       | 'animate'
       | 'crosshair'
       | 'loupe'
+      | 'navigator'
       | 'dim'
       | 'theme'
       | 'tooltip'
@@ -713,6 +714,21 @@ test('types: the charts with axes take loupe, true or its options without mode o
     <PieChart data={[] as Row[]} label="date" value="api" />,
     // @ts-expect-error -- a pie has no axes
     <PieChart data={[] as Row[]} label="date" value="api" loupe />,
+  ];
+  expectTypeOf(elements).toBeArray();
+});
+
+test('types: the charts that zoom along x take navigator, true or its height; the others take none', () => {
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" navigator />,
+    <BarChart data={[] as Row[]} y="api" navigator={{ height: 24 }} />,
+    <Plot marks={[]} navigator={false} />,
+    // @ts-expect-error -- a height is a number
+    <LineChart data={[] as Row[]} y="api" navigator={{ height: '24px' }} />,
+    // @ts-expect-error -- a heatmap does not zoom
+    <HeatmapChart data={[]} navigator />,
+    // @ts-expect-error -- a pie has no axes
+    <PieChart data={[] as Row[]} label="date" value="api" navigator />,
   ];
   expectTypeOf(elements).toBeArray();
 });

@@ -1,6 +1,14 @@
 import type { Feature, Internals } from '../types.js';
 
-export type Kind = 'a11y' | 'animate' | 'crosshair' | 'fonts' | 'hoverFocus' | 'loupe' | 'tooltip';
+export type Kind =
+  | 'a11y'
+  | 'animate'
+  | 'crosshair'
+  | 'fonts'
+  | 'hoverFocus'
+  | 'loupe'
+  | 'navigator'
+  | 'tooltip';
 
 const kinds = new WeakMap<Feature, readonly Kind[]>();
 /** What each chart has of a kind: one listed by itself, one a preset brought, or `'none'` as asked. */

@@ -143,6 +143,12 @@ const hosts = [
   <PieChart :data="rows" label="date" value="api" />
   <!-- @vue-expect-error a pie has no axes -->
   <PieChart :data="rows" label="date" value="api" loupe />
+  <LineChart :data="rows" x="date" y="api" navigator />
+  <Plot :marks="[]" :navigator="{ height: 24 }" />
+  <!-- @vue-expect-error a height is a number -->
+  <LineChart :data="rows" x="date" y="api" :navigator="{ height: '24px' }" />
+  <!-- @vue-expect-error a pie has no axes -->
+  <PieChart :data="rows" label="date" value="api" navigator />
   <LineChart :data="rows" x="date" y="api" :line-width="2" />
   <ComboChart :data="rows" x="date" lines="api" :lineWidth="0" />
   <ComboChart :data="rows" x="date" lines="api" curve="smooth" join />

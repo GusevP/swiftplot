@@ -1,13 +1,20 @@
 import type { Feature, Span } from '../types.js';
 import { nextFrame } from './unprinted.js';
 import {
+  DOUBLE_TAP_MS,
+  DOUBLE_TAP_PX,
+  hold,
   limited,
   locate as where,
   narrowest,
-  settle as release,
+  settle,
   SLOP_PX,
   strayed,
+  TAP_MS,
+  unhold,
   unselect,
+  widest,
+  zooming,
 } from './pointer.js';
 
 /** Zooms with the wheel (ctrl or cmd held, by default) or a pinch and pans with a drag, on x, y or both; a double-click on the plot shows the whole of each zoomed axis again. */
@@ -21,9 +28,9 @@ export type ZoomOptions = {
    * is in use. 'pan' takes every mouse drag, so a brush() beside it gets none.
    */
   drag?: 'pan' | 'shift' | false;
-  /** The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis. */
+  /** The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing. */
   min?: number;
-  /** The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is. */
+  /** The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is. */
   max?: number;
 };
 
@@ -31,10 +38,6 @@ type Window = { x?: Span; y?: Span; y2?: Span };
 
 // How far a drag that pans both axes must move up or down before it pans y: a hand does not move level.
 const LEVEL_PX = 8;
-
-const DOUBLE_TAP_MS = 300;
-const DOUBLE_TAP_PX = 20;
-const TAP_MS = 500;
 
 export function zoom(z: ZoomOptions = {}): Feature {
   const sides = (['x', 'y'] as const).filter(k => (z.axes ?? 'x').includes(k));
@@ -45,6 +48,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
     const locate = (e: MouseEvent) => where(chart, e);
     if (z.drag !== false) drag.pan = z.drag === 'pan' ? 'plain' : 'shift';
     if (z.min !== undefined && sides.includes('x')) narrowest.set(chart, z.min);
+    if (z.max !== undefined && sides.includes('x')) widest.set(chart, z.max);
     const limit = (s: 'x' | 'y', span: Span, k: number, at: number, a?: number) =>
       s === 'x' ? limited(chart, span, k, z.min, z.max, at, a) : k;
     let pending: Window | null | undefined;
@@ -56,6 +60,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       pending = undefined;
       if (want !== undefined) chart.propose(want);
     };
+    if (sides.includes('x')) zooming.set(chart, () => (cancel?.(), flush()));
     const ask = (want: Window | null) => {
       pending = want;
       cancel ??= nextFrame(win, flush);
@@ -92,16 +97,23 @@ export function zoom(z: ZoomOptions = {}): Feature {
     type Shown = { x: Span; y: Span; y2?: Span };
     // `lift` is where a drag along both axes left the level: the y spans shown then, and the height it had moved.
     let from:
-      | { id: number; x: number; y: number; view: Shown; w: number; h: number; lift?: Shown & { dy: number } }
+      | {
+          id: number;
+          x: number;
+          y: number;
+          view?: Shown;
+          w: number;
+          h: number;
+          lift?: Shown & { dy: number };
+        }
       | undefined;
-    let settling = 0;
     const down = (e: PointerEvent) => {
       if (from || e.pointerType === 'touch' || e.button !== 0 || z.drag === false) return;
       const shift = z.drag === 'shift' || (z.drag === undefined && drag.brush);
       if (shift && !e.shiftKey) return;
       const { px, py, over, w, h } = locate(e);
       if (!over) return;
-      from = { id: e.pointerId, x: px, y: py, view: shown(), w, h };
+      from = { id: e.pointerId, x: px, y: py, w, h };
       doc.addEventListener('pointermove', move, true);
       doc.addEventListener('pointerup', up, true);
       doc.addEventListener('pointercancel', up, true);
@@ -111,11 +123,13 @@ export function zoom(z: ZoomOptions = {}): Feature {
       if (!from || e.pointerId !== from.id) return;
       const { px, py } = locate(e);
       const [dx, dy] = [px - from.x, py - from.y];
-      if (!drag.active && Math.hypot(dx, dy) < SLOP_PX) return;
-      drag.active = true;
+      if (!from.view && Math.hypot(dx, dy) < SLOP_PX) return;
+      // From here and not from the press: a wheel or a pinch may have zoomed since.
+      const view = (from.view ??= shown());
+      hold(chart, 'pan');
       const want: Window = {};
       if (sides.includes('x')) {
-        const [lo, hi] = from.view.x;
+        const [lo, hi] = view.x;
         const shift = (-dx * (hi - lo)) / from.w;
         want.x = [lo + shift, hi + shift];
       }
@@ -125,7 +139,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         // height beyond the threshold counts, from the spans shown at that moment, both y axes together.
         if (both && !from.lift && Math.abs(dy) >= LEVEL_PX)
           from.lift = { ...shown(), dy: Math.sign(dy) * LEVEL_PX };
-        const base = both ? from.lift : { ...from.view, y2: undefined, dy: 0 };
+        const base = both ? from.lift : { ...view, y2: undefined, dy: 0 };
         for (const k of ['y', 'y2'] as const) {
           const s = base?.[k];
           if (!s) continue;
@@ -145,12 +159,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
     const up = (e: PointerEvent) => {
       if (e.pointerId !== from?.id) return;
       end();
-      if (drag.active) settle();
-    };
-    const settle = () => (settling = release(chart));
-    const engage = () => {
-      win.clearTimeout(settling);
-      drag.active = true;
+      settle(chart, 'pan');
     };
     const whole = () => ask(sides.length === 2 ? null : { [sides[0]!]: undefined });
     const reset = (e: MouseEvent) => {
@@ -177,10 +186,12 @@ export function zoom(z: ZoomOptions = {}): Feature {
         doc.addEventListener('pointermove', touchMove, true);
         doc.addEventListener('pointerup', touchUp, true);
         doc.addEventListener('pointercancel', touchCancel, true);
+        // It can swallow the lift, and a finger left here would make the next one a pinch.
+        win.addEventListener('blur', touchEnd);
       }
       touches.set(e.pointerId, { px, py, at });
       if (touches.size === 2) {
-        engage();
+        hold(chart, 'pinch');
         tap = lastTap = undefined;
         again = false;
         const [a, b] = [...touches.keys()] as [number, number];
@@ -191,7 +202,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         !!lastTap &&
         performance.now() - lastTap.t < DOUBLE_TAP_MS &&
         Math.hypot(px - lastTap.x, py - lastTap.y) < DOUBLE_TAP_PX;
-      if (again) engage();
+      if (again) hold(chart, 'pinch');
       lastTap = undefined;
       tap = { x: px, y: py, t: performance.now() };
     };
@@ -223,7 +234,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
       doc.removeEventListener('pointermove', touchMove, true);
       doc.removeEventListener('pointerup', touchUp, true);
       doc.removeEventListener('pointercancel', touchCancel, true);
-      if (drag.active) settle();
+      win.removeEventListener('blur', touchEnd);
+      settle(chart, 'pinch');
     };
     const touchUp = (e: PointerEvent) => {
       if (!touches.has(e.pointerId)) return;
@@ -238,9 +250,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       touchEnd();
     };
     const touchCancel = (e: PointerEvent) => {
-      if (!touches.has(e.pointerId)) return;
-      tap = lastTap = undefined;
-      touchEnd();
+      if (touches.has(e.pointerId)) touchEnd();
     };
     const touchAction = root.style.touchAction;
     root.style.touchAction = 'pan-x pan-y';
@@ -256,9 +266,12 @@ export function zoom(z: ZoomOptions = {}): Feature {
         root.style.touchAction = touchAction;
         root.removeEventListener('pointerdown', touchDown, true);
         cancel?.();
-        win.clearTimeout(settling);
-        drag.pan = drag.active = false;
+        drag.pan = false;
+        unhold(chart, 'pan');
+        unhold(chart, 'pinch');
         narrowest.delete(chart);
+        widest.delete(chart);
+        if (sides.includes('x')) zooming.delete(chart);
         root.removeEventListener('wheel', wheel);
         root.removeEventListener('pointerdown', down);
         root.removeEventListener('dblclick', reset);

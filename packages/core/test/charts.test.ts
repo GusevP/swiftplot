@@ -63,7 +63,8 @@ import { extentOver, loupe, loupeOf as loupeWith } from '../src/features/loupe.j
 import '../src/loupe.js';
 import '../src/syncing.js';
 import { grouped as groupedTip, grouping, nearTexts } from '../src/features/tooltip.js';
-import { bandTitle, colorsFor, formatNumber, formatter, themeOf, timeTitle } from '../src/charts/defaults.js';
+import { bandTitle, colorsFor, formatNumber, formatter, themeOf } from '../src/charts/defaults.js';
+import { timeTitle } from '../src/timeTitle.js';
 import { assign, type Assigned, type Family, type FieldProps } from '../src/charts/fields.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';
@@ -140,6 +141,8 @@ import {
   DARK_SHADOW,
   LIGHT_SHADOW,
   loupeBox,
+  rangeOf,
+  stripOf,
   shadowAlphas,
   loupeTexts,
   middleOf,
@@ -175,6 +178,7 @@ import {
   SPECIMENS_15,
   SPECIMENS_16,
   SPECIMENS_17,
+  SPECIMENS_24,
   SPECIMENS_18,
   SPECIMENS_18_TEXT,
   SPECIMENS_20,
@@ -27844,6 +27848,19 @@ test('acceptance: the specimens of 0.16 give valueFormat to every kind and axis 
   }
 });
 
+test('acceptance: the specimens of 0.24 give navigator to every kind the schema gives it, and each shows its strip, from its spec() too', () => {
+  expect(SPECIMENS_24.map(([kind]) => kind).sort()).toEqual(takers('navigator').sort());
+  for (const [kind, name, props] of SPECIMENS_24) {
+    const [easy, core] = [host(), host()];
+    (CHARTS[kind] as unknown as Loose)(easy, props);
+    plot(core, (CHARTS[kind] as unknown as { spec(p: object): Options }).spec(props));
+    for (const el of [easy, core]) {
+      expect(stripOf(el)?.style.height, name).toBe('32px');
+      expect(rangeOf(el), name).toHaveLength(3);
+    }
+  }
+});
+
 test('acceptance: the specimens of 0.17 give loupe to every kind the schema gives it, and each shows its box', () => {
   expect(SPECIMENS_17.map(([kind]) => kind).sort()).toEqual(takers('loupe').sort());
   for (const [kind, name, props] of SPECIMENS_17) {
@@ -31423,6 +31440,7 @@ test("an entry's hit by update() keeps the sorted columns, and lands on its own 
 
 // What the options of the schema take where a chart of PLACED does not have them.
 const TAKEN: Record<string, unknown> = {
+  navigator: true,
   alpha: 0.5,
   animate: false,
   a11y: false,

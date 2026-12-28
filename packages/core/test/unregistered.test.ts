@@ -11,12 +11,12 @@ import {
 } from '../src/charts/index.js';
 import { define } from '../src/element/index.js';
 import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
-import { line, linked, loupe, onLayout, plot, sync, time } from '../src/index.js';
+import { line, linked, loupe, navigator, onLayout, plot, sync, time } from '../src/index.js';
 import type { Hover, Layout } from '../src/types.js';
-import { host, hover, loupeBox, nextFrame, shows, tipBoxOf, wheel } from './helpers.js';
+import { host, hover, loupeBox, nextFrame, shows, stripOf, tipBoxOf, wheel } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
-// This file never imports '../src/loupe.js', and '../src/geometry.js' and '../src/syncing.js' only in its last tests, so the easy charts find none registered.
+// This file never imports '../src/loupe.js' or '../src/navigator.js', and '../src/geometry.js' and '../src/syncing.js' only in its last tests, so the easy charts find none registered.
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -219,6 +219,40 @@ test.each(DOORS)(
     expect([a, b].map(el => shows(tipBoxOf(rootOf(el))))).toEqual([true, false]);
   },
 );
+
+test.each(DOORS.filter(([door]) => door !== 'mountBare()'))(
+  'navigator without swiftplot/navigator on %s is told once and draws the chart without a strip',
+  (_, name, draw) => {
+    const error = spyErrors();
+    const el = host();
+    draw(el, { navigator: true });
+    expect(error.mock.calls).toEqual([
+      [
+        `${name}: navigator needs import 'swiftplot/navigator' in the app (two copies of swiftplot also cause this); drawn without it`,
+      ],
+    ]);
+    expect(rootOf(el).querySelector('canvas')).not.toBeNull();
+    expect(stripOf(rootOf(el))).toBeUndefined();
+  },
+);
+
+test('without swiftplot/navigator the prop is told once a chart, its own checks still throw, and a navigator() in use needs no import', () => {
+  const error = spyErrors();
+  const chart = lineChart(host(), { ...days, navigator: true });
+  chart.update({ navigator: { height: 50 } });
+  chart.update({ navigator: false });
+  chart.update({ navigator: true });
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(() => chart.update({ navigator: 1 } as never)).toThrow(
+    'lineChart: navigator takes true, false or an object',
+  );
+  const lying = { data, x: 'x', y: 'v', ...ROOMY, horizontal: true, navigator: true } as const;
+  expect(() => barChart(host(), lying)).toThrow('navigator does not apply to horizontal bars');
+  const el = host();
+  mount(el, { ...explicit(), navigator: true, use: [navigator()] });
+  expect(stripOf(el)).toBeDefined();
+  expect(error).toHaveBeenCalledTimes(1);
+});
 
 test('sync without swiftplot/sync is told once a chart, given at first or later, and not where it is left out', () => {
   const error = spyErrors();

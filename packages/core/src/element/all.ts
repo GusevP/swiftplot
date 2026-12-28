@@ -19,6 +19,7 @@ import {
 import { define } from './index.js';
 import '../geometry.js';
 import '../loupe.js';
+import '../navigator.js';
 import '../syncing.js';
 
 define({

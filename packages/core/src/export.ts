@@ -1,6 +1,6 @@
 import { context } from './blank.js';
 import { captures } from './chart.js';
-import { flushFrames, replays, settles, unprinted } from './features/unprinted.js';
+import { flushFrames, replays, roomless, settles, unprinted } from './features/unprinted.js';
 import { unpicked } from './marks/hovered.js';
 import type { Chart, Internals } from './types.js';
 
@@ -114,10 +114,11 @@ export async function whenSettled(
 /**
  * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules and
  * legend, without the tooltip, the crosshair, a bar's `hoverColor`, the keyboard ring, the data table, a brush's
- * selection or the overlay's nodes. A focus on its way in or out is printed as settled, at its final dim and in its
- * final order on top; so is an entrance or a cross-fade while a bar is in its `hoverColor`, though not a cross-fade
- * from an update that took `hoverColor` away. The picture is taken in the call, so a change made after it does not
- * show; fonts are the app's to wait for.
+ * selection, the overlay's nodes or the navigator, whose room the plot takes. A focus on its way in or out is printed
+ * as settled, at its final dim and in its final order on top; so is any animation of a chart that shows a navigator,
+ * and an entrance or a cross-fade while a bar is in its `hoverColor`, though not a cross-fade from an update that took
+ * `hoverColor` away. The picture is taken in the call, so a change made after it does not show; fonts are the app's to
+ * wait for.
  * @param target The chart `plot()` or an easy chart returned, or a wrapper's `ChartRef`; `null` rejects.
  */
 export async function toBlob(
@@ -131,13 +132,15 @@ export async function toBlob(
   const chart = chartOf(capture, 'toBlob', true);
   let live: (() => void) | undefined;
   let hovered = false;
+  const lay = roomless.get(chart.root)?.();
   try {
+    lay?.(true);
     unpicked(chart.canvas, was => {
       hovered = was;
       try {
-        capture!();
+        chartOf(capture, 'toBlob');
       } finally {
-        live = replays.get(chart)?.(was);
+        if (!lay) live = replays.get(chart)?.(was);
       }
     });
     const { root, win } = chart;
@@ -320,9 +323,20 @@ export async function toBlob(
       ),
     );
   } finally {
-    if (hovered)
+    if (lay || hovered)
       try {
-        capture!();
+        if (!lay) capture!();
+        else
+          try {
+            lay(false);
+          } catch {
+            // The other layout first: the chart prepares and paints its marks again only where its layout has changed.
+            try {
+              lay(true);
+            } finally {
+              lay(false);
+            }
+          }
       } finally {
         live = replays.get(chart)?.();
       }

@@ -10,6 +10,7 @@ import barNegative from './bar-negative';
 import barRotated from './bar-rotated';
 import barTimeTarget from './bar-time-target';
 import barTurnedLabels from './bar-turned-labels';
+import candlesticksNavigator from './candlesticks-navigator';
 import candlesticksZoom from './candlesticks-zoom';
 import comboLinesAnswer from './combo-lines-answer';
 import comboStacked from './combo-stacked';
@@ -50,6 +51,7 @@ import histogram from './histogram';
 import landingFeatures from './landing-features';
 import lineAnnotated from './line-annotated';
 import lineBrush from './line-brush';
+import lineNavigator from './line-navigator';
 import lineCompare from './line-compare';
 import lineFromRows from './line-from-rows';
 import lineLive from './line-live';
@@ -92,6 +94,7 @@ export const examples = registry([
   lineLabels,
   keyboardTable,
   lineBrush,
+  lineNavigator,
   lineLive,
   runningTotal,
   lineCompare,
@@ -146,6 +149,7 @@ export const examples = registry([
   heatmapColours,
   candlesticks,
   candlesticksZoom,
+  candlesticksNavigator,
 ]);
 
 export { scripted };

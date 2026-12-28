@@ -20,6 +20,7 @@ import {
   treemapChart,
 } from '../src/charts/index.js';
 import '../src/loupe.js';
+import '../src/navigator.js';
 import '../src/syncing.js';
 import { PERCENT } from '../src/marks/errorBars.js';
 import { dark, light } from '../src/theme.js';

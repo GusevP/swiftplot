@@ -96,6 +96,9 @@ through them to the chart unless a child takes it with `pointer-events: auto`. T
 `onGeometry` there too: `swiftplot/element/all` and the CDN files below with the charts have it, and with `define()` it
 needs `import 'swiftplot/geometry'` ([Where a mark drew a row](/guides/interaction#where-a-mark-drew-a-row)).
 
+The `navigator` and `loupe` props work the same way: with `define()` they need `import 'swiftplot/navigator'` and
+`import 'swiftplot/loupe'`, which `swiftplot/element/all` and those CDN files have.
+
 ## Errors
 
 A spec that is not JSON, not `{ chart, props }`, or whose props the chart throws on fires a `swift-plot-error` event,

@@ -3,7 +3,7 @@ import {
   fromSwiftplot,
   importOf,
   literal,
-  loupeImport,
+  entryImports,
   ordering,
   packages,
   rowsOf,
@@ -48,11 +48,11 @@ export function vue(
   props: readonly Prop[],
   extra: Extra = {},
 ): Token[] {
-  const { imports, loupe, live, reorder } = extra;
+  const { imports, entries, live, reorder } = extra;
   return [
     ...setup,
     ...importOf(`{ ${component} }`, packages.vue),
-    ...loupeImport(loupe),
+    ...entryImports(entries),
     ...fromSwiftplot(imports),
     ...(live ? importOf('{ onMounted, onUnmounted, shallowRef }', 'vue') : []),
     ...dataImport(data),

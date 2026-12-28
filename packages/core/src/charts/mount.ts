@@ -8,20 +8,11 @@ import type { GeometryReport } from '../features/geometry.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import {
-  dimOf,
-  featuresOf,
-  fontsFor,
-  hovers,
-  live,
-  loupeGiven,
-  loupeLive,
-  loupeSaid,
-  unloaded,
-} from './build.js';
+import { asked, dimOf, featuresOf, fontsFor, hovers, live, loupeLive, loupeSaid, unloaded } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
-import type { Base, Loupe } from './types.js';
+import { registry } from './registry.js';
+import type { Axes, Base, Loupe } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
 export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
@@ -74,6 +65,7 @@ export type BarePlotOptions = Omit<Options, 'theme' | 'focused'> &
 /** The easy charts' defaults, each replaced by what is given here or listed in `use`. */
 export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> &
   Loupe &
+  Pick<Axes, 'navigator'> &
   Pick<Base, 'font'> & {
     /**
      * `false` turns off every default below, so that only what is given is on.
@@ -181,6 +173,7 @@ function open(
         animate: _n,
         crosshair: _c,
         loupe: louped,
+        navigator: _s,
         dim: _m,
         font,
         ...rest
@@ -251,17 +244,19 @@ const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object'
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
 export const mount: Mount<PlotOptions> = (el, options) => {
   const listed = listedIn(options.use);
-  const animated = options.use?.some(u => kindsOf(u).includes('animate'));
-  const brought = options.use?.some(u => kindsOf(u).includes('loupe'));
+  const brought = options.use?.flatMap(kindsOf) ?? [];
+  const animated = brought.includes('animate');
   let chart: Internals | undefined;
   const reached: Feature = c => {
     chart = c;
     return { destroy() {} };
   };
   return open('mount', el, options, fontsFor, (props, context, held) => {
-    const louped = loupeGiven('mount', props.loupe);
-    if (louped && (props.frame ?? 'axes') !== 'axes') throw new Error("mount: loupe: needs frame 'axes'");
-    if (louped && !brought) unloaded('mount', context);
+    for (const k of ['loupe', 'navigator'] as const) {
+      if (!asked('mount', k, props[k])) continue;
+      if ((props.frame ?? 'axes') !== 'axes') throw new Error(`mount: ${k}: needs frame 'axes'`);
+      if (!brought.includes(k)) unloaded('mount', k, context);
+    }
     const [loupe, keep] = loupeLive(props.loupe, context);
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v == null ? on : v !== false);
@@ -278,6 +273,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
         hoverColor: props.marks.some(recolours) ? '' : undefined,
         crosshair: props.crosshair ?? (on || tooltip),
         loupe,
+        navigator: props.navigator,
         a11y: wants(props.a11y),
         animate: props.animate ?? on,
       },
@@ -294,7 +290,11 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       adopt: keep,
       first: () => (f.animate && !animated ? [animate(f.animate)] : []),
       install: (shows, says) => {
-        const made = [...hovers(f, shows!), ...(f.a11y ? [accessible(says!)] : [])];
+        const made = [
+          ...hovers(f, shows!),
+          ...(f.a11y ? [accessible(says!)] : []),
+          ...(f.navigator ? [registry.navigator!(f.navigator)] : []),
+        ];
         return made.length ? [preset(reached, ...made)] : [];
       },
     };

@@ -3,10 +3,34 @@ import { line } from 'swiftplot';
 import { expect, onTestFinished, test, vi } from 'vitest';
 
 import { BarePlot } from '../src/bare.js';
-import { Plot } from '../src/index.js';
-import { act, hover, render, shows, tipBoxOf } from './helpers.js';
+import { LineChart, Plot } from '../src/index.js';
+import { act, hover, render, shows, stripOf, tipBoxOf } from './helpers.js';
 
-// '../../core/src/syncing.js' is imported only inside the test, once the charts are drawn without it.
+// '../../core/src/navigator.js' is never imported, and '../../core/src/syncing.js' only inside its test, once the charts
+// are drawn without it.
+
+test('navigator on a LineChart and a Plot without swiftplot/navigator is told once each and draws no strip', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => error.mockRestore());
+  const box = { width: 300, height: 200, animate: false };
+  const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], color: '#ff0000' })];
+  const nodes = [
+    (own: object) => h(LineChart<number[]>, { ...box, data: [1, 3, 2], ...own }),
+    (own: object) => h(Plot, { ...box, marks, ...own }),
+  ];
+  for (const node of nodes) {
+    const r = render(node({ navigator: true }));
+    onTestFinished(r.unmount);
+    for (const navigator of [false, true]) r.rerender(node({ navigator }));
+    expect(r.el.querySelector('canvas')).not.toBeNull();
+    expect(stripOf(r.el)).toBeUndefined();
+  }
+  expect(error.mock.calls).toEqual(
+    ['lineChart', 'mount'].map(name => [
+      expect.stringContaining(`${name}: navigator needs import 'swiftplot/navigator'`),
+    ]),
+  );
+});
 
 test('sync on a Plot and a BarePlot without swiftplot/sync is told once each and links nothing until the import and a rerender; a wrong one goes to onError', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});

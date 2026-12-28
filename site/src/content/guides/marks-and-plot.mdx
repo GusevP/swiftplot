@@ -71,8 +71,8 @@ With no `format`, `mount()` and `<Plot>` write a number in the default tooltip i
 `loupe()` and no tooltip it is the x axis' own text, a number in the locale's digits, `String` with no locale, where
 `0.1 + 0.2` reads `0.30000000000000004`.
 An axis' `format` writes its ticks, the tooltip's title or values and the caption at once. The charts from data write
-two decimals, `0.66`, and take `xAxis.valueFormat` for the tooltip and the caption alone, beside `xAxis.format` for
-the ticks; more in [the loupe](/guides/interaction#a-closer-look-the-loupe).
+two decimals, `0.66`, and take `xAxis.valueFormat` for the tooltip, the caption and what a navigator tells a
+screen reader, beside `xAxis.format` for the ticks; more in [the loupe](/guides/interaction#a-closer-look-the-loupe).
 
 ```js
 import 'swiftplot/loupe'; // once in the app, or the chart draws no loupe
@@ -638,8 +638,9 @@ The package imports in Node, where the marks and helpers such as `bin()` and `st
 
 `plot()` with `line()` is held to a size budget, so an option that most line charts leave out is a value or a feature you
 import, which brings its own code: a chart that does not use it does not load it. The charts from data, as functions,
-the element or components, import them for you and keep their props. Three props need an import of their own, once in the
-app: `sync` takes `import 'swiftplot/sync'`, `loupe` `'swiftplot/loupe'` and `onGeometry` `'swiftplot/geometry'`.
+the element or components, import them for you and keep their props. Four props need an import of their own, once in the
+app: `sync` takes `import 'swiftplot/sync'`, `loupe` `'swiftplot/loupe'`, `navigator` `'swiftplot/navigator'` and
+`onGeometry` `'swiftplot/geometry'`.
 `mount()` and `<Plot>` keep their callbacks, and take the marks and axes of `plot()` with the same imports.
 
 - `use: [onHover(cb)]`, and `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` the same way

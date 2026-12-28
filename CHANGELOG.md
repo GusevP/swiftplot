@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 0.24.0 - 2026-12-29
+
+### Behaviour that changes
+
+- For a feature of your own that calls `reserve()` on the chart's `Internals`: its function is now `(margin, width) => void` and adds the room to `margin.top` or `margin.bottom` itself, where it was `(left, width) => number` for the top. TypeScript may not point at the old form, whose number is now ignored: write `reserve(margin => { margin.top += 24 })` for `reserve(() => 24)`. `relay()`, new beside it, lays the chart out and paints it again without telling the features or the app.
+- On a chart with a brush, a finger held on the plot now starts a selection, so it no longer opens the browser's menu or selects text there.
+
+### Added
+
+- `navigator`, a range slider: a strip under the x axis that draws the whole data small, with a window on the part shown, to drag, resize or move with the keys. `navigator: true` or `{ height }` on line, area, bar, scatter, histogram, candlestick and combo charts, `mount()` and `<Plot>`, once `import 'swiftplot/navigator'` is in the app; `navigator()` in the `use` of `plot()`. A PNG from `toBlob()` shows the chart without it.
+- A brush works by touch: a finger held still for half a second and then dragged marks out a range on `brush()` and on a chart with `brush`, beside `zoom` and `follow` too. A quicker one scrolls the page, two fingers zoom, and a hold lifted without a drag clears the range shown. The mouse and the pen are as they were.
+
+### Fixed
+
+- `zoom()`: a page that loses its focus with a finger on the chart no longer makes the next finger a pinch, which moved the window and kept the tooltip away.
+- `zoom()`: a wheel zoom or a pinch made while the mouse button or a pen is down is kept when that press goes on to pan, where the pan jumped back to the window at the press.
+- `zoom()`: a mouse or a pen at rest during a pinch pans only once it has moved 4 px itself, where its first pixel undid the pinch.
+
+### Sizes
+
+- `plot-line` 14,705 → 14,720 B: a feature may keep room below the plot, with the x title above it. Nothing changes on a chart without such a feature. The other limits raised by it, and by what a chart shares with the navigator (the widest window of `zoom()`, presses that `follow()` keeps through a context menu, which of the features is dragging, the zoom that waits for its frame, an animation that goes on through a PNG laid out without the navigator, the reading of the `navigator` prop, and the brush by touch; the CDN files bring the navigator itself), in bytes gzipped: `area-chart` 77,145 → 77,965, `bar-chart` 79,229 → 80,051, `box-plot-chart` 56,604 → 57,013, `candlestick-chart` 57,253 → 57,680, `combo-chart` 85,522 → 86,351, `funnel-chart` 51,775 → 52,198, `heatmap-chart` 53,048 → 53,491, `histogram-chart` 60,928 → 61,322, `line-chart` 78,350 → 79,157, `pie-chart` 52,763 → 53,205, `radar-chart` 51,340 → 51,755, `radial-bar-chart` 50,952 → 51,333, `sankey-chart` 56,115 → 56,525, `scatter-chart` 73,864 → 74,660, `sunburst-chart` 51,585 → 52,027, `treemap-chart` 51,771 → 52,216, `line-bar-charts` 86,465 → 87,302, `all-charts` 113,221 → 114,034, `cdn/swiftplot.js` 92,363 → 97,823, `cdn/swiftplot.charts.js` 134,787 → 139,763 and `cdn/swiftplot.charts.global.js` 134,813 → 139,793.
+
 ## 0.23.0 - 2026-12-26
 
 ### Behaviour that changes

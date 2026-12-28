@@ -2,15 +2,44 @@ import { clamp, NEAREST_PX } from '../shared.js';
 import type { Feature, Hit, Internals, Mark, Span } from '../types.js';
 
 export const SLOP_PX = 4;
+/** How soon and how near a second tap makes a double tap, and how long a press may last to be a tap. */
+export const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_PX = 20;
+export const TAP_MS = 500;
+/** How far a finger may stray while it is held still. */
+export const WOBBLE_PX = 10;
 
 export const unselect = (e: Event) => e.preventDefault();
 
-/** Clears `drag.active` after the click the browser sends for this release, which a drag must not count as one. */
-export const settle = (chart: Internals) =>
-  chart.win.setTimeout(() => {
-    chart.drag.active = false;
-    chart.sync();
-  }, 0);
+/** Which features drag on a chart now, each with the timer that lets it go: `drag.active` holds until the last has. */
+const holders = new WeakMap<Internals, Map<string, number>>();
+export const hold = (chart: Internals, by: string) => {
+  const all = holders.get(chart) ?? new Map<string, number>();
+  chart.win.clearTimeout(all.get(by));
+  holders.set(chart, all.set(by, 0));
+  chart.drag.active = true;
+};
+
+export const unhold = (chart: Internals, by: string) => {
+  const all = holders.get(chart);
+  chart.win.clearTimeout(all?.get(by));
+  all?.delete(by);
+  if (!all?.size) chart.drag.active = false;
+};
+
+/** Lets go of `drag.active` after the click the browser sends for this release, which a drag must not count as one. */
+export const settle = (chart: Internals, by: string) => {
+  const all = holders.get(chart);
+  if (!all?.has(by)) return;
+  chart.win.clearTimeout(all.get(by));
+  all.set(
+    by,
+    chart.win.setTimeout(() => {
+      unhold(chart, by);
+      if (!chart.drag.active) chart.sync();
+    }, 0),
+  );
+};
 
 /**
  * The reach of an easy chart's `reach` prop, read at each move, for its pointer features given none of their own; one
@@ -137,6 +166,16 @@ export const fittedWidth = (chart: Internals, s: Span) => {
 
 /** The narrowest x span, in axis units, that zoom() lets a gesture reach on a chart; a brush's zoom keeps to it too. */
 export const narrowest = new WeakMap<Internals, number>();
+/** The widest one, in the same way. */
+export const widest = new WeakMap<Internals, number>();
+
+/** Shows now the window zoom() keeps for its next frame, for a feature that starts from the one shown. */
+export const zooming = new WeakMap<Internals, () => void>();
+
+/** The touch presses a feature drags with, by pointer id: a context menu, which the feature prevents, does not end them. */
+export const claimed = new WeakMap<Internals, Set<number>>();
+export const claim = (chart: Internals, id: number) =>
+  claimed.set(chart, (claimed.get(chart) ?? new Set()).add(id));
 
 /** Where between lo and hi the increasing f reaches target, trying `guess` first: it is exact on a linear axis. */
 export const reach = (f: (t: number) => number, target: number, lo: number, hi: number, guess: number) => {

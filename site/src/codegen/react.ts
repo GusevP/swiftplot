@@ -3,7 +3,7 @@ import {
   fromSwiftplot,
   importOf,
   literal,
-  loupeImport,
+  entryImports,
   ordering,
   packages,
   rowsOf,
@@ -39,11 +39,11 @@ export function react(
   props: readonly Prop[],
   extra: Extra,
 ): Token[] {
-  const { imports, loupe, live, reorder } = extra;
+  const { imports, entries, live, reorder } = extra;
   return [
     ...(live ? hooks : []),
     ...importOf(`{ ${component} }`, packages.react),
-    ...loupeImport(loupe),
+    ...entryImports(entries),
     ...fromSwiftplot(imports),
     ...dataImport(data),
     plain('\n'),

@@ -1708,6 +1708,14 @@
     },
     {
       "chart": "line",
+      "props": { "data": [1, 2, 3], "navigator": { "height": 24 } }
+    },
+    {
+      "chart": "histogram",
+      "props": { "data": [1, 2, 2, 3], "navigator": true }
+    },
+    {
+      "chart": "line",
       "props": { "data": [1, 2, 3], "dash": true }
     },
     {
@@ -2527,6 +2535,20 @@
         "data": [1, 2],
         "tooltip": { "interval": { "to": 1 } }
       }
+    },
+    "navigator on a pie": { "chart": "pie", "props": { "data": [1, 2], "navigator": true } },
+    "navigator on a heatmap": {
+      "chart": "heatmap",
+      "props": { "data": [{ "a": "p", "b": "q", "v": 1 }], "navigator": true }
+    },
+    "navigator as null": { "chart": "line", "props": { "data": [1, 2], "navigator": null } },
+    "a navigator height as text": {
+      "chart": "line",
+      "props": { "data": [1, 2], "navigator": { "height": "40" } }
+    },
+    "a navigator option it does not have": {
+      "chart": "line",
+      "props": { "data": [1, 2], "navigator": { "width": 40 } }
     },
     "loupe on a pie": {
       "chart": "pie",
