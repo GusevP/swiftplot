@@ -450,3 +450,27 @@ test('a y range starts on the plot too, and a mouse drag outlives a lost focus',
   press(el, 'pointerup', 50, 70);
   expect(y()).toEqual([0.4, 0.8]);
 });
+
+test('a drag started right after another holds the chart to its own end, and destroy() leaves no timer', () => {
+  const synced = vi.fn();
+  const spy: Feature = () => ({ update: synced, destroy() {} });
+  for (const use of [(b: Feature) => [b, spy], () => [zoom({ drag: 'pan' }), spy]]) {
+    const { el, c, chart } = made({}, {}, use);
+    const drag = () => {
+      press(el, 'pointerdown', 25, 50);
+      press(el, 'pointermove', 65, 50);
+    };
+    drag();
+    press(el, 'pointerup', 65, 50);
+    drag();
+    vi.advanceTimersByTime(1);
+    expect(c.drag.active).toBe(true);
+    press(el, 'pointerup', 65, 50);
+    press(el, 'pointerdown', 25, 50);
+    chart.destroy();
+    synced.mockClear();
+    vi.advanceTimersByTime(50);
+    expect(synced).not.toHaveBeenCalled();
+    expect(c.drag.active).toBe(false);
+  }
+});

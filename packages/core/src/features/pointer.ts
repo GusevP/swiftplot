@@ -11,26 +11,35 @@ export const WOBBLE_PX = 10;
 
 export const unselect = (e: Event) => e.preventDefault();
 
-/** Which features drag on a chart now: `drag.active` holds until the last has settled. */
-const holders = new WeakMap<Internals, Set<string>>();
+/** Which features drag on a chart now, each with the timer that lets it go: `drag.active` holds until the last has. */
+const holders = new WeakMap<Internals, Map<string, number>>();
 export const hold = (chart: Internals, by: string) => {
-  const all = holders.get(chart) ?? new Set();
-  holders.set(chart, all.add(by));
+  const all = holders.get(chart) ?? new Map<string, number>();
+  chart.win.clearTimeout(all.get(by));
+  holders.set(chart, all.set(by, 0));
   chart.drag.active = true;
 };
 
 export const unhold = (chart: Internals, by: string) => {
   const all = holders.get(chart);
+  chart.win.clearTimeout(all?.get(by));
   all?.delete(by);
   if (!all?.size) chart.drag.active = false;
 };
 
 /** Lets go of `drag.active` after the click the browser sends for this release, which a drag must not count as one. */
-export const settle = (chart: Internals, by: string) =>
-  chart.win.setTimeout(() => {
-    unhold(chart, by);
-    if (!chart.drag.active) chart.sync();
-  }, 0);
+export const settle = (chart: Internals, by: string) => {
+  const all = holders.get(chart);
+  if (!all?.has(by)) return;
+  chart.win.clearTimeout(all.get(by));
+  all.set(
+    by,
+    chart.win.setTimeout(() => {
+      unhold(chart, by);
+      if (!chart.drag.active) chart.sync();
+    }, 0),
+  );
+};
 
 /**
  * The reach of an easy chart's `reach` prop, read at each move, for its pointer features given none of their own; one

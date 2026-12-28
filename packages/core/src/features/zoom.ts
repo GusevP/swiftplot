@@ -7,7 +7,7 @@ import {
   limited,
   locate as where,
   narrowest,
-  settle as release,
+  settle,
   SLOP_PX,
   strayed,
   TAP_MS,
@@ -99,7 +99,6 @@ export function zoom(z: ZoomOptions = {}): Feature {
     let from:
       | { id: number; x: number; y: number; view: Shown; w: number; h: number; lift?: Shown & { dy: number } }
       | undefined;
-    let settling = 0;
     const down = (e: PointerEvent) => {
       if (from || e.pointerType === 'touch' || e.button !== 0 || z.drag === false) return;
       const shift = z.drag === 'shift' || (z.drag === undefined && drag.brush);
@@ -150,12 +149,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
     const up = (e: PointerEvent) => {
       if (e.pointerId !== from?.id) return;
       end();
-      if (drag.active) settle();
-    };
-    const settle = () => (settling = release(chart, 'zoom'));
-    const engage = () => {
-      win.clearTimeout(settling);
-      hold(chart, 'zoom');
+      settle(chart, 'zoom');
     };
     const whole = () => ask(sides.length === 2 ? null : { [sides[0]!]: undefined });
     const reset = (e: MouseEvent) => {
@@ -182,11 +176,12 @@ export function zoom(z: ZoomOptions = {}): Feature {
         doc.addEventListener('pointermove', touchMove, true);
         doc.addEventListener('pointerup', touchUp, true);
         doc.addEventListener('pointercancel', touchCancel, true);
-        win.addEventListener('blur', forget);
+        // It can swallow the lift, and a finger left here would make the next one a pinch.
+        win.addEventListener('blur', touchEnd);
       }
       touches.set(e.pointerId, { px, py, at });
       if (touches.size === 2) {
-        engage();
+        hold(chart, 'zoom');
         tap = lastTap = undefined;
         again = false;
         const [a, b] = [...touches.keys()] as [number, number];
@@ -197,7 +192,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         !!lastTap &&
         performance.now() - lastTap.t < DOUBLE_TAP_MS &&
         Math.hypot(px - lastTap.x, py - lastTap.y) < DOUBLE_TAP_PX;
-      if (again) engage();
+      if (again) hold(chart, 'zoom');
       lastTap = undefined;
       tap = { x: px, y: py, t: performance.now() };
     };
@@ -229,8 +224,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
       doc.removeEventListener('pointermove', touchMove, true);
       doc.removeEventListener('pointerup', touchUp, true);
       doc.removeEventListener('pointercancel', touchCancel, true);
-      win.removeEventListener('blur', forget);
-      if (drag.active) settle();
+      win.removeEventListener('blur', touchEnd);
+      settle(chart, 'zoom');
     };
     const touchUp = (e: PointerEvent) => {
       if (!touches.has(e.pointerId)) return;
@@ -244,13 +239,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
       }
       touchEnd();
     };
-    // A lost focus can swallow the lift, and a finger left here would make the next one a pinch.
-    const forget = () => {
-      lastTap = undefined;
-      touchEnd();
-    };
     const touchCancel = (e: PointerEvent) => {
-      if (touches.has(e.pointerId)) forget();
+      if (touches.has(e.pointerId)) touchEnd();
     };
     const touchAction = root.style.touchAction;
     root.style.touchAction = 'pan-x pan-y';
@@ -266,7 +256,6 @@ export function zoom(z: ZoomOptions = {}): Feature {
         root.style.touchAction = touchAction;
         root.removeEventListener('pointerdown', touchDown, true);
         cancel?.();
-        win.clearTimeout(settling);
         drag.pan = false;
         unhold(chart, 'zoom');
         narrowest.delete(chart);

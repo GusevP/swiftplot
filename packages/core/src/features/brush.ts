@@ -51,7 +51,6 @@ export function brush(b: BrushOptions = {}): Feature {
         }
       | undefined;
     let box: { left: number; top: number; right: number; bottom: number } | undefined;
-    let settling = 0;
     let gone = false;
 
     const clear = () => {
@@ -176,7 +175,7 @@ export function brush(b: BrushOptions = {}): Feature {
       if (from.at) quiet(false);
       from = undefined;
       listen('removeEventListener');
-      if (drag.active) settling = settle(chart, 'brush');
+      settle(chart, 'brush');
     };
     const cancel = (e: PointerEvent) => {
       if (e.pointerId === from?.id) drop();
@@ -219,7 +218,6 @@ export function brush(b: BrushOptions = {}): Feature {
       destroy() {
         gone = true;
         end();
-        win.clearTimeout(settling);
         drag.brush = false;
         unhold(chart, 'brush');
         root.removeEventListener('pointerdown', down);

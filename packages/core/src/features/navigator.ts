@@ -392,7 +392,6 @@ function windowOn(chart: Internals, height: number, given?: Written) {
   let from: Press | undefined;
   let [live, dropped] = [false, false];
   let last = 0;
-  let settling = 0;
   let tapped: { px: number; t: number } | undefined;
 
   const ascends = () => chart.domain().x[1] > chart.domain().x[0];
@@ -416,7 +415,6 @@ function windowOn(chart: Internals, height: number, given?: Written) {
   /** Starts the drag; a press outside takes the window to it first, which the caller asks for. */
   const begin = (press: Press) => {
     live = true;
-    win.clearTimeout(settling);
     hold(chart, 'navigator');
     if (press.part !== 'outside') return;
     const [a, b] = shares(press.x);
@@ -464,7 +462,7 @@ function windowOn(chart: Internals, height: number, given?: Written) {
     claimed.get(chart)?.delete(from.id);
     from = undefined;
     listen('removeEventListener');
-    if (live) settling = settle(chart, 'navigator');
+    settle(chart, 'navigator');
     // At once, so that follow(), which looks a frame after the lift, sees where the window was left.
     flush();
   };
@@ -581,7 +579,6 @@ function windowOn(chart: Internals, height: number, given?: Written) {
     destroy() {
       leave();
       cancel?.();
-      win.clearTimeout(settling);
       unhold(chart, 'navigator');
       box.remove();
     },
