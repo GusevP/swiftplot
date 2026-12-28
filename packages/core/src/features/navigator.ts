@@ -16,6 +16,7 @@ import {
   settle,
   SLOP_PX,
   TAP_MS,
+  unhold,
   unselect,
   widest,
 } from './pointer.js';
@@ -220,7 +221,7 @@ function partAt(x: number, a: number, b: number, wide: number, touch: boolean): 
 
 /** The window over the strip: what the chart shows, dragged and resized. */
 function windowOn(chart: Internals, height: number) {
-  const { doc, win, drag } = chart;
+  const { doc, win } = chart;
   const box = chart.layer(
     'div',
     `bottom:0;height:${height}px;display:none;pointer-events:auto;touch-action:pan-y`,
@@ -262,8 +263,7 @@ function windowOn(chart: Internals, height: number) {
     cancel = undefined;
     const want = pending;
     pending = undefined;
-    // A chart with no room does not tell its features, so this may be the first sign of it.
-    if (want && chart.laid()) chart.propose(want);
+    if (want) chart.propose(want);
   };
   const ask = (x: Span | undefined) => {
     pending = { x };
@@ -292,7 +292,6 @@ function windowOn(chart: Internals, height: number) {
   const move = (e: PointerEvent) => {
     // A lift where the hand last was is no move, though data that came since put other values under it.
     if (!from || dropped || e.pointerId !== from.id || e.clientX === last) return;
-    if (!chart.laid() || from.up !== ascends()) return leave();
     if (!live) {
       if (Math.abs(e.clientX - from.px) < SLOP_PX) return;
       begin(from);
@@ -389,7 +388,7 @@ function windowOn(chart: Internals, height: number) {
     if (!from || dropped) return;
     dropped = true;
     pending = undefined;
-    if (live && chart.laid()) chart.propose({ x: from.was });
+    if (live) chart.propose({ x: from.was });
   };
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') abandon();
@@ -428,6 +427,10 @@ function windowOn(chart: Internals, height: number) {
     box.style.cursor =
       part === 'start' || part === 'end' ? 'ew-resize' : part === 'window' && b - a < 1 - EDGE ? 'grab' : '';
   };
+  // A chart with no room does not run its features' update(). A press does not outlive that, nor an axis turned round.
+  chart.onReport(() => {
+    if (!chart.laid() || (from && from.up !== ascends())) leave();
+  });
   box.addEventListener('pointerdown', down);
   box.addEventListener('pointermove', point);
   box.addEventListener('dblclick', whole);
@@ -456,7 +459,7 @@ function windowOn(chart: Internals, height: number) {
       leave();
       cancel?.();
       win.clearTimeout(settling);
-      if (live) drag.active = false;
+      unhold(chart, 'navigator');
       box.remove();
     },
   };

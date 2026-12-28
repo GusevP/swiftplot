@@ -17,14 +17,17 @@ export const hold = (chart: Internals, by: string) => {
   chart.drag.active = true;
 };
 
+export const unhold = (chart: Internals, by: string) => {
+  const all = holders.get(chart);
+  all?.delete(by);
+  if (!all?.size) chart.drag.active = false;
+};
+
 /** Lets go of `drag.active` after the click the browser sends for this release, which a drag must not count as one. */
 export const settle = (chart: Internals, by: string) =>
   chart.win.setTimeout(() => {
-    const all = holders.get(chart);
-    all?.delete(by);
-    if (all?.size) return;
-    chart.drag.active = false;
-    chart.sync();
+    unhold(chart, by);
+    if (!chart.drag.active) chart.sync();
   }, 0);
 
 /**

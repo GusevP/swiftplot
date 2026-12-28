@@ -5,6 +5,7 @@ import {
   area,
   band,
   bar,
+  brush,
   candlestick,
   dark,
   dots,
@@ -1076,29 +1077,63 @@ test('Escape before the drag has begun drops the press, and a finger held long s
   at(7, 9);
 });
 
-test('a chart that has lost its size hears nothing of a drag, before a frame and after', async () => {
-  for (const size of [{ width: 0 }, { height: 0 }]) {
-    const { chart, c, send, onViewChange } = windowed(VIEW);
-    send('pointerdown', 5);
-    send('pointermove', 7);
-    chart.update(size);
-    await nextFrame();
-    send('pointermove', 8);
-    await nextFrame();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    send('pointerup', 8);
+test('a press ends as the chart loses its size or its x turns round, with a move queued or a lift still to come', async () => {
+  const back = { width: 300, height: 300, x: { domain: [0, 10] as [number, number], label: '' } };
+  for (const change of [
+    { width: 0 },
+    { height: 0 },
+    { x: { domain: [10, 0] as [number, number], label: '' } },
+  ] as Partial<Options>[]) {
+    const { chart, c, send, at, onViewChange } = windowed({ ...VIEW, use: [zoom(), navigator()] });
+    const idle = async () => {
+      await nextFrame();
+      await turn();
+      expect(onViewChange).not.toHaveBeenCalled();
+      expect(c.drag.active).toBe(false);
+      at(4, 6);
+    };
+    for (const later of [false, true]) {
+      send('pointerdown', 5);
+      send('pointermove', 7);
+      chart.update(change);
+      if (later) await nextFrame();
+      chart.update(back);
+      send('pointermove', 8);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      send('pointerup', 8);
+      await idle();
+    }
+    const { clientX } = send('pointerdown', 8, TOUCH);
+    chart.update(change);
+    send('pointerup', 0, { ...TOUCH, clientX: clientX + 1 });
+    chart.update(back);
+    await idle();
+  }
+});
+
+test('a feature taken away in the middle of its drag leaves the chart to the others', async () => {
+  for (const [kind, by] of [
+    [brush(), 'brush'],
+    [zoom({ drag: 'pan' }), 'zoom'],
+  ] as const) {
+    let gone!: () => void;
+    const wrapped: Feature = chart => {
+      const f = kind(chart);
+      let there = true;
+      gone = () => ((there = false), f.destroy());
+      return { update: () => there && f.update?.(), destroy: () => there && gone() };
+    };
+    const { c, el, send } = windowed({ ...VIEW, use: [wrapped, navigator()] });
+    pressRoot(el, 'pointerdown', 100, 100);
+    pressRoot(el, 'pointermove', 150, 100);
+    expect(c.drag.active, by).toBe(true);
+    send('pointerdown', 5, { pointerId: 2 });
+    send('pointermove', 7, { pointerId: 2 });
+    gone();
+    expect(c.drag.active, by).toBe(true);
+    send('pointerup', 7, { pointerId: 2 });
     await turn();
-    expect(onViewChange).not.toHaveBeenCalled();
-    expect(c.drag.active).toBe(false);
-    chart.update({ width: 300, height: 300 });
-    send('pointerdown', 5);
-    chart.update(size);
-    send('pointermove', 8);
-    chart.update({ width: 300, height: 300 });
-    send('pointermove', 9);
-    await nextFrame();
-    send('pointerup', 9);
-    expect(onViewChange).not.toHaveBeenCalled();
+    expect(c.drag.active, by).toBe(false);
   }
 });
 

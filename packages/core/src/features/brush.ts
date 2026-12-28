@@ -7,6 +7,7 @@ import {
   reach,
   settle,
   SLOP_PX,
+  unhold,
   unselect,
   widthOf,
 } from './pointer.js';
@@ -142,7 +143,8 @@ export function brush(b: BrushOptions = {}): Feature {
         from = undefined;
         end();
         chart.win.clearTimeout(settling);
-        drag.brush = drag.active = false;
+        drag.brush = false;
+        unhold(chart, 'brush');
         chart.root.removeEventListener('pointerdown', down);
         shade.remove();
       },

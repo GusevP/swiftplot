@@ -11,6 +11,7 @@ import {
   SLOP_PX,
   strayed,
   TAP_MS,
+  unhold,
   unselect,
   widest,
 } from './pointer.js';
@@ -259,7 +260,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
         root.removeEventListener('pointerdown', touchDown, true);
         cancel?.();
         win.clearTimeout(settling);
-        drag.pan = drag.active = false;
+        drag.pan = false;
+        unhold(chart, 'zoom');
         narrowest.delete(chart);
         widest.delete(chart);
         root.removeEventListener('wheel', wheel);
