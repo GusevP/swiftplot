@@ -1852,6 +1852,27 @@ test('a move whose chart fails to paint as it is put back after a PNG goes on wi
   expect(alike(plotOf(el), plotOf(made({ marks: bars(0.7) }).el))).toBe(true);
 });
 
+test('a move whose chart fails to paint twice as it is put back after a PNG shows its end from the next frame', async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  const { failing, fail } = failingPaint();
+  const { el, chart } = made({
+    marks: [failing, ...bars(0.2)],
+    use: [animate({ duration: 600 }), navigator()],
+  });
+  vi.advanceTimersByTime(700);
+  chart.update({ marks: [failing, ...bars(0.7)] });
+  vi.advanceTimersByTime(100);
+  fail(3, 2);
+  await expect(toBlob(chart)).rejects.toThrow('paint failed');
+  expect(fail()).toBe(0);
+  const end = plotOf(made({ marks: bars(0.7) }).el);
+  for (const wait of [20, 700]) {
+    vi.advanceTimersByTime(wait);
+    expect(alike(plotOf(el), end), `${wait}`).toBe(true);
+  }
+});
+
 test('a scale that throws as the chart is put back after a PNG leaves the chart as it was', async () => {
   let armed = false;
   const scale = (_: unknown, _extent: unknown, room?: { length: number }) => {

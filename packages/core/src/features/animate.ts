@@ -200,6 +200,8 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
           cut = at;
           moving = false;
         }
+        // Empty until the paint is through: a move draws the chart itself rather than fade to a picture that failed.
+        if (cut !== undefined) to.width = 0;
         paint();
         if (cut !== undefined) keep(to);
         return;
@@ -253,7 +255,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
         if (performance.now() - now < REPAINT_BUDGET)
           return run(t => {
             at = t;
-            if (cut !== undefined) return fade((t - cut) / (1 - cut));
+            if (cut !== undefined && to.width) return fade((t - cut) / (1 - cut));
             chart.morph(t);
             draw();
           }, true);
