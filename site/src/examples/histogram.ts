@@ -15,12 +15,20 @@ export default example({
   props: { xAxis: { label: 'Load time (ms)' }, colors: [siteColors[1]!] },
   switches: [
     {
-      prop: 'bins',
+      id: 'bins',
       label: 'Bins',
       kind: 'choice',
-      values: ['10', '20', '40'],
+      values: ['10', '20', '40', 'every 100 ms'],
       value: '20',
-      puts: { '10': 10, '20': 20, '40': 40 },
+      sets: {
+        '10': [{ prop: 'bins', value: 10 }],
+        '20': [{ prop: 'bins', value: 20 }],
+        '40': [{ prop: 'bins', value: 40 }],
+        'every 100 ms': [
+          { prop: 'bins', value: edges },
+          { prop: 'xAxis.ticks', value: edges },
+        ],
+      },
     },
     {
       prop: 'cumulative',
@@ -30,24 +38,11 @@ export default example({
       value: 'off',
       puts: { off: omit, count: true, share: 'share' },
     },
-    {
-      id: 'edges',
-      label: 'Ticks at the bin edges',
-      kind: 'boolean',
-      value: false,
-      sets: {
-        on: [
-          { prop: 'bins', value: edges },
-          { prop: 'xAxis.ticks', value: edges },
-        ],
-        off: [],
-      },
-    },
   ],
   notes: [
     'The only number column is counted: its range is split into bins of equal width, one bar per bin.',
     'Given edges in place of a count, bins uses them as they are, for bins of uneven width.',
-    'Ticks at the bin edges gives bins the edges 100 to 1,300 ms, a bin every 100 ms, and xAxis.ticks the same list, so a tick stands at each edge. A tick list is drawn exactly, none thinned; while it is on, Bins does nothing.',
+    'Every 100 ms gives bins the edges 100 to 1,300 ms and xAxis.ticks the same list, so a tick stands at each edge. A tick list is drawn exactly, none thinned.',
     "cumulative: true makes each bar the count of every page up to its upper edge, and 'share' that count over all the pages, from 0 to 1; the y axis is titled to match, and the tooltip gives the count and the share.",
     'The load times are random, made up for this page.',
   ],

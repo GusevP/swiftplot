@@ -154,7 +154,10 @@ export const chartPages: readonly ChartPage[] = [
       {
         id: 'bar-labels',
         tab: 'Written values',
-        unavailable: { horizontal: 'Lying bars lose their names with the y axis off' },
+        unavailable: {
+          horizontal: 'Lying bars lose their names with the y axis off',
+          grid: 'Comes and goes with the y axis here',
+        },
       },
       {
         id: 'bar-rotated',
@@ -424,7 +427,7 @@ export const chartPages: readonly ChartPage[] = [
     chart: 'histogramChart',
     members: [{ id: 'histogram', tab: 'Load times' }],
     groups: [
-      { label: 'Bars', switches: ['bins', 'edges', 'cumulative'] },
+      { label: 'Bars', switches: ['bins', 'cumulative'] },
       { label: 'Labels', switches: [grid] },
       { label: 'Pointer', switches: [tooltip, zoom] },
     ],

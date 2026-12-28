@@ -152,9 +152,17 @@ and theirs categories, where two lines of dates zoom together.
 ```tsx
 import { LineChart } from '@swiftplot/react';
 import 'swiftplot/sync'; // once in the app, or the charts are not linked
+import errors from './errors.json';
+import visits from './visits.json';
 
-<LineChart data={visits} x="date" y="visits" zoom sync={{ key: 'traffic', view: true }} />
-<LineChart data={errors} x="date" y="errors" zoom sync={{ key: 'traffic', view: true }} />
+export function Traffic() {
+  return (
+    <>
+      <LineChart data={visits} x="date" y="visits" zoom sync={{ key: 'traffic', view: true }} />
+      <LineChart data={errors} x="date" y="errors" zoom sync={{ key: 'traffic', view: true }} />
+    </>
+  );
+}
 ```
 
 An inline object is compared by its content, and a changed key

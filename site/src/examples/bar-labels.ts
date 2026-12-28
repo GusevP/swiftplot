@@ -20,7 +20,6 @@ export default example({
       value: false,
       puts: { on: omit, off: false },
     },
-    { prop: 'grid', label: 'Grid', kind: 'boolean', value: false },
     {
       prop: 'xAxis.rotate',
       label: 'Rotate',
