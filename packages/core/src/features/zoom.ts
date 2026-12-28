@@ -182,6 +182,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         doc.addEventListener('pointermove', touchMove, true);
         doc.addEventListener('pointerup', touchUp, true);
         doc.addEventListener('pointercancel', touchCancel, true);
+        win.addEventListener('blur', forget);
       }
       touches.set(e.pointerId, { px, py, at });
       if (touches.size === 2) {
@@ -228,6 +229,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       doc.removeEventListener('pointermove', touchMove, true);
       doc.removeEventListener('pointerup', touchUp, true);
       doc.removeEventListener('pointercancel', touchCancel, true);
+      win.removeEventListener('blur', forget);
       if (drag.active) settle();
     };
     const touchUp = (e: PointerEvent) => {
@@ -242,10 +244,13 @@ export function zoom(z: ZoomOptions = {}): Feature {
       }
       touchEnd();
     };
-    const touchCancel = (e: PointerEvent) => {
-      if (!touches.has(e.pointerId)) return;
-      tap = lastTap = undefined;
+    // A lost focus can swallow the lift, and a finger left here would make the next one a pinch.
+    const forget = () => {
+      lastTap = undefined;
       touchEnd();
+    };
+    const touchCancel = (e: PointerEvent) => {
+      if (touches.has(e.pointerId)) forget();
     };
     const touchAction = root.style.touchAction;
     root.style.touchAction = 'pan-x pan-y';

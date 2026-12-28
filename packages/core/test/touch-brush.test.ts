@@ -415,3 +415,38 @@ test('a second finger after the hold leaves the range shown before it', () => {
   expect(m.onSelect).toHaveBeenCalledTimes(1);
   expect(m.shade()).toBe(true);
 });
+
+test('after a lost focus that swallowed the lift, the next finger alone is no pinch for zoom()', () => {
+  for (const use of [(b: Feature) => [b, zoom()], (b: Feature) => [zoom(), b], () => [zoom()]]) {
+    const m = made({}, {}, use);
+    const { el, c } = m;
+    hold(m);
+    press(el, 'pointermove', 50, 50, FIRST);
+    window.dispatchEvent(new Event('blur'));
+    const next = { ...FIRST, pointerId: 3 };
+    press(el, 'pointerdown', 70, 50, next);
+    press(el, 'pointermove', 100, 50, next);
+    press(el, 'pointerup', 100, 50, next);
+    vi.advanceTimersByTime(50);
+    expect(c.windowed('x')).toBe(false);
+    expect(c.drag.active).toBe(false);
+  }
+});
+
+test('a y range starts on the plot too, and a mouse drag outlives a lost focus', () => {
+  const m = made({}, { axes: 'y' });
+  const { el, onSelect } = m;
+  const y = () => onSelect.mock.calls.at(-1)![0].y.map((v: number) => +v.toFixed(6));
+  press(el, 'pointerdown', 50, 12, FIRST);
+  press(el, 'pointermove', 50, 4, FIRST);
+  vi.advanceTimersByTime(HOLD);
+  press(el, 'pointermove', 50, 60, FIRST);
+  press(el, 'pointerup', 50, 60, FIRST);
+  expect(y()).toEqual([0.5, 1]);
+  press(el, 'pointerdown', 50, 30);
+  press(el, 'pointermove', 50, 40);
+  window.dispatchEvent(new Event('blur'));
+  press(el, 'pointermove', 50, 70);
+  press(el, 'pointerup', 50, 70);
+  expect(y()).toEqual([0.4, 0.8]);
+});
