@@ -6,6 +6,7 @@ import type { CandlestickOptions } from '../marks/candlestick.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
 import { DAY, timeTitle } from '../timeTitle.js';
+import { calendar } from '../zone.js';
 import type { Feature, Internals, Mark, Span, View } from '../types.js';
 import { categoriesOf, categoryAt, xAxisOf } from './describe.js';
 import { keepRoom } from './room.js';
@@ -24,7 +25,7 @@ import {
   unselect,
   widest,
 } from './pointer.js';
-import { nextFrame, unprinted } from './unprinted.js';
+import { flushFrames, nextFrame, unprinted } from './unprinted.js';
 
 const GAP = 8;
 /** The side of a thinned dot in CSS pixels. */
@@ -260,8 +261,15 @@ function writer(chart: Internals) {
       );
     const { text } = made;
     const said = ends.map(v => text(v));
-    // Two times of the hour a clock change repeats read alike until their offsets are written.
-    return zone !== undefined && !axis!.format && said[0] === said[1] ? ends.map(dated(ends)) : said;
+    if (zone === undefined || axis!.format) return said;
+    // Times on two sides of a clock set back can read alike or run backwards until their offsets are written, which a
+    // pair of one wall time makes timeTitle() do.
+    const [v0, v1] = ends as Span;
+    const near = Math.abs(v1 - v0) < DAY;
+    const clock = near && calendar(zone);
+    const back = clock ? clock.offset(v0) - clock.offset(v1) : 0;
+    const turned = (v1 - v0) * (v1 - v0 - back) < 0;
+    return turned || said[0] === said[1] ? ends.map(dated([v0, v0 + back, v1])) : said;
   };
 }
 
@@ -498,6 +506,9 @@ function windowOn(chart: Internals, height: number) {
     const by = STEPS[e.key];
     if (i < 0 || !by || from || chart.drag.active || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
+    // A wheel's zoom that waits for its frame would undo the key.
+    flushFrames(win);
+    if (!box.isConnected) return;
     const { x } = chart.view();
     const [a, b] = shares(x);
     if (i === 1) slide(x, a + by);

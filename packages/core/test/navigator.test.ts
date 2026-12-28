@@ -1500,6 +1500,15 @@ test('two ends that differ read apart as far as the step of a key, a repeated ho
   expect(says({ timeZone: 'America/New_York' }, night, [at(5, 30), at(6, 30)])[1]).toBe(
     '2026-11-01 01:30 UTC-04:00 to 2026-11-01 01:30 UTC-05:00',
   );
+  for (const [a, b, text] of [
+    [at(5, 55), at(6, 5), '2026-11-01 01:55 UTC-04:00 to 2026-11-01 01:05 UTC-05:00'],
+    [at(5, 5), at(6, 55), '2026-11-01 01:05 to 2026-11-01 01:55'],
+    [at(7), at(7, 30), '2026-11-01 02:00 to 2026-11-01 02:30'],
+  ] as const)
+    expect(says({ timeZone: 'America/New_York' }, night, [a, b])[1]).toBe(text);
+  expect(says({ timeZone: 'America/New_York' }, [at(10), at(0)], [at(6, 5), at(5, 55)])[1]).toBe(
+    '2026-11-01 01:05 UTC-05:00 to 2026-11-01 01:55 UTC-04:00',
+  );
   expect(says({ timeZone: 'America/New_York' }, night, [at(5), at(8)])[0]).toBe('2026-11-01 01:00');
   expect(says({ unit: 'day' }, night, [at(5), at(6)])[1]).toBe('2026-11-01');
 });
@@ -1539,4 +1548,41 @@ test('data that grows alone changes how finely a slider says a number', () => {
   expect(said()[0]).toContain('0.1235');
   chart.update(to(1000));
   expect(said()[0]!.split(' | ')[3]).toBe('0');
+  const t0 = Date.UTC(2026, 0, 1);
+  const until = (t: number) => ({ marks: [line({ x: [t0, t], y: [0, 1], color: RED })] });
+  const days = keyed({ x: time({ label: '' }), ...until(t0 + 3e4) });
+  days.chart.update(until(Date.UTC(2027, 0, 1)));
+  expect(days.said()[2]!.split(' | ')[3]).toBe('2027-01-01');
+});
+
+test('a key in the frame of a turn of the wheel adds to it, and one after which the app is gone does nothing', async () => {
+  const use = [zoom({ wheel: 'plain' }), navigator()];
+  const wheel = (c: Internals) => {
+    const r = c.root.getBoundingClientRect();
+    c.root.dispatchEvent(
+      new WheelEvent('wheel', {
+        bubbles: true,
+        cancelable: true,
+        deltaY: -100,
+        clientX: r.left + 150,
+        clientY: r.top + 100,
+      }),
+    );
+  };
+  const alone = keyed({ ...VIEW, use });
+  wheel(alone.c);
+  await twoFrames();
+  const [lo, hi] = alone.x();
+  expect(hi - lo).toBeLessThan(1.9);
+  const both = keyed({ ...VIEW, use });
+  wheel(both.c);
+  both.press(1, 'ArrowRight');
+  await twoFrames();
+  both.at(lo + 0.1, hi + 0.1);
+  const onViewChange = vi.fn(() => gone.chart.destroy());
+  const gone: ReturnType<typeof keyed> = keyed({ ...VIEW, use, onViewChange });
+  wheel(gone.c);
+  gone.press(1, 'ArrowRight');
+  await twoFrames();
+  expect(onViewChange).toHaveBeenCalledTimes(1);
 });
