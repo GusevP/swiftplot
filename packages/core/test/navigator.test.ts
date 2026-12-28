@@ -434,6 +434,51 @@ test('candles in any order take the first open and the last close by x, and dots
   expect(right.at(0.5, 0.5)[3]).toBe(0);
 });
 
+test('bars and candles wholly above or below the y domain draw nothing and bridge no column', () => {
+  const n = 3000;
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  const x2 = x.map(v => v + 1);
+  /** Rows below and above by turns, with those from `from` to `to` inside. */
+  const ends = (from: number, to: number) => {
+    const low = Float64Array.from(x, i => (i >= from && i < to ? 0.4 : i % 2 ? 2 : -2));
+    return [low, low.map(v => (v === 0.4 ? 0.6 : v + 1))] as const;
+  };
+  const kinds = {
+    bar: (y1: Float64Array, y2: Float64Array) => bar({ x1: x, x2, y1, y2, color: RED }),
+    candle: (low: Float64Array, high: Float64Array) =>
+      candlestick({ x, low, high, open: low, close: high, color: RED }),
+  };
+  for (const [name, of] of Object.entries(kinds))
+    for (const domain of [
+      [0, 1],
+      [1, 0],
+    ] as [number, number][]) {
+      const drawn = (from: number, to: number) =>
+        made({ marks: [of(...ends(from, to))], x: { domain: [0, n], label: '' }, y: { domain, label: '' } });
+      expect(inked(drawn(0, 0).data()), `${name} ${domain.join()} none`).toBe(false);
+      const one = drawn(1500, 1501);
+      expect(inked(one.data()), `${name} ${domain.join()} one`).toBe(true);
+      expect(one.data().join() === whole(one).join(), `${name} ${domain.join()} one`).toBe(true);
+      const many = drawn(0, 2900);
+      expect(many.at(0.5, 0.5)).toEqual([255, 0, 0, 255]);
+      expect(many.at(0.5, 0.1)[3]).toBe(0);
+      expect(many.at(0.985, 0.5)[3], `${name} ${domain.join()} beside`).toBe(0);
+    }
+});
+
+test('few candles in a narrow domain are drawn as they are', () => {
+  const n = 4000;
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  const flat = (v: number) => new Float64Array(n).fill(v);
+  const few = made({
+    marks: [
+      candlestick({ x, open: flat(0.3), close: flat(0.6), high: flat(0.8), low: flat(0.2), color: RED }),
+    ],
+    x: { domain: [100, 110], label: '' },
+  });
+  expect(few.data().join() === whole(few).join()).toBe(true);
+});
+
 test('lying bars are never thinned', () => {
   const n = 3000;
   const rows = Float64Array.from({ length: n }, (_, i) => (i % 2 ? 0.8 : -0.9));

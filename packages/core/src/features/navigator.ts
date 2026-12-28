@@ -30,7 +30,7 @@ const pathOf = (paths: Map<string, Path2D>, color: string) =>
  * and nothing is drawn, where no more bars than columns show; so for the candles and, with nothing, the dots below.
  */
 function thinBars(k: Mark, view: View) {
-  const { ctx, ky, width: W } = view;
+  const { ctx, ky, width: W, height: H } = view;
   const { columns } = k.inputs!;
   const { y1, y2 } = columns;
   const { fill: paint, colors } = k.options as BarOptions;
@@ -41,7 +41,7 @@ function thinBars(k: Mark, view: View) {
   let n = 0;
   for (let i = 0, j = 0; j < boxes.length; i++, j += 4) {
     const [l, t, r, b] = [boxes[j]!, boxes[j + 1]!, boxes[j + 2]!, boxes[j + 3]!];
-    if (!(r > l && b > t && Number.isFinite(l + t + r + b))) continue;
+    if (!(r > l && b > Math.max(0, t) && t < H && Number.isFinite(l + t + r + b))) continue;
     const down = y2![i]! > (y1 ? y1[i]! : 0) !== ky > 0;
     const to = Math.min(W, r);
     if (l < to && r > 0) n++;
@@ -68,7 +68,7 @@ function thinBars(k: Mark, view: View) {
 }
 
 /** Per pixel column one line from the lowest low to the highest high, coloured by its first open and its last close. */
-function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W }: View) {
+function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W, height: H }: View) {
   const { x, open, high, low, value: close } = k.inputs!.columns;
   const { up = k.color, down = k.color } = k.options as CandlestickOptions;
   const [tops, bottoms] = [new Float64Array(W).fill(Infinity), new Float64Array(W).fill(-Infinity)];
@@ -78,6 +78,8 @@ function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W }: View) {
     const [a, b] = [Math.round(oy - high![i]! * ky), Math.round(oy - low![i]! * ky)];
     const px = ox + x![i]! * kx;
     if (!(px >= 0 && px <= W && [a, b, open![i], close[i]].every(Number.isFinite))) continue;
+    // A flat candle is still a pixel high.
+    if (Math.max(a, b, Math.min(a, b) + 1) <= 0 || Math.min(a, b) >= H) continue;
     n++;
     const at = Math.min(W - 1, Math.round(px));
     tops[at] = Math.min(tops[at]!, a, b);
