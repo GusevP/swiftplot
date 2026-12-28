@@ -612,7 +612,9 @@ export function plot(el: HTMLElement, options: Options): Chart {
     [m.left, m.right] = solve ? solve(hold, reach, 0, W, lx, free, ls, rs) : hold(W, lx, free, ls, rs);
     if (given.top === undefined)
       m.top += (visible.reduce((most, k) => Math.max(most, k.above ?? 0), 0) * face('dataLabel').size) / 12;
-    m.top += above?.(m.left, W - m.left - m.right) ?? 0;
+    let foot = m.bottom;
+    above?.(m, W - m.left - m.right);
+    foot -= m.bottom;
     if (solve)
       [m.bottom, m.top] = solve(
         hold,
@@ -655,6 +657,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       W,
       H,
       m,
+      foot,
       xs,
       ys,
       ys2,
@@ -705,7 +708,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
         text(t.label, m.left - py!, yPx(t.value), 'translate(-100%,-50%)', fonts.tick);
       for (const t of ys2?.ticks ?? [])
         text(t.label, W - m.right + py2!, yPx(t.value, 'y2'), 'translate(0,-50%)', fonts.tick);
-      text(xLabel, m.left + width / dpr / 2, H - 2 * s, 'translate(-50%,-100%)', fonts.axisTitle);
+      text(xLabel, m.left + width / dpr / 2, H - 2 * s + foot, 'translate(-50%,-100%)', fonts.axisTitle);
       text(
         yLabel,
         titled / 2 + 2 * s,
@@ -1081,6 +1084,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     reserve(space) {
       above = space;
     },
+    relay: () => refresh(false),
     marks: () => visible,
     listed: () => marks,
     origin: k => arranged?.of(k) ?? k,

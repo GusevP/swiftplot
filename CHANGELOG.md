@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Sizes
+
+- `plot-line` 14,705 → 14,717 B: a feature may keep room below the plot, with the x title above it. Nothing changes on a chart without such a feature. The other limits raised by it, in bytes gzipped: `area-chart` 77,145 → 77,249, `bar-chart` 79,229 → 79,347, `box-plot-chart` 56,604 → 56,685, `candlestick-chart` 57,253 → 57,338, `combo-chart` 85,522 → 85,616, `funnel-chart` 51,775 → 51,861, `heatmap-chart` 53,048 → 53,153, `histogram-chart` 60,928 → 61,023, `line-chart` 78,350 → 78,459, `pie-chart` 52,763 → 52,867, `radar-chart` 51,340 → 51,421, `radial-bar-chart` 50,952 → 51,027, `sankey-chart` 56,115 → 56,207, `scatter-chart` 73,864 → 73,953, `sunburst-chart` 51,585 → 51,683, `treemap-chart` 51,771 → 51,876, `line-bar-charts` 86,465 → 86,571, `all-charts` 113,221 → 113,300, `cdn/swiftplot.js` 92,363 → 92,466, `cdn/swiftplot.charts.js` 134,787 → 134,869 and `cdn/swiftplot.charts.global.js` 134,813 → 134,916.
+
 ## 0.23.0 - 2026-12-26
 
 ### Behaviour that changes

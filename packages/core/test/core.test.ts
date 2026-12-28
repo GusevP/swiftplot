@@ -130,6 +130,7 @@ import { atX, categoryAt, nearest } from '../src/features/describe.js';
 import { kindsOf } from '../src/features/kinds.js';
 import { extentOver, loupeOf as loupeWith } from '../src/features/loupe.js';
 import { loupes } from '../src/features/pointing.js';
+import { keepRoom } from '../src/features/room.js';
 import { grouped as groupedTip, grouping } from '../src/features/tooltip.js';
 import { GAP } from '../src/place.js';
 import { tabled } from '../src/features/table.js';
@@ -4365,6 +4366,99 @@ test('the legend wraps onto as many rows as its entries need and reserves them a
 
 const textOf = (el: HTMLElement, text: string) =>
   [...el.querySelectorAll('div')].find(d => !d.children.length && d.textContent === text)!;
+
+const footed = (options: Partial<Options>, before: Feature[] = [], after: Feature[] = []) => {
+  let tall = 0;
+  const foot: Feature = c => {
+    keepRoom(c, 'bottom', () => tall);
+    return { destroy() {} };
+  };
+  const got = fitted({ ...options, use: [...before, foot, ...after] });
+  const titleEnd = () => parseFloat(textOf(got.el, 'title').style.top);
+  return { ...got, titleEnd, stand: (h: number) => ((tall = h), got.c.relay()) };
+};
+
+test('room kept below the plot adds to the bottom margin alone, whatever else the chart leaves there', () => {
+  const marks = [line({ x: [0, 10], y: [0, 1], color: RED, label: 'named' })];
+  const cases: [string, Partial<Options>, Feature[]?, Feature[]?][] = [
+    ['no title', {}],
+    ['a title', { x: { domain: [0, 10], label: 'title' } }],
+    ['turned labels', { x: { domain: [0, 10], label: 'title', rotate: -45 } }],
+    ['a given bottom', { margin: { bottom: 30 } }],
+    ['compact', { compact: true }],
+    ['a legend before', {}, [legend()]],
+    ['a legend after', {}, [], [legend()]],
+  ];
+  for (const [name, options, before, after] of cases) {
+    const { c, stand } = footed({ marks, ...options }, before, after);
+    const was = { ...c.margin() };
+    if (before ?? after) expect(was.top, name).toBeGreaterThanOrEqual(24);
+    stand(48);
+    expect(c.margin(), name).toEqual({ ...was, bottom: was.bottom + 48 });
+    stand(0);
+    expect(c.margin(), name).toEqual(was);
+  }
+});
+
+test('the x title stands on the room kept below, also where a large dot needs more than both', () => {
+  for (const r of [2, 100]) {
+    const { c, stand, titleEnd } = footed({
+      x: { domain: [0, 10], label: 'title' },
+      y: bare([0, 1]),
+      marks: [dots({ x: [5], y: [0], r: [r], color: RED })],
+    });
+    const [was, bottom] = [titleEnd(), c.margin().bottom];
+    stand(40);
+    expect(titleEnd(), `r ${r}`).toBe(was - 40);
+    expect(c.margin().bottom, `r ${r}`).toBeCloseTo(r === 2 ? bottom + 40 : bottom, 6);
+    stand(0);
+    expect(titleEnd(), `r ${r}`).toBe(was);
+  }
+});
+
+test('relay() draws the chart in its new room and back to the same pixels, and the app hears nothing', () => {
+  const n = 20_000;
+  const many = dots({
+    x: Float64Array.from({ length: n }, (_, i) => (i % 100) / 10),
+    y: Float64Array.from({ length: n }, (_, i) => i / n),
+    r: new Float64Array(n).fill(2),
+    color: RED,
+  });
+  for (const mark of [many, bar({ x1: [2], x2: [4], y: [0.5], color: RED })]) {
+    const heard = vi.fn();
+    const { el, c, stand } = footed(
+      { marks: [mark], view: { x: [1, 9] }, onViewChange: heard, onHiddenChange: heard },
+      [
+        onLayoutOf(heard),
+        onHoverOf(heard),
+        geometry(heard),
+        tooltip({ mode: 'x', title: String, value: String }),
+      ],
+    );
+    hover(el, 150, 150);
+    heard.mockClear();
+    const tip = shownText(tipBoxOf(el));
+    expect(tip).toBeTruthy();
+    const all = () =>
+      [...el.querySelectorAll('canvas')].map(layer => {
+        const flat = document.createElement('canvas');
+        [flat.width, flat.height] = [layer.width, layer.height];
+        const ctx = flat.getContext('2d')!;
+        if (layer.width) ctx.drawImage(layer, 0, 0);
+        return layer.width ? ctx.getImageData(0, 0, flat.width, flat.height).data.join() : '';
+      });
+    stand(0);
+    const [was, hit] = [all(), c.xPx(3)];
+    expect(was.some(p => /[1-9]/.test(p))).toBe(true);
+    stand(48);
+    expect(all()).not.toEqual(was);
+    stand(0);
+    expect(all()).toEqual(was);
+    expect(c.xPx(3)).toBe(hit);
+    expect(shownText(tipBoxOf(el))).toBe(tip);
+    expect(heard).not.toHaveBeenCalled();
+  }
+});
 
 test('twelve legend entries stay inside a 400 px chart, on as many rows as they take', () => {
   const el = host();
