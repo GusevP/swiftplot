@@ -25,7 +25,7 @@ import {
   unselect,
   widest,
 } from './pointer.js';
-import { flushFrames, nextFrame, unprinted } from './unprinted.js';
+import { nextFrame, unprinted } from './unprinted.js';
 
 const GAP = 8;
 /** The side of a thinned dot in CSS pixels. */
@@ -269,7 +269,7 @@ function writer(chart: Internals) {
     const clock = near && calendar(zone);
     const back = clock ? clock.offset(v0) - clock.offset(v1) : 0;
     const turned = (v1 - v0) * (v1 - v0 - back) < 0;
-    return turned || said[0] === said[1] ? ends.map(dated([v0, v0 + back, v1])) : said;
+    return turned || said[0] === said[1] ? ends.map(dated([0, grain, v0, v0 + back, v1])) : said;
   };
 }
 
@@ -506,9 +506,6 @@ function windowOn(chart: Internals, height: number) {
     const by = STEPS[e.key];
     if (i < 0 || !by || from || chart.drag.active || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    // A wheel's zoom that waits for its frame would undo the key.
-    flushFrames(win);
-    if (!box.isConnected) return;
     const { x } = chart.view();
     const [a, b] = shares(x);
     if (i === 1) slide(x, a + by);
