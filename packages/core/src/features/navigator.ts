@@ -5,7 +5,20 @@ import type { BarOptions } from '../marks/bar.js';
 import type { CandlestickOptions } from '../marks/candlestick.js';
 import type { Feature, Internals, Mark, Span, View } from '../types.js';
 import { keepRoom } from './room.js';
-import { unprinted } from './unprinted.js';
+import {
+  claimed,
+  DOUBLE_TAP_MS,
+  DOUBLE_TAP_PX,
+  limited,
+  narrowest,
+  position,
+  settle,
+  SLOP_PX,
+  TAP_MS,
+  unselect,
+  widest,
+} from './pointer.js';
+import { nextFrame, unprinted } from './unprinted.js';
 
 const GAP = 8;
 /** The side of a thinned dot in CSS pixels. */
@@ -186,6 +199,253 @@ function paint(chart: Internals, ctx: CanvasRenderingContext2D, W: number, H: nu
   }
 }
 
+/** How far from its edge a handle answers a mouse and a finger, in CSS pixels, and the middle kept free between two. */
+const [REACH, TOUCH_REACH, MIDDLE] = [12, 22, 8];
+/** Shares of the strip nearer than this to its ends are the ends. */
+const EDGE = 1e-9;
+
+type Part = 'start' | 'end' | 'window' | 'outside';
+
+/** What a press at x answers on a strip `wide` px wide, with the window from `a` to `b`. */
+function partAt(x: number, a: number, b: number, wide: number, touch: boolean): Part | undefined {
+  const out = touch ? TOUCH_REACH : REACH;
+  const gap = b - a;
+  const inner = gap < MIDDLE ? gap / 2 : Math.min(out, (gap - MIDDLE) / 2);
+  if (x >= a - out && x <= a + inner) return 'start';
+  if (x >= b - inner && x <= b + out) return 'end';
+  if (x > a && x < b) return 'window';
+  return x >= 0 && x <= wide ? 'outside' : undefined;
+}
+
+/** The window over the strip: what the chart shows, dragged and resized. */
+function windowOn(chart: Internals, height: number) {
+  const { doc, win, drag } = chart;
+  const box = chart.layer(
+    'div',
+    `bottom:0;height:${height}px;display:none;pointer-events:auto;touch-action:pan-y`,
+  );
+  box.ariaHidden = 'true';
+  unprinted.add(box);
+  const part = (css: string) => {
+    const e = box.appendChild(doc.createElement('div'));
+    e.style.cssText = `position:absolute;box-sizing:border-box;pointer-events:none;${css}`;
+    return e;
+  };
+  const shades = [0, 1].map(() => part('top:0;bottom:0;opacity:0.2'));
+  const frame = part('top:0;bottom:0;border:1px solid');
+  const handles = [0, 1].map(() => part('top:25%;bottom:25%;width:8px;border:1px solid;border-radius:4px'));
+
+  const wide = () => {
+    const { left, right } = chart.margin();
+    return chart.size().width - left - right;
+  };
+  const shares = (x = chart.view().x) => {
+    const [d0, d1] = chart.domain().x;
+    return x.map(v => (v - d0) / (d1 - d0)) as Span;
+  };
+  const shareOf = (e: MouseEvent) => position(chart, e.clientX, e.clientY).at.x;
+  const valueAt = (t: number) => {
+    const [d0, d1] = chart.domain().x;
+    return t <= EDGE ? d0 : t >= 1 - EDGE ? d1 : d0 + t * (d1 - d0);
+  };
+  const partOf = (e: PointerEvent) => {
+    const w = wide();
+    const [a, b] = shares();
+    return partAt(shareOf(e) * w, a * w, b * w, w, e.pointerType === 'touch');
+  };
+
+  let pending: { x: Span | undefined } | undefined;
+  let cancel: (() => void) | undefined;
+  const flush = () => {
+    cancel?.();
+    cancel = undefined;
+    const want = pending;
+    pending = undefined;
+    if (want) chart.propose(want);
+  };
+  const ask = (x: Span | undefined) => {
+    pending = { x };
+    cancel ??= nextFrame(win, flush);
+  };
+
+  // In axis values, as the data can grow under a drag. `was` is what an Escape puts back.
+  let from:
+    | {
+        id: number;
+        touch: boolean;
+        t: number;
+        px: number;
+        part: Part;
+        at: number;
+        x: Span;
+        was: Span | undefined;
+      }
+    | undefined;
+  let [live, dropped] = [false, false];
+  let last: number | undefined;
+  let settling = 0;
+  let tapped: { px: number; t: number } | undefined;
+
+  const move = (e: PointerEvent) => {
+    // A lift where the hand last was is no move, though data that came since put other values under it.
+    if (!from || dropped || e.pointerId !== from.id || e.clientX === last) return;
+    if (!live) {
+      if (Math.abs(e.clientX - from.px) < SLOP_PX) return;
+      begin();
+    }
+    last = e.clientX;
+    const shift = shareOf(e) - shares([from.at, from.at])[0];
+    const [a, b] = shares(from.x);
+    const size = b - a;
+    if (from.part === 'window' || from.part === 'outside') {
+      const to = Math.max(0, Math.min(1 - size, a + shift));
+      return want(to, to + size);
+    }
+    const end = from.part === 'end';
+    const asked = end ? Math.min(1, b + shift) - a : b - Math.max(0, a + shift);
+    const k = limited(
+      chart,
+      from.x,
+      Math.max(asked, Math.min(1 / wide(), size)) / size,
+      narrowest.get(chart),
+      widest.get(chart),
+      end ? 0 : 1,
+      from.x[end ? 0 : 1],
+    );
+    if (end) want(a, a + size * k);
+    else want(b - size * k, b);
+  };
+  const want = (a: number, b: number) =>
+    ask(a <= EDGE && b >= 1 - EDGE ? undefined : [valueAt(a), valueAt(b)]);
+  const begin = () => {
+    live = true;
+    win.clearTimeout(settling);
+    drag.active = true;
+    if (from!.part !== 'outside') return;
+    const [a, b] = shares(from!.x);
+    const at = shares([from!.at, from!.at])[0];
+    const to = Math.max(0, Math.min(1 - (b - a), at - (b - a) / 2));
+    from!.x = [valueAt(to), valueAt(to + b - a)];
+    ask(from!.x);
+  };
+  const down = (e: PointerEvent) => {
+    if (from || e.button !== 0) return;
+    const part = partOf(e);
+    if (!part) return;
+    const touch = e.pointerType === 'touch';
+    const { x } = chart.view();
+    from = {
+      id: e.pointerId,
+      touch,
+      t: performance.now(),
+      px: e.clientX,
+      part,
+      at: valueAt(shareOf(e)),
+      x,
+      was: chart.windowed('x') ? x : undefined,
+    };
+    live = dropped = false;
+    last = undefined;
+    if (touch) claimed.set(chart, new Set([e.pointerId]));
+    listen('addEventListener');
+    // A finger may be there to scroll the page, which its first move or its lift tells.
+    if (part === 'outside' && !touch) begin();
+  };
+  const listen = (on: 'addEventListener' | 'removeEventListener') => {
+    doc[on]('pointermove', move as EventListener, true);
+    doc[on]('pointerup', up as EventListener, true);
+    doc[on]('pointercancel', lost as EventListener, true);
+    doc[on]('keydown', key as EventListener, true);
+    doc[on]('contextmenu', menu, true);
+    doc[on]('selectstart', unselect, true);
+    win[on]('blur', end);
+  };
+  const end = () => {
+    if (!from) return;
+    from = undefined;
+    claimed.delete(chart);
+    listen('removeEventListener');
+    if (live) settling = settle(chart);
+    // At once, so that follow(), which looks a frame after the lift, sees where the window was left.
+    flush();
+  };
+  const abandon = () => {
+    if (!live || dropped) return;
+    dropped = true;
+    pending = undefined;
+    chart.propose({ x: from!.was });
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') abandon();
+  };
+  const lost = (e: PointerEvent) => {
+    if (e.pointerId !== from?.id) return;
+    abandon();
+    end();
+  };
+  const menu = (e: Event) => {
+    if (from!.touch) e.preventDefault();
+    else end();
+  };
+  const up = (e: PointerEvent) => {
+    if (e.pointerId !== from?.id) return;
+    move(e);
+    const { touch, px, part } = from;
+    const now = performance.now();
+    const tap = touch && !live && now - from.t < TAP_MS;
+    const again = tap && tapped && now - tapped.t < DOUBLE_TAP_MS && Math.abs(px - tapped.px) < DOUBLE_TAP_PX;
+    tapped = tap && !again ? { px, t: now } : undefined;
+    if (again) ask(undefined);
+    else if (tap && part === 'outside') begin();
+    end();
+  };
+  const whole = () => ask(undefined);
+  const point = (e: PointerEvent) => {
+    if (from) return;
+    const part = partOf(e);
+    const [a, b] = shares();
+    box.style.cursor =
+      part === 'start' || part === 'end' ? 'ew-resize' : part === 'window' && b - a < 1 - EDGE ? 'grab' : '';
+  };
+  box.addEventListener('pointerdown', down);
+  box.addEventListener('pointermove', point);
+  box.addEventListener('dblclick', whole);
+
+  return {
+    /** Puts the window where the chart's is, or takes it away. */
+    place(shown: boolean) {
+      box.style.display = shown ? '' : 'none';
+      if (!shown) {
+        // Dropped, as the app must not hear of a window inside an update.
+        pending = undefined;
+        return end();
+      }
+      const { left } = chart.margin();
+      const w = wide();
+      const [a, b] = shares().map(t => t * w) as Span;
+      // The handles reach past the ends of the strip, as far as the chart goes.
+      const [before, after] = [Math.min(left, TOUCH_REACH), Math.min(chart.margin().right, TOUCH_REACH)];
+      Object.assign(box.style, { left: `${left - before}px`, width: `${before + w + after}px` });
+      const { muted, surface } = chart.theme();
+      const put = (e: HTMLElement, x: number, width: number) =>
+        Object.assign(e.style, { left: `${before + x}px`, width: `${width}px`, borderColor: muted });
+      put(shades[0]!, 0, a).background = muted;
+      put(shades[1]!, b, w - b).background = muted;
+      put(frame, a, Math.max(2, b - a));
+      handles.forEach((e, i) => (put(e, (i ? b : a) - 4, 8).background = surface));
+    },
+    destroy() {
+      pending = undefined;
+      cancel?.();
+      cancel = undefined;
+      end();
+      win.clearTimeout(settling);
+      if (live) drag.active = false;
+      box.remove();
+    },
+  };
+}
+
 /** A strip under the chart that draws the whole data. It is left out where the plot would be under twice as high. */
 export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
   if (!(Number.isFinite(height) && height > 0))
@@ -204,6 +464,7 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
         if (color !== css) inks.set(css, color);
         return color;
       });
+    const view = windowOn(chart, height);
     let fits = false;
     let painted: readonly unknown[] = [];
     // The dots' solver, which comes after, takes at most half of what is left.
@@ -217,6 +478,7 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
     return {
       update() {
         canvas.style.display = fits ? '' : 'none';
+        view.place(fits);
         if (!fits) return;
         const { left, right } = chart.margin();
         const wide = chart.size().width - left - right;
@@ -232,7 +494,10 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
         [canvas.width, canvas.height] = [W, H];
         paint(chart, ctx, W, H, dpr);
       },
-      destroy: () => canvas.remove(),
+      destroy() {
+        view.destroy();
+        canvas.remove();
+      },
     };
   };
 }

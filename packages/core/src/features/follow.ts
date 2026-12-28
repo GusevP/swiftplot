@@ -1,5 +1,6 @@
 import { extent } from '../scale.js';
 import type { Feature, Mark } from '../types.js';
+import { claimed } from './pointer.js';
 import { nextFrame } from './unprinted.js';
 
 /**
@@ -59,7 +60,7 @@ export function follow(): Feature {
       if (!down.size) {
         doc.addEventListener('pointerup', lift, true);
         doc.addEventListener('pointercancel', lift, true);
-        doc.addEventListener('contextmenu', free, true);
+        doc.addEventListener('contextmenu', menu, true);
         win.addEventListener('blur', free);
       }
       down.add(e.pointerId);
@@ -68,13 +69,17 @@ export function follow(): Feature {
       down.clear();
       doc.removeEventListener('pointerup', lift, true);
       doc.removeEventListener('pointercancel', lift, true);
-      doc.removeEventListener('contextmenu', free, true);
+      doc.removeEventListener('contextmenu', menu, true);
       win.removeEventListener('blur', free);
     };
     // A context menu or a lost focus can swallow the pointerup, so they end every press.
     const free = () => {
       off();
       ask();
+    };
+    const menu = () => {
+      for (const id of down) if (!claimed.get(chart)?.has(id)) down.delete(id);
+      if (!down.size) free();
     };
     const lift = (e: PointerEvent) => {
       if (down.delete(e.pointerId) && !down.size) free();

@@ -1,13 +1,17 @@
 import type { Feature, Span } from '../types.js';
 import { nextFrame } from './unprinted.js';
 import {
+  DOUBLE_TAP_MS,
+  DOUBLE_TAP_PX,
   limited,
   locate as where,
   narrowest,
   settle as release,
   SLOP_PX,
   strayed,
+  TAP_MS,
   unselect,
+  widest,
 } from './pointer.js';
 
 /** Zooms with the wheel (ctrl or cmd held, by default) or a pinch and pans with a drag, on x, y or both; a double-click on the plot shows the whole of each zoomed axis again. */
@@ -32,10 +36,6 @@ type Window = { x?: Span; y?: Span; y2?: Span };
 // How far a drag that pans both axes must move up or down before it pans y: a hand does not move level.
 const LEVEL_PX = 8;
 
-const DOUBLE_TAP_MS = 300;
-const DOUBLE_TAP_PX = 20;
-const TAP_MS = 500;
-
 export function zoom(z: ZoomOptions = {}): Feature {
   const sides = (['x', 'y'] as const).filter(k => (z.axes ?? 'x').includes(k));
   if (z.min !== undefined && z.max !== undefined && z.min > z.max)
@@ -45,6 +45,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
     const locate = (e: MouseEvent) => where(chart, e);
     if (z.drag !== false) drag.pan = z.drag === 'pan' ? 'plain' : 'shift';
     if (z.min !== undefined && sides.includes('x')) narrowest.set(chart, z.min);
+    if (z.max !== undefined && sides.includes('x')) widest.set(chart, z.max);
     const limit = (s: 'x' | 'y', span: Span, k: number, at: number, a?: number) =>
       s === 'x' ? limited(chart, span, k, z.min, z.max, at, a) : k;
     let pending: Window | null | undefined;
@@ -259,6 +260,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         win.clearTimeout(settling);
         drag.pan = drag.active = false;
         narrowest.delete(chart);
+        widest.delete(chart);
         root.removeEventListener('wheel', wheel);
         root.removeEventListener('pointerdown', down);
         root.removeEventListener('dblclick', reset);

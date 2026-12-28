@@ -8,25 +8,31 @@ import {
   candlestick,
   dark,
   dots,
+  follow,
   gradient,
   legend,
   light,
   line,
+  linked,
   log,
+  onClick,
   onLayout,
   plot,
   rule,
   stack,
+  sync,
   time,
+  tooltip,
   whenSettled,
   zone,
+  zoom,
 } from '../src/index.js';
 import type { Feature, Internals, Mark, Options } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { lineChart } from '../src/charts/index.js';
 import { settles } from '../src/features/unprinted.js';
 import { navigator } from '../src/features/navigator.js';
-import { host } from './helpers.js';
+import { host, nextFrame, press as pressRoot, shows, tipBoxOf, twoFrames } from './helpers.js';
 
 const [RED, GREEN, BLUE] = ['#ff0000', '#00ff00', '#0000ff'];
 const slope = (label?: string) => line({ x: [0, 10], y: [0, 1], color: RED, width: 4, label });
@@ -639,4 +645,298 @@ test('no strip and no error with no size, a frame without axes, and once destroy
   const { el, chart } = made();
   chart.destroy();
   expect(el.querySelector('canvas')).toBeNull();
+});
+
+/** A strip with a window, and what presses it at a value of x. */
+const windowed = (options: Partial<Options> = {}) => {
+  const onViewChange = vi.fn();
+  const got = made({ onViewChange, ...options });
+  const { el, c, chart, canvas } = got;
+  const box = [...el.querySelectorAll('div')].find(d => d.style.touchAction === 'pan-y')!;
+  const send = (type: string, x: number, init: PointerEventInit = {}, target: Element = box) => {
+    const r = canvas().getBoundingClientRect();
+    const [d0, d1] = c.domain().x;
+    const clientX = r.left + ((x - d0) / (d1 - d0)) * r.width;
+    const e = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerType: 'mouse',
+      pointerId: 1,
+      clientX,
+      clientY: r.top + r.height / 2,
+      ...init,
+    });
+    target.dispatchEvent(e);
+    return e;
+  };
+  /** Drags through the values, a frame at each, and lifts at the last. */
+  const drag = async (at: number[], init: PointerEventInit = {}) => {
+    send('pointerdown', at[0]!, init);
+    for (const x of at.slice(1)) {
+      send('pointermove', x, init);
+      await nextFrame();
+    }
+    send('pointerup', at.at(-1)!, init);
+  };
+  const x = () => c.view().x;
+  const at = (lo: number, hi: number) => {
+    expect(x()[0]).toBeCloseTo(lo, 5);
+    expect(x()[1]).toBeCloseTo(hi, 5);
+  };
+  return { ...got, chart, box, send, drag, x, at, onViewChange, view: { x: [4, 6] as [number, number] } };
+};
+const VIEW = { view: { x: [4, 6] as [number, number] } };
+const TOUCH = { pointerType: 'touch' };
+
+test('each handle resizes the window and its middle moves it, by mouse, pen and touch', async () => {
+  for (const pointerType of ['mouse', 'pen', 'touch']) {
+    for (const [from, to, lo, hi] of [
+      [4, 2, 2, 6],
+      [6, 9, 4, 9],
+      [5, 7, 6, 8],
+      [5, 12, 8, 10],
+      [4, -3, 0, 6],
+    ] as const) {
+      const { drag, at, onViewChange } = windowed(VIEW);
+      await drag([from, (from + to) / 2, to], { pointerType });
+      at(lo, hi);
+      expect(onViewChange).toHaveBeenCalled();
+    }
+  }
+});
+
+test('a press beside the window centres it there and goes on as a drag; a finger only once it moves or lifts', async () => {
+  const { send, at } = windowed(VIEW);
+  send('pointerdown', 8);
+  await nextFrame();
+  at(7, 9);
+  send('pointermove', 7);
+  await nextFrame();
+  at(6, 8);
+  send('pointerup', 7);
+  const finger = windowed(VIEW);
+  finger.send('pointerdown', 1, TOUCH);
+  await nextFrame();
+  finger.at(4, 6);
+  finger.send('pointercancel', 1, TOUCH);
+  finger.at(4, 6);
+  expect(finger.onViewChange).not.toHaveBeenCalled();
+  finger.send('pointerdown', 1, TOUCH);
+  finger.send('pointerup', 1, TOUCH);
+  finger.at(0, 2);
+});
+
+test('handles that meet stop, and each still answers on its outer half', async () => {
+  const { drag, x, at, canvas } = windowed(VIEW);
+  await drag([4, 9]);
+  const px = 10 / canvas().clientWidth;
+  at(6 - px, 6);
+  await drag([6 + 4 * px, 8]);
+  expect(x()[0]).toBeCloseTo(6 - px, 5);
+  expect(x()[1]).toBeCloseTo(8 - 4 * px, 5);
+});
+
+test('one proposal a frame, and none for a press that does not move or a second pointer', async () => {
+  const { send, at, onViewChange } = windowed(VIEW);
+  send('pointerdown', 5);
+  send('pointerup', 5);
+  await nextFrame();
+  expect(onViewChange).not.toHaveBeenCalled();
+  send('pointerdown', 5);
+  for (const x of [5.5, 6, 6.5, 7]) send('pointermove', x);
+  await nextFrame();
+  expect(onViewChange).toHaveBeenCalledTimes(1);
+  send('pointerdown', 1, { pointerId: 2 });
+  send('pointermove', 2, { pointerId: 2 });
+  send('pointerup', 2, { pointerId: 2 });
+  await nextFrame();
+  at(6, 8);
+  send('pointermove', 6);
+  await nextFrame();
+  at(5, 7);
+  send('pointerup', 6);
+});
+
+test('Escape and a lost pointer put back the window, or none, before a frame and after it', async () => {
+  for (const view of [VIEW.view, undefined])
+    for (const how of ['Escape', 'pointercancel'])
+      for (const framed of [true, false]) {
+        const { c, chart, send, x } = windowed(view && { view });
+        const was = x();
+        send('pointerdown', view ? 5 : 0);
+        send('pointermove', view ? 7 : 3);
+        if (framed) {
+          await nextFrame();
+          expect(x()).not.toEqual(was);
+        }
+        if (how === 'Escape') {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: how }));
+          send('pointermove', 8);
+          await nextFrame();
+          send('pointerup', 8);
+        } else send(how, 7);
+        await nextFrame();
+        const name = `${how} ${framed} ${!!view}`;
+        expect(x(), name).toEqual(was);
+        expect(c.windowed('x'), name).toBe(!!view);
+        chart.update({ x: { domain: [0, 20], label: '' } });
+        expect(x(), name).toEqual(view ? was : [0, 20]);
+      }
+});
+
+test('the whole width lets the window go, and so does a double click or a double tap', async () => {
+  const wide = windowed({ view: { x: [0, 6] } });
+  await wide.drag([6, 11]);
+  expect(wide.c.windowed('x')).toBe(false);
+  const twice = windowed(VIEW);
+  twice.box.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  await nextFrame();
+  expect(twice.c.windowed('x')).toBe(false);
+  const taps = windowed(VIEW);
+  for (let i = 0; i < 2; i++) {
+    taps.send('pointerdown', 5, TOUCH);
+    taps.send('pointerup', 5, TOUCH);
+  }
+  expect(taps.c.windowed('x')).toBe(false);
+});
+
+test('the handles stop at the narrowest and the widest window of zoom(), and a wider one may only narrow', async () => {
+  const use = [zoom({ min: 1, max: 4 }), navigator()];
+  const { drag, at } = windowed({ ...VIEW, use });
+  await drag([6, 9.5]);
+  at(4, 8);
+  await drag([4, 7.8]);
+  at(7, 8);
+  const whole = windowed({ use });
+  await whole.drag([0, 3]);
+  whole.at(3, 10);
+  await whole.drag([3, 1]);
+  whole.at(3, 10);
+  await whole.drag([3, 5]);
+  whole.at(5, 10);
+});
+
+test('on a log x and a reversed one the handles go to the ends, and a drag keeps the share of the axis', async () => {
+  const at = Float64Array.from({ length: 5 }, (_, i) => 10 ** i);
+  const marks = [line({ x: at, y: [0, 1, 0, 1, 0], color: RED })];
+  const l = windowed({ marks, x: log({ domain: [1, 10_000], label: '' }), view: { x: [10, 100] } });
+  await l.drag([1.5, 2.5]);
+  l.at(2, 3);
+  await l.drag([3, 9]);
+  l.at(2, 4);
+  await l.drag([2, -5]);
+  expect(l.c.windowed('x')).toBe(false);
+  const r = windowed({ x: { domain: [10, 0], label: '' }, view: { x: [6, 4] } });
+  await r.drag([6, 8]);
+  r.at(8, 4);
+  await r.drag([6, 1]);
+  r.at(4, 0);
+});
+
+test('a view the app holds stays, and linked charts move together', async () => {
+  const held = windowed({ ...VIEW, onViewChange: () => held.chart.update(VIEW) });
+  await held.drag([5, 8]);
+  held.at(4, 6);
+  const group = sync();
+  const [a, b] = [0, 1].map(() => windowed({ use: [linked(group, { view: true }), navigator()] })) as [
+    ReturnType<typeof windowed>,
+    ReturnType<typeof windowed>,
+  ];
+  await a.drag([0, 4]);
+  await nextFrame();
+  b.at(4, 10);
+  await b.drag([7, 5]);
+  await nextFrame();
+  a.at(2, 8);
+});
+
+/** Data to n on an x that ends at it. */
+const upTo = (n: number) => {
+  const x = Array.from({ length: n + 1 }, (_, i) => i);
+  return { marks: [line({ x, y: x.map(() => 1), color: RED })], x: { domain: 'data' as const, label: '' } };
+};
+const menu = () => {
+  const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  document.body.dispatchEvent(e);
+  return e;
+};
+
+test('the chart follows new data once the press ends, only from a window left at its end; a finger keeps its press through a context menu', async () => {
+  for (const pointerType of ['mouse', 'touch'])
+    for (const [to, after] of [
+      [9, [10, 12]],
+      [6, [5, 7]],
+    ] as [number, [number, number]][]) {
+      const { chart, send, at } = windowed({ ...upTo(10), ...VIEW, use: [follow(), navigator()] });
+      send('pointerdown', 5, { pointerType });
+      send('pointermove', to, { pointerType });
+      await twoFrames();
+      if (pointerType === 'touch') expect(menu().defaultPrevented).toBe(true);
+      chart.update(upTo(12));
+      await twoFrames();
+      at(to - 1, to + 1);
+      // The same place on a strip whose data has grown.
+      send('pointerup', (to * 12) / 10, { pointerType });
+      await twoFrames();
+      at(...after);
+    }
+});
+
+test('follow() alone lets a press go at a context menu, and a claimed one at a lost focus', async () => {
+  const end = { x: [8, 10] as [number, number] };
+  const alone = made({ ...upTo(10), view: end, use: [follow()] });
+  pressRoot(alone.el, 'pointerdown', 150, 100, TOUCH);
+  expect(menu().defaultPrevented).toBe(false);
+  alone.chart.update(upTo(12));
+  await twoFrames();
+  expect(alone.c.view().x).toEqual([10, 12]);
+  const lost = windowed({ ...upTo(10), view: end, use: [follow(), navigator()] });
+  lost.send('pointerdown', 9, TOUCH);
+  window.dispatchEvent(new Event('blur'));
+  lost.chart.update(upTo(12));
+  await twoFrames();
+  lost.at(10, 12);
+});
+
+test('the tooltip, its pin, the wheel and the double click of the chart do not answer on the strip', async () => {
+  const clicked = vi.fn();
+  const { box, send, at, el } = windowed({
+    ...VIEW,
+    use: [
+      onClick(clicked),
+      tooltip({ mode: 'x', title: String, value: String }),
+      zoom({ wheel: 'plain' }),
+      navigator(),
+    ] as Feature[],
+  });
+  send('pointermove', 5);
+  send('pointerdown', 5);
+  send('pointerup', 5);
+  box.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -100 });
+  box.dispatchEvent(e);
+  await nextFrame();
+  expect(e.defaultPrevented).toBe(false);
+  at(4, 6);
+  expect(shows(tipBoxOf(el))).toBe(false);
+  expect(clicked).not.toHaveBeenCalled();
+});
+
+test('a strip that leaves or a chart destroyed under a drag ends it, and the app hears nothing', async () => {
+  const { chart, c, send, shown, onViewChange } = windowed(VIEW);
+  send('pointerdown', 5);
+  send('pointermove', 7);
+  chart.update({ height: 100 });
+  expect(shown()).toBe(false);
+  await nextFrame();
+  await new Promise(r => setTimeout(r));
+  expect(onViewChange).not.toHaveBeenCalled();
+  expect(c.drag.active).toBe(false);
+  chart.update({ height: 300 });
+  send('pointerdown', 5);
+  send('pointermove', 7);
+  chart.destroy();
+  await nextFrame();
+  expect(onViewChange).not.toHaveBeenCalled();
 });

@@ -2,6 +2,10 @@ import { clamp, NEAREST_PX } from '../shared.js';
 import type { Feature, Hit, Internals, Mark, Span } from '../types.js';
 
 export const SLOP_PX = 4;
+/** How soon and how near a second tap makes a double tap, and how long a press may last to be a tap. */
+export const DOUBLE_TAP_MS = 300;
+export const DOUBLE_TAP_PX = 20;
+export const TAP_MS = 500;
 
 export const unselect = (e: Event) => e.preventDefault();
 
@@ -137,6 +141,11 @@ export const fittedWidth = (chart: Internals, s: Span) => {
 
 /** The narrowest x span, in axis units, that zoom() lets a gesture reach on a chart; a brush's zoom keeps to it too. */
 export const narrowest = new WeakMap<Internals, number>();
+/** The widest one, in the same way. */
+export const widest = new WeakMap<Internals, number>();
+
+/** The touch presses a feature drags with, by pointer id: a context menu, which the feature prevents, does not end them. */
+export const claimed = new WeakMap<Internals, Set<number>>();
 
 /** Where between lo and hi the increasing f reaches target, trying `guess` first: it is exact on a linear axis. */
 export const reach = (f: (t: number) => number, target: number, lo: number, hi: number, guess: number) => {
