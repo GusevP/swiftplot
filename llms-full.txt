@@ -976,7 +976,8 @@ const blob = await toBlob(chart, { scale: 2 }); // scale: default devicePixelRat
 
 `toBlob` takes the handle of `plot()` or an easy chart, a `<swift-plot>` element, or a React or Vue ref typed
 `ChartRef` from `swiftplot` (`useRef<ChartRef>(null)`, `ref<ChartRef | null>(null)`). The PNG has the marks, axis
-text, rules and legend, not the tooltip, the table or overlay nodes. It rejects with `toBlob: no chart is mounted`
+text, rules and legend, not the tooltip, the table or overlay nodes, nor the `navigator`, whose room the plot takes; a
+chart that shows one is printed as its animation ends. It rejects with `toBlob: no chart is mounted`
 (`null`, an unmounted ref) or `toBlob: this chart is not registered with this copy of swiftplot...` (destroyed, or made
 by another copy: import `toBlob` from the copy that made the chart). For a fixed size, mount a second chart off screen
 with `width`, `height` and `animate: false`, export it, and destroy it.

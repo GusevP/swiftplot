@@ -8,6 +8,11 @@ export const unprinted = new WeakSet<Element>();
  */
 export const replays = new WeakMap<object, (fresh?: boolean) => (() => void) | undefined>();
 
+/** By chart root, what lays the chart out without the room of what `unprinted` leaves out, or with it again: none while it has no such room. */
+export const roomless = new WeakMap<Element, () => ((without: boolean) => void) | undefined>();
+/** The chart roots being laid out for toBlob(), or back: a paint meanwhile neither ends nor starts an animation. */
+export const pictured = new WeakSet<Element>();
+
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();
 

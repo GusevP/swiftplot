@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 
 import {
   animate,
@@ -17,12 +17,14 @@ import {
   linked,
   log,
   onClick,
+  onHover,
   onLayout,
   plot,
   rule,
   stack,
   sync,
   time,
+  toBlob,
   tooltip,
   whenSettled,
   zone,
@@ -31,9 +33,10 @@ import {
 import type { Feature, Internals, Mark, Options } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { lineChart } from '../src/charts/index.js';
+import { geometry } from '../src/features/geometry.js';
 import { settles, unprinted } from '../src/features/unprinted.js';
 import { navigator } from '../src/features/navigator.js';
-import { host, nextFrame, press as pressRoot, shows, tipBoxOf, twoFrames } from './helpers.js';
+import { decode, host, hover, nextFrame, press as pressRoot, shows, tipBoxOf, twoFrames } from './helpers.js';
 
 const [RED, GREEN, BLUE] = ['#ff0000', '#00ff00', '#0000ff'];
 const slope = (label?: string) => line({ x: [0, 10], y: [0, 1], color: RED, width: 4, label });
@@ -1622,5 +1625,151 @@ test('a key in the frame of a turn of the wheel starts from what the wheel asked
     got.press(1, 'ArrowRight');
     await twoFrames();
     expect(onViewChange, JSON.stringify(react)).toHaveBeenCalledTimes(1);
+  }
+});
+
+const plotOf = (el: HTMLElement) => {
+  const c = el.querySelector('canvas')!;
+  return c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+};
+const pictureOf = async (chart: Parameters<typeof toBlob>[0]) =>
+  (await decode(await toBlob(chart, { scale: 1 }))).all;
+const alike = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>
+  a.length === b.length && a.every((v, i) => v === b[i]);
+const SHOWN = {
+  view: { x: [2, 6] as [number, number] },
+  x: { domain: [0, 10] as [number, number], label: 'Day' },
+};
+const plain = (options: Partial<Options> = {}) => pictureOf(made({ use: [] as Feature[], ...options }).chart);
+
+test('the PNG is that of the chart without a strip, and the chart on the page stays as it was', async () => {
+  const marks = [slope('named'), dots({ x: [4], y: [0.5], r: [6], color: BLUE })];
+  const { el, c, chart, shown, stain, stained } = made({ ...SHOWN, marks, use: [legend(), navigator()] });
+  const axis = () => [...el.querySelectorAll('div')].map(d => d.style.cssText + d.textContent).join('|');
+  const hits = () =>
+    JSON.stringify(
+      Array.from({ length: 60 }, (_, i) => c.hit(150, i * 5, 20)).map(h => h && [h.x, h.y, h.distance]),
+    );
+  expect(hits()).toMatch(/\d/);
+  const was = [JSON.stringify(c.margin()), axis(), hits()];
+  const live = plotOf(el);
+  stain();
+  const picture = await pictureOf(chart);
+  expect(alike(picture, await plain({ ...SHOWN, marks, use: [legend()] }))).toBe(true);
+  expect([JSON.stringify(c.margin()), axis(), hits()]).toEqual(was);
+  expect(alike(plotOf(el), live)).toBe(true);
+  expect(shown()).toBe(true);
+  expect(stained()).toBe(true);
+});
+
+test('a chart too low for its strip gives the picture it shows', async () => {
+  const { chart, shown } = made({ height: 120 });
+  expect(shown()).toBe(false);
+  expect(alike(await pictureOf(chart), await plain({ height: 120 }))).toBe(true);
+});
+
+test('the app hears nothing of the PNG, and a tooltip and a selection stay', async () => {
+  const heard = vi.fn();
+  const { el, c, chart } = made({
+    ...SHOWN,
+    marks: [slope('named')],
+    selected: [{ id: 'named', rows: [1] }],
+    onViewChange: heard,
+    use: [
+      navigator(),
+      onLayout(heard),
+      onHover(heard),
+      onClick(heard),
+      brush({ onSelect: heard }),
+      geometry(heard),
+      tooltip({ mode: 'x', title: String, value: String }),
+    ],
+  });
+  hover(el, 150, 100);
+  await twoFrames();
+  const tip = tipBoxOf(el)!;
+  expect(shows(tip)).toBe(true);
+  const [css, live] = [tip.style.cssText, plotOf(el)];
+  expect(heard).toHaveBeenCalled();
+  heard.mockClear();
+  await toBlob(chart);
+  await twoFrames();
+  expect(heard).not.toHaveBeenCalled();
+  expect(tip.style.cssText).toBe(css);
+  expect(c.windowed('x')).toBe(true);
+  expect(alike(plotOf(el), live)).toBe(true);
+});
+
+const bars = (y: number) => [bar({ x1: [1, 6], x2: [4, 9], y1: [0, 0], y2: [y, 1 - y], color: RED })];
+test.each<[string, Parameters<typeof animate>[0], ((y: number) => Mark[])?]>([
+  ['an entrance that uncovers', {}],
+  ['an entrance that fades', { enter: 'fade' }],
+  ['a cross-fade', {}, y => [line({ x: [0, 10], y: [y, y], color: RED, width: 4 })]],
+  ['a move', {}, bars],
+])('%s goes on through the PNG, which prints its end', async (_, how, change) => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  const first = change?.(0.2) ?? bars(0.2);
+  const last = change?.(0.7) ?? first;
+  for (const wait of [0, 100]) {
+    const { el, c, chart } = made({ marks: first, use: [animate({ duration: 600, ...how }), navigator()] });
+    if (change) {
+      vi.advanceTimersByTime(700);
+      chart.update({ marks: last });
+    }
+    vi.advanceTimersByTime(wait);
+    const live = plotOf(el);
+    const end = await plain({ marks: last });
+    for (let i = 0; i < 2; i++) {
+      expect(alike(await pictureOf(chart), end), `${wait}`).toBe(true);
+      expect(alike(plotOf(el), live), `${wait}`).toBe(true);
+    }
+    expect(settles.get(c)?.()).toBeInstanceOf(Promise);
+    vi.advanceTimersByTime(200);
+    const later = plotOf(el);
+    expect(alike(later, live)).toBe(false);
+    vi.advanceTimersByTime(700);
+    expect(settles.get(c)?.()).toBeUndefined();
+    const still = plotOf(made({ marks: last }).el);
+    expect(alike(later, still)).toBe(false);
+    expect(alike(plotOf(el), still)).toBe(true);
+  }
+});
+
+test('a paint that throws, or a picture too large, leaves the chart as it was, also part-way through an entrance', async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+  let breaks = 0;
+  const failing: Mark = {
+    type: 'failing',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => ({
+      paint: () => {
+        if (breaks && breaks--) throw new Error('paint failed');
+      },
+    }),
+  };
+  const { el, c, chart, shown } = made({
+    marks: [slope(), failing],
+    use: [animate({ duration: 600 }), navigator()],
+  });
+  for (const wait of [100, 700]) {
+    vi.advanceTimersByTime(wait);
+    const [live, margin] = [plotOf(el), c.margin()];
+    const same = () => {
+      expect(c.margin()).toEqual(margin);
+      expect(shown()).toBe(true);
+      expect(alike(plotOf(el), live), `${wait}`).toBe(true);
+    };
+    breaks = 1;
+    await expect(toBlob(chart)).rejects.toThrow('paint failed');
+    expect(breaks).toBe(0);
+    same();
+    await expect(toBlob(chart, { scale: 1e6 })).rejects.toThrow('the picture would be');
+    same();
   }
 });

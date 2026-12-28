@@ -1,7 +1,7 @@
 import { context } from '../blank.js';
 import type { Feature, Painter } from '../types.js';
 import { kinded } from './kinds.js';
-import { EASE, eases, moves, repaints, replays, settles, WAIT } from './unprinted.js';
+import { EASE, eases, moves, pictured, repaints, replays, settles, WAIT } from './unprinted.js';
 
 // A move falls back to the cross-fade when one repaint of the chart takes longer than this, in ms.
 const REPAINT_BUDGET = 6;
@@ -44,6 +44,9 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     let entered = false;
     let entering = false;
     let moving = false;
+    // How far a move had come when a layout for toBlob() took the shapes it moves from: it cross-fades from there.
+    let at = 0;
+    let cut: number | undefined;
     let shown: (() => void) | undefined;
     let jump = () => {};
     let ended: Promise<void> | undefined;
@@ -111,7 +114,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       frame = 0;
       entering = false;
       moves.delete(chart);
-      shown = undefined;
+      shown = cut = undefined;
       from.width = to.width = 0;
       try {
         chart.morph(1);
@@ -121,6 +124,7 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     };
     const run = (step: (t: number) => void, drawn = false) => {
       moving = drawn;
+      at = 0;
       const start = win.performance.now();
       const show = (e: number) => {
         step(e);
@@ -144,7 +148,8 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
         if (t < 1) frame = win.requestAnimationFrame(tick);
         else stop();
       };
-      if (!drawn) show(0);
+      if (drawn) shown = () => step(0);
+      else show(0);
       jump = () => tick(Infinity);
       frame = win.requestAnimationFrame(tick);
       if (!entering) moves.set(chart, { duration });
@@ -189,6 +194,16 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
     chart.doc.addEventListener('visibilitychange', hide);
     const painter: Painter = (paint, why) => {
       draw = paint;
+      if (pictured.has(chart.root)) {
+        if (frame && moving) {
+          keep(from);
+          cut = at;
+          moving = false;
+        }
+        paint();
+        if (cut !== undefined) keep(to);
+        return;
+      }
       // A move paints the chart at its next frame, so it is not cut short. Set by a paint: a later feature may have taken them.
       repaints.set(chart, () => (frame && moving ? undefined : painter(draw, 'focus')));
       const fading = !!(easing || wait);
@@ -235,7 +250,13 @@ export function animate({ duration = 300, enter = 'reveal' }: AnimateOptions = {
       keep(from);
       if (!first && chart.morph(0)) {
         draw();
-        if (performance.now() - now < REPAINT_BUDGET) return run(t => (chart.morph(t), draw()), true);
+        if (performance.now() - now < REPAINT_BUDGET)
+          return run(t => {
+            at = t;
+            if (cut !== undefined) return fade((t - cut) / (1 - cut));
+            chart.morph(t);
+            draw();
+          }, true);
         chart.morph(1);
       }
       draw();

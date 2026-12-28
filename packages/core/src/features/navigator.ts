@@ -27,7 +27,7 @@ import {
   widest,
   zooming,
 } from './pointer.js';
-import { nextFrame, unprinted } from './unprinted.js';
+import { nextFrame, pictured, roomless, unprinted } from './unprinted.js';
 
 const GAP = 8;
 /** The side of a thinned dot in CSS pixels. */
@@ -611,15 +611,27 @@ export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written):
       });
     const view = windowOn(chart, height, given);
     let fits = false;
+    let bare = false;
     let painted: readonly unknown[] = [];
     // The dots' solver, which comes after, takes at most half of what is left.
     keepRoom(chart, 'bottom', ({ top, bottom }) => {
+      if (bare) return 0;
       fits =
         chart.frame() === 'axes' &&
         chart.size().height - top - bottom >= 3 * height + GAP &&
         dataOf(chart.listed()).some(k => k.points > 0);
       return fits ? height + GAP : 0;
     });
+    const lay = (without: boolean) => {
+      bare = without;
+      pictured.add(chart.root);
+      try {
+        chart.relay();
+      } finally {
+        pictured.delete(chart.root);
+      }
+    };
+    roomless.set(chart.root, () => (fits ? lay : undefined));
     return {
       update() {
         canvas.style.display = fits ? '' : 'none';
@@ -640,6 +652,7 @@ export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written):
         paint(chart, ctx, W, H, dpr);
       },
       destroy() {
+        roomless.delete(chart.root);
         view.destroy();
         canvas.remove();
       },
