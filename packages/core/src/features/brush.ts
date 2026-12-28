@@ -183,7 +183,12 @@ export function brush(b: BrushOptions = {}): Feature {
     const up = (e: PointerEvent) => {
       if (e.pointerId !== from?.id) return;
       if (from.wait || from.dropped) return end();
-      move(e);
+      try {
+        move(e);
+      } catch (error) {
+        end();
+        throw error;
+      }
       if (!from) return;
       const kept = from.drawn && box;
       end();

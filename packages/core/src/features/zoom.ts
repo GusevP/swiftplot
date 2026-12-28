@@ -28,9 +28,9 @@ export type ZoomOptions = {
    * is in use. 'pan' takes every mouse drag, so a brush() beside it gets none.
    */
   drag?: 'pan' | 'shift' | false;
-  /** The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis. */
+  /** The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing. */
   min?: number;
-  /** The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is. */
+  /** The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is. */
   max?: number;
 };
 

@@ -443,9 +443,9 @@ or a double tap shows the whole domain again. On a touch screen two fingers pinc
 - `wheel: 'plain'` zooms on a plain wheel, and `wheel: false` not on the wheel at all.
 - `drag: 'shift'` pans only with shift held.
 - `min` and `max` limit the x span a gesture reaches, in axis units (milliseconds on a time axis): `min` the narrowest
-  the wheel, a pinch, `brush({ zoom: true })` and a navigator's handles and keys show, `max` the widest the wheel, a
-  pinch and the navigator's handles and keys zoom out to. A view already past a limit, such as the whole domain at first
-  or after a double click, stays until a gesture moves back inside it.
+  the wheel, a pinch, `brush({ zoom: true })` and the two handles of a navigator show, `max` the widest the wheel, a
+  pinch and those handles zoom out to. They need x among the `axes`. A view already past a limit, such as the whole
+  domain at first or after a double click, stays until a gesture moves back inside it.
   [Candlesticks with zoom](/examples/candlesticks-zoom) zooms in to three days at most.
 
 On bars lying down, `horizontal: true` on `barChart`, zoom and brush act on y, the axis of the categories, where

@@ -382,6 +382,29 @@ test('what the app does as the old range clears holds for the new one: a moved p
   }
 });
 
+test('an app that throws as a lift clears the range shown leaves no finger held', () => {
+  const m = made();
+  select(m);
+  hold(m);
+  expect(m.send('contextmenu')).toBe(true);
+  m.onSelect.mockImplementationOnce(() => {
+    throw new Error('app');
+  });
+  const caught = vi.fn((e: ErrorEvent) => e.preventDefault());
+  window.addEventListener('error', caught);
+  try {
+    press(m.el, 'pointerup', 36, 50, FIRST);
+  } finally {
+    window.removeEventListener('error', caught);
+  }
+  expect(caught).toHaveBeenCalledTimes(1);
+  expect(m.onSelect).toHaveBeenLastCalledWith(null);
+  expect(m.send('contextmenu')).toBe(false);
+  expect(m.send('touchmove')).toBe(false);
+  select(m, 40, 80);
+  expect(m.x()).toEqual([3, 7]);
+});
+
 test('a lost focus ends a touch at once, and Escape keeps the page still until its lift', () => {
   const m = made();
   const { el, c, send, shade, onSelect } = m;

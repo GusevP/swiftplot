@@ -829,11 +829,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -3537,11 +3537,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -6053,11 +6053,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -8860,11 +8860,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -13726,11 +13726,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -16024,11 +16024,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -17177,11 +17177,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and the two handles of a navigator reach, in axis units: milliseconds on a time axis. Without x in `axes` it does nothing.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and the two handles of a navigator reach, in axis units; without x in `axes` it does nothing. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
