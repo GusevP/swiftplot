@@ -513,3 +513,26 @@ test('a pen that rests while two fingers pinch pans only once it has moved far e
   vi.advanceTimersByTime(50);
   expect(c.view().x).toEqual(pinched);
 });
+
+test('a pan starts from the window shown when it starts, not from the one at its press', () => {
+  const { el, c, root } = made({}, {}, () => [zoom()]);
+  press(el, 'pointerdown', 60, 50);
+  root.dispatchEvent(
+    new WheelEvent('wheel', {
+      ...at(el, 60, 50),
+      deltaY: -300,
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  vi.advanceTimersByTime(50);
+  const [lo, hi] = c.view().x;
+  expect(hi - lo).toBeLessThan(9);
+  press(el, 'pointermove', 50, 50);
+  vi.advanceTimersByTime(50);
+  const [from, to] = c.view().x;
+  expect(to - from).toBeCloseTo(hi - lo);
+  expect(from).toBeCloseTo(lo + (hi - lo) / 10);
+  press(el, 'pointerup', 50, 50);
+});

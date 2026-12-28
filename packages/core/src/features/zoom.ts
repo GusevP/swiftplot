@@ -125,7 +125,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
       const { px, py } = locate(e);
       const [dx, dy] = [px - from.x, py - from.y];
       if (!from.live && Math.hypot(dx, dy) < SLOP_PX) return;
-      from.live = true;
+      // From what is shown by now: a wheel or a pinch may have zoomed since the press.
+      if (!from.live) Object.assign(from, { live: true, view: shown() });
       hold(chart, 'pan');
       const want: Window = {};
       if (sides.includes('x')) {
