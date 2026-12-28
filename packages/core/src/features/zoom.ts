@@ -60,7 +60,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       pending = undefined;
       if (want !== undefined) chart.propose(want);
     };
-    zooming.set(chart, () => (cancel?.(), flush()));
+    if (sides.includes('x')) zooming.set(chart, () => (cancel?.(), flush()));
     const ask = (want: Window | null) => {
       pending = want;
       cancel ??= nextFrame(win, flush);
@@ -266,7 +266,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         unhold(chart, 'zoom');
         narrowest.delete(chart);
         widest.delete(chart);
-        zooming.delete(chart);
+        if (sides.includes('x')) zooming.delete(chart);
         root.removeEventListener('wheel', wheel);
         root.removeEventListener('pointerdown', down);
         root.removeEventListener('dblclick', reset);

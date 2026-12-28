@@ -1595,6 +1595,18 @@ test('a key in the frame of a turn of the wheel starts from what the wheel asked
   await twoFrames();
   expect(both.onViewChange).toHaveBeenCalledTimes(5);
 
+  const [byX, byY] = [zoom({ wheel: 'plain' }), zoom({ wheel: 'ctrl', axes: 'y' })];
+  for (const zooms of [
+    [byX, byY],
+    [byY, byX],
+  ]) {
+    const two = keyed({ ...VIEW, use: [...zooms, navigator()] });
+    wheel(two.c);
+    two.press(1, 'ArrowRight');
+    await twoFrames();
+    two.at(lo + 0.1, hi + 0.1);
+  }
+
   const live = keyed({ ...upTo(100), view: { x: [10, 20] }, use: [follow(), ...use] });
   wheel(live.c);
   live.press(1, 'End');
