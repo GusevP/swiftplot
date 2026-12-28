@@ -493,7 +493,7 @@ Drag across the chart to zoom into what you mark out, and double-click to see it
 A navigator, which other libraries call a range slider or a brush strip, is a small copy of the whole data under the
 x axis with a window on the part the chart shows. Drag the window to move it, drag an end to resize it, or press beside
 it to bring it there. It works by mouse, touch and keyboard: Tab reaches the window and its two ends, the arrows and
-Page Up and Down move the one in focus, and Home and End take it to the start and the end of the data. It is off until
+Page Up and Down move the one in focus, and Home and End take it as far as it goes. It is off until
 asked for: `navigator: true` on a line, area, bar, scatter, histogram, candlestick or combo chart, `mount()` and
 `<Plot>`, or `navigator()` in the `use` of `plot()`.
 
@@ -512,7 +512,8 @@ React and Vue too; without it the chart logs that it needs the import and is dra
 <GuideExample id="line-navigator" />
 
 - `height` is the strip's, 40 CSS pixels by default. The strip and an 8 px gap come out of the chart's own height, and
-  it is left out where the plot would be under twice as high as the strip.
+  it is left out where that would leave the plot under twice as high as the strip, the room large dots at the edge take
+  not counted, and while there is no data.
 - It shows and moves the same window as `zoom`, `view` and `follow`, and `onViewChange` reports it, but needs none of
   them. `view` gives the part shown at first.
 - The strip draws the chart's own marks, thinned where they are too many for its width, and leaves out hidden series.

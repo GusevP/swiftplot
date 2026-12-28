@@ -79,7 +79,8 @@ const png = () => toBlob(chart.value, { scale: 2 });
 
 `toBlob` takes the picture on screen, which may be a frame of the entrance; a focus on its way in or out is printed as
 settled, at its final dim and with the series it settles on on top, and an entrance or a cross-fade is printed finished
-while a bar is in its `hoverColor`, which is left out. One `update()` that both drops `hoverColor` and changes the data,
+while a bar is in its `hoverColor`, which is left out. A chart that shows a [navigator](/guides/interaction#navigator)
+is printed as its animation ends, whatever runs on screen. One `update()` that both drops `hoverColor` and changes the data,
 with the pointer resting on a bar, can still cross-fade from the old colour: await `whenSettled` before the export then.
 To capture the page with another tool, such
 as `dom-to-image` or a test's screenshot, await `whenSettled(target)` from `swiftplot` first: it takes what `toBlob`

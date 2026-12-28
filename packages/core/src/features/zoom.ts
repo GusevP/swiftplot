@@ -101,10 +101,9 @@ export function zoom(z: ZoomOptions = {}): Feature {
           id: number;
           x: number;
           y: number;
-          view: Shown;
+          view?: Shown;
           w: number;
           h: number;
-          live?: boolean;
           lift?: Shown & { dy: number };
         }
       | undefined;
@@ -114,7 +113,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       if (shift && !e.shiftKey) return;
       const { px, py, over, w, h } = locate(e);
       if (!over) return;
-      from = { id: e.pointerId, x: px, y: py, view: shown(), w, h };
+      from = { id: e.pointerId, x: px, y: py, w, h };
       doc.addEventListener('pointermove', move, true);
       doc.addEventListener('pointerup', up, true);
       doc.addEventListener('pointercancel', up, true);
@@ -124,13 +123,13 @@ export function zoom(z: ZoomOptions = {}): Feature {
       if (!from || e.pointerId !== from.id) return;
       const { px, py } = locate(e);
       const [dx, dy] = [px - from.x, py - from.y];
-      if (!from.live && Math.hypot(dx, dy) < SLOP_PX) return;
-      // From what is shown by now: a wheel or a pinch may have zoomed since the press.
-      if (!from.live) Object.assign(from, { live: true, view: shown() });
+      if (!from.view && Math.hypot(dx, dy) < SLOP_PX) return;
+      // From here and not from the press: a wheel or a pinch may have zoomed since.
+      const view = (from.view ??= shown());
       hold(chart, 'pan');
       const want: Window = {};
       if (sides.includes('x')) {
-        const [lo, hi] = from.view.x;
+        const [lo, hi] = view.x;
         const shift = (-dx * (hi - lo)) / from.w;
         want.x = [lo + shift, hi + shift];
       }
@@ -140,7 +139,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
         // height beyond the threshold counts, from the spans shown at that moment, both y axes together.
         if (both && !from.lift && Math.abs(dy) >= LEVEL_PX)
           from.lift = { ...shown(), dy: Math.sign(dy) * LEVEL_PX };
-        const base = both ? from.lift : { ...from.view, y2: undefined, dy: 0 };
+        const base = both ? from.lift : { ...view, y2: undefined, dy: 0 };
         for (const k of ['y', 'y2'] as const) {
           const s = base?.[k];
           if (!s) continue;
