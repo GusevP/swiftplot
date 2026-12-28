@@ -466,6 +466,21 @@ test('bars and candles wholly above or below the y domain draw nothing and bridg
     }
 });
 
+test('a flat candle under another in its column keeps its pixel', () => {
+  const n = 4000;
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  const v = x.map(i => (i % 2 ? 0.75 : 0.25));
+  const { data, canvas } = made({
+    marks: [candlestick({ x, open: v, close: v, high: v, low: v, color: RED })],
+    x: { domain: [0, n], label: '' },
+  });
+  const { width: w, height: h } = canvas();
+  const row = Math.round(h * 0.75);
+  const alpha = (y: number) => data()[(y * w + Math.floor(w / 2)) * 4 + 3];
+  expect(alpha(row)).toBe(255);
+  expect(alpha(row + 1)).toBe(0);
+});
+
 test('few candles in a narrow domain are drawn as they are', () => {
   const n = 4000;
   const x = Float64Array.from({ length: n }, (_, i) => i);

@@ -76,14 +76,16 @@ function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W, height: H }: View
   let n = 0;
   for (let i = 0; i < x!.length; i++) {
     const [a, b] = [Math.round(oy - high![i]! * ky), Math.round(oy - low![i]! * ky)];
+    // A flat candle is a pixel high.
+    const t = Math.min(a, b);
+    const u = Math.max(a, b, t + 1);
     const px = ox + x![i]! * kx;
     if (!(px >= 0 && px <= W && [a, b, open![i], close[i]].every(Number.isFinite))) continue;
-    // A flat candle is still a pixel high.
-    if (Math.max(a, b, Math.min(a, b) + 1) <= 0 || Math.min(a, b) >= H) continue;
+    if (u <= 0 || t >= H) continue;
     n++;
     const at = Math.min(W - 1, Math.round(px));
-    tops[at] = Math.min(tops[at]!, a, b);
-    bottoms[at] = Math.max(bottoms[at]!, a, b);
+    tops[at] = Math.min(tops[at]!, t);
+    bottoms[at] = Math.max(bottoms[at]!, u);
     if (first[at]! < 0) first[at] = last[at] = i;
     else if (x![i]! < x![first[at]!]!) first[at] = i;
     else if (x![i]! >= x![last[at]!]!) last[at] = i;
@@ -93,7 +95,7 @@ function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W, height: H }: View
   for (let at = 0; at < W; at++) {
     if (first[at]! < 0) continue;
     const color = close[last[at]!]! < open![first[at]!]! ? down : up;
-    pathOf(paths, color).rect(at, tops[at]!, 1, Math.max(1, bottoms[at]! - tops[at]!));
+    pathOf(paths, color).rect(at, tops[at]!, 1, bottoms[at]! - tops[at]!);
   }
   fill(ctx, paths);
   return true;
