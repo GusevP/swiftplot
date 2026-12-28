@@ -1,5 +1,15 @@
 import type { Feature, Span } from '../types.js';
-import { fittedWidth, locate, narrowest, reach, settle, SLOP_PX, unselect, widthOf } from './pointer.js';
+import {
+  fittedWidth,
+  hold,
+  locate,
+  narrowest,
+  reach,
+  settle,
+  SLOP_PX,
+  unselect,
+  widthOf,
+} from './pointer.js';
 import { unprinted } from './unprinted.js';
 
 /** A drag over the plot marks out a range on x, y or both, which is reported on release and, with `zoom`, shown. */
@@ -60,7 +70,7 @@ export function brush(b: BrushOptions = {}): Feature {
       const y = Math.min(Math.max(py, t), btm);
       const [dx, dy] = [bx ? x - from.x : 0, by ? y - from.y : 0];
       if (!box && Math.hypot(dx, dy) < SLOP_PX) return;
-      drag.active = true;
+      hold(chart, 'brush');
       box = {
         left: bx ? Math.min(from.x, x) : l,
         right: bx ? Math.max(from.x, x) : r,
@@ -90,7 +100,7 @@ export function brush(b: BrushOptions = {}): Feature {
       doc.removeEventListener('pointercancel', cancel, true);
       doc.removeEventListener('keydown', key, true);
       doc.removeEventListener('selectstart', unselect, true);
-      if (drag.active) settling = settle(chart);
+      if (drag.active) settling = settle(chart, 'brush');
     };
     const cancel = (e: PointerEvent) => {
       if (e.pointerId !== from?.id) return;

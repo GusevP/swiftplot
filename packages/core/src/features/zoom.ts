@@ -3,6 +3,7 @@ import { nextFrame } from './unprinted.js';
 import {
   DOUBLE_TAP_MS,
   DOUBLE_TAP_PX,
+  hold,
   limited,
   locate as where,
   narrowest,
@@ -113,7 +114,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       const { px, py } = locate(e);
       const [dx, dy] = [px - from.x, py - from.y];
       if (!drag.active && Math.hypot(dx, dy) < SLOP_PX) return;
-      drag.active = true;
+      hold(chart, 'zoom');
       const want: Window = {};
       if (sides.includes('x')) {
         const [lo, hi] = from.view.x;
@@ -148,10 +149,10 @@ export function zoom(z: ZoomOptions = {}): Feature {
       end();
       if (drag.active) settle();
     };
-    const settle = () => (settling = release(chart));
+    const settle = () => (settling = release(chart, 'zoom'));
     const engage = () => {
       win.clearTimeout(settling);
-      drag.active = true;
+      hold(chart, 'zoom');
     };
     const whole = () => ask(sides.length === 2 ? null : { [sides[0]!]: undefined });
     const reset = (e: MouseEvent) => {

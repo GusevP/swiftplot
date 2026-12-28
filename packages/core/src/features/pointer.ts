@@ -9,9 +9,20 @@ export const TAP_MS = 500;
 
 export const unselect = (e: Event) => e.preventDefault();
 
-/** Clears `drag.active` after the click the browser sends for this release, which a drag must not count as one. */
-export const settle = (chart: Internals) =>
+/** Which features drag on a chart now: `drag.active` holds until the last has settled. */
+const holders = new WeakMap<Internals, Set<string>>();
+export const hold = (chart: Internals, by: string) => {
+  const all = holders.get(chart) ?? new Set();
+  holders.set(chart, all.add(by));
+  chart.drag.active = true;
+};
+
+/** Lets go of `drag.active` after the click the browser sends for this release, which a drag must not count as one. */
+export const settle = (chart: Internals, by: string) =>
   chart.win.setTimeout(() => {
+    const all = holders.get(chart);
+    all?.delete(by);
+    if (all?.size) return;
     chart.drag.active = false;
     chart.sync();
   }, 0);

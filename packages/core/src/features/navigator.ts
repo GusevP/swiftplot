@@ -9,6 +9,7 @@ import {
   claimed,
   DOUBLE_TAP_MS,
   DOUBLE_TAP_PX,
+  hold,
   limited,
   narrowest,
   position,
@@ -261,7 +262,8 @@ function windowOn(chart: Internals, height: number) {
     cancel = undefined;
     const want = pending;
     pending = undefined;
-    if (want) chart.propose(want);
+    // A chart with no room does not tell its features, so this may be the first sign of it.
+    if (want && chart.laid()) chart.propose(want);
   };
   const ask = (x: Span | undefined) => {
     pending = { x };
@@ -269,64 +271,70 @@ function windowOn(chart: Internals, height: number) {
   };
 
   // In axis values, as the data can grow under a drag. `was` is what an Escape puts back.
-  let from:
-    | {
-        id: number;
-        touch: boolean;
-        t: number;
-        px: number;
-        part: Part;
-        at: number;
-        x: Span;
-        was: Span | undefined;
-      }
-    | undefined;
+  type Press = {
+    id: number;
+    touch: boolean;
+    t: number;
+    px: number;
+    part: Part;
+    at: number;
+    x: Span;
+    was: Span | undefined;
+    up: boolean;
+  };
+  let from: Press | undefined;
   let [live, dropped] = [false, false];
-  let last: number | undefined;
+  let last = 0;
   let settling = 0;
   let tapped: { px: number; t: number } | undefined;
 
+  const ascends = () => chart.domain().x[1] > chart.domain().x[0];
   const move = (e: PointerEvent) => {
     // A lift where the hand last was is no move, though data that came since put other values under it.
     if (!from || dropped || e.pointerId !== from.id || e.clientX === last) return;
+    if (!chart.laid() || from.up !== ascends()) return leave();
     if (!live) {
       if (Math.abs(e.clientX - from.px) < SLOP_PX) return;
-      begin();
+      begin(from);
     }
     last = e.clientX;
-    const shift = shareOf(e) - shares([from.at, from.at])[0];
-    const [a, b] = shares(from.x);
+    // What the press took hold of goes under the hand; the rest is the window at the press as the data now has it, and
+    // the whole where there was none.
+    const base = from.was ? chart.fit({ x: from.x }).x : chart.domain().x;
+    const [a, b] = shares(base);
     const size = b - a;
-    if (from.part === 'window' || from.part === 'outside') {
-      const to = Math.max(0, Math.min(1 - size, a + shift));
-      return want(to, to + size);
-    }
     const end = from.part === 'end';
-    const asked = end ? Math.min(1, b + shift) - a : b - Math.max(0, a + shift);
+    const [edge, at] = shares([from.x[end ? 1 : 0], from.at]);
+    const to = shareOf(e) + edge - at;
+    if (from.part === 'window' || from.part === 'outside') {
+      const start = Math.max(0, Math.min(1 - size, to));
+      return want(start, start + size);
+    }
+    const asked = end ? Math.min(1, to) - a : b - Math.max(0, to);
     const k = limited(
       chart,
-      from.x,
+      base,
       Math.max(asked, Math.min(1 / wide(), size)) / size,
       narrowest.get(chart),
       widest.get(chart),
       end ? 0 : 1,
-      from.x[end ? 0 : 1],
+      base[end ? 0 : 1],
     );
     if (end) want(a, a + size * k);
     else want(b - size * k, b);
   };
   const want = (a: number, b: number) =>
     ask(a <= EDGE && b >= 1 - EDGE ? undefined : [valueAt(a), valueAt(b)]);
-  const begin = () => {
+  /** Starts the drag; a press outside takes the window to it first, which the caller asks for. */
+  const begin = (press: Press) => {
     live = true;
     win.clearTimeout(settling);
-    drag.active = true;
-    if (from!.part !== 'outside') return;
-    const [a, b] = shares(from!.x);
-    const at = shares([from!.at, from!.at])[0];
+    hold(chart, 'navigator');
+    if (press.part !== 'outside') return;
+    const [a, b] = shares(press.x);
+    const [at] = shares([press.at, press.at]);
     const to = Math.max(0, Math.min(1 - (b - a), at - (b - a) / 2));
-    from!.x = [valueAt(to), valueAt(to + b - a)];
-    ask(from!.x);
+    press.x = [valueAt(to), valueAt(to + b - a)];
   };
   const down = (e: PointerEvent) => {
     if (from || e.button !== 0) return;
@@ -343,13 +351,16 @@ function windowOn(chart: Internals, height: number) {
       at: valueAt(shareOf(e)),
       x,
       was: chart.windowed('x') ? x : undefined,
+      up: ascends(),
     };
     live = dropped = false;
-    last = undefined;
-    if (touch) claimed.set(chart, new Set([e.pointerId]));
+    last = e.clientX;
+    if (touch) claimed.set(chart, (claimed.get(chart) ?? new Set()).add(e.pointerId));
     listen('addEventListener');
     // A finger may be there to scroll the page, which its first move or its lift tells.
-    if (part === 'outside' && !touch) begin();
+    if (part !== 'outside' || touch) return;
+    begin(from);
+    ask(from.x);
   };
   const listen = (on: 'addEventListener' | 'removeEventListener') => {
     doc[on]('pointermove', move as EventListener, true);
@@ -362,18 +373,23 @@ function windowOn(chart: Internals, height: number) {
   };
   const end = () => {
     if (!from) return;
+    claimed.get(chart)?.delete(from.id);
     from = undefined;
-    claimed.delete(chart);
     listen('removeEventListener');
-    if (live) settling = settle(chart);
+    if (live) settling = settle(chart, 'navigator');
     // At once, so that follow(), which looks a frame after the lift, sees where the window was left.
     flush();
   };
+  /** Ends the press and drops what it asked for last. */
+  const leave = () => {
+    pending = undefined;
+    end();
+  };
   const abandon = () => {
-    if (!live || dropped) return;
+    if (!from || dropped) return;
     dropped = true;
     pending = undefined;
-    chart.propose({ x: from!.was });
+    if (live && chart.laid()) chart.propose({ x: from.was });
   };
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') abandon();
@@ -384,19 +400,24 @@ function windowOn(chart: Internals, height: number) {
     end();
   };
   const menu = (e: Event) => {
-    if (from!.touch) e.preventDefault();
+    if (from?.touch) e.preventDefault();
     else end();
   };
   const up = (e: PointerEvent) => {
-    if (e.pointerId !== from?.id) return;
+    const press = from;
+    if (!press || e.pointerId !== press.id) return;
     move(e);
-    const { touch, px, part } = from;
+    const still = press.touch && !live && !dropped;
     const now = performance.now();
-    const tap = touch && !live && now - from.t < TAP_MS;
+    const tap = still && now - press.t < TAP_MS;
+    const { px } = press;
     const again = tap && tapped && now - tapped.t < DOUBLE_TAP_MS && Math.abs(px - tapped.px) < DOUBLE_TAP_PX;
     tapped = tap && !again ? { px, t: now } : undefined;
     if (again) ask(undefined);
-    else if (tap && part === 'outside') begin();
+    else if (still && press.part === 'outside') {
+      begin(press);
+      ask(press.x);
+    }
     end();
   };
   const whole = () => ask(undefined);
@@ -415,11 +436,8 @@ function windowOn(chart: Internals, height: number) {
     /** Puts the window where the chart's is, or takes it away. */
     place(shown: boolean) {
       box.style.display = shown ? '' : 'none';
-      if (!shown) {
-        // Dropped, as the app must not hear of a window inside an update.
-        pending = undefined;
-        return end();
-      }
+      // Dropped, as the app must not hear of a window inside an update.
+      if (!shown) return leave();
       const { left } = chart.margin();
       const w = wide();
       const [a, b] = shares().map(t => t * w) as Span;
@@ -435,10 +453,8 @@ function windowOn(chart: Internals, height: number) {
       handles.forEach((e, i) => (put(e, (i ? b : a) - 4, 8).background = surface));
     },
     destroy() {
-      pending = undefined;
+      leave();
       cancel?.();
-      cancel = undefined;
-      end();
       win.clearTimeout(settling);
       if (live) drag.active = false;
       box.remove();
