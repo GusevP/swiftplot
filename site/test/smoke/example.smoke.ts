@@ -242,7 +242,7 @@ test('a tab keeps what the reader switched where its data takes it, and nothing 
   await page.getByRole('switch', { name: 'Values' }).check();
   await page.getByRole('switch', { name: 'Values' }).uncheck();
   await expect(tab('Below zero')).toHaveAttribute('href', '/examples/bar-negative?grid=false&tooltip=false');
-  await expect(tab('Written values')).toHaveAttribute('href', '/examples/bar-labels?grid=false');
+  await expect(tab('Written values')).toHaveAttribute('href', '/examples/bar-labels');
 
   await tab('One series').click();
   await expect(page).toHaveURL(/\/examples\/bar-from-rows\?/);
@@ -276,11 +276,11 @@ test('the switches of /examples/bar-counts tick its counts as its notes say', as
   const ticks = () => yTicks(plot(page)).then(t => t.map(Number).sort((a, b) => a - b));
   await page.goto('/examples/bar-counts');
   await expect.poll(ticks).toEqual([0, 1, 2, 3]);
-  await page.getByLabel('Whole numbers').uncheck();
+  await page.getByLabel('Ticks for a count').uncheck();
   await expect.poll(ticks).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3]);
   await segment(page, 'Counts', 'large').check();
   await expect.poll(ticks).toEqual([0, 20, 40, 60, 80, 100, 120, 140, 160, 180]);
-  await page.getByLabel('At most 5 ticks').check();
+  await page.getByLabel('Ticks for a count').check();
   await expect.poll(ticks).toEqual([0, 50, 100, 150, 200]);
   expect(errors).toEqual([]);
 });

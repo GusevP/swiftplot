@@ -450,7 +450,7 @@ describe('what a tab takes over', () => {
   });
 
   test('not one of another kind or with other values', () => {
-    expect(keys('bar-grouped', 'bar-labels')).toEqual(['stack', 'text', 'legend', 'maxBarWidth', 'grid']);
+    expect(keys('bar-grouped', 'bar-labels')).toEqual(['stack', 'text', 'legend', 'maxBarWidth']);
     expect(keys('bar-labels', 'bar-rotated')).not.toContain('xAxis.rotate');
   });
 

@@ -45,7 +45,9 @@ const options = !definition
       ...(definition.kind === 'plot'
         ? []
         : entries.filter(e => e.name === 'data').map(entry => ({ page: definition.chart, entry, lines: entry.lines.filter(rows) }))),
-      ...join([definition], pages, api).get(definition.id)!,
+      ...join([definition], pages, api)
+        .get(definition.id)!
+        .filter(u => definition.kind === 'plot' || u.entry.name !== 'data'),
     ];
 
 const seeAlso = (shown.see ?? []).flatMap(id => listed.filter(e => e.id === id));

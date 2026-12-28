@@ -431,7 +431,7 @@ describe('join()', () => {
       [
         'histogram',
         'histogramChart',
-        ['xAxis.label', 'colors', 'bins', 'cumulative', 'xAxis.ticks', 'grid', 'tooltip', 'zoom'],
+        ['xAxis.label', 'colors', 'bins', 'xAxis.ticks', 'cumulative', 'grid', 'tooltip', 'zoom'],
       ],
       [
         'box-plot',

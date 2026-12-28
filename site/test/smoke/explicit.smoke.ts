@@ -16,7 +16,6 @@ const code = '[data-scope] code[data-live]:visible';
 // The brushed axes show only once a drag is made, which the brush tests in plot.smoke.ts do.
 // A live chart never settles; its own test in plot.smoke.ts checks that it moves.
 // A tooltip, a crosshair, a loupe, hoverColor, reach and hit show only on hover, and zoom changes nothing until a gesture is made.
-// The large counts of bar-counts, which the switch before Whole numbers shows, have whole ticks either way.
 const still = (id: string, key: string) =>
   key === 'tooltip' ||
   key === 'crosshair' ||
@@ -28,7 +27,6 @@ const still = (id: string, key: string) =>
   key.endsWith('.hit') ||
   (id === 'plot-last-dot' && key === 'tip') ||
   (id === 'line-brush' && key === 'axes') ||
-  (id === 'bar-counts' && key === 'yAxis.integer') ||
   key === 'zoom';
 const quiet = (id: string, s: Switch | PlotSwitch) =>
   still(id, switchKey(s)) || (s.sets !== undefined && targetsOf(s).every(t => still(id, t)));

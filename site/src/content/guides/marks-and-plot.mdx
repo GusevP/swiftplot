@@ -215,7 +215,7 @@ are not in the data.
 
 A label written inside a bar is white on a dark colour and the light theme's text, `#667`, on a light one, judged on
 the bar's own colour as painted; so are the labels inside a slice, a funnel stage, a treemap cell and a sunburst ring.
-In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis and the grid are hidden;
+In [Values written on bars](/examples/bar-labels) the labels carry the numbers, so the y axis is hidden, its grid lines with it;
 its Stack switch shows one total a quarter:
 
 ```js
@@ -224,7 +224,6 @@ barChart(el, {
   y: ['online', 'retail', 'wholesale'],
   text: true,
   yAxis: false,
-  grid: false,
   xAxis: { rotate: -45 },
 });
 ```
@@ -470,7 +469,7 @@ with the values as they are, not their logarithms, or `time()`, in milliseconds;
 does. The labels are the axis' `format`, else numbers in the chart's text, else on `time()` a full date, with the time
 of day on every label when any tick drawn is off midnight. A tick list does not go with `step`, `integer`, `maxTicks`, `unit` or `every`, with
 categories, or on y or y2 with `y2Axis.align: 'zero'`. Where labels touch, give a
-shorter `format`, or `rotate` the x labels. Ticks at the bin edges in [Histogram](/examples/histogram) puts a tick at
+shorter `format`, or `rotate` the x labels. In [Histogram](/examples/histogram), Bins at every 100 ms puts a tick at
 each edge.
 
 An easy chart's `format` also takes `Intl.NumberFormatOptions`, written in the `locale`, else in en-US, for the ticks,

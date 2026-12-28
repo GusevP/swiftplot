@@ -1,7 +1,7 @@
 import { siteColors } from '../codegen/index';
 import { cpu } from './data/cpu';
 import { example } from './define';
-import { call, omit } from './tree';
+import { call } from './tree';
 
 export default example({
   id: 'line-annotated',
@@ -24,7 +24,7 @@ export default example({
       label: 'Gradient fill',
       kind: 'boolean',
       value: true,
-      puts: { on: call('gradient', [0.4, 0]), off: omit },
+      puts: { on: call('gradient', [0.4, 0]), off: false },
     },
   ],
   notes: [

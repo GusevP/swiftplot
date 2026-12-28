@@ -492,6 +492,7 @@ if (el) {
       expect.stringContaining(':bins="20"'),
     ]);
     expect(print('histogram', { bins: '40' })[0]).toContain('    bins: 40,\n');
+    expect(print('histogram', { bins: 'every 100 ms' })[0]).toMatch(/ticks: [^]*bins: /);
     expect(print('histogram', { cumulative: 'share' })[0]).toContain("    cumulative: 'share',\n");
     expect(print('histogram', { cumulative: 'count' })[0]).toContain('    cumulative: true,\n');
 
@@ -787,7 +788,7 @@ if (el) {
       expect.stringContaining(':fill="gradient(0.4, 0)"'),
     ]);
     for (const source of print('line-annotated', { fill: false }))
-      expect(source).not.toMatch(/fill|gradient/);
+      expect(source).toMatch(/fill: false|fill={false}|:fill="false"/);
 
     expect(print('line-brush')).toEqual([
       `import { lineChart } from 'swiftplot/charts';
