@@ -371,7 +371,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -829,11 +829,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -3083,7 +3083,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -3537,11 +3537,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -5595,7 +5595,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -6053,11 +6053,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -8398,7 +8398,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -8860,11 +8860,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -13726,11 +13726,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -14370,7 +14370,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -15570,7 +15570,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -16024,11 +16024,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },
@@ -16719,7 +16719,7 @@
                   "additionalProperties": false
                 },
                 "valueFormat": {
-                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
+                  "description": "The text of x in the tooltip, the live region and the table of a line, area, scatter, combo, histogram or candlestick chart, apart from the ticks, and of horizontal bars' values, and what a navigator tells a screen reader: a function, or on numbers number format options as `format` takes them. Left out, a scatter's or histogram's x is written in `format`, and a line's, area's, combo's or candlestick's title as without either. Dates, text and upright bars throw on options; text and upright bars ignore a function.",
                   "type": "object",
                   "properties": {
                     "localeMatcher": {
@@ -17177,11 +17177,11 @@
                   "enum": [false, "pan", "shift"]
                 },
                 "min": {
-                  "description": "The narrowest x span the wheel, a pinch and `brush({ zoom })` reach, in axis units: milliseconds on a time axis.",
+                  "description": "The narrowest x span the wheel, a pinch, `brush({ zoom })` and a navigator's handles and keys reach, in axis units: milliseconds on a time axis.",
                   "type": "number"
                 },
                 "max": {
-                  "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
+                  "description": "The widest x span the wheel, a pinch and a navigator's handles and keys zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
                 }
               },

@@ -621,6 +621,7 @@ test('only the dots that would show count as a crowd', () => {
   for (const [name, crowd] of [
     ['off y', many(5, 3)],
     ['no radius', many(0.5, 0)],
+    ['an infinite radius', many(0.5, Infinity)],
     ['clear', many(0.5, 3, { alpha: 0 })],
   ] as const) {
     const { at, canvas } = made({ marks: [crowd, big], y: { domain: [0, 1], label: '' } });
@@ -790,6 +791,49 @@ test('Escape and a lost pointer put back the window, or none, before a frame and
         chart.update({ x: { domain: [0, 20], label: '' } });
         expect(x(), name).toEqual(view ? was : [0, 20]);
       }
+});
+
+test('an app that throws as a lost pointer puts the window back leaves the strip free for the next press', async () => {
+  const { send, at, drag, onViewChange } = windowed(VIEW);
+  send('pointerdown', 5);
+  send('pointermove', 7);
+  await nextFrame();
+  onViewChange.mockImplementationOnce(() => {
+    throw new Error('app');
+  });
+  const caught = vi.fn((e: ErrorEvent) => e.preventDefault());
+  window.addEventListener('error', caught);
+  try {
+    send('pointercancel', 7);
+  } finally {
+    window.removeEventListener('error', caught);
+  }
+  expect(caught).toHaveBeenCalledTimes(1);
+  at(4, 6);
+  await drag([5, 6, 7]);
+  at(6, 8);
+});
+
+test('a drag reads the rows once a frame for a y that fits the window', async () => {
+  const x = Array.from({ length: 101 }, (_, i) => i / 10);
+  const plain = line({ x, y: x.map(v => v / 10), color: RED });
+  const sampleAtX = vi.fn((v: number, straight?: boolean) => plain.sampleAtX!(v, straight));
+  const { send, at } = windowed({
+    ...VIEW,
+    y: { domain: 'data', fit: 'window', label: '' },
+    marks: [{ ...plain, sampleAtX }],
+  });
+  send('pointerdown', 5);
+  send('pointermove', 5.5);
+  await nextFrame();
+  sampleAtX.mockClear();
+  send('pointermove', 7);
+  await nextFrame();
+  at(6, 8);
+  // The two edges of the one window shown.
+  const read = new Set(sampleAtX.mock.calls.map(([v]) => +v.toFixed(5)));
+  expect(read).toEqual(new Set([6, 8]));
+  send('pointerup', 7);
 });
 
 test('the whole width lets the window go, and so does a double click or a double tap', async () => {

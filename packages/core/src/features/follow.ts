@@ -72,7 +72,8 @@ export function follow(): Feature {
       doc.removeEventListener('contextmenu', menu, true);
       win.removeEventListener('blur', free);
     };
-    // A context menu or a lost focus can swallow the pointerup, so they end every press.
+    // A lost focus can swallow the pointerup, so it ends every press; a context menu too, but for those a feature has
+    // claimed, which keeps the menu away.
     const free = () => {
       off();
       ask();

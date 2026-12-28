@@ -4,6 +4,7 @@ import { lying } from '../marks/bar.js';
 import type { BarOptions } from '../marks/bar.js';
 import type { CandlestickOptions } from '../marks/candlestick.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
+import { clamp } from '../shared.js';
 import { numberText } from '../text.js';
 import { DAY, timeTitle } from '../timeTitle.js';
 import { calendar } from '../zone.js';
@@ -136,7 +137,7 @@ function thinDots(marks: readonly Mark[], viewOf: (k: Mark) => View, { width, he
     const { ox, kx, oy, ky } = viewOf(k);
     for (let i = 0; i < x!.length; i++) {
       const [px, py] = [ox + x![i]! * kx, oy - y[i]! * ky];
-      if (!(r![i]! > 0 && px >= 0 && px <= width && py >= 0 && py <= height)) continue;
+      if (!(r![i]! > 0 && r![i]! < Infinity && px >= 0 && px <= width && py >= 0 && py <= height)) continue;
       n++;
       top[Math.min(H - 1, Math.floor(py / cell)) * W + Math.min(W - 1, Math.floor(px / cell))] = m + 1;
     }
@@ -405,7 +406,8 @@ function windowOn(chart: Internals, height: number, given?: Written) {
     last = e.clientX;
     // What the press took hold of goes under the hand; the rest is the window at the press as the data now has it, and
     // the whole where there was none.
-    const base = from.was ? chart.fit({ x: from.x }).x : chart.domain().x;
+    const whole = chart.domain().x;
+    const base = (from.was && clamp(from.x, whole)) ?? whole;
     const end = from.part === 'end';
     const [edge, at] = shares([from.x[end ? 1 : 0], from.at]);
     const to = shareOf(e) + edge - at;
@@ -482,8 +484,11 @@ function windowOn(chart: Internals, height: number, given?: Written) {
   };
   const lost = (e: PointerEvent) => {
     if (e.pointerId !== from?.id) return;
-    abandon();
-    end();
+    try {
+      abandon();
+    } finally {
+      end();
+    }
   };
   const menu = (e: Event) => {
     if (from?.touch) e.preventDefault();
