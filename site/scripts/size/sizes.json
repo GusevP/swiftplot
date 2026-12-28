@@ -13,11 +13,11 @@
   "histogram-chart": 59.8,
   "line-bar-charts": 84.8,
   "line-chart": 76.9,
-  "pie-chart": 51.8,
+  "pie-chart": 51.9,
   "plot-line-features": 25.6,
   "plot-line": 14.4,
   "radar-chart": 50.4,
-  "radial-bar-chart": 50,
+  "radial-bar-chart": 50.1,
   "react-bare-plot": 36.5,
   "react-line-chart": 79,
   "react-plot": 42.6,
@@ -30,6 +30,6 @@
   "vue-line-chart": 79.7,
   "vue-plot": 43.3,
   "cdn/swiftplot.charts.global.js": 136,
-  "cdn/swiftplot.charts.js": 135.9,
+  "cdn/swiftplot.charts.js": 136,
   "cdn/swiftplot.js": 95
 }

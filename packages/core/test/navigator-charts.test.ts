@@ -9,6 +9,7 @@ import {
   mount,
   pieChart,
   radarChart,
+  sankeyChart,
   treemapChart,
 } from '../src/charts/index.js';
 import { line, navigator, time } from '../src/index.js';
@@ -59,6 +60,22 @@ test.each([
   expect(() => draw(host(), { ...ROOMY, ...given, navigator: true })).toThrow(message);
   const c = draw(host(), { ...ROOMY, ...given });
   expect(() => c.update({ navigator: {} })).toThrow(message);
+});
+
+test('a chart that does not zoom takes a navigator as nothing while it has no data, and refuses it once it has', () => {
+  for (const [chart, data] of [
+    [heatmapChart, [{ d: 'a', h: 'b', v: 1 }]],
+    [boxPlotChart, [1, 2, 3]],
+    [pieChart, [1, 2]],
+    [radarChart, [{ f: 'a', v: 1 }]],
+    [treemapChart, { name: 'r', children: [{ name: 'a', value: 1 }] }],
+    [sankeyChart, [{ source: 'a', target: 'b', value: 1 }]],
+  ] as const) {
+    const el = host();
+    const c = (chart as unknown as Loose)(el, { ...ROOMY, data: null, navigator: true });
+    expect(rangeOf(el)).toEqual([]);
+    expect(() => c.update({ data })).toThrow('navigator does not apply');
+  }
 });
 
 test('laying the bars of a chart with a navigator throws and keeps it, and navigator: false lies down', () => {
@@ -126,6 +143,11 @@ test('xAxis.valueFormat writes the window for a screen reader, a new one at once
   expect(rangeOf(el)[0]).toBe('20 L');
   c.update({ xAxis: { format: v => `${v} t` } });
   expect(rangeOf(el)[0]).toBe('20 t');
+  const x = { format: (v: number) => `${v} t` };
+  for (const unit of ['km', 'm']) {
+    c.update({ xAxis: { ...x, valueFormat: (v: number) => `${v} ${unit}` } });
+    expect(rangeOf(el)[0]).toBe(`20 ${unit}`);
+  }
   expect(c.chart).toBe(drawn);
   const counted = host();
   histogramChart(counted, {
@@ -136,6 +158,17 @@ test('xAxis.valueFormat writes the window for a screen reader, a new one at once
     xAxis: { valueFormat: v => `${v} s` },
   });
   expect(rangeOf(counted)[0]).toBe('2 s');
+});
+
+test('xAxis.valueFormat writes dates as it gives them, both ends alike too, and bars are read by their names', () => {
+  const xAxis = { valueFormat: () => 'January' };
+  const days = Array.from({ length: 31 }, (_, i) => ({ d: new Date(Date.UTC(2026, 0, i + 1)), v: i }));
+  const [dates, names] = [host(), host()];
+  const view = { x: [Date.UTC(2026, 0, 5), Date.UTC(2026, 0, 9)] as [number, number] };
+  lineChart(dates, { ...ROOMY, data: days, x: 'd', y: 'v', navigator: true, view, xAxis });
+  expect(rangeOf(dates)).toEqual(['January', 'January', 'January']);
+  barChart(names, { ...bars, navigator: true, xAxis });
+  expect(rangeOf(names)).toEqual(['a', 'a to b', 'b']);
 });
 
 test('a sparkline takes a navigator where it has the room, from edge to edge', () => {

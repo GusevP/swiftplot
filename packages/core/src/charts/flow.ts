@@ -7,7 +7,17 @@ import { treemap, type TreemapOptions } from '../marks/treemap.js';
 import { plain } from '../equal.js';
 import { percent } from '../text.js';
 import type { Mark, Options } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
+import {
+  defined,
+  easyChart,
+  featuresOf,
+  given,
+  install,
+  noAxes,
+  sizeOf,
+  UNZOOMED,
+  unfocused,
+} from './build.js';
 import { summed, type Decimal } from './defaultTip.js';
 import type { Build } from './controller.js';
 import { asChart, bySeries, colorsFor, namesOf, numbersIn } from './defaults.js';
@@ -191,7 +201,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       ];
     });
   });
-  const features = featuresOf({ ...p, zoom: false }, 0);
+  const features = featuresOf({ ...p, ...UNZOOMED }, 0);
   const shown = picked && {
     ...picked,
     names: names!,
@@ -282,7 +292,7 @@ function trees(
         draw(defined({ key: kind, nodes, parent, value, colors, shade: p.shade, text: hidden(p.text) })),
       ];
     });
-    const features = featuresOf({ ...p, zoom: false }, 0);
+    const features = featuresOf({ ...p, ...UNZOOMED }, 0);
     const shown = tree && {
       ...tree,
       number: numbersIn(p.locale),

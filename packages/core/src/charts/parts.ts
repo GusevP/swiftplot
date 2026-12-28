@@ -6,7 +6,17 @@ import { blended } from '../paint.js';
 import type { Grouped } from '../features/tooltip.js';
 import { percent } from '../text.js';
 import type { Col, Mark, Options } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, unfocused } from './build.js';
+import {
+  defined,
+  easyChart,
+  featuresOf,
+  given,
+  install,
+  noAxes,
+  sizeOf,
+  UNZOOMED,
+  unfocused,
+} from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, namesOf, numbersIn } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -63,7 +73,7 @@ function parts<P>(
   return (p, { source: s, theme, palette, memo }) => {
     if (s.length) reject(p, name);
     const picked = memo('fields', [s, p.label, p.value, String(p.locale)], () => pick(s, p, name, p.locale));
-    const features = featuresOf({ ...p, zoom: false }, picked?.labels?.length ?? 0);
+    const features = featuresOf({ ...p, ...UNZOOMED }, picked?.labels?.length ?? 0);
     const shown = picked && {
       ...picked,
       number: numbersIn(p.locale),

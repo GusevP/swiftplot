@@ -244,8 +244,8 @@ const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object'
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
 export const mount: Mount<PlotOptions> = (el, options) => {
   const listed = listedIn(options.use);
-  const animated = options.use?.some(u => kindsOf(u).includes('animate'));
   const brought = options.use?.flatMap(kindsOf) ?? [];
+  const animated = brought.includes('animate');
   let chart: Internals | undefined;
   const reached: Feature = c => {
     chart = c;

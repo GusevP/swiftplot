@@ -128,7 +128,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  78.6 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 129.8 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 230.8 before gzip                |  95.0 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 336.9 before gzip | 135.9 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 336.9 before gzip | 136.0 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 336.9 before gzip                        | 136.0 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
@@ -139,9 +139,9 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | area-chart        | `areaChart`                |  75.7 |
 | bar-chart         | `barChart`                 |  77.7 |
 | scatter-chart     | `scatterChart`             |  72.5 |
-| pie-chart         | `pieChart`                 |  51.8 |
+| pie-chart         | `pieChart`                 |  51.9 |
 | funnel-chart      | `funnelChart`              |  50.9 |
-| radial-bar-chart  | `radialBarChart`           |  50.0 |
+| radial-bar-chart  | `radialBarChart`           |  50.1 |
 | radar-chart       | `radarChart`               |  50.4 |
 | heatmap-chart     | `heatmapChart`             |  52.1 |
 | histogram-chart   | `histogramChart`           |  59.8 |

@@ -10,6 +10,7 @@ import {
   defined,
   easyChart,
   featuresOf,
+  UNZOOMED,
   given,
   install,
   linear,
@@ -261,7 +262,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   }
   const color = oneColor(BOX_PLOT, theme, p.colors, palette);
   const picked = memo('fields', [s, p.x, p.y, String(p.locale)], () => boxes(s, p, p.locale));
-  const features = featuresOf({ ...p, zoom: false }, 1);
+  const features = featuresOf({ ...p, ...UNZOOMED }, 1);
   const text = { picked, value: valueText(p.yAxis) ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = text);

@@ -120,6 +120,9 @@ export const featuresOf = (
   animate: on(p.animate ?? true),
 });
 
+/** What featuresOf() is given on a chart that does not zoom, which refuses these props only once it has data. */
+export const UNZOOMED = { zoom: false, navigator: false } as const;
+
 /** The marks with those whose id `order` names moved into its order, the rest in place. */
 const ranked = (marks: readonly Mark[], order: readonly string[] | undefined) => {
   const at = order ? marks.flatMap((k, i) => (order.includes((k.group ?? k.label)!) ? [i] : [])) : [];

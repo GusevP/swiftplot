@@ -2,7 +2,7 @@ import { gapOf } from '../features/describe.js';
 import type { Grouped } from '../features/tooltip.js';
 import { radar } from '../marks/radar.js';
 import type { Col, Mark } from '../types.js';
-import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf } from './build.js';
+import { defined, easyChart, featuresOf, given, install, noAxes, sizeOf, UNZOOMED } from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, namesOf, numbersIn } from './defaults.js';
 import { idsOf, keysOf, list, reader, type Field } from './fields.js';
@@ -67,7 +67,7 @@ export const build: Build<RadarInput> = (p, { source: s, theme, palette, memo })
     const [grid, ...rest] = radar(defined({ axes, series, max: p.max, fill: p.fill }));
     return [{ ...grid!, key: 'radar-grid' }, ...rest];
   });
-  const features = featuresOf({ ...p, zoom: false }, shapes.length);
+  const features = featuresOf({ ...p, ...UNZOOMED }, shapes.length);
   const missing = typeof p.tooltip === 'object' ? p.tooltip?.missing : undefined;
   const shown = { ...picked, number: numbersIn(p.locale), gap: gapOf(missing) ?? '' };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));

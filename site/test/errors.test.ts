@@ -526,6 +526,13 @@ const marks: Record<string, () => unknown> = {
     tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
   'fonts: one per chart': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [fonts(), fonts()] }),
+  'navigator: one per chart': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      use: [navigator(), navigator()],
+    }),
   'linked: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,

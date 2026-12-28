@@ -9,6 +9,7 @@ import {
   defined,
   easyChart,
   featuresOf,
+  UNZOOMED,
   given,
   install,
   sizeOf,
@@ -195,7 +196,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
       }),
     );
   const down = picked && topDown(NAME, picked.y.kind === 'text', p.yAxis?.reverse);
-  const features = featuresOf({ ...p, zoom: false }, picked?.some ? 2 : 0);
+  const features = featuresOf({ ...p, ...UNZOOMED }, picked?.some ? 2 : 0);
   const shown = picked && { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
   const adopt = () => void (ref.current = shown);
