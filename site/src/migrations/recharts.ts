@@ -133,8 +133,8 @@ export const recharts: Migration = {
         },
         {
           theirs: '<Brush>',
-          ours: ['brush', 'zoom', 'view'],
-          note: 'A drag on the plot itself marks out a range, reported to `onBrush`; `zoom` and `view` zoom and pan the plot. There is no strip under the chart.',
+          ours: ['navigator', 'brush', 'zoom', 'view'],
+          note: "`navigator` is the strip under the chart, with a window to drag and resize; it needs `import 'swiftplot/navigator'` once in the app. `brush` marks out a range on the plot itself, reported to `onBrush`, and `zoom` and `view` zoom and pan the plot.",
         },
         { theirs: '<ReferenceLine>', ours: ['rules'] },
         { theirs: '<ReferenceArea>', ours: ['zones'] },
@@ -193,7 +193,6 @@ export const recharts: Migration = {
     'More than two y axes, or more than one x axis (`yAxisId`, `xAxisId`): swiftplot has `y` and `y2`.',
     "The d3 curves other than straight, step-after and smooth, such as `'natural'`, `'basis'`, `'stepBefore'`, or `'step'`, which changes value halfway between points.",
     'A log or custom scale on x in an easy chart: the explicit API, `plot()`, has a log x axis.',
-    'A `<Brush>` strip under the chart with a small copy of the series: swiftplot zooms and pans the plot itself.',
     'A line or an area laid on its side (`layout="vertical"`): only `barChart` takes `horizontal`.',
     'Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.',
     '`<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.',

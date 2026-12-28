@@ -473,10 +473,10 @@ describe('what a tab takes over', () => {
 });
 
 describe('the chart pages of the site', () => {
-  test('sixteen pages of 42 examples, and 47 recipes, make the 89 listed', () => {
+  test('sixteen pages of 42 examples, and 49 recipes, make the 91 listed', () => {
     const members = chartPages.flatMap(p => p.members.map(m => m.id));
     const recipes = [...chartPages.flatMap(p => p.recipes), ...loneRecipes];
-    expect([chartPages.length, members.length, recipes.length]).toEqual([16, 42, 47]);
+    expect([chartPages.length, members.length, recipes.length]).toEqual([16, 42, 49]);
     expect([...members, ...recipes].sort()).toEqual(listed.map(e => e.id).sort());
     expect(new Set(chartPages.map(p => p.chart)).size).toBe(16);
   });

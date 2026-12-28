@@ -638,8 +638,9 @@ The package imports in Node, where the marks and helpers such as `bin()` and `st
 
 `plot()` with `line()` is held to a size budget, so an option that most line charts leave out is a value or a feature you
 import, which brings its own code: a chart that does not use it does not load it. The charts from data, as functions,
-the element or components, import them for you and keep their props. Three props need an import of their own, once in the
-app: `sync` takes `import 'swiftplot/sync'`, `loupe` `'swiftplot/loupe'` and `onGeometry` `'swiftplot/geometry'`.
+the element or components, import them for you and keep their props. Four props need an import of their own, once in the
+app: `sync` takes `import 'swiftplot/sync'`, `loupe` `'swiftplot/loupe'`, `navigator` `'swiftplot/navigator'` and
+`onGeometry` `'swiftplot/geometry'`.
 `mount()` and `<Plot>` keep their callbacks, and take the marks and axes of `plot()` with the same imports.
 
 - `use: [onHover(cb)]`, and `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` the same way

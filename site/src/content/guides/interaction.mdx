@@ -4,7 +4,10 @@ summary: The legend, the tooltip, zoom and the brush are features you add in use
 order: 3
 ---
 
+import sizes from '../../../scripts/size/sizes.json';
 import GuideExample from '../../components/GuideExample.astro';
+
+export const navigatorKb = (sizes['line-navigator'] - sizes['line-chart']).toFixed(1);
 
 ## Features
 
@@ -266,7 +269,7 @@ lineChart(el, { data: rows, x: 'time', loupe: { size: [240, 200] } });
 The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/loupe'` is in the app, so a
 chart without one carries none of its code; without the import a `loupe` given logs that it needs it and the chart
 shows its tooltip alone. `swiftplot/element/all` and the CDN files with the charts have it. `loupe()` from
-`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.6 KB gzip to a
+`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.7 KB gzip to a
 page with `lineChart` and 6.4 to one with `barChart`, which already has the bars a loupe can draw.
 
 <GuideExample id="line-loupe" />
@@ -484,6 +487,40 @@ The chart below is a `lineChart` with `brush` and `zoom`, which add both feature
 <GuideExample id="line-brush" />
 
 Drag across the chart to zoom into what you mark out, and double-click to see it all again.
+
+## Navigator
+
+A navigator, which other libraries call a range slider or a brush strip, is a small copy of the whole data under the
+x axis with a window on the part the chart shows. Drag the window to move it, drag an end to resize it, or press beside
+it to bring it there. It works by mouse, touch and keyboard: Tab reaches the window and its two ends, the arrows and
+Page Up and Down move the one in focus, and Home and End take it to the start and the end of the data. It is off until
+asked for: `navigator: true` on a line, area, bar, scatter, histogram, candlestick or combo chart, `mount()` and
+`<Plot>`, or `navigator()` in the `use` of `plot()`.
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import 'swiftplot/navigator';
+
+lineChart(el, { data: rows, navigator: { height: 48 } });
+```
+
+The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/navigator'` is in the app, in
+React and Vue too; without it the chart logs that it needs the import and is drawn without the strip.
+`swiftplot/element/all` and the CDN files with the charts have it. The import adds {navigatorKb} KB gzip to a page with
+`lineChart`. `navigator()` from `swiftplot` needs no import of its own.
+
+<GuideExample id="line-navigator" />
+
+- `height` is the strip's, 40 CSS pixels by default. The strip and an 8 px gap come out of the chart's own height, and
+  it is left out where the plot would be under twice as high as the strip.
+- It shows and moves the same window as `zoom`, `view` and `follow`, and `onViewChange` reports it, but needs none of
+  them. `view` gives the part shown at first.
+- The strip draws the chart's own marks, thinned where they are too many for its width, and leaves out hidden series.
+- Horizontal bars, box plots and heatmaps throw on it, as do charts without axes.
+- A PNG from [`toBlob`](/guides/export) shows the chart without the strip, with the plot taking its room.
+
+[Candlesticks with a navigator](/examples/candlesticks-navigator) is a year of prices with two months shown, its y axis
+fitted to them by `yAxis: { fit: 'window' }`.
 
 ## Clicks and the pointer
 

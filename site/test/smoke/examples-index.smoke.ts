@@ -20,7 +20,7 @@ test('/examples marks Examples in the top bar, and every card draws its chart in
   await page.goto('/examples');
   await expect(page.locator('nav[aria-label="Main"] [aria-current="page"]')).toHaveText(['Examples']);
   await expect(page.locator('.charts .chart')).toHaveCount(16);
-  await expect(page.locator('.group .chart:visible')).toHaveCount(47);
+  await expect(page.locator('.group .chart:visible')).toHaveCount(49);
   for (const el of await page.locator('.browse .chart:visible').all()) await expectChartDrawn(page, el);
   expect(errors).toEqual([]);
 });
@@ -31,19 +31,20 @@ test('a chart card opens its chart page and says how many datasets and recipes t
   await page.goto('/examples');
   const card = (name: string) =>
     page.locator('.charts a').filter({ has: page.getByText(name, { exact: true }) });
-  await expect(card('Line').locator('span')).toHaveText('7 datasets, 19 recipes');
+  await expect(card('Line').locator('span')).toHaveText('7 datasets, 20 recipes');
   await expect(card('Area').locator('span')).toHaveText('3 datasets, 1 recipe');
   await expect(card('Combo').locator('span')).toHaveText('2 datasets, 1 recipe');
   await expect(card('Sankey').locator('span')).toHaveText('1 recipe');
-  // The tabs of the first two share one data file.
-  for (const name of ['Heatmap', 'Candlestick', 'Radar'])
-    await expect(card(name).locator('span')).toHaveCount(0);
+  await expect(card('Candlestick').locator('span')).toHaveText('1 recipe');
+  // The tabs of a heatmap and of candlesticks share one data file.
+  for (const name of ['Heatmap', 'Radar']) await expect(card(name).locator('span')).toHaveCount(0);
   await expect(page.locator('.browse h3')).toHaveText([
     'Line',
     'Area',
     'Bar',
     'Scatter',
     'Pie',
+    'Candlestick',
     'Combo',
     'Sankey',
     'Clicks, linking and export',

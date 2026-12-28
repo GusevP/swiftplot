@@ -5,9 +5,11 @@
 ### Behaviour that changes
 
 - For a feature of your own that calls `reserve()` on the chart's `Internals`: its function is now `(margin, width) => void` and adds the room to `margin.top` or `margin.bottom` itself, where it was `(left, width) => number` for the top. TypeScript may not point at the old form, whose number is now ignored: write `reserve(margin => { margin.top += 24 })` for `reserve(() => 24)`. `relay()`, new beside it, lays the chart out and paints it again without telling the features or the app.
+- On a chart with a brush, a finger held on the plot now starts a selection, so it no longer opens the browser's menu or selects text there.
 
 ### Added
 
+- `navigator`, a range slider: a strip under the x axis that draws the whole data small, with a window on the part shown, to drag, resize or move with the keys. `navigator: true` or `{ height }` on line, area, bar, scatter, histogram, candlestick and combo charts, `mount()` and `<Plot>`, once `import 'swiftplot/navigator'` is in the app; `navigator()` in the `use` of `plot()`. A PNG from `toBlob()` shows the chart without it.
 - A brush works by touch: a finger held still for half a second and then dragged marks out a range on `brush()` and on a chart with `brush`, beside `zoom` and `follow` too. A quicker one scrolls the page, two fingers zoom, and a hold lifted without a drag clears the range shown. The mouse and the pen are as they were.
 
 ### Fixed
