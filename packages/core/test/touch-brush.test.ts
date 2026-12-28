@@ -498,3 +498,18 @@ test('a pan by pen and a pinch each hold the chart to their own end', () => {
   vi.advanceTimersByTime(1);
   expect(c.drag.active).toBe(false);
 });
+
+test('a pen that rests while two fingers pinch pans only once it has moved far enough itself', () => {
+  const PEN = { pointerType: 'pen', pointerId: 9 };
+  const { el, c } = made({}, {}, () => [zoom({ drag: 'pan' })]);
+  press(el, 'pointerdown', 25, 50, PEN);
+  press(el, 'pointerdown', 40, 50, FIRST);
+  press(el, 'pointerdown', 80, 50, SECOND);
+  press(el, 'pointermove', 100, 50, SECOND);
+  vi.advanceTimersByTime(50);
+  const pinched = c.view().x;
+  expect(pinched).not.toEqual([0, 10]);
+  press(el, 'pointermove', 26, 50, PEN);
+  vi.advanceTimersByTime(50);
+  expect(c.view().x).toEqual(pinched);
+});

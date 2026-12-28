@@ -97,7 +97,16 @@ export function zoom(z: ZoomOptions = {}): Feature {
     type Shown = { x: Span; y: Span; y2?: Span };
     // `lift` is where a drag along both axes left the level: the y spans shown then, and the height it had moved.
     let from:
-      | { id: number; x: number; y: number; view: Shown; w: number; h: number; lift?: Shown & { dy: number } }
+      | {
+          id: number;
+          x: number;
+          y: number;
+          view: Shown;
+          w: number;
+          h: number;
+          live?: boolean;
+          lift?: Shown & { dy: number };
+        }
       | undefined;
     const down = (e: PointerEvent) => {
       if (from || e.pointerType === 'touch' || e.button !== 0 || z.drag === false) return;
@@ -115,7 +124,8 @@ export function zoom(z: ZoomOptions = {}): Feature {
       if (!from || e.pointerId !== from.id) return;
       const { px, py } = locate(e);
       const [dx, dy] = [px - from.x, py - from.y];
-      if (!drag.active && Math.hypot(dx, dy) < SLOP_PX) return;
+      if (!from.live && Math.hypot(dx, dy) < SLOP_PX) return;
+      from.live = true;
       hold(chart, 'pan');
       const want: Window = {};
       if (sides.includes('x')) {
