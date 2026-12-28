@@ -1,5 +1,6 @@
 import type { Feature, Span } from '../types.js';
 import {
+  claimed,
   fittedWidth,
   hold,
   locate,
@@ -7,13 +8,18 @@ import {
   reach,
   settle,
   SLOP_PX,
+  TAP_MS,
   unhold,
   unselect,
   widthOf,
+  WOBBLE_PX,
 } from './pointer.js';
 import { unprinted } from './unprinted.js';
 
-/** A drag over the plot marks out a range on x, y or both, which is reported on release and, with `zoom`, shown. */
+/**
+ * A drag over the plot marks out a range on x, y or both, which is reported on release and, with `zoom`, shown. A finger
+ * holds still for half a second first, as a quicker one scrolls the page.
+ */
 export type BrushOptions = {
   /** 'x' when left out: the rectangle spans the plot's height and the range its whole y window. */
   axes?: 'x' | 'y' | 'xy';
@@ -26,12 +32,23 @@ export type BrushOptions = {
 export function brush(b: BrushOptions = {}): Feature {
   const [bx, by] = (['x', 'y'] as const).map(k => (b.axes ?? 'x').includes(k));
   return chart => {
-    const { drag, doc } = chart;
+    const { root, drag, doc, win } = chart;
     drag.brush = true;
     const shade = chart.layer('div', 'display:none;opacity:0.2');
     unprinted.add(shade);
     let reported = false;
-    let from: { id: number; x: number; y: number; dropped?: true } | undefined;
+    // `wait` is the timer of a finger that has yet to hold still for long enough, and `at` where it came down.
+    let from:
+      | {
+          id: number;
+          x: number;
+          y: number;
+          drawn?: true;
+          dropped?: true;
+          at?: [number, number];
+          wait?: number;
+        }
+      | undefined;
     let box: { left: number; top: number; right: number; bottom: number } | undefined;
     let settling = 0;
     let gone = false;
@@ -43,34 +60,69 @@ export function brush(b: BrushOptions = {}): Feature {
       reported = false;
       b.onSelect?.(null);
     };
+    // Safari takes these at the press: a finger held on the chart selects no text there, and a mouse still can.
+    const quiet = (on: boolean) => {
+      for (const name of ['-webkit-user-select', '-webkit-touch-callout'])
+        root.style.setProperty(name, on ? 'none' : '');
+    };
+    const listen = (on: 'addEventListener' | 'removeEventListener') => {
+      doc[on]('pointerdown', other as EventListener, true);
+      doc[on]('pointermove', move as EventListener, true);
+      doc[on]('pointerup', up as EventListener, true);
+      doc[on]('pointercancel', cancel as EventListener, true);
+      doc[on]('keydown', key as EventListener, true);
+      doc[on]('contextmenu', menu, true);
+      doc[on]('selectstart', unselect, true);
+    };
     const down = (e: PointerEvent) => {
+      const touch = e.pointerType === 'touch';
       if (
         from ||
-        e.pointerType === 'touch' ||
-        e.button !== 0 ||
-        (drag.pan && (drag.pan === 'plain' || e.shiftKey))
+        (touch ? !e.isPrimary : e.button !== 0 || (drag.pan && (drag.pan === 'plain' || e.shiftKey)))
       )
         return;
       const { px, py, over } = locate(chart, e);
+      quiet(touch && over);
       if (!over) return;
       from = { id: e.pointerId, x: px, y: py };
-      doc.addEventListener('pointermove', move, true);
-      doc.addEventListener('pointerup', up, true);
-      doc.addEventListener('pointercancel', cancel, true);
-      doc.addEventListener('keydown', key, true);
-      doc.addEventListener('selectstart', unselect, true);
-      clear();
+      listen('addEventListener');
+      if (!touch) return clear();
+      claimed.set(chart, (claimed.get(chart) ?? new Set()).add(e.pointerId));
+      from.at = [px, py];
+      from.wait = win.setTimeout(() => {
+        if (from) from.wait = undefined;
+      }, TAP_MS);
+    };
+    // A second finger is a pinch, or the browser's.
+    const other = (e: PointerEvent) => {
+      if (from?.at && e.pointerId !== from.id) drop();
+    };
+    const menu = (e: Event) => {
+      if (from?.at) e.preventDefault();
+    };
+    const touchMove = (e: Event) => {
+      if (from?.at && !from.wait && e.cancelable) e.preventDefault();
     };
     const move = (e: PointerEvent) => {
       if (!from || from.dropped || e.pointerId !== from.id) return;
+      const { px, py } = locate(chart, e);
+      if (from.wait) {
+        if (Math.hypot(px - from.at![0], py - from.at![1]) > WOBBLE_PX) end();
+        else [from.x, from.y] = [px, py];
+        return;
+      }
       const { width, height } = chart.size();
       const m = chart.margin();
       const [l, r, t, btm] = [m.left, width - m.right, m.top, height - m.bottom];
-      const { px, py } = locate(chart, e);
       const x = Math.min(Math.max(px, l), r);
       const y = Math.min(Math.max(py, t), btm);
       const [dx, dy] = [bx ? x - from.x : 0, by ? y - from.y : 0];
-      if (!box && Math.hypot(dx, dy) < SLOP_PX) return;
+      if (!from.drawn) {
+        if (Math.hypot(dx, dy) < SLOP_PX) return;
+        clear();
+        if (!from || from.dropped) return;
+        from.drawn = true;
+      }
       hold(chart, 'brush');
       box = {
         left: bx ? Math.min(from.x, x) : l,
@@ -91,29 +143,35 @@ export function brush(b: BrushOptions = {}): Feature {
       if (from) from.dropped = true;
       clear();
     };
+    /** Ends a press that is to select nothing; one still waiting leaves the selection shown before it. */
+    const drop = () => {
+      if (!from?.wait) abandon();
+      end();
+    };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') abandon();
+      if (e.key !== 'Escape') return;
+      if (from?.wait) end();
+      else abandon();
     };
     const end = () => {
+      if (!from) return;
+      win.clearTimeout(from.wait);
+      claimed.get(chart)?.delete(from.id);
       from = undefined;
-      doc.removeEventListener('pointermove', move, true);
-      doc.removeEventListener('pointerup', up, true);
-      doc.removeEventListener('pointercancel', cancel, true);
-      doc.removeEventListener('keydown', key, true);
-      doc.removeEventListener('selectstart', unselect, true);
+      listen('removeEventListener');
       if (drag.active) settling = settle(chart, 'brush');
     };
     const cancel = (e: PointerEvent) => {
-      if (e.pointerId !== from?.id) return;
-      abandon();
-      end();
+      if (e.pointerId === from?.id) drop();
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId !== from?.id) return;
+      if (from.wait) return end();
       move(e);
-      const kept = !from.dropped && box;
+      if (!from) return;
+      const kept = from.drawn && !from.dropped && box;
       end();
-      if (!kept) return;
+      if (!kept) return clear();
       const asc = (p: number, q: number): Span => (p <= q ? [p, q] : [q, p]);
       const span = (k: 'x' | 'y' | 'y2', [p, q]: Span) => asc(chart.real(k, p), chart.real(k, q));
       const view = chart.view();
@@ -135,17 +193,21 @@ export function brush(b: BrushOptions = {}): Feature {
       chart.propose({ ...(bx && { x }), ...(by && { y: picked.y }) });
     };
 
-    chart.root.addEventListener('pointerdown', down);
+    root.addEventListener('pointerdown', down);
+    // There before any touch: Safari asks at the start of one whether its moves can be prevented.
+    root.addEventListener('touchmove', touchMove, { passive: false });
     return {
-      letGo: abandon,
+      // A finger that has marked nothing yet goes on, or live data would end most holds.
+      letGo: () => (from?.at && !from.drawn ? clear() : abandon()),
       destroy() {
         gone = true;
-        from = undefined;
         end();
-        chart.win.clearTimeout(settling);
+        quiet(false);
+        win.clearTimeout(settling);
         drag.brush = false;
         unhold(chart, 'brush');
-        chart.root.removeEventListener('pointerdown', down);
+        root.removeEventListener('pointerdown', down);
+        root.removeEventListener('touchmove', touchMove);
         shade.remove();
       },
     };

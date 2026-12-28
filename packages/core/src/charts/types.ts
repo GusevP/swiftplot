@@ -197,7 +197,7 @@ export type Overlays = {
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
-  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. @default false */
+  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
   brush?: boolean | Brush;
   /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
   onBrush?: BrushOptions['onSelect'];

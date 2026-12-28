@@ -1,0 +1,317 @@
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+
+import { bar, brush, follow, line, navigator, onClick, onHover, plot, tooltip, zoom } from '../src/index.js';
+import type { BrushOptions } from '../src/features/brush.js';
+import type { Feature, Internals, Options } from '../src/index.js';
+import { at, clickUnder, host, press, shows, tipBoxOf } from './helpers.js';
+
+const RED = '#ff0000';
+const HOLD = 500;
+const FIRST: PointerEventInit = { pointerType: 'touch', pointerId: 1, isPrimary: true };
+const SECOND: PointerEventInit = { pointerType: 'touch', pointerId: 2 };
+const upTo = (n: number) => {
+  const x = Array.from({ length: n + 1 }, (_, i) => i);
+  return line({ key: 'l', x, y: x.map(() => 0.5), color: RED, label: 'named' });
+};
+const tip = () => tooltip({ mode: 'x', title: String, value: String });
+
+beforeEach(() => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame'],
+  });
+  onTestFinished(() => void vi.useRealTimers());
+});
+
+/** A plot of 100 by 100 px whose x is 0 to 10, so a tenth of a value is a pixel, 10 px in from the corner. */
+const made = (
+  options: Partial<Options> = {},
+  own: BrushOptions = {},
+  use: (brush: Feature) => Feature[] = b => [b],
+) => {
+  const onSelect = vi.fn();
+  const el = host();
+  let c!: Internals;
+  const chart = plot(el, {
+    width: 120,
+    height: 120,
+    margin: { top: 10, right: 10, bottom: 10, left: 10 },
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 1], label: '' },
+    marks: [upTo(10)],
+    ...options,
+    use: [...use(brush({ onSelect, ...own })), x => ((c = x), { destroy() {} })],
+  });
+  const root = el.firstElementChild as HTMLElement;
+  const shade = () => [...root.children].some(e => (e as HTMLElement).style.opacity === '0.2' && shows(e));
+  const send = (type: string) => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    root.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  const x = () => (onSelect.mock.calls.at(-1)![0] as { x: number[] }).x.map(v => +v.toFixed(6));
+  return { el, c, chart, root, onSelect, shade, send, x };
+};
+type Made = ReturnType<typeof made>;
+const hold = ({ el }: Made, px = 30, py = 50) => {
+  press(el, 'pointerdown', px, py, FIRST);
+  vi.advanceTimersByTime(HOLD);
+};
+const select = (m: Made, from = 30, to = 70) => {
+  hold(m, from);
+  press(m.el, 'pointermove', to, 50, FIRST);
+  press(m.el, 'pointerup', to, 50, FIRST);
+  vi.advanceTimersByTime(1);
+};
+
+test('a finger held still for half a second and dragged selects from where it then is, and only from there keeps the page from scrolling', () => {
+  const m = made({}, {}, b => [tip(), b]);
+  const { el, send, shade, onSelect, x } = m;
+  press(el, 'pointerdown', 30, 50, FIRST);
+  press(el, 'pointermove', 36, 50, FIRST);
+  vi.advanceTimersByTime(HOLD - 1);
+  expect(send('touchmove')).toBe(false);
+  vi.advanceTimersByTime(1);
+  expect(send('touchmove')).toBe(true);
+  press(el, 'pointermove', 39, 50, FIRST);
+  expect(shade()).toBe(false);
+  expect(shows(tipBoxOf(el))).toBe(true);
+  press(el, 'pointermove', 80, 90, FIRST);
+  expect(shade()).toBe(true);
+  expect(shows(tipBoxOf(el))).toBe(false);
+  expect(onSelect).not.toHaveBeenCalled();
+  press(el, 'pointerup', 80, 90, FIRST);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  expect(x()).toEqual([2.6, 7]);
+  expect(shade()).toBe(true);
+  expect(send('touchmove')).toBe(false);
+});
+
+test('a swipe, a tap and a scroll the browser takes select nothing and keep the selection shown before them', () => {
+  const m = made();
+  const { el, send, shade, onSelect } = m;
+  select(m);
+  onSelect.mockClear();
+  press(el, 'pointerdown', 50, 50, FIRST);
+  press(el, 'pointermove', 50, 61, FIRST);
+  vi.advanceTimersByTime(HOLD);
+  press(el, 'pointermove', 90, 61, FIRST);
+  expect(send('touchmove')).toBe(false);
+  press(el, 'pointerup', 90, 61, FIRST);
+  press(el, 'pointerdown', 50, 50, FIRST);
+  press(el, 'pointerup', 50, 50, FIRST);
+  press(el, 'pointerdown', 50, 50, FIRST);
+  press(el, 'pointercancel', 50, 50, FIRST);
+  vi.advanceTimersByTime(HOLD);
+  press(el, 'pointermove', 90, 50, FIRST);
+  expect(onSelect).not.toHaveBeenCalled();
+  expect(shade()).toBe(true);
+  select(m, 40, 60);
+  expect(onSelect.mock.calls.map(([v]) => v && v.x)).toEqual([null, [3, 5]]);
+});
+
+test('a hold lifted without a drag clears the selection, and a cancel or Escape ends a drag without one', () => {
+  const m = made();
+  const { el, shade, onSelect } = m;
+  select(m);
+  hold(m);
+  press(el, 'pointerup', 30, 50, FIRST);
+  expect(onSelect).toHaveBeenCalledTimes(2);
+  expect(onSelect).toHaveBeenLastCalledWith(null);
+  expect(shade()).toBe(false);
+  onSelect.mockClear();
+  for (const stop of [
+    () => press(el, 'pointercancel', 70, 50, FIRST),
+    () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+  ]) {
+    hold(m);
+    press(el, 'pointermove', 70, 50, FIRST);
+    expect(shade()).toBe(true);
+    stop();
+    press(el, 'pointermove', 80, 50, FIRST);
+    expect(shade()).toBe(false);
+    press(el, 'pointerup', 80, 50, FIRST);
+  }
+  expect(onSelect).not.toHaveBeenCalled();
+  select(m);
+  press(el, 'pointerdown', 30, 50, FIRST);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  vi.advanceTimersByTime(HOLD);
+  press(el, 'pointermove', 80, 50, FIRST);
+  press(el, 'pointerup', 80, 50, FIRST);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  expect(shade()).toBe(true);
+});
+
+test('new data ends a drag under way, but neither the hold nor what the app does as the old selection clears', () => {
+  const m = made();
+  const { el, chart, shade, onSelect, x } = m;
+  press(el, 'pointerdown', 30, 50, FIRST);
+  chart.update({ marks: [upTo(9)] });
+  vi.advanceTimersByTime(HOLD);
+  chart.update({ marks: [upTo(8)] });
+  press(el, 'pointermove', 70, 50, FIRST);
+  expect(shade()).toBe(true);
+  chart.update({ marks: [upTo(7)] });
+  expect(shade()).toBe(false);
+  press(el, 'pointermove', 80, 50, FIRST);
+  press(el, 'pointerup', 80, 50, FIRST);
+  expect(onSelect).not.toHaveBeenCalled();
+  onSelect.mockImplementation(v => v || chart.update({ marks: [upTo(6)] }));
+  select(m);
+  select(m, 40, 60);
+  expect(onSelect).toHaveBeenCalledTimes(3);
+  expect(x()).toEqual([3, 5]);
+});
+
+test('a context menu is kept away while a finger may select, and from nothing else', () => {
+  const m = made();
+  const { el, send } = m;
+  press(el, 'pointerdown', 30, 50, FIRST);
+  expect(send('contextmenu')).toBe(true);
+  vi.advanceTimersByTime(HOLD);
+  expect(send('contextmenu')).toBe(true);
+  press(el, 'pointerup', 30, 50, FIRST);
+  expect(send('contextmenu')).toBe(false);
+  press(el, 'pointerdown', 30, 50, FIRST);
+  press(el, 'pointermove', 50, 50, FIRST);
+  expect(send('contextmenu')).toBe(false);
+  press(el, 'pointerup', 50, 50, FIRST);
+  press(el, 'pointerdown', 30, 50);
+  expect(send('contextmenu')).toBe(false);
+  press(el, 'pointerup', 30, 50);
+});
+
+test('follow() holds the window through a context menu just before and after the hold, and catches up on the lift', () => {
+  for (const early of [true, false]) {
+    const m = made({ x: { domain: 'data', label: '' }, view: { x: [5, 10] } }, {}, b => [b, follow()]);
+    const { el, c, chart, send } = m;
+    press(el, 'pointerdown', 30, 50, FIRST);
+    if (early) send('contextmenu');
+    vi.advanceTimersByTime(HOLD);
+    if (!early) send('contextmenu');
+    chart.update({ marks: [upTo(12)] });
+    vi.advanceTimersByTime(50);
+    expect(c.view().x).toEqual([5, 10]);
+    press(el, 'pointerup', 30, 50, FIRST);
+    vi.advanceTimersByTime(50);
+    expect(c.view().x).toEqual([7, 12]);
+  }
+});
+
+test('follow() lets a finger that moved too early to select go at a context menu, as without a brush', () => {
+  const m = made({ x: { domain: 'data', label: '' }, view: { x: [5, 10] } }, {}, b => [b, follow()]);
+  press(m.el, 'pointerdown', 30, 50, FIRST);
+  press(m.el, 'pointermove', 30, 65, FIRST);
+  m.send('contextmenu');
+  m.chart.update({ marks: [upTo(12)] });
+  vi.advanceTimersByTime(50);
+  expect(m.c.view().x).toEqual([7, 12]);
+});
+
+test('a second finger ends the brush for the pinch, before and after the selection shows, and the tooltip waits for its end', () => {
+  for (const order of [(b: Feature) => [tip(), b, zoom()], (b: Feature) => [zoom(), b, tip()]])
+    for (const drawn of [undefined, false, true]) {
+      const m = made({}, {}, order);
+      const { el, c, shade, onSelect } = m;
+      if (drawn === undefined) press(el, 'pointerdown', 40, 50, FIRST);
+      else hold(m, 40);
+      if (drawn) press(el, 'pointermove', 50, 50, FIRST);
+      const start = drawn ? 50 : 40;
+      expect(shade()).toBe(!!drawn);
+      press(el, 'pointerdown', 80, 50, SECOND);
+      expect(shade()).toBe(false);
+      vi.advanceTimersByTime(HOLD);
+      press(el, 'pointermove', start - 20, 50, FIRST);
+      press(el, 'pointermove', 100, 50, SECOND);
+      vi.advanceTimersByTime(50);
+      expect(c.windowed('x')).toBe(true);
+      expect(c.drag.active).toBe(true);
+      expect(shows(tipBoxOf(el))).toBe(false);
+      expect(shade()).toBe(false);
+      press(el, 'pointerup', start - 20, 50, FIRST);
+      press(el, 'pointerup', 100, 50, SECOND);
+      vi.advanceTimersByTime(HOLD);
+      expect(c.drag.active).toBe(false);
+      expect(onSelect).not.toHaveBeenCalled();
+    }
+});
+
+test('a second finger with no pinch to take over ends the brush too, and the next hover and click are heard', () => {
+  for (const [use, y] of [
+    [[] as Feature[], 50],
+    [[zoom()], 115],
+  ] as const) {
+    const [hovered, clicked] = [vi.fn(), vi.fn()];
+    const m = made({}, {}, b => [b, ...use, onHover(hovered), onClick(clicked)]);
+    const { el, c, shade, onSelect } = m;
+    hold(m);
+    press(el, 'pointermove', 60, 50, FIRST);
+    press(el, 'pointerdown', 80, y, SECOND);
+    expect(shade()).toBe(false);
+    vi.advanceTimersByTime(HOLD);
+    press(el, 'pointermove', 50, y, SECOND);
+    expect(shade()).toBe(false);
+    press(el, 'pointerup', 50, y, SECOND);
+    press(el, 'pointerup', 60, 50, FIRST);
+    vi.advanceTimersByTime(1);
+    expect(c.drag.active).toBe(false);
+    hovered.mockClear();
+    press(el, 'pointermove', 60, 60);
+    expect(hovered).toHaveBeenCalled();
+    clickUnder(el, 60, 60);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  }
+});
+
+test('a finger selects beside zoom({ drag: "pan" }), along y, with zoom, and not from outside the plot or the strip', () => {
+  const panned = made({}, {}, b => [b, zoom({ drag: 'pan' })]);
+  select(panned);
+  expect(panned.x()).toEqual([2, 6]);
+
+  const lying = made(
+    {
+      x: { domain: [0, 1], label: '' },
+      y: { domain: [0, 10], label: '' },
+      valueAxis: 'x',
+      marks: [bar({ x: [0.5, 0.8], y: [2, 7], color: RED, horizontal: true } as never)],
+    },
+    { axes: 'y' },
+  );
+  hold(lying, 50, 30);
+  press(lying.el, 'pointermove', 50, 70, FIRST);
+  press(lying.el, 'pointerup', 50, 70, FIRST);
+  expect(lying.onSelect.mock.calls[0]![0].y.map((v: number) => +v.toFixed(6))).toEqual([4, 8]);
+
+  const zoomed = made({}, { zoom: true });
+  select(zoomed);
+  expect(zoomed.c.view().x.map(v => +v.toFixed(6))).toEqual([2, 6]);
+  expect(zoomed.shade()).toBe(false);
+
+  const outside = made({ height: 300 }, {}, b => [b, navigator()]);
+  for (const y of [5, 280]) {
+    hold(outside, 30, y);
+    press(outside.el, 'pointermove', 70, y, FIRST);
+    press(outside.el, 'pointerup', 70, y, FIRST);
+  }
+  expect(outside.onSelect).not.toHaveBeenCalled();
+});
+
+test('a finger on the plot selects no text, a mouse still can, and destroy() ends a hold', () => {
+  const m = made();
+  const { el, root, chart, send } = m;
+  const quiet = () => root.style.getPropertyValue('-webkit-user-select') || root.style.userSelect;
+  press(el, 'pointerdown', 30, 50, FIRST);
+  expect(quiet()).toBe('none');
+  press(el, 'pointerup', 30, 50, FIRST);
+  press(el, 'pointerdown', 30, 50);
+  expect(quiet()).toBe('');
+  press(el, 'pointerup', 30, 50);
+  const spot = at(el, 60, 50);
+  hold(m);
+  chart.destroy();
+  document.dispatchEvent(new PointerEvent('pointermove', { ...spot, ...FIRST }));
+  document.dispatchEvent(new PointerEvent('pointerup', { ...spot, ...FIRST }));
+  expect(send('touchmove')).toBe(false);
+  expect(m.onSelect).not.toHaveBeenCalled();
+});

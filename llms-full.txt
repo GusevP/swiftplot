@@ -181,7 +181,7 @@ The same four and `comboChart`:
 |---|---|---|
 | `rules` | `({ x }, { y } or { y2 }, with text?, dash?, width?, color?)[]` | lines across the plot, over the data. `y2` is the second axis, on a chart with one |
 | `zones` | `({ x: [from, to] }, { y: [from, to] } or { y2: [from, to] }, with text?, hatch?, color?)[]` | shaded bands, under the data. `y` is the left axis, `y2` the second, on a chart with one. `text` is a string or `{ value, align, verticalAlign, color }`, top left by default; a band too thin for it has it beside. `hatch` is `true` or `{ angle, gap, width }` |
-| `brush` | `boolean \| { axes?: 'x' \| 'y' \| 'xy' }` | default off; a drag marks out a range, and with `zoom` its release shows it |
+| `brush` | `boolean \| { axes?: 'x' \| 'y' \| 'xy' }` | default off; a drag marks out a range, and with `zoom` its release shows it. By touch, a finger holds still for half a second first; a quicker one scrolls the page |
 | `onBrush` | `({ x, y, y2? } or null) => void` | the range, in axis values; `@brush` in Vue |
 
 The other charts name their fields by what the chart has, not always `x` and `y`. A field is a name or an
@@ -1275,7 +1275,7 @@ Values an option takes, each imported from `swiftplot` and bringing its own code
 ### A small line chart
 
 For a page where size matters more than options, such as a landing page. This is 23.2 KB gzip, where a page with `lineChart`
-is 76.9 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
+is 77.2 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
 
 ```js
 import { a11y, dark, light, line, plot, tooltip } from 'swiftplot';

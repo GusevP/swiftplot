@@ -1823,7 +1823,7 @@
           }
         },
         "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range.",
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
             {
               "type": "boolean"
@@ -4504,7 +4504,7 @@
           }
         },
         "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range.",
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
             {
               "type": "boolean"
@@ -7095,7 +7095,7 @@
           }
         },
         "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range.",
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
             {
               "type": "boolean"
@@ -9783,7 +9783,7 @@
           }
         },
         "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range.",
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
             {
               "type": "boolean"
@@ -17981,7 +17981,7 @@
           }
         },
         "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range.",
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
             {
               "type": "boolean"

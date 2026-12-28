@@ -6,6 +6,8 @@ export const SLOP_PX = 4;
 export const DOUBLE_TAP_MS = 300;
 export const DOUBLE_TAP_PX = 20;
 export const TAP_MS = 500;
+/** How far a finger may stray while it is held still. */
+export const WOBBLE_PX = 10;
 
 export const unselect = (e: Event) => e.preventDefault();
 
