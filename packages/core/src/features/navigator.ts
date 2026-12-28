@@ -25,7 +25,10 @@ const fill = (ctx: CanvasRenderingContext2D, paths: Map<string, Path2D>) => {
 const pathOf = (paths: Map<string, Path2D>, color: string) =>
   paths.get(color) ?? paths.set(color, new Path()).get(color)!;
 
-/** Per pixel column one rectangle to each side of the bars' feet, as far as the furthest reaches, in its colour. */
+/**
+ * Per pixel column one rectangle to each side of the bars' feet, as far as the furthest reaches, in its colour. False,
+ * and nothing is drawn, where no more bars than columns show; so for the candles and, with nothing, the dots below.
+ */
 function thinBars(k: Mark, view: View) {
   const { ctx, ky, width: W } = view;
   const { columns } = k.inputs!;
@@ -35,11 +38,13 @@ function thinBars(k: Mark, view: View) {
   // The columns of the bars that go up the strip, then of those that go down.
   const [tops, bottoms] = [new Float64Array(W * 2).fill(Infinity), new Float64Array(W * 2).fill(-Infinity)];
   const rows = new Int32Array(W * 2);
+  let n = 0;
   for (let i = 0, j = 0; j < boxes.length; i++, j += 4) {
     const [l, t, r, b] = [boxes[j]!, boxes[j + 1]!, boxes[j + 2]!, boxes[j + 3]!];
-    if (!(r > l && b > t && Number.isFinite(t + b))) continue;
+    if (!(r > l && b > t && Number.isFinite(l + t + r + b))) continue;
     const down = y2![i]! > (y1 ? y1[i]! : 0) !== ky > 0;
     const to = Math.min(W, r);
+    if (l < to && r > 0) n++;
     for (let px = Math.max(0, l); px < to; px++) {
       const at = down ? px + W : px;
       if (down ? b > bottoms[at]! : t < tops[at]!) rows[at] = i;
@@ -47,6 +52,7 @@ function thinBars(k: Mark, view: View) {
       if (b > bottoms[at]!) bottoms[at] = b;
     }
   }
+  if (n <= W) return false;
   const solid = typeof paint === 'string' ? paint : undefined;
   const paths = new Map<string, Path2D>();
   for (let at = 0; at < tops.length; at++)
@@ -58,6 +64,7 @@ function thinBars(k: Mark, view: View) {
         bottoms[at]! - tops[at]!,
       );
   fill(ctx, paths);
+  return true;
 }
 
 /** Per pixel column one line from the lowest low to the highest high, coloured by its first open and its last close. */
@@ -66,10 +73,12 @@ function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W }: View) {
   const { up = k.color, down = k.color } = k.options as CandlestickOptions;
   const [tops, bottoms] = [new Float64Array(W).fill(Infinity), new Float64Array(W).fill(-Infinity)];
   const [first, last] = [new Int32Array(W).fill(-1), new Int32Array(W)];
+  let n = 0;
   for (let i = 0; i < x!.length; i++) {
     const [a, b] = [Math.round(oy - high![i]! * ky), Math.round(oy - low![i]! * ky)];
     const px = ox + x![i]! * kx;
     if (!(px >= 0 && px <= W && [a, b, open![i], close[i]].every(Number.isFinite))) continue;
+    n++;
     const at = Math.min(W - 1, Math.round(px));
     tops[at] = Math.min(tops[at]!, a, b);
     bottoms[at] = Math.max(bottoms[at]!, a, b);
@@ -77,6 +86,7 @@ function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W }: View) {
     else if (x![i]! < x![first[at]!]!) first[at] = i;
     else if (x![i]! >= x![last[at]!]!) last[at] = i;
   }
+  if (n <= W) return false;
   const paths = new Map<string, Path2D>();
   for (let at = 0; at < W; at++) {
     if (first[at]! < 0) continue;
@@ -84,6 +94,7 @@ function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W }: View) {
     pathOf(paths, color).rect(at, tops[at]!, 1, Math.max(1, bottoms[at]! - tops[at]!));
   }
   fill(ctx, paths);
+  return true;
 }
 
 /** Every dot of these marks as the cell it falls in, each mark's where no later one has a dot. */
@@ -91,6 +102,7 @@ function thinDots(marks: readonly Mark[], viewOf: (k: Mark) => View, { width, he
   const cell = Math.max(1, Math.round(CELL * dpr));
   const [W, H] = [Math.ceil(width / cell), Math.ceil(height / cell)];
   const top = new Uint32Array(W * H);
+  let n = 0;
   for (const [m, k] of marks.entries()) {
     if (alphaOf(k) === 0) continue;
     const { x, value: y, r } = dotsOf(k)!;
@@ -98,9 +110,11 @@ function thinDots(marks: readonly Mark[], viewOf: (k: Mark) => View, { width, he
     for (let i = 0; i < x!.length; i++) {
       const [px, py] = [ox + x![i]! * kx, oy - y[i]! * ky];
       if (!(r![i]! > 0 && px >= 0 && px <= width && py >= 0 && py <= height)) continue;
+      n++;
       top[Math.min(H - 1, Math.floor(py / cell)) * W + Math.min(W - 1, Math.floor(px / cell))] = m + 1;
     }
   }
+  if (n <= width) return undefined;
   const paths = new Map<Mark, Path2D>(marks.map(k => [k, new Path()]));
   for (let row = 0; row < H; row++)
     for (let from = 0, to = 0; from < W; from = to) {
@@ -116,20 +130,8 @@ const alphaOf = (k: Mark) => (k.options as { alpha?: number }).alpha ?? 1;
 /** The columns of dots; those on the points of an easy chart's line are its markers. */
 const dotsOf = (k: Mark) => (k.type === 'dots' ? (k.inputs?.columns ?? k.marker) : undefined);
 
-/** How many rows stand in the strip. */
-function rowsIn(k: Mark, { ox, kx, width }: View) {
-  const { x, x2 } = k.inputs?.columns ?? k.marker!;
-  const at = (x ?? x2)!;
-  let n = 0;
-  for (let i = 0; i < at.length; i++) {
-    const px = ox + at[i]! * kx;
-    if (px >= 0 && px <= width) n++;
-  }
-  return n;
-}
-
-/** The marks the strip shows the data of. */
-const drawnOf = (chart: Internals) => chart.marks().filter(k => k.type !== 'zone' && k.type !== 'rule');
+/** Those of the marks that the strip shows the data of. */
+const dataOf = (marks: readonly Mark[]) => marks.filter(k => k.type !== 'zone' && k.type !== 'rule');
 
 function paint(chart: Internals, ctx: CanvasRenderingContext2D, W: number, H: number, dpr: number) {
   const { x, y, y2 } = chart.domain();
@@ -157,10 +159,9 @@ function paint(chart: Internals, ctx: CanvasRenderingContext2D, W: number, H: nu
   };
   const second = y2 && { ...base, ...across(y2) };
   const viewOf = (k: Mark) => (second && chart.yAxis(k) === 'y2' ? second : base);
-  const marks = drawnOf(chart);
+  const marks = dataOf(chart.marks());
   const dots = marks.filter(dotsOf);
-  const crowded = (all: readonly Mark[]) => all.reduce((n, k) => n + rowsIn(k, base), 0) > W;
-  const cells = crowded(dots) ? thinDots(dots, viewOf, base) : undefined;
+  const cells = thinDots(dots, viewOf, base);
   for (const k of [...marks.filter(k => k.backdrop), ...marks.filter(k => !k.backdrop)]) {
     ctx.save();
     try {
@@ -170,9 +171,11 @@ function paint(chart: Internals, ctx: CanvasRenderingContext2D, W: number, H: nu
         // As solid as the many dots over one another would be.
         ctx.globalAlpha = 1;
         fill(ctx, new Map([[k.color, cell]]));
-      } else if (k.type === 'bar' && !lying(k) && crowded([k])) thinBars(k, viewOf(k));
-      else if (k.type === 'candlestick' && crowded([k])) thinCandles(k, viewOf(k));
-      else k.prepare(viewOf(k)).paint(1);
+      } else if (
+        !(k.type === 'bar' && k.points > W && !lying(k) && thinBars(k, viewOf(k))) &&
+        !(k.type === 'candlestick' && k.points > W && thinCandles(k, viewOf(k)))
+      )
+        k.prepare(viewOf(k)).paint(1);
     } finally {
       ctx.restore();
     }
@@ -188,7 +191,15 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
     canvas.ariaHidden = 'true';
     unprinted.add(canvas);
     const ctx = context(canvas);
-    if (ctx) extend(ctx, css => (typeof css === 'string' ? chart.color(css) : css));
+    // What the last paint read from CSS: it can change while the marks and the theme are the objects they were.
+    const inks = new Map<string, string>();
+    if (ctx)
+      extend(ctx, css => {
+        if (typeof css !== 'string') return css;
+        const color = chart.color(css);
+        if (color !== css) inks.set(css, color);
+        return color;
+      });
     let fits = false;
     let painted: readonly unknown[] = [];
     // The dots' solver, which comes after, takes at most half of what is left.
@@ -196,7 +207,7 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
       fits =
         chart.frame() === 'axes' &&
         chart.size().height - top - bottom >= 3 * height + GAP &&
-        drawnOf(chart).some(k => k.points > 0);
+        dataOf(chart.listed()).some(k => k.points > 0);
       return fits ? height + GAP : 0;
     });
     return {
@@ -209,9 +220,10 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
         const [W, H] = [Math.max(1, Math.round(wide * dpr)), Math.max(1, Math.round(height * dpr))];
         Object.assign(canvas.style, { left: `${left}px`, width: `${wide}px`, height: `${height}px` });
         if (!ctx) return;
-        // The theme is a new object whenever a colour of the chart may have changed.
         const next = [W, H, JSON.stringify(chart.domain()), chart.theme(), ...chart.marks()];
-        if (next.length === painted.length && next.every((v, i) => v === painted[i])) return;
+        const same = next.length === painted.length && next.every((v, i) => v === painted[i]);
+        if (same && [...inks].every(([css, color]) => chart.color(css) === color)) return;
+        inks.clear();
         painted = next;
         [canvas.width, canvas.height] = [W, H];
         paint(chart, ctx, W, H, dpr);

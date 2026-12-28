@@ -24,6 +24,7 @@ import {
 import type { Feature, Internals, Mark, Options } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { lineChart } from '../src/charts/index.js';
+import { settles } from '../src/features/unprinted.js';
 import { navigator } from '../src/features/navigator.js';
 import { host } from './helpers.js';
 
@@ -330,7 +331,9 @@ test('thinned bars keep their cap, their slot and their gap, and one outside the
   const x1 = Float64Array.from({ length: n }, (_, i) => i / 6);
   const x2 = Float64Array.from(x1, v => v + 1 / 6);
   [x1[0], x2[0]] = [500, 1000];
-  const y = Float64Array.from(noise(n), Math.abs);
+  const y = Float64Array.from(noise(n), v => Math.abs(v) / 2);
+  y[0] = 0.9;
+  const off = (v: number) => (a: Float64Array) => Float64Array.from(a, (at, i) => (i ? at : v));
   const x = { domain: [0, 1000] as [number, number], label: '' };
   const at = Float64Array.from({ length: n }, (_, i) => i / 3);
   for (const [name, marks] of [
@@ -340,17 +343,10 @@ test('thinned bars keep their cap, their slot and their gap, and one outside the
       'dodge',
       [bar({ x: at, y, dodge: 'd', color: RED, maxWidth: 2 }), bar({ x: at, y, dodge: 'd', color: BLUE })],
     ],
-    [
-      'outside',
-      [
-        bar({
-          x1: Float64Array.from(x1, v => v - 600),
-          x2: Float64Array.from(x2, v => v - 600),
-          y,
-          color: RED,
-        }),
-      ],
-    ],
+    ['before', [bar({ x1: off(-20)(x1), x2: off(-10)(x2), y, color: RED })]],
+    ['after', [bar({ x1: off(1010)(x1), x2: off(1020)(x2), y, color: RED })]],
+    ['endless', [bar({ x1, x2: off(Infinity)(x2), y, color: RED })]],
+    ['see-through', [bar({ x1, x2, y, color: RED, alpha: 0.5 })]],
     ['no width', [bar({ x1, x2: x1, y, color: RED })]],
     ['descending', [bar({ x1, x2, y, color: RED })]],
   ] as [string, Mark[]][]) {
@@ -484,6 +480,29 @@ test('thinned dots keep their place among the marks, and a series that is clear 
   expect(at(0.5, 0.76)).toEqual([0, 255, 0, 255]);
   const clear = made({ marks: [of(0.5, RED), of(0.5, GREEN, 0)] });
   expect(clear.at(0.5, 0.51)).toEqual([255, 0, 0, 255]);
+  expect(made({ marks: [of(0.5, RED, 0.2)] }).at(0.5, 0.51)).toEqual([255, 0, 0, 255]);
+});
+
+test('dots of both value axes share the grid, each at its own scale', () => {
+  const n = 3000;
+  const x = Float64Array.from({ length: n }, (_, i) => (i / n) * 10);
+  const of = (y: number, color: string, yAxis: 'y' | 'y2') =>
+    dots({ x, y: new Float64Array(n).fill(y), r: new Float64Array(n).fill(3), color, yAxis });
+  const { at } = made({
+    marks: [of(0.25, RED, 'y'), of(75, BLUE, 'y2')],
+    y2: { domain: [0, 100], label: '' },
+  });
+  expect(at(0.5, 0.76)).toEqual([255, 0, 0, 255]);
+  expect(at(0.5, 0.26)).toEqual([0, 0, 255, 255]);
+});
+
+test('hiding every series empties the strip and leaves its room, so the plot stays where it is', () => {
+  const { c, chart, shown, data } = made({ marks: [slope('a')] });
+  const { bottom } = c.margin();
+  chart.update({ hidden: ['a'] });
+  expect(inked(data())).toBe(false);
+  expect(shown()).toBe(true);
+  expect(c.margin().bottom).toBe(bottom);
 });
 
 test('a CSS variable of a row, a candle or a fill that changes with the theme paints the strip again', () => {
@@ -502,19 +521,41 @@ test('a CSS variable of a row, a candle or a fill that changes with the theme pa
       chart.update({ theme: { ...light } });
       expect(at(0.5, 0.5).slice(0, 3), mark.type).toEqual([0, 0, 255]);
     }
+    root.style.setProperty('--strip-ink', GREEN);
+    const { chart, at } = made({
+      marks: [bar({ x1: [0], x2: [10], y: [1], color: RED, colors: [ink] })],
+      theme: light,
+    });
+    chart.update({ theme: { ...light } });
+    root.style.setProperty('--strip-ink', BLUE);
+    chart.update({ theme: light });
+    expect(at(0.5, 0.5).slice(0, 3), 'back to the first theme').toEqual([0, 0, 255]);
   } finally {
     root.style.removeProperty('--strip-ink');
   }
 });
 
 test('an entrance animation goes on with a strip, which shows the whole data from the first frame', async () => {
-  const { chart, data } = made({ use: [animate({ duration: 80 }), navigator()] });
+  const { c, chart, data } = made({ use: [animate({ duration: 80 }), navigator()] });
   expect(inked(data())).toBe(true);
-  let ended = false;
-  const done = whenSettled(chart).then(() => (ended = true));
-  await Promise.resolve();
-  expect(ended).toBe(false);
-  await done;
+  expect(settles.get(c)?.()).toBeInstanceOf(Promise);
+  await whenSettled(chart);
+});
+
+test('only the dots that would show count as a crowd', () => {
+  const n = 3000;
+  const x = Float64Array.from({ length: n }, (_, i) => (i / n) * 10);
+  const many = (y: number, r: number, more: object = {}) =>
+    dots({ x, y: new Float64Array(n).fill(y), r: new Float64Array(n).fill(r), color: BLUE, ...more });
+  const big = dots({ x: [5], y: [0.5], r: [10], color: RED });
+  for (const [name, crowd] of [
+    ['off y', many(5, 3)],
+    ['no radius', many(0.5, 0)],
+    ['clear', many(0.5, 3, { alpha: 0 })],
+  ] as const) {
+    const { at, canvas } = made({ marks: [crowd, big], y: { domain: [0, 1], label: '' } });
+    expect(at(0.5 + 6 / canvas().clientWidth, 0.5), name).toEqual([255, 0, 0, 255]);
+  }
 });
 
 test('a CSS variable is drawn as the chart draws it', () => {
@@ -530,7 +571,7 @@ test('a CSS variable is drawn as the chart draws it', () => {
   }
 });
 
-test('no strip and no error with no data, no size, a frame without axes, and once destroyed', () => {
+test('no strip and no error with no size, a frame without axes, and once destroyed', () => {
   const none = made({ width: 0 });
   none.chart.update({ width: 300 });
   expect(inked(none.data())).toBe(true);
