@@ -20,6 +20,7 @@ import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
 import type { TooltipSeries } from '../src/features/tooltip.js';
 import '../src/loupe.js';
+import '../src/navigator.js';
 import '../src/syncing.js';
 import {
   at,
@@ -27,6 +28,7 @@ import {
   entriesOf,
   loupeBox,
   loupeTexts,
+  stripOf,
   middleOf,
   other,
   readDotsIn,
@@ -1310,6 +1312,22 @@ test('the spec attribute takes loupe and the options JSON can give, refuses a fu
   expect(shows(box())).toBe(true);
   el.spec = line();
   expect(box()).toBeUndefined();
+});
+
+test('the spec attribute takes navigator, its height and false, and tells a height it cannot draw', () => {
+  define({ line: lineChart });
+  const el = element();
+  const errors = errorsOf(el);
+  const height = () => stripOf(el.shadowRoot!)?.style.height;
+  el.setAttribute('spec', JSON.stringify(line({ navigator: true, height: 300 })));
+  expect(height()).toBe('40px');
+  el.setAttribute('spec', JSON.stringify(line({ navigator: { height: 24 }, height: 300 })));
+  expect(height()).toBe('24px');
+  el.setAttribute('spec', JSON.stringify(line({ navigator: { height: 0 }, height: 300 })));
+  expect(errors).toEqual([expect.stringContaining('navigator: height takes a number of pixels above 0')]);
+  expect(height()).toBe('24px');
+  el.setAttribute('spec', JSON.stringify(line({ navigator: false, height: 300 })));
+  expect(height()).toBeUndefined();
 });
 
 test('the element eases the dim of a focus, as the chart function does', () => {

@@ -56,6 +56,7 @@ import {
 } from '../../core/test/acceptance.js';
 import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/loupe.js';
+import '../../core/src/navigator.js';
 import '../../core/src/syncing.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -95,6 +96,7 @@ import {
   hover,
   loupeBox,
   loupeTexts,
+  stripOf,
   middleOf,
   nextFrame,
   other,
@@ -334,6 +336,25 @@ test('crosshair reaches LineChart, AreaChart and ComboChart, absent or bare draw
   await nextTick();
   expect(lines()).toEqual([true, true, true]);
   for (const c of charts) expect(c.el.querySelector('[crosshair]')).toBeNull();
+});
+
+test('navigator reaches LineChart and Plot, bare or as options, takes a new height and is gone once left out', async () => {
+  const data = rows(x => x / 10);
+  const given = ref<Record<string, unknown>>({ navigator: '' });
+  const box = { width: 400, height: 300, animate: false };
+  const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000' })];
+  const charts = [
+    mount(LineChart, () => ({ ...box, data, x: 'x', y: 'a', ...given.value })),
+    mount(Plot, () => ({ ...box, marks, ...given.value })),
+  ];
+  const heights = () => charts.map(c => stripOf(c.el)?.style.height);
+  expect(heights()).toEqual(['40px', '40px']);
+  given.value = { navigator: { height: 24 } };
+  await nextTick();
+  expect(heights()).toEqual(['24px', '24px']);
+  given.value = {};
+  await nextTick();
+  expect(heights()).toEqual([undefined, undefined]);
 });
 
 test('loupe reaches LineChart and Plot, bare or as options, takes new options and is gone once left out', async () => {

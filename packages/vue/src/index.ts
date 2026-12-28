@@ -124,7 +124,7 @@ const oneMark = {
   sync: null,
 };
 const base = { ...oneMark, focused: null };
-const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, view: null };
+const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, navigator: flag, view: null };
 const overlays = { rules: null, zones: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
 
@@ -316,6 +316,7 @@ export const SunburstChart = /*#__PURE__*/ bind(sunburstChart as Mount<SunburstP
 })) as unknown as (props: SunburstChartProps & HostProps, ctx?: Context) => VNode;
 export const Plot = /*#__PURE__*/ bind(mount, () => ({
   loupe: flag,
+  navigator: flag,
   ...plotProps(),
   font: null,
   defaults: bool,

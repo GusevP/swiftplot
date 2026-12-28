@@ -328,6 +328,8 @@ function checkMarks(
 
 function checkBars(name: string, p: Given, lying: boolean, tip: Tip | undefined): void {
   if (!lying && p.yAxis?.reverse) throw new Error(`${name}: yAxis.reverse applies to horizontal bars`);
+  if (lying && p.navigator)
+    throw new Error(`${name}: navigator does not apply to horizontal bars, which zoom along y`);
   const across = lying ? 'yAxis' : 'xAxis';
   if (p[across] && p[across].ticks !== undefined)
     throw new Error(`${name}: ${across}.ticks does not apply to bars' categories`);

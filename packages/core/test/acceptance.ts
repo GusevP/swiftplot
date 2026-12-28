@@ -20,6 +20,7 @@ import {
 } from '../src/charts/index.js';
 import type { Geometry, GeometryKind } from '../src/geometry.js';
 import { named } from '../src/sync.js';
+import '../src/navigator.js';
 import '../src/syncing.js';
 import { host, loupeBox, loupeTexts, shows, tipBoxOf } from './helpers.js';
 
@@ -432,6 +433,15 @@ export const SPECIMENS_20: readonly Specimen[] = [
   ]),
   ...ENTRIES.map(([kind, prop, p]): Specimen => [kind, `${kind} ${prop} entry hit`, p, answering(p)]),
 ];
+/** navigator on each kind the schema gives it, beside the same chart without. */
+export const SPECIMENS_24: readonly Specimen[] = (
+  ['line', 'area', 'bar', 'scatter', 'combo', 'histogram', 'candlestick'] as const
+).map((kind): Specimen => [
+  kind,
+  `${kind} navigator`,
+  { ...BASES[kind], navigator: { height: 32 } },
+  BASES[kind],
+]);
 export const ALL_SPECIMENS = [
   ...SPECIMENS,
   ...SPECIMENS_14,
@@ -441,6 +451,7 @@ export const ALL_SPECIMENS = [
   ...SPECIMENS_18,
   ...SPECIMENS_18_TEXT,
   ...SPECIMENS_20,
+  ...SPECIMENS_24,
 ];
 
 /** The chart function of each specimen's kind. */

@@ -20,6 +20,7 @@ import {
   type EasyChart,
 } from 'swiftplot/charts';
 import 'swiftplot/loupe';
+import 'swiftplot/navigator';
 import 'swiftplot/sync';
 import { siteColors } from '../codegen/index';
 import {

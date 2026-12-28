@@ -427,6 +427,15 @@ export const loupeBox = (el: ParentNode) =>
     d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
   );
 
+/** The navigator's canvas, undefined where there is none or it is left out for want of room. */
+export const stripOf = (el: ParentNode) =>
+  [...el.querySelectorAll('canvas')].find(
+    k => k.style.bottom === '0px' && !k.style.top && k.style.display !== 'none',
+  );
+/** What a screen reader is told of the navigator's window: its start, the whole and its end. */
+export const rangeOf = (el: ParentNode) =>
+  [...el.querySelectorAll('[role=slider]')].map(e => e.getAttribute('aria-valuetext'));
+
 /** The loupe's DOM parts, each undefined where it is not made. */
 export const loupeBits = (el: ParentNode) => {
   const kids = [...loupeBox(el)!.children].slice(1) as HTMLElement[];

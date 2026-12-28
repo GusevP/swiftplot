@@ -9,6 +9,7 @@ import { DAY, timeTitle } from '../timeTitle.js';
 import { calendar } from '../zone.js';
 import type { Feature, Internals, Mark, Span, View } from '../types.js';
 import { categoriesOf, categoryAt, xAxisOf } from './describe.js';
+import { single } from './kinds.js';
 import { keepRoom } from './room.js';
 import {
   claimed,
@@ -224,11 +225,14 @@ const STEPS: Record<string, number> = {
   Home: -1,
   End: 1,
 };
+/** An easy chart's `xAxis.valueFormat`, read each time. */
+type Written = () => ((v: number) => string) | undefined;
+
 /**
- * Writes the ends of a window as the chart does an x: a category, else through the axis' own format, else a date as the
- * easy charts write one or a number, in the chart's locale, to about a tenth of the step of a key.
+ * Writes the ends of a window as the chart does an x: a category, else through `given` or the axis' own format, else a
+ * date as the easy charts write one or a number, in the chart's locale, to about a tenth of the step of a key.
  */
-function writer(chart: Internals) {
+function writer(chart: Internals, given?: Written) {
   let made: { of: readonly unknown[]; text: (v: number) => string } | undefined;
   return (x: Span): string[] => {
     const axis = xAxisOf(chart);
@@ -242,17 +246,18 @@ function writer(chart: Internals) {
     const step = Math.abs(d1 - d0) / 100;
     const locale = chart.locale();
     const zone = zoneOfAxis(axis);
+    const format = given?.() ?? axis?.format;
     const grain =
       zone === undefined
         ? Math.min(100, Math.max(0, 1 - Math.floor(Math.log10(step))))
         : ([DAY, 6e4, 1e3].find(g => step >= g) ?? 1);
     const dated = (times: number[]) =>
       timeTitle([times], zone!, true, locale, (axis as TimeAxis).unit ?? (grain === DAY ? 'day' : 'minute'));
-    const of = [axis, locale, grain];
+    const of = [axis, locale, grain, format];
     if (!made || of.some((k, i) => k !== made!.of[i]))
       made = {
         of,
-        text: axis?.format ?? (zone === undefined ? numberText(locale) : dated([0, grain])),
+        text: format ?? (zone === undefined ? numberText(locale) : dated([0, grain])),
       };
     // On an axis such as a log one the ends say nothing of the size of a step.
     const ends = x
@@ -262,7 +267,7 @@ function writer(chart: Internals) {
       );
     const { text } = made;
     const said = ends.map(v => text(v));
-    if (zone === undefined || axis!.format) return said;
+    if (zone === undefined || format) return said;
     // Times on two sides of a clock set back can read alike or run backwards until their offsets are written, which a
     // pair of one wall time makes timeTitle() do.
     const [v0, v1] = ends as Span;
@@ -288,7 +293,7 @@ function partAt(x: number, a: number, b: number, wide: number, touch: boolean): 
 }
 
 /** The window over the strip: what the chart shows, dragged and resized. */
-function windowOn(chart: Internals, height: number) {
+function windowOn(chart: Internals, height: number, given?: Written) {
   const { doc, win } = chart;
   const box = chart.layer(
     'div',
@@ -310,7 +315,7 @@ function windowOn(chart: Internals, height: number) {
     e.setAttribute('role', 'slider');
     e.setAttribute('aria-label', NAMES[i]!);
   });
-  const written = writer(chart);
+  const written = writer(chart, given);
 
   const wide = () => {
     const { left, right } = chart.margin();
@@ -583,10 +588,14 @@ function windowOn(chart: Internals, height: number) {
 }
 
 /** A strip under the chart that draws the whole data. It is left out where the plot would be under twice as high. */
-export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
+export function navigator(options: NavigatorOptions = {}): Feature {
+  return navigatorOf(options);
+}
+
+export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written): Feature {
   if (!(Number.isFinite(height) && height > 0))
     throw new RangeError(`navigator: height takes a number of pixels above 0, not ${String(height)}`);
-  return chart => {
+  return single('navigator', chart => {
     const canvas = chart.layer('canvas', 'bottom:0;display:none');
     canvas.ariaHidden = 'true';
     unprinted.add(canvas);
@@ -600,7 +609,7 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
         if (color !== css) inks.set(css, color);
         return color;
       });
-    const view = windowOn(chart, height);
+    const view = windowOn(chart, height, given);
     let fits = false;
     let painted: readonly unknown[] = [];
     // The dots' solver, which comes after, takes at most half of what is left.
@@ -635,5 +644,5 @@ export function navigator({ height = 40 }: NavigatorOptions = {}): Feature {
         canvas.remove();
       },
     };
-  };
+  });
 }

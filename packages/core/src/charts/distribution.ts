@@ -256,7 +256,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   if (s.length) {
     if (given(p, 'label') || given(p, 'value'))
       throw new Error(`${BOX_PLOT}: use x and y, not label and value`);
-    for (const k of ['zoom', 'follow'])
+    for (const k of ['zoom', 'navigator', 'follow'])
       if (given(p, k)) throw new Error(`${BOX_PLOT}: ${k} does not apply to boxes`);
   }
   const color = oneColor(BOX_PLOT, theme, p.colors, palette);

@@ -57,6 +57,8 @@ export type Built = {
   texts?: unknown;
   /** The chart's text, as its tooltip gives it, made whether or not a tooltip is installed. */
   text?: Grouped;
+  /** `xAxis.valueFormat`, by which a navigator writes x too. */
+  writeX?: (v: number) => string;
   /** The x of the row nearest x, in the marks' space, undefined with none: what `linked()` is given as `snap`. */
   rowKey?: (x: number) => number | undefined;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */

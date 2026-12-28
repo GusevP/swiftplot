@@ -6,6 +6,7 @@ import type { GeometryReport } from '../features/geometry.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { LoupeOptions } from '../features/loupe.js';
+import type { NavigatorOptions } from '../features/navigator.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
@@ -89,6 +90,8 @@ export type Axes = Gridded & {
   yAxis?: false | YAxisProps;
   /** Zoom and pan, or their options. @default false */
   zoom?: boolean | ZoomOptions;
+  /** A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it. @default false */
+  navigator?: boolean | NavigatorOptions;
   /** The part of each axis shown, in its values; kept by the chart unless given. */
   view?: Options['view'];
   /** Called with the window shown once zoom, pan or `follow` has moved it; never for update(). */

@@ -841,6 +841,25 @@
             }
           ]
         },
+        "navigator": {
+          "description": "A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "description": "The height of the strip in CSS pixels, a finite number above 0.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
@@ -3530,6 +3549,25 @@
             }
           ]
         },
+        "navigator": {
+          "description": "A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "description": "The height of the strip in CSS pixels, a finite number above 0.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "colors": {
           "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
@@ -6021,6 +6059,25 @@
                 "max": {
                   "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "navigator": {
+          "description": "A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "description": "The height of the strip in CSS pixels, a finite number above 0.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 }
               },
               "additionalProperties": false
@@ -8809,6 +8866,25 @@
                 "max": {
                   "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "navigator": {
+          "description": "A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "description": "The height of the strip in CSS pixels, a finite number above 0.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 }
               },
               "additionalProperties": false
@@ -13662,6 +13738,25 @@
             }
           ]
         },
+        "navigator": {
+          "description": "A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "description": "The height of the strip in CSS pixels, a finite number above 0.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
@@ -15941,6 +16036,25 @@
             }
           ]
         },
+        "navigator": {
+          "description": "A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "description": "The height of the strip in CSS pixels, a finite number above 0.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "follow": {
           "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data as without it. An x of text throws.",
           "type": "boolean"
@@ -17069,6 +17183,25 @@
                 "max": {
                   "description": "The widest x span the wheel and a pinch zoom out to, in axis units. A view already wider, such as the whole domain, is left as it is.",
                   "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "navigator": {
+          "description": "A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "description": "The height of the strip in CSS pixels, a finite number above 0.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 }
               },
               "additionalProperties": false

@@ -43,6 +43,7 @@ import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/loupe.js';
+import '../../core/src/navigator.js';
 import '../../core/src/syncing.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -97,6 +98,7 @@ import {
   hover,
   loupeBox,
   loupeTexts,
+  stripOf,
   nextFrame,
   other,
   pixel,
@@ -498,6 +500,24 @@ test('crosshair reaches the chart as a LineChart prop, and tooltip={false} keeps
   expect(line()).toBeUndefined();
   r.rerender(node({}));
   expect(line()).toBeDefined();
+});
+
+test('navigator reaches the chart as a LineChart and a Plot prop, takes a new height on a rerender and is gone once left out', () => {
+  const data = rows(x => x / 10);
+  const box = { width: 400, height: 300, animate: false };
+  const marks = [line({ x: data.map(d => d.x), y: data.map(d => d.a), color: '#ff0000' })];
+  for (const node of [
+    (props: object) => h(LineChart<typeof data>, { ...box, data, ...props }),
+    (props: object) => h(Plot, { ...box, marks, ...props }),
+  ]) {
+    const r = mount(node({ navigator: true }));
+    const height = () => stripOf(r.el)?.style.height;
+    expect(height()).toBe('40px');
+    r.rerender(node({ navigator: { height: 24 } }));
+    expect(height()).toBe('24px');
+    r.rerender(node({}));
+    expect(height()).toBeUndefined();
+  }
 });
 
 test('loupe reaches the chart as a LineChart and a Plot prop, takes new options on a rerender and is gone once left out', () => {

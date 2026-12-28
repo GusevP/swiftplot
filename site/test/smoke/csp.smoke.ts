@@ -66,6 +66,7 @@ for (const [name, policy] of [
       if (id !== 'core') expect(await chart.locator('> div').evaluate(e => e.clientHeight)).toBe(240);
       await hover(page, chart);
       await expect(tooltipOf(chart)).toBeVisible();
+      await expect(chart.getByRole('slider', { name: 'Range shown', exact: true })).toBeVisible();
     }
     const lens = page.locator('#loupe');
     await expectChartDrawn(page, lens);

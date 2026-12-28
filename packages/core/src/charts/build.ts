@@ -98,7 +98,7 @@ export const sizeOf = (p: Omit<Base, 'tooltip'>) =>
 export const featuresOf = (
   p: Pick<Base, 'dim' | 'a11y' | 'table' | 'legend' | 'animate'> & { tooltip?: unknown } & Pick<
       Axes,
-      'zoom'
+      'zoom' | 'navigator'
     > &
     Following &
     Crosshair &
@@ -116,6 +116,7 @@ export const featuresOf = (
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
   zoom: on(p.zoom),
   follow: p.follow === true,
+  navigator: registry.navigator ? on(p.navigator) : false,
   animate: on(p.animate ?? true),
 });
 
@@ -191,28 +192,28 @@ const tipGiven = (name: string, tooltip: unknown, mode: Grouped['mode']): Tip | 
 };
 
 /**
- * An easy chart's `loupe`, its options through loupe()'s own checks where `swiftplot/loupe` is imported; its mode is
- * the tooltip's. True where a loupe is asked for.
+ * A `loupe` or a `navigator`, its options through the feature's own checks where its import is there; a loupe's mode is
+ * the tooltip's. True where one is asked for.
  */
-export const loupeGiven = (name: string, loupe: unknown) => {
-  if (loupe === undefined || loupe === false) return false;
-  if (loupe !== true && (!loupe || typeof loupe !== 'object' || Array.isArray(loupe)))
-    throw new TypeError(`${name}: loupe takes true, false or an object`);
-  if ((loupe as { mode?: unknown }).mode !== undefined)
+export const asked = (name: string, prop: 'loupe' | 'navigator', given: unknown) => {
+  if (given === undefined || given === false) return false;
+  if (given !== true && (!given || typeof given !== 'object' || Array.isArray(given)))
+    throw new TypeError(`${name}: ${prop} takes true, false or an object`);
+  if (prop === 'loupe' && (given as { mode?: unknown }).mode !== undefined)
     throw new Error(`${name}: loupe: mode does not apply, as the tooltip's text gives it`);
-  if (registry.loupe && loupe !== true)
+  if (given !== true)
     try {
-      registry.loupe(loupe);
+      registry[prop]?.(given);
     } catch (e) {
       throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
     }
   return true;
 };
 
-/** Tells once a chart that a loupe was asked for without `import 'swiftplot/loupe'`. */
-export const unloaded = (name: string, context: Pick<Context, 'memo'>) => {
-  if (!registry.loupe)
-    context.memo('loupe.missing', [], () => unregistered(name, 'loupe', 'loupe', 'drawn without it'));
+/** Tells once a chart that a prop was asked for without its import. */
+export const unloaded = (name: string, prop: 'loupe' | 'navigator', context: Pick<Context, 'memo'>) => {
+  if (!registry[prop])
+    context.memo(`${prop}.missing`, [], () => unregistered(name, prop, prop, 'drawn without it'));
 };
 
 /**
@@ -303,8 +304,12 @@ const laid = (own: Grouped, read: () => Tip | undefined): Grouped => {
   });
 };
 
+type XWriter = (v: number) => string;
 /** The texts install() puts in place of a chart's own: the one every reader gets, and the box's, with its reach. */
-const laidOn = new WeakMap<Grouped, [tip: Grouped, box: Grouped, read: () => Tip | undefined]>();
+const laidOn = new WeakMap<
+  Grouped,
+  [tip: Grouped, box: Grouped, read: () => Tip | undefined, writeX: () => XWriter | undefined]
+>();
 
 /**
  * Lays an easy chart's `tooltip` options over its own text, checked at every build. The options are read from the
@@ -313,15 +318,20 @@ const laidOn = new WeakMap<Grouped, [tip: Grouped, box: Grouped, read: () => Tip
 const withTip =
   <P extends ControllerProps>(name: string, build: Build<P>): Build<P> =>
   (p, context) => {
-    const asked = (p as Loupe).loupe;
-    const wanted = loupeGiven(name, asked);
-    const [loupe, keep] = loupeLive(asked, context);
-    const b = build(loupe === asked ? p : { ...p, loupe }, context);
-    if (wanted) unloaded(name, context);
+    const { loupe: given, navigator } = p as Loupe & Axes;
+    const wanted = (
+      [
+        ['loupe', given],
+        ['navigator', navigator],
+      ] as const
+    ).filter(([k, v]) => asked(name, k, v));
+    const [loupe, keep] = loupeLive(given, context);
+    const b = build(loupe === given ? p : { ...p, loupe }, context);
+    for (const [k] of wanted) unloaded(name, k, context);
     const own = b.text;
     if (!own) return b;
-    const given = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
-    const ref = context.memo<{ current?: Tip }>('tooltip.given', [], () => ({}));
+    const tipped = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
+    const ref = context.memo<{ current?: Tip; writeX?: XWriter }>('tooltip.given', [], () => ({}));
     const read = () => ref.current;
     const tip = laid(own, read);
     laidOn.set(own, [
@@ -332,17 +342,19 @@ const withTip =
         live(() => read()?.reach),
       ),
       read,
+      () => ref.writeX,
     ]);
     const { rowKey } = b;
     const adopt = () => {
-      ref.current = given;
+      ref.current = tipped;
+      ref.writeX = b.writeX;
       keep();
       b.adopt?.();
     };
     return {
       ...b,
       features: [b.features, own.mode],
-      texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip, loupeSaid(asked)],
+      texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip, loupeSaid(given)],
       text: tip,
       ...(rowKey && { rowKey: (x: number) => (read() as XTooltipProps | undefined)?.snap?.(x) ?? rowKey(x) }),
       adopt,
@@ -359,7 +371,7 @@ export const install = (
   order?: () => readonly string[] | undefined,
   table?: Grouped,
 ): Feature[] => {
-  const [tip, box, read] = laidOn.get(own) ?? [own, own];
+  const [tip, box, read, writeX] = laidOn.get(own) ?? [own, own];
   const shown = hovers(f, tip, box);
   return [
     shown.length > 0 && preset(...shown),
@@ -368,6 +380,7 @@ export const install = (
     f.legend && listedIn(legend(f.legend), order),
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
+    f.navigator && registry.navigator?.(f.navigator, writeX),
     f.animate && animate(f.animate),
   ].filter(x => !!x);
 };
@@ -548,6 +561,7 @@ const withAxes =
     const x = padded(options.x && rotate !== undefined ? { ...options.x, rotate } : options.x, 'xAxis');
     return {
       ...b,
+      writeX: (shown.xAxis as Formatted<XAxisProps> | undefined)?.valueFormat,
       options: defined({
         ...options,
         x: hide(x, off(xAxis)),
@@ -634,7 +648,7 @@ export const unfocused = (name: string) =>
   `${name}: focused does not apply, as its ids are the parts of one mark`;
 
 export function noAxes(p: object, name: string) {
-  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'follow', 'loupe'])
+  for (const k of ['xAxis', 'yAxis', 'grid', 'zoom', 'navigator', 'follow', 'loupe'])
     if (given(p, k)) throw new Error(`${name}: ${k} does not apply, as there are no axes`);
 }
 

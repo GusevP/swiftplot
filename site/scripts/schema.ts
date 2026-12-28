@@ -45,6 +45,7 @@ const LIMITS: Record<string, Schema> = {
   'ErrorBars.cap': { type: 'number', minimum: 0 },
   'ErrorBars.width': { type: 'number', exclusiveMinimum: 0 },
   'BarErrorBars.cap': { type: 'number', minimum: 0 },
+  'NavigatorOptions.height': { type: 'number', exclusiveMinimum: 0 },
   'FontFace.weight': { type: 'number', minimum: 1, maximum: 1000 },
   'FontFace.size': { type: 'number', exclusiveMinimum: 0 },
 };
