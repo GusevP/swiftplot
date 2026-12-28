@@ -4369,13 +4369,15 @@ const textOf = (el: HTMLElement, text: string) =>
 
 const footed = (options: Partial<Options>, before: Feature[] = [], after: Feature[] = []) => {
   let tall = 0;
+  const asked = vi.fn(() => tall);
+  const told = vi.fn();
   const foot: Feature = c => {
-    keepRoom(c, 'bottom', () => tall);
-    return { destroy() {} };
+    keepRoom(c, 'bottom', asked);
+    return { update: told, letGo: told, destroy() {} };
   };
   const got = fitted({ ...options, use: [...before, foot, ...after] });
   const titleEnd = () => parseFloat(textOf(got.el, 'title').style.top);
-  return { ...got, titleEnd, stand: (h: number) => ((tall = h), got.c.relay()) };
+  return { ...got, asked, told, titleEnd, stand: (h: number) => ((tall = h), got.c.relay()) };
 };
 
 test('room kept below the plot adds to the bottom margin alone, whatever else the chart leaves there', () => {
@@ -4388,6 +4390,7 @@ test('room kept below the plot adds to the bottom margin alone, whatever else th
     ['compact', { compact: true }],
     ['a legend before', {}, [legend()]],
     ['a legend after', {}, [], [legend()]],
+    ['a legend on a wrapper', {}, [c => legend()(Object.create(c) as Internals)]],
   ];
   for (const [name, options, before, after] of cases) {
     const { c, stand } = footed({ marks, ...options }, before, after);
@@ -4426,7 +4429,7 @@ test('relay() draws the chart in its new room and back to the same pixels, and t
   });
   for (const mark of [many, bar({ x1: [2], x2: [4], y: [0.5], color: RED })]) {
     const heard = vi.fn();
-    const { el, c, stand } = footed(
+    const { el, chart, c, asked, told, stand } = footed(
       { marks: [mark], view: { x: [1, 9] }, onViewChange: heard, onHiddenChange: heard },
       [
         onLayoutOf(heard),
@@ -4436,7 +4439,7 @@ test('relay() draws the chart in its new room and back to the same pixels, and t
       ],
     );
     hover(el, 150, 150);
-    heard.mockClear();
+    for (const spy of [heard, told]) spy.mockClear();
     const tip = shownText(tipBoxOf(el));
     expect(tip).toBeTruthy();
     const all = () =>
@@ -4448,15 +4451,23 @@ test('relay() draws the chart in its new room and back to the same pixels, and t
         return layer.width ? ctx.getImageData(0, 0, flat.width, flat.height).data.join() : '';
       });
     stand(0);
-    const [was, hit] = [all(), c.xPx(3)];
+    const at = [c.xPx(3), c.yPx(0.25)] as const;
+    const [was, hit] = [all(), c.hit(...at, 20)];
+    expect(hit).toBeTruthy();
     expect(was.some(p => /[1-9]/.test(p))).toBe(true);
     stand(48);
     expect(all()).not.toEqual(was);
+    expect(c.hit(c.xPx(3), c.yPx(0.25), 20)?.row).toBe(hit!.row);
     stand(0);
     expect(all()).toEqual(was);
-    expect(c.xPx(3)).toBe(hit);
+    expect(c.hit(...at, 20)).toEqual(hit);
     expect(shownText(tipBoxOf(el))).toBe(tip);
     expect(heard).not.toHaveBeenCalled();
+    expect(told).not.toHaveBeenCalled();
+    chart.destroy();
+    asked.mockClear();
+    stand(48);
+    expect(asked).not.toHaveBeenCalled();
   }
 });
 

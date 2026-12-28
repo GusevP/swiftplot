@@ -1084,7 +1084,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
     reserve(space) {
       above = space;
     },
-    relay: () => refresh(false),
+    relay: () => destroyed || refresh(false),
     marks: () => visible,
     listed: () => marks,
     origin: k => arranged?.of(k) ?? k,

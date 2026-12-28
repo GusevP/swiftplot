@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- For a feature of your own that calls `reserve()` on the chart's `Internals`: its function is now `(margin, width) => void` and adds the room to `margin.top` or `margin.bottom` itself, where it was `(left, width) => number` for the top. TypeScript does not point at the old form, whose number is now ignored: write `reserve(margin => { margin.top += 24 })` for `reserve(() => 24)`. `relay()`, new beside it, lays the chart out and paints it again without telling the features or the app.
+
 ### Sizes
 
-- `plot-line` 14,705 → 14,717 B: a feature may keep room below the plot, with the x title above it. Nothing changes on a chart without such a feature. The other limits raised by it, in bytes gzipped: `area-chart` 77,145 → 77,249, `bar-chart` 79,229 → 79,347, `box-plot-chart` 56,604 → 56,685, `candlestick-chart` 57,253 → 57,338, `combo-chart` 85,522 → 85,616, `funnel-chart` 51,775 → 51,861, `heatmap-chart` 53,048 → 53,153, `histogram-chart` 60,928 → 61,023, `line-chart` 78,350 → 78,459, `pie-chart` 52,763 → 52,867, `radar-chart` 51,340 → 51,421, `radial-bar-chart` 50,952 → 51,027, `sankey-chart` 56,115 → 56,207, `scatter-chart` 73,864 → 73,953, `sunburst-chart` 51,585 → 51,683, `treemap-chart` 51,771 → 51,876, `line-bar-charts` 86,465 → 86,571, `all-charts` 113,221 → 113,300, `cdn/swiftplot.js` 92,363 → 92,466, `cdn/swiftplot.charts.js` 134,787 → 134,869 and `cdn/swiftplot.charts.global.js` 134,813 → 134,916.
+- `plot-line` 14,705 → 14,720 B: a feature may keep room below the plot, with the x title above it. Nothing changes on a chart without such a feature. The other limits raised by it, in bytes gzipped: `area-chart` 77,145 → 77,251, `bar-chart` 79,229 → 79,350, `box-plot-chart` 56,604 → 56,687, `candlestick-chart` 57,253 → 57,340, `combo-chart` 85,522 → 85,618, `funnel-chart` 51,775 → 51,863, `heatmap-chart` 53,048 → 53,157, `histogram-chart` 60,928 → 61,028, `line-chart` 78,350 → 78,461, `pie-chart` 52,763 → 52,869, `radar-chart` 51,340 → 51,422, `radial-bar-chart` 50,952 → 51,029, `sankey-chart` 56,115 → 56,210, `scatter-chart` 73,864 → 73,955, `sunburst-chart` 51,585 → 51,684, `treemap-chart` 51,771 → 51,878, `line-bar-charts` 86,465 → 86,573, `all-charts` 113,221 → 113,301, `cdn/swiftplot.js` 92,363 → 92,464, `cdn/swiftplot.charts.js` 134,787 → 134,874 and `cdn/swiftplot.charts.global.js` 134,813 → 134,924.
 
 ## 0.23.0 - 2026-12-26
 
