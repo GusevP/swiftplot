@@ -1098,6 +1098,7 @@ test('a press ends as the chart loses its size or its x turns round, with a move
       chart.update(change);
       if (later) await nextFrame();
       chart.update(back);
+      await idle();
       send('pointermove', 8);
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       send('pointerup', 8);
@@ -1108,6 +1109,29 @@ test('a press ends as the chart loses its size or its x turns round, with a move
     send('pointerup', 0, { ...TOUCH, clientX: clientX + 1 });
     chart.update(back);
     await idle();
+  }
+});
+
+test('an app that turns x back as it hears of the layout finds no drag left, before the strip or after it', async () => {
+  const ways = (lo: number, hi: number) => ({ x: { domain: [lo, hi] as [number, number], label: '' } });
+  for (const first of [true, false]) {
+    let turned = false;
+    const heard = onLayout(() => {
+      if (!turned) return;
+      turned = false;
+      got.chart.update(ways(0, 10));
+    });
+    const got = windowed({ ...VIEW, use: first ? [heard, navigator()] : [navigator(), heard] });
+    got.send('pointerdown', 5);
+    got.send('pointermove', 7);
+    turned = true;
+    got.chart.update(ways(10, 0));
+    expect(got.c.domain().x).toEqual([0, 10]);
+    await nextFrame();
+    await turn();
+    got.at(4, 6);
+    expect(got.onViewChange).not.toHaveBeenCalled();
+    expect(got.c.drag.active).toBe(false);
   }
 });
 

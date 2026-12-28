@@ -427,9 +427,9 @@ function windowOn(chart: Internals, height: number) {
     box.style.cursor =
       part === 'start' || part === 'end' ? 'ew-resize' : part === 'window' && b - a < 1 - EDGE ? 'grab' : '';
   };
-  // A chart with no room does not run its features' update(). A press does not outlive that, nor an axis turned round.
+  // A chart with no room does not run its features' update().
   chart.onReport(() => {
-    if (!chart.laid() || (from && from.up !== ascends())) leave();
+    if (!chart.laid()) leave();
   });
   box.addEventListener('pointerdown', down);
   box.addEventListener('pointermove', point);
@@ -440,7 +440,8 @@ function windowOn(chart: Internals, height: number) {
     place(shown: boolean) {
       box.style.display = shown ? '' : 'none';
       // Dropped, as the app must not hear of a window inside an update.
-      if (!shown) return leave();
+      if (!shown || (from && from.up !== ascends())) leave();
+      if (!shown) return;
       const { left } = chart.margin();
       const w = wide();
       const [a, b] = shares().map(t => t * w) as Span;
