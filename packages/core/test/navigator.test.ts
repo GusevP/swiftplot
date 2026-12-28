@@ -1,11 +1,14 @@
 import { expect, test, vi } from 'vitest';
 
 import {
+  animate,
   area,
+  band,
   bar,
   candlestick,
   dark,
   dots,
+  gradient,
   legend,
   light,
   line,
@@ -15,9 +18,12 @@ import {
   rule,
   stack,
   time,
+  whenSettled,
   zone,
 } from '../src/index.js';
 import type { Feature, Internals, Mark, Options } from '../src/index.js';
+import { captures } from '../src/chart.js';
+import { lineChart } from '../src/charts/index.js';
 import { navigator } from '../src/features/navigator.js';
 import { host } from './helpers.js';
 
@@ -133,6 +139,10 @@ test('it draws the whole data while the chart shows a window, and a move paints 
   chart.update({ margin: { left: 60, right: 10 } });
   expect(stained()).toBe(false);
   expect(canvas().style.left).toBe('60px');
+  stain();
+  chart.update({ x: { domain: [0, 20], label: '' } });
+  expect(stained()).toBe(false);
+  expect(at(0.98, 0.03)[3]).toBe(0);
 });
 
 test('new data, a new size, a new theme and a hidden series each paint it again', () => {
@@ -292,9 +302,219 @@ test('each axis and mark is drawn: y2, a stack, log, time and reversed x, but no
   expect(reversed.at(0.02, 0.03)).toEqual([255, 0, 0, 255]);
   for (const x of [log({ domain: [1, 100], label: '' }), time({ domain: [1, 2], label: '' })])
     expect(inked(made({ x, marks: [line({ x: [1, 2], y: [0, 1], color: RED })] }).data())).toBe(true);
+  const named = band({ categories: ['a', 'b', 'c'], label: '' });
+  expect(inked(made({ x: named, marks: [line({ x: [0, 1, 2], y: [0, 1, 0], color: RED })] }).data())).toBe(
+    true,
+  );
   const ruled = made({ marks: [rule({ y: 0.5, color: RED }), zone({ x1: 0, x2: 10, color: RED })] });
-  expect(ruled.shown()).toBe(true);
-  expect(inked(ruled.data())).toBe(false);
+  expect(ruled.shown()).toBe(false);
+});
+
+test('no room is kept without data, and it comes and goes with it', () => {
+  const { c, chart, shown } = made({ marks: [] });
+  const bottom = c.margin().bottom;
+  for (const [marks, there] of [
+    [[slope()], true],
+    [[line({ x: [], y: [], color: RED })], false],
+    [[slope()], true],
+    [[], false],
+  ] as const) {
+    chart.update({ marks: [...marks] });
+    expect(shown()).toBe(there);
+    expect(c.margin().bottom).toBe(there ? bottom + 48 : bottom);
+  }
+});
+
+test('thinned bars keep their cap, their slot and their gap, and one outside the domain or with no width draws nothing', () => {
+  const n = 3000;
+  const x1 = Float64Array.from({ length: n }, (_, i) => i / 6);
+  const x2 = Float64Array.from(x1, v => v + 1 / 6);
+  [x1[0], x2[0]] = [500, 1000];
+  const y = Float64Array.from(noise(n), Math.abs);
+  const x = { domain: [0, 1000] as [number, number], label: '' };
+  const at = Float64Array.from({ length: n }, (_, i) => i / 3);
+  for (const [name, marks] of [
+    ['cap', [bar({ x1, x2, y, color: RED, maxWidth: 2 })]],
+    ['gap', [bar({ x1, x2, y, color: RED, gap: 1 })]],
+    [
+      'dodge',
+      [bar({ x: at, y, dodge: 'd', color: RED, maxWidth: 2 }), bar({ x: at, y, dodge: 'd', color: BLUE })],
+    ],
+    [
+      'outside',
+      [
+        bar({
+          x1: Float64Array.from(x1, v => v - 600),
+          x2: Float64Array.from(x2, v => v - 600),
+          y,
+          color: RED,
+        }),
+      ],
+    ],
+    ['no width', [bar({ x1, x2: x1, y, color: RED })]],
+    ['descending', [bar({ x1, x2, y, color: RED })]],
+  ] as [string, Mark[]][]) {
+    const got = made({
+      marks,
+      x,
+      ...(name === 'descending' && { y: { domain: [1, 0] as [number, number], label: '' } }),
+    });
+    expect(got.data().join() === whole(got).join(), name).toBe(true);
+  }
+});
+
+test('a crowded bar with a solid fill keeps it, and few bars in a narrow domain are drawn as they are', () => {
+  const n = 4000;
+  const x1 = Float64Array.from({ length: n }, (_, i) => i);
+  const bars = (more: object) =>
+    bar({ x1, x2: Float64Array.from(x1, v => v + 1), y: new Float64Array(n).fill(0.5), color: RED, ...more });
+  const solid = made({ marks: [bars({ fill: BLUE })], x: { domain: [0, n], label: '' } });
+  expect(solid.at(0.5, 0.9)).toEqual([0, 0, 255, 255]);
+  const few = made({ marks: [bars({ gap: 4, radius: 3 })], x: { domain: [100, 110], label: '' } });
+  expect(few.data().join() === whole(few).join()).toBe(true);
+});
+
+test('the points of an easy chart are thinned as dots are, and one point alone is drawn', () => {
+  for (const n of [1, 3000]) {
+    const el = host();
+    const easy = lineChart(el, {
+      data: Array.from({ length: n }, (_, x) => ({ x, y: 1 })),
+      x: 'x',
+      y: 'y',
+      points: true,
+      animate: false,
+      width: 300,
+      height: 300,
+    });
+    const inner = captures.get(el.firstElementChild as HTMLElement)!(true) as Internals;
+    const marks = inner.marks();
+    expect(marks.some(k => k.type === 'dots')).toBe(true);
+    const { data, at } = made({
+      marks: [...marks],
+      x: { domain: [-1, n], label: '' },
+      y: { domain: [0, 2], label: '' },
+    });
+    expect(inked(data())).toBe(true);
+    // Past the 2 px of a thinned dot and of the line, within a point's own radius.
+    if (n > 1) expect(at(0.5, 0.425)[3]).toBe(0);
+    easy.destroy();
+  }
+});
+
+test('candles in any order take the first open and the last close by x, and dots of y2 stand on it', () => {
+  const n = 3000;
+  const back = Array.from({ length: n }, (_, i) => n - 1 - i);
+  const price = back.map(x => x / n);
+  const { at } = made({
+    marks: [
+      candlestick({
+        x: back,
+        open: price,
+        close: price.map(p => p - 1e-5),
+        high: price.map(p => p + 0.1),
+        low: price.map(p => p - 0.1),
+        color: BLUE,
+        up: GREEN,
+        down: RED,
+      }),
+    ],
+    x: { domain: [0, n], label: '' },
+  });
+  expect(at(0.5, 0.5)).toEqual([0, 255, 0, 255]);
+  const right = made({
+    marks: [
+      dots({
+        x: back,
+        y: new Float64Array(n).fill(75),
+        r: new Float64Array(n).fill(3),
+        color: RED,
+        yAxis: 'y2',
+      }),
+    ],
+    x: { domain: [0, n], label: '' },
+    y2: { domain: [0, 100], label: '' },
+  });
+  expect(right.at(0.5, 0.26)).toEqual([255, 0, 0, 255]);
+  expect(right.at(0.5, 0.5)[3]).toBe(0);
+});
+
+test('lying bars are never thinned', () => {
+  const n = 3000;
+  const rows = Float64Array.from({ length: n }, (_, i) => (i % 2 ? 0.8 : -0.9));
+  const lying = made({
+    marks: [bar({ x: noise(n), y1: rows, y2: rows.map(v => v + 0.1), horizontal: true, color: RED })],
+    x: { domain: [-1, 1], label: '' },
+    y: { domain: [-1, 1], label: '' },
+  });
+  expect(lying.at(0.5, 0.5)[3]).toBe(0);
+  expect(lying.data().join() === whole(lying).join()).toBe(true);
+});
+
+test('a candle off the domain or with a price missing changes no column', () => {
+  const n = 3000;
+  const x = Float64Array.from({ length: n }, (_, i) => i);
+  const flat = (v: number) => new Float64Array(n).fill(v);
+  const of = (at: number, field: 'x' | 'open' | 'high', v: number) => {
+    const o = { x: x.slice(), open: flat(0.4), close: flat(0.5), high: flat(0.6), low: flat(0.3) };
+    [o.high[at], o.low[at]] = [1, 0];
+    o[field][at] = v;
+    return made({ marks: [candlestick({ ...o, color: RED })], x: { domain: [0, n], label: '' } });
+  };
+  for (const [at, field, v] of [
+    [0, 'x', -500],
+    [0, 'x', Infinity],
+    [n - 1, 'x', n + 500],
+    [n - 1, 'x', NaN],
+    [1500, 'open', NaN],
+    [1500, 'high', Infinity],
+  ] as const) {
+    const { data, canvas } = of(at, field, v);
+    expect(inked(data().slice(0, canvas().width * 8)), `${field} ${v}`).toBe(false);
+  }
+});
+
+test('thinned dots keep their place among the marks, and a series that is clear covers none', () => {
+  const n = 3000;
+  const x = Float64Array.from({ length: n }, (_, i) => (i / n) * 10);
+  const of = (y: number, color: string, alpha = 1) =>
+    dots({ x, y: new Float64Array(n).fill(y), r: new Float64Array(n).fill(3), color, alpha });
+  const block = bar({ x1: [0], x2: [10], y: [0.6], color: BLUE });
+  const { at } = made({ marks: [of(0.5, RED), block, of(0.25, GREEN)] });
+  expect(at(0.5, 0.51)).toEqual([0, 0, 255, 255]);
+  expect(at(0.5, 0.76)).toEqual([0, 255, 0, 255]);
+  const clear = made({ marks: [of(0.5, RED), of(0.5, GREEN, 0)] });
+  expect(clear.at(0.5, 0.51)).toEqual([255, 0, 0, 255]);
+});
+
+test('a CSS variable of a row, a candle or a fill that changes with the theme paints the strip again', () => {
+  const root = document.documentElement;
+  const ink = 'var(--strip-ink)';
+  try {
+    for (const mark of [
+      bar({ x1: [0], x2: [10], y: [1], color: RED, colors: [ink] }),
+      candlestick({ x: [5], open: [0], close: [1], high: [1], low: [0], width: 10, color: RED, up: ink }),
+      area({ x: [0, 10], y: [1, 1], color: ink, fill: gradient(1, 1) }),
+    ]) {
+      root.style.setProperty('--strip-ink', GREEN);
+      const { chart, at } = made({ marks: [mark], theme: { ...light } });
+      expect(at(0.5, 0.5).slice(0, 3), mark.type).toEqual([0, 255, 0]);
+      root.style.setProperty('--strip-ink', BLUE);
+      chart.update({ theme: { ...light } });
+      expect(at(0.5, 0.5).slice(0, 3), mark.type).toEqual([0, 0, 255]);
+    }
+  } finally {
+    root.style.removeProperty('--strip-ink');
+  }
+});
+
+test('an entrance animation goes on with a strip, which shows the whole data from the first frame', async () => {
+  const { chart, data } = made({ use: [animate({ duration: 80 }), navigator()] });
+  expect(inked(data())).toBe(true);
+  let ended = false;
+  const done = whenSettled(chart).then(() => (ended = true));
+  await Promise.resolve();
+  expect(ended).toBe(false);
+  await done;
 });
 
 test('a CSS variable is drawn as the chart draws it', () => {
@@ -311,7 +531,6 @@ test('a CSS variable is drawn as the chart draws it', () => {
 });
 
 test('no strip and no error with no data, no size, a frame without axes, and once destroyed', () => {
-  expect(inked(made({ marks: [] }).data())).toBe(false);
   const none = made({ width: 0 });
   none.chart.update({ width: 300 });
   expect(inked(none.data())).toBe(true);
