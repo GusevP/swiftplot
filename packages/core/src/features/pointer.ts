@@ -165,6 +165,8 @@ export const zooming = new WeakMap<Internals, () => void>();
 
 /** The touch presses a feature drags with, by pointer id: a context menu, which the feature prevents, does not end them. */
 export const claimed = new WeakMap<Internals, Set<number>>();
+export const claim = (chart: Internals, id: number) =>
+  claimed.set(chart, (claimed.get(chart) ?? new Set()).add(id));
 
 /** Where between lo and hi the increasing f reaches target, trying `guess` first: it is exact on a linear axis. */
 export const reach = (f: (t: number) => number, target: number, lo: number, hi: number, guess: number) => {

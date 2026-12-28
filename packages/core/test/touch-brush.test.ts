@@ -304,6 +304,11 @@ test('a finger on the plot selects no text, a mouse still can, and destroy() end
   press(el, 'pointerdown', 30, 50, FIRST);
   expect(quiet()).toBe('none');
   press(el, 'pointerup', 30, 50, FIRST);
+  expect(quiet()).toBe('');
+  press(el, 'pointerdown', 30, 50, FIRST);
+  press(el, 'pointermove', 30, 70, FIRST);
+  expect(quiet()).toBe('');
+  press(el, 'pointerup', 30, 70, FIRST);
   press(el, 'pointerdown', 30, 50);
   expect(quiet()).toBe('');
   press(el, 'pointerup', 30, 50);
@@ -314,4 +319,99 @@ test('a finger on the plot selects no text, a mouse still can, and destroy() end
   document.dispatchEvent(new PointerEvent('pointerup', { ...spot, ...FIRST }));
   expect(send('touchmove')).toBe(false);
   expect(m.onSelect).not.toHaveBeenCalled();
+});
+
+test('a range starts on the plot, wherever the finger or an update moved while it waited', () => {
+  const m = made();
+  const { el, chart, onSelect, x } = m;
+  const from = (px: number, to: number) => {
+    press(el, 'pointerdown', 12, 50, FIRST);
+    press(el, 'pointermove', px, 50, FIRST);
+    vi.advanceTimersByTime(HOLD);
+    press(el, 'pointermove', to, 50, FIRST);
+    press(el, 'pointerup', to, 50, FIRST);
+  };
+  from(3, 3);
+  expect(onSelect).not.toHaveBeenCalled();
+  from(6, 60);
+  expect(x()).toEqual([0, 5]);
+  onSelect.mockClear();
+  press(el, 'pointerdown', 100, 50, FIRST);
+  chart.update({ width: 80 });
+  vi.advanceTimersByTime(HOLD);
+  press(el, 'pointermove', 40, 50, FIRST);
+  press(el, 'pointerup', 40, 50, FIRST);
+  expect(x()).toEqual([5, 10]);
+});
+
+test('a hold on a chart that loses its axes or its room selects nothing', () => {
+  for (const change of [{ frame: 'blank' }, { height: 0 }] as Partial<Options>[]) {
+    const m = made();
+    hold(m);
+    m.chart.update(change);
+    press(m.el, 'pointermove', 70, 50, FIRST);
+    press(m.el, 'pointerup', 70, 50, FIRST);
+    vi.advanceTimersByTime(1);
+    expect(m.onSelect).not.toHaveBeenCalled();
+    expect(m.c.drag.active).toBe(false);
+  }
+});
+
+test('what the app does as the old range clears holds for the new one: a moved plot, no axes, no chart', () => {
+  for (const change of [
+    (chart: Made['chart']) => chart.update({ margin: { top: 10, right: 10, bottom: 10, left: 80 } }),
+    (chart: Made['chart']) => chart.update({ frame: 'blank' }),
+    (chart: Made['chart']) => chart.destroy(),
+  ]) {
+    const m = made();
+    const { el, chart, onSelect } = m;
+    select(m);
+    onSelect.mockClear();
+    onSelect.mockImplementation(v => v || change(chart));
+    const spot = (px: number) => ({ ...at(el, px, 50), ...FIRST });
+    const [near, far] = [spot(35), spot(70)];
+    hold(m);
+    for (const [type, e] of [
+      ['pointermove', near],
+      ['pointermove', far],
+      ['pointerup', far],
+    ] as const)
+      document.dispatchEvent(new PointerEvent(type, e));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith(null);
+  }
+});
+
+test('a lost focus ends a touch at once, and Escape keeps the page still until its lift', () => {
+  const m = made();
+  const { el, c, send, shade, onSelect } = m;
+  hold(m);
+  press(el, 'pointermove', 70, 50, FIRST);
+  window.dispatchEvent(new Event('blur'));
+  vi.advanceTimersByTime(1);
+  expect(shade()).toBe(false);
+  expect(c.drag.active).toBe(false);
+  expect(send('contextmenu')).toBe(false);
+  expect(send('touchmove')).toBe(false);
+  expect(onSelect).not.toHaveBeenCalled();
+  select(m);
+  hold(m);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  press(el, 'pointermove', 90, 50, FIRST);
+  expect(send('touchmove')).toBe(true);
+  press(el, 'pointerup', 90, 50, FIRST);
+  expect(send('touchmove')).toBe(false);
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  expect(shade()).toBe(true);
+});
+
+test('a second finger after the hold leaves the range shown before it', () => {
+  const m = made();
+  select(m);
+  hold(m);
+  press(m.el, 'pointerdown', 80, 50, SECOND);
+  press(m.el, 'pointerup', 80, 50, SECOND);
+  press(m.el, 'pointerup', 30, 50, FIRST);
+  expect(m.onSelect).toHaveBeenCalledTimes(1);
+  expect(m.shade()).toBe(true);
 });

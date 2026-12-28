@@ -473,11 +473,11 @@ lineChart(el, { data: rows, zoom: true, view: { x: [40, 59] }, follow: true });
 ## Brush
 
 `brush()` reports a range. A drag draws a rectangle, and `onSelect` gets the range in axis values on release. The
-rectangle stays until the next press on the plot, a zoom or pan, a resize or change of pixel density, a hidden series,
-or an update of anything but `pointer` and the callbacks, and `onSelect` then gets `null`. `brush({ zoom: true })`
-instead shows the range brushed and drops the rectangle at once, with no `null` after it. With `zoom()` beside it, a
-plain drag brushes and shift and a drag pans. On a touch screen a finger
-holds still for half a second and then drags; a quicker one scrolls the page, and two fingers zoom.
+rectangle stays until the next press on the plot (by touch, the next hold), a zoom or pan, a resize or change of pixel
+density, a hidden series, or an update of anything but `pointer` and the callbacks, and `onSelect` then gets `null`.
+`brush({ zoom: true })` instead shows the range brushed and drops the rectangle at once, with no `null` after it. With
+`zoom()` beside it, a plain drag brushes and shift and a drag pans. On a touch screen a finger holds still for half a
+second and then drags; a quicker one scrolls the page, and two fingers zoom.
 
 The chart below is a `lineChart` with `brush` and `zoom`, which add both features, the brush with `zoom: true`:
 

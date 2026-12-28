@@ -12,6 +12,7 @@ import { categoriesOf, categoryAt, xAxisOf } from './describe.js';
 import { single } from './kinds.js';
 import { keepRoom } from './room.js';
 import {
+  claim,
   claimed,
   DOUBLE_TAP_MS,
   DOUBLE_TAP_PX,
@@ -442,7 +443,7 @@ function windowOn(chart: Internals, height: number, given?: Written) {
     };
     live = dropped = false;
     last = e.clientX;
-    if (touch) claimed.set(chart, (claimed.get(chart) ?? new Set()).add(e.pointerId));
+    if (touch) claim(chart, e.pointerId);
     listen('addEventListener');
     // A finger may be there to scroll the page, which its first move or its lift tells.
     if (part !== 'outside' || touch) return;

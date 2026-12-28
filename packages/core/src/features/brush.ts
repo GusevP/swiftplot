@@ -1,5 +1,6 @@
 import type { Feature, Span } from '../types.js';
 import {
+  claim,
   claimed,
   fittedWidth,
   hold,
@@ -73,6 +74,7 @@ export function brush(b: BrushOptions = {}): Feature {
       doc[on]('keydown', key as EventListener, true);
       doc[on]('contextmenu', menu, true);
       doc[on]('selectstart', unselect, true);
+      win[on]('blur', blur);
     };
     const down = (e: PointerEvent) => {
       const touch = e.pointerType === 'touch';
@@ -82,12 +84,12 @@ export function brush(b: BrushOptions = {}): Feature {
       )
         return;
       const { px, py, over } = locate(chart, e);
-      quiet(touch && over);
       if (!over) return;
       from = { id: e.pointerId, x: px, y: py };
       listen('addEventListener');
       if (!touch) return clear();
-      claimed.set(chart, (claimed.get(chart) ?? new Set()).add(e.pointerId));
+      claim(chart, e.pointerId);
+      quiet(true);
       from.at = [px, py];
       from.wait = win.setTimeout(() => {
         if (from) from.wait = undefined;
@@ -96,6 +98,10 @@ export function brush(b: BrushOptions = {}): Feature {
     // A second finger is a pinch, or the browser's.
     const other = (e: PointerEvent) => {
       if (from?.at && e.pointerId !== from.id) drop();
+    };
+    // It can swallow the lift.
+    const blur = () => {
+      if (from?.at) drop();
     };
     const menu = (e: Event) => {
       if (from?.at) e.preventDefault();
@@ -116,19 +122,26 @@ export function brush(b: BrushOptions = {}): Feature {
       const [l, r, t, btm] = [m.left, width - m.right, m.top, height - m.bottom];
       const x = Math.min(Math.max(px, l), r);
       const y = Math.min(Math.max(py, t), btm);
-      const [dx, dy] = [bx ? x - from.x : 0, by ? y - from.y : 0];
+      // The finger may stray off the plot while it waits, and an update meanwhile may move the plot.
+      const x0 = Math.min(Math.max(from.x, l), r);
+      const y0 = Math.min(Math.max(from.y, t), btm);
+      const [dx, dy] = [bx ? x - x0 : 0, by ? y - y0 : 0];
       if (!from.drawn) {
         if (Math.hypot(dx, dy) < SLOP_PX) return;
-        clear();
-        if (!from || from.dropped) return;
+        if (reported) {
+          // The app may update or destroy the chart from it.
+          clear();
+          return move(e);
+        }
+        if (!chart.laid() || chart.frame() !== 'axes') return drop();
         from.drawn = true;
       }
       hold(chart, 'brush');
       box = {
-        left: bx ? Math.min(from.x, x) : l,
-        right: bx ? Math.max(from.x, x) : r,
-        top: by ? Math.min(from.y, y) : t,
-        bottom: by ? Math.max(from.y, y) : btm,
+        left: bx ? Math.min(x0, x) : l,
+        right: bx ? Math.max(x0, x) : r,
+        top: by ? Math.min(y0, y) : t,
+        bottom: by ? Math.max(y0, y) : btm,
       };
       Object.assign(shade.style, {
         display: '',
@@ -143,20 +156,24 @@ export function brush(b: BrushOptions = {}): Feature {
       if (from) from.dropped = true;
       clear();
     };
-    /** Ends a press that is to select nothing; one still waiting leaves the selection shown before it. */
+    const undrawn = () => from?.at && !from.drawn;
+    /** Ends a press that is to select nothing; a touch that has drawn nothing leaves the selection shown before it. */
     const drop = () => {
-      if (!from?.wait) abandon();
+      if (!undrawn()) abandon();
       end();
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (from?.wait) end();
+      // Until the lift, so that the page does not scroll under the finger.
+      else if (undrawn()) from!.dropped = true;
       else abandon();
     };
     const end = () => {
       if (!from) return;
       win.clearTimeout(from.wait);
       claimed.get(chart)?.delete(from.id);
+      if (from.at) quiet(false);
       from = undefined;
       listen('removeEventListener');
       if (drag.active) settling = settle(chart, 'brush');
@@ -166,10 +183,10 @@ export function brush(b: BrushOptions = {}): Feature {
     };
     const up = (e: PointerEvent) => {
       if (e.pointerId !== from?.id) return;
-      if (from.wait) return end();
+      if (from.wait || from.dropped) return end();
       move(e);
       if (!from) return;
-      const kept = from.drawn && !from.dropped && box;
+      const kept = from.drawn && box;
       end();
       if (!kept) return clear();
       const asc = (p: number, q: number): Span => (p <= q ? [p, q] : [q, p]);
@@ -198,11 +215,10 @@ export function brush(b: BrushOptions = {}): Feature {
     root.addEventListener('touchmove', touchMove, { passive: false });
     return {
       // A finger that has marked nothing yet goes on, or live data would end most holds.
-      letGo: () => (from?.at && !from.drawn ? clear() : abandon()),
+      letGo: () => (undrawn() ? clear() : abandon()),
       destroy() {
         gone = true;
         end();
-        quiet(false);
         win.clearTimeout(settling);
         drag.brush = false;
         unhold(chart, 'brush');
