@@ -815,7 +815,7 @@ the fields with their kinds and says which prop to pass.
 | combo | `is named twice in <name>`, `is named in both` | one field named twice | name it once |
 | combo | `stack does not apply to bars on both y and y2` | `stack` with `bars` and `y2Bars` | leave out `stack` or `y2Bars` |
 | combo | `scale 'log' does not apply, as bars start at zero` | a log scale on an axis with bars | draw lines on that axis |
-| line, area, bar, scatter, combo, histogram, box plot, candlestick | `takes options Intl.NumberFormat accepts` | a `format`, or a bar chart's `text.format`, of options `Intl.NumberFormat` throws on, such as `style: 'currency'` with no `currency` | pass options it takes, or a function |
+| line, area, bar, scatter, combo, histogram, box plot, candlestick | `takes options Intl.NumberFormat accepts` | a `format`, or the `text.format` of a bar, line or area chart, of options `Intl.NumberFormat` throws on, such as `style: 'currency'` with no `currency`; for `text.format` on a line or an area once `import 'swiftplot/text'` is in the app | pass options it takes, or a function |
 | line, area, bar, scatter, combo, candlestick | `format as options does not apply to` | `format` as options on an axis of dates or categories | pass a function, or leave `format` out |
 | line, area, bar, scatter, combo, candlestick | `valueFormat as options does not apply to` | `valueFormat` as options on an axis of dates or categories | pass a function, or leave `valueFormat` out |
 | line, area, bar, scatter, combo, candlestick | `utc and timeZone do not go together` | `xAxis.utc` with `xAxis.timeZone`, or `utc` with `timeZone` on `time()` | leave out one |

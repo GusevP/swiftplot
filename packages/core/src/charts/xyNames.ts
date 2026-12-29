@@ -39,7 +39,8 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
       throw new Error(`${name}: text.${k} is not an option. Pass show or format.`);
   const show: unknown = shaped ? shaped.show : text === true ? undefined : text;
   const given = shaped?.format ?? undefined;
-  asChart(name, () => checkFormat(given));
+  // checkFormat lets a list through, as bars have always taken one; null is what it refuses.
+  asChart(name, () => checkFormat(Array.isArray(given) ? null : given));
   const format = textFormat(name, given, locale, memo);
   if (show === false) return undefined;
   const parts =

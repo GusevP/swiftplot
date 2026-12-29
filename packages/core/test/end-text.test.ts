@@ -401,6 +401,8 @@ test.each<[unknown, string]>([
   [{ show: false, only: 'last' }, 'text.only is not an option. Pass show or format.'],
   [{ format: 'x' }, FORMAT],
   [{ show: false, format: 2 }, FORMAT],
+  [{ format: ['percent'] }, FORMAT],
+  [{ show: false, format: [] }, FORMAT],
   [{ format: { style: 'currency' } }, 'text.format takes options Intl.NumberFormat accepts'],
 ])(
   'text refuses %o at build and in an update, with rows and without, and leaves the chart as it was',

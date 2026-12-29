@@ -296,7 +296,7 @@ const withText =
         `${name}: text takes true, false, 'name', 'value', a list of them or { show, format }`,
       );
     const b = build(p, context);
-    if (text && (text as EndText).show !== false) unloaded(name, 'text', context);
+    if (text != null && text !== false && (text as EndText).show !== false) unloaded(name, 'text', context);
     return b;
   };
 

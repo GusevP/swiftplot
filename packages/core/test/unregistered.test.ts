@@ -300,6 +300,16 @@ test('without swiftplot/text the prop is told once a chart that draws, only a va
     for (const text of [true, 'name', false, { format: String }]) c.update({ text } as never);
     expect(error.mock.calls).toEqual([[`${name}: ${UNWRITTEN}`]]);
     expect(c.chart).toBe(was);
+    for (const text of ['', []]) {
+      error.mockClear();
+      const el = host();
+      draw(el, { ...years, text } as never);
+      expect(error.mock.calls, JSON.stringify(text)).toEqual([[`${name}: ${UNWRITTEN}`]]);
+      expect(el.querySelectorAll('[role=button]')).toHaveLength(2);
+      const later = draw(host(), years);
+      later.update({ text } as never);
+      expect(error, JSON.stringify(text)).toHaveBeenCalledTimes(2);
+    }
   }
 });
 

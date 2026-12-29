@@ -690,4 +690,17 @@ describe('the errors of each chart', () => {
     expect(made).toThrow(message.replace('<name>', names[message] ?? 'value').replace('Row N', 'Row 1'));
     expect(() => spec({ data, ...fine[chart].props })).not.toThrow();
   });
+
+  test.each(['lineChart', 'areaChart', 'barChart'] as const)(
+    '%s throws takes options Intl.NumberFormat accepts for text.format too',
+    chart => {
+      registry.text = textAtEnds;
+      onTestFinished(() => void delete registry.text);
+      const { spec } = charts[chart] as unknown as { spec: (p: Given) => unknown };
+      const text = { format: { style: 'currency' } };
+      expect(() => spec({ data: [row], ...fine[chart].props, text })).toThrow(
+        `${chart}: text.format takes options Intl.NumberFormat accepts`,
+      );
+    },
+  );
 });
