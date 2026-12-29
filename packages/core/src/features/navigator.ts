@@ -617,19 +617,25 @@ export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written):
     let bare = false;
     let painted: readonly unknown[] = [];
     // The dots' solver, which comes after, takes at most half of what is left.
-    keepRoom(chart, 'bottom', ({ top, bottom }) => {
-      if (bare) return 0;
-      fits =
+    const settle = keepRoom(chart, 'bottom', ({ top, bottom }) => {
+      if (bare) return undefined;
+      const fit =
         chart.frame() === 'axes' &&
         chart.size().height - top - bottom >= 3 * height + GAP &&
         dataOf(chart.listed()).some(k => k.points > 0);
-      return fits ? height + GAP : 0;
+      return { room: fit ? height + GAP : 0, commit: () => (fits = fit) };
     });
     const lay = (without: boolean) => {
       bare = without;
-      pictured.add(chart.root);
+      pictured.set(chart.root, without);
       try {
-        chart.relay();
+        try {
+          chart.relay();
+        } finally {
+          // relay() runs no update(), where the legend and the names would follow the plot's new margins, also where a
+          // paint throws after them.
+          settle();
+        }
       } finally {
         pictured.delete(chart.root);
       }
@@ -637,6 +643,7 @@ export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written):
     roomless.set(chart.root, () => (fits ? lay : undefined));
     return {
       update() {
+        settle();
         canvas.style.display = fits ? '' : 'none';
         view.place(fits);
         if (!fits) return;

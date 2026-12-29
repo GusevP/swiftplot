@@ -1,12 +1,12 @@
-import { createElement as h } from 'react';
+import { createElement as h, type FunctionComponent } from 'react';
 import { line } from 'swiftplot';
 import { expect, onTestFinished, test, vi } from 'vitest';
 
 import { BarePlot } from '../src/bare.js';
-import { LineChart, Plot } from '../src/index.js';
+import { AreaChart, LineChart, Plot } from '../src/index.js';
 import { act, hover, render, shows, stripOf, tipBoxOf } from './helpers.js';
 
-// '../../core/src/navigator.js' is never imported, and '../../core/src/syncing.js' only inside its test, once the charts
+// '../../core/src/navigator.js' and '../../core/src/endText.js' are never imported, and '../../core/src/syncing.js' only inside its test, once the charts
 // are drawn without it.
 
 test('navigator on a LineChart and a Plot without swiftplot/navigator is told once each and draws no strip', () => {
@@ -28,6 +28,25 @@ test('navigator on a LineChart and a Plot without swiftplot/navigator is told on
   expect(error.mock.calls).toEqual(
     ['lineChart', 'mount'].map(name => [
       expect.stringContaining(`${name}: navigator needs import 'swiftplot/navigator'`),
+    ]),
+  );
+});
+
+test('text on a LineChart and an AreaChart without swiftplot/text is told once each and leaves the legend', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => error.mockRestore());
+  const data = [1950, 1986, 2022].map((x, i) => ({ x, a: 1 + i, b: 9 - i }));
+  const box = { data, x: 'x', y: ['a', 'b'], width: 600, height: 300, animate: false };
+  for (const C of [LineChart, AreaChart] as FunctionComponent<object>[]) {
+    const node = (own: object) => h(C, { ...box, ...own });
+    const r = render(node({ text: true }));
+    onTestFinished(r.unmount);
+    for (const text of [false, 'name']) r.rerender(node({ text }));
+    expect([...r.el.querySelectorAll('[role=button]')].map(e => e.textContent)).toEqual(['a', 'b']);
+  }
+  expect(error.mock.calls).toEqual(
+    ['lineChart', 'areaChart'].map(name => [
+      expect.stringContaining(`${name}: text needs import 'swiftplot/text'`),
     ]),
   );
 });

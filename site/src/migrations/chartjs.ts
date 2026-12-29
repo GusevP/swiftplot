@@ -232,7 +232,11 @@ export const chartjs: Migration = {
           note: 'On with two or more series, where Chart.js shows one for a single dataset too; a click hides or shows a series.',
         },
         { theirs: 'plugins.legend.onClick', ours: ['hidden', 'onHiddenChange'] },
-        { theirs: 'plugins.legend.position', ours: null, note: 'The legend sits in rows above the plot.' },
+        {
+          theirs: 'plugins.legend.position',
+          ours: null,
+          note: "The legend sits in rows above the plot; on a line or an area chart `text: true` writes the names to its right instead. It needs `import 'swiftplot/text'` once in the app.",
+        },
         {
           theirs: 'responsive',
           ours: false,
@@ -353,7 +357,7 @@ export const chartjs: Migration = {
     'A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.',
     'A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
     'Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.',
-    'A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.',
+    "A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.",
     'A title and a subtitle drawn on the chart (`plugins.title`, `plugins.subtitle`): a heading in the page names the chart, and `description` is what assistive technology reads.',
     'Easing and per-property animations (`animation.easing`, `animations`): `animate` takes a `duration` and how the marks enter.',
     "Point styles other than a circle, square, triangle, star or four-point star, such as `'rectRot'`, `'cross'` or an image.",

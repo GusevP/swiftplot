@@ -130,6 +130,29 @@ test('llms-full.txt has linked charts of 0.23: the sync prop with its import, an
   expect(explicit).toContain('needs no import of `swiftplot/sync`');
 });
 
+test('the names at the ends of lines are told with their import, and by the words a reader may search for', () => {
+  const guide = read('../src/content/guides/default-look.mdx');
+  for (const words of [/direct labels/i, /label at the end of/]) {
+    expect(guide).toMatch(words);
+    expect(full).toMatch(words);
+  }
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
+  const row = props.split('\n').find(l => l.startsWith('| `text` |') && l.includes('`areaChart`'))!;
+  for (const words of ["import 'swiftplot/text'", 'swiftplot/element/all', 'CDN files', 'keeps its legend'])
+    expect(row).toContain(words);
+  const texts = Object.values(
+    import.meta.glob<string>('../src/content/guides/*.mdx', {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    }),
+  );
+  const fences = [full, ...texts].flatMap(t => [...t.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)].map(m => m[1]!));
+  const named = fences.filter(code => /\b(line|area)Chart\([^;]*\btext: true/.test(code));
+  expect(named.length).toBeGreaterThan(1);
+  for (const code of named) expect(code).toContain("import 'swiftplot/text';");
+});
+
 test("the small line chart of llms-full.txt is the example's, with the sizes measured", () => {
   const section = full.split('\n### A small line chart\n')[1]!.split('\n### ')[0]!;
   expect(section).toContain(`${sizes['small-line'].toFixed(1)} KB gzip`);

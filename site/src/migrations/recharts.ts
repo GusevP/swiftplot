@@ -60,7 +60,11 @@ export const recharts: Migration = {
           note: 'On with two or more series; a click hides or shows one.',
         },
         { theirs: '<Legend onClick>', ours: ['hidden', 'onHiddenChange'] },
-        { theirs: '<Legend verticalAlign>', ours: null, note: 'The legend sits in rows above the plot.' },
+        {
+          theirs: '<Legend verticalAlign>',
+          ours: null,
+          note: "The legend sits in rows above the plot; on a line or an area chart `text: true` writes the names to its right instead. It needs `import 'swiftplot/text'` once in the app.",
+        },
         {
           theirs: '<CartesianGrid />',
           ours: ['grid'],
@@ -125,6 +129,11 @@ export const recharts: Migration = {
           ours: ['colors'],
           note: 'A list in the order of the series, or an object by series name.',
         },
+        {
+          theirs: '<LabelList>',
+          ours: ['text'],
+          note: "`text: true` writes each line's name and last value at its end, not a number on each point. It needs `import 'swiftplot/text'` once in the app.",
+        },
         { theirs: 'isAnimationActive', ours: ['animate'] },
         {
           theirs: 'syncId',
@@ -184,6 +193,11 @@ export const recharts: Migration = {
           note: "`'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`.",
         },
         { theirs: '<Area stroke fill>', ours: ['colors'], note: 'One colour per series.' },
+        {
+          theirs: '<LabelList>',
+          ours: ['text'],
+          note: "`text: true` writes each area's name and last value beside its right end, not a number on each point. It needs `import 'swiftplot/text'` once in the app.",
+        },
       ],
     },
   ],
@@ -194,9 +208,9 @@ export const recharts: Migration = {
     "The d3 curves other than straight, step-after and smooth, such as `'natural'`, `'basis'`, `'stepBefore'`, or `'step'`, which changes value halfway between points.",
     'A log or custom scale on x in an easy chart: the explicit API, `plot()`, has a log x axis.',
     'A line or an area laid on its side (`layout="vertical"`): only `barChart` takes `horizontal`.',
-    'Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.',
+    "A number on each point of a line or an area (`<LabelList>`): there `text` writes only the name and the last value of each series, at its end, once `import 'swiftplot/text'` is in the app.",
     '`<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.',
-    'A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.',
+    "A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.",
     'A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.',
     'A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
   ],

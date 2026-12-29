@@ -20,6 +20,7 @@ import {
 } from '../src/charts/index.js';
 import type { Geometry, GeometryKind } from '../src/geometry.js';
 import { named } from '../src/sync.js';
+import '../src/endText.js';
 import '../src/navigator.js';
 import '../src/syncing.js';
 import { host, loupeBox, loupeTexts, shows, tipBoxOf } from './helpers.js';
@@ -442,6 +443,15 @@ export const SPECIMENS_24: readonly Specimen[] = (
   { ...BASES[kind], navigator: { height: 32 } },
   BASES[kind],
 ]);
+/** text on the two kinds that write it at the ends, beside the same chart without. */
+export const SPECIMENS_25: readonly Specimen[] = (['line', 'area'] as const).flatMap((kind): Specimen[] =>
+  [true, 'name', { show: 'value', format: { style: 'percent' } }].map(text => [
+    kind,
+    `${kind} text ${JSON.stringify(text)}`,
+    { ...BASES[kind], text },
+    BASES[kind],
+  ]),
+);
 export const ALL_SPECIMENS = [
   ...SPECIMENS,
   ...SPECIMENS_14,
@@ -452,6 +462,7 @@ export const ALL_SPECIMENS = [
   ...SPECIMENS_18_TEXT,
   ...SPECIMENS_20,
   ...SPECIMENS_24,
+  ...SPECIMENS_25,
 ];
 
 /** The chart function of each specimen's kind. */

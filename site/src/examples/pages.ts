@@ -88,6 +88,7 @@ export const chartPages: readonly ChartPage[] = [
       'axis-ticks',
       'legend-rows',
       'line-labels',
+      'line-names',
       'keyboard-table',
       'line-brush',
       'line-navigator',
@@ -119,7 +120,7 @@ export const chartPages: readonly ChartPage[] = [
       { label: 'Pointer', switches: [tooltip, crosshair, zoom] },
       { label: 'Drawn on top', switches: ['zones'] },
     ],
-    recipes: ['line-band'],
+    recipes: ['area-names', 'line-band'],
   },
   {
     slug: 'bar',

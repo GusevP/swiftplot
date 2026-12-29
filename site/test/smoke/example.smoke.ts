@@ -419,7 +419,7 @@ test('the pager stays among the recipes of one page, and a page of its own chart
   await expect(pager).toHaveText(titles(['bar-locale']));
   await page.goto('/examples/bar-locale');
   await expect(pager).toHaveText(titles(['bar-empty', 'bar-turned-labels']));
-  await page.goto('/examples/line-band');
+  await page.goto('/examples/combo-lines-answer');
   await expect(pager).toHaveCount(0);
   await page.goto('/examples/bar-grouped');
   await expect(pager).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import {
+  a11y,
   above,
   animate,
   annotate,
@@ -73,7 +74,11 @@ import { geometry } from '../src/geometry.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import { textWidth } from '../src/text.js';
+import { entriesIn } from '../src/features/entries.js';
+import { legendOf } from '../src/features/legend.js';
+import { navigator } from '../src/features/navigator.js';
 import { keepRoom } from '../src/features/room.js';
+import { lead } from '../src/labels.js';
 import { scatterChart } from '../src/charts/index.js';
 import {
   host,
@@ -4259,7 +4264,7 @@ const footed = (options: Partial<Options>, before: Feature[] = [], after: Featur
   let above = 0;
   const asked = vi.fn((margin: Margin) => {
     above = margin.top;
-    return tall;
+    return { room: tall, commit() {} };
   });
   const told = vi.fn();
   const foot: Feature = c => {
@@ -4370,6 +4375,322 @@ test('relay() draws the chart in its new room and back to the same pixels, and t
   }
 });
 
+/** Names on the right of the plot without their looks, in the first column of these widths that `fits`. */
+const namesOf = (widths: number[], fits: (margin: Margin) => boolean = () => true) => {
+  const committed = vi.fn();
+  let box!: HTMLElement;
+  let tried: Margin[] = [];
+  const names: Feature = c => {
+    box = c.layer('div', 'top:0;right:0');
+    const list = entriesIn(c, box, true);
+    const settle = keepRoom(c, 'right', {
+      candidates(margin) {
+        tried = [];
+        return widths.map(w => ({
+          widen: m => void (m.right = margin.right + w),
+          fits: m => (tried.push({ ...m }), fits(m)),
+          commit() {
+            committed(w);
+            list.fill(() =>
+              c.listed().map(k => {
+                const item = document.createElement('b');
+                item.style.cssText = 'display:block;pointer-events:auto';
+                item.textContent = k.label!;
+                list.add(item, { id: k.group, group: k.group });
+                return item;
+              }),
+            );
+            list.mark();
+          },
+        }));
+      },
+      clear() {
+        committed(0);
+        list.clear();
+      },
+    });
+    return {
+      update() {
+        settle();
+        list.update();
+      },
+      letGo: list.letGo,
+      destroy: list.destroy,
+    };
+  };
+  const items = () => [...box.querySelectorAll('b')];
+  return { names, committed, items, tried: () => tried, last: () => committed.mock.lastCall?.[0] as number };
+};
+const said = (list: Element[]) => list.map(e => e.textContent);
+
+test('names on the right take the first width that fits, and the legend that gives way to them comes back where none does', () => {
+  let least = 0;
+  for (const after of [false, true]) {
+    const right = namesOf([90, 60], m => 300 - m.left - m.right >= least);
+    const use = [right.names, legendOf({}, true)];
+    const { el, c, chart } = fitted({ marks: three(), use: after ? use.reverse() : use });
+    const own = fitted({ marks: three() }).c.margin();
+    for (const [need, width] of [
+      [0, 90],
+      [300 - own.left - own.right - 60, 60],
+      [300, 0],
+      [0, 90],
+    ] as const) {
+      least = need;
+      chart.update({});
+      expect(right.last()).toBe(width);
+      expect(c.margin()).toEqual({
+        ...own,
+        right: own.right + width,
+        top: own.top + (width ? 0 : 24),
+      });
+      expect(said(right.items())).toEqual(width ? ['A', 'B', 'C'] : []);
+      expect(said(entriesOf(el))).toEqual(width ? [] : ['A', 'B', 'C']);
+    }
+  }
+});
+
+test('a width that is refused leaves the page, the focus and the margins as they were, though the legend would wrap in it', () => {
+  const right = namesOf([200, 150], () => false);
+  const { el, c } = fitted({ marks: three(), use: [legend(), navigator(), right.names] });
+  const without = fitted({ marks: three(), use: [legend(), navigator()] });
+  expect(c.margin()).toEqual(without.c.margin());
+  expect(right.tried()).toHaveLength(2);
+  expect(right.tried()[0]!.top).toBeGreaterThan(c.margin().top);
+  const b = entriesOf(el)[1]!;
+  b.focus();
+  const seen = new MutationObserver(() => {});
+  seen.observe(el, { childList: true, attributes: true, characterData: true, subtree: true });
+  right.committed.mockClear();
+  const margin = { ...c.margin() };
+  c.relay();
+  expect(c.margin()).toEqual(margin);
+  expect(right.committed).not.toHaveBeenCalled();
+  const boxes = [b.parentElement!.parentElement!, ...el.querySelectorAll('[role=slider]')];
+  expect(boxes).toHaveLength(4);
+  expect(seen.takeRecords().filter(r => boxes.some(k => k.contains(r.target)))).toEqual([]);
+  seen.disconnect();
+  c.hide(['A']);
+  expect(right.last()).toBe(0);
+  expect(entriesOf(el)[1]).toBe(b);
+  expect(document.activeElement).toBe(b);
+});
+
+test("a legend measured beside a refused width puts nothing on the page for its colours' variables, and resolves them once it stands", () => {
+  const el = host();
+  const vars = { fill: '#010203', edge: '#040506', part: '#070809', rim: '#0a0b0c', far: '#0d0e0f' };
+  for (const [name, color] of Object.entries(vars)) el.style.setProperty(`--${name}`, color);
+  const [a, b, c] = three();
+  const marks: Mark[] = [
+    { ...a!, swatch: { fill: 'var(--fill)', outline: 'var(--edge)' } },
+    { ...b!, entries: [{ label: 'part', color: 'var(--part)', swatch: { outline: 'var(--rim)' } }] },
+    {
+      ...c!,
+      ramp(ctx) {
+        ctx!.fillStyle = 'var(--far)';
+        const [red, green, blue] = [1, 3, 5].map(i =>
+          parseInt((ctx!.fillStyle as string).slice(i, i + 2), 16),
+        );
+        const pixel = 0xff000000 + (blue! << 16) + (green! << 8) + red!;
+        return { table: new Uint32Array(256).fill(pixel), lo: 0, hi: 1 };
+      },
+    },
+  ];
+  const seen = new MutationObserver(() => {});
+  seen.observe(el, { childList: true, subtree: true });
+  const writes: MutationRecord[][] = [];
+  const refused: Feature = chart => ({
+    update: keepRoom(chart, 'right', {
+      candidates: () => {
+        seen.takeRecords();
+        return [
+          {
+            widen: m => void (m.right += 90),
+            fits: () => (writes.push(seen.takeRecords()), false),
+            commit: () => {},
+          },
+        ];
+      },
+      clear() {},
+    }),
+    destroy() {},
+  });
+  plot(el, { ...frame, width: 300, height: 300, margin: undefined, marks, use: [refused, legend()] });
+  seen.disconnect();
+  expect(writes.length).toBeGreaterThan(0);
+  expect(writes.flat()).toEqual([]);
+  const looks = entriesOf(el).map(e => {
+    const { backgroundColor, borderColor } = (e.firstElementChild as HTMLElement).style;
+    return [backgroundColor, borderColor];
+  });
+  expect(looks).toEqual([
+    ['rgb(1, 2, 3)', 'rgb(4, 5, 6)'],
+    ['rgb(7, 8, 9)', 'rgb(10, 11, 12)'],
+  ]);
+  const strip = [...el.querySelectorAll('span')].find(s => s.style.backgroundImage)!;
+  expect(strip.style.backgroundImage).toContain('rgb(13, 14, 15)');
+});
+
+test('a legend beside names is measured at the width they leave: one pixel less wraps it', () => {
+  const marks = three();
+  const own = fitted({ marks }).c;
+  const needs = ['A', 'B', 'C'].reduce((sum, name) => sum + 16 + own.font('legend').width(name), 2 * 14);
+  for (const [spare, rows] of [
+    [0, 1],
+    [-1, 2],
+  ] as const) {
+    const right = namesOf([300 - own.margin().left - own.margin().right - needs - spare]);
+    const { el, c } = fitted({ marks, use: [legend(), right.names] });
+    expect(right.last()).toBeGreaterThan(0);
+    expect(new Set(entriesOf(el).map(e => e.parentElement)).size).toBe(rows);
+    expect(c.margin().top).toBe(own.margin().top + rows * 20 + 4);
+  }
+});
+
+test('of a layout that runs twice and chooses otherwise, only the last choice is put on the page', () => {
+  // The room is guessed first and known after, and these ticks tell the two apart.
+  const y: Axis = {
+    domain: [0, 1],
+    label: '',
+    scale: (_axis, _extent, room) => ({ lo: 0, hi: 1, ticks: [{ value: 0, label: String(room!.length) }] }),
+  };
+  for (const names of [true, false]) {
+    let asked = 0;
+    const right = namesOf([90], () => ++asked % 2 === (names ? 0 : 1));
+    const { el, chart, c } = fitted({
+      x: { domain: [0, 10], label: 'x' },
+      y,
+      marks: three(),
+      use: [right.names, legendOf({}, true), navigator()],
+    });
+    const check = (layouts: number) => {
+      expect(asked).toBe(2 * layouts);
+      expect(right.committed.mock.calls).toEqual(Array(layouts).fill([names ? 90 : 0]));
+      expect(said(right.items())).toEqual(names ? ['A', 'B', 'C'] : []);
+      expect(said(entriesOf(el))).toEqual(names ? [] : ['A', 'B', 'C']);
+      expect(c.margin().right).toBe(names ? 106 : 16);
+    };
+    check(1);
+    (names ? right.items() : entriesOf(el))[0]!.focus();
+    chart.update({ height: 280 });
+    check(2);
+    expect(document.activeElement!.textContent).toBe('A');
+  }
+});
+
+test('a keyboard focus goes with its series from the names to the legend and back, else to the plot, and none is taken', () => {
+  let fits = true;
+  const right = namesOf([60], () => fits);
+  const keys = a11y({ mode: 'x', title: String, value: String });
+  const { el, chart } = fitted({ marks: three(), use: [right.names, legendOf({}, true), keys] });
+  const turn = (to: boolean) => {
+    fits = to;
+    chart.update({});
+  };
+  right.items()[1]!.focus();
+  turn(false);
+  expect(document.activeElement).toBe(entriesOf(el)[1]);
+  turn(true);
+  expect(document.activeElement).toBe(right.items()[1]);
+
+  chart.update({
+    marks: Array.from({ length: 60 }, (_, i) =>
+      line({ x: [0, 10], y: [0, 1], color: RED, label: `series ${i}` }),
+    ),
+  });
+  right.items()[59]!.focus();
+  expect(document.activeElement).toBe(right.items()[59]);
+  turn(false);
+  expect(moreOf(el)).toBeTruthy();
+  expect(document.activeElement!.getAttribute('aria-roledescription')).toBe('chart');
+  turn(true);
+  expect(document.activeElement!.getAttribute('aria-roledescription')).toBe('chart');
+
+  const field = host().appendChild(document.createElement('input'));
+  field.focus();
+  turn(false);
+  turn(true);
+  expect(document.activeElement).toBe(field);
+});
+
+test('without a11y() the keyboard focus of a series that the legend leaves out stays on the chart, which is no tab stop', () => {
+  let fits = true;
+  const right = namesOf([60], () => fits);
+  const marks = Array.from({ length: 60 }, (_, i) =>
+    line({ x: [0, 10], y: [0, 1], color: RED, label: `series ${i}` }),
+  );
+  const { el, c, chart } = fitted({ marks, use: [right.names, legendOf({}, true)] });
+  const turn = (to: boolean) => {
+    fits = to;
+    chart.update({});
+  };
+  right.items()[0]!.focus();
+  turn(false);
+  expect(document.activeElement).toBe(entriesOf(el)[0]);
+  turn(true);
+  expect(c.root.hasAttribute('tabindex')).toBe(false);
+  right.items()[59]!.focus();
+  turn(false);
+  expect(moreOf(el)).toBeTruthy();
+  expect(document.activeElement).toBe(c.root);
+  expect(c.root.tabIndex).toBe(-1);
+  turn(true);
+  expect(document.activeElement).toBe(c.root);
+});
+
+test('names and a legend share one hover: it goes from one to the other, and ends with what it was on', () => {
+  let fits = true;
+  const right = namesOf([60], () => fits);
+  const { el, c, chart } = fitted({ dim: 0.3, marks: three(), use: [right.names, legend()] });
+  const lit = () => ['A', 'B', 'C'].filter((_, i) => isRed(pixel(el, 100, c.yPx([0.25, 0.5, 0.75][i]!))));
+  const over = (e: Element) => e.dispatchEvent(new PointerEvent('pointermove', middleOf(e)));
+  over(right.items()[0]!);
+  expect(lit()).toEqual(['A']);
+  over(entriesOf(el)[1]!);
+  expect(lit()).toEqual(['B']);
+  const focus = vi.spyOn(c, 'focus');
+  over(right.items()[1]!);
+  chart.update({ dim: 0.2 });
+  expect(focus).not.toHaveBeenCalled();
+  expect(lit()).toEqual(['B']);
+  right.items()[1]!.click();
+  expect(c.hidden()).toEqual(['B']);
+  for (const e of [right.items()[1]!, entriesOf(el)[1]!]) {
+    expect(e.getAttribute('aria-pressed')).toBe('false');
+    expect(e.style.opacity).toBe('0.4');
+  }
+  entriesOf(el)[1]!.click();
+  expect(c.hidden()).toEqual([]);
+  over(right.items()[2]!);
+  expect(lit()).toEqual(['C']);
+  fits = false;
+  chart.update({});
+  expect(lit()).toEqual(['A', 'B', 'C']);
+});
+
+test('the legend in a PNG follows the plot that takes the room of the navigator, and goes back after', async () => {
+  // A higher plot, as without the strip, has the wider tick text.
+  const y: Axis = {
+    domain: [0, 1],
+    label: '',
+    scale: (_axis, _extent, room) => ({
+      lo: 0,
+      hi: 1,
+      ticks: [{ value: 0, label: room!.length > 220 ? '1000000' : '1' }],
+    }),
+  };
+  const { el, chart, c } = fitted({ y, marks: three(), use: [legend(), navigator()] });
+  const plain = fitted({ y, marks: three(), use: [legend()] });
+  const left = () => entriesOf(el)[0]!.parentElement!.parentElement!.style.left;
+  const was = left();
+  expect(plain.c.margin().left).toBeGreaterThan(c.margin().left);
+  const [got, want] = await Promise.all(
+    [chart, plain.chart].map(async k => (await decode(await toBlob(k, { scale: 1 }))).all),
+  );
+  expect(got!.every((v, i) => v === want![i])).toBe(true);
+  expect(left()).toBe(was);
+});
+
 test('twelve legend entries stay inside a 400 px chart, on as many rows as they take', () => {
   const el = host();
   let chart!: Internals;
@@ -4461,6 +4782,66 @@ test('legend({ rows: 1 }) with one long label on a narrow chart keeps "+N more" 
   expect(entriesOf(el)[0]!.getBoundingClientRect().right).toBeLessThanOrEqual(
     more.getBoundingClientRect().left,
   );
+});
+
+/** A legend on one row, whose second entry has the keyboard focus and stands behind "+1 more" at 80 px. */
+const cutLegend = (el = host()) => {
+  const marks = ['alpha', 'beta'].map(label => line({ x: [0, 10], y: [0.5, 0.5], color: RED, label }));
+  const chart = plot(el, { ...frame, width: 400, marks, use: [legend({ rows: 1 })] });
+  const entry = () => entriesOf(el).find(e => e.textContent === 'beta');
+  entry()!.focus();
+  const box = entry()!.parentElement!.parentElement!;
+  const active = () => (el.getRootNode() as Document | ShadowRoot).activeElement;
+  expect(active()).toBe(entry());
+  const held = () => active()!.parentElement === box && !active()!.textContent;
+  return { el, chart, marks, entry, box, active, held };
+};
+
+test.each([
+  ['on the page', () => host()],
+  [
+    'in a shadow root',
+    () => host().attachShadow({ mode: 'open' }).appendChild(document.createElement('div')),
+  ],
+])('a legend %s keeps the keyboard focus of an entry it cuts or loses, for when it is back', (_, made) => {
+  const { el, chart, marks, entry, box, active, held } = cutLegend(made());
+  for (const width of [80, 70]) {
+    chart.update({ width });
+    expect([entry(), moreOf(el)!.textContent]).toEqual([undefined, '+1 more']);
+    expect(held()).toBe(true);
+    expect(active()!.getBoundingClientRect()).toEqual(box.getBoundingClientRect());
+    // As where the window loses the focus: the element keeps it.
+    active()!.dispatchEvent(new FocusEvent('blur'));
+  }
+  chart.update({ width: 400 });
+  expect(active()).toBe(entry());
+  expect(box.children).toHaveLength(1);
+  chart.update({ marks: [marks[0]!] });
+  expect(held()).toBe(true);
+  chart.update({ marks: [] });
+  expect(held()).toBe(true);
+  chart.update({ marks });
+  expect(active()).toBe(entry());
+});
+
+test('a legend whose focused entry was cut takes no focus that went elsewhere since', () => {
+  const button = host().appendChild(document.createElement('button'));
+  for (const leave of [() => button.focus(), () => (document.activeElement as HTMLElement).blur()]) {
+    const { el, chart, entry, held } = cutLegend();
+    chart.update({ width: 80 });
+    expect(entry()).toBeUndefined();
+    leave();
+    const now = document.activeElement;
+    expect(held()).toBe(false);
+    // A click focuses the nearest element that takes it.
+    expect(moreOf(el)!.closest('[tabindex]')).toBeNull();
+    const spot = middleOf(moreOf(el)!);
+    expect(document.elementFromPoint(spot.clientX, spot.clientY)).toBe(moreOf(el));
+    chart.update({ width: 400 });
+    expect(entry()).toBeDefined();
+    expect(document.activeElement).toBe(now);
+    expect(el.contains(now)).toBe(false);
+  }
 });
 
 test('legend({ rows: 1.5 }) caps the legend at one row', () => {
@@ -7310,6 +7691,22 @@ test('the entrance shows a label whose rim is on the edge of the plot', () => {
   chart.reveal(0.99);
   expect(label.style.visibility).toBe('');
   chart.reveal(1);
+});
+
+test('a leader runs from one point to the other whichever way it goes, solid or dashed, and moves in place', () => {
+  const div = document.createElement('div');
+  for (const ends of [
+    [10, 20, 60, 20],
+    [60, 90, 10, 20],
+    [10, 90, 10, 20],
+    [5, 5, 5, 5],
+  ] as const) {
+    lead(div, ends, RED, 'dashed');
+    endsOf(div).forEach((v, i) => expect(v).toBeCloseTo(ends[i]!, 3));
+    expect(div.style.borderTopStyle).toBe('dashed');
+  }
+  lead(div, [0, 0, 1, 0], RED);
+  expect(div.style.borderTopStyle).toBe('solid');
 });
 
 test('toBlob prints each leader once, with its label', async () => {

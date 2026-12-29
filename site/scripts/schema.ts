@@ -41,6 +41,8 @@ const LIMITS: Record<string, Schema> = {
   'ZoneOptions.gap': { type: 'number', exclusiveMinimum: 0 },
   'ZoneOptions.width': { type: 'number', exclusiveMinimum: 0 },
   'BarText.rotate': { type: 'number', minimum: -90, maximum: 90 },
+  'TextAtEnds.text': { type: 'array', minItems: 1, uniqueItems: true },
+  'EndText.show': { type: 'array', minItems: 1, uniqueItems: true },
   'AxisProps.tickPadding': { type: 'number', minimum: 0 },
   'ErrorBars.cap': { type: 'number', minimum: 0 },
   'ErrorBars.width': { type: 'number', exclusiveMinimum: 0 },

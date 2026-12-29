@@ -200,6 +200,7 @@ for (const [entry, props] of Object.entries({
   'swiftplot/loupe': { loupe: true },
   'swiftplot/navigator': { navigator: true },
   'swiftplot/sync': { sync: 'a' },
+  'swiftplot/text': { text: true },
 })) {
   deepStrictEqual(
     loggedBy(props).map(m => m.includes(`import '${entry}'`)),
@@ -314,9 +315,9 @@ const small = await import('../dist/cdn/swiftplot.js');
 deepStrictEqual(Object.keys(small).sort(), Object.keys(lib).sort(), 'cdn/swiftplot.js exports');
 const full = await import('../dist/cdn/swiftplot.charts.js');
 deepStrictEqual(
-  loggedBy({ loupe: true, navigator: true, sync: 'a' }, full.lineChart),
+  loggedBy({ loupe: true, navigator: true, sync: 'a', text: true }, full.lineChart),
   [],
-  'cdn/swiftplot.charts.js registers the loupe, the navigator and sync',
+  'cdn/swiftplot.charts.js registers the loupe, the navigator, sync and text',
 );
 deepStrictEqual(
   Object.keys(full).sort(),
@@ -351,6 +352,7 @@ strictEqual(imports('loupe.js'), false, 'charts entry imports no loupe');
 strictEqual(imports('navigator.js'), false, 'charts entry imports no navigator');
 strictEqual(imports('geometry.js'), false, 'charts entry imports no geometry');
 strictEqual(imports('linked.js'), false, 'charts entry imports no linked charts');
+strictEqual(imports('endNames.js'), false, 'charts entry imports no names at the ends');
 reached.clear();
 walk(new URL('../dist/loupe.js', import.meta.url));
 strictEqual(imports('loupe.js'), true, 'loupe entry imports the loupe');

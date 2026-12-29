@@ -19,6 +19,7 @@ import {
   sunburstChart,
   treemapChart,
 } from '../src/charts/index.js';
+import '../src/endText.js';
 import '../src/loupe.js';
 import '../src/navigator.js';
 import '../src/syncing.js';

@@ -60,6 +60,20 @@ export function formatter(
   return kept.made;
 }
 
+/** Throws on a `text.format` that no value can be written in. */
+export function checkFormat(format: unknown): void {
+  if (!(format === undefined || typeof format === 'function' || numberOptions(format)))
+    throw new TypeError('text.format takes a function or number-format options');
+}
+
+/** A chart's `text.format` as a function, undefined where it is left out. */
+export const textFormat = (
+  name: string,
+  format: ((v: number) => string) | Intl.NumberFormatOptions | undefined,
+  locale: Base['locale'],
+  memo: Context['memo'],
+) => (numberOptions(format) ? formatter(`${name}: text.format`, format, locale, memo) : format);
+
 /** A text made on its first call, as one of a time axis reads every row. */
 export const lazy = <F extends (...given: never[]) => string>(make: () => F): F => {
   let made: F | undefined;

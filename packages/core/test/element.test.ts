@@ -2,6 +2,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import {
+  areaChart,
   barChart,
   boxPlotChart,
   comboChart,
@@ -19,6 +20,7 @@ import { captures } from '../src/chart.js';
 import { light } from '../src/theme.js';
 import type { Internals, Layout } from '../src/types.js';
 import type { TooltipSeries } from '../src/features/tooltip.js';
+import '../src/endText.js';
 import '../src/loupe.js';
 import '../src/navigator.js';
 import '../src/syncing.js';
@@ -1328,6 +1330,31 @@ test('the spec attribute takes navigator, its height and false, and tells a heig
   expect(height()).toBe('24px');
   el.setAttribute('spec', JSON.stringify(line({ navigator: false, height: 300 })));
   expect(height()).toBeUndefined();
+});
+
+test('the spec attribute takes text on a line and an area, as the chart function does, and tells a word it cannot write', () => {
+  define({ line: lineChart, area: areaChart });
+  for (const chart of ['line', 'area'] as const) {
+    const el = element();
+    const errors = errorsOf(el);
+    const props = { ...line().props, y: ['a', 'b'], width: 600, height: 300 };
+    const names = () => [...el.shadowRoot!.querySelectorAll('[role=button]')].map(e => e.textContent);
+    const set = (own: object) =>
+      el.setAttribute('spec', JSON.stringify({ chart, props: { ...props, ...own } }));
+    set({});
+    const plain = names();
+    expect(plain).toEqual(['a', 'b']);
+    set({ text: true });
+    const written = names();
+    expect(written).toEqual([expect.stringMatching(/^a \S/), expect.stringMatching(/^b \S/)]);
+    set({ text: 'Germany' });
+    expect(errors).toEqual([
+      expect.stringContaining("text takes 'name', 'value' or a list of them, each once"),
+    ]);
+    expect(names()).toEqual(written);
+    set({ text: { show: false } });
+    expect(names()).toEqual(plain);
+  }
 });
 
 test('the element eases the dim of a focus, as the chart function does', () => {

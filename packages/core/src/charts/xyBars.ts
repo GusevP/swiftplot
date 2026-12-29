@@ -4,7 +4,7 @@ import { errorBars, standing } from '../marks/errorBars.js';
 import { bands, type spacing } from '../transforms.js';
 import type { Col, Mark } from '../types.js';
 import { easyChart } from './build.js';
-import { asChart, madeFromOptions, namesOf, numberOptions } from './defaults.js';
+import { asChart, checkFormat, madeFromOptions, namesOf, numberOptions } from './defaults.js';
 import type { Assigned, Series } from './fields.js';
 import type { BarText, Base } from './types.js';
 import { xy } from './xy.js';
@@ -21,8 +21,7 @@ function barText(t: BarText) {
       throw new Error('text takes number-format options under format');
   for (const k in t) if (!BAR_TEXT.includes(k)) throw new Error(`text.${k} is not an option`);
   const { format, at, rotate, overlap } = t;
-  if (!(format === undefined || typeof format === 'function' || numberOptions(format)))
-    throw new TypeError('text.format takes a function or number-format options');
+  checkFormat(format);
   if (at !== undefined && at !== 'end' && at !== 'cap') throw new RangeError("text.at takes 'end' or 'cap'");
   labelling(rotate, overlap, 'text.rotate', 'text.overlap');
 }

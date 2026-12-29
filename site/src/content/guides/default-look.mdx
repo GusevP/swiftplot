@@ -1,7 +1,7 @@
 ---
 title: The default look
-summary: What a chart looks like with no options, which prop or CSS variable changes each part of it, what has no option and how to do it instead, a tile, the look of 0.18, and a design of your own.
-llms: What an easy chart looks like with no options, so pass a prop only to change the look, and the prop or CSS variable that changes each part - the curve, the line width, the tint under one line, the dots, the bar corners, the grid, the colours, the fonts and the tooltip - and what has no option.
+summary: What a chart looks like with no options, which prop or CSS variable changes each part of it, names at the ends of lines, what has no option and how to do it instead, a tile, the look of 0.18, and a design of your own.
+llms: What an easy chart looks like with no options, so pass a prop only to change the look, and the prop or CSS variable that changes each part - the curve, the line width, the tint under one line, the dots, the bar corners, the grid, the colours, the fonts and the tooltip - direct labels (each series' name and last value at the end of its line), and what has no option.
 order: 5.5
 ---
 
@@ -35,6 +35,7 @@ Each part is a prop of the charts that have it, or a CSS variable read at the ch
 | The line's width                   | `lineWidth`, px                                                       | 2                                          |
 | The tint under a line              | `fill`: `true`, `false` or a `gradient()`                             | on for one series                          |
 | Dots on the rows                   | `points`                                                              | none                                       |
+| Names at the ends of lines         | `text`, with an import ([below](#names-at-the-ends-of-lines))         | the legend names the series                |
 | The line and dots read             | `crosshair: false` takes both away                                    | shown                                      |
 | Bar corners                        | `radius`, px                                                          | 4                                          |
 | Bar width                          | `maxBarWidth`, px                                                     | no cap                                     |
@@ -50,6 +51,48 @@ Each part is a prop of the charts that have it, or a CSS variable read at the ch
 
 [Themes and colours](/guides/themes-and-colours) has every variable and the fonts per kind of text, and each chart's page
 in the [reference](/reference) its props and their defaults.
+
+## Names at the ends of lines
+
+`text: true` on a line or an area chart writes each series' name and last value to the right of the plot: at the end of
+its line, or beside the middle of its layer in a stack. You may know this as direct labels, or as a label at the end of a
+line. The names take the place of the legend, so the eye need not go back and forth between the two.
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import 'swiftplot/text';
+
+lineChart(el, { data: rows, text: true });
+```
+
+Line and area charts need `import 'swiftplot/text'` once in the app, in React and Vue too. `swiftplot/element/all` and the
+CDN files with the charts have it. Without it the chart keeps its legend and logs once what to import. The import adds
+3.7 KB gzip to a page with `lineChart`. The [values on bars](/guides/marks-and-plot#labels-on-bars) and the text of the
+other charts need no import. See it on [five lines](/examples/line-names) and on [stacked areas](/examples/area-names).
+
+- **What is written.** `text: 'name'` or `text: 'value'` writes one of the two. The value is in the `format` of its y
+  axis, or in one of its own: `text: { format: { maximumFractionDigits: 0 } }`, or a function of the value.
+  `text: { show: 'name' }` picks the part in this form.
+- **The legend.** The names do its work: point at one to light its series, click it to hide the series. A hidden series
+  keeps its name in place, dimmed, and a second click brings it back. `legend: true` shows the legend as well, and with
+  `text: 'value'` it stays. With `legend: { toggle: false }` a click hides nothing.
+- **No room.** All the names fit, or the chart shows the legend it has without `text`, if any, as it often does on a
+  phone. No name is left out or shortened. A value too long for the room is cut, but the name beside it never is. The
+  names stay as long as they fit; once they have given way, they stay away until the size, the series or an option
+  changes.
+- **A series that ends early** has its name on the right with the others, and a dashed line to its real end.
+- **Zoomed in**, the value is the last one in view, or a dash where the series has none there.
+- **The end of the x axis.** With `text` an axis of numbers ends at the last x of the data, not at the next round number,
+  so the lines reach their names. A `domain` in `xAxis` wins. An axis of dates ends at its data anyway.
+- **Two charts, one above the other.** Each gives its names the room they need, so their plots can differ in width. To
+  line them up give both the same `xAxis.domain` and the same `margin`, such as `margin: { left: 48, right: 140 }`. The
+  names then have to fit in that `right`, or the legend shows; on a chart with a second y axis a `right` of your own
+  always gives the legend.
+- **A PNG** from [`toBlob()`](/guides/export) shows what the screen shows, the names or the legend.
+
+`comboChart`, `mount()`, `<Plot>` and `plot()` have no option for names at the ends. The last three draw those of a line or
+an area chart's `spec()` with `text`, and an update with another such `spec()` writes the values of its data; whether names,
+values or both are written stays as in the first.
 
 ## What has no option
 

@@ -36,6 +36,7 @@ const paths = {
   'swiftplot/loupe': ['../../packages/core/src/loupe.ts'],
   'swiftplot/navigator': ['../../packages/core/src/navigator.ts'],
   'swiftplot/sync': ['../../packages/core/src/syncing.ts'],
+  'swiftplot/text': ['../../packages/core/src/endText.ts'],
   '@swiftplot/react': ['../../packages/react/src/index.ts'],
   '@swiftplot/vue': ['../../packages/vue/src/index.ts'],
   '@swiftplot/react/bare': ['../../packages/react/src/bare.ts'],

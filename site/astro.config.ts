@@ -90,6 +90,7 @@ export default defineConfig({
         { find: /^swiftplot\/loupe$/, replacement: source('core/src/loupe.ts') },
         { find: /^swiftplot\/navigator$/, replacement: source('core/src/navigator.ts') },
         { find: /^swiftplot\/sync$/, replacement: source('core/src/syncing.ts') },
+        { find: /^swiftplot\/text$/, replacement: source('core/src/endText.ts') },
         { find: /^swiftplot\/schema\.json$/, replacement: source('core/schema.json') },
         { find: /^@swiftplot\/react$/, replacement: source('react/src/index.ts') },
         { find: /^@swiftplot\/vue$/, replacement: source('vue/src/index.ts') },

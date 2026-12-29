@@ -123,6 +123,8 @@ export type Parts = {
 };
 
 export const LINE_WIDTH = 2;
+/** The radius of the dot on a sparkline's last point. */
+export const LAST_RADIUS = 3;
 /** The id of the earlier series of a `compare`. */
 export const PREVIOUS = 'previous';
 

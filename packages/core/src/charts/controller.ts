@@ -6,6 +6,7 @@ import { reaching } from '../features/pointer.js';
 import { focusing, track } from '../features/focusing.js';
 import type { LinkedOptions, relayed } from '../features/linked.js';
 import { layouts } from '../features/onLayout.js';
+import { outgrown } from '../features/room.js';
 import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
 import type { RowsOf } from '../features/geometry.js';
@@ -672,14 +673,17 @@ export function create<P extends ControllerProps>(
       lightUp(setOf(next));
       linkUp(next, b, { shown: true });
       if (Object.keys(partial).length) chart.update(partial);
-      if (reread) internals!.sync();
+      Object.assign(kept, partial);
+      // The focus it has already: one layout that onLayout hears of, and that lets go of nothing the pointer holds.
+      if (reread && outgrown(internals!)) chart.update({ focused: kept.focused as string });
+      else if (reread) internals!.sync();
     } catch (e) {
       try {
         drop();
       } catch {}
       fail(e);
     }
-    commit(Object.assign(kept, partial));
+    commit(kept);
     // A stored window is held only where the band showed it, turned only when its direction flips, and kept through an
     // empty build, whose placeholder domain it may match: so only the app's own view is checked against the domain.
     if (next.view && partial.view) remember(partial.view as { x?: Span; y?: Span });

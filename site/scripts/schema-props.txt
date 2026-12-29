@@ -63,7 +63,7 @@ tickWidth scatter
 label pie funnel radialBar
 value pie funnel radialBar heatmap sankey
 inner pie radialBar
-text bar pie funnel sankey treemap sunburst
+text line area bar pie funnel sankey treemap sunburst
 sweep pie radialBar
 center pie
 stroke pie

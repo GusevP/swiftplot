@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.25.0 - 2026-12-29
+
+### Added
+
+- Names at the ends of lines, in place of the legend: `text: true` on a line or an area chart writes each series' name and last value beside its line or its layer. Add `import 'swiftplot/text'` once in the app.
+- That `text` in detail: `true` writes both, `'name'` or `'value'` one, and `{ show, format }` sets how a value is written. The names light their series and hide it on a click; where they do not all fit, the legend is there as before. An x axis of numbers with no `domain` then ends at the last x. Without the import the chart is drawn as if `text` were left out, and says once what to import; `swiftplot/element/all` and the CDN files with the charts have it. The `text` of bars and the other charts needs no import.
+
+### Fixed
+
+- A legend entry with the keyboard focus gets it back once it is shown again, after it went behind "+N more" or its series was taken out. Until then the legend holds the focus, which was lost before; also while `toBlob()` lays out a chart with a `navigator` for its PNG.
+
+### Sizes
+
+- `import 'swiftplot/text'` adds 3.7 KB to a page with `lineChart`.
+- Limits raised by what the charts share with the names at the ends of lines, which come with their import (the room on the right of the plot; with the legend its pointing, clicks, keys and keyboard focus, and its giving way to them, also where a paint fails as a PNG is taken; a leader line's colour set on its own; the layout that a longer value takes after a new `format`; the `text` prop and what it hands over; the CDN files with the charts bring the names themselves), in bytes gzipped: `area-chart` 77,965 → 78,932 `bar-chart` 80,051 → 80,891 `box-plot-chart` 57,013 → 57,736 `candlestick-chart` 57,680 → 58,347 `combo-chart` 86,351 → 87,153 `funnel-chart` 52,198 → 52,897 `heatmap-chart` 53,491 → 54,169 `histogram-chart` 61,322 → 61,974 `line-chart` 79,157 → 80,127 `pie-chart` 53,205 → 53,873 `radar-chart` 51,755 → 52,422 `radial-bar-chart` 51,333 → 52,030 `sankey-chart` 56,525 → 57,218 `scatter-chart` 74,660 → 75,506 `sunburst-chart` 52,027 → 52,703 `treemap-chart` 52,216 → 52,905 `line-bar-charts` 87,302 → 88,236 `all-charts` 114,034 → 114,999 `cdn/swiftplot.js` 97,823 → 98,490 `cdn/swiftplot.charts.js` 139,763 → 144,385 and `cdn/swiftplot.charts.global.js` 139,793 → 144,433. `plot-line` is unchanged.
+
 ## 0.24.0 - 2026-12-29
 
 ### Behaviour that changes

@@ -42,6 +42,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import siblingShipped from '../../vue/styles.css?raw';
 import shipped from '../styles.css?raw';
 import { groupOf, keys, said } from '../../core/test/keyboard.js';
+import '../../core/src/endText.js';
 import '../../core/src/loupe.js';
 import '../../core/src/navigator.js';
 import '../../core/src/syncing.js';
@@ -517,6 +518,25 @@ test('navigator reaches the chart as a LineChart and a Plot prop, takes a new he
     expect(height()).toBe('24px');
     r.rerender(node({}));
     expect(height()).toBeUndefined();
+  }
+});
+
+test('text writes the names at the ends of a LineChart and an AreaChart, takes a new inline format on a rerender in the same chart, and is gone once left out', () => {
+  const data = [1950, 1986, 2022].map((x, i) => ({ x, a: 1 + i, b: 9 - i }));
+  const box = { data, x: 'x', y: ['a', 'b'], width: 600, height: 300, animate: false };
+  for (const C of [LineChart, components.AreaChart] as FunctionComponent<object>[]) {
+    const node = (props: object) => h(C, { ...box, ...props });
+    const r = mount(node({ text: true }));
+    const names = () => [...r.el.querySelectorAll('[role=button]')].map(e => e.textContent);
+    expect(names()).toEqual(['a 3', 'b 7']);
+    const canvas = r.el.querySelector('canvas');
+    for (const mark of ['x', 'y']) {
+      r.rerender(node({ text: { format: (v: number) => mark + v } }));
+      expect(names()).toEqual([`a ${mark}3`, `b ${mark}7`]);
+    }
+    expect(r.el.querySelector('canvas')).toBe(canvas);
+    r.rerender(node({}));
+    expect(names()).toEqual(['a', 'b']);
   }
 });
 

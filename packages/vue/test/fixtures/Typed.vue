@@ -143,6 +143,13 @@ const hosts = [
   <PieChart :data="rows" label="date" value="api" />
   <!-- @vue-expect-error a pie has no axes -->
   <PieChart :data="rows" label="date" value="api" loupe />
+  <LineChart :data="rows" x="date" y="api" text />
+  <AreaChart :data="rows" x="date" y="api" text="name" />
+  <LineChart :data="rows" x="date" y="api" :text="{ show: ['value'], format: { style: 'percent' } }" />
+  <!-- @vue-expect-error words of one's own go in rules and zones -->
+  <LineChart :data="rows" x="date" y="api" text="Germany" />
+  <!-- @vue-expect-error a combo takes no text -->
+  <ComboChart :data="rows" x="date" lines="api" text />
   <LineChart :data="rows" x="date" y="api" navigator />
   <Plot :marks="[]" :navigator="{ height: 24 }" />
   <!-- @vue-expect-error a height is a number -->
