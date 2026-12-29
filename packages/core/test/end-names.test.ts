@@ -1,7 +1,8 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import {
+  animate,
   area,
   band,
   cumulate,
@@ -25,7 +26,7 @@ import { endNames, type EndNames, type EndRows } from '../src/features/endNames.
 import { legendOf } from '../src/features/legend.js';
 import { navigator } from '../src/features/navigator.js';
 import type { Margin, Span } from '../src/types.js';
-import { BLUE, fitted, GREEN, grab, inFace, isRed, RED, rgb, tickValues } from './core-support.js';
+import { BLUE, fakeClock, fitted, GREEN, grab, inFace, isRed, RED, rgb, tickValues } from './core-support.js';
 import {
   at,
   clickUnder,
@@ -623,6 +624,37 @@ test('new data, a new theme and a new font are written in the names in place', (
   expect(n.seen()).toEqual([['b 6', yAt(6)]]);
   const held = document.activeElement!;
   expect([held.parentElement, held.textContent]).toEqual([n.rows()[0]!.parentElement, '']);
+});
+
+test.each([
+  ['lines', line],
+  ['areas', area],
+] as const)('names stand at their final place while an entrance or a move of %s runs', (_, mark) => {
+  fakeClock();
+  onTestFinished(() => void vi.useRealTimers());
+  const n = named({ a: [1, 2, 3], b: [1, 1, 8] }, { mark, options: { use: [animate({ duration: 600 })] } });
+  const picture = () => {
+    const at = snapshot(n.el);
+    return Array.from({ length: 300 }, (_, y) => [100, 200, 300].map(x => at(x, y)));
+  };
+  const runs = (want: unknown[]) => {
+    expect(n.seen()).toEqual(want);
+    vi.advanceTimersByTime(200);
+    const during = picture();
+    expect(n.seen()).toEqual(want);
+    vi.advanceTimersByTime(1000);
+    expect(picture()).not.toEqual(during);
+    expect(n.seen()).toEqual(want);
+  };
+  runs([
+    ['a 3', yAt(3)],
+    ['b 8', yAt(8)],
+  ]);
+  n.data({ a: [2, 5, 6], b: [9, 3, 1] });
+  runs([
+    ['a 6', yAt(6)],
+    ['b 1', yAt(1)],
+  ]);
 });
 
 test('a chart made with no room writes its names once it has some, and again after it had none', () => {
