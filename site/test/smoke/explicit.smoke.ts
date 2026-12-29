@@ -38,7 +38,7 @@ test('a switch that changes only what answers the pointer need not redraw the ch
 });
 
 const definitions = [...examples.values()].map(e => composed(e).definition);
-/** The first example of each chart, those of plot(), and those whose props give colours of their own. */
+/** The first example of each chart, those of plot(), and three picked for their colours or hatching. */
 const themed = definitions.filter(
   (e, i) =>
     e.kind === 'plot' ||
@@ -46,22 +46,18 @@ const themed = definitions.filter(
     ['bar-colours', 'heatmap-colours', 'zone-hatched'].includes(e.id),
 );
 
-for (const e of themed) {
-  const live = e.kind === 'plot' ? e.tree.live : e.live;
-
+for (const e of themed)
   test(`/examples/${e.id} draws in both themes with no error`, async ({ page }) => {
     const errors = watch(page);
     await page.goto(`/examples/${e.id}`);
     await expectChartDrawn(page, page.locator(chart));
-    const light = live ? undefined : await settledInView(page.locator(chart));
+    const light = await settledInView(page.locator(chart));
     await page.getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    if (light)
-      await expect.poll(async () => (await settledInView(page.locator(chart))).equals(light)).toBe(false);
+    await expect.poll(async () => (await settledInView(page.locator(chart))).equals(light)).toBe(false);
     await expectChartDrawn(page, page.locator(chart));
     expect(errors).toEqual([]);
   });
-}
 
 for (const e of definitions) {
   const live = e.kind === 'plot' ? e.tree.live : e.live;
