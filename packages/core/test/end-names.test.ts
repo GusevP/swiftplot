@@ -71,6 +71,13 @@ type Given = {
   formats?: Record<string, (v: number) => string>;
 };
 
+/** The thin line and the dot of the nth name, past the element that holds the focus of a name that went. */
+const drawnBy = (row: HTMLElement, i: number) =>
+  [...row.parentElement!.querySelectorAll<HTMLElement>(':scope > :not([tabindex="-1"])')].slice(2 * i) as [
+    HTMLElement,
+    HTMLElement,
+  ];
+
 function named(ys: Record<string, Col>, given: Given = {}) {
   const { x = X, mark = line, more, each, format = String, formats, el = given.el ?? host() } = given;
   const rowsOf = (of: Record<string, Col>, totals = of) =>
@@ -108,7 +115,7 @@ function named(ys: Record<string, Col>, given: Given = {}) {
   /** Each name as [text, middle], with its thin line's style where it has one, and 'dot' beside it where it has that. */
   const seen = () =>
     rows().map((e, i) => {
-      const [thin, dot] = [...e.parentElement!.children].slice(2 * i) as [HTMLElement, HTMLElement];
+      const [thin, dot] = drawnBy(e, i);
       return [
         e.textContent,
         Math.round((parseFloat(e.style.top) + parseFloat(e.style.height) / 2) * 1000) / 1000,
@@ -132,7 +139,7 @@ function named(ys: Record<string, Col>, given: Given = {}) {
 }
 /** The ends of the nth thin line, as [x, y, x, y] from left to right in the chart. */
 const thinOf = ({ rows }: ReturnType<typeof named>, i: number) => {
-  const s = (rows()[0]!.parentElement!.children[2 * i] as HTMLElement).style;
+  const s = drawnBy(rows()[0]!, i)[0].style;
   const [long, left, top] = [s.width, s.left, s.top].map(parseFloat) as [number, number, number];
   const turn = parseFloat(/rotate\((.*)rad/.exec(s.transform)![1]!);
   const [mx, dx, dy] = [left + long / 2, (Math.cos(turn) * long) / 2, (Math.sin(turn) * long) / 2];
@@ -584,6 +591,8 @@ test('new data, a new theme and a new font are written in the names in place', (
   expect(document.activeElement).toBe(big);
   n.data({ b: [1, 1, 6] });
   expect(n.seen()).toEqual([['b 6', yAt(6)]]);
+  const held = document.activeElement!;
+  expect([held.parentElement, held.textContent]).toEqual([n.rows()[0]!.parentElement, '']);
 });
 
 test('a chart made with no room writes its names once it has some, and again after it had none', () => {
