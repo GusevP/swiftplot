@@ -5,10 +5,6 @@ llms: What an easy chart looks like with no options, so pass a prop only to chan
 order: 5.5
 ---
 
-import sizes from '../../../scripts/size/sizes.json';
-
-export const textKb = (sizes['line-text'] - sizes['line-chart']).toFixed(1);
-
 ## With no options
 
 A chart made with its data alone is already styled, so a prop is needed only to change it:
@@ -71,7 +67,7 @@ lineChart(el, { data: rows, text: true });
 
 Line and area charts need `import 'swiftplot/text'` once in the app, in React and Vue too. `swiftplot/element/all` and the
 CDN files with the charts have it. Without it the chart keeps its legend and logs once what to import. The import adds
-{textKb} KB gzip to a page with `lineChart`. The [values on bars](/guides/marks-and-plot#labels-on-bars) and the text of the
+3.6 KB gzip to a page with `lineChart`. The [values on bars](/guides/marks-and-plot#labels-on-bars) and the text of the
 other charts need no import. See it on [five lines](/examples/line-names) and on [stacked areas](/examples/area-names).
 
 - **What is written.** `text: 'name'` or `text: 'value'` writes one of the two. The value is in the `format` of its y
