@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.25.0 - 2026-12-29
+
 ### Added
 
 - Names at the ends of lines, in place of the legend: `text: true` on a line or an area chart writes each series' name and last value beside its line or its layer. Add `import 'swiftplot/text'` once in the app.
