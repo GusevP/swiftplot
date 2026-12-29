@@ -411,6 +411,28 @@ test.each([
   }
 });
 
+test.each([
+  ['plot()', plot],
+  ['mount()', mount],
+] as const)(
+  'two series on %s have a legend where their names do not fit, though the first spec() had one series',
+  (_, draw) => {
+    for (const [, chart] of CHARTS)
+      for (const first of [{ y: 'a' }, { data: [] }]) {
+        const el = uiHost();
+        const spec = (props: object) => chart.spec({ ...base, text: true, ...props }) as never;
+        const c = draw(el, spec({ margin: { right: 20 }, ...first }));
+        expect([named(el), listed(el)]).toEqual([[], []]);
+        c.update(spec({ margin: { right: 20 } }));
+        expect([named(el), listed(el)]).toEqual([[], LEGEND]);
+        clickOn(entriesOf(el)[0]!);
+        expect(pressed(el)).toEqual(['false', 'true']);
+        c.update(spec({ margin: { right: 20 }, y: 'a' }));
+        expect([named(el), listed(el)]).toEqual([[], []]);
+      }
+  },
+);
+
 test('the names add nothing to the tooltip, the table or the geometry', () => {
   const read = (text: unknown) => {
     const el = uiHost();
@@ -470,6 +492,39 @@ test('live data moves the names in place, keeps the one with the keyboard focus,
   expect(document.activeElement).toBe(items[0]);
   expect(onHiddenChange).not.toHaveBeenCalled();
 });
+
+test.each(CHARTS)(
+  '%s keeps the keyboard focus and the chart as its series go from one to two and back, with no legend for one',
+  (_, chart) => {
+    const { el, c, last } = laid(chart, { y: 'a', text: true });
+    const { chart: was } = c;
+    const [name] = rowsIn(el);
+    name!.focus();
+    const alone = () => {
+      const plain = laid(chart, { y: 'a', text: true, legend: false });
+      expect([named(el), listed(el), last().margin]).toEqual([['a 3'], [], plain.last().margin]);
+    };
+    alone();
+    for (let i = 0; i < 2; i++) {
+      c.update({ y: ['a', 'b'] });
+      expect([named(el), listed(el)]).toEqual([BOTH, []]);
+      expect(document.activeElement === rowsIn(el)[0]).toBe(true);
+      c.update({ y: 'a' });
+      alone();
+      expect(document.activeElement === rowsIn(el)[0]).toBe(true);
+    }
+    // The room the names need goes, so the legend stands for two series and nothing for one.
+    c.update({ width: 80 });
+    expect([named(el), listed(el)]).toEqual([[], []]);
+    c.update({ y: ['a', 'b'] });
+    expect([named(el), listed(el)]).toEqual([[], LEGEND]);
+    c.update({ data: [] });
+    expect([named(el), listed(el)]).toEqual([[], []]);
+    c.update({ data: rows, y: 'a', width: 600 });
+    alone();
+    expect(c.chart).toBe(was);
+  },
+);
 
 test('charts that share a window through sync each say their own values at its end', async () => {
   const group = { data: upTo(10), text: true, zoom: true, sync: { key: 'end-text', view: true } };

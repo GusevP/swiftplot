@@ -509,7 +509,7 @@ test('a legend that gives way to names hands them its keyboard focus and takes i
     });
     return { update: settle, destroy: list.destroy };
   };
-  const marks = [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })];
+  const marks = ['a', 'b'].map(label => line({ label, x: [0, 1], y: [0, 1], color: 'red' }));
   const c = plot(el, { ...SIZE, marks, use: [legendOf({}, true), names] });
   const entry = () => el.querySelector<HTMLElement>('span[role=button]');
   entry()!.focus();

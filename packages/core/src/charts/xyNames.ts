@@ -65,8 +65,9 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
       mark: Mark;
       feature: Feature;
       adopt: () => void;
-      features: { names: unknown[]; yields: boolean };
+      features: { names: unknown[]; yields: boolean; legend?: object };
     } {
+      const yields = named && legend === undefined;
       const toggle = (legend as Exclude<typeof legend, boolean>)?.toggle;
       const ref = memo<{ current?: EndNames }>('names.given', [], () => ({}));
       const exact = (side: keyof typeof margin) => margin[side] !== undefined;
@@ -87,7 +88,8 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
       return {
         ...memo('names', [toggle], () => endNames(() => ref.current!, toggle)),
         adopt: () => void (ref.current = now),
-        features: { names: [named, valued, toggle], yields: named && legend === undefined },
+        // Whatever the number of series now, as an update can bring a second to a chart that keeps its features.
+        features: { names: [named, valued, toggle], yields, ...(yields && { legend: {} }) },
       };
     },
   };

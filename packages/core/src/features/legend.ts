@@ -35,7 +35,7 @@ export function legend({ toggle = true, rows }: LegendOptions = {}): Feature {
   return legendOf({ toggle, rows });
 }
 
-/** legend(), which with `yields` leaves the chart to the names on the right of the plot while they stand there. */
+/** legend(), which with `yields` leaves the chart to the names on the right of the plot while they stand there, and lists no lone series. */
 export function legendOf({ toggle = true, rows: cap }: LegendOptions, yields = false): Feature {
   return chart => {
     const { doc } = chart;
@@ -58,7 +58,6 @@ export function legendOf({ toggle = true, rows: cap }: LegendOptions, yields = f
     };
 
     const settle = keepRoom(chart, 'top', ({ left }, width, named) => {
-      if (named && yields) return { room: 0, commit: clear };
       // One pass over the marks. A mark's own entries come before its strip of colours, and a
       // mark with either is not also listed by its label.
       const entries: Listed[] = [];
@@ -73,6 +72,7 @@ export function legendOf({ toggle = true, rows: cap }: LegendOptions, yields = f
         listed.add(id);
         entries.push({ label: k.label, color: k.color, swatch: k.swatch, id, group: k.group });
       });
+      if (yields && (named || entries.length < 2)) return { room: 0, commit: clear };
       // By default entries and strips share one budget of rows; a strip left out goes behind "+N more",
       // which needs a row of entries to sit in.
       const font = chart.font('legend');
