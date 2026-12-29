@@ -362,6 +362,55 @@ test('a spec() with text draws the names on plot() and mount(), and on two chart
   ]);
 });
 
+test.each([
+  ['plot()', plot],
+  ['mount()', mount],
+] as const)('an update of %s with another spec() writes the names of that spec', (_, draw) => {
+  const open = (options: Options) => {
+    const el = uiHost();
+    let c!: Internals;
+    const use = [...options.use!, (i: Internals) => ((c = i), { destroy() {} })];
+    const chart = draw(el, { ...options, use } as never);
+    const places = () => rowsIn(el).map(e => [e.textContent, e.style.left, e.style.top, e.style.width]);
+    return { el, chart, seen: () => [places(), c.margin()] };
+  };
+  const first = { ...base, text: true };
+  // A first label wide enough to hold the left margin, which the names keep on the chart.
+  const texts = { yAxis: { hidden: true }, xAxis: { type: 'category' } };
+  const short = rows.map(r => ({ ...r, x: String(r.x) }));
+  const long = short.map((r, i) =>
+    i ? r : { ...r, x: `the name of ${r.x}, which is by far the longest one` },
+  );
+  for (const [chart, from, props] of [
+    [line, first, { data: rows.map(r => ({ ...r, a: r.a * 10, c: 5 })), y: ['a', 'c'] }],
+    [line, first, { data: [...rows, { x: 2030, a: 2, b: 4 }] }],
+    [line, first, { data: rows.slice(0, 1), y: 'b' }],
+    [line, first, { text: { format: (v: number) => `${v} t` } }],
+    [line, { ...first, text: 'value' }, { text: 'value', data: rows.slice(0, 2) }],
+    [line, first, {}],
+    [line, { ...first, data: [] }, { data: rows }],
+    [line, { ...first, ...texts, data: short }, { ...texts, data: long }],
+    [area, { ...first, stack: true }, { stack: true, data: rows.map(r => ({ ...r, b: r.b + 20 })) }],
+  ] as const) {
+    const next = () => chart.spec({ ...from, ...props });
+    const c = open(chart.spec(from));
+    c.chart.update(next() as never);
+    expect(c.seen()).toEqual(open(next()).seen());
+    c.chart.update(chart.spec(from) as never);
+    expect(c.seen()).toEqual(open(chart.spec(from)).seen());
+  }
+  const c = open(line.spec(first));
+  // What is written is fixed with `use`, as the legend is that gave way to the names.
+  c.chart.update(line.spec({ ...first, text: 'value' }) as never);
+  expect([named(c.el), listed(c.el)]).toEqual([BOTH, []]);
+  for (const gone of [{ text: undefined }, { data: [] }]) {
+    c.chart.update(line.spec({ ...first, ...gone }) as never);
+    expect(named(c.el)).toEqual([]);
+    c.chart.update(line.spec(first) as never);
+    expect(named(c.el)).toEqual(BOTH);
+  }
+});
+
 test('the names add nothing to the tooltip, the table or the geometry', () => {
   const read = (text: unknown) => {
     const el = uiHost();

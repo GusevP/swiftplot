@@ -25,7 +25,7 @@ export type EndRows = {
   totals: Col;
   format: (v: number) => string;
 };
-/** What the chart that makes the names knows, read again at each layout. */
+/** What the chart that makes the names knows. */
 export type EndNames = {
   /** By the id `hidden` uses. */
   series: ReadonlyMap<string, EndRows>;
@@ -43,6 +43,9 @@ export type EndNames = {
   /** The largest radius of the dots drawn on the series. */
   radius?: number;
 };
+
+/** The options of the mark, by which the names follow the marks a chart is given, where its features stay as they were. */
+type Carried = { read: () => EndNames; axis: () => Resolved | undefined };
 
 type Row = { k: Mark; id: string; rows: EndRows; text: string };
 type Spot = { px: number; py: number; early: boolean };
@@ -89,8 +92,9 @@ const straightAt = (chart: Internals, k: Mark, v: number) => {
 
 /**
  * Names and last values at the ends of a chart's lines and areas, in a column on the right of the plot, which act as the
- * entries of a legend; internal to the easy charts. `read` gives what they are written from. `mark` draws nothing: it
- * hands the feature the x axis in each layout, and goes after every other mark, as the first with a `reach` solves for all.
+ * entries of a legend; internal to the easy charts. `read` gives what they are written from, again at each layout. `mark`
+ * draws nothing: it hands `read` and the x axis of each layout to the feature of its chart, which another call may have
+ * made, and goes after every other mark, as the first with a `reach` solves for all.
  */
 export function endNames(read: () => EndNames, toggle = true): { mark: Mark; feature: Feature } {
   let axis: Resolved | undefined;
@@ -106,7 +110,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     type: 'endNames',
     key: 'endNames',
     color: 'none',
-    options: {},
+    options: { read, axis: () => axis } satisfies Carried,
     points: 0,
     backdrop: true,
     channels: { x: [], y: [] },
@@ -140,8 +144,12 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     let asked: readonly unknown[] | undefined;
     /** Texts read again with no layout since. */
     let fresh: string[] | undefined;
+    // Fixed as the legend is, which stands or gives way by whether the names are written.
+    const { name, value } = read();
 
-    const listOf = ({ series, value }: EndNames): Row[] => {
+    const carried = () => chart.listed().find(k => k.type === mark.type)?.options as Carried | undefined;
+
+    const listOf = ({ series }: EndNames): Row[] => {
       const [lo, hi] = chart.view().x;
       return chart.listed().flatMap((k): Row[] => {
         const id = idOf(k);
@@ -171,7 +179,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       });
     };
 
-    const make = (list: readonly Row[], { name, value }: EndNames, high: number) => {
+    const make = (list: readonly Row[], high: number) => {
       const add = (tag: 'div' | 'span', css: string, to?: HTMLElement) => {
         const e = doc.createElement(tag);
         e.style.cssText = css;
@@ -251,14 +259,12 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       fontInto(box.style, font === chart.font() ? undefined : font);
       const { muted } = chart.theme();
       const key = JSON.stringify([
-        given.name,
-        given.value,
         high,
         list.map(({ k, id }) => [id, k.group, k.label, chart.color(k.color)]),
       ]);
       if (key !== built) {
         built = key;
-        items.fill(() => make(list, given, high));
+        items.fill(() => make(list, high));
       }
       write(list.map(r => r.text));
       // The title of a second axis is placed from the chart's edge: 16 px a line at 12 px, and 4 px about it.
@@ -271,7 +277,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
           left: `${from}px`,
           top: `${y - high / 2}px`,
           width: `${wide}px`,
-          ...(!given.name && { opacity: off.includes(id) ? '0.4' : '' }),
+          ...(!name && { opacity: off.includes(id) ? '0.4' : '' }),
         });
         // Half a pixel, as a value at the end of its axis can come out a rounding error past the plot.
         const seen = spot && spot.py > top - 0.5 && spot.py < H - bottom + 0.5 ? spot : undefined;
@@ -286,10 +292,10 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     };
 
     /** Keeps the first x label on the chart, by the core's own rule, as a wider right side moves its tick to the left. */
-    const refit = (m: Margin, rotate = 0) => {
+    const refit = (m: Margin, axis: Resolved, rotate = 0) => {
       const { width: W } = chart.size();
       const tick = chart.font('tick');
-      const { lo, hi, ticks } = axis!;
+      const { lo, hi, ticks } = axis;
       const cos = Math.cos((rotate * Math.PI) / 180);
       for (const { value, label } of rotate ? ticks : ticks.slice(0, 1)) {
         const u = (value - lo) / (hi - lo || 1);
@@ -318,15 +324,16 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     const widen = (m: Margin, given: EndNames, width: number) => {
       if (given.right) return;
       m.right = given.y2 ? m.right + width : Math.max(m.right, width + PAD);
-      if (!given.left && axis) refit(m, given.rotate);
+      const axis = carried()!.axis();
+      if (!given.left && axis) refit(m, axis, given.rotate);
     };
 
     const settle = keepRoom(chart, 'right', {
       candidates(own) {
-        const given = read();
+        const given = carried()?.read();
         // A picture keeps what the screen shows, whatever its own plot has room for, and the width of the column.
         if (pictured.get(chart.root)) {
-          if (!shown) return [];
+          if (!shown || !given) return [];
           const [column, list] = [shown, listOf(given)];
           return [
             {
@@ -337,7 +344,8 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
           ];
         }
         asked = undefined;
-        const { name, value, y2, right: exact, radius = 0 } = given;
+        if (!given) return [];
+        const { y2, right: exact, radius = 0 } = given;
         const [lo, hi] = chart.view().x;
         // Beside a given right margin the core does not measure the text of a second axis, so its end is not known.
         const list = lo > hi || (y2 && exact) ? [] : listOf(given);
@@ -360,7 +368,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         const fixed = [
           W,
           H,
-          [name, value, y2, radius],
+          [y2, radius],
           (['top', 'right', 'bottom', 'left'] as const).map(side => given[side] && own[side]),
           [font.css, names, slot, tick.css, tick.width(SLOT), chart.font('axisTitle').css],
           list.map(({ k, id }) => [id, k.label, chart.yAxis(k)]),
@@ -415,8 +423,9 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         items.clear();
       },
       reread() {
-        if (!shown) return false;
-        fresh = listOf(read()).map(r => r.text);
+        const given = carried()?.read();
+        if (!shown || !given) return false;
+        fresh = listOf(given).map(r => r.text);
         const need = widest(fresh, shown.bold.width);
         return need > shown.room && need < shown.refused;
       },

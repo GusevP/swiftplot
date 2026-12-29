@@ -67,7 +67,7 @@ lineChart(el, { data: rows, text: true });
 
 Line and area charts need `import 'swiftplot/text'` once in the app, in React and Vue too. `swiftplot/element/all` and the
 CDN files with the charts have it. Without it the chart keeps its legend and logs once what to import. The import adds
-3.6 KB gzip to a page with `lineChart`. The [values on bars](/guides/marks-and-plot#labels-on-bars) and the text of the
+3.7 KB gzip to a page with `lineChart`. The [values on bars](/guides/marks-and-plot#labels-on-bars) and the text of the
 other charts need no import. See it on [five lines](/examples/line-names) and on [stacked areas](/examples/area-names).
 
 - **What is written.** `text: 'name'` or `text: 'value'` writes one of the two. The value is in the `format` of its y
@@ -90,7 +90,9 @@ other charts need no import. See it on [five lines](/examples/line-names) and on
   always gives the legend.
 - **A PNG** from [`toBlob()`](/guides/export) shows what the screen shows, the names or the legend.
 
-`comboChart`, `mount()`, `<Plot>` and `plot()` do not write names at the ends.
+`comboChart`, `mount()`, `<Plot>` and `plot()` have no option for names at the ends. The last three draw those of a line or
+an area chart's `spec()` with `text`, and an update with another such `spec()` writes the values of its data; whether names,
+values or both are written stays as in the first.
 
 ## What has no option
 

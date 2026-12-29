@@ -955,6 +955,8 @@ areaChart(document.getElementById('areas')!, { data: rows, stack: true, text: 'n
 - Two charts one above the other line up with the same `xAxis.domain` and the same `margin`. The names have to fit in a
   `margin.right` you give, or the legend shows.
 - Without the import the chart keeps its legend and logs `text needs import 'swiftplot/text'` once.
+- The `spec()` of a line or an area chart with `text` draws the names on `plot()`, `mount()` and `<Plot>`, and an update with
+  another such `spec()` writes the values of its data. Which parts are written, names, values or both, stays as in the first.
 - For words of your own on the plot, use the `text` of `rules` or `zones`.
 
 ### Labels on bars
