@@ -7,7 +7,7 @@ import { faceIn, faceOf, fontInto, widest, type Font } from '../text.js';
 import type { Col, Feature, Internals, Margin, Mark, Reach, Resolved } from '../types.js';
 import { sampleOf } from './describe.js';
 import { entriesIn } from './entries.js';
-import { keepRoom } from './room.js';
+import { keepRoom, type Candidate } from './room.js';
 
 /** From the plot to a stub, the stub, from it to the name, from the name to the value, and from that to the chart's edge. */
 const [GAP, STUB, INSET, SPACE, PAD] = [8, 10, 5, 4, 4];
@@ -35,10 +35,27 @@ export type EndNames = {
   right?: boolean;
   /** `rotate` of the x axis. */
   rotate?: number;
+  /** The second y axis, where the chart has one that is not hidden, and whether it writes a title. */
+  y2?: { titled: boolean };
+  /** The largest radius of the dots drawn on the series. */
+  radius?: number;
 };
 
 type Row = { k: Mark; id: string; rows: EndRows; text: string };
 type Spot = { px: number; py: number; early: boolean };
+type Column = {
+  list: readonly Row[];
+  given: EndNames;
+  font: Font;
+  bold: Font;
+  /** The height of a name. */
+  high: number;
+  /** From the plot, or the text of a second axis, to the end of the values. */
+  width: number;
+  /** What the values have of it, and the width that was too much where they are cut. */
+  room: number;
+  refused: number;
+};
 
 const ends = new WeakMap<Col, number>();
 const endOf = (y: Col) => {
@@ -112,13 +129,25 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     /** The name toggled last, which stays where it was clicked: its place in the list, what it asked for, and its middle. */
     let held: { i: number; asked: number; at: number } | undefined;
 
-    const viewed = () => {
-      const [a, b] = chart.view().x;
-      return [Math.min(a, b), Math.max(a, b)] as const;
+    let shown: Column | undefined;
+    /** The widest value the column has made room for, and what that holds for. */
+    let kept = { of: '', room: 0 };
+    /** Texts read again with no layout since. */
+    let fresh: string[] | undefined;
+
+    const listOf = ({ series, value }: EndNames): Row[] => {
+      const [lo, hi] = chart.view().x;
+      return chart.listed().flatMap((k): Row[] => {
+        const id = idOf(k);
+        const rows = id === undefined ? undefined : series.get(id);
+        if (!rows || k.label === undefined || (k.type !== 'line' && k.type !== 'area')) return [];
+        const v = value ? rows.totals[lastIn(k.channels.x[0]!, rows.ys, lo, hi)] : undefined;
+        return [{ k, id: id!, rows, text: Number.isFinite(v) ? String(rows.format(v!)) : NONE }];
+      });
     };
 
     const spotsOf = (list: readonly Row[]): (Spot | undefined)[] => {
-      const [lo, hi] = viewed();
+      const [lo, hi] = chart.view().x;
       const drawn = new Map(chart.marks().map(k => [chart.origin(k), k]));
       const past = list.map(({ k, rows }) => (drawn.has(k) ? k.channels.x[0]![endOf(rows.ys)] : undefined));
       const latest = Math.max(...past.map(x => x ?? -Infinity));
@@ -174,7 +203,12 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       return [...made.flatMap(e => [e.line, e.dot]), ...made.map(e => e.row)];
     };
 
-    const place = (list: readonly Row[], given: EndNames, font: Font, high: number) => {
+    const write = (texts: readonly string[]) =>
+      made.forEach(({ value }, i) => {
+        if (value.textContent !== texts[i]) value.textContent = texts[i]!;
+      });
+
+    const place = ({ list, given, font, high, width }: Column) => {
       const { width: W, height: H } = chart.size();
       const { top, right, bottom } = chart.margin();
       const tall = H - top - bottom;
@@ -212,14 +246,17 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         built = key;
         items.fill(() => make(list, given, high));
       }
-      const from = W - right + GAP;
-      made.forEach(({ row, value, line, dot }, i) => {
-        const [{ id, text }, spot, y] = [list[i]!, spots[i], at[i]!];
-        if (value.textContent !== text) value.textContent = text;
+      write(list.map(r => r.text));
+      // The title of a second axis is placed from the chart's edge: 16 px a line at 12 px, and 4 px about it.
+      const title = given.y2?.titled ? (16 * chart.font('axisTitle').size + 4 * chart.font().size) / 12 : 0;
+      const from = (given.y2 ? W - title - PAD - width : W - right) + GAP;
+      const wide = (given.y2 ? width : Math.max(width, right - PAD)) - GAP;
+      made.forEach(({ row, line, dot }, i) => {
+        const [{ id }, spot, y] = [list[i]!, spots[i], at[i]!];
         Object.assign(row.style, {
           left: `${from}px`,
           top: `${y - high / 2}px`,
-          width: `${right - GAP}px`,
+          width: `${wide}px`,
           ...(!given.name && { opacity: off.includes(id) ? '0.4' : '' }),
         });
         // Half a pixel, as a value at the end of its axis can come out a rounding error past the plot.
@@ -250,17 +287,12 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     };
 
     const settle = keepRoom(chart, 'right', {
-      candidates() {
+      candidates(own) {
         const given = read();
-        const { series, name, value } = given;
-        const [lo, hi] = viewed();
-        const list = chart.listed().flatMap((k): Row[] => {
-          const id = idOf(k);
-          const rows = id === undefined ? undefined : series.get(id);
-          if (!rows || k.label === undefined || (k.type !== 'line' && k.type !== 'area')) return [];
-          const v = value ? rows.totals[lastIn(k.channels.x[0]!, rows.ys, lo, hi)] : undefined;
-          return [{ k, id: id!, rows, text: Number.isFinite(v) ? String(rows.format(v!)) : NONE }];
-        });
+        const { name, value, y2, right: exact, radius = 0 } = given;
+        const [lo, hi] = chart.view().x;
+        // Beside a given right margin the core does not measure the text of a second axis, so its end is not known.
+        const list = lo > hi || (y2 && exact) ? [] : listOf(given);
         if (!list.length) return [];
         const font = chart.font('legend');
         const bold = font.in(font.family, font.size, faceOf(700, faceIn(font).style));
@@ -271,32 +303,83 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
               font.width,
             )
           : 0;
-        const values = value ? widest([SLOT, ...list.map(r => r.text)], bold.width) : 0;
-        const column = Math.ceil(GAP + STUB + INSET + names + (name && value ? SPACE : 0) + values + PAD);
-        return [
-          {
+        const before = GAP + STUB + INSET + names + (name && value ? SPACE : 0);
+        const slot = value ? bold.width(SLOT) : 0;
+        const { width: W, height: H } = chart.size();
+        // The widths too, as a web font that loads changes them alone.
+        const of = JSON.stringify([
+          W,
+          H,
+          [name, value, y2],
+          [font.css, names, slot],
+          list.map(({ k, id }) => [id, k.label, chart.yAxis(k)]),
+        ]);
+        const was = kept.of === of ? kept.room : 0;
+        const need = value
+          ? Math.max(
+              slot,
+              was,
+              widest(
+                list.map(r => r.text),
+                bold.width,
+              ),
+            )
+          : 0;
+        const planned = Math.ceil(before + slot) + (y2 ? own.right : 0);
+        const column = (room: number): Candidate => {
+          const width = Math.ceil(before + room);
+          return {
             widen(m) {
-              if (given.right) return;
-              m.right = Math.max(m.right, column);
+              if (exact) return;
+              m.right = y2 ? m.right + width : Math.max(m.right, width + PAD);
               if (!given.left && axis) refit(m, given.rotate);
             },
-            fits: () => true,
-            commit: () => place(list, given, font, high),
-          },
-        ];
+            fits: m =>
+              10 * planned <= 3 * W &&
+              (!exact || width <= m.right) &&
+              W - m.left - m.right >= width &&
+              list.length * high <= H - m.top - m.bottom - 2 * radius,
+            commit() {
+              const cut = room < need;
+              kept = { of, room: cut ? was : room };
+              fresh = undefined;
+              shown = {
+                list,
+                given,
+                font,
+                bold,
+                high,
+                width,
+                room: value ? room : Infinity,
+                refused: cut ? need : Infinity,
+              };
+              place(shown);
+            },
+          };
+        };
+        return need > slot ? [column(need), column(slot)] : [column(slot)];
       },
       clear() {
         if (!built) return;
         built = '';
-        last = held = undefined;
+        last = held = shown = fresh = undefined;
+        kept = { of: '', room: 0 };
         made = [];
         items.clear();
+      },
+      reread() {
+        if (!shown) return false;
+        fresh = listOf(read()).map(r => r.text);
+        const need = widest(fresh, shown.bold.width);
+        return need > shown.room && Math.max(need, kept.room) < shown.refused;
       },
     });
 
     return {
       update() {
         settle();
+        if (fresh) write(fresh);
+        fresh = undefined;
         box.style.color = chart.theme().text;
         items.update();
       },

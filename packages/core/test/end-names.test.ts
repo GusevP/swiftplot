@@ -1,12 +1,29 @@
 import { expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
-import { area, band, dark, dots, fonts, light, line, monotoneX, plot } from '../src/index.js';
+import {
+  area,
+  band,
+  cumulate,
+  dark,
+  dots,
+  fonts,
+  legend,
+  light,
+  line,
+  log,
+  monotoneX,
+  plot,
+} from '../src/index.js';
 import type { Axis, Col, Internals, Mark, Options } from '../src/index.js';
+import { create, type Build, type ControllerProps } from '../src/charts/controller.js';
+import { aligned } from '../src/charts/xyShared.js';
 import { endNames, type EndNames, type EndRows } from '../src/features/endNames.js';
+import { legendOf } from '../src/features/legend.js';
+import { navigator } from '../src/features/navigator.js';
 import type { Margin, Span } from '../src/types.js';
 import { BLUE, fitted, GREEN, grab, inFace, isRed, RED, rgb, tickValues } from './core-support.js';
-import { at, clickUnder, host, middleOf, pixel, runOf, snapshot, uiHost } from './helpers.js';
+import { at, clickUnder, entriesOf, host, middleOf, pixel, runOf, snapshot, uiHost } from './helpers.js';
 
 const COLORS = [RED, GREEN, BLUE, '#ff00ff'];
 const X = [0, 5, 10];
@@ -32,18 +49,25 @@ type Given = {
   el?: HTMLElement;
   mark?: typeof line | typeof area;
   more?: object;
+  /** Options of one series' mark. */
+  each?: Record<string, object>;
   format?: (v: number) => string;
+  /** The format of one series, where it has its own. */
+  formats?: Record<string, (v: number) => string>;
 };
 
 function named(ys: Record<string, Col>, given: Given = {}) {
-  const { x = X, mark = line, more, format = String, el = given.el ?? host() } = given;
+  const { x = X, mark = line, more, each, format = String, formats, el = given.el ?? host() } = given;
   const rowsOf = (of: Record<string, Col>, totals = of) =>
     new Map(
-      Object.entries(of).map(([id, y]): [string, EndRows] => [id, { ys: y, totals: totals[id]!, format }]),
+      Object.entries(of).map(([id, y]): [string, EndRows] => [
+        id,
+        { ys: y, totals: totals[id]!, format: formats?.[id] ?? format },
+      ]),
     );
   const marksOf = (of: Record<string, Col>, along = x): Mark[] =>
     Object.entries(of).map(([label, y], i) =>
-      (mark as typeof line)({ x: along, y, label, color: COLORS[i]!, ...more }),
+      (mark as typeof line)({ x: along, y, label, color: COLORS[i]!, ...more, ...each?.[label] }),
     );
   const now: EndNames = {
     series: rowsOf(ys, given.totals),
@@ -61,7 +85,11 @@ function named(ys: Record<string, Col>, given: Given = {}) {
     marks: [...marksOf(ys), ...marks, ends.mark],
     use: [ends.feature, ...use, grab(i => (c = i))],
   });
-  const rows = () => [...el.querySelectorAll<HTMLElement>('[role=button],[role=group]')];
+  // Not the entries of a legend, whose box is not the size of the chart.
+  const rows = () =>
+    [...el.querySelectorAll<HTMLElement>('[role=button],[role=group]')].filter(
+      e => e.parentElement!.style.inset === '0px',
+    );
   /** Each name as [text, middle], with its thin line's style where it has one, and 'dot' beside it where it has that. */
   const seen = () =>
     rows().map((e, i) => {
@@ -103,7 +131,7 @@ const spotOf = ({ el, rows }: ReturnType<typeof named>, i: number) => {
 };
 
 test('each name stands right of the plot at the height of its end, with a stub in its colour and its value in bold', () => {
-  const n = named({ Germany: [1, 2, 7], Italy: [3, 4, 2.5] }, { el: uiHost() });
+  const n = named({ Germany: [1, 2, 7], Italy: [3, 4, 2.5] }, { el: uiHost(), options: { width: 600 } });
   expect(n.seen()).toEqual([
     ['Germany 7', yAt(7)],
     ['Italy 2.5', yAt(2.5)],
@@ -117,7 +145,7 @@ test('each name stands right of the plot at the height of its end, with a stub i
   for (const [i, row] of n.rows().entries()) {
     const [stub, name, value] = [...row.children] as HTMLElement[] as [HTMLElement, HTMLElement, HTMLElement];
     expect(stub.style.backgroundColor).toBe(rgb(COLORS[i]!));
-    expect(stub.getBoundingClientRect().left - chart.left).toBeCloseTo(400 - right + 8, 3);
+    expect(stub.getBoundingClientRect().left - chart.left).toBeCloseTo(600 - right + 8, 3);
     expect(stub.getBoundingClientRect().width).toBe(10);
     expect([getComputedStyle(name).fontWeight, getComputedStyle(value).fontWeight]).toEqual(['400', '700']);
     expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
@@ -128,7 +156,10 @@ test('each name stands right of the plot at the height of its end, with a stub i
 
 test('the column is as wide as the parts it writes, and as the longest value once that passes six digits', () => {
   const right = (names: Given['names'], format?: Given['format'], options?: Given['options']) =>
-    named({ Germany: [1, 2, 7] }, { el: uiHost(), names, format, options }).c.margin().right;
+    named(
+      { Germany: [1, 2, 7] },
+      { el: uiHost(), names, format, options: { width: 900, ...options } },
+    ).c.margin().right;
   const [name, six] = [inFace('', 'Germany'), inFace('700 ', '000000')];
   expect(right({ value: false })).toBe(Math.ceil(27 + name));
   expect(right({ name: false })).toBe(Math.ceil(27 + six));
@@ -151,7 +182,7 @@ test('a margin the app gave stays exact, and another keeps the first x label on 
   const y = { ...FRAME.y, hidden: true };
   for (const rotate of [undefined, -45, 45]) {
     const made = (margin: Partial<Margin>, names: Given['names']) => {
-      const options = { margin, x: { ...x, rotate }, y };
+      const options = { width: 600, margin, x: { ...x, rotate }, y };
       return named({ Germany: [1, 2, 3] }, { el: uiHost(), names: { rotate, ...names }, options });
     };
     const free = made({}, { left: false });
@@ -546,11 +577,11 @@ test('a chart made with no room writes its names once it has some, and again aft
   expect([root.style.visibility, n.rows().length]).toEqual(['hidden', 0]);
   for (const size of [
     { width: 400, height: 300 },
-    { width: 40, height: 300 },
+    { width: 20, height: 300 },
     { width: 400, height: 300 },
   ]) {
     n.chart.update(size);
-    expect(root.style.visibility).toBe(size.width === 40 ? 'hidden' : '');
+    expect(root.style.visibility).toBe(size.width === 20 ? 'hidden' : '');
     expect(n.seen()).toEqual([
       ['a 5', yAt(5) - 8],
       ['b 5', yAt(5) + 8],
@@ -570,4 +601,389 @@ test('with no series to name the chart is as without names, and they go with the
   n.chart.destroy();
   expect(n.el.childElementCount).toBe(0);
   expect(removed).toHaveBeenCalledWith('pointerdown', expect.any(Function), true);
+});
+
+const areas = { mark: area, more: { stack: 's' } } as const;
+test.each(['wide', 'long'])(
+  'of %s data a layer with a missing row at the end says its last value and is early, one with a 0 says 0 at the edge',
+  shape => {
+    const own = { base: [2, 2, 2], a: [4, 5, NaN], b: [1, 2, 0] };
+    const rows = Object.entries(own).map(([name, y]) => {
+      const kept = shape === 'long' ? X.map((_, i) => i).filter(i => !Number.isNaN(y[i])) : [0, 1, 2];
+      return { name, x: kept.map(i => X[i]!), y: kept.map(i => y[i]!), rows: kept };
+    });
+    const ys = Object.fromEntries(aligned(rows).map(r => [r.name, r.y]));
+    const n = named(ys, areas);
+    expect(n.seen()).toEqual([
+      ['base 2', yAt(1)],
+      ['a 5', yAt(2 + 5 / 2), 'dashed', 'dot'],
+      ['b 0', yAt(2)],
+    ]);
+    n.c.hide(['base']);
+    expect(n.seen()).toEqual([
+      ['base 2', yAt(1)],
+      ['a 5', yAt(5 / 2), 'dashed', 'dot'],
+      ['b 0', 290 - LINE / 2],
+    ]);
+  },
+);
+
+test('a running total says its total, which a missing row carries on to the edge', () => {
+  const n = named({ a: cumulate([2, 3]), b: cumulate([1, NaN]) }, { x: [0, 10], ...areas });
+  expect(n.seen()).toEqual([
+    ['a 5', yAt(2.5)],
+    ['b 1', yAt(5.5)],
+  ]);
+});
+
+test('on a log axis a 0 at the end is a gap: the series says the value before it and ends early', () => {
+  const y = log({ label: '', domain: [1, 10] });
+  const totals = { a: [5, 0], b: [2, 8] };
+  const ys = { a: y.col!(totals.a), b: y.col!(totals.b) };
+  const n = named(ys, { x: [0, 10], totals, options: { y } });
+  const at = (v: number) => expect.closeTo(290 - 280 * Math.log10(v), 2) as number;
+  expect(n.seen()).toEqual([
+    ['a 5', at(5), 'dashed', 'dot'],
+    ['b 8', at(8)],
+  ]);
+});
+
+const Y2 = { domain: [0, 1000], label: '' } satisfies Axis;
+test.each([
+  ['a title', 'Second axis', 12],
+  ['a title in a large font', 'Second axis', 20],
+  ['no title', '', 12],
+] as const)(
+  'beside a second axis with %s its ticks, the names and the title stand apart, each value in its own format',
+  (_, label, size) => {
+    const el = uiHost();
+    const given = {
+      el,
+      names: { y2: { titled: !!label } },
+      each: { b: { yAxis: 'y2' } },
+      formats: { a: (v: number) => `${v} EUR`, b: (v: number) => `${v} km` },
+      options: { width: 900, y2: { ...Y2, label }, use: [fonts({ axisTitle: { size } })] },
+    };
+    const n = named({ a: [1, 2, 5], b: [100, 200, 800] }, given);
+    expect(n.seen()).toEqual([
+      ['a 5 EUR', yAt(5)],
+      ['b 800 km', yAt(8)],
+    ]);
+    const chart = el.firstElementChild!.getBoundingClientRect();
+    const of = (turn: string) =>
+      [...el.querySelectorAll<HTMLElement>('div')].filter(e => e.textContent && e.style.transform === turn);
+    const ticks = of('translate(0px, -50%)').map(e => e.getBoundingClientRect());
+    const titles = of('translate(-50%, -50%) rotate(90deg)').map(e => e.getBoundingClientRect());
+    expect([ticks.length > 1, titles.length]).toEqual([true, label ? 1 : 0]);
+    const names = n.rows().map(e => e.getBoundingClientRect());
+    const plotEnd = chart.right - n.c.margin().right;
+    expect(Math.min(...ticks.map(t => t.left))).toBeGreaterThan(plotEnd);
+    for (const name of names) {
+      expect(name.left).toBeGreaterThan(Math.max(...ticks.map(t => t.right)));
+      expect(name.right).toBeLessThanOrEqual(Math.min(chart.right - 4, ...titles.map(t => t.left)));
+    }
+    for (const e of n.rows())
+      expect(e.lastElementChild!.scrollWidth).toBeLessThanOrEqual(e.lastElementChild!.clientWidth);
+  },
+);
+
+/** The planned column of these names at 12 px in system-ui: with six digits for the value, less the 4 px to the chart's edge. */
+const columnOf = (names: string[], value = '000000') =>
+  Math.ceil(31 - 4 + Math.max(...names.map(s => inFace('', s))) + inFace('700 ', value));
+/** What the chart shows: its names or the legend that stands in for them. */
+const standing = ({ el, rows }: ReturnType<typeof named>) =>
+  rows().length ? 'names' : entriesOf(el).length ? 'legend' : 'none';
+const fallback = legendOf({}, true);
+
+test('names stand while their column takes 30% of the width, to the pixel, also with the longest one hidden', () => {
+  const ys = { a: [1, 2, 5], Switzerland: [1, 2, 8] };
+  const n = named(ys, { el: uiHost(), options: { width: 900, use: [fallback] } });
+  const least = Math.ceil((columnOf(['Switzerland']) * 10) / 3);
+  for (const [width, shows] of [
+    [least, 'names'],
+    [least - 1, 'legend'],
+    [least, 'names'],
+  ] as const) {
+    n.chart.update({ width });
+    expect(standing(n)).toBe(shows);
+    n.c.hide(['Switzerland']);
+    expect(standing(n)).toBe(shows);
+    n.c.hide([]);
+    expect(standing(n)).toBe(shows);
+  }
+});
+
+test('the text and the title of a second axis count towards the 30%', () => {
+  const ys = { a: [1, 2, 5], b: [100, 200, 800] };
+  for (const label of ['', 'Second axis']) {
+    const options = { width: 900, y2: { ...Y2, label } };
+    const own = named(ys, { el: uiHost(), each: { b: { yAxis: 'y2' } }, options }).c;
+    const bare = fitted({ ...FRAME, ...options, marks: [...own.listed()].slice(0, 2) }).c.margin().right;
+    const n = named(ys, {
+      el: uiHost(),
+      each: { b: { yAxis: 'y2' } },
+      names: { y2: { titled: !!label } },
+      options: { ...options, use: [fallback] },
+    });
+    const least = Math.ceil(((columnOf(['a', 'b']) + bare) * 10) / 3);
+    n.chart.update({ width: least });
+    expect([standing(n), n.c.margin().right]).toEqual(['names', columnOf(['a', 'b']) + bare]);
+    n.chart.update({ width: least - 1 });
+    expect([standing(n), n.c.margin().right]).toEqual(['legend', bare]);
+  }
+});
+
+const DOTS = dots({ x: [5], y: [5], r: [10], color: RED });
+test.each([
+  ['alone', {}, 0],
+  ['beside an explicit legend', { use: [legend()] }, 24],
+  ['with dots of radius 10', { marks: [DOTS] }, 20],
+] as const)(
+  'names %s stand while each has its line in the plot: one pixel less, or one name more, is too much',
+  (kind, extra, room) => {
+    const ys = { a: [1, 2, 5], b: [1, 2, 8], c: [1, 2, 2] };
+    const use = 'use' in extra ? [...extra.use] : [fallback];
+    const n = named(ys, {
+      names: { radius: kind.startsWith('with dots') ? 10 : undefined },
+      options: { marks: 'marks' in extra ? [...extra.marks] : [], use },
+    });
+    const least = 3 * LINE + 20 + room;
+    for (const [height, shows] of [
+      [least, 'names'],
+      [least - 1, 'legend'],
+      [least, 'names'],
+    ] as const) {
+      n.chart.update({ height });
+      expect(standing(n)).toBe(shows);
+      if (shows === 'names') {
+        const { top, bottom } = n.c.margin();
+        for (const y of n.places()) {
+          expect(y as number).toBeGreaterThanOrEqual(top + LINE / 2);
+          expect(y as number).toBeLessThanOrEqual(height - bottom - LINE / 2);
+        }
+        n.rows()[0]!.click();
+        expect(standing(n)).toBe('names');
+        n.rows()[0]!.click();
+      }
+      if (kind.startsWith('beside')) expect(entriesOf(n.el).length).toBeGreaterThanOrEqual(3);
+    }
+    n.data({ ...ys, d: [1, 2, 3] });
+    expect(standing(n)).toBe('legend');
+  },
+);
+
+test('above a navigator names give way as the plot gets low, and come back where the strip gives up', () => {
+  const ys = Object.fromEntries('abcdefg'.split('').map((id, i) => [id, [1, 2, i]]));
+  const n = named(ys, { options: { use: [fallback, navigator()] } });
+  for (const [height, shows] of [
+    [180, 'names'],
+    [179, 'legend'],
+    [148, 'legend'],
+    [147, 'names'],
+    [132, 'names'],
+    [131, 'legend'],
+  ] as const) {
+    n.chart.update({ height });
+    expect([height, standing(n)]).toEqual([height, shows]);
+  }
+});
+
+test('a given right margin holds the planned column or the legend stands, and always beside a second axis', () => {
+  const ys = { a: [1, 2, 5], b: [1, 2, 8] };
+  const column = columnOf(['a', 'b']);
+  const made = (right: number, names: Given['names'] = {}, options: Partial<Options> = {}) =>
+    named(ys, {
+      el: uiHost(),
+      names: { right: true, ...names },
+      format: () => '1,234,567,890',
+      options: { margin: { ...FRAME.margin, right }, use: [fallback], ...options },
+    });
+  for (const [right, shows] of [
+    [column, 'names'],
+    [column - 1, 'legend'],
+    [0, 'legend'],
+  ] as const) {
+    const n = made(right);
+    expect([standing(n), n.c.margin().right]).toEqual([shows, right]);
+  }
+  const value = made(column).rows()[0]!.lastElementChild!;
+  expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+  const y2 = made(200, { y2: { titled: true } }, { width: 900, y2: { ...Y2, label: 'Second' } });
+  expect([standing(y2), y2.c.margin().right]).toEqual(['legend', 200]);
+});
+
+test('an x axis from right to left has the legend, also under a window', () => {
+  const x = { domain: [10, 0], label: '' } satisfies Axis;
+  const n = named({ a: [1, 2, 5], b: [1, 2, 8] }, { options: { x, use: [fallback] } });
+  expect(standing(n)).toBe('legend');
+  n.chart.update({ view: { x: [8, 2] } });
+  expect(standing(n)).toBe('legend');
+});
+
+test('a value too long for the room is cut and its name is whole, also beside a wide left axis', () => {
+  const format = () => 'EUR 1,234,567,890,123,456.00';
+  for (const left of [10, 150]) {
+    const n = named(
+      { a: [1, 2, 5], b: [1, 2, 8] },
+      {
+        el: uiHost(),
+        format,
+        options: {
+          width: 320,
+          margin: { ...FRAME.margin, left },
+          use: [fonts({ legend: { size: 10 } }), fallback],
+        },
+      },
+    );
+    expect(standing(n)).toBe('names');
+    for (const row of n.rows()) {
+      const [, name, value] = [...row.children] as [Element, Element, Element];
+      expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth + 1);
+      expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+      expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(n.el.getBoundingClientRect().left + 320);
+    }
+  }
+});
+
+test('a value is cut, too, where its width would wrap an explicit legend into the lines the names need', () => {
+  const names = ['a', 'b', 'c', 'd', 'e'];
+  const ys = Object.fromEntries(names.map((id, i) => [id, [1, 2, 2 * i]]));
+  const long = '1,234,567.89';
+  const [wide, planned] = [columnOf(names, long), columnOf(names)];
+  const entries = names.reduce((sum, s) => sum + 16 + inFace('', s), 4 * 14);
+  // One row of the legend fits beside the planned column and not beside the wide one.
+  const left = Math.floor(500 - planned - 4 - entries - (wide - planned) / 2);
+  const made = (height: number) =>
+    named(ys, {
+      el: uiHost(),
+      format: () => long,
+      options: { width: 500, height, margin: { ...FRAME.margin, left }, use: [legend({ rows: 2 })] },
+    });
+  const low = made(20 + 24 + 5 * LINE);
+  expect([standing(low), low.c.margin()]).toEqual([
+    'names',
+    expect.objectContaining({ top: 34, right: planned + 4 }),
+  ]);
+  expect(made(300).c.margin()).toMatchObject({ top: 54, right: wide + 4 });
+});
+
+test('the column keeps the widest value it has shown under a pan, until the size or the series change', () => {
+  const long = '1,234,567';
+  const n = named(
+    { a: [1, 2, 5] },
+    { el: uiHost(), format: v => (v === 5 ? long : String(v)), options: { width: 900 } },
+  );
+  const [wide, planned] = [columnOf(['a'], long) + 4, columnOf(['a']) + 4];
+  expect(n.c.margin().right).toBe(wide);
+  n.chart.update({ view: { x: [0, 6] } });
+  expect([n.rows()[0]!.textContent, n.c.margin().right]).toEqual(['a 2', wide]);
+  n.chart.update({ width: 880 });
+  expect(n.c.margin().right).toBe(planned);
+  n.chart.update({ view: undefined });
+  expect(n.c.margin().right).toBe(wide);
+  n.data({ b: [1, 2, 3] });
+  expect(n.c.margin().right).toBe(columnOf(['b']) + 4);
+});
+
+type Formatted = ControllerProps & { format: (v: number) => string; narrow?: boolean };
+/** A chart from the controller that reads `format` live, as an easy chart reads a tooltip's functions. */
+const reformatted = (format: Formatted['format'], width = 900, focused?: string) => {
+  const el = uiHost();
+  const told = vi.fn();
+  const letGo = vi.fn();
+  const read = vi.fn();
+  let now = format;
+  const { mark, feature } = endNames(() => {
+    read();
+    return {
+      series: new Map(
+        ['a', 'b'].map((id, i) => [id, { ys: [1, 2 + i], totals: [1, 2 + i], format: v => now(v) }]),
+      ),
+      name: true,
+      value: true,
+      left: true,
+    };
+  });
+  const marks = [
+    line({ x: [0, 10], y: [1, 2], color: RED, label: 'a' }),
+    line({ x: [0, 10], y: [1, 3], color: BLUE, label: 'b' }),
+    mark,
+  ];
+  let c!: Internals;
+  const build: Build<Formatted> = p => ({
+    options: { ...FRAME, width, marks },
+    features: 0,
+    texts: p.format,
+    adopt: () => void (now = p.format),
+    use: () => {
+      now = p.format;
+      return [feature, fallback, () => ({ letGo, destroy() {} }), grab(i => (c = i))];
+    },
+  });
+  const easy = create<Formatted>(el, { format, focused, onLayout: told }, build);
+  const rows = () => [...el.querySelectorAll<HTMLElement>('[role=button]')].map(e => e.textContent);
+  told.mockClear();
+  return { easy, chart: easy.chart, c, told, letGo, read, rows };
+};
+
+test('a new format whose text stays inside the six digits lays nothing out, and one longer does once, with onLayout told', () => {
+  const n = reformatted(() => '1', 900, 'a');
+  const { right } = n.c.margin();
+  for (const text of ['12', '123456']) {
+    n.read.mockClear();
+    n.easy.update({ format: () => text });
+    expect(n.rows()).toEqual([`a ${text}`, `b ${text}`]);
+    expect([n.c.margin().right, n.read.mock.calls.length]).toEqual([right, 1]);
+  }
+  expect(n.told).not.toHaveBeenCalled();
+  n.easy.update({ format: () => '12,345,678' });
+  expect(n.rows()).toEqual(['a 12,345,678', 'b 12,345,678']);
+  const wide = columnOf(['a', 'b'], '12,345,678') + 4;
+  expect(n.c.margin().right).toBe(wide);
+  expect(n.told).toHaveBeenCalledTimes(1);
+  const layout = n.told.mock.lastCall![0] as { margin: Margin; xPx(v: number): number };
+  expect([layout.margin.right, layout.xPx(10)]).toEqual([wide, 900 - wide]);
+  for (const text of ['87,654,321', '7']) {
+    n.easy.update({ format: () => text });
+    expect([n.rows()[0], n.c.margin().right]).toEqual([`a ${text}`, wide]);
+  }
+  expect(n.told).toHaveBeenCalledTimes(1);
+  expect(n.letGo).not.toHaveBeenCalled();
+  expect(n.easy.chart).toBe(n.chart);
+  n.easy.destroy();
+});
+
+test('a new format is laid out with a new focus, and written where the update laid out by itself', () => {
+  const n = reformatted(() => '1');
+  n.easy.update({ format: () => '12,345,678', focused: 'b' });
+  expect(n.told).toHaveBeenCalledTimes(1);
+  expect(n.rows()[0]).toBe('a 12,345,678');
+  n.easy.update({ format: () => '123,456,789', width: 880 });
+  expect(n.told).toHaveBeenCalledTimes(2);
+  expect([n.rows()[0], n.c.margin().right]).toEqual([
+    'a 123,456,789',
+    columnOf(['a', 'b'], '123,456,789') + 4,
+  ]);
+  n.easy.destroy();
+});
+
+test('a value that is cut lays nothing out again until a new format could fit, and the legend never makes way for one', () => {
+  const huge = 'EUR 1,234,567,890,123,456';
+  const n = reformatted(() => huge, 320);
+  const planned = n.c.margin().right;
+  expect(planned).toBe(columnOf(['a', 'b']) + 4);
+  n.read.mockClear();
+  n.easy.update({ format: () => `${huge}.00` });
+  expect([n.rows()[0], n.read.mock.calls.length]).toEqual([`a ${huge}.00`, 1]);
+  expect(n.told).not.toHaveBeenCalled();
+  n.easy.update({ format: () => '1,234,567' });
+  expect(n.c.margin().right).toBeGreaterThan(planned);
+  expect(n.told).toHaveBeenCalledTimes(1);
+  n.easy.destroy();
+
+  const low = reformatted(() => huge, 150);
+  low.easy.update({ format: () => '1' });
+  expect(low.told).not.toHaveBeenCalled();
+  expect(low.c.margin().right).toBe(16);
+  low.easy.destroy();
 });

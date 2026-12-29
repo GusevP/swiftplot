@@ -15,12 +15,17 @@ export type Candidate = {
 export type Right = {
   candidates: (margin: Readonly<Margin>) => readonly Candidate[];
   clear: () => void;
+  /** Reads its texts again, for the next update() to write, and gives whether they now need a layout. */
+  reread?: () => boolean;
 };
 
 type Sides = { top?: Measure; bottom?: Measure; right?: Right; pending?: (() => void)[] };
 
 // By root, as a feature may be handed a wrapper of the chart.
 const rooms = new WeakMap<HTMLElement, Sides>();
+
+/** Has the names on the right read their texts again: true where one outgrew its room, which a layout then has to widen. */
+export const outgrown = ({ root }: Internals) => !!rooms.get(root)?.right?.reread?.();
 
 /**
  * Shares `reserve()` between one feature above the plot, one below, which is asked last and sees the room above, and
