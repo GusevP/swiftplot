@@ -618,7 +618,7 @@ export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written):
     let painted: readonly unknown[] = [];
     // The dots' solver, which comes after, takes at most half of what is left.
     const settle = keepRoom(chart, 'bottom', ({ top, bottom }) => {
-      if (bare) return 0;
+      if (bare) return undefined;
       const fit =
         chart.frame() === 'axes' &&
         chart.size().height - top - bottom >= 3 * height + GAP &&

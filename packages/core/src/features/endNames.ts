@@ -47,8 +47,6 @@ export type EndNames = {
 type Row = { k: Mark; id: string; rows: EndRows; text: string };
 type Spot = { px: number; py: number; early: boolean };
 type Column = {
-  list: readonly Row[];
-  given: EndNames;
   font: Font;
   bold: Font;
   /** The height of a name. */
@@ -216,7 +214,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         if (value.textContent !== texts[i]) value.textContent = texts[i]!;
       });
 
-    const place = ({ list, given, font, high, width }: Column) => {
+    const place = ({ font, high, width }: Column, list: readonly Row[], given: EndNames) => {
       const { width: W, height: H } = chart.size();
       const { top, right, bottom } = chart.margin();
       const tall = H - top - bottom;
@@ -329,9 +327,13 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         // A picture keeps what the screen shows, whatever its own plot has room for, and the width of the column.
         if (pictured.get(chart.root)) {
           if (!shown) return [];
-          const column = { ...shown, list: listOf(given), given };
+          const [column, list] = [shown, listOf(given)];
           return [
-            { widen: m => widen(m, given, column.width), fits: () => true, commit: () => place(column) },
+            {
+              widen: m => widen(m, given, column.width),
+              fits: () => true,
+              commit: () => place(column, list, given),
+            },
           ];
         }
         asked = undefined;
@@ -390,8 +392,6 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
               kept = { of: keyOf(fixed), names: true, most: Math.max(was, room) };
               fresh = undefined;
               shown = {
-                list,
-                given,
                 font,
                 bold,
                 high,
@@ -399,7 +399,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
                 room: value ? room : Infinity,
                 refused: rooms[i - 1] ?? Infinity,
               };
-              place(shown);
+              place(shown, list, given);
             },
           };
         };

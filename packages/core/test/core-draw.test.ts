@@ -4264,7 +4264,7 @@ const footed = (options: Partial<Options>, before: Feature[] = [], after: Featur
   let above = 0;
   const asked = vi.fn((margin: Margin) => {
     above = margin.top;
-    return tall;
+    return { room: tall, commit() {} };
   });
   const told = vi.fn();
   const foot: Feature = c => {

@@ -673,9 +673,9 @@ export function create<P extends ControllerProps>(
       lightUp(setOf(next));
       linkUp(next, b, { shown: true });
       if (Object.keys(partial).length) chart.update(partial);
+      Object.assign(kept, partial);
       // The focus it has already: one layout that onLayout hears of, and that lets go of nothing the pointer holds.
-      if (reread && outgrown(internals!))
-        chart.update({ focused: { ...kept, ...partial }.focused as string });
+      if (reread && outgrown(internals!)) chart.update({ focused: kept.focused as string });
       else if (reread) internals!.sync();
     } catch (e) {
       try {
@@ -683,7 +683,7 @@ export function create<P extends ControllerProps>(
       } catch {}
       fail(e);
     }
-    commit(Object.assign(kept, partial));
+    commit(kept);
     // A stored window is held only where the band showed it, turned only when its direction flips, and kept through an
     // empty build, whose placeholder domain it may match: so only the app's own view is checked against the domain.
     if (next.view && partial.view) remember(partial.view as { x?: Span; y?: Span });

@@ -1,9 +1,9 @@
 import type { Internals, Margin } from '../types.js';
 
 /** What a side needs, and what puts on the page what it measured, where that layout is the one that counts. */
-export type Measured = { room: number; commit: () => void };
+type Measured = { room: number; commit: () => void };
 /** Measures a side for these margins and this width of the plot, writing nothing; `named` where names fill the right. */
-type Measure = (margin: Margin, width: number, named: boolean) => number | Measured;
+type Measure = (margin: Margin, width: number, named: boolean) => Measured | undefined;
 
 /** One way to stand on the right: the room it adds to the margins, and whether it fits once the other sides have theirs. */
 export type Candidate = {
@@ -12,7 +12,7 @@ export type Candidate = {
   commit: () => void;
 };
 /** What stands on the right: the ways it could, the first that fits taken, and what takes it away where none does. */
-export type Right = {
+type Right = {
   candidates: (margin: Readonly<Margin>) => readonly Candidate[];
   clear: () => void;
   /** Reads its texts again, for the next update() to write, and gives whether they now need a layout. */
@@ -45,9 +45,10 @@ export function keepRoom(chart: Internals, side: 'top' | 'bottom' | 'right', of:
       const width = chart.size().width - m.left - m.right;
       const commits: (() => void)[] = [];
       for (const k of ['top', 'bottom'] as const) {
-        const got = sides[k]?.(m, width, !!c) ?? 0;
-        m[k] += typeof got === 'number' ? got : got.room;
-        if (typeof got !== 'number') commits.push(got.commit);
+        const got = sides[k]?.(m, width, !!c);
+        if (!got) continue;
+        m[k] += got.room;
+        commits.push(got.commit);
       }
       if (c && !c.fits(m)) continue;
       // What comes is put on the page before what goes, which hands it the keyboard focus.

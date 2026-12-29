@@ -13,8 +13,8 @@ type Naming = {
   y2: Axis | undefined;
   /** The radius of the dots drawn on the series. */
   radius: number;
-  /** Whether a click on a name hides its series. */
-  toggle: boolean | undefined;
+  /** As the app gave it: its `toggle` holds for the names too, and left out it gives way to them. */
+  legend: Base['legend'];
   /** The series as plotted, and with their real values. */
   ys: Placed[];
   totals: Placed[];
@@ -54,8 +54,6 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
         );
   const [named, valued] = PARTS.map(k => parts.includes(k)) as [boolean, boolean];
   return {
-    name: named,
-    value: valued,
     format,
     /** The domain of an x axis of numbers: rounded at its left end, and at the last x of all series at its right. */
     domain(ys: readonly Placed[]): Axis['domain'] | undefined {
@@ -63,11 +61,13 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
       return last > -Infinity ? ['nice', last] : undefined;
     },
     /** The mark and the feature that write them, kept across builds, and what points the two at this build's series. */
-    place({ margin = {}, rotate, y2, radius, toggle, ys, totals, formatOn }: Naming): {
+    place({ margin = {}, rotate, y2, radius, legend, ys, totals, formatOn }: Naming): {
       mark: Mark;
       feature: Feature;
       adopt: () => void;
+      features: { names: unknown[]; yields: boolean };
     } {
+      const toggle = (legend as Exclude<typeof legend, boolean>)?.toggle;
       const ref = memo<{ current?: EndNames }>('names.given', [], () => ({}));
       const exact = (side: keyof typeof margin) => margin[side] !== undefined;
       const now: EndNames = {
@@ -87,6 +87,7 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
       return {
         ...memo('names', [toggle], () => endNames(() => ref.current!, toggle)),
         adopt: () => void (ref.current = now),
+        features: { names: [named, valued, toggle], yields: named && legend === undefined },
       };
     },
   };

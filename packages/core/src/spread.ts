@@ -12,7 +12,7 @@ export const spread = (
   hi: number,
   fixed?: readonly [index: number, middle: number],
 ): number[] => {
-  const order = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]! || a - b);
+  const order = at.map((_, i) => i).sort((a, b) => at[a]! - at[b]!);
   const out: number[] = [];
   // Middles are counted less the names before them: names that touch then share one number, and the bounds are the same for all.
   const low = lo + height / 2;

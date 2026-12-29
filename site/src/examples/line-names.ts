@@ -1,6 +1,5 @@
 import { co2 } from './data/co2';
-import { example } from './define';
-import { omit } from './tree';
+import { endsSwitch, example } from './define';
 
 export default example({
   id: 'line-names',
@@ -16,17 +15,7 @@ export default example({
     xAxis: { format: { useGrouping: false } },
     yAxis: { label: 'Tonnes per person', domain: [0, 'nice'], format: { maximumFractionDigits: 1 } },
   },
-  switches: [
-    {
-      prop: 'text',
-      label: 'At the ends',
-      kind: 'choice',
-      values: ['name and value', 'name', 'value', 'nothing'],
-      value: 'name and value',
-      puts: { 'name and value': true, name: 'name', value: 'value', nothing: omit },
-    },
-    { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: false },
-  ],
+  switches: [endsSwitch, { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: false }],
   see: ['area-names'],
   notes: [
     "text on a line or an area chart needs import 'swiftplot/text' once in the app; the element's swiftplot/element/all and the CDN files with the charts have it. Without it the chart keeps its legend and logs once what to import. Bars write their values with no import.",

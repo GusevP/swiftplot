@@ -64,6 +64,16 @@ export type Switch =
   | ({ prop: string; label: string; sets?: never } & OneTarget)
   | ({ id: string; label: string; prop?: never } & Several<{ prop: string; value: unknown }>);
 
+/** `text` of a line or an area chart. */
+export const endsSwitch: Switch = {
+  prop: 'text',
+  label: 'At the ends',
+  kind: 'choice',
+  values: ['name and value', 'name', 'value', 'nothing'],
+  value: 'name and value',
+  puts: { 'name and value': true, name: 'name', value: 'value', nothing: omit },
+};
+
 export type Put = { target: string; value: unknown };
 
 /** What a plot switch puts at its target for each UI value: a literal, a node or `omit`; the UI value itself when left out. Or, with `sets` in place of a target, the puts each UI value makes. */

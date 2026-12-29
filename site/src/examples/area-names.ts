@@ -1,6 +1,5 @@
 import { electricity } from './data/electricity';
-import { example } from './define';
-import { omit } from './tree';
+import { endsSwitch, example } from './define';
 
 export default example({
   id: 'area-names',
@@ -19,16 +18,7 @@ export default example({
       valueFormat: { style: 'unit', unit: 'percent', maximumFractionDigits: 1 },
     },
   },
-  switches: [
-    {
-      prop: 'text',
-      label: 'At the ends',
-      kind: 'choice',
-      values: ['name and value', 'name', 'value', 'nothing'],
-      value: 'name and value',
-      puts: { 'name and value': true, name: 'name', value: 'value', nothing: omit },
-    },
-  ],
+  switches: [endsSwitch],
   see: ['line-names'],
   notes: [
     "text on a line or an area chart needs import 'swiftplot/text' once in the app; the element's swiftplot/element/all and the CDN files with the charts have it. Without it the chart keeps its legend and logs once what to import.",

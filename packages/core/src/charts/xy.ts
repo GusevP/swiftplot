@@ -844,13 +844,12 @@ export function xy(
             lastDots!(prior ? ys.slice(0, 1) : ys, colors, stacked),
           )
         : [];
-    const legend = p.legend as Exclude<typeof p.legend, boolean>;
     const placing = written?.place({
       margin: p.margin,
       rotate: p.xAxis?.rotate,
       y2: p.y2Axis === FITTED ? undefined : y2,
       radius: pts?.r ?? (ends.length && LAST_RADIUS),
-      toggle: legend?.toggle,
+      legend: p.legend,
       ys,
       totals,
       formatOn,
@@ -978,10 +977,7 @@ export function xy(
       ...shown,
       ...(column && { crosshair: false, columns: true }),
       ...(rowed && { rows: true }),
-      ...(written && {
-        names: [written.name, written.value, legend?.toggle],
-        yields: written.name && p.legend === undefined,
-      }),
+      ...placing?.features,
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };

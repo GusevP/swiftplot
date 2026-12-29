@@ -108,10 +108,14 @@ export function entriesIn(chart: Internals, box: HTMLElement, toggle: boolean) {
   hovers.set(root, shared);
   shared.lists.add(list);
   const focused = () => {
-    const tree = root.getRootNode() as Document | ShadowRoot;
-    return [...shown].find(([item]) => item.contains(tree.activeElement))?.[1].id;
+    const { activeElement } = root.getRootNode() as Document | ShadowRoot;
+    for (const [item, e] of shown) if (item.contains(activeElement)) return e.id;
+    return undefined;
   };
-  const itemOf = (of: List, id: string) => [...of.shown].find(([, e]) => of.toggles(e) && e.id === id)?.[0];
+  const itemOf = (of: List, id: string) => {
+    for (const [item, e] of of.shown) if (of.toggles(e) && e.id === id) return item;
+    return undefined;
+  };
   box.addEventListener('click', e => shared.flip(e.target));
   box.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && shared.flip(e.target)) e.preventDefault();
@@ -158,8 +162,8 @@ export function entriesIn(chart: Internals, box: HTMLElement, toggle: boolean) {
       const id = focused();
       if (id !== undefined) {
         const next = [...shared.lists].flatMap(l => (l === list ? [] : (itemOf(l, id) ?? [])))[0];
-        const plot = [...root.children].find(e => e.getAttribute('aria-roledescription') === 'chart');
-        const to = next ?? (plot as HTMLElement | undefined) ?? root;
+        const plot = root.querySelector<HTMLElement>(':scope > [aria-roledescription="chart"]');
+        const to = next ?? plot ?? root;
         if (to === root) root.tabIndex = -1;
         to.focus({ preventScroll: true });
       }
