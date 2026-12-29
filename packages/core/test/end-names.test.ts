@@ -14,6 +14,8 @@ import {
   log,
   monotoneX,
   plot,
+  ticked,
+  time,
 } from '../src/index.js';
 import type { Axis, Col, Internals, Mark, Options } from '../src/index.js';
 import { create, type Build, type ControllerProps } from '../src/charts/controller.js';
@@ -1019,32 +1021,117 @@ test('where the remembered width no longer fits, a value has the width it needs 
   expect(n.c.margin().right).toBe(own);
 });
 
-test('ticks that widen under a pan take the remembered width back to what the values need, not to six digits', () => {
+test('the widest room comes back after ticks crowded it out or cut a value, and the legend, once chosen, stays until an option changes', () => {
   const [long, now] = ['12,345,678,901', '1,234,567'];
-  const [wide, own] = [columnOf(['a'], long) + 4, columnOf(['a'], now) + 4];
+  const [wide, own, planned] = [long, now, '000000'].map(v => columnOf(['a'], v)) as [number, number, number];
+  /** The left margin past which a column of this width no longer fits. */
+  const limit = (width: number) => 320 - 2 * width - 4;
+  const text = (left: number) => 'i'.repeat(Math.round((left - 14) / inFace('', 'i')));
+  /** By the largest value: the wide column fits, its own does, only the planned one does, none does. */
+  const labels: Record<number, string> = {
+    5: '5',
+    6: text((limit(wide) + limit(own)) / 2),
+    7: text((limit(own) + limit(planned)) / 2),
+    8: text(limit(planned) + 20),
+  };
   const y: Axis = {
     domain: 'nice',
     label: '',
-    scale: (_, extent) => {
-      const [, hi] = extent();
-      return { lo: 0, hi: 10, ticks: [{ value: 5, label: hi > 5 ? 'a long tick text' : '5' }] };
-    },
+    scale: (_, extent) => ({ lo: 0, hi: 10, ticks: [{ value: 5, label: labels[extent()[1]]! }] }),
   };
-  const n = named(
-    { a: [1, 2, 5] },
-    {
-      el: uiHost(),
-      names: { left: false },
-      format: v => (v === 5 ? long : now),
-      options: { width: 320, margin: { top: 10, bottom: 10 }, y },
-    },
-  );
-  expect(n.c.margin().right).toBe(wide);
+  const made = (most: number) => {
+    const n = named(
+      { a: [1, most, 5] },
+      {
+        el: uiHost(),
+        names: { left: false },
+        format: v => (v === 5 ? long : now),
+        options: { width: 320, margin: { top: 10, bottom: 10 }, y, use: [legendOf({}, false)] },
+      },
+    );
+    const state = () => {
+      if (standing(n) !== 'names') return standing(n);
+      const value = n.rows()[0]!.lastElementChild!;
+      return [n.c.margin().right - 4, value.scrollWidth > value.clientWidth ? 'cut' : 'whole'];
+    };
+    const step = (v: number) => {
+      n.data({ a: [1, v, 5] });
+      return state();
+    };
+    return { ...n, state, step };
+  };
+  const n = made(2);
+  expect(n.state()).toEqual([wide, 'whole']);
   n.chart.update({ view: { x: [0, 6] } });
-  expect(n.c.margin().right).toBe(wide);
-  n.data({ a: [1, 6, 5] });
-  expect(n.c.margin().left + 2 * wide - 4).toBeGreaterThan(320);
-  expect([n.rows()[0]!.textContent, n.c.margin().right]).toEqual([`a ${now}`, own]);
+  expect([2, 6, 2, 7, 6, 2, 7, 2].map(n.step)).toEqual([
+    [wide, 'whole'],
+    [own, 'whole'],
+    [wide, 'whole'],
+    [planned, 'cut'],
+    [own, 'whole'],
+    [wide, 'whole'],
+    [planned, 'cut'],
+    [wide, 'whole'],
+  ]);
+  expect([8, 6, 2].map(n.step)).toEqual(['legend', 'legend', 'legend']);
+  // As far from the plot as it is with none given.
+  n.chart.update({ y: { ...y, tickPadding: 8 } });
+  expect(n.state()).toEqual([own, 'whole']);
+  n.chart.update({ view: undefined });
+  expect(n.state()).toEqual([wide, 'whole']);
+  n.chart.update({ view: { x: [0, 6] }, y });
+  expect(n.state()).toEqual([own, 'whole']);
+
+  // A width that never fitted is not one to come back to.
+  const cut = made(6);
+  expect(cut.state()).toEqual([planned, 'cut']);
+  cut.chart.update({ view: { x: [0, 6] } });
+  expect(cut.state()).toEqual([own, 'whole']);
+  expect(cut.step(2)).toEqual([own, 'whole']);
+});
+
+const DAYS = [0, 45, 90].map(d => Date.UTC(2024, 0, 1 + d));
+const UNIT = { domain: [0, 1], label: '' } satisfies Axis;
+test.each<[string, Axis, Axis, 'names' | 'legend', number[]?]>([
+  [
+    'the unit of its dates',
+    time({ label: '', unit: 'day', every: 15 }),
+    time({ label: '', unit: 'year' }),
+    'names',
+    DAYS,
+  ],
+  ['a step', ticked(UNIT, { step: 0.125 }), ticked(UNIT, { step: 0.5 }), 'names'],
+  ['a most of ticks', ticked(UNIT, { maxTicks: 20 }), ticked(UNIT, { maxTicks: 2 }), 'names'],
+  ['ticks where it had none', ticked(UNIT, { step: 0.125 }), ticked(UNIT, [0, 1]), 'names'],
+  ['another domain', UNIT, { ...UNIT, domain: [0, 10] }, 'legend'],
+  ['other ticks', ticked(UNIT, [0, 0.125]), ticked(UNIT, [0, 1]), 'legend'],
+  [
+    'other categories',
+    band({ label: '', categories: ['a long one', 'b'], keys: [1, 2] }),
+    band({ label: '', categories: ['a', 'b', 'c'], keys: [1, 2, 3] }),
+    'legend',
+  ],
+])('the legend chosen for lack of height under an x axis given %s: %#', (_, from, to, stands, x = [0, 1]) => {
+  const names = ['a', 'b', 'c', 'd', 'e'];
+  const made = (axis: Axis, height: number) =>
+    named(Object.fromEntries(names.map((id, i) => [id, x.map(() => i)])), {
+      x,
+      el: uiHost(),
+      options: {
+        height,
+        margin: { top: 10, left: 10 },
+        x: { ...axis, rotate: -90 },
+        use: [fallback],
+      },
+    });
+  const [low, high] = [to, from].map(axis => made(axis, 300).c.margin().bottom) as [number, number];
+  expect(high - low).toBeGreaterThan(4);
+  const height = Math.round(10 + names.length * LINE + (low + high) / 2);
+  expect(standing(made(to, height))).toBe('names');
+  const n = made(from, height);
+  expect(standing(n)).toBe('legend');
+  n.chart.update({ x: { ...to, rotate: -90 } });
+  expect(standing(n)).toBe(stands);
 });
 
 type Formatted = ControllerProps & { format: (v: number) => string; narrow?: boolean };

@@ -132,8 +132,11 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     let held: { i: number; asked: number; at: number } | undefined;
 
     let shown: Column | undefined;
-    /** Whether names or the legend stood last, the widest value the column has made room for, and what both hold for. */
-    let kept: { of: string; names?: boolean; room: number } = { of: '', room: 0 };
+    /**
+     * What layouts under one key, `of`, hold to: whether names or the legend stand, and `most`, the widest room the values
+     * have had. It never shrinks where they now have less, which is `shown.room`, and leaves out a width that never fitted.
+     */
+    let kept: { of: string; names?: boolean; most: number } = { of: '', most: 0 };
     /** What the last layout's choice holds for besides the axes, where it had names to choose. */
     let asked: readonly unknown[] | undefined;
     /** Texts read again with no layout since. */
@@ -292,13 +295,15 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
 
     /**
      * `fixed` and the axes' options as a key, or '' while the chart gives no axes. Without functions, which an app may
-     * write anew in each update, and without the domain and the categories of x, which can follow the data.
+     * write anew in each update, and without the domain, the categories and the listed ticks of x, which can follow the data.
      */
     const keyOf = (fixed: readonly unknown[]) => {
       const laid = chart.laid();
       if (!laid) return '';
       const axes = laid.axes.map(([k, a]) =>
-        k === 'x' ? [a.label, a.title, a.hidden, a.rotate, a.tickPadding, a.fit] : a,
+        k === 'x'
+          ? { ...a, domain: 0, categories: 'categories' in a, keys: 0, tickList: 'tickList' in a }
+          : a,
       );
       return JSON.stringify([fixed, axes]);
     };
@@ -337,7 +342,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         asked = fixed;
         const same = !!kept.of && kept.of === keyOf(fixed);
         if (same && !kept.names) return [];
-        const was = same ? kept.room : 0;
+        const was = same ? kept.most : 0;
         const need = value
           ? Math.max(
               slot,
@@ -363,7 +368,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
               W - m.left - m.right >= width &&
               list.length * high <= H - m.top - m.bottom - 2 * radius,
             commit() {
-              kept = { of: keyOf(fixed), names: true, room: room < need ? was : room };
+              kept = { of: keyOf(fixed), names: true, most: Math.max(was, room) };
               fresh = undefined;
               shown = {
                 list,
@@ -382,7 +387,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         return [...new Set([Math.max(need, was), need, slot])].map(column);
       },
       clear() {
-        kept = { of: asked ? keyOf(asked) : '', room: 0 };
+        kept = { of: asked ? keyOf(asked) : '', most: 0 };
         if (!built) return;
         built = '';
         last = held = shown = fresh = undefined;
