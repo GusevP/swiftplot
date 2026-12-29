@@ -532,40 +532,73 @@ test('a legend that gives way to names hands them its keyboard focus and takes i
   expect(seen).toEqual([]);
 });
 
-test('entries keep the keyboard focus on their box while the focused series has none, and hand it on from there', () => {
-  const seen = errors();
-  let c!: Internals;
-  const chart = plot(host(), { ...SIZE, marks: [], use: [i => ((c = i), { destroy() {} })] });
-  const made = () => {
-    const box = c.layer('div');
-    return { box, list: entriesIn(c, box, true) };
-  };
-  const [one, two] = [made(), made()];
-  const write = ({ list }: typeof one, ...ids: string[]) =>
-    list.fill(() =>
-      ids.map(id => {
-        const item = document.createElement('span');
-        item.textContent = id;
-        list.add(item, { id });
-        return item;
-      }),
-    );
-  const holder = () => document.activeElement!;
-  write(one, 'a', 'b');
-  (one.box.lastChild as HTMLElement).focus();
-  write(one, 'a');
-  expect(holder()).toBe(one.box);
-  write(one, 'a', 'b');
-  expect(holder()).toBe(one.box.lastChild);
-  expect(one.box.hasAttribute('tabindex')).toBe(false);
-  write(one);
-  expect(holder()).toBe(one.box);
-  write(two, 'b');
-  one.list.clear();
-  expect(holder()).toBe(two.box.firstChild);
-  chart.destroy();
-  expect(seen).toEqual([]);
-});
+test.each(['with', 'without'])(
+  'entries hold the keyboard focus of a series that has none, and hand it on, %s a blur event',
+  how => {
+    const seen = errors();
+    let c!: Internals;
+    const chart = plot(host(), { ...SIZE, marks: [], use: [i => ((c = i), { destroy() {} })] });
+    const made = () => {
+      const box = c.layer('div');
+      return { box, list: entriesIn(c, box, true) };
+    };
+    const [one, two] = [made(), made()];
+    const write = ({ list }: typeof one, ...ids: string[]) =>
+      list.fill(() =>
+        ids.map(id => {
+          const item = document.createElement('span');
+          item.textContent = id;
+          list.add(item, { id });
+          return item;
+        }),
+      );
+    const active = () => document.activeElement!;
+    const cut = () => {
+      write(one, 'a', 'b');
+      (one.box.lastChild as HTMLElement).focus();
+      write(one, 'a');
+      expect(active()).not.toBe(one.box.lastChild);
+      expect(one.box.contains(active())).toBe(true);
+    };
+    const plain = () => {
+      expect(one.box.hasAttribute('tabindex')).toBe(false);
+      expect([...one.box.children].filter(e => !e.textContent)).toEqual([]);
+    };
+    // As where a script moves the focus in a window without it.
+    const stop = (e: Event) => e.stopImmediatePropagation();
+    if (how === 'without') window.addEventListener('blur', stop, true);
+    try {
+      cut();
+      active().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(c.hidden()).toEqual([]);
+      write(one);
+      expect(one.box.contains(active())).toBe(true);
+      write(one, 'a', 'b');
+      expect(active()).toBe(one.box.lastChild);
+      plain();
+
+      cut();
+      write(two, 'b');
+      one.list.clear();
+      expect(active()).toBe(two.box.firstChild);
+      plain();
+
+      const button = host().appendChild(document.createElement('button'));
+      for (const next of [() => write(one, 'a', 'b'), () => one.list.clear()]) {
+        cut();
+        button.focus();
+        expect(one.box.hasAttribute('tabindex')).toBe(false);
+        next();
+        expect(active()).toBe(button);
+        plain();
+      }
+    } finally {
+      window.removeEventListener('blur', stop, true);
+    }
+    chart.destroy();
+    expect(seen).toEqual([]);
+  },
+);
 
 test.each(
   (['no canvas', 'a canvas mock'] as const).flatMap(env =>

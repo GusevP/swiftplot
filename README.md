@@ -121,7 +121,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | plot-line-features             | the same with `tooltip`, `legend`, `zoom` and `animate`                  |  26.3 |
 | small-line                     | the line chart of the guide Small charts, with `tooltip` and `a11y`      |  23.2 |
 | geometry                       | `barChart` with `geometry` and `geometryOf` from `swiftplot/geometry`    |  83.4 |
-| line-navigator                 | `lineChart` with `import 'swiftplot/navigator'`                          |  82.6 |
+| line-navigator                 | `lineChart` with `import 'swiftplot/navigator'`                          |  82.5 |
 | line-text                      | `lineChart` with `import 'swiftplot/text'`                               |  81.9 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  80.4 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  36.5 |
@@ -151,7 +151,7 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | histogram-chart   | `histogramChart`           |  60.5 |
 | box-plot-chart    | `boxPlotChart`             |  56.4 |
 | candlestick-chart | `candlestickChart`         |  57.0 |
-| combo-chart       | `comboChart`               |  85.2 |
+| combo-chart       | `comboChart`               |  85.1 |
 | sankey-chart      | `sankeyChart`              |  55.9 |
 | treemap-chart     | `treemapChart`             |  51.7 |
 | sunburst-chart    | `sunburstChart`            |  51.5 |

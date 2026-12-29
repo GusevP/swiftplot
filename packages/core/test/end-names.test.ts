@@ -1500,7 +1500,9 @@ test.each([
     const was = domOf(el);
     const box = entry()!.parentElement!.parentElement!;
     const went: EventTarget[] = [];
-    el.addEventListener('focusin', e => went.push(e.target!));
+    el.addEventListener('focusin', e =>
+      went.push(e.target === entry() ? e.target! : (e.target as Element).parentElement!),
+    );
     fail(...fails);
     const blob = toBlob(n.chart, { scale });
     await (wrong ? expect(blob).rejects.toThrow(wrong) : blob);

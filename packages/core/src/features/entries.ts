@@ -107,21 +107,15 @@ export function entriesIn(chart: Internals, box: HTMLElement, toggle: boolean) {
   const shared = hovers.get(root) ?? hover(chart);
   hovers.set(root, shared);
   shared.lists.add(list);
-  /** The series whose entry went from the box, which holds the keyboard focus for it. */
-  let awaited: string | undefined;
-  const active = () => (root.getRootNode() as Document | ShadowRoot).activeElement;
   const focused = () => {
-    const at = active();
-    return at === box ? awaited : [...shown].find(([item]) => item.contains(at))?.[1].id;
+    const tree = root.getRootNode() as Document | ShadowRoot;
+    return [...shown].find(([item]) => item.contains(tree.activeElement))?.[1].id;
   };
   const itemOf = (of: List, id: string) => [...of.shown].find(([, e]) => of.toggles(e) && e.id === id)?.[0];
   box.addEventListener('click', e => shared.flip(e.target));
   box.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && shared.flip(e.target)) e.preventDefault();
   });
-
-  // Not where the window loses the focus, which the box then keeps. Elsewhere a click would focus the box.
-  box.addEventListener('blur', () => active() === box || box.removeAttribute('tabindex'));
 
   return {
     add(item: HTMLElement, e: Entry) {
@@ -132,20 +126,24 @@ export function entriesIn(chart: Internals, box: HTMLElement, toggle: boolean) {
       if (e.group !== undefined || e.part || list.toggles(e)) shown.set(item, e);
     },
     /**
-     * Fills the box with what `make` gives, which add()s its entries; the keyboard focus stays on its series, or
-     * on the box until the series has an entry again.
+     * Fills the box with what `make` gives, which add()s its entries; the keyboard focus stays on its series,
+     * held by an empty element in the box while the series has no entry.
      */
     fill(make: () => Node[]) {
       const id = focused();
       shown.clear();
       box.replaceChildren(...make());
       if (id === undefined) return;
-      const item = itemOf(list, id);
+      let item = itemOf(list, id);
       if (!item) {
-        awaited = id;
-        box.tabIndex = -1;
+        // Not the box: once focusable, it would take the focus from a click on what it holds.
+        item = chart.layer('div', 'inset:0');
+        item.tabIndex = -1;
+        box.prepend(item);
+        // A part, of no mark, as it toggles nothing.
+        shown.set(item, { id, part: [-1, 0] });
       }
-      (item ?? box).focus({ preventScroll: true });
+      item.focus({ preventScroll: true });
     },
     /** Shows which series are hidden. */
     mark() {

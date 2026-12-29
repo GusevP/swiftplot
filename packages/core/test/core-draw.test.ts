@@ -4793,7 +4793,8 @@ const cutLegend = (el = host()) => {
   const box = entry()!.parentElement!.parentElement!;
   const active = () => (el.getRootNode() as Document | ShadowRoot).activeElement;
   expect(active()).toBe(entry());
-  return { el, chart, marks, entry, box, active };
+  const held = () => active()!.parentElement === box && !active()!.textContent;
+  return { el, chart, marks, entry, box, active, held };
 };
 
 test.each([
@@ -4803,21 +4804,22 @@ test.each([
     () => host().attachShadow({ mode: 'open' }).appendChild(document.createElement('div')),
   ],
 ])('a legend %s keeps the keyboard focus of an entry it cuts or loses, for when it is back', (_, made) => {
-  const { el, chart, marks, entry, box, active } = cutLegend(made());
+  const { el, chart, marks, entry, box, active, held } = cutLegend(made());
   for (const width of [80, 70]) {
     chart.update({ width });
     expect([entry(), moreOf(el)!.textContent]).toEqual([undefined, '+1 more']);
-    expect(active()).toBe(box);
+    expect(held()).toBe(true);
+    expect(active()!.getBoundingClientRect()).toEqual(box.getBoundingClientRect());
     // As where the window loses the focus: the element keeps it.
-    box.dispatchEvent(new FocusEvent('blur'));
+    active()!.dispatchEvent(new FocusEvent('blur'));
   }
   chart.update({ width: 400 });
   expect(active()).toBe(entry());
-  expect(box.hasAttribute('tabindex')).toBe(false);
+  expect(box.children).toHaveLength(1);
   chart.update({ marks: [marks[0]!] });
-  expect(active()).toBe(box);
+  expect(held()).toBe(true);
   chart.update({ marks: [] });
-  expect(active()).toBe(box);
+  expect(held()).toBe(true);
   chart.update({ marks });
   expect(active()).toBe(entry());
 });
@@ -4825,14 +4827,16 @@ test.each([
 test('a legend whose focused entry was cut takes no focus that went elsewhere since', () => {
   const button = host().appendChild(document.createElement('button'));
   for (const leave of [() => button.focus(), () => (document.activeElement as HTMLElement).blur()]) {
-    const { el, chart, entry, box } = cutLegend();
+    const { el, chart, entry, held } = cutLegend();
     chart.update({ width: 80 });
     expect(entry()).toBeUndefined();
     leave();
     const now = document.activeElement;
-    expect(now).not.toBe(box);
-    box.focus();
-    expect(document.activeElement).toBe(now);
+    expect(held()).toBe(false);
+    // A click focuses the nearest element that takes it.
+    expect(moreOf(el)!.closest('[tabindex]')).toBeNull();
+    const spot = middleOf(moreOf(el)!);
+    expect(document.elementFromPoint(spot.clientX, spot.clientY)).toBe(moreOf(el));
     chart.update({ width: 400 });
     expect(entry()).toBeDefined();
     expect(document.activeElement).toBe(now);
