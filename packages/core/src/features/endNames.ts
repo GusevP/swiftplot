@@ -30,9 +30,11 @@ export type EndNames = {
   series: ReadonlyMap<string, EndRows>;
   name: boolean;
   value: boolean;
-  /** Whether the app gave `margin.left` and `margin.right`, which then stay exact: `reserve()` cannot tell. */
-  left?: boolean;
+  /** Whether the app gave this side of `margin`, which then stays exact: `reserve()` cannot tell. */
+  top?: boolean;
   right?: boolean;
+  bottom?: boolean;
+  left?: boolean;
   /** `rotate` of the x axis. */
   rotate?: number;
   /** The second y axis, where the chart has one that is not hidden, and whether it writes a title. */
@@ -52,7 +54,7 @@ type Column = {
   high: number;
   /** From the plot, or the text of a second axis, to the end of the values. */
   width: number;
-  /** What the values have of it, and the width that was too much where they are cut. */
+  /** What the values have of it, and the next width tried before it, which was too much. */
   room: number;
   refused: number;
 };
@@ -130,8 +132,10 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     let held: { i: number; asked: number; at: number } | undefined;
 
     let shown: Column | undefined;
-    /** The widest value the column has made room for, and what that holds for. */
-    let kept = { of: '', room: 0 };
+    /** Whether names or the legend stood last, the widest value the column has made room for, and what both hold for. */
+    let kept: { of: string; names?: boolean; room: number } = { of: '', room: 0 };
+    /** What the last layout's choice holds for besides the axes, where it had names to choose. */
+    let asked: readonly unknown[] | undefined;
     /** Texts read again with no layout since. */
     let fresh: string[] | undefined;
 
@@ -286,8 +290,22 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       }
     };
 
+    /**
+     * `fixed` and the axes' options as a key, or '' while the chart gives no axes. Without functions, which an app may
+     * write anew in each update, and without the domain and the categories of x, which can follow the data.
+     */
+    const keyOf = (fixed: readonly unknown[]) => {
+      const laid = chart.laid();
+      if (!laid) return '';
+      const axes = laid.axes.map(([k, a]) =>
+        k === 'x' ? [a.label, a.title, a.hidden, a.rotate, a.tickPadding, a.fit] : a,
+      );
+      return JSON.stringify([fixed, axes]);
+    };
+
     const settle = keepRoom(chart, 'right', {
       candidates(own) {
+        asked = undefined;
         const given = read();
         const { name, value, y2, right: exact, radius = 0 } = given;
         const [lo, hi] = chart.view().x;
@@ -306,19 +324,23 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         const before = GAP + STUB + INSET + names + (name && value ? SPACE : 0);
         const slot = value ? bold.width(SLOT) : 0;
         const { width: W, height: H } = chart.size();
+        const tick = chart.font('tick');
         // The widths too, as a web font that loads changes them alone.
-        const of = JSON.stringify([
+        const fixed = [
           W,
           H,
-          [name, value, y2],
-          [font.css, names, slot],
+          [name, value, y2, radius],
+          (['top', 'right', 'bottom', 'left'] as const).map(side => given[side] && own[side]),
+          [font.css, names, slot, tick.css, tick.width(SLOT), chart.font('axisTitle').css],
           list.map(({ k, id }) => [id, k.label, chart.yAxis(k)]),
-        ]);
-        const was = kept.of === of ? kept.room : 0;
+        ];
+        asked = fixed;
+        const same = !!kept.of && kept.of === keyOf(fixed);
+        if (same && !kept.names) return [];
+        const was = same ? kept.room : 0;
         const need = value
           ? Math.max(
               slot,
-              was,
               widest(
                 list.map(r => r.text),
                 bold.width,
@@ -326,7 +348,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
             )
           : 0;
         const planned = Math.ceil(before + slot) + (y2 ? own.right : 0);
-        const column = (room: number): Candidate => {
+        const column = (room: number, i: number, rooms: readonly number[]): Candidate => {
           const width = Math.ceil(before + room);
           return {
             widen(m) {
@@ -335,13 +357,13 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
               if (!given.left && axis) refit(m, given.rotate);
             },
             fits: m =>
-              10 * planned <= 3 * W &&
+              (same || 10 * planned <= 3 * W) &&
+              2 * width <= W &&
               (!exact || width <= m.right) &&
               W - m.left - m.right >= width &&
               list.length * high <= H - m.top - m.bottom - 2 * radius,
             commit() {
-              const cut = room < need;
-              kept = { of, room: cut ? was : room };
+              kept = { of: keyOf(fixed), names: true, room: room < need ? was : room };
               fresh = undefined;
               shown = {
                 list,
@@ -351,19 +373,19 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
                 high,
                 width,
                 room: value ? room : Infinity,
-                refused: cut ? need : Infinity,
+                refused: rooms[i - 1] ?? Infinity,
               };
               place(shown);
             },
           };
         };
-        return need > slot ? [column(need), column(slot)] : [column(slot)];
+        return [...new Set([Math.max(need, was), need, slot])].map(column);
       },
       clear() {
+        kept = { of: asked ? keyOf(asked) : '', room: 0 };
         if (!built) return;
         built = '';
         last = held = shown = fresh = undefined;
-        kept = { of: '', room: 0 };
         made = [];
         items.clear();
       },
@@ -371,7 +393,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         if (!shown) return false;
         fresh = listOf(read()).map(r => r.text);
         const need = widest(fresh, shown.bold.width);
-        return need > shown.room && Math.max(need, kept.room) < shown.refused;
+        return need > shown.room && need < shown.refused;
       },
     });
 

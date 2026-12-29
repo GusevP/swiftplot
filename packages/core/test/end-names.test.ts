@@ -885,6 +885,168 @@ test('the column keeps the widest value it has shown under a pan, until the size
   expect(n.c.margin().right).toBe(columnOf(['b']) + 4);
 });
 
+test('a column takes no more than half the chart, also where a negative left margin widens the plot', () => {
+  const planned = columnOf(['a']);
+  const long = Array.from({ length: 40 }, (_, i) => '1'.repeat(i + 7)).find(s => columnOf(['a'], s) > 160)!;
+  expect(320 + 40 - 2 * columnOf(['a'], long)).toBeGreaterThan(4);
+  const options = { width: 320, margin: { ...FRAME.margin, left: -40 }, use: [fallback] };
+  const n = named({ a: [1, 2, 5] }, { el: uiHost(), format: () => long, options });
+  expect([standing(n), n.c.margin().right]).toEqual(['names', planned + 4]);
+});
+
+/** Two series on a second axis with no domain: with the large one hidden, its tick text is the shorter. */
+const magnitudes = (more: Partial<Axis> = {}, big: Col = [1e6, 2e6, 4e6], width = 900) => {
+  const ys = { big, small: [100, 300, 800] };
+  const y2 = (label = ''): Axis => ({ domain: 'nice', label, format: v => v.toLocaleString('en'), ...more });
+  const n = named(ys, {
+    el: uiHost(),
+    each: { big: { yAxis: 'y2' }, small: { yAxis: 'y2' } },
+    names: { y2: { titled: false } },
+    options: { width, y2: y2(), use: [fallback] },
+  });
+  const own = () => n.c.margin().right - columnOf(['big', 'small']);
+  /** The least width at which names stand beside text of this room. */
+  const least = (room: number) => Math.ceil(((columnOf(['big', 'small']) + room) * 10) / 3);
+  return { ...n, own, least, axis: y2 };
+};
+
+test('a click that shortens the text of a second axis turns neither names into the legend nor back, and a resize decides afresh', () => {
+  const n = magnitudes();
+  const wide = n.own();
+  n.c.hide(['big']);
+  const short = n.own();
+  expect(wide - short).toBeGreaterThan(15);
+  const inside = Math.round((n.least(wide) + n.least(short)) / 2);
+  for (const [hidden, stands] of [
+    [[], 'legend'],
+    [['big'], 'names'],
+  ] as const) {
+    n.c.hide([...hidden]);
+    n.chart.update({ width: inside - 1 });
+    n.chart.update({ width: inside });
+    expect(standing(n)).toBe(stands);
+    for (let i = 0; i < 2; i++) {
+      const entry = stands === 'names' ? n.rows()[0]! : entriesOf(n.el)[0]!;
+      (entry as HTMLElement).click();
+      expect([n.c.hidden().length, standing(n)]).toEqual([(hidden.length + i + 1) % 2, stands]);
+    }
+    // Written anew in each update, as an inline one is.
+    n.chart.update({ y2: n.axis(), hidden: hidden.length ? [] : ['big'] });
+    expect(standing(n)).toBe(stands);
+  }
+  // The large one shows now, whose text leaves names no room once the size is new.
+  n.c.hide([]);
+  n.chart.update({ width: inside + 1 });
+  expect(standing(n)).toBe('legend');
+  n.c.hide(['big']);
+  expect(standing(n)).toBe('legend');
+  n.chart.update({ y2: n.axis('km') });
+  n.chart.update({ y2: n.axis() });
+  expect(standing(n)).toBe('names');
+  // The choice of the first draw holds, too.
+  const fresh = magnitudes({}, undefined, inside);
+  fresh.c.hide(['big']);
+  expect(standing(fresh)).toBe('legend');
+});
+
+test('a pan and new data that widen the text of a second axis leave the names, until the plot is narrower than they are', () => {
+  const small: Col = [1, 2, 4];
+  const n = magnitudes({ fit: 'window', format: v => (v < 10 && v % 1 ? v.toFixed(9) : String(v)) }, small);
+  n.data({ big: small, small: [1, 2, 800] });
+  const before = n.own();
+  n.chart.update({ view: { x: [0, 4] } });
+  const after = n.own();
+  expect(after - before).toBeGreaterThan(15);
+  n.chart.update({ view: undefined, width: n.least(before) });
+  expect(standing(n)).toBe('names');
+  n.chart.update({ view: { x: [0, 4] } });
+  expect([standing(n), n.own()]).toEqual(['names', after]);
+  n.chart.update({ width: n.least(before) + 1 });
+  expect(standing(n)).toBe('legend');
+  n.chart.update({ view: undefined });
+  expect(standing(n)).toBe('legend');
+
+  const grown = magnitudes({}, [1, 2, 400]);
+  grown.chart.update({ width: grown.least(grown.own()) });
+  expect(standing(grown)).toBe('names');
+  grown.data({ big: [1e6, 2e6, 4e6], small: [100, 300, 800] });
+  expect([standing(grown), grown.own() > 40]).toEqual(['names', true]);
+  grown.data({ big: [1e40, 2e40, 4e40], small: [100, 300, 800] });
+  expect(standing(grown)).toBe('legend');
+});
+
+test('a choice made for one margin of the app does not hold for another', () => {
+  const ys = { a: [1, 2, 5], b: [1, 2, 8] };
+  const n = named(ys, { names: { bottom: true, top: true }, options: { use: [fallback] } });
+  for (const [bottom, shows] of [
+    [10, 'names'],
+    [260, 'legend'],
+    [10, 'names'],
+  ] as const) {
+    n.chart.update({ margin: { ...FRAME.margin, bottom } });
+    expect(standing(n)).toBe(shows);
+  }
+});
+
+test('where the remembered width no longer fits, a value has the width it needs itself, and new axis options forget it', () => {
+  const [long, now] = ['12,345,678,901', '1,234,567'];
+  const made = (left: number) => {
+    const y = { ...FRAME.y, domain: [0, 10] as [number, number] };
+    const n = named(
+      { a: [1, 2, 5] },
+      {
+        el: uiHost(),
+        names: { left: false },
+        format: v => (v === 5 ? long : now),
+        options: { width: 320, margin: { top: 10, bottom: 10 }, y: { ...y, tickPadding: left } },
+      },
+    );
+    return { ...n, y };
+  };
+  const [wide, own] = [columnOf(['a'], long) + 4, columnOf(['a'], now) + 4];
+  const n = made(0);
+  expect(n.c.margin().right).toBe(wide);
+  n.chart.update({ view: { x: [0, 6] } });
+  expect([n.rows()[0]!.textContent, n.c.margin().right]).toEqual([`a ${now}`, wide]);
+  // The title and its padding leave the plot narrower than the wide column.
+  const { left } = n.c.margin();
+  const tickPadding = Math.ceil(320 - 2 * wide + 4 - left + 1);
+  n.chart.update({ y: { ...n.y, label: 'y', tickPadding } });
+  expect(n.c.margin().right).toBe(own);
+  const value = n.rows()[0]!.lastElementChild!;
+  expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  n.chart.update({ y: { ...n.y, tickPadding: 0 } });
+  expect(n.c.margin().right).toBe(own);
+});
+
+test('ticks that widen under a pan take the remembered width back to what the values need, not to six digits', () => {
+  const [long, now] = ['12,345,678,901', '1,234,567'];
+  const [wide, own] = [columnOf(['a'], long) + 4, columnOf(['a'], now) + 4];
+  const y: Axis = {
+    domain: 'nice',
+    label: '',
+    scale: (_, extent) => {
+      const [, hi] = extent();
+      return { lo: 0, hi: 10, ticks: [{ value: 5, label: hi > 5 ? 'a long tick text' : '5' }] };
+    },
+  };
+  const n = named(
+    { a: [1, 2, 5] },
+    {
+      el: uiHost(),
+      names: { left: false },
+      format: v => (v === 5 ? long : now),
+      options: { width: 320, margin: { top: 10, bottom: 10 }, y },
+    },
+  );
+  expect(n.c.margin().right).toBe(wide);
+  n.chart.update({ view: { x: [0, 6] } });
+  expect(n.c.margin().right).toBe(wide);
+  n.data({ a: [1, 6, 5] });
+  expect(n.c.margin().left + 2 * wide - 4).toBeGreaterThan(320);
+  expect([n.rows()[0]!.textContent, n.c.margin().right]).toEqual([`a ${now}`, own]);
+});
+
 type Formatted = ControllerProps & { format: (v: number) => string; narrow?: boolean };
 /** A chart from the controller that reads `format` live, as an easy chart reads a tooltip's functions. */
 const reformatted = (format: Formatted['format'], width = 900, focused?: string) => {
@@ -911,7 +1073,7 @@ const reformatted = (format: Formatted['format'], width = 900, focused?: string)
   ];
   let c!: Internals;
   const build: Build<Formatted> = p => ({
-    options: { ...FRAME, width, marks },
+    options: { ...FRAME, width: p.width ?? width, marks },
     features: 0,
     texts: p.format,
     adopt: () => void (now = p.format),
@@ -960,10 +1122,10 @@ test('a new format is laid out with a new focus, and written where the update la
   expect(n.rows()[0]).toBe('a 12,345,678');
   n.easy.update({ format: () => '123,456,789', width: 880 });
   expect(n.told).toHaveBeenCalledTimes(2);
-  expect([n.rows()[0], n.c.margin().right]).toEqual([
-    'a 123,456,789',
-    columnOf(['a', 'b'], '123,456,789') + 4,
-  ]);
+  const wide = columnOf(['a', 'b'], '123,456,789') + 4;
+  expect([n.rows()[0], n.c.margin().right]).toEqual(['a 123,456,789', wide]);
+  const layout = n.told.mock.lastCall![0] as { width: number; xPx(v: number): number };
+  expect([layout.width, layout.xPx(10)]).toEqual([880, 880 - wide]);
   n.easy.destroy();
 });
 
