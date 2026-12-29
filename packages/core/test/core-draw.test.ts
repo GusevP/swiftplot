@@ -4784,6 +4784,62 @@ test('legend({ rows: 1 }) with one long label on a narrow chart keeps "+N more" 
   );
 });
 
+/** A legend on one row, whose second entry has the keyboard focus and stands behind "+1 more" at 80 px. */
+const cutLegend = (el = host()) => {
+  const marks = ['alpha', 'beta'].map(label => line({ x: [0, 10], y: [0.5, 0.5], color: RED, label }));
+  const chart = plot(el, { ...frame, width: 400, marks, use: [legend({ rows: 1 })] });
+  const entry = () => entriesOf(el).find(e => e.textContent === 'beta');
+  entry()!.focus();
+  const box = entry()!.parentElement!.parentElement!;
+  const active = () => (el.getRootNode() as Document | ShadowRoot).activeElement;
+  expect(active()).toBe(entry());
+  return { el, chart, marks, entry, box, active };
+};
+
+test.each([
+  ['on the page', () => host()],
+  [
+    'in a shadow root',
+    () => host().attachShadow({ mode: 'open' }).appendChild(document.createElement('div')),
+  ],
+])('a legend %s keeps the keyboard focus of an entry it cuts or loses, for when it is back', (_, made) => {
+  const { el, chart, marks, entry, box, active } = cutLegend(made());
+  for (const width of [80, 70]) {
+    chart.update({ width });
+    expect([entry(), moreOf(el)!.textContent]).toEqual([undefined, '+1 more']);
+    expect(active()).toBe(box);
+    // As where the window loses the focus: the element keeps it.
+    box.dispatchEvent(new FocusEvent('blur'));
+  }
+  chart.update({ width: 400 });
+  expect(active()).toBe(entry());
+  expect(box.hasAttribute('tabindex')).toBe(false);
+  chart.update({ marks: [marks[0]!] });
+  expect(active()).toBe(box);
+  chart.update({ marks: [] });
+  expect(active()).toBe(box);
+  chart.update({ marks });
+  expect(active()).toBe(entry());
+});
+
+test('a legend whose focused entry was cut takes no focus that went elsewhere since', () => {
+  const button = host().appendChild(document.createElement('button'));
+  for (const leave of [() => button.focus(), () => (document.activeElement as HTMLElement).blur()]) {
+    const { el, chart, entry, box } = cutLegend();
+    chart.update({ width: 80 });
+    expect(entry()).toBeUndefined();
+    leave();
+    const now = document.activeElement;
+    expect(now).not.toBe(box);
+    box.focus();
+    expect(document.activeElement).toBe(now);
+    chart.update({ width: 400 });
+    expect(entry()).toBeDefined();
+    expect(document.activeElement).toBe(now);
+    expect(el.contains(now)).toBe(false);
+  }
+});
+
 test('legend({ rows: 1.5 }) caps the legend at one row', () => {
   const el = host();
   let chart!: Internals;

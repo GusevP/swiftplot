@@ -1472,6 +1472,45 @@ test.each([
   },
 );
 
+test.each([
+  ['taken', 1, [], undefined],
+  ['too large, once it is laid out', 1e6, [], 'the picture would be'],
+  ['whose own paint throws', 1, [1], 'paint failed'],
+] as const)(
+  'a picture %s, whose legend has no room for the focused entry, gives it the focus back',
+  async (_, scale, fails, wrong) => {
+    const { mark, fail, rest } = throwing();
+    const el = uiHost();
+    const n = named(
+      { alpha: [1, 2, 5], beta: [1, 2, 8] },
+      {
+        el,
+        names: { left: false },
+        options: {
+          margin: { top: 10, bottom: 10 },
+          y: growing('W'.repeat(22)),
+          marks: [mark],
+          use: [legend({ rows: 1 }), navigator()],
+        },
+      },
+    );
+    const entry = () => entriesOf(el).find(e => e.textContent === 'beta');
+    expect(standing(n)).toBe('names');
+    entry()!.focus();
+    const was = domOf(el);
+    const box = entry()!.parentElement!.parentElement!;
+    const went: EventTarget[] = [];
+    el.addEventListener('focusin', e => went.push(e.target!));
+    fail(...fails);
+    const blob = toBlob(n.chart, { scale });
+    await (wrong ? expect(blob).rejects.toThrow(wrong) : blob);
+    expect(rest()).toBe(0);
+    expect(went).toEqual([box, entry()]);
+    expect(document.activeElement).toBe(entry());
+    expect(domOf(el)).toBe(was);
+  },
+);
+
 test('names held where they were clicked stand by their ends in the taller plot of a PNG, in the order of the screen', async () => {
   const use = [navigator()];
   const n = named({ a: [1, 2, 5], b: [9, 9, 5] }, { options: { use } });

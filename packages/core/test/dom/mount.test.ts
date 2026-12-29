@@ -532,6 +532,41 @@ test('a legend that gives way to names hands them its keyboard focus and takes i
   expect(seen).toEqual([]);
 });
 
+test('entries keep the keyboard focus on their box while the focused series has none, and hand it on from there', () => {
+  const seen = errors();
+  let c!: Internals;
+  const chart = plot(host(), { ...SIZE, marks: [], use: [i => ((c = i), { destroy() {} })] });
+  const made = () => {
+    const box = c.layer('div');
+    return { box, list: entriesIn(c, box, true) };
+  };
+  const [one, two] = [made(), made()];
+  const write = ({ list }: typeof one, ...ids: string[]) =>
+    list.fill(() =>
+      ids.map(id => {
+        const item = document.createElement('span');
+        item.textContent = id;
+        list.add(item, { id });
+        return item;
+      }),
+    );
+  const holder = () => document.activeElement!;
+  write(one, 'a', 'b');
+  (one.box.lastChild as HTMLElement).focus();
+  write(one, 'a');
+  expect(holder()).toBe(one.box);
+  write(one, 'a', 'b');
+  expect(holder()).toBe(one.box.lastChild);
+  expect(one.box.hasAttribute('tabindex')).toBe(false);
+  write(one);
+  expect(holder()).toBe(one.box);
+  write(two, 'b');
+  one.list.clear();
+  expect(holder()).toBe(two.box.firstChild);
+  chart.destroy();
+  expect(seen).toEqual([]);
+});
+
 test.each(
   (['no canvas', 'a canvas mock'] as const).flatMap(env =>
     (
