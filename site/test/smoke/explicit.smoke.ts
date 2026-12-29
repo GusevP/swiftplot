@@ -57,19 +57,23 @@ for (const e of [...examples.values()].map(e => composed(e).definition)) {
     const errors = watch(page);
     await page.goto(`/examples/${e.id}`);
     await expectChartDrawn(page, page.locator(chart));
+    let shown: Buffer | undefined;
     for (const s of e.switches) {
       const before = {
-        chart: live ? undefined : await settledInView(page.locator(chart)),
+        chart: live ? undefined : (shown ?? (await settledInView(page.locator(chart)))),
         code: await page.locator(code).textContent(),
       };
+      shown = undefined;
       const control = page.locator(`[data-scope] form [name="${switchKey(s)}"]`);
       const other = s.kind === 'choice' ? s.values.find(v => v !== s.value)! : '';
       if (s.kind === 'boolean') await control.setChecked(!s.value);
       else if (s.values.length > 3) await control.selectOption(other);
       else await control.and(page.locator(`[value="${other}"]`)).check();
       await expect.poll(() => page.locator(code).textContent(), s.label).not.toEqual(before.code);
-      if (before.chart && !quiet(e.id, s))
-        expect((await settledInView(page.locator(chart))).equals(before.chart), s.label).toBe(false);
+      if (before.chart && !quiet(e.id, s)) {
+        shown = await settledInView(page.locator(chart));
+        expect(shown.equals(before.chart), s.label).toBe(false);
+      }
     }
     expect(errors).toEqual([]);
   });
