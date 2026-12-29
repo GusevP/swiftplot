@@ -4,7 +4,8 @@
 
 ### Added
 
-- `text` on line and area charts: each series' name and last value to the right of the plot, at the end of its line or the middle of its layer, once `import 'swiftplot/text'` is in the app. `text: true` writes both, `'name'` or `'value'` one, and `{ show, format }` sets how a value is written. The names stand in for the legend, light their series and hide it on a click; where they do not all fit, the legend is there as before. An x axis of numbers with no `domain` then ends at the last x. Without the import the chart is drawn as if `text` were left out, and says once what to import; `swiftplot/element/all` and the CDN files with the charts have it. The `text` of bars and the other charts needs no import.
+- Names at the ends of lines, in place of the legend: `text: true` on a line or an area chart writes each series' name and last value beside its line or its layer. Add `import 'swiftplot/text'` once in the app.
+- That `text` in detail: `true` writes both, `'name'` or `'value'` one, and `{ show, format }` sets how a value is written. The names light their series and hide it on a click; where they do not all fit, the legend is there as before. An x axis of numbers with no `domain` then ends at the last x. Without the import the chart is drawn as if `text` were left out, and says once what to import; `swiftplot/element/all` and the CDN files with the charts have it. The `text` of bars and the other charts needs no import.
 
 ### Fixed
 

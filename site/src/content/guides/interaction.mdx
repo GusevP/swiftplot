@@ -44,6 +44,10 @@ rest go behind "+N more".
 `onHiddenChange(hidden)` reports each change the legend makes. An automatic domain fits the series shown; `fit: 'all'`
 on an axis holds it still.
 
+On `lineChart` and `areaChart` the names can stand at the ends of the lines instead, and light and hide their series as the
+legend does: `text: true`, once `import 'swiftplot/text'` is in the app
+([Names at the ends of lines](/guides/default-look#names-at-the-ends-of-lines)).
+
 A series is focused while the pointer is on its legend entry, or on the series itself with `hoverFocus()`, or `hover()`, in `use`. Focus
 shows only with `dim` below 1: `dim: 0.3` draws the other series at that share of their opacity meanwhile. `hoverFocus()`
 needs no `tooltip()`; beside one, give it the same `mode` and `snap`. The charts from data, `mount()` and `<Plot>` come

@@ -1,6 +1,7 @@
 import areaStacked from './area-stacked';
 import areaCurves from './area-curves';
 import areaLongData from './area-long-data';
+import areaNames from './area-names';
 import barEmpty from './bar-empty';
 import barErrorBars from './bar-error-bars';
 import barFromRows from './bar-from-rows';
@@ -51,6 +52,7 @@ import histogram from './histogram';
 import landingFeatures from './landing-features';
 import lineAnnotated from './line-annotated';
 import lineBrush from './line-brush';
+import lineNames from './line-names';
 import lineNavigator from './line-navigator';
 import lineCompare from './line-compare';
 import lineFromRows from './line-from-rows';
@@ -92,6 +94,7 @@ export const examples = registry([
   axisTicks,
   legendRows,
   lineLabels,
+  lineNames,
   keyboardTable,
   lineBrush,
   lineNavigator,
@@ -106,6 +109,7 @@ export const examples = registry([
   areaStacked,
   areaLongData,
   areaCurves,
+  areaNames,
   lineBand,
   barFromRows,
   barGrouped,

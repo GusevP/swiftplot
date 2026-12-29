@@ -49,6 +49,8 @@ lineChart(document.getElementById('chart')!, { data: rows, loupe: true });
 
 A navigator, or range slider, draws the whole data small under the chart, with a window to drag and resize: `navigator: true`, once `import 'swiftplot/navigator'` is in the app ([how](https://swiftplot.dev/guides/interaction#navigator)).
 
+Names and last values at the ends of lines, or beside the layers of an area chart, in place of the legend: `text: true`, once `import 'swiftplot/text'` is in the app ([how](https://swiftplot.dev/guides/default-look#names-at-the-ends-of-lines)).
+
 Charts given the same `sync` share the pointer and, if asked, the zoom, once `import 'swiftplot/sync'` is in the app ([linked charts](https://swiftplot.dev/guides/interaction#linked-charts)).
 
 To stand a label or a button of your own on a bar, a dot or a cell, `import 'swiftplot/geometry'` and take `onGeometry`: `geometry.box(series, row)` is where the chart drew that row, in CSS pixels ([how](https://swiftplot.dev/guides/interaction#where-a-mark-drew-a-row)).

@@ -97,7 +97,7 @@ Every chart takes:
 | `colors` | `string[] \| { [id]: string }` | series colours, in order, CSS variables (`var(--x)`) too; a pie, a tree or a sankey takes one per part. Or an object by series id, a slice or a stage by its name, a sankey's node by its name and a tree's colour by the name of its top branch: one left out keeps its slot, and an id that nothing has does nothing; `histogramChart`, `boxPlotChart` and `candlestickChart` take a list only. Left out, `--swiftplot-color-1` to `-8` where set, else `palette` (`paletteDark` on the dark theme). `heatmapChart` uses `color` instead |
 | `theme` | `'auto' \| 'light' \| 'dark' \| Theme` | `'auto'` (default) follows the element's CSS `color-scheme`, then a marker on `<body>` or `<html>` (class `dark`/`light`, `data-theme`, `data-mantine-color-scheme`, `data-bs-theme`, `data-color-scheme`), then the system when the `color-scheme` allows both light and dark, else light; a change to those elements' attributes is followed with no `update`. Except with a `Theme` object, `--swiftplot-text`, `-muted`, `-grid`, `-surface` and `-border` replace those colours |
 | `tooltip` | `boolean \| { mode, title, value, text, snap, reach, missing, after, interval }` | default on. A title in bold, then a row per series: its label after a swatch of its colour, and its value on the right, the values lined up; on a chart whose dim eases it fades in and out with the dim, at once with `animate: false` or reduced motion. `false` takes away the box alone: the dim of `dim` and the line of `crosshair` stay, beside a tooltip of your own from `onHover`. An object of the options `tooltip()` takes replaces the chart's own text where it gives a function: on line, area, combo and upright bar `mode: 'x'`, `title` (also `{ prefix: 'N: ' }`, written before the chart's title), `value` (`null` leaves its row out), `snap` (also the row `sync` sends) and `after(x, series)`, rows put under the series', `series` being `{ label, y, axis, visible }` per series read there; on the other charts, on lying bars, and on upright bars as `mode: 'nearest'` or a `text` with no mode, `text(label, x, y, row)`, which returns a string or `{ title?, rows: { label, value }[] }`; on all `reach`, which the box alone takes, and `missing`, the value of a mark with none there (a line's gap, a radar's spoke, an error bar's row with no value; `null` leaves a line's row out, except a row of a line or an upright bar with both error bar ends the axis can draw and no value, which writes its ends alone, and writes an empty value in mode `'nearest'`); on line, bar and scatter `interval: { open, to, close, low, high }`, `open`, `to` and `close` the words round an error bar's ends in the box and the live region (`' ('`, `' – '`, `')'` by default), and `low` and `high` the table's headers of its two columns of ends (`'low'`, `'high'`). An option of the other mode throws, at build and in `update()` |
-| `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
+| `legend` | `boolean \| { toggle?, rows? }` | default on with two or more series or named parts; on a heatmap, the strip of its colours. On a line or an area chart, names at the ends of the lines take its place (`text`, below). Does nothing on `sankeyChart`, `treemapChart`, `sunburstChart` and on the charts of one series (`histogramChart`, `boxPlotChart`, `candlestickChart`) |
 | `animate` | `boolean \| { duration?, enter? }` | default on: marks are revealed on the first paint and move or cross-fade when the data changes, and the `dim` of a focus eases in over 150 ms and back after a 50 ms wait. `false` draws at once |
 | `dim` | `number \| false` | default `0.3`: the opacity of everything else while one series, or one part of a single series, is pointed at. `false` leaves it |
 | `a11y` | `boolean` | default on: Tab focuses the plot, the arrow keys step through the points and a live region reads the tooltip's text (see Keyboard and screen readers) |
@@ -107,7 +107,7 @@ Every chart takes:
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
 | `empty` | `string` | text in the middle of the frame while there is no data to draw |
-| `font` | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | the weight (1 to 1000, `'normal'` or `'bold'`), size (px) and style (`'normal'` or `'italic'`) of the chart's text, and of each kind of text as `{ weight, size, style }`: `tick` the tick text, a radar's and radial bars' category names and a radar's ring values; `axisTitle`; `dataLabel` the values on bars and stack totals, a pie's shares and the names in a treemap, sunburst, sankey or funnel; `legend`; `annotation` the text of rules and zones. A role's prop wins over `--swiftplot-{role}-font-{weight,size,style}` (`tick`, `axis-title`, `data-label`, `legend`, `annotation`), then the chart-wide prop, then `--swiftplot-font-{weight,size,style}`, then 12 px at 400, normal. Each kind of text is laid out in its font, so a bold tick widens its margin. The family is the page's, set in CSS. A role a chart has no text of is ignored. A donut's centre takes `center.font` and `--swiftplot-pie-center-font-*`; the `empty` text, the tooltip, the loupe and the table take the chart-wide font |
+| `font` | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | the weight (1 to 1000, `'normal'` or `'bold'`), size (px) and style (`'normal'` or `'italic'`) of the chart's text, and of each kind of text as `{ weight, size, style }`: `tick` the tick text, a radar's and radial bars' category names and a radar's ring values; `axisTitle`; `dataLabel` the values on bars and stack totals, a pie's shares and the names in a treemap, sunburst, sankey or funnel; `legend`, and the names at the ends of lines; `annotation` the text of rules and zones. A role's prop wins over `--swiftplot-{role}-font-{weight,size,style}` (`tick`, `axis-title`, `data-label`, `legend`, `annotation`), then the chart-wide prop, then `--swiftplot-font-{weight,size,style}`, then 12 px at 400, normal. Each kind of text is laid out in its font, so a bold tick widens its margin. The family is the page's, set in CSS. A role a chart has no text of is ignored. A donut's centre takes `center.font` and `--swiftplot-pie-center-font-*`; the `empty` text, the tooltip, the loupe and the table take the chart-wide font |
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
 | `focused` | `string \| string[] \| { ids, pin? } \| null` | the series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; `null` for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Line, area, bar, scatter, combo and radar only; the charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick) throw |
@@ -152,7 +152,8 @@ Every chart takes:
 | `fill` | `boolean \| gradient(...)` | line only: shade the area under each line, `true` a faint fade of its colour. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it |
 | `stack` | `boolean` | area and bar only; on bars not with `y2` |
 | `group` | `{ [seriesId]: string }`, or with `series` a field name | bar only, with `stack`: the stacks of the groups stand side by side in each category, one per group; a series in no group stacks alone. Not with `errorBars` or `y2`; with `color` each bar keeps its row's colour; a series whose rows name two groups throws |
-| `text` | `boolean \| (value, source) => string \| { format, at, rotate, overlap }` | bar only: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. An upright bar's labels too wide for their room are all turned -90, and where even that has no room none is written; a lying bar's are level, or none where a line is taller than the room: never one left out for a neighbour; with a built-in format the widest label is the wider of the value axis' two ends and the labels written, with a function the labels written alone. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none. An object writes as `true` does, with what it gives: `format`, a function of the value alone or number-format options written in the `locale`, else in en-US, as an axis' `format` takes; `at: 'cap'`, each label beyond the end of its bar's error bar farther from zero, a row without both ends and a chart without `errorBars` writing at the bar's end; `rotate`, from -90 to 90 degrees clockwise, a quarter turn standing on the bar's middle and another angle starting at the bar's end, or cap, and running away from it, one that would leave the chart written inside its bar, every label at that angle, 0 included, or none where two would meet; and `overlap: 'drop'`, the smaller value's label of two that meet left out, as on 0.17. Any other key throws, number-format options among them, which go under `format` |
+| `text` | `boolean \| (value, source) => string \| { format, at, rotate, overlap }` | on bars, with no import: writes each bar's value over it in its axis's `format`, else in the `locale`; a stack gets one, the net sum of its shown series. An upright bar's labels too wide for their room are all turned -90, and where even that has no room none is written; a lying bar's are level, or none where a line is taller than the room: never one left out for a neighbour; with a built-in format the widest label is the wider of the value axis' two ends and the labels written, with a function the labels written alone. A function makes the text from the value and the row's index in `data`, `undefined` for a stack or a cumulative bar with no row, and an empty string writes none. An object writes as `true` does, with what it gives: `format`, a function of the value alone or number-format options written in the `locale`, else in en-US, as an axis' `format` takes; `at: 'cap'`, each label beyond the end of its bar's error bar farther from zero, a row without both ends and a chart without `errorBars` writing at the bar's end; `rotate`, from -90 to 90 degrees clockwise, a quarter turn standing on the bar's middle and another angle starting at the bar's end, or cap, and running away from it, one that would leave the chart written inside its bar, every label at that angle, 0 included, or none where two would meet; and `overlap: 'drop'`, the smaller value's label of two that meet left out, as on 0.17. Any other key throws, number-format options among them, which go under `format` |
+| `text` | `boolean \| 'name' \| 'value' \| ('name' \| 'value')[] \| { show?, format? }` | on lines and areas (`lineChart`, `areaChart`), default off. Needs `import 'swiftplot/text'` once in the app, beside the charts' import; `swiftplot/element/all` and the CDN files with the charts have it, and without it a chart logs `text needs import 'swiftplot/text'` once and keeps its legend. Direct labels: each series' name and last value to the right of the plot, at the end of its line or the middle of its layer; `true` writes both. `format`, a function of the value or number-format options, writes the value; left out, the `format` of the series' y axis does. The names take the place of the legend, unless `legend` is `true` or an object, which shows both: they light their series on hover and hide it on a click, and a hidden one stays in its place, dimmed. With `'value'` the legend stays. All the names fit, or the legend stands instead (nothing, with one series or `legend: false`), and that choice stays until the size, the series or an option changes; a value too long for the room is cut, a name never. A series that ends before the others has a dashed line to its end. Zoomed in, the value is the last in view. An x axis of numbers with no `domain` ends at the last x of the data, not at a round number; a date axis does so anyway. With a `margin.right` of your own the names have to fit in it, and with a `y2` as well the legend always stands. `toBlob()` draws what the screen shows. Not on `comboChart`, `mount()`, `<Plot>` or `plot()` |
 | `color` | field name or `(row, i) => string` | bar only: each bar's own colour, a CSS colour, in place of its series'; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, not several y stacked; a series' legend swatch is the colour more than half of its bars show (a bar without its own counting as the series'), else an empty square outlined in the theme's `muted`; one series lists no legend |
 | `horizontal` | `boolean` | bar only: lays the bars down, the categories of `x` down the left, the first at the top, and the values of `y` along the bottom. `xAxis` then styles the values and `yAxis` the categories; rules and zones take a number as `x`, zoom and brush act on y, where category i sits at i counting from the top (from the bottom with `yAxis.reverse`, which turns the dodged series over too, and the legend lists them as they then stand from the top), and up and down arrows step the categories the way they point. Not with `y2` |
 | `maxBarWidth` | `number` | bar only, and a combo's bars: the most a bar may be across in px, its height when it lies; a wider one shrinks about the middle of its category, bars side by side together, so they stay touching and their error bars stay on them. A bar keeps a pixel. To put a node of your own on a bar, do not work its place out: read `geometry.box(series, row)` ("Where a mark drew a row") |
@@ -445,6 +446,7 @@ the same look in its own colours.
 | Bar width | `maxBarWidth` | none: 0.62 of the category for one series, 0.8 shared by several; on a `comboChart` over a number or date x, 0.6 of the smallest gap between rows | px, the most a bar is across | `barChart`, `comboChart` |
 | Grid lines | `grid` | `true`, the lines of the value axis | `true`, `false`, `'x'`, `'y'`, `'both'` | `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart`, `comboChart`, `boxPlotChart`, `heatmapChart` |
 | Axes | `xAxis`, `yAxis` | shown | `false` hides one, its ticks, title and grid | `lineChart`, `areaChart`, `barChart`, `scatterChart`, `histogramChart`, `candlestickChart`, `comboChart`, `boxPlotChart`, `heatmapChart` |
+| Names at the ends of lines | `text` | `false`: the legend names the series | `true`, `'name'`, `'value'`, `{ show, format }`; needs `import 'swiftplot/text'` (see Names at the ends of lines) | `lineChart`, `areaChart` |
 | A tile | `sparkline` | `false` | `true`, `{ last: true }` | `lineChart`, `areaChart` |
 | Legend | `legend` | on with two or more series | `true`, `false` | every chart |
 | Series colours | `colors`, `--swiftplot-color-1` to `--swiftplot-color-8` | `palette`, `paletteDark` on the dark theme | a list, or an object by series id; a list only on `histogramChart`, `boxPlotChart` and `candlestickChart`, of one colour; on `heatmapChart` a list too, which its ramp does not read: it starts from `--swiftplot-color-1`, and `color` gives another | every chart |
@@ -932,6 +934,29 @@ barChart(el, { data: rows, locale: 'de-DE', yAxis: { format: { style: 'currency'
 lineChart(el, { data: rows, locale: 'fr-FR' }); // time ticks and tooltip titles in French
 ```
 
+### Names at the ends of lines
+
+Direct labels: a label at the end of each line, with its name and last value, in place of the legend.
+
+```ts
+import { areaChart, lineChart } from 'swiftplot/charts';
+import 'swiftplot/text'; // once in the app; lines and areas need it, bars do not
+
+const rows = [
+  { year: '2024-01-01', wind: 28.5, solar: 14.9 },
+  { year: '2025-01-01', wind: 27.2, solar: 17.9 },
+];
+lineChart(document.getElementById('lines')!, { data: rows, text: true }); // "wind 27.2" at the end of its line
+areaChart(document.getElementById('areas')!, { data: rows, stack: true, text: 'name' }); // the name alone, beside the middle of its layer
+```
+
+- The names light their series on hover and hide it on a click; a hidden one stays in its place, dimmed.
+- All the names fit, or the chart shows its legend instead, as on a phone. Do not write code for that case.
+- Two charts one above the other line up with the same `xAxis.domain` and the same `margin`. The names have to fit in a
+  `margin.right` you give, or the legend shows.
+- Without the import the chart keeps its legend and logs `text needs import 'swiftplot/text'` once.
+- For words of your own on the plot, use the `text` of `rules` or `zones`.
+
 ### Labels on bars
 
 ```ts
@@ -980,7 +1005,7 @@ const blob = await toBlob(chart, { scale: 2 }); // scale: default devicePixelRat
 
 `toBlob` takes the handle of `plot()` or an easy chart, a `<swift-plot>` element, or a React or Vue ref typed
 `ChartRef` from `swiftplot` (`useRef<ChartRef>(null)`, `ref<ChartRef | null>(null)`). The PNG has the marks, axis
-text, rules and legend, not the tooltip, the table or overlay nodes, nor the `navigator`, whose room the plot takes; a
+text, rules, the legend and the names at the ends of lines, not the tooltip, the table or overlay nodes, nor the `navigator`, whose room the plot takes; a
 chart that shows one is printed as its animation ends. It rejects with `toBlob: no chart is mounted`
 (`null`, an unmounted ref) or `toBlob: this chart is not registered with this copy of swiftplot...` (destroyed, or made
 by another copy: import `toBlob` from the copy that made the chart). For a fixed size, mount a second chart off screen
@@ -1638,7 +1663,7 @@ On `lineChart`:
 | `<Tooltip cursor>` | `crosshair` | The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
 | `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
 | `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
-| `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot. |
+| `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot; on a line or an area chart `text: true` writes the names to its right instead. It needs `import 'swiftplot/text'` once in the app. |
 | `<CartesianGrid />` | `grid` | On by default with the horizontal lines; `'both'` adds the vertical ones. |
 | `<XAxis tickFormatter>` | `xAxis.format` | On numbers and dates; dates are written as `Jan 5` already. |
 | `<YAxis tickFormatter>` | `yAxis.format` | A function, or number format options such as `{ style: 'currency', currency: 'EUR' }`. |
@@ -1655,6 +1680,7 @@ On `lineChart`:
 | `<Line strokeWidth>` | `lineWidth` |  |
 | `<Line strokeDasharray>` | `dash`, `dashes` | `dash` for every line, `dashes` per series. |
 | `<Line stroke>` | `colors` | A list in the order of the series, or an object by series name. |
+| `<LabelList>` | `text` | `text: true` writes each line's name and last value at its end, not a number on each point. It needs `import 'swiftplot/text'` once in the app. |
 | `isAnimationActive` | `animate` |  |
 | `syncId` | `sync` | The same string on each chart links their pointers, and `{ key, view: true }` their zoom too. Rows meet by their x value, not by index, as `syncMethod="value"` does. Needs `import 'swiftplot/sync'` once in the app. |
 | `<Brush>` | `navigator`, `brush`, `zoom`, `view` | `navigator` is the strip under the chart, with a window to drag and resize; it needs `import 'swiftplot/navigator'` once in the app. `brush` marks out a range on the plot itself, reported to `onBrush`, and `zoom` and `view` zoom and pan the plot. |
@@ -1682,6 +1708,7 @@ On `areaChart`:
 | `<Area stackId>` | `stack` | Stacks every series of an axis. |
 | `<Area type>` | `curve` | `'monotone'` is `'smooth'`, the default; `'linear'`, Recharts' default, is `curve: 'linear'`. |
 | `<Area stroke fill>` | `colors` | One colour per series. |
+| `<LabelList>` | `text` | `text: true` writes each area's name and last value beside its right end, not a number on each point. It needs `import 'swiftplot/text'` once in the app. |
 
 #### What Recharts does that swiftplot does not
 
@@ -1691,9 +1718,9 @@ On `areaChart`:
 - The d3 curves other than straight, step-after and smooth, such as `'natural'`, `'basis'`, `'stepBefore'`, or `'step'`, which changes value halfway between points.
 - A log or custom scale on x in an easy chart: the explicit API, `plot()`, has a log x axis.
 - A line or an area laid on its side (`layout="vertical"`): only `barChart` takes `horizontal`.
-- Labels on the points of a line or an area (`<LabelList>`): `text` writes values on bars only.
+- A number on each point of a line or an area (`<LabelList>`): there `text` writes only the name and the last value of each series, at its end, once `import 'swiftplot/text'` is in the app.
 - `<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.
-- A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot.
+- A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.
 - A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.
 - A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 
@@ -1983,7 +2010,7 @@ On `lineChart`:
 | `plugins.tooltip.external` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring. |
 | `plugins.legend` | `legend` | On with two or more series, where Chart.js shows one for a single dataset too; a click hides or shows a series. |
 | `plugins.legend.onClick` | `hidden`, `onHiddenChange` |  |
-| `plugins.legend.position` | not yet | The legend sits in rows above the plot. |
+| `plugins.legend.position` | not yet | The legend sits in rows above the plot; on a line or an area chart `text: true` writes the names to its right instead. It needs `import 'swiftplot/text'` once in the app. |
 | `responsive` | not needed | The chart follows its container when `width` and `height` are left out; a number fixes either. |
 | `maintainAspectRatio` | not needed | The height comes from the container or `height`, not from the width. In plain JavaScript a container with no height of its own draws nothing until it gets one, so give it a height or pass `height`; the React and Vue components and the custom element are 300 px tall there. |
 | `layout.padding` | `margin` | swiftplot's `margin` holds the axis labels too, where Chart.js adds it outside them: leave it out to port, or add the labels' room to each side. A side left out is sized from its labels. |
@@ -2035,7 +2062,7 @@ On `areaChart`:
 - A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.
 - A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 - Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.
-- A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot.
+- A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.
 - A title and a subtitle drawn on the chart (`plugins.title`, `plugins.subtitle`): a heading in the page names the chart, and `description` is what assistive technology reads.
 - Easing and per-property animations (`animation.easing`, `animations`): `animate` takes a `duration` and how the marks enter.
 - Point styles other than a circle, square, triangle, star or four-point star, such as `'rectRot'`, `'cross'` or an image.
