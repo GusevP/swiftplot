@@ -1,0 +1,312 @@
+import { idOf } from '../chart.js';
+import { lead } from '../labels.js';
+import { middle, span, upTo } from '../marks/common.js';
+import { lastAt } from '../marks/lastDot.js';
+import { spread } from '../spread.js';
+import { faceIn, faceOf, fontInto, widest, type Font } from '../text.js';
+import type { Col, Feature, Internals, Margin, Mark, Reach, Resolved } from '../types.js';
+import { entriesIn } from './entries.js';
+import { keepRoom } from './room.js';
+
+/** From the plot to a stub, the stub, from it to the name, from the name to the value, and from that to the chart's edge. */
+const [GAP, STUB, INSET, SPACE, PAD] = [8, 10, 5, 4, 4];
+const DOT = 3;
+/** What a value has room for from the start, so that one that grows a little moves nothing. */
+const SLOT = '000000';
+const NONE = '—';
+
+/** A series' own rows before any stacking, one for each x of its mark. */
+export type EndRows = {
+  /** As plotted, in the marks' space: a row counts where this is finite. */
+  ys: Col;
+  /** The real values, which `format` writes. */
+  totals: Col;
+  format: (v: number) => string;
+};
+/** What the chart that makes the names knows, read again at each layout. */
+export type EndNames = {
+  /** By the id `hidden` uses. */
+  series: ReadonlyMap<string, EndRows>;
+  name: boolean;
+  value: boolean;
+  /** Whether the app gave `margin.left` and `margin.right`, which then stay exact: `reserve()` cannot tell. */
+  left?: boolean;
+  right?: boolean;
+  /** `rotate` of the x axis. */
+  rotate?: number;
+};
+
+type Row = { k: Mark; id: string; rows: EndRows; text: string };
+type Spot = { px: number; py: number; early: boolean };
+
+const ends = new WeakMap<Col, number>();
+const endOf = (y: Col) => {
+  let at = ends.get(y);
+  if (at === undefined) ends.set(y, (at = lastAt(y)));
+  return at;
+};
+
+/** The last row with a value between lo and hi, or -1. */
+const lastIn = (x: Col, y: Col, lo: number, hi: number) => {
+  let i = Math.min(upTo(x, hi) - 1, endOf(y));
+  while (x[i]! >= lo && !Number.isFinite(y[i])) i--;
+  return x[i]! >= lo ? i : -1;
+};
+
+/** Whether a smooth curve is drawn straight at v, as line() and area() draw a run of rows where two share a pixel column. */
+const straightAt = (chart: Internals, k: Mark, v: number) => {
+  const laid = chart.laid();
+  if (!laid || typeof (k.options as { curve?: unknown }).curve !== 'object') return false;
+  const [, , { lo, hi }, ox, kx] = laid.axes[0]!;
+  const [x, y] = [k.channels.x[0]!, k.channels.y.at(-1)!];
+  const past = k.type === 'line' ? 2 * k.overhang! * laid.density : 1;
+  const [from, to] = span(x, ox, kx, ox + lo * kx - past, ox + hi * kx + past, 2);
+  const joins = (i: number) => Math.round(ox + x[i]! * kx) === Math.round(ox + x[i - 1]! * kx);
+  const at = upTo(x, v) - 1;
+  for (let i = at; i > from && Number.isFinite(y[i - 1]); i--) if (joins(i)) return true;
+  for (let i = at + 1; i < to && Number.isFinite(y[i]); i++) if (joins(i)) return true;
+  return false;
+};
+
+/**
+ * Names and last values at the ends of a chart's lines and areas, in a column on the right of the plot, which act as the
+ * entries of a legend; internal to the easy charts. `read` gives what they are written from. `mark` draws nothing: it
+ * hands the feature the x axis in each layout, and goes after every other mark, as the first with a `reach` solves for all.
+ */
+export function endNames(read: () => EndNames, toggle = true): { mark: Mark; feature: Feature } {
+  let axis: Resolved | undefined;
+  const reach: Reach = {
+    edges: () => [
+      [[], []],
+      [[], []],
+    ],
+    // The margins as the core leaves them where no mark has a reach.
+    solve: (hold, _, on, w, g, free, low = [], high = []) => (on ? g : hold(w, g, free, low, high)),
+  };
+  const mark: Mark = {
+    type: 'endNames',
+    key: 'endNames',
+    color: 'none',
+    options: {},
+    points: 0,
+    backdrop: true,
+    channels: { x: [], y: [] },
+    places: [],
+    reach(x) {
+      axis = x;
+      return reach;
+    },
+    prepare: () => ({ paint() {} }),
+  };
+
+  const feature: Feature = chart => {
+    const { doc } = chart;
+    const box = chart.layer('div', 'inset:0');
+    const items = entriesIn(chart, box, toggle);
+    let built = '';
+    let made: { row: HTMLElement; value: HTMLElement; line: HTMLElement; dot: HTMLElement }[] = [];
+    /** By id, how far down the plot a series last shown asked for its name, as a share of the plot's height. */
+    let places = new Map<string, number>();
+    let last: { of: string; off: readonly string[]; asked: number[]; at: number[] } | undefined;
+    /** The name toggled last, which stays where it was clicked: its place in the list, what it asked for, and its middle. */
+    let held: { i: number; asked: number; at: number } | undefined;
+
+    const viewed = () => {
+      const [a, b] = chart.view().x;
+      return [Math.min(a, b), Math.max(a, b)] as const;
+    };
+
+    const spotsOf = (list: readonly Row[]): (Spot | undefined)[] => {
+      const [lo, hi] = viewed();
+      const drawn = new Map(chart.marks().map(k => [chart.origin(k), k]));
+      const past = list.map(({ k, rows }) => (drawn.has(k) ? k.channels.x[0]![endOf(rows.ys)] : undefined));
+      const latest = Math.max(...past.map(x => x ?? -Infinity));
+      return list.map(({ k }, i) => {
+        const [d, end] = [drawn.get(k), past[i]];
+        if (!d || end === undefined || end < lo) return undefined;
+        const x = Math.min(end, hi);
+        const s = d.sampleAtX!(x, straightAt(chart, d, x));
+        const y = typeof s === 'object' ? (s.band ? middle(s.y1, s.y2) : s.y2) : s;
+        const py = y === undefined ? NaN : chart.yPx(y, chart.yAxis(d));
+        return Number.isFinite(py) ? { px: chart.xPx(x), py, early: end < latest && end <= hi } : undefined;
+      });
+    };
+
+    const make = (list: readonly Row[], { name, value }: EndNames, high: number) => {
+      const add = (tag: 'div' | 'span', css: string, to?: HTMLElement) => {
+        const e = doc.createElement(tag);
+        e.style.cssText = css;
+        to?.append(e);
+        return e;
+      };
+      made = list.map(({ k, id }) => {
+        const color = chart.color(k.color);
+        const row = add(
+          'div',
+          `position:absolute;display:flex;align-items:center;white-space:nowrap;height:${high}px;line-height:${high}px`,
+        );
+        add(
+          'span',
+          `flex:none;width:${STUB}px;height:2px;margin-right:${INSET}px;background-color:${color}`,
+          row,
+        );
+        if (name) {
+          row.style.pointerEvents = 'auto';
+          add('span', 'flex:none', row).textContent = k.label!;
+          items.add(row, { id, group: k.group });
+        } else {
+          row.setAttribute('role', 'group');
+          row.setAttribute('aria-label', k.label!);
+        }
+        const text = add('span', 'min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700');
+        if (value) {
+          if (name) {
+            text.style.marginLeft = `${SPACE}px`;
+            row.append(' ');
+          }
+          row.append(text);
+        }
+        const dot = add(
+          'div',
+          `position:absolute;width:${2 * DOT}px;height:${2 * DOT}px;border-radius:50%;background-color:${color}`,
+        );
+        return { row, value: text, line: add('div', ''), dot };
+      });
+      return [...made.flatMap(e => [e.line, e.dot]), ...made.map(e => e.row)];
+    };
+
+    const place = (list: readonly Row[], given: EndNames, font: Font, high: number) => {
+      const { width: W, height: H } = chart.size();
+      const { top, right, bottom } = chart.margin();
+      const tall = H - top - bottom;
+      const off = chart.hidden();
+      const spots = spotsOf(list);
+
+      const of = JSON.stringify([W, H, list.map(r => r.id)]);
+      const { off: was = [] } = last ?? {};
+      const turned = list.flatMap(({ id }, i) => (off.includes(id) === was.includes(id) ? [] : [i]));
+      if (last?.of !== of) held = undefined;
+      else if (turned.length) {
+        const [i] = turned as [number];
+        held = turned.length > 1 ? undefined : { i, asked: last.asked[i]!, at: last.at[i]! };
+      }
+
+      places = new Map(
+        list.map(({ id }, i) => [
+          id,
+          off.includes(id) ? (places.get(id) ?? Infinity) : ((spots[i]?.py ?? Infinity) - top) / tall,
+        ]),
+      );
+      const asked = list.map(({ id }, i) => (held?.i === i ? held.asked : top + places.get(id)! * tall));
+      const at = spread(asked, high, top, H - bottom, held && [held.i, held.at]);
+      last = { of, off: [...off], asked, at };
+
+      fontInto(box.style, font === chart.font() ? undefined : font);
+      const { muted } = chart.theme();
+      const key = JSON.stringify([
+        given.name,
+        given.value,
+        high,
+        list.map(({ k, id }) => [id, k.group, k.label, chart.color(k.color)]),
+      ]);
+      if (key !== built) {
+        built = key;
+        items.fill(() => make(list, given, high));
+      }
+      const from = W - right + GAP;
+      made.forEach(({ row, value, line, dot }, i) => {
+        const [{ id, text }, spot, y] = [list[i]!, spots[i], at[i]!];
+        if (value.textContent !== text) value.textContent = text;
+        Object.assign(row.style, {
+          left: `${from}px`,
+          top: `${y - high / 2}px`,
+          width: `${right - GAP}px`,
+          ...(!given.name && { opacity: off.includes(id) ? '0.4' : '' }),
+        });
+        // Half a pixel, as a value at the end of its axis can come out a rounding error past the plot.
+        const seen = spot && spot.py > top - 0.5 && spot.py < H - bottom + 0.5 ? spot : undefined;
+        // Two names at one height stand just half a line from it, give or take a rounding error.
+        if (seen && (seen.early || Math.abs(y - seen.py) > high / 2 + 1e-6))
+          lead(line, [seen.px, seen.py, from, y], muted, seen.early ? 'dashed' : 'solid');
+        else line.style.cssText = 'display:none';
+        dot.style.display = seen?.early ? '' : 'none';
+        if (seen) [dot.style.left, dot.style.top] = [`${seen.px - DOT}px`, `${seen.py - DOT}px`];
+      });
+      items.mark();
+    };
+
+    /** Keeps the first x label on the chart, by the core's own rule, as a wider right side moves its tick to the left. */
+    const refit = (m: Margin, rotate = 0) => {
+      const { width: W } = chart.size();
+      const tick = chart.font('tick');
+      const { lo, hi, ticks } = axis!;
+      const cos = Math.cos((rotate * Math.PI) / 180);
+      for (const { value, label } of rotate ? ticks : ticks.slice(0, 1)) {
+        const u = (value - lo) / (hi - lo || 1);
+        const half = rotate
+          ? (rotate < 0 ? tick.width(label) * cos : 0) + (8 * tick.size) / 12
+          : tick.width(label) / 2 + (4 * chart.font().size) / 12;
+        if (u < 1) m.left = Math.max(m.left, (half - u * (W - m.right)) / (1 - u));
+      }
+    };
+
+    const settle = keepRoom(chart, 'right', {
+      candidates() {
+        const given = read();
+        const { series, name, value } = given;
+        const [lo, hi] = viewed();
+        const list = chart.listed().flatMap((k): Row[] => {
+          const id = idOf(k);
+          const rows = id === undefined ? undefined : series.get(id);
+          if (!rows || k.label === undefined || (k.type !== 'line' && k.type !== 'area')) return [];
+          const v = value ? rows.totals[lastIn(k.channels.x[0]!, rows.ys, lo, hi)] : undefined;
+          return [{ k, id: id!, rows, text: Number.isFinite(v) ? String(rows.format(v!)) : NONE }];
+        });
+        if (!list.length) return [];
+        const font = chart.font('legend');
+        const bold = font.in(font.family, font.size, faceOf(700, faceIn(font).style));
+        const high = (16 * font.size) / 12;
+        const names = name
+          ? widest(
+              list.map(r => r.k.label!),
+              font.width,
+            )
+          : 0;
+        const values = value ? widest([SLOT, ...list.map(r => r.text)], bold.width) : 0;
+        const column = Math.ceil(GAP + STUB + INSET + names + (name && value ? SPACE : 0) + values + PAD);
+        return [
+          {
+            widen(m) {
+              if (given.right) return;
+              m.right = Math.max(m.right, column);
+              if (!given.left && axis) refit(m, given.rotate);
+            },
+            fits: () => true,
+            commit: () => place(list, given, font, high),
+          },
+        ];
+      },
+      clear() {
+        if (!built) return;
+        built = '';
+        last = held = undefined;
+        made = [];
+        items.clear();
+      },
+    });
+
+    return {
+      update() {
+        settle();
+        box.style.color = chart.theme().text;
+        items.update();
+      },
+      letGo: items.letGo,
+      destroy() {
+        items.destroy();
+        box.remove();
+      },
+    };
+  };
+  return { mark, feature };
+}
