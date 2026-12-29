@@ -273,7 +273,7 @@ lineChart(el, { data: rows, x: 'time', loupe: { size: [240, 200] } });
 The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/loupe'` is in the app, so a
 chart without one carries none of its code; without the import a `loupe` given logs that it needs it and the chart
 shows its tooltip alone. `swiftplot/element/all` and the CDN files with the charts have it. `loupe()` from
-`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.7 KB gzip to a
+`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.6 KB gzip to a
 page with `lineChart` and 6.4 to one with `barChart`, which already has the bars a loupe can draw.
 
 <GuideExample id="line-loupe" />
