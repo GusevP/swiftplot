@@ -44,6 +44,8 @@ const HOST = `<!doctype html>
   </body>
 </html>`;
 
+// In one worker: two would write and read the same dist/viewer.html at once.
+test.describe.configure({ mode: 'default' });
 let viewer: string;
 test.beforeAll(() => {
   execFileSync(process.execPath, [fileURLToPath(new URL('build.mjs', example))]);

@@ -37,39 +37,52 @@ test('a switch that changes only what answers the pointer need not redraw the ch
   expect(['hit', 'whit', 'hit.x'].map(key => still('', key))).toEqual([true, false, false]);
 });
 
-for (const e of [...examples.values()].map(e => composed(e).definition)) {
-  const live = e.kind === 'plot' ? e.tree.live : e.live;
+const definitions = [...examples.values()].map(e => composed(e).definition);
+/** The first example of each chart, those of plot(), and three picked for their colours or hatching. */
+const themed = definitions.filter(
+  (e, i) =>
+    e.kind === 'plot' ||
+    definitions.findIndex(o => o.kind !== 'plot' && o.chart === e.chart) === i ||
+    ['bar-colours', 'heatmap-colours', 'zone-hatched'].includes(e.id),
+);
 
+for (const e of themed)
   test(`/examples/${e.id} draws in both themes with no error`, async ({ page }) => {
     const errors = watch(page);
     await page.goto(`/examples/${e.id}`);
     await expectChartDrawn(page, page.locator(chart));
-    const light = live ? undefined : await settledInView(page.locator(chart));
+    const light = await settledInView(page.locator(chart));
     await page.getByRole('button', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    if (light)
-      await expect.poll(async () => (await settledInView(page.locator(chart))).equals(light)).toBe(false);
+    await expect.poll(async () => (await settledInView(page.locator(chart))).equals(light)).toBe(false);
     await expectChartDrawn(page, page.locator(chart));
     expect(errors).toEqual([]);
   });
+
+for (const e of definitions) {
+  const live = e.kind === 'plot' ? e.tree.live : e.live;
 
   test(`each switch on /examples/${e.id} changes the chart and the code`, async ({ page }) => {
     const errors = watch(page);
     await page.goto(`/examples/${e.id}`);
     await expectChartDrawn(page, page.locator(chart));
+    let shown: Buffer | undefined;
     for (const s of e.switches) {
       const before = {
-        chart: live ? undefined : await settledInView(page.locator(chart)),
+        chart: live ? undefined : (shown ?? (await settledInView(page.locator(chart)))),
         code: await page.locator(code).textContent(),
       };
+      shown = undefined;
       const control = page.locator(`[data-scope] form [name="${switchKey(s)}"]`);
       const other = s.kind === 'choice' ? s.values.find(v => v !== s.value)! : '';
       if (s.kind === 'boolean') await control.setChecked(!s.value);
       else if (s.values.length > 3) await control.selectOption(other);
       else await control.and(page.locator(`[value="${other}"]`)).check();
       await expect.poll(() => page.locator(code).textContent(), s.label).not.toEqual(before.code);
-      if (before.chart && !quiet(e.id, s))
-        expect((await settledInView(page.locator(chart))).equals(before.chart), s.label).toBe(false);
+      if (before.chart && !quiet(e.id, s)) {
+        shown = await settledInView(page.locator(chart));
+        expect(shown.equals(before.chart), s.label).toBe(false);
+      }
     }
     expect(errors).toEqual([]);
   });

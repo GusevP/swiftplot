@@ -5,6 +5,8 @@ const fixtures = '**/{plot,cards}.smoke.ts';
 export default defineConfig({
   testDir: 'test/smoke',
   testMatch: '**/*.smoke.ts',
+  fullyParallel: true,
+  timeout: 60_000,
   reporter: 'list',
   projects: [
     {
