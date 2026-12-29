@@ -348,7 +348,8 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         const names = name
           ? widest(
               list.map(r => r.k.label!),
-              font.width,
+              // Drawn text cuts the value beside it where it is wider than an estimate of its digits.
+              font.in(font.family).width,
             )
           : 0;
         const before = GAP + STUB + INSET + names + (name && value ? SPACE : 0);

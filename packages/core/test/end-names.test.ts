@@ -194,6 +194,36 @@ test('the column is as wide as the parts it writes, and as the longest value onc
   );
 });
 
+test.each([undefined, 18])(
+  'names and values of digits alone have all the width they are drawn in, with a legend font size of %s',
+  size => {
+    const el = host();
+    // Its digits are wider than the 7/12 em that plain numbers are estimated at.
+    el.style.fontFamily = 'monospace';
+    const values = ['12,234,567', '9,876,543', '1'];
+    const n = named(
+      { 2022: [1, 2, 0], 2024: [1, 2, 1], '+1.5 %': [1, 2, 2] },
+      {
+        el,
+        format: v => values[v]!,
+        options: { width: 640, use: size ? [fonts({ legend: { size } })] : [] },
+      },
+    );
+    const pen = document.createElement('canvas').getContext('2d')!;
+    const wide = (face: string, s: string) => {
+      pen.font = `${face}${size ?? 12}px monospace`;
+      return pen.measureText(s).width;
+    };
+    expect(wide('', '2022')).toBeGreaterThan((4 * 7 * (size ?? 12)) / 12);
+    expect(n.c.margin().right).toBe(Math.ceil(31 + wide('', '+1.5 %') + wide('700 ', values[0]!)));
+    expect(n.rows()).toHaveLength(3);
+    for (const row of n.rows()) {
+      const value = row.lastElementChild!;
+      expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+    }
+  },
+);
+
 test('a margin the app gave stays exact, and another keeps the first x label on the chart', () => {
   // The first tick stands inside the plot, so a wider right side moves its label to the left.
   const x: Axis = {
