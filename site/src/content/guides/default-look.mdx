@@ -80,10 +80,10 @@ other charts need no import. See it on [five lines](/examples/line-names) and on
 - **The legend.** The names do its work: point at one to light its series, click it to hide the series. A hidden series
   keeps its name in place, dimmed, and a second click brings it back. `legend: true` shows the legend as well, and with
   `text: 'value'` it stays. With `legend: { toggle: false }` a click hides nothing.
-- **No room.** All the names fit, or the chart shows the legend it has without `text`, as it often does on a phone. No
-  name is left out or shortened. A value too long for the room is cut, but the name beside it never is. The names stay as
-  long as they fit; once the legend has taken over, it stays until the size, the series or an option changes. A chart that
-  has no legend without `text`, such as one with one series, `sparkline` or `legend: false`, then shows neither.
+- **No room.** All the names fit, or the chart shows the legend it has without `text`, if any, as it often does on a
+  phone. No name is left out or shortened. A value too long for the room is cut, but the name beside it never is. The
+  names stay as long as they fit; once they have given way, they stay away until the size, the series or an option
+  changes.
 - **A series that ends early** has its name on the right with the others, and a dashed line to its real end.
 - **Zoomed in**, the value is the last one in view, or a dash where the series has none there.
 - **The end of the x axis.** With `text` an axis of numbers ends at the last x of the data, not at the next round number,
