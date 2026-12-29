@@ -956,7 +956,8 @@ test.each(LOUPE_MAKERS)(
     expect([tip.parentElement, tip.style.opacity]).toEqual([el.firstElementChild, '0']);
     await wait(260);
     expect([tip, loupeBox(el)].map(boxShows)).toEqual([true, true]);
-    expect([tip.style.opacity, wrap.style.opacity]).toEqual(['1', '1']);
+    // The fade starts two frames after the hover, which a busy machine draws later than the wait.
+    await expect.poll(() => [tip.style.opacity, wrap.style.opacity]).toEqual(['1', '1']);
   },
 );
 
