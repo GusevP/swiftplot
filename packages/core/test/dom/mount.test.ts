@@ -81,7 +81,10 @@ import {
   tipRowsOf,
 } from '../helpers.js';
 import { captures } from '../../src/chart.js';
-import type { Internals } from '../../src/types.js';
+import { entriesIn } from '../../src/features/entries.js';
+import { legendOf } from '../../src/features/legend.js';
+import { keepRoom } from '../../src/features/room.js';
+import type { Feature, Internals } from '../../src/types.js';
 import { isDark, rgbaOf } from '../../src/paint.js';
 
 type Loose = (el: HTMLElement, props: object) => { update(p: object): void; destroy(): void };
@@ -482,6 +485,43 @@ test('a dashed line and one dashed from an x are made and updated without a canv
   const c = plot(el, { ...SIZE, marks: lines(2), use: [legend()] });
   c.update({ marks: lines(3) });
   expect(el.querySelector<HTMLElement>('span > span')!.style.borderBottom).toContain('dashed');
+  c.destroy();
+  expect(seen).toEqual([]);
+});
+
+test('a legend that gives way to names hands them its keyboard focus and takes it back, with nothing laid out', () => {
+  const seen = errors();
+  const el = host();
+  let fits = false;
+  const button = document.createElement('button');
+  const names: Feature = c => {
+    const box = c.layer('div');
+    const list = entriesIn(c, box, true);
+    const settle = keepRoom(c, 'right', {
+      candidates: () => [
+        {
+          widen: m => void (m.right += 50),
+          fits: () => fits,
+          commit: () => list.fill(() => (list.add(button, { id: 'a', group: 'a' }), [button])),
+        },
+      ],
+      clear: () => list.clear(),
+    });
+    return { update: settle, destroy: list.destroy };
+  };
+  const marks = [line({ label: 'a', x: [0, 1], y: [0, 1], color: 'red' })];
+  const c = plot(el, { ...SIZE, marks, use: [legendOf({}, true), names] });
+  const entry = () => el.querySelector<HTMLElement>('span[role=button]');
+  entry()!.focus();
+  expect(document.activeElement).toBe(entry());
+  fits = true;
+  c.update({});
+  expect(entry()).toBeNull();
+  expect(document.activeElement).toBe(button);
+  fits = false;
+  c.update({});
+  expect(button.isConnected).toBe(false);
+  expect(document.activeElement).toBe(entry());
   c.destroy();
   expect(seen).toEqual([]);
 });

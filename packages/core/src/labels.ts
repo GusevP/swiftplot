@@ -17,6 +17,17 @@ export const CROWD = Symbol('crowd');
 export type Crowd = { slot: number; ends: number; lying: boolean; fixed: boolean; turned?: Label };
 type Crowded = Label & { [CROWD]?: Crowd };
 
+/** Makes an empty box the straight line from (x1, y1) to (x2, y2), in CSS pixels. */
+export const lead = (
+  line: HTMLElement,
+  [x1, y1, x2, y2]: readonly [number, number, number, number],
+  color: string,
+  style: 'solid' | 'dashed' = 'solid',
+) => {
+  const long = Math.hypot(x2 - x1, y2 - y1);
+  line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px ${style} ${color};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+};
+
 type Corner = [number, number];
 type Rect = { l: number; t: number; r: number; b: number };
 type Box = Rect & {
@@ -244,10 +255,8 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           if (!k.leader) return { ...k, el };
           const lines = [];
           for (let j = 2; j < k.leader.length; j += 2) {
-            const [x1, y1, x2, y2] = k.leader.slice(j - 2, j + 2) as [number, number, number, number];
             const line = doc.createElement('div');
-            const long = Math.hypot(x2 - x1, y2 - y1);
-            line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px solid ${k.muted};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+            lead(line, k.leader.slice(j - 2, j + 2) as [number, number, number, number], k.muted!);
             lines.push(line);
           }
           return { ...k, el, lines };

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Sizes
+
+- Limits raised by the room on the right of the plot that names at the ends of lines will take, and by what they share with the legend (its pointing, clicks, keys and keyboard focus), in bytes gzipped: `area-chart` 77,965 → 78,555, `bar-chart` 80,051 → 80,606, `box-plot-chart` 57,013 → 57,623, `candlestick-chart` 57,680 → 58,243, `combo-chart` 86,351 → 86,893, `funnel-chart` 52,198 → 52,785, `heatmap-chart` 53,491 → 54,062, `histogram-chart` 61,322 → 61,867, `line-chart` 79,157 → 79,746, `pie-chart` 53,205 → 53,759, `radar-chart` 51,755 → 52,307, `radial-bar-chart` 51,333 → 51,912, `sankey-chart` 56,525 → 57,102, `scatter-chart` 74,660 → 75,215, `sunburst-chart` 52,027 → 52,587, `treemap-chart` 52,216 → 52,786, `line-bar-charts` 87,302 → 87,856, `all-charts` 114,034 → 114,609, `cdn/swiftplot.js` 97,823 → 98,399, `cdn/swiftplot.charts.js` 139,763 → 140,300 and `cdn/swiftplot.charts.global.js` 139,793 → 140,348. `plot-line` is unchanged.
+
 ## 0.24.0 - 2026-12-29
 
 ### Behaviour that changes

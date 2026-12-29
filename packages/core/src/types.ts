@@ -741,8 +741,9 @@ export type Internals = {
    */
   revealed(progress: number): [number, number][];
   /**
-   * Keeps room above or below the plot: `space` adds the CSS pixels it needs to the margin's top or bottom. It is
-   * called on every layout, with the plot's width; it must be cheap and measure nothing.
+   * Keeps room around the plot: `space` adds the CSS pixels it needs to the margins. It is called on every layout, with
+   * the plot's width; it must be cheap and measure nothing on the page. A layout may run twice and choose otherwise,
+   * so it only decides: what it chose is put on the page in the feature's update().
    * One slot, whose last caller wins.
    */
   reserve(space: (margin: Margin, width: number) => void): void;
