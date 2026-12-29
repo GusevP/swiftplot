@@ -415,6 +415,51 @@ test.each([
   ['plot()', plot],
   ['mount()', mount],
 ] as const)(
+  'names from a spec() keep to the margin %s has, which a spec() without one leaves as it is',
+  (_, draw) => {
+    const seen = (el: HTMLElement) => [
+      rowsIn(el).map(e => [e.textContent, e.style.left, e.style.width]),
+      listed(el),
+      [...el.querySelectorAll('div')].filter(e => /^19\d\d$/.test(e.textContent)).map(e => e.style.left),
+    ];
+    const spec = (chart: Loose, props: object) => chart.spec({ ...base, text: true, ...props });
+    for (const [, chart] of CHARTS)
+      // The dots of `points` size the margins of all marks, where they are drawn.
+      for (const props of [{}, { points: { r: 8 } }]) {
+        const next = spec(chart, props);
+        const given = (margin: object | undefined) => {
+          const el = uiHost();
+          draw(el, { ...next, margin } as never);
+          return seen(el);
+        };
+        expect(given(undefined)[0]).toHaveLength(2);
+        for (const [margin, names] of [
+          [{ right: 40 }, []],
+          [{ right: 0 }, []],
+          [{ right: 140 }, BOTH],
+          [{ left: 90 }, BOTH],
+          [{ left: 0, right: 140 }, BOTH],
+        ] as const) {
+          const el = uiHost();
+          const c = draw(el, spec(chart, { ...props, margin }) as never);
+          expect([named(el), seen(el)]).toEqual([names, given(margin)]);
+          c.update(next as never);
+          expect([named(el), seen(el)]).toEqual([names, given(margin)]);
+          c.update({ margin: undefined });
+          expect(seen(el)).toEqual(given(undefined));
+          c.update({ margin });
+          expect([named(el), seen(el)]).toEqual([names, given(margin)]);
+          c.update(spec(chart, { ...props, margin: { right: 160 } }) as never);
+          expect(seen(el)).toEqual(given({ right: 160 }));
+        }
+      }
+  },
+);
+
+test.each([
+  ['plot()', plot],
+  ['mount()', mount],
+] as const)(
   'two series on %s have a legend where their names do not fit, though the first spec() had one series',
   (_, draw) => {
     for (const [, chart] of CHARTS)

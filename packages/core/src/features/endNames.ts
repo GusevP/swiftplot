@@ -31,11 +31,9 @@ export type EndNames = {
   series: ReadonlyMap<string, EndRows>;
   name: boolean;
   value: boolean;
-  /** Whether the app gave this side of `margin`, which then stays exact: `reserve()` cannot tell. */
+  /** Whether the app gave this side of `margin`: a choice between names and the legend holds for one height of it. */
   top?: boolean;
-  right?: boolean;
   bottom?: boolean;
-  left?: boolean;
   /** `rotate` of the x axis. */
   rotate?: number;
   /** The second y axis, where the chart has one that is not hidden, and whether it writes a title. */
@@ -45,7 +43,12 @@ export type EndNames = {
 };
 
 /** The options of the mark, by which the names follow the marks a chart is given, where its features stay as they were. */
-type Carried = { read: () => EndNames; axis: () => Resolved | undefined };
+type Carried = {
+  read: () => EndNames;
+  axis: () => Resolved | undefined;
+  /** Whether the left and the right margin are the chart's to size, as a side the app gave stays exact. */
+  free: () => readonly boolean[];
+};
 
 type Row = { k: Mark; id: string; rows: EndRows; text: string };
 type Spot = { px: number; py: number; early: boolean };
@@ -93,24 +96,33 @@ const straightAt = (chart: Internals, k: Mark, v: number) => {
 /**
  * Names and last values at the ends of a chart's lines and areas, in a column on the right of the plot, which act as the
  * entries of a legend; internal to the easy charts. `read` gives what they are written from, again at each layout. `mark`
- * draws nothing: it hands `read` and the x axis of each layout to the feature of its chart, which another call may have
- * made, and goes after every other mark, as the first with a `reach` solves for all.
+ * draws nothing: it hands `read`, the x axis and the free sides of each layout to the feature of its chart, which
+ * another call may have made, and goes after every other mark, as the first with a `reach` solves for all.
  */
 export function endNames(read: () => EndNames, toggle = true): { mark: Mark; feature: Feature } {
   let axis: Resolved | undefined;
+  let free: readonly boolean[] = [];
   const reach: Reach = {
-    edges: () => [
-      [[], []],
-      [[], []],
-    ],
+    // Asked where another mark's reach solves for all.
+    edges(on, _, sides = free) {
+      if (!on) free = sides;
+      return [
+        [[], []],
+        [[], []],
+      ];
+    },
     // The margins as the core leaves them where no mark has a reach.
-    solve: (hold, _, on, w, g, free, low = [], high = []) => (on ? g : hold(w, g, free, low, high)),
+    solve(hold, _, on, w, g, sides, low = [], high = []) {
+      if (on) return g;
+      free = sides;
+      return hold(w, g, sides, low, high);
+    },
   };
   const mark: Mark = {
     type: 'endNames',
     key: 'endNames',
     color: 'none',
-    options: { read, axis: () => axis } satisfies Carried,
+    options: { read, axis: () => axis, free: () => free } satisfies Carried,
     points: 0,
     backdrop: true,
     channels: { x: [], y: [] },
@@ -322,15 +334,18 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
     };
 
     const widen = (m: Margin, given: EndNames, width: number) => {
-      if (given.right) return;
+      const on = carried()!;
+      const [left, right] = on.free();
+      if (!right) return;
       m.right = given.y2 ? m.right + width : Math.max(m.right, width + PAD);
-      const axis = carried()!.axis();
-      if (!given.left && axis) refit(m, axis, given.rotate);
+      const axis = on.axis();
+      if (left && axis) refit(m, axis, given.rotate);
     };
 
     const settle = keepRoom(chart, 'right', {
       candidates(own) {
-        const given = carried()?.read();
+        const on = carried();
+        const given = on?.read();
         // A picture keeps what the screen shows, whatever its own plot has room for, and the width of the column.
         if (pictured.get(chart.root)) {
           if (!shown || !given) return [];
@@ -345,7 +360,9 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         }
         asked = undefined;
         if (!given) return [];
-        const { y2, right: exact, radius = 0 } = given;
+        const { y2, radius = 0 } = given;
+        const [leftFree, rightFree] = on!.free();
+        const exact = !rightFree;
         const [lo, hi] = chart.view().x;
         // Beside a given right margin the core does not measure the text of a second axis, so its end is not known.
         const list = lo > hi || (y2 && exact) ? [] : listOf(given);
@@ -369,7 +386,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
           W,
           H,
           [y2, radius],
-          (['top', 'right', 'bottom', 'left'] as const).map(side => given[side] && own[side]),
+          [given.top && own.top, exact && own.right, given.bottom && own.bottom, !leftFree && own.left],
           [font.css, names, slot, tick.css, tick.width(SLOT), chart.font('axisTitle').css],
           list.map(({ k, id }) => [id, k.label, chart.yAxis(k)]),
         ];

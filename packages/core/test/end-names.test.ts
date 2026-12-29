@@ -96,7 +96,6 @@ function named(ys: Record<string, Col>, given: Given = {}) {
     series: rowsOf(ys, given.totals),
     name: true,
     value: true,
-    left: true,
     ...given.names,
   };
   const ends = endNames(() => now, given.toggle);
@@ -234,17 +233,17 @@ test('a margin the app gave stays exact, and another keeps the first x label on 
   };
   const y = { ...FRAME.y, hidden: true };
   for (const rotate of [undefined, -45, 45]) {
-    const made = (margin: Partial<Margin>, names: Given['names']) => {
+    const made = (margin: Partial<Margin>) => {
       const options = { width: 600, margin, x: { ...x, rotate }, y };
-      return named({ Germany: [1, 2, 3] }, { el: uiHost(), names: { rotate, ...names }, options });
+      return named({ Germany: [1, 2, 3] }, { el: uiHost(), names: { rotate }, options });
     };
-    const free = made({}, { left: false });
+    const free = made({});
     const { left, right } = free.c.margin();
     // What the core alone gives where the right margin is that one from the start.
-    const core = made({ right }, { left: true, right: true });
+    const core = made({ right });
     expect(left).toBeCloseTo(core.c.margin().left, 6);
-    expect(made({ left: 20 }, { left: true }).c.margin()).toMatchObject({ left: 20, right });
-    expect(made({ right: 150 }, { left: false, right: true }).c.margin().right).toBe(150);
+    expect(made({ left: 20 }).c.margin()).toMatchObject({ left: 20, right });
+    expect(made({ right: 150 }).c.margin().right).toBe(150);
   }
 });
 
@@ -880,7 +879,7 @@ test('a given right margin holds the planned column or the legend stands, and al
   const made = (right: number, names: Given['names'] = {}, options: Partial<Options> = {}) =>
     named(ys, {
       el: uiHost(),
-      names: { right: true, ...names },
+      names,
       format: () => '1,234,567,890',
       options: { margin: { ...FRAME.margin, right }, use: [fallback], ...options },
     });
@@ -1082,7 +1081,6 @@ test('where the remembered width no longer fits, a value has the width it needs 
       { a: [1, 2, 5] },
       {
         el: uiHost(),
-        names: { left: false },
         format: v => (v === 5 ? long : now),
         options: { width: 320, margin: { top: 10, bottom: 10 }, y: { ...y, tickPadding: left } },
       },
@@ -1128,7 +1126,6 @@ test('the widest room comes back after ticks crowded it out or cut a value, and 
       { a: [1, most, 5] },
       {
         el: uiHost(),
-        names: { left: false },
         format: v => (v === 5 ? long : now),
         options: { width: 320, margin: { top: 10, bottom: 10 }, y, use: [legendOf({}, false)] },
       },
@@ -1234,7 +1231,6 @@ const reformatted = (format: Formatted['format'], width = 900, focused?: string)
       ),
       name: true,
       value: true,
-      left: true,
     };
   });
   const marks = [
@@ -1417,7 +1413,7 @@ test('above a navigator a PNG keeps the names, also where its wider ticks leave 
   const [margin, y] = [{ top: 10, bottom: 10 }, growing('W'.repeat(20))];
   const n = named(
     { a: [1, 2, 5], b: [1, 2, 8] },
-    { el, names: { left: false }, options: { margin, y, use: [fallback, navigator()] } },
+    { el, options: { margin, y, use: [fallback, navigator()] } },
   );
   const [was, right] = [domOf(el), n.c.margin().right];
   expect(standing(n)).toBe('names');
@@ -1434,7 +1430,7 @@ test('above a navigator a PNG keeps the names, also where its wider ticks leave 
 });
 
 test.each([
-  ['a given right margin', { right: true }, { margin: { ...FRAME.margin, right: 120 } }],
+  ['a given right margin', {}, { margin: { ...FRAME.margin, right: 120 } }],
   ['a second axis with a title', { y2: { titled: true } }, { y2: { ...Y2, label: 'Second axis' } }],
 ] as const)(
   'above a navigator a PNG of a chart with %s has the column of the screen',
@@ -1556,7 +1552,6 @@ test.each([
       { alpha: [1, 2, 5], beta: [1, 2, 8] },
       {
         el,
-        names: { left: false },
         options: {
           margin: { top: 10, bottom: 10 },
           y: growing('W'.repeat(22)),

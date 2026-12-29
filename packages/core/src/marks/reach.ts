@@ -30,7 +30,7 @@ export const solve: Solve = (hold, reaches, axis, w, [a0, b0], free, low = [], h
   const run = (near: Span[]) => {
     // An edge at the far end binds no margin on its own side, and on a hull it would hide those below it.
     const hulls = reaches.flatMap(r => {
-      const [l, h] = r.edges(axis, near);
+      const [l, h] = r.edges(axis, near, free);
       return l[0].length || h[0].length ? [[hullOf(l, 0), hullOf(h, 1)]] : [];
     });
     const more: Parameters<Hold>[5] = hulls.length
