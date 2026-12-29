@@ -1,7 +1,7 @@
 import { context } from '../blank.js';
 import { corners } from '../marks/common.js';
 import { fontInto, numberText } from '../text.js';
-import type { Feature, Swatch } from '../types.js';
+import type { Feature, Mark, Swatch } from '../types.js';
 import { entriesIn, type Entry } from './entries.js';
 import { keepRoom } from './room.js';
 
@@ -62,35 +62,16 @@ export function legendOf({ toggle = true, rows: cap }: LegendOptions, yields = f
       // One pass over the marks. A mark's own entries come before its strip of colours, and a
       // mark with either is not also listed by its label.
       const entries: Listed[] = [];
-      const ramps: { label?: string; table: Uint32Array; lo: number; hi: number }[] = [];
+      const ramps: Mark[] = [];
       const listed = new Set<string>();
       const hidden = chart.hidden();
-      const drawn = (s: Swatch | undefined) => {
-        const outline = s?.outline ?? (s?.fill === 'none' ? chart.theme().muted : undefined);
-        return s && { ...s, outline: outline && chart.color(outline) };
-      };
       chart.listed().forEach((k, at) => {
         const id = k.group ?? k.label;
-        k.entries?.forEach((e, row) =>
-          entries.push({
-            ...e,
-            color: chart.color(e.swatch?.fill ?? e.color),
-            swatch: drawn(e.swatch),
-            id,
-            part: [at, row],
-          }),
-        );
-        if (k.ramp && (id === undefined || !hidden.includes(id)))
-          ramps.push({ label: k.label, ...k.ramp(context(chart.canvas)) });
+        k.entries?.forEach((e, row) => entries.push({ ...e, id, part: [at, row] }));
+        if (k.ramp && (id === undefined || !hidden.includes(id))) ramps.push(k);
         if (k.entries || k.ramp || k.label === undefined || id === undefined || listed.has(id)) return;
         listed.add(id);
-        entries.push({
-          label: k.label,
-          color: chart.color(k.swatch?.fill ?? k.color),
-          swatch: drawn(k.swatch),
-          id,
-          group: k.group,
-        });
+        entries.push({ label: k.label, color: k.color, swatch: k.swatch, id, group: k.group });
       });
       // By default entries and strips share one budget of rows; a strip left out goes behind "+N more",
       // which needs a row of entries to sit in.
@@ -120,38 +101,53 @@ export function legendOf({ toggle = true, rows: cap }: LegendOptions, yields = f
         rows.at(-1)!.push(e);
         used += (used && GAP) + wide(e);
       }
-      // A strip is described by a few of its colours, which is also all the page is given of them.
-      const strips = ramps.map(r => ({
-        label: r.label,
-        ends: ends(r.lo, r.hi, numberText(chart.locale())),
-        colors: [0, 51, 102, 153, 204, 255].map(i => {
-          const p = r.table[i]!;
-          return `rgb(${p & 255},${(p >> 8) & 255},${(p >> 16) & 255})`;
-        }),
-      }));
-      const unlisted = [
-        ...rest.map(e => e.label),
-        ...strips.splice(kept).map(s => s.label ?? s.ends.join('–')),
-      ];
+      const over = () => rest.length + ramps.length - kept;
       const last = rows.at(-1)!;
-      while (unlisted.length && last.length > 1 && used + GAP + textWidth(more(unlisted.length)) > width) {
+      while (over() && last.length > 1 && used + GAP + textWidth(more(over())) > width) {
         const out = last.pop()!;
-        unlisted.unshift(out.label);
+        rest.unshift(out);
         used -= GAP + wide(out);
       }
-      if (!entries.length && !unlisted.length) rows.length = 0;
-      const lines = rows.length + strips.length;
+      if (!entries.length && !over()) rows.length = 0;
+      const lines = rows.length + kept;
       const commit = () => {
+        // Colours are read here only: a CSS variable not yet known is resolved by an element put on the page.
+        const inked = rows.map(row =>
+          row.map(({ color, swatch: s, ...e }) => {
+            const outline = s?.outline ?? (s?.fill === 'none' ? chart.theme().muted : undefined);
+            return {
+              ...e,
+              color: chart.color(s?.fill ?? color),
+              swatch: s && { ...s, outline: outline && chart.color(outline) },
+            };
+          }),
+        );
+        // A strip is described by a few of its colours, which is also all the page is given of them.
+        const strips = ramps.map(k => {
+          const { table, lo, hi } = k.ramp!(context(chart.canvas));
+          return {
+            label: k.label,
+            ends: ends(lo, hi, numberText(chart.locale())),
+            colors: [0, 51, 102, 153, 204, 255].map(i => {
+              const p = table[i]!;
+              return `rgb(${p & 255},${(p >> 8) & 255},${(p >> 16) & 255})`;
+            }),
+          };
+        });
+        const unlisted = [
+          ...rest.map(e => e.label),
+          ...strips.splice(kept).map(s => s.label ?? s.ends.join('–')),
+        ];
         box.style.left = `${left}px`;
         box.style.top = '4px';
         box.style.width = `${width}px`;
         fontInto(box.style, font === chart.font() ? undefined : font);
-        const key = JSON.stringify([rows, unlisted, strips, high]);
+        const key = JSON.stringify([inked, unlisted, strips, high]);
         if (key !== built) {
           built = key;
           cut?.disconnect();
           items.fill(() => [
-            ...rows.map((row, r) => {
+            ...inked.map((row, r) => {
               const line = doc.createElement('div');
               line.style.cssText = `display:flex;gap:${GAP}px;height:${high}px;align-items:center;white-space:nowrap;overflow:hidden`;
               const capped = r === rows.length - 1 && unlisted.length > 0;

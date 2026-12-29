@@ -146,7 +146,9 @@ export function entriesIn(chart: Internals, box: HTMLElement, toggle: boolean) {
       if (id !== undefined) {
         const next = [...shared.lists].flatMap(l => (l === list ? [] : (itemOf(l, id) ?? [])))[0];
         const plot = [...root.children].find(e => e.getAttribute('aria-roledescription') === 'chart');
-        (next ?? (plot as HTMLElement | undefined))?.focus({ preventScroll: true });
+        const to = next ?? (plot as HTMLElement | undefined) ?? root;
+        if (to === root) root.tabIndex = -1;
+        to.focus({ preventScroll: true });
       }
       shown.clear();
       box.replaceChildren();

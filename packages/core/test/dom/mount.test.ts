@@ -522,6 +522,12 @@ test('a legend that gives way to names hands them its keyboard focus and takes i
   c.update({});
   expect(button.isConnected).toBe(false);
   expect(document.activeElement).toBe(entry());
+  fits = true;
+  c.update({});
+  fits = false;
+  c.update({ marks: [line({ x: [0, 1], y: [0, 1], color: 'red' })] });
+  expect(entry()).toBeNull();
+  expect(document.activeElement).toBe(el.firstElementChild);
   c.destroy();
   expect(seen).toEqual([]);
 });

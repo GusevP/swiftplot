@@ -4476,6 +4476,61 @@ test('a width that is refused leaves the page, the focus and the margins as they
   expect(document.activeElement).toBe(b);
 });
 
+test("a legend measured beside a refused width puts nothing on the page for its colours' variables, and resolves them once it stands", () => {
+  const el = host();
+  const vars = { fill: '#010203', edge: '#040506', part: '#070809', rim: '#0a0b0c', far: '#0d0e0f' };
+  for (const [name, color] of Object.entries(vars)) el.style.setProperty(`--${name}`, color);
+  const [a, b, c] = three();
+  const marks: Mark[] = [
+    { ...a!, swatch: { fill: 'var(--fill)', outline: 'var(--edge)' } },
+    { ...b!, entries: [{ label: 'part', color: 'var(--part)', swatch: { outline: 'var(--rim)' } }] },
+    {
+      ...c!,
+      ramp(ctx) {
+        ctx!.fillStyle = 'var(--far)';
+        const [red, green, blue] = [1, 3, 5].map(i =>
+          parseInt((ctx!.fillStyle as string).slice(i, i + 2), 16),
+        );
+        const pixel = 0xff000000 + (blue! << 16) + (green! << 8) + red!;
+        return { table: new Uint32Array(256).fill(pixel), lo: 0, hi: 1 };
+      },
+    },
+  ];
+  const seen = new MutationObserver(() => {});
+  seen.observe(el, { childList: true, subtree: true });
+  const writes: MutationRecord[][] = [];
+  const refused: Feature = chart => ({
+    update: keepRoom(chart, 'right', {
+      candidates: () => {
+        seen.takeRecords();
+        return [
+          {
+            widen: m => void (m.right += 90),
+            fits: () => (writes.push(seen.takeRecords()), false),
+            commit: () => {},
+          },
+        ];
+      },
+      clear() {},
+    }),
+    destroy() {},
+  });
+  plot(el, { ...frame, width: 300, height: 300, margin: undefined, marks, use: [refused, legend()] });
+  seen.disconnect();
+  expect(writes.length).toBeGreaterThan(0);
+  expect(writes.flat()).toEqual([]);
+  const looks = entriesOf(el).map(e => {
+    const { backgroundColor, borderColor } = (e.firstElementChild as HTMLElement).style;
+    return [backgroundColor, borderColor];
+  });
+  expect(looks).toEqual([
+    ['rgb(1, 2, 3)', 'rgb(4, 5, 6)'],
+    ['rgb(7, 8, 9)', 'rgb(10, 11, 12)'],
+  ]);
+  const strip = [...el.querySelectorAll('span')].find(s => s.style.backgroundImage)!;
+  expect(strip.style.backgroundImage).toContain('rgb(13, 14, 15)');
+});
+
 test('a legend beside names is measured at the width they leave: one pixel less wraps it', () => {
   const marks = three();
   const own = fitted({ marks }).c;
@@ -4556,6 +4611,31 @@ test('a keyboard focus goes with its series from the names to the legend and bac
   turn(false);
   turn(true);
   expect(document.activeElement).toBe(field);
+});
+
+test('without a11y() the keyboard focus of a series that the legend leaves out stays on the chart, which is no tab stop', () => {
+  let fits = true;
+  const right = namesOf([60], () => fits);
+  const marks = Array.from({ length: 60 }, (_, i) =>
+    line({ x: [0, 10], y: [0, 1], color: RED, label: `series ${i}` }),
+  );
+  const { el, c, chart } = fitted({ marks, use: [right.names, legendOf({}, true)] });
+  const turn = (to: boolean) => {
+    fits = to;
+    chart.update({});
+  };
+  right.items()[0]!.focus();
+  turn(false);
+  expect(document.activeElement).toBe(entriesOf(el)[0]);
+  turn(true);
+  expect(c.root.hasAttribute('tabindex')).toBe(false);
+  right.items()[59]!.focus();
+  turn(false);
+  expect(moreOf(el)).toBeTruthy();
+  expect(document.activeElement).toBe(c.root);
+  expect(c.root.tabIndex).toBe(-1);
+  turn(true);
+  expect(document.activeElement).toBe(c.root);
 });
 
 test('names and a legend share one hover: it goes from one to the other, and ends with what it was on', () => {
