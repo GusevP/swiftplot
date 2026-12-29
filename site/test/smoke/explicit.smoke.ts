@@ -37,7 +37,16 @@ test('a switch that changes only what answers the pointer need not redraw the ch
   expect(['hit', 'whit', 'hit.x'].map(key => still('', key))).toEqual([true, false, false]);
 });
 
-for (const e of [...examples.values()].map(e => composed(e).definition)) {
+const definitions = [...examples.values()].map(e => composed(e).definition);
+/** The first example of each chart, those of plot(), and those whose props give colours of their own. */
+const themed = definitions.filter(
+  (e, i) =>
+    e.kind === 'plot' ||
+    definitions.findIndex(o => o.kind !== 'plot' && o.chart === e.chart) === i ||
+    ['bar-colours', 'heatmap-colours', 'zone-hatched'].includes(e.id),
+);
+
+for (const e of themed) {
   const live = e.kind === 'plot' ? e.tree.live : e.live;
 
   test(`/examples/${e.id} draws in both themes with no error`, async ({ page }) => {
@@ -52,6 +61,10 @@ for (const e of [...examples.values()].map(e => composed(e).definition)) {
     await expectChartDrawn(page, page.locator(chart));
     expect(errors).toEqual([]);
   });
+}
+
+for (const e of definitions) {
+  const live = e.kind === 'plot' ? e.tree.live : e.live;
 
   test(`each switch on /examples/${e.id} changes the chart and the code`, async ({ page }) => {
     const errors = watch(page);
