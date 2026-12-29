@@ -30,6 +30,7 @@ import {
   dates,
   defined,
   featuresOf,
+  FITTED,
   install,
   linear,
   on,
@@ -48,11 +49,10 @@ import {
   bandTitle,
   bySeries,
   colorsFor,
-  formatter,
-  numberOptions,
   numbersIn,
   perSeries,
   lazy,
+  textFormat,
   topDown,
   valueText,
 } from './defaults.js';
@@ -79,6 +79,7 @@ import type {
 import {
   aligned,
   columns,
+  LAST_RADIUS,
   LINE_WIDTH,
   PREVIOUS,
   whole,
@@ -121,7 +122,7 @@ type XyProps = Axes &
     radius?: number;
     hoverColor?: string;
     yAxis?: ScatterProps<undefined>['yAxis'];
-    text?: BarProps<undefined>['text'];
+    text?: BarProps<undefined>['text'] | LineProps<undefined>['text'];
     horizontal?: boolean;
     loupe?: LineProps<undefined>['loupe'];
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -510,6 +511,8 @@ export function xy(
     hoverColorOf(name, hoverColor);
     const shaped = checkText?.(name, p.text);
     const pts = checkPoints?.(name, p.points);
+    const written =
+      kind === 'line' || kind === 'area' ? registry.text?.(name, p.text, p.locale, memo) : undefined;
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = isBar ? p.color : undefined;
     const group = (boxed ? p.group : undefined) ?? undefined;
@@ -591,7 +594,10 @@ export function xy(
         ? band({ ...named, categories, ...keys })
         : ax.kind === 'time'
           ? dates(xa, ax.label, zone)
-          : linear(xa, ax.label);
+          : linear(
+              written && xa.domain === undefined ? { ...xa, domain: written.domain(placed) } : xa,
+              ax.label,
+            );
     const numeric = valueAxis(name, kind, p, 'yAxis', ay, !!ay.categories);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const down =
@@ -641,11 +647,11 @@ export function xy(
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
-    const written = isBar ? p.text : undefined;
+    const barText = isBar ? (p.text as BarProps<undefined>['text']) : undefined;
     const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
     const labels: Drawing['labels'] = shaped
-      ? ((numberOptions(format) ? formatter(`${name}: text.format`, format, p.locale, memo) : format) ?? true)
-      : (written as Exclude<typeof written, BarText>);
+      ? (textFormat(name, format, p.locale, memo) ?? true)
+      : (barText as Exclude<typeof barText, BarText>);
     const ids = ys.map(r => r.name);
     // Read here and not by assign(), so a change of an entry's hit keeps the fields and their sort.
     const ownHit = (i: number) => {
@@ -838,6 +844,17 @@ export function xy(
             lastDots!(prior ? ys.slice(0, 1) : ys, colors, stacked),
           )
         : [];
+    const legend = p.legend as Exclude<typeof p.legend, boolean>;
+    const placing = written?.place({
+      margin: p.margin,
+      rotate: p.xAxis?.rotate,
+      y2: p.y2Axis === FITTED ? undefined : y2,
+      radius: pts?.r ?? (ends.length && LAST_RADIUS),
+      toggle: legend?.toggle,
+      ys,
+      totals,
+      formatOn,
+    });
     const rowed = kind === 'line' || kind === 'area' || combo;
     const timed = (key: string, locale: Base['locale']) =>
       memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
@@ -961,6 +978,10 @@ export function xy(
       ...shown,
       ...(column && { crosshair: false, columns: true }),
       ...(rowed && { rows: true }),
+      ...(written && {
+        names: [written.name, written.value, legend?.toggle],
+        yields: written.name && p.legend === undefined,
+      }),
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
     };
@@ -972,7 +993,10 @@ export function xy(
       // A combo's bars already number their rows as the data does.
       return (combo && barred(i)) || ys[i]!.rows;
     };
-    const adopt = () => void (ref.current = text);
+    const adopt = () => {
+      ref.current = text;
+      placing?.adopt();
+    };
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
     const valueAt = (id: string, row: number | undefined, v: number) =>
@@ -1074,12 +1098,15 @@ export function xy(
         x,
         y,
         ...(y2 && { y2 }),
-        marks: under.length || over.length || ends.length ? [...under, ...marks, ...over, ...ends] : marks,
+        marks:
+          under.length || over.length || ends.length || placing
+            ? [...under, ...marks, ...over, ...ends, ...(placing && ys.length ? [placing.mark] : [])]
+            : marks,
       },
       ...((lying || ay.categories) && { down }),
       ...(!lying && !s.length && { openX: true }),
       features,
-      texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat],
+      texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat, written?.format],
       text: said,
       rowKey: v => ref.current!.rowKey(v),
       rowOf: (m, row) => {
@@ -1102,6 +1129,7 @@ export function xy(
           said,
           () => ref.current!.order,
           features.table && said.mode === 'x' ? readX(true) : undefined,
+          placing?.feature,
         );
         if (features.brush)
           drawn.push(

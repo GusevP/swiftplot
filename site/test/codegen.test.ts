@@ -121,6 +121,26 @@ test("a loupe prints import 'swiftplot/loupe' after the chart's own import in ea
   expect(text(code('js', loupe, none, lineDefaults))).toContain('loupe: { size: [240, 200], parts: [] },');
 });
 
+test("text prints import 'swiftplot/text' on a line and an area, whose names need it, and not on bars, whose text is their own", () => {
+  const entries = (chart: 'lineChart' | 'areaChart' | 'barChart', own: object) =>
+    text(
+      code(
+        'js',
+        { ...lineZoom, chart, props: { ...(lineZoom as EasyExample).props, ...own } } as EasyExample,
+        {},
+        {},
+      ),
+    )
+      .split('\n')
+      .filter(l => l.startsWith("import 'swiftplot/"));
+  for (const chart of ['lineChart', 'areaChart'] as const) {
+    expect(entries(chart, { text: true })).toEqual(["import 'swiftplot/text';"]);
+    expect(entries(chart, { text: false })).toEqual([]);
+    expect(entries(chart, {})).toEqual([]);
+  }
+  expect(entries('barChart', { text: true })).toEqual([]);
+});
+
 test("the site colours are the light theme's --c1, --c2 and --c3", () => {
   const light = /:root \{([^}]*)\}/.exec(tokens)![1]!;
   expect(['--c1', '--c2', '--c3'].map(c => new RegExp(`${c}: (#[0-9a-f]{6});`).exec(light)?.[1])).toEqual(

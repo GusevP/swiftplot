@@ -520,6 +520,25 @@ type Points = {
   /** A dot on each row with a value, in its series' colour: `true` for circles of radius 3, or `{ r, shape }`, the radius in CSS pixels and the glyph; on a combo, on its lines only. The dots answer no pointer and hide and dim with their series; a glyph other than a circle shows in the legend on an area, or on a line with no `dash`. An `r` that is not a number of 0 or more, or another `shape`, throws. @default false */
   points?: boolean | { r?: number; shape?: DotShape };
 };
+type EndPart = 'name' | 'value';
+export type EndText = {
+  /** What is written: `'name'`, `'value'` or a list of them, each once; `false` writes nothing. Left out, both. */
+  show?: false | EndPart | readonly EndPart[];
+  /** The text of a value, as an axis's `format`: a function of the value alone, or number-format options written in the `locale`, else in en-US; the `format` of the series' own axis when left out. */
+  format?: ((value: number) => string) | Intl.NumberFormatOptions;
+};
+type TextAtEnds = {
+  /**
+   * Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of
+   * its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`.
+   * Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an
+   * object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others
+   * has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then
+   * ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text`
+   * imported once in the app. @default false
+   */
+  text?: boolean | EndPart | readonly EndPart[] | EndText;
+};
 type LineWidth = {
   /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 2 */
   lineWidth?: number;
@@ -584,6 +603,7 @@ export type LineProps<D> = {
   PointerHit &
   LineWidth &
   Points &
+  TextAtEnds &
   Sparkline &
   Compare & {
     /** Shades the area under each line down to the bottom of the plot: `true` for a faint fade of its colour, or a gradient. Left out, a chart of one series has the fade, unless it has `compare`, `y2` or `lineWidth: 0`; `false` removes it. @default one series */
@@ -608,6 +628,7 @@ export type AreaProps<D> = {
   Curve &
   PointerHit &
   Points &
+  TextAtEnds &
   Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges. @default false */
     stack?: boolean;

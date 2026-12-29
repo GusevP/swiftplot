@@ -1711,6 +1711,33 @@
       "props": { "data": [1, 2, 3], "navigator": { "height": 24 } }
     },
     {
+      "chart": "line",
+      "props": {
+        "data": [
+          { "x": 1, "a": 1, "b": 2 },
+          { "x": 3, "a": 2, "b": 1 }
+        ],
+        "x": "x",
+        "text": true
+      }
+    },
+    {
+      "chart": "line",
+      "props": { "data": [1, 2, 3], "text": "name" }
+    },
+    {
+      "chart": "area",
+      "props": { "data": [1, 2, 3], "text": ["value", "name"] }
+    },
+    {
+      "chart": "area",
+      "props": { "data": [1, 2, 3], "text": { "show": ["value"], "format": { "style": "percent" } } }
+    },
+    {
+      "chart": "line",
+      "props": { "data": [1, 2, 3], "text": { "show": false } }
+    },
+    {
       "chart": "histogram",
       "props": { "data": [1, 2, 2, 3], "navigator": true }
     },
@@ -1785,6 +1812,28 @@
     "dashes with true": {
       "chart": "line",
       "props": { "data": [1, 2], "dashes": [true] }
+    },
+    "line text in words of its own": { "chart": "line", "props": { "data": [1, 2], "text": "Germany" } },
+    "area text with a share": { "chart": "area", "props": { "data": [1, 2], "text": ["name", "share"] } },
+    "line text at a place it does not have": {
+      "chart": "line",
+      "props": { "data": [1, 2], "text": { "at": "end" } }
+    },
+    "line text with true under show": {
+      "chart": "line",
+      "props": { "data": [1, 2], "text": { "show": true } }
+    },
+    "line text with a format as a word": {
+      "chart": "line",
+      "props": { "data": [1, 2], "text": { "format": "percent" } }
+    },
+    "text on a combo": {
+      "chart": "combo",
+      "props": { "data": [{ "x": 1, "a": 1 }], "x": "x", "lines": "a", "text": true }
+    },
+    "text on a scatter": {
+      "chart": "scatter",
+      "props": { "data": [{ "x": 1, "a": 1 }], "x": "x", "y": "a", "text": true }
     },
     "bar text with number-format options outside format": {
       "chart": "bar",
@@ -2764,6 +2813,19 @@
       }
     ],
     "invalid": {
+      "line text with an empty list": { "chart": "line", "props": { "data": [1, 2], "text": [] } },
+      "area text with a part named twice": {
+        "chart": "area",
+        "props": { "data": [1, 2], "text": ["name", "name"] }
+      },
+      "line text with an empty list under show": {
+        "chart": "line",
+        "props": { "data": [1, 2], "text": { "show": [] } }
+      },
+      "area text with a part named twice under show": {
+        "chart": "area",
+        "props": { "data": [1, 2], "text": { "show": ["value", "value"] } }
+      },
       "an error bar cap over 100% on bars": {
         "chart": "bar",
         "props": {

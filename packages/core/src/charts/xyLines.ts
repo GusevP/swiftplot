@@ -12,14 +12,16 @@ import { blended, gradient } from '../paint.js';
 import { stack } from '../transforms.js';
 import type { Col, DotShape, Mark } from '../types.js';
 import { calendar } from '../zone.js';
-import { defined, easyChart } from './build.js';
+import { defined, easyChart, unloaded } from './build.js';
 import { DAY } from '../timeTitle.js';
 import { asChart } from './defaults.js';
 import { list, type Series } from './fields.js';
-import type { LineProps } from './types.js';
+import type { Build } from './controller.js';
+import type { EndText, LineProps } from './types.js';
 import { xy } from './xy.js';
 import {
   columns,
+  LAST_RADIUS,
   LINE_WIDTH,
   PREVIOUS,
   type Drawing,
@@ -188,7 +190,7 @@ const lastDots = (ys: Series[], colors: string[], stacked: boolean): Mark[] =>
       yAxis: r.yAxis,
       x: r.x,
       y: r.y,
-      r: 3,
+      r: LAST_RADIUS,
       at,
     });
     return [decorOn(o, stacked)];
@@ -284,11 +286,25 @@ export const lineParts: Parts = {
 };
 export const areaParts: Parts = { draw: drawArea, ...dotted };
 
+/** Tells once a chart that `text` was given without its import, which writes it and checks all but its type. */
+const withText =
+  <P extends { text?: unknown }>(name: string, build: Build<P>): Build<P> =>
+  (p, context) => {
+    const { text } = p;
+    if (text != null && !['boolean', 'string', 'object'].includes(typeof text))
+      throw new TypeError(
+        `${name}: text takes true, false, 'name', 'value', a list of them or { show, format }`,
+      );
+    const b = build(p, context);
+    if (text && (text as EndText).show !== false) unloaded(name, 'text', context);
+    return b;
+  };
+
 export const lineChart = /* @__PURE__ */ easyChart(
   'line',
-  /* @__PURE__ */ xy('lineChart', 'line', lineParts),
+  /* @__PURE__ */ withText('lineChart', /* @__PURE__ */ xy('lineChart', 'line', lineParts)),
 );
 export const areaChart = /* @__PURE__ */ easyChart(
   'area',
-  /* @__PURE__ */ xy('areaChart', 'area', areaParts),
+  /* @__PURE__ */ withText('areaChart', /* @__PURE__ */ xy('areaChart', 'area', areaParts)),
 );

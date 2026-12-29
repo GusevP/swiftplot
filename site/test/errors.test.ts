@@ -18,10 +18,12 @@ import {
   tooltip,
 } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import guide from '../../llms-full.txt?raw';
 import { assign, type Family, type FieldProps } from '../../packages/core/src/charts/fields';
+import { registry } from '../../packages/core/src/charts/registry';
 import { source, type Data } from '../../packages/core/src/charts/source';
+import { textAtEnds } from '../../packages/core/src/charts/xyNames';
 import { chartNames, type ChartName } from '../src/examples/define';
 import { byChart, errorsFor, table, xyOnly } from '../src/reference/errors';
 
@@ -213,6 +215,10 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   'text.<name> is not an option': () => ({ text: { colour: 1 } }),
   'text.format takes a function or number-format options': () => ({ text: { format: 'percent' } }),
   "text.at takes 'end' or 'cap'": () => ({ text: { at: 'top' } }),
+  "text takes true, false, 'name', 'value', a list of them or { show, format }": () => ({ text: 1 }),
+  "text takes 'name', 'value' or a list of them, each once": () => ({ text: 'share' }),
+  "text.show takes false, 'name', 'value' or a list of them, each once": () => ({ text: { show: [] } }),
+  'text.<name> is not an option. Pass show or format.': () => ({ text: { at: 'end' } }),
   'text.rotate takes -90 to 90': () => ({ text: { rotate: 91 } }),
   "text.overlap takes 'drop'": () => ({ text: { overlap: 'hide' } }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
@@ -420,6 +426,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "sync needs import 'swiftplot/sync'": () => ({ sync: 'a' }),
   "loupe needs import 'swiftplot/loupe'": () => ({ loupe: true }),
   "navigator needs import 'swiftplot/navigator'": () => ({ navigator: true }),
+  "text needs import 'swiftplot/text'": () => ({ text: true }),
   "onGeometry needs import 'swiftplot/geometry'": () => ({ onGeometry() {} }),
 };
 
@@ -429,7 +436,16 @@ const logged = new Set([
   "sync needs import 'swiftplot/sync'",
   "loupe needs import 'swiftplot/loupe'",
   "navigator needs import 'swiftplot/navigator'",
+  "text needs import 'swiftplot/text'",
   "onGeometry needs import 'swiftplot/geometry'",
+]);
+
+// Thrown on a line or an area only once `import 'swiftplot/text'` is there, which would leave none to be logged as missing.
+const written = new Set([
+  'text.format takes a function or number-format options',
+  "text takes 'name', 'value' or a list of them, each once",
+  "text.show takes false, 'name', 'value' or a list of them, each once",
+  'text.<name> is not an option. Pass show or format.',
 ]);
 
 // A mark's own error, which no chart's props can reach.
@@ -609,6 +625,7 @@ const names: Record<string, string> = {
   'there is no field of text left for <name>': 'target',
   'is named twice in <name>': 'lines',
   'text.<name> is not an option': 'colour',
+  'text.<name> is not an option. Pass show or format.': 'at',
 };
 
 const first: readonly ChartName[] = ['lineChart', 'areaChart', 'barChart', 'scatterChart'];
@@ -662,6 +679,10 @@ describe('the errors of each chart', () => {
       expect(error).toHaveBeenCalledWith(expect.stringContaining(message));
       error.mockRestore();
       return;
+    }
+    if (written.has(message)) {
+      registry.text = textAtEnds;
+      onTestFinished(() => void delete registry.text);
     }
     const made =
       marks[message] ??

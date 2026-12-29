@@ -679,7 +679,11 @@ the fields with their kinds and says which prop to pass.
 | bar | `text takes true, false, a function or { format, at, rotate, overlap }` | a `text` that is a non-empty string, a number other than 0 or `NaN`, a list or another value, with rows or without; `''`, 0 and `NaN` write no labels | pass one of those, or leave it out |
 | bar | `text takes number-format options under format` | a number-format option, such as `maximumFractionDigits`, given in `text` itself, as 0.17 took it, with rows or without | move it under `format`: `text: { format: { maximumFractionDigits: 0 } }` |
 | bar | `text.<name> is not an option` | a key of `text` other than `format`, `at`, `rotate` and `overlap`, with rows or without | leave it out, or pass `format`, `at`, `rotate` or `overlap` |
-| bar | `text.format takes a function or number-format options` | a `text.format` that is a string, a number or another value, with rows or without | pass a function of the value, or number-format options |
+| line, area, bar | `text.format takes a function or number-format options` | a `text.format` that is a string, a number or another value, with rows or without; on a line or an area once `import 'swiftplot/text'` is in the app | pass a function of the value, or number-format options |
+| line, area | `text takes true, false, 'name', 'value', a list of them or { show, format }` | a `text` that is a number, a function or another value that is not a boolean, a string, a list or an object, with rows or without, at build or in `update()` | pass one of those, or leave it out |
+| line, area | `text takes 'name', 'value' or a list of them, each once`, `text.show takes false, 'name', 'value' or a list of them, each once` | a `text` or `text.show` with another word, such as `'share'` or a text of your own, an empty list or a part named twice, or a `text.show` of `true`, with rows or without, once `import 'swiftplot/text'` is in the app | pass `'name'`, `'value'` or both in a list; `text: true` writes both; words of your own go in the `text` of `rules` or `zones` |
+| line, area | `text.<name> is not an option. Pass show or format.` | a key of `text` other than `show` and `format`, such as `at` or a number-format option, with rows or without, once `import 'swiftplot/text'` is in the app | leave it out; a number-format option goes under `format`: `text: { format: { style: 'percent' } }` |
+| line, area | `text needs import 'swiftplot/text'` | logged once a chart, not thrown: `text` given with no `import 'swiftplot/text'` in the app, or two copies of swiftplot loaded, one without it; the chart is drawn as if `text` were left out, with its legend | add `import 'swiftplot/text'` once, beside the charts' import, and keep one copy of swiftplot; the element's `swiftplot/element/all` and the CDN files with the charts have it; the `text` of bars and the other charts needs no import |
 | bar | `text.at takes 'end' or 'cap'` | another `text.at`, with rows or without | pass `'cap'` for the end of the error bar, or leave it out |
 | bar | `text.rotate takes -90 to 90`, `bar: textRotate takes -90 to 90` | a `text.rotate` given to `barChart`, or a `textRotate` given to `bar()`, that is not a number from -90 to 90, with rows or without | pass degrees from -90 to 90, or leave it out |
 | bar | `text.overlap takes 'drop'`, `bar: textOverlap takes 'drop'` | a `text.overlap` given to `barChart`, or a `textOverlap` given to `bar()`, other than `'drop'`, with rows or without | pass `'drop'`, or leave it out |
@@ -1276,7 +1280,7 @@ Values an option takes, each imported from `swiftplot` and bringing its own code
 ### A small line chart
 
 For a page where size matters more than options, such as a landing page. This is 23.2 KB gzip, where a page with `lineChart`
-is 78.0 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
+is 78.3 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
 
 ```js
 import { a11y, dark, light, line, plot, tooltip } from 'swiftplot';

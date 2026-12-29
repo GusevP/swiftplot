@@ -9,6 +9,7 @@ import {
 import { barChart, lineChart, mount, mountBare } from '../src/charts/index.js';
 import { sankeyChart } from '../src/charts/flow.js';
 import { build as comboBuild } from '../src/charts/combo.js';
+import '../src/endText.js';
 import '../src/loupe.js';
 import '../src/syncing.js';
 import { sameData } from '../src/equal.js';
@@ -387,6 +388,7 @@ const NESTED: Record<string, unknown> = {
   rows: 1,
   scale: 'log',
   'shapes.*': 'star',
+  show: 'name',
   signDisplay: 'always',
   size: 20,
   'loupe.size': [60, 40],

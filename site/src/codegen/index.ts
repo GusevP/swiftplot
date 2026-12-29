@@ -86,9 +86,8 @@ export function code(framework: Framework, definition: Example, state: State, de
   const component = componentOf(chart);
   const locale = shown.find(([name]) => name === 'locale')?.[1];
   const reorder = order && { name: order.name, source: order.by.source, locale: String(locale) };
-  const entries = ['loupe', 'navigator'].filter(e =>
-    shown.some(([name, value]) => name === e && value !== false),
-  );
+  const imported = ['loupe', 'navigator', ...(/^(line|area)Chart$/.test(chart) ? ['text'] : [])];
+  const entries = imported.filter(e => shown.some(([name, value]) => name === e && value !== false));
   const extra = { imports, entries, live, reorder };
   if (framework === 'react') return react(component, from, printed, extra);
   if (framework === 'vue') return vue(component, from, printed, extra);

@@ -168,6 +168,7 @@ describe('the fixtures', () => {
       LOUPED,
       { loupe: { zoom: 4, size: [240, 200], place: 'top-left', parts: ['line', 'dot', 'caption'] } },
     ],
+    ['text at the ends', ['line', 'area'], { text: { show: ['value', 'name'] } }],
     [
       'sync',
       ['line', 'area', 'bar', 'scatter', 'heatmap', 'histogram', 'boxPlot', 'candlestick', 'combo'],

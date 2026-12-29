@@ -733,7 +733,38 @@ test('types: the charts that zoom along x take navigator, true or its height; th
   expectTypeOf(elements).toBeArray();
 });
 
-test('types: BarChart takes text, true, a function of the value and the source or { format, at, rotate, overlap }; a combo and a line take none', () => {
+test('types: LineChart and AreaChart take text, true, a part, a list of them or { show, format }; a scatter takes none', () => {
+  const elements = [
+    <LineChart data={[] as Row[]} y="api" text />,
+    <AreaChart data={[] as Row[]} y="api" text="name" />,
+    <LineChart data={[] as Row[]} y="api" text={['name', 'value']} />,
+    <AreaChart data={[] as Row[]} y="api" text={{ show: 'value', format: v => v.toFixed(1) }} />,
+    <LineChart data={[] as Row[]} y="api" text={{ show: false, format: { style: 'percent' } }} />,
+    // @ts-expect-error -- words of one's own go in rules and zones
+    <LineChart data={[] as Row[]} y="api" text="Germany" />,
+    // @ts-expect-error -- the names have one place
+    <LineChart data={[] as Row[]} y="api" text={{ at: 'end' }} />,
+    // @ts-expect-error -- a function goes under format
+    <AreaChart data={[] as Row[]} y="api" text={(v: number) => String(v)} />,
+    // @ts-expect-error -- a scatter takes no text
+    <ScatterChart data={[] as Row[]} x="date" y="api" text />,
+  ];
+  expectTypeOf(elements).toBeArray();
+  type Part = 'name' | 'value';
+  type Text =
+    | boolean
+    | Part
+    | readonly Part[]
+    | {
+        show?: false | Part | readonly Part[];
+        format?: ((value: number) => string) | Intl.NumberFormatOptions;
+      }
+    | undefined;
+  expectTypeOf<LineChartProps<Row[]>['text']>().toEqualTypeOf<Text>();
+  expectTypeOf<AreaChartProps<Row[]>['text']>().toEqualTypeOf<Text>();
+});
+
+test('types: BarChart takes text, true, a function of the value and the source or { format, at, rotate, overlap }; a combo takes none', () => {
   const elements = [
     <BarChart data={[] as Row[]} y="api" text />,
     <BarChart data={[] as Row[]} y="api" text={(value, source) => `${value} ${source ?? 'all'}`} />,
@@ -744,8 +775,6 @@ test('types: BarChart takes text, true, a function of the value and the source o
     <BarChart data={[] as Row[]} y="api" text={{ colour: 'red' }} />,
     // @ts-expect-error -- a combo's bars take no text
     <ComboChart data={[] as Row[]} bars="api" text />,
-    // @ts-expect-error -- a line takes no text
-    <LineChart data={[] as Row[]} y="api" text />,
   ];
   expectTypeOf(elements).toBeArray();
   expectTypeOf<BarChartProps<Row[]>['text']>().toEqualTypeOf<

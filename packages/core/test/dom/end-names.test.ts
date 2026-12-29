@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { areaChart, lineChart } from '../../src/charts/index.js';
+import '../../src/endText.js';
 import { dark, line, plot } from '../../src/index.js';
 import { endNames, type EndNames } from '../../src/features/endNames.js';
 import { contextMock, errors } from './errors.js';
@@ -47,3 +49,31 @@ test.each([
   expect(el.childElementCount).toBe(0);
   expect(seen).toEqual([]);
 });
+
+test.each([
+  ['no canvas', false],
+  ['a 2D context from a canvas mock', true],
+] as const)(
+  'with %s, text on a line and an area chart is written, updated, refused and taken away',
+  (_, mocked) => {
+    if (mocked) vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => contextMock());
+    const seen = errors();
+    const data = [1950, 1986, 2022].map((x, i) => ({ x, a: 1 + i, b: 9 - i }));
+    const props = { data, x: 'x', y: ['a', 'b'], width: 600, height: 300, animate: false } as const;
+    for (const draw of [lineChart, areaChart] as (typeof lineChart)[]) {
+      const el = document.body.appendChild(document.createElement('div'));
+      const chart = draw(el, { ...props, text: true });
+      const names = () => [...el.querySelectorAll('[role=button]')].map(e => e.textContent);
+      expect(names()).toEqual(['a 3', 'b 7']);
+      chart.update({ text: { format: v => `a longer text ${v}` } });
+      expect(names()).toEqual(['a a longer text 3', 'b a longer text 7']);
+      expect(() => chart.update({ text: 'Germany' as 'name' })).toThrow('text takes');
+      expect(names()).toEqual(['a a longer text 3', 'b a longer text 7']);
+      chart.update({ text: undefined });
+      expect(names()).toEqual(['a', 'b']);
+      chart.destroy();
+      expect(el.childElementCount).toBe(0);
+    }
+    expect(seen).toEqual([]);
+  },
+);

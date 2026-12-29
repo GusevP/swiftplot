@@ -9,7 +9,7 @@ import { check as checkFonts, fonts, layFont, type FontOptions } from '../featur
 import { follow } from '../features/follow.js';
 import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { kindsOf, preset } from '../features/kinds.js';
-import { legend } from '../features/legend.js';
+import { legendOf } from '../features/legend.js';
 import type { LinkedOptions } from '../features/linked.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
@@ -214,7 +214,11 @@ export const asked = (name: string, prop: 'loupe' | 'navigator', given: unknown)
 };
 
 /** Tells once a chart that a prop was asked for without its import. */
-export const unloaded = (name: string, prop: 'loupe' | 'navigator', context: Pick<Context, 'memo'>) => {
+export const unloaded = (
+  name: string,
+  prop: 'loupe' | 'navigator' | 'text',
+  context: Pick<Context, 'memo'>,
+) => {
   if (!registry[prop])
     context.memo(`${prop}.missing`, [], () => unregistered(name, prop, prop, 'drawn without it'));
 };
@@ -369,10 +373,11 @@ const withTip =
   };
 
 export const install = (
-  f: ReturnType<typeof featuresOf> & { columns?: boolean; rows?: boolean },
+  f: ReturnType<typeof featuresOf> & { columns?: boolean; rows?: boolean; yields?: boolean },
   own: Grouped,
   order?: () => readonly string[] | undefined,
   table?: Grouped,
+  names?: Feature,
 ): Feature[] => {
   const [tip, box, read, writeX] = laidOn.get(own) ?? [own, own];
   const shown = hovers(f, tip, box);
@@ -380,7 +385,8 @@ export const install = (
     shown.length > 0 && preset(...shown),
     f.a11y && accessible(tip),
     f.table && tabled(table ? (read ? laid(table, read) : table) : tip),
-    f.legend && listedIn(legend(f.legend), order),
+    f.legend && listedIn(legendOf(f.legend, f.yields), order),
+    names,
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
     f.navigator && registry.navigator?.(f.navigator, writeX),
@@ -493,7 +499,8 @@ export type Shown<P> = P extends unknown
   : never;
 
 const SHOWN = Object.freeze({});
-const FITTED = Object.freeze({ domain: 'data' });
+/** What an axis the app does not give a sparkline is built from; it is hidden once built. */
+export const FITTED = Object.freeze({ domain: 'data' });
 const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
 const FORMATS = ['format', 'valueFormat'] as const;
 const withAxes =

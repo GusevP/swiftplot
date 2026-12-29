@@ -1,6 +1,7 @@
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 
 import {
+  areaChart,
   barChart,
   comboChart,
   heatmapChart,
@@ -16,7 +17,7 @@ import type { Hover, Layout } from '../src/types.js';
 import { host, hover, loupeBox, nextFrame, shows, stripOf, tipBoxOf, wheel } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
-// This file never imports '../src/loupe.js' or '../src/navigator.js', and '../src/geometry.js' and '../src/syncing.js' only in its last tests, so the easy charts find none registered.
+// This file never imports '../src/loupe.js' or '../src/navigator.js', and '../src/endText.js', '../src/geometry.js' and '../src/syncing.js' only in its last tests, so the easy charts find none registered.
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -254,6 +255,54 @@ test('without swiftplot/navigator the prop is told once a chart, its own checks 
   expect(error).toHaveBeenCalledTimes(1);
 });
 
+const YEARS = [1950, 1986, 2022].map((x, i) => ({ x, a: 1 + i, b: 9 - i }));
+const years = { data: YEARS, x: 'x', y: ['a', 'b'], ...ROOMY } as const;
+const UNWRITTEN =
+  "text needs import 'swiftplot/text' in the app (two copies of swiftplot also cause this); drawn without it";
+
+test.each(DOORS.filter(([, name]) => name === 'lineChart'))(
+  'text without swiftplot/text on %s is told once and draws the chart as if it were left out, its legend and its axis included',
+  (_, name, draw) => {
+    const error = spyErrors();
+    const [el, plain] = [host(), host()];
+    const told: Layout[] = [];
+    const onLayout = (l: Layout) => void told.push(l);
+    draw(el, { ...years, text: true, onLayout });
+    draw(plain, { ...years, onLayout });
+    expect(error.mock.calls).toEqual([[`${name}: ${UNWRITTEN}`]]);
+    const [a, b] = [el, plain].map(e => rootOf(e));
+    expect(a!.textContent).toBe(b!.textContent);
+    expect(a!.querySelectorAll('[role=button]')).toHaveLength(2);
+    expect(told[0]!.x).toEqual(told[1]!.x);
+    expect(told[0]!.margin).toEqual(told[1]!.margin);
+  },
+);
+
+test('without swiftplot/text the prop is told once a chart that draws, only a value of a wrong type throws, and one that writes nothing tells nothing', () => {
+  const error = spyErrors();
+  for (const [name, chart] of [
+    ['lineChart', lineChart],
+    ['areaChart', areaChart],
+  ] as const) {
+    error.mockClear();
+    const draw = chart as unknown as typeof lineChart;
+    const c = draw(host(), { ...years, text: false });
+    for (const text of [undefined, null, { show: false }]) c.update({ text } as never);
+    expect(error).not.toHaveBeenCalled();
+    for (const text of [0, () => '']) {
+      const wrong = `${name}: text takes true, false, 'name', 'value', a list of them or { show, format }`;
+      expect(() => c.update({ text } as never)).toThrow(wrong);
+      expect(() => draw.spec({ ...years, text } as never)).toThrow(wrong);
+    }
+    expect(() => draw(host(), { ...years, text: true, points: 'x' } as never)).toThrow('points takes');
+    expect(error).not.toHaveBeenCalled();
+    const { chart: was } = c;
+    for (const text of [true, 'name', false, { format: String }]) c.update({ text } as never);
+    expect(error.mock.calls).toEqual([[`${name}: ${UNWRITTEN}`]]);
+    expect(c.chart).toBe(was);
+  }
+});
+
 test('sync without swiftplot/sync is told once a chart, given at first or later, and not where it is left out', () => {
   const error = spyErrors();
   const chart = lineChart(host(), days);
@@ -301,6 +350,19 @@ test('linked() in use needs no swiftplot/sync', () => {
 });
 
 // The rest are last, as each import stays for the rest of the file.
+test('swiftplot/text loaded after a chart gives it its names at the next update that builds it', async () => {
+  const error = spyErrors();
+  const el = host();
+  el.style.fontFamily = 'system-ui,sans-serif';
+  const c = lineChart(el, { ...years, width: 600, text: true });
+  const entries = () => [...el.querySelectorAll('[role=button]')].map(e => e.textContent);
+  expect(entries()).toEqual(['a', 'b']);
+  await import('../src/endText.js');
+  c.update({ text: { show: ['name', 'value'] } });
+  expect(entries()).toEqual(['a 3', 'b 7']);
+  expect(error).toHaveBeenCalledTimes(1);
+});
+
 test('swiftplot/geometry loaded after a chart gives it geometryOf() from an update of onGeometry alone, and at each draw also to an onLayout in use', async () => {
   const el = host();
   el.style.cssText = 'width:300px;height:200px';

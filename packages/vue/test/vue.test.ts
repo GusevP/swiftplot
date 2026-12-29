@@ -55,6 +55,7 @@ import {
   spies,
 } from '../../core/test/acceptance.js';
 import { groupOf, keys, said } from '../../core/test/keyboard.js';
+import '../../core/src/endText.js';
 import '../../core/src/loupe.js';
 import '../../core/src/navigator.js';
 import '../../core/src/syncing.js';
@@ -355,6 +356,40 @@ test('navigator reaches LineChart and Plot, bare or as options, takes a new heig
   given.value = {};
   await nextTick();
   expect(heights()).toEqual([undefined, undefined]);
+});
+
+test('text writes the names at the ends of a LineChart and an AreaChart, bare, as a part or as options, and is gone once left out', async () => {
+  const data = [1950, 1986, 2022].map((x, i) => ({ x, a: 1 + i, b: 9 - i }));
+  const box = { data, x: 'x', y: ['a', 'b'], width: 600, height: 300, animate: false };
+  const given = ref<Record<string, unknown>>({});
+  const charts = [LineChart, AreaChart].map(C => mount(C as Component, () => ({ ...box, ...given.value })));
+  const names = () =>
+    charts.map(c => [...c.el.querySelectorAll('[role=button]')].map(e => e.textContent).join('|'));
+  const alone = () => charts.map(c => c.el.querySelectorAll('[role=group][aria-label=a]').length);
+  const canvases = () => charts.map(c => c.el.querySelector('canvas'));
+  const give = async (props: Record<string, unknown>) => {
+    given.value = props;
+    await nextTick();
+  };
+  expect(names()).toEqual(['a|b', 'a|b']);
+  await give({ text: '' });
+  expect(names()).toEqual(['a 3|b 7', 'a 3|b 7']);
+  const was = canvases();
+  await give({ text: { format: (v: number) => `x${v}` } });
+  expect(names()).toEqual(['a x3|b x7', 'a x3|b x7']);
+  await give({ text: { format: (v: number) => `y${v}` } });
+  expect(names()).toEqual(['a y3|b y7', 'a y3|b y7']);
+  expect(canvases()).toEqual(was);
+  await give({ text: ['value'] });
+  expect([names(), alone()]).toEqual([
+    ['a|b', 'a|b'],
+    [1, 1],
+  ]);
+  await give({});
+  expect([names(), alone()]).toEqual([
+    ['a|b', 'a|b'],
+    [0, 0],
+  ]);
 });
 
 test('loupe reaches LineChart and Plot, bare or as options, takes new options and is gone once left out', async () => {

@@ -26,10 +26,12 @@
   "type": "module",
   "sideEffects": [
     "./dist/element/all.js",
+    "./dist/endText.js",
     "./dist/geometry.js",
     "./dist/loupe.js",
     "./dist/navigator.js",
     "./dist/syncing.js",
+    "./src/endText.ts",
     "./src/geometry.ts",
     "./src/loupe.ts",
     "./src/navigator.ts",
@@ -69,6 +71,10 @@
     "./sync": {
       "types": "./dist/syncing.d.ts",
       "default": "./dist/syncing.js"
+    },
+    "./text": {
+      "types": "./dist/endText.d.ts",
+      "default": "./dist/endText.js"
     },
     "./schema.json": "./dist/schema.json"
   },
