@@ -5,6 +5,7 @@ import { lastAt } from '../marks/lastDot.js';
 import { spread } from '../spread.js';
 import { faceIn, faceOf, fontInto, widest, type Font } from '../text.js';
 import type { Col, Feature, Internals, Margin, Mark, Reach, Resolved } from '../types.js';
+import { sampleOf } from './describe.js';
 import { entriesIn } from './entries.js';
 import { keepRoom } from './room.js';
 
@@ -121,11 +122,14 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       const drawn = new Map(chart.marks().map(k => [chart.origin(k), k]));
       const past = list.map(({ k, rows }) => (drawn.has(k) ? k.channels.x[0]![endOf(rows.ys)] : undefined));
       const latest = Math.max(...past.map(x => x ?? -Infinity));
-      return list.map(({ k }, i) => {
+      return list.map(({ k, rows }, i) => {
         const [d, end] = [drawn.get(k), past[i]];
         if (!d || end === undefined || end < lo) return undefined;
         const x = Math.min(end, hi);
-        const s = d.sampleAtX!(x, straightAt(chart, d, x));
+        const xs = k.channels.x[0]!;
+        const at = lastIn(xs, rows.ys, lo, x);
+        // Of several rows at x, sampleAtX() reads the last, which can be a gap.
+        const s = xs[at] === x ? sampleOf(d, at) : d.sampleAtX!(x, straightAt(chart, d, x));
         const y = typeof s === 'object' ? (s.band ? middle(s.y1, s.y2) : s.y2) : s;
         const py = y === undefined ? NaN : chart.yPx(y, chart.yAxis(d));
         return Number.isFinite(py) ? { px: chart.xPx(x), py, early: end < latest && end <= hi } : undefined;
@@ -145,11 +149,8 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
           'div',
           `position:absolute;display:flex;align-items:center;white-space:nowrap;height:${high}px;line-height:${high}px`,
         );
-        add(
-          'span',
-          `flex:none;width:${STUB}px;height:2px;margin-right:${INSET}px;background-color:${color}`,
-          row,
-        );
+        const stub = add('span', `flex:none;width:${STUB}px;height:2px;margin-right:${INSET}px`, row);
+        stub.style.backgroundColor = color;
         if (name) {
           row.style.pointerEvents = 'auto';
           add('span', 'flex:none', row).textContent = k.label!;
@@ -166,10 +167,8 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
           }
           row.append(text);
         }
-        const dot = add(
-          'div',
-          `position:absolute;width:${2 * DOT}px;height:${2 * DOT}px;border-radius:50%;background-color:${color}`,
-        );
+        const dot = add('div', `position:absolute;width:${2 * DOT}px;height:${2 * DOT}px;border-radius:50%`);
+        dot.style.backgroundColor = color;
         return { row, value: text, line: add('div', ''), dot };
       });
       return [...made.flatMap(e => [e.line, e.dot]), ...made.map(e => e.row)];

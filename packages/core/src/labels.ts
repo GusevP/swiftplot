@@ -25,7 +25,8 @@ export const lead = (
   style: 'solid' | 'dashed' = 'solid',
 ) => {
   const long = Math.hypot(x2 - x1, y2 - y1);
-  line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px ${style} ${color};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+  line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px ${style};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+  line.style.borderTopColor = color;
 };
 
 type Corner = [number, number];

@@ -131,7 +131,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  79.7 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 130.9 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 233.5 before gzip                |  96.1 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 339.5 before gzip | 137.0 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 339.5 before gzip | 137.1 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 339.5 before gzip                        | 137.1 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
@@ -139,15 +139,15 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | entry             | imports                    |    KB |
 | ----------------- | -------------------------- | ----: |
 | line-chart        | `lineChart`                |  77.9 |
-| area-chart        | `areaChart`                |  76.7 |
-| bar-chart         | `barChart`                 |  78.7 |
+| area-chart        | `areaChart`                |  76.8 |
+| bar-chart         | `barChart`                 |  78.8 |
 | scatter-chart     | `scatterChart`             |  73.5 |
 | pie-chart         | `pieChart`                 |  52.5 |
 | funnel-chart      | `funnelChart`              |  51.6 |
 | radial-bar-chart  | `radialBarChart`           |  50.7 |
 | radar-chart       | `radarChart`               |  51.1 |
 | heatmap-chart     | `heatmapChart`             |  52.8 |
-| histogram-chart   | `histogramChart`           |  60.4 |
+| histogram-chart   | `histogramChart`           |  60.5 |
 | box-plot-chart    | `boxPlotChart`             |  56.3 |
 | candlestick-chart | `candlestickChart`         |  56.9 |
 | combo-chart       | `comboChart`               |  84.9 |

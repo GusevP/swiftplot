@@ -267,6 +267,66 @@ test.each([line, area])(
   },
 );
 
+test.each([
+  ['line', line, false],
+  ['joined line', line, true],
+  ['area', area, false],
+  ['joined area', area, true],
+] as const)('a %s ends at its last value where a row with none has the same x', (_, mark, join) => {
+  const given = { mark, more: { join } };
+  const early = named({ a: [1, 8, NaN, NaN], b: [2, 2, 2, 2] }, { ...given, x: [0, 5, 5, 10] });
+  expect(early.seen()).toEqual([
+    ['a 8', yAt(8), 'dashed', 'dot'],
+    ['b 2', yAt(2)],
+  ]);
+  close(thinOf(early, 0).slice(0, 2), [early.c.xPx(5), yAt(8)]);
+  const dot = early.rows()[0]!.parentElement!.children[1] as HTMLElement;
+  close([parseFloat(dot.style.left) + 3, parseFloat(dot.style.top) + 3], [early.c.xPx(5), yAt(8)]);
+
+  const latest = named({ a: [1, 2, 5, NaN], b: [2, 2, 2, 2] }, { ...given, x: [0, 5, 10, 10] });
+  expect(latest.seen()).toEqual([
+    ['a 5', yAt(5)],
+    ['b 2', yAt(2)],
+  ]);
+
+  const cut = named({ a: [1, 8, NaN, 3] }, { ...given, x: [0, 5, 5, 10] });
+  cut.chart.update({ view: { x: [0, 5] } });
+  expect(cut.seen()).toEqual([['a 8', yAt(8)]]);
+});
+
+test('a layer that ends before a row with no value at the same x stands at the middle of its last row', () => {
+  const ys = { base: [2, 2, 2, 2], a: [1, 4, NaN, NaN] };
+  const n = named(ys, { x: [0, 5, 5, 10], mark: area, more: { stack: 's' } });
+  expect(n.seen()).toEqual([
+    ['base 2', yAt(1)],
+    ['a 4', yAt(4), 'dashed', 'dot'],
+  ]);
+});
+
+test('a colour sets the colour of a stub, a dot and a thin line, and no other property', () => {
+  const extra = ';position:fixed;inset:0;background-image:url(//x)';
+  for (const more of ['', extra]) {
+    const n = named(
+      { a: [1, 8, NaN], b: [2, 2, 2] },
+      { more: { color: RED + more }, options: { theme: { ...light, muted: light.muted + more } } },
+    );
+    const [thin, dot] = [...n.rows()[0]!.parentElement!.children] as [HTMLElement, HTMLElement];
+    const stub = n.rows()[0]!.firstElementChild as HTMLElement;
+    expect([stub, dot, thin].map(e => [e.style.position, e.style.backgroundImage, e.style.right])).toEqual([
+      ['', '', ''],
+      ['absolute', '', ''],
+      ['absolute', '', ''],
+    ]);
+    if (more) continue;
+    expect([stub, dot].map(e => e.style.backgroundColor)).toEqual([rgb(RED), rgb(RED)]);
+    expect([thin.style.borderTopColor, thin.style.borderTopStyle, thin.style.borderTopWidth]).toEqual([
+      rgb(light.muted),
+      'dashed',
+      '1px',
+    ]);
+  }
+});
+
 test('a series that ended before the window stands at the bottom with a dash and no line, a step that holds on too', () => {
   const x = [0, 2, 10];
   const ys = { a: [9, 9, NaN], b: [5, 5, 5] };
