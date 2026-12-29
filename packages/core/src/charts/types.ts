@@ -300,7 +300,10 @@ export type Base = {
   a11y?: boolean;
   /** A "View data" button, hidden until it has focus, that shows the chart's values as a table. @default false */
   table?: boolean;
-  /** The legend, which hides and shows series, or its options; shown with two or more series. @default true */
+  /**
+   * The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an
+   * area chart, it gives way to the names that `text` writes; `true` or an object shows both. @default true
+   */
   legend?: boolean | LegendOptions;
   /**
    * Animation, or its options: marks are revealed on the first paint and move or cross-fade when the data changes, and
