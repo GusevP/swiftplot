@@ -627,11 +627,15 @@ export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written):
     });
     const lay = (without: boolean) => {
       bare = without;
-      pictured.add(chart.root);
+      pictured.set(chart.root, without);
       try {
-        chart.relay();
-        // relay() runs no update(), where the legend would follow the plot's new margins.
-        settle();
+        try {
+          chart.relay();
+        } finally {
+          // relay() runs no update(), where the legend and the names would follow the plot's new margins, also where a
+          // paint throws after them.
+          settle();
+        }
       } finally {
         pictured.delete(chart.root);
       }

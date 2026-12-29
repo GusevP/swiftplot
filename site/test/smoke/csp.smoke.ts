@@ -67,6 +67,28 @@ for (const [name, policy] of [
       await hover(page, chart);
       await expect(tooltipOf(chart)).toBeVisible();
       await expect(chart.getByRole('slider', { name: 'Range shown', exact: true })).toBeVisible();
+      for (const [name, color, thin] of [
+        ['a', 'rgb(8, 145, 178)', 'none'],
+        ['b', 'rgb(124, 58, 237)', 'dashed'],
+      ] as const) {
+        const row = chart.getByRole('button', { name: new RegExp(`^${name} [\\d.]+$`) });
+        await expect(row).toBeVisible();
+        expect(
+          await row.evaluate(
+            (e, i) => {
+              const styleOf = (el: Element) => getComputedStyle(el);
+              const line = styleOf(e.parentElement!.children[2 * i]!);
+              return [
+                styleOf(e).position,
+                styleOf(e.firstElementChild!).backgroundColor,
+                styleOf(e.lastElementChild!).fontWeight,
+                line.display === 'none' ? 'none' : line.borderTopStyle,
+              ];
+            },
+            name === 'a' ? 0 : 1,
+          ),
+        ).toEqual(['absolute', color, '700', thin]);
+      }
     }
     const lens = page.locator('#loupe');
     await expectChartDrawn(page, lens);

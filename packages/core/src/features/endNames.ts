@@ -8,6 +8,7 @@ import type { Col, Feature, Internals, Margin, Mark, Reach, Resolved } from '../
 import { sampleOf } from './describe.js';
 import { entriesIn } from './entries.js';
 import { keepRoom, type Candidate } from './room.js';
+import { pictured } from './unprinted.js';
 
 /** From the plot to a stub, the stub, from it to the name, from the name to the value, and from that to the chart's edge. */
 const [GAP, STUB, INSET, SPACE, PAD] = [8, 10, 5, 4, 4];
@@ -221,25 +222,33 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       const tall = H - top - bottom;
       const off = chart.hidden();
       const spots = spotsOf(list);
+      // Nothing of a picture's layout is remembered, nor does it hold a name to its place in the plot on the screen.
+      const still = pictured.get(chart.root);
 
       const of = JSON.stringify([W, H, list.map(r => r.id)]);
       const { off: was = [] } = last ?? {};
       const turned = list.flatMap(({ id }, i) => (off.includes(id) === was.includes(id) ? [] : [i]));
-      if (last?.of !== of) held = undefined;
-      else if (turned.length) {
+      if (!still && last?.of !== of) held = undefined;
+      else if (!still && turned.length) {
         const [i] = turned as [number];
-        held = turned.length > 1 ? undefined : { i, asked: last.asked[i]!, at: last.at[i]! };
+        held = turned.length > 1 ? undefined : { i, asked: last!.asked[i]!, at: last!.at[i]! };
       }
+      const stays = still ? undefined : held;
 
-      places = new Map(
+      // Rounded, as two at one height would else change their order with a rounding error of the plot's.
+      const shareOf = (py: number) => Math.round(((py - top) / tall) * 1e12) / 1e12;
+      const shares = new Map(
         list.map(({ id }, i) => [
           id,
-          off.includes(id) ? (places.get(id) ?? Infinity) : ((spots[i]?.py ?? Infinity) - top) / tall,
+          off.includes(id) ? (places.get(id) ?? Infinity) : shareOf(spots[i]?.py ?? Infinity),
         ]),
       );
-      const asked = list.map(({ id }, i) => (held?.i === i ? held.asked : top + places.get(id)! * tall));
-      const at = spread(asked, high, top, H - bottom, held && [held.i, held.at]);
-      last = { of, off: [...off], asked, at };
+      const asked = list.map(({ id }, i) => (stays?.i === i ? stays.asked : top + shares.get(id)! * tall));
+      const at = spread(asked, high, top, H - bottom, stays && [stays.i, stays.at]);
+      if (!still) {
+        places = shares;
+        last = { of, off: [...off], asked, at };
+      }
 
       fontInto(box.style, font === chart.font() ? undefined : font);
       const { muted } = chart.theme();
@@ -308,10 +317,24 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       return JSON.stringify([fixed, axes]);
     };
 
+    const widen = (m: Margin, given: EndNames, width: number) => {
+      if (given.right) return;
+      m.right = given.y2 ? m.right + width : Math.max(m.right, width + PAD);
+      if (!given.left && axis) refit(m, given.rotate);
+    };
+
     const settle = keepRoom(chart, 'right', {
       candidates(own) {
-        asked = undefined;
         const given = read();
+        // A picture keeps what the screen shows, whatever its own plot has room for, and the width of the column.
+        if (pictured.get(chart.root)) {
+          if (!shown) return [];
+          const column = { ...shown, list: listOf(given), given };
+          return [
+            { widen: m => widen(m, given, column.width), fits: () => true, commit: () => place(column) },
+          ];
+        }
+        asked = undefined;
         const { name, value, y2, right: exact, radius = 0 } = given;
         const [lo, hi] = chart.view().x;
         // Beside a given right margin the core does not measure the text of a second axis, so its end is not known.
@@ -356,11 +379,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
         const column = (room: number, i: number, rooms: readonly number[]): Candidate => {
           const width = Math.ceil(before + room);
           return {
-            widen(m) {
-              if (exact) return;
-              m.right = y2 ? m.right + width : Math.max(m.right, width + PAD);
-              if (!given.left && axis) refit(m, given.rotate);
-            },
+            widen: m => widen(m, given, width),
             fits: m =>
               (same || 10 * planned <= 3 * W) &&
               2 * width <= W &&

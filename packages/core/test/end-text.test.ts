@@ -9,10 +9,13 @@ import {
   type LineChartProps,
 } from '../src/charts/index.js';
 import { geometryOf } from '../src/geometry.js';
-import { plot } from '../src/index.js';
+import { captures } from '../src/chart.js';
+import { plot, toBlob } from '../src/index.js';
 import '../src/endText.js';
-import type { Layout, Options } from '../src/types.js';
-import { entriesOf, hover, middleOf, nextFrame, shows, tipBoxOf, uiHost, wheel } from './helpers.js';
+import '../src/navigator.js';
+import '../src/syncing.js';
+import type { Internals, Layout, Options } from '../src/types.js';
+import { click, entriesOf, hover, middleOf, nextFrame, shows, tipBoxOf, uiHost, wheel } from './helpers.js';
 
 type Loose = {
   (el: HTMLElement, props: object): { update(props: object): void; readonly chart: unknown };
@@ -375,6 +378,139 @@ test('the names add nothing to the tooltip, the table or the geometry', () => {
     ];
   };
   expect(read(true)).toEqual(read(undefined));
+});
+
+const over = (e: Element) => e.dispatchEvent(new PointerEvent('pointermove', middleOf(e)));
+const shotOf = (el: HTMLElement) => el.querySelector('canvas')!.toDataURL();
+const upTo = (end: number) => Array.from({ length: end + 1 }, (_, x) => ({ x, a: x, b: 2 * x }));
+
+test('under follow the names say the newest values as data comes, and those in view once the window is panned back', async () => {
+  const { el, c, shown } = laid(line, { data: upTo(10), text: true, zoom: true, follow: true });
+  const inside = captures.get(c.chart as never)!(true) as Internals;
+  inside.propose({ x: [5, 10] });
+  for (const end of [12, 14]) {
+    c.update({ data: upTo(end) });
+    await nextFrame();
+    expect([shown()[1], named(el)]).toEqual([end, [`a ${end}`, `b ${2 * end}`]]);
+  }
+  inside.propose({ x: [2, 7] });
+  expect(named(el)).toEqual(['a 7', 'b 14']);
+  c.update({ data: upTo(16) });
+  await nextFrame();
+  expect([shown(), named(el)]).toEqual([
+    [2, 7],
+    ['a 7', 'b 14'],
+  ]);
+});
+
+test('live data moves the names in place, keeps the one with the keyboard focus, and a hidden one hidden', () => {
+  const onHiddenChange = vi.fn();
+  const { el, c } = laid(line, { data: upTo(10), text: true, onHiddenChange });
+  const items = rowsIn(el);
+  clickOn(items[0]!);
+  items[0]!.focus();
+  onHiddenChange.mockClear();
+  for (let end = 11; end < 15; end++) {
+    c.update({ data: upTo(end) });
+    expect([named(el), pressed(el)]).toEqual([
+      [`a ${end}`, `b ${2 * end}`],
+      ['false', 'true'],
+    ]);
+  }
+  expect(rowsIn(el)).toEqual(items);
+  expect(document.activeElement).toBe(items[0]);
+  expect(onHiddenChange).not.toHaveBeenCalled();
+});
+
+test('charts that share a window through sync each say their own values at its end', async () => {
+  const group = { data: upTo(10), text: true, zoom: true, sync: { key: 'end-text', view: true } };
+  const [one, two] = [laid(line, group), laid(area, { ...group, y: 'b' })];
+  wheel(one.el, 100, 150, -300, { ctrlKey: true });
+  await nextFrame();
+  const [, end] = one.shown();
+  expect(end).toBeLessThan(10);
+  expect(two.shown()[1]).toBeCloseTo(end, 6);
+  const row = Math.floor(end);
+  expect([named(one.el), named(two.el)]).toEqual([[`a ${row}`, `b ${2 * row}`], [`b ${2 * row}`]]);
+  clickOn(rowsIn(one.el)[1]!);
+  expect([pressed(one.el), pressed(two.el)]).toEqual([['true', 'false'], ['true']]);
+});
+
+test('a name pointed at is lit over focused until the pointer leaves it, but not over a pinned set', () => {
+  const props = { text: true, dim: 0.3, focused: 'a' };
+  const lit = (focused: unknown) => shotOf(laid(line, { ...props, focused }).el);
+  const [a, b] = [lit('a'), lit('b')];
+  expect(a).not.toBe(b);
+  const { el, c } = laid(line, props);
+  const away = () => over(el.querySelector('canvas')!);
+  for (const focused of ['a', ['a']]) {
+    c.update({ focused });
+    expect(shotOf(el)).toBe(a);
+    over(rowsIn(el)[1]!);
+    expect(shotOf(el)).toBe(b);
+    away();
+    expect(shotOf(el)).toBe(a);
+  }
+  c.update({ focused: { ids: ['a'], pin: true } });
+  over(rowsIn(el)[1]!);
+  expect(shotOf(el)).toBe(a);
+});
+
+test('names show the hidden the app gives, which it hears of from a click and not from its own update', () => {
+  const onHiddenChange = vi.fn();
+  const { el, c } = laid(line, { text: true, hidden: ['b'], onHiddenChange });
+  expect([named(el), pressed(el)]).toEqual([BOTH, ['true', 'false']]);
+  c.update({ hidden: ['a', 'b'] });
+  expect(pressed(el)).toEqual(['false', 'false']);
+  c.update({ hidden: ['a', 'nobody'] });
+  expect(pressed(el)).toEqual(['false', 'true']);
+  expect(onHiddenChange).not.toHaveBeenCalled();
+  clickOn(rowsIn(el)[1]!);
+  expect(onHiddenChange.mock.calls).toEqual([[['a', 'nobody', 'b']]]);
+  c.update({ hidden: [] });
+  expect(pressed(el)).toEqual(['true', 'true']);
+});
+
+test.each([
+  ['a name', rowsIn],
+  ['an entry of the legend', entriesOf],
+] as const)('a pinned tooltip stays while %s is pointed at and goes with a click on it', (_, items) => {
+  const { el } = laid(line, { text: true, legend: true });
+  el.scrollIntoView();
+  hover(el, 200, 150);
+  click(el, 200, 150);
+  const text = tipBoxOf(el)!.textContent;
+  const item = items(el).filter(e => e.getAttribute('role') === 'button')[1]!;
+  over(item);
+  expect([shows(tipBoxOf(el)), tipBoxOf(el)!.textContent]).toEqual([true, text]);
+  clickOn(item);
+  expect(shows(tipBoxOf(el))).toBe(false);
+  expect(pressed(el).filter(p => p === 'false')).toHaveLength(2);
+});
+
+test('a PNG of a chart with a navigator tells no callback, and leaves its names, its window and a pinned tooltip', async () => {
+  const told = vi.fn();
+  const { el, c } = laid(line, {
+    text: true,
+    zoom: true,
+    navigator: true,
+    onLayout: told,
+    onViewChange: told,
+    onHiddenChange: told,
+    onHover: told,
+    onClick: told,
+  });
+  wheel(el, 200, 100, -300, { ctrlKey: true });
+  await nextFrame();
+  hover(el, 200, 100);
+  click(el, 200, 100);
+  const was = el.innerHTML;
+  told.mockClear();
+  await toBlob(c as never, { scale: 1 });
+  await expect(toBlob(c as never, { scale: 1e6 })).rejects.toThrow('the picture would be');
+  expect(told).not.toHaveBeenCalled();
+  expect(shows(tipBoxOf(el))).toBe(true);
+  expect(el.innerHTML).toBe(was);
 });
 
 const LISTED = "'name', 'value' or a list of them, each once";

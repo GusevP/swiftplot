@@ -16,6 +16,7 @@ import {
   plot,
   ticked,
   time,
+  toBlob,
 } from '../src/index.js';
 import type { Axis, Col, Internals, Mark, Options } from '../src/index.js';
 import { create, type Build, type ControllerProps } from '../src/charts/controller.js';
@@ -25,7 +26,19 @@ import { legendOf } from '../src/features/legend.js';
 import { navigator } from '../src/features/navigator.js';
 import type { Margin, Span } from '../src/types.js';
 import { BLUE, fitted, GREEN, grab, inFace, isRed, RED, rgb, tickValues } from './core-support.js';
-import { at, clickUnder, entriesOf, host, middleOf, pixel, runOf, snapshot, uiHost } from './helpers.js';
+import {
+  at,
+  clickUnder,
+  decode,
+  entriesOf,
+  host,
+  middleOf,
+  pixel,
+  runOf,
+  snapshot,
+  stripOf,
+  uiHost,
+} from './helpers.js';
 
 const COLORS = [RED, GREEN, BLUE, '#ff00ff'];
 const X = [0, 5, 10];
@@ -1235,4 +1248,283 @@ test('a value that is cut lays nothing out again until a new format could fit, a
   expect(low.told).not.toHaveBeenCalled();
   expect(low.c.margin().right).toBe(16);
   low.easy.destroy();
+});
+
+test.each([1, 2.5])(
+  'a PNG at scale %s has the stub, the ink and the thin dashed line of a name where the screen shows them',
+  async scale => {
+    const theme = { ...light, muted: BLUE, text: '#000000' };
+    const ys = { a: [NaN, 5, 5, NaN, NaN], b: [1, 1, 1, 1, 1] };
+    const n = named(ys, { x: [0, 1, 2, 9, 10], el: uiHost(), options: { theme, grid: false } });
+    expect(n.seen()[0]).toEqual(['a 5', yAt(5), 'dashed', 'dot']);
+    const png = await decode(await toBlob(n.chart, { scale }));
+    expect([png.width, png.height]).toEqual([400 * scale, 300 * scale]);
+    const of = (e: Element) => {
+      const [r, o] = [e.getBoundingClientRect(), n.el.firstElementChild!.getBoundingClientRect()];
+      return { left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top };
+    };
+    const inside = (e: Element, is: (p: number[]) => boolean) => {
+      const r = of(e);
+      let count = 0;
+      for (let y = Math.floor(r.top * scale); y < r.bottom * scale; y++)
+        for (let x = Math.floor(r.left * scale); x < r.right * scale; x++) if (is(png.at(x, y))) count++;
+      return count;
+    };
+    const dark = ([r, g, b]: number[]) => r! < 110 && g! < 110 && b! < 110;
+    const blue = ([r, g, b]: number[]) => b! > 200 && r! < 160 && g! < 160;
+    const [stub, name, value] = [...n.rows()[0]!.children] as [Element, Element, Element];
+    const s = of(stub);
+    expect(isRed(png.at(((s.left + s.right) / 2) * scale, ((s.top + s.bottom) / 2) * scale))).toBe(true);
+    expect(inside(name, dark)).toBeGreaterThan(0);
+    expect(inside(value, dark)).toBeGreaterThan(0);
+
+    const [from, , to] = thinOf(n, 0) as [number, number, number, number];
+    const along = Array.from({ length: Math.floor((to - from - 12) * scale) }, (_, i) =>
+      [-1, 0, 1].some(d => blue(png.at((from + 6) * scale + i, yAt(5) * scale + d))),
+    );
+    const runs = (on: boolean) => along.filter((v, i) => v === on && along[i - 1] !== on).length;
+    expect(runs(true)).toBeGreaterThan(10);
+    expect(runs(false)).toBeGreaterThan(10);
+  },
+);
+
+/** What a chart shows at the right and above, as the picture is taken: toBlob() calls the encoder while it is laid out. */
+const inPicture = async <T>(chart: Parameters<typeof toBlob>[0], read: () => T) => {
+  let got: T | undefined;
+  const encode = Reflect.get(HTMLCanvasElement.prototype, 'toBlob') as (
+    this: HTMLCanvasElement,
+    ...given: Parameters<HTMLCanvasElement['toBlob']>
+  ) => void;
+  const spy = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (
+    this: HTMLCanvasElement,
+    ...given
+  ) {
+    got = read();
+    encode.apply(this, given);
+  });
+  try {
+    const { all } = await decode(await toBlob(chart, { scale: 1 }));
+    return [got!, all] as const;
+  } finally {
+    spy.mockRestore();
+  }
+};
+const domOf = (el: HTMLElement) => el.firstElementChild!.outerHTML;
+const sevenOf = () => Object.fromEntries('abcdefg'.split('').map((id, i) => [id, [1, 2, i]]));
+
+test('above a navigator a PNG keeps the legend the screen shows, though its taller plot has room for the names', async () => {
+  const n = named(sevenOf(), { options: { height: 179, use: [fallback, navigator()] } });
+  const was = domOf(n.el);
+  expect(standing(n)).toBe('legend');
+  const [shows, all] = await inPicture(n.chart, () => [standing(n), n.c.margin().bottom]);
+  expect(shows).toEqual(['legend', 10]);
+  const plain = plot(host(), {
+    ...FRAME,
+    height: 179,
+    marks: n.c.listed().filter(k => k.type === 'line'),
+    use: [legend()],
+  });
+  const want = (await decode(await toBlob(plain, { scale: 1 }))).all;
+  expect(all.length === want.length && all.every((v, i) => v === want[i])).toBe(true);
+  expect(domOf(n.el)).toBe(was);
+  expect(standing(named(sevenOf(), { options: { height: 179, use: [fallback] } }))).toBe('names');
+});
+
+/** A y axis whose ticks are `wide` where the plot has the strip's room too. */
+const growing = (wide: string): Axis => ({
+  domain: [0, 10],
+  label: '',
+  scale: (_axis, _extent, room) => ({
+    lo: 0,
+    hi: 10,
+    ticks: [{ value: 0, label: room!.length > 240 ? wide : '0' }],
+  }),
+});
+
+test('above a navigator a PNG keeps the names, also where its wider ticks leave them less than their fit', async () => {
+  const el = uiHost();
+  const [margin, y] = [{ top: 10, bottom: 10 }, growing('W'.repeat(20))];
+  const n = named(
+    { a: [1, 2, 5], b: [1, 2, 8] },
+    { el, names: { left: false }, options: { margin, y, use: [fallback, navigator()] } },
+  );
+  const [was, right] = [domOf(el), n.c.margin().right];
+  expect(standing(n)).toBe('names');
+  const [{ shows, there, places, ends }] = await inPicture(n.chart, () => ({
+    shows: standing(n),
+    there: { ...n.c.margin() },
+    places: n.places() as number[],
+    ends: [5, 8].map(v => n.c.yPx(v)),
+  }));
+  expect(400 - there.left - there.right).toBeLessThan(right - 4);
+  expect([shows, there.right]).toEqual(['names', right]);
+  close(places, ends);
+  expect(domOf(el)).toBe(was);
+});
+
+test.each([
+  ['a given right margin', { right: true }, { margin: { ...FRAME.margin, right: 120 } }],
+  ['a second axis with a title', { y2: { titled: true } }, { y2: { ...Y2, label: 'Second axis' } }],
+] as const)(
+  'above a navigator a PNG of a chart with %s has the column of the screen',
+  async (_, names, options) => {
+    const n = named(
+      { a: [1, 2, 5], b: [100, 200, 800] },
+      {
+        el: uiHost(),
+        names,
+        each: { b: 'y2' in names ? { yAxis: 'y2' } : {} },
+        options: { width: 900, ...options, use: [fallback, navigator()] },
+      },
+    );
+    const read = () => [standing(n), n.c.margin().right, ...n.rows().map(e => [e.style.left, e.style.width])];
+    const was = [domOf(n.el), read()];
+    expect(was[1]![0]).toBe('names');
+    expect((await inPicture(n.chart, read))[0]).toEqual(was[1]);
+    expect([domOf(n.el), read()]).toEqual(was);
+  },
+);
+
+test('above a navigator a PNG keeps the width of the column where its plot has room for a value cut on the screen', async () => {
+  const names = 'abcdefgh'.split('');
+  const ys = Object.fromEntries(names.map((id, i) => [id, [1, 2, i]]));
+  const long = '1,234,567.89';
+  const [wide, planned] = [columnOf(names, long), columnOf(names)];
+  const entries = names.reduce((sum, s) => sum + 16 + inFace('', s), 7 * 14);
+  // As above: a legend on one row beside the planned column and on two beside the wide one.
+  const left = Math.floor(900 - (planned + 4) - entries - (wide - planned) / 2);
+  const n = named(ys, {
+    el: uiHost(),
+    format: () => long,
+    options: {
+      width: 900,
+      height: 8 * LINE + 20 + 24 + 48,
+      margin: { top: 10, bottom: 10, left },
+      use: [legend(), navigator()],
+    },
+  });
+  const read = () => [standing(n), n.c.margin().right, n.rows()[0]!.style.width];
+  const was = [domOf(n.el), read()];
+  expect(was[1]).toEqual(['names', planned + 4, `${planned - 8}px`]);
+  expect((await inPicture(n.chart, read))[0]).toEqual(was[1]);
+  expect([domOf(n.el), read()]).toEqual(was);
+  // The next layout decides as if no picture had been taken.
+  n.chart.update({ dim: 0.5, y: { ...FRAME.y } });
+  expect(read()).toEqual(was[1]);
+});
+
+const throwing = () => {
+  let left: number[] = [];
+  const mark: Mark = {
+    type: 'throwing',
+    color: RED,
+    options: {},
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: () => ({
+      paint() {
+        if (!left.length || --left[0]!) return;
+        left.shift();
+        throw new Error('paint failed');
+      },
+    }),
+  };
+  return { mark, fail: (...at: number[]) => (left = at), rest: () => left.length };
+};
+
+test.each([
+  ['taken', undefined, [], undefined],
+  ['too large, once it is laid out', 1e6, [], 'the picture would be'],
+  ['whose own paint throws', 1, [1], 'paint failed'],
+  ['after which the screen paints at the second attempt', 1, [3], undefined],
+  ['after which the screen fails to paint once more', 1, [3, 1], 'paint failed'],
+  ['after which the screen fails to paint to the end', 1, [3, 1, 1], 'paint failed'],
+] as const)(
+  'a picture %s leaves the names, their focus and the held one as they were, and tells the app nothing',
+  async (_, scale, fails, wrong) => {
+    const told = vi.fn();
+    const { mark, fail, rest } = throwing();
+    const n = named(
+      { a: [1, 2, 5], b: [9, 9, 5], c: [0, 0, 5] },
+      { options: { marks: [mark], use: [fallback, navigator()], onHiddenChange: told, onViewChange: told } },
+    );
+    const placed = n.places();
+    const spot = spotOf(n, 0);
+    clickUnder(n.el, ...spot);
+    n.rows()[1]!.focus();
+    const was = domOf(n.el);
+    told.mockClear();
+    for (const type of ['focusin', 'focusout']) n.el.addEventListener(type, told);
+    fail(...fails);
+    const blob = toBlob(n.chart, { scale });
+    await (wrong ? expect(blob).rejects.toThrow(wrong) : blob);
+    expect(rest()).toBe(0);
+    expect(domOf(n.el)).toBe(was);
+    expect(stripOf(n.el)).toBeDefined();
+    expect(document.activeElement).toBe(n.rows()[1]);
+    expect(told).not.toHaveBeenCalled();
+    clickUnder(n.el, ...spot);
+    expect(told).toHaveBeenLastCalledWith([]);
+    expect(n.places()).toEqual(placed);
+    await toBlob(n.chart, { scale: 1 });
+    expect(n.places()).toEqual(placed);
+  },
+);
+
+test('names held where they were clicked stand by their ends in the taller plot of a PNG, in the order of the screen', async () => {
+  const use = [navigator()];
+  const n = named({ a: [1, 2, 5], b: [9, 9, 5] }, { options: { use } });
+  const nice = named(
+    { a: [0, 0, 100], b: [0, 0, 20] },
+    { options: { y: { domain: 'nice', label: '' }, use } },
+  );
+  for (const k of [n, nice]) k.rows()[0]!.click();
+  const was = [n.places(), nice.places()];
+  const [[middle, places]] = await inPicture(n.chart, () => [n.c.yPx(5), n.places()] as const);
+  expect(middle).toBe(yAt(5));
+  expect(places).toEqual([middle - LINE / 2, middle + LINE / 2]);
+  expect((await inPicture(nice.chart, nice.places))[0]).toEqual([18, 18 + LINE]);
+  expect([n.places(), nice.places()]).toEqual(was);
+  expect(was).toEqual([
+    [126 - LINE / 2, 126 + LINE / 2],
+    [18, 18 + LINE],
+  ]);
+});
+
+test('a name beside an explicit legend and its entry light one series each in turn, there and back', () => {
+  const n = named(
+    { a: [2, 2, 2], b: [8, 8, 8] },
+    { options: { dim: 0.3, grid: false, use: [legend()] }, more: { width: 4 } },
+  );
+  const lit = () => [2, 8].map(v => pixel(n.el, 100, n.c.yPx(v))[3]! > 200);
+  const over = (e: Element) => e.dispatchEvent(new PointerEvent('pointermove', middleOf(e)));
+  const entries = () => entriesOf(n.el).filter(e => e.getAttribute('role') === 'button');
+  const [entry, name] = [(i: number) => entries()[i]!, (i: number) => n.rows()[i]!];
+  for (const [e, want] of [
+    [name(0), [true, false]],
+    [entry(1), [false, true]],
+    [name(1), [false, true]],
+    [entry(0), [true, false]],
+    [name(0), [true, false]],
+    [n.c.canvas, [true, true]],
+  ] as const) {
+    over(e);
+    expect(lit()).toEqual(want);
+    // An update looks the pointer up in both lists again.
+    n.chart.update({});
+    expect(lit()).toEqual(want);
+  }
+  for (const [e, want] of [
+    [name(0), 'false'],
+    [entry(0), 'true'],
+    [entry(1), 'false'],
+    [name(1), 'true'],
+  ] as const) {
+    e.click();
+    expect(e.getAttribute('aria-pressed')).toBe(want);
+    expect(entries().map(k => k.getAttribute('aria-pressed'))).toEqual(
+      n.rows().map(k => k.getAttribute('aria-pressed')),
+    );
+  }
 });
