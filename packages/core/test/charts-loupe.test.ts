@@ -2107,6 +2107,28 @@ test('beside its steps, mount() reads the step with rules, zones, error bars and
   }
 });
 
+test('mount() and its update leave the rows of a bar unread until the pointer asks for them, alone or beside a line', () => {
+  const read = vi.fn();
+  const watched = () => {
+    const mark = bar({ x: [2, 0, 1], y: [3, 1, 2], color: BLUE, label: 'b' });
+    const { rows } = mark;
+    return Object.defineProperty(mark, 'rows', {
+      value: Object.defineProperty({ ...rows, x: [] }, 'x', { get: () => (read(), rows!.x) }),
+    });
+  };
+  for (const defaults of [true, false])
+    for (const beside of [[], [line(STEP_LINE)], [line({ ...STEP_LINE, curve: 'linear' })]]) {
+      const { c } = stepMount({ defaults, marks: [...beside, watched()] });
+      c.update({ marks: [...beside, watched()] });
+      expect(read).not.toHaveBeenCalled();
+    }
+  const { c, at } = stepMount();
+  c.update({ marks: [line(STEP_LINE), watched()] });
+  expect(read).not.toHaveBeenCalled();
+  expect(at(1.7)![0]).toBe('2');
+  expect(read).toHaveBeenCalled();
+});
+
 test('an update of the curve on mount() turns the reading on the same chart, its link and its onHover rows, also with tooltip: false', () => {
   const link = sync();
   const got = heard(link);

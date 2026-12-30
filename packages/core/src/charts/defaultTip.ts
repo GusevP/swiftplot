@@ -249,12 +249,6 @@ export function defaultTip(
   const [x, y, y2] = [on('x'), on('y'), on('y2')];
   const lined = (m: Mark) => m.type === 'line' || m.type === 'area';
   const listed = (m: Mark) => !!m.sampleAtX && m.label !== undefined && readable(m);
-  // Marks at a row's own x leave a step its reading, as the easy charts' points do; one as wide as its category does not.
-  const stepped = marks.every(m =>
-    lined(m)
-      ? (m.options as { curve?: unknown }).curve === 'step'
-      : m.backdrop || m.type === 'errorBars' || m.type === 'dots',
-  );
   /** The x of the row nearest v among the shown marks the tooltip reads. */
   const rowNear = (v: number) => {
     let at: number | undefined;
@@ -267,12 +261,18 @@ export function defaultTip(
     }
     return at;
   };
-  // Hidden ones too, as on the easy charts.
-  const steps = marks.filter(listed).map(m => ({ x: xsOf(m) }));
-  const rowKey: SnapOn<number | undefined> = stepped
-    ? (v, px, chart) => steppedX(steps, v, px, chart)
-    : rowNear;
   if (marks.some(lined) && (kept || marks.every(m => lined(m) || m.backdrop || m.type === 'errorBars'))) {
+    // Marks at a row's own x leave a step its reading, as the easy charts' points do; one as wide as its category does not.
+    const stepped = marks.every(m =>
+      lined(m)
+        ? (m.options as { curve?: unknown }).curve === 'step'
+        : m.backdrop || m.type === 'errorBars' || m.type === 'dots',
+    );
+    // Hidden ones too, as on the easy charts.
+    const steps = stepped && marks.filter(listed).map(m => ({ x: xsOf(m) }));
+    const rowKey: SnapOn<number | undefined> = steps
+      ? (v, px, chart) => steppedX(steps, v, px, chart)
+      : rowNear;
     return {
       mode: 'x',
       title: v => x(v),
