@@ -1,5 +1,5 @@
 import { lies, type Laid } from '../marks/bar.js';
-import { middle, nearest, worth } from '../marks/common.js';
+import { middle, nearest, num, worth } from '../marks/common.js';
 import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
 import { totalsUnder, upward, type TreeColumns } from '../marks/tree.js';
@@ -47,7 +47,7 @@ type Times = [make: (...of: (Col | undefined)[]) => Col[], ...of: (Col | undefin
 const given: Times[0] = (...of) => of.filter(c => c !== undefined);
 const middles: Times[0] = (from, to, point) => [
   Float64Array.from(to!, (end, i) =>
-    Number.isFinite(point?.[i]) ? point![i]! : middle(from ? from[i]! : 0, end),
+    Number.isFinite(point?.[i]) ? point![i]! : middle(from ? num(from, i) : 0, end ?? NaN),
   ),
 ];
 const centres: Times[0] = (ends, counts) => {

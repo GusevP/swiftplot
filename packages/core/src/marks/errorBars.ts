@@ -1,6 +1,6 @@
 import { glLayer, webgl } from '../gl.js';
 import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, middle, toShown } from './common.js';
+import { base, middle, num, toShown } from './common.js';
 import type { Common } from './common.js';
 import { gpuRows, type Part } from './rects.js';
 import type { footing } from './bar.js';
@@ -65,7 +65,8 @@ export const spotOf = (
   by: number,
   i: number,
 ) => {
-  if (!box) return [upright ? ox + (at[i]! + by) * kx : oy! - (at[i]! + by) * ky!, cap * dpr] as const;
+  if (!box)
+    return [upright ? ox + (num(at, i) + by) * kx : oy! - (num(at, i) + by) * ky!, cap * dpr] as const;
   return onBar(box[i * 4 + +!upright]!, box[i * 4 + 2 + +!upright]!, share);
 };
 

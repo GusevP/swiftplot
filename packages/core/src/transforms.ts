@@ -118,7 +118,7 @@ export function bands(
   const each = width / of;
   const offset = slot * each - width / 2;
   for (let i = 0; i < n; i++) {
-    lo[i] = (typeof at === 'number' ? i : at[i]!) + offset;
+    lo[i] = (typeof at === 'number' ? i : (at[i] ?? NaN)) + offset;
     hi[i] = lo[i]! + each;
   }
   return [lo, hi];
@@ -152,7 +152,7 @@ export function fiveNumbers(groups: Col[]) {
 
 /** 0.6 of the smallest gap between distinct x, or of fallback where there is none, and that gap. */
 export function spacing(x: Col, fallback: number): { width: number; gap: number; lone?: Span } {
-  const at = Float64Array.from(x).sort();
+  const at = Float64Array.from(x, v => v ?? NaN).sort();
   let gap = Infinity;
   for (let i = 1; i < at.length; i++) {
     const d = at[i]! - at[i - 1]!;

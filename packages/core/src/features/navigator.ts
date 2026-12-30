@@ -3,6 +3,7 @@ import { extend } from '../color.js';
 import { lying } from '../marks/bar.js';
 import type { BarOptions } from '../marks/bar.js';
 import type { CandlestickOptions } from '../marks/candlestick.js';
+import { num } from '../marks/common.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { clamp } from '../shared.js';
 import { numberText } from '../text.js';
@@ -136,7 +137,7 @@ function thinDots(marks: readonly Mark[], viewOf: (k: Mark) => View, { width, he
     const { x, value: y, r } = dotsOf(k)!;
     const { ox, kx, oy, ky } = viewOf(k);
     for (let i = 0; i < x!.length; i++) {
-      const [px, py] = [ox + x![i]! * kx, oy - y[i]! * ky];
+      const [px, py] = [ox + num(x!, i) * kx, oy - num(y, i) * ky];
       if (!(r![i]! > 0 && r![i]! < Infinity && px >= 0 && px <= width && py >= 0 && py <= height)) continue;
       n++;
       top[Math.min(H - 1, Math.floor(py / cell)) * W + Math.min(W - 1, Math.floor(px / cell))] = m + 1;

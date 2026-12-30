@@ -4,7 +4,7 @@ import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, spacing, stack } from '../transforms.js';
 import type { Col, Hit, Label, Mark, MarkColumns, Prepared, View } from '../types.js';
-import { base, inside, middle, stackKey, toBox, upTo, widthOf } from './common.js';
+import { base, inside, middle, num, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
 import {
@@ -380,10 +380,10 @@ function boxes(
 ) {
   const box = new Float64Array(x2.length * 4);
   for (let i = 0, j = 0; j < box.length; i++, j += 4) {
-    const xa = x1 ? x1[i]! : 0;
-    const xb = x2[i]!;
-    const ya = y1 ? y1[i]! : 0;
-    const yb = y2[i]!;
+    const xa = x1 ? num(x1, i) : 0;
+    const xb = num(x2, i);
+    const ya = y1 ? num(y1, i) : 0;
+    const yb = num(y2, i);
     [box[j], box[j + 2]] = snapped(ox + xa * kx, ox + xb * kx, xa !== xb, gapX);
     [box[j + 1], box[j + 3]] = snapped(oy - ya * ky, oy - yb * ky, ya !== yb, gapY);
   }
@@ -541,18 +541,18 @@ export function byX(spans: () => Spans): Required<Pick<Mark, 'rows' | 'sampleAtX
  */
 const spansOf = (o: BarOptions, { x1, x2, y1, y2 }: Bounds, value?: Col): Spans => {
   const { at, width = 0.8 } = (o as Laid).slot ?? {};
-  const y = value ?? (y1 ? Float64Array.from(y2, (v, i) => (Number.isFinite(y1[i]) ? v : NaN)) : y2);
+  const y = value ?? (y1 ? Float64Array.from(y2, (_, i) => (Number.isFinite(y1[i]) ? num(y2, i) : NaN)) : y2);
   const n = x2.length;
   const [lo, hi, mid] = [new Float64Array(n), new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < n; i++) {
-    const [a, b] = at ? [at[i]! - width / 2, at[i]! + width / 2] : [x1 ? x1[i]! : 0, x2[i]!];
+    const [a, b] = at ? [num(at, i) - width / 2, num(at, i) + width / 2] : [x1 ? num(x1, i) : 0, num(x2, i)];
     [lo[i], hi[i]] = a < b ? [a, b] : [b, a];
-    mid[i] = at ? at[i]! : middle(a, b);
+    mid[i] = at ? num(at, i) : middle(a, b);
   }
   const order = Array.from(x2, (_, i) => i)
     .filter(i => Number.isFinite(mid[i]!))
     .sort((i, j) => mid[i]! - mid[j]! || i - j);
-  const of = (c: Col) => Float64Array.from(order, i => c[i]!);
+  const of = (c: Col) => Float64Array.from(order, i => num(c, i));
   return {
     x: of(mid),
     lo: of(lo),
@@ -711,7 +711,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
       const across = flat ? (b[j + 1]! + b[j + 3]!) / 2 : (b[j]! + b[j + 2]!) / 2;
       if (beyond(pos(at), lo, size) || across < first || across > last) continue;
       // A place missing reads NaN, which is not beyond the end.
-      const cap = said.cap?.[i] as number;
+      const cap = said.cap ? num(said.cap, i) : NaN;
       const capped = (cap - at) * (at >= from ? 1 : -1) > 0;
       const w = font.width(text) * dpr;
       const way = (flat ? 1 : -1) * (at >= from === (flat ? view.kx : view.ky) >= 0 ? 1 : -1);

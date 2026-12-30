@@ -1938,7 +1938,7 @@ test('geometry() has no point where a line or an area has null in y, as where it
   expect(stacked(null)).toEqual(stacked(NaN));
   expect(stacked(null)).toHaveLength(5);
   const dot = read(dots({ ...common, y: column(null), r: flat }), bare([-1, 10]));
-  expect(dot.items.map(k => k.row)).toEqual([0, 1, 2, 3, 4]);
+  expect(dot.items.map(k => k.row)).toEqual([1, 3]);
 });
 
 test('geometry() lists the points on the edge of the plot and none a part of a pixel past it', () => {

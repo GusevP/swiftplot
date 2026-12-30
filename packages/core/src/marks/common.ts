@@ -135,6 +135,9 @@ export const middle = (a: number, b: number) => a / 2 + b / 2;
 export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }) =>
   `${type}:stack:${o.yAxis ?? 'y'}:${o.stack}`;
 
+/** Row i of a column: null reads as NaN, where arithmetic would make it 0. */
+export const num = (c: Col, i: number) => c[i] ?? NaN;
+
 /** The least and the greatest finite x, or Infinity and -Infinity when there is none. */
 export function ends(x: Col): [number, number] {
   let [first, last] = [Infinity, -Infinity];
@@ -372,7 +375,7 @@ export function extentIn(k: Mark, X: Col[], Y: Col[], a: number, b: number, add:
       let p = Infinity;
       let q = -Infinity;
       for (const c of across) {
-        const v = c[c.length === 1 ? 0 : i]!;
+        const v = c[i % c.length] ?? NaN;
         p = Math.min(p, v);
         q = Math.max(q, v);
       }

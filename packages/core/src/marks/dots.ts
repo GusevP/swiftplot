@@ -1,6 +1,6 @@
 import { glLayer, program, rgba, webgl } from '../gl.js';
 import type { Col, DotShape, GlLayer, Mark, Prepared, Reach, Resolved, Span, View } from '../types.js';
-import { base, corners, GLYPHS } from './common.js';
+import { base, corners, GLYPHS, num } from './common.js';
 import { solve } from './reach.js';
 import type { Common } from './common.js';
 import { Path } from '../blank.js';
@@ -118,8 +118,8 @@ export function dots(o: DotsOptions): Mark {
       let at = -1;
       let inside = false;
       for (let i = 0; i < n; i++) {
-        const cx = ox + x[i]! * kx;
-        const cy = oy - y[i]! * ky;
+        const cx = ox + num(x, i) * kx;
+        const cy = oy - num(y, i) * ky;
         const d = (cx / dpr - px) ** 2 + (cy / dpr - py) ** 2;
         if (!(d < best)) continue;
         const shown = cx >= left && cx <= left + width && cy >= top && cy <= top + height;
@@ -131,8 +131,8 @@ export function dots(o: DotsOptions): Mark {
       return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: Math.sqrt(best), row: at, inside };
     },
     row(i) {
-      const cx = ox + x[i]! * kx;
-      const cy = oy - y[i]! * ky;
+      const cx = ox + num(x, i) * kx;
+      const cy = oy - num(y, i) * ky;
       if (!(cx >= left && cx <= left + width && cy >= top && cy <= top + height)) return null;
       return { x: x[i]!, y: y[i]!, distance: 0, row: i, px: cx / dpr, py: cy / dpr };
     },
@@ -149,8 +149,8 @@ export function dots(o: DotsOptions): Mark {
     if (!buffer) {
       const data = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
-        data[3 * i] = x[i]! - x0;
-        data[3 * i + 1] = y[i]! - y0;
+        data[3 * i] = num(x, i) - x0;
+        data[3 * i + 1] = num(y, i) - y0;
         const size = r[i]!;
         data[3 * i + 2] = size > 0 && size < Infinity ? size : 0;
       }
@@ -235,7 +235,7 @@ export function dots(o: DotsOptions): Mark {
             ];
             const none = Math.min(a, b, c, d) >= most;
             for (let i = 0; !none && i < n; i++) {
-              const place = p[i]!;
+              const place = num(p, i);
               const t = place - lo;
               if (a + t * ka >= most && c + t * kc >= most) continue;
               const size = r[i]!;
@@ -244,7 +244,7 @@ export function dots(o: DotsOptions): Mark {
               const low = half > a + u * (b - a);
               const high = half > c + u * (d - c);
               if (!(low || high)) continue;
-              const v = at(q[i]!, wq);
+              const v = at(num(q, i), wq);
               if (!(size > 0 && half > 0 && half < Infinity && u >= 0 && u <= 1 && v >= 0 && v <= 1))
                 continue;
               for (const [side, on] of [low, high].entries())
@@ -265,8 +265,8 @@ export function dots(o: DotsOptions): Mark {
       // A point further out than twice the overhang cannot reach the area its mark is cut to.
       const out = 2 * overhang * dpr;
       const trace = (path: Path2D, i: number, grow = 0) => {
-        const px = ox + x[i]! * kx;
-        const py = oy - y[i]! * ky;
+        const px = ox + num(x, i) * kx;
+        const py = oy - num(y, i) * ky;
         if (
           !(r[i]! > 0) ||
           px < left - out ||

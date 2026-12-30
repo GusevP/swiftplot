@@ -3,6 +3,7 @@ import type { Built } from '../charts/controller.js';
 import { every as everyPair, plain, sameData, typed } from '../equal.js';
 import { layers, ownerOf } from '../gl.js';
 import { footing, type Standing } from '../marks/bar.js';
+import { num } from '../marks/common.js';
 import { rimOf, type DotsOptions } from '../marks/dots.js';
 import { spotOf, type ErrorBarsOptions } from '../marks/errorBars.js';
 import { gapOf, laneOf } from '../marks/heatmap.js';
@@ -252,7 +253,8 @@ const dotBoxes: Boxes = (view, { x, value, r }, options) => {
       ),
     ];
   }
-  const grown = (by: number) => around(view, x!, value, i => (r[i]! > 0 ? r[i]! + by : NaN));
+  const stands = (i: number) => x![i] != null && value[i] != null;
+  const grown = (by: number) => around(view, x!, value, i => (r[i]! > 0 && stands(i) ? r[i]! + by : NaN));
   const rim = rimOf(options as DotsOptions);
   return rim > 0 ? [grown(0), grown(rim)] : [grown(0)];
 };
@@ -286,7 +288,9 @@ const errorBoxes: Boxes = (view, { at, from, to, among }, options) => {
   const own = { ...o, at: at!, upright };
   for (let i = 0; i < at!.length; i++) {
     const [p, cap] = spotOf(own, view, bars, by, i);
-    const [a, b] = [from![i]!, to![i]!].map(v => (upright ? view.oy - v * view.ky : view.ox + v * view.kx));
+    const [a, b] = [num(from!, i), num(to!, i)].map(v =>
+      upright ? view.oy - v * view.ky : view.ox + v * view.kx,
+    );
     const [lo, hi] = [Math.min(a!, b!), Math.max(a!, b!)];
     // A stem of no length with no caps paints nothing.
     if (!Number.isFinite(p + lo + hi) || (!cap && lo === hi)) continue;
