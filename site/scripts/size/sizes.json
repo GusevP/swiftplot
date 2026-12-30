@@ -22,7 +22,7 @@
   "radial-bar-chart": 50.8,
   "react-bare-plot": 36.6,
   "react-line-chart": 80.7,
-  "react-plot": 42.7,
+  "react-plot": 42.9,
   "sankey-chart": 55.9,
   "scatter-chart": 74.1,
   "small-line": 23.2,
@@ -30,8 +30,8 @@
   "treemap-chart": 51.7,
   "vue-bare-plot": 37.1,
   "vue-line-chart": 81.5,
-  "vue-plot": 43.5,
-  "cdn/swiftplot.charts.global.js": 141.5,
-  "cdn/swiftplot.charts.js": 141.5,
+  "vue-plot": 43.7,
+  "cdn/swiftplot.charts.global.js": 141.6,
+  "cdn/swiftplot.charts.js": 141.6,
   "cdn/swiftplot.js": 96.4
 }

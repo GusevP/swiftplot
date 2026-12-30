@@ -4,6 +4,7 @@ import type { HeatmapOptions } from '../marks/heatmap.js';
 import { totalsOf, type SankeyOptions } from '../marks/sankey.js';
 import { totalsUnder, upward, type TreeColumns } from '../marks/tree.js';
 import { MISSING, readable, valueOf, xsOf } from '../features/describe.js';
+import type { SnapOn } from '../features/pointing.js';
 import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
@@ -13,6 +14,7 @@ import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
 import { timeTitle } from '../timeTitle.js';
 import { bandTitle, lazy } from './defaults.js';
+import { steppedX } from './xy.js';
 
 /**
  * `size` is given for a difference of two values: the larger of them, whatever its sign. `slack` widens the error
@@ -221,7 +223,7 @@ export function defaultTip(
   { memo, zoneMoves, local }: Pick<Context, 'memo' | 'zoneMoves' | 'local'>,
   /** Mode 'x' is the chart's now, which it keeps while a line or an area is left: another mode makes the chart again. */
   kept = false,
-): Grouped & { rowKey?: (x: number) => number | undefined } {
+): Grouped & { rowKey?: SnapOn<number | undefined> } {
   const { marks } = o;
   const on = (k: 'x' | 'y' | 'y2') => {
     const a = o[k];
@@ -246,26 +248,38 @@ export function defaultTip(
   };
   const [x, y, y2] = [on('x'), on('y'), on('y2')];
   const lined = (m: Mark) => m.type === 'line' || m.type === 'area';
+  const listed = (m: Mark) => !!m.sampleAtX && m.label !== undefined && readable(m);
+  // Marks at a row's own x leave a step its reading, as the easy charts' points do; one as wide as its category does not.
+  const stepped = marks.every(m =>
+    lined(m)
+      ? (m.options as { curve?: unknown }).curve === 'step'
+      : m.backdrop || m.type === 'errorBars' || m.type === 'dots',
+  );
   /** The x of the row nearest v among the shown marks the tooltip reads. */
   const rowNear = (v: number) => {
     let at: number | undefined;
     let gap = Infinity;
     for (const m of shown()) {
-      if (!m.sampleAtX || m.label === undefined || !readable(m)) continue;
+      if (!listed(m)) continue;
       const xs = xsOf(m);
       const near = xs[nearest(xs, v)];
       if (near !== undefined && Math.abs(near - v) < gap) [at, gap] = [near, Math.abs(near - v)];
     }
     return at;
   };
+  // Hidden ones too, as on the easy charts.
+  const steps = marks.filter(listed).map(m => ({ x: xsOf(m) }));
+  const rowKey: SnapOn<number | undefined> = stepped
+    ? (v, px, chart) => steppedX(steps, v, px, chart)
+    : rowNear;
   if (marks.some(lined) && (kept || marks.every(m => lined(m) || m.backdrop || m.type === 'errorBars'))) {
     return {
       mode: 'x',
       title: v => x(v),
       value: (v, axis, _label, _group, _row, _paired, size, slack) =>
         (axis === 'y2' ? y2 : y)(v, size, slack),
-      snap: v => rowNear(v) ?? v,
-      rowKey: rowNear,
+      snapOn: (v, px, chart) => rowKey(v, px, chart) ?? v,
+      rowKey,
     };
   }
   const number = lazy(() => textOf(undefined, o.locale));

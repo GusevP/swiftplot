@@ -460,7 +460,12 @@ function nearestX(ys: Series[], v: number): number | undefined {
  * share a pixel, the nearest to v; else the first. v, worked out from px, can be off by a row or two near 1e15, so it
  * only finds where to look.
  */
-function steppedX(ys: Series[], v: number, px: number, chart: Internals): number | undefined {
+export function steppedX(
+  ys: readonly { x: Col }[],
+  v: number,
+  px: number,
+  chart: Internals,
+): number | undefined {
   const [lo, hi] = chart.view().x;
   const ahead = (x: number) => (chart.xPx(x) - px) * Math.sign(hi - lo) > 1e-6;
   let [held, next]: (number | undefined)[] = [];

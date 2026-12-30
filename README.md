@@ -127,15 +127,15 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | line-text                      | `lineChart` with `import 'swiftplot/text'`                               |  82.3 |
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  80.7 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  36.6 |
-| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  42.7 |
+| react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  42.9 |
 | vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  81.5 |
 | vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  37.1 |
-| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.5 |
+| vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.7 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  80.4 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 135.4 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 234.3 before gzip                |  96.4 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 349.8 before gzip | 141.5 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 349.8 before gzip                        | 141.5 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 350.0 before gzip | 141.6 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 350.0 before gzip                        | 141.6 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
 

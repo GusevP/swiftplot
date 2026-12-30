@@ -547,7 +547,8 @@ get the row of the line within `reach`. In `plot()` a `line()` answers only give
 from `swiftplot`. On a step line the row is the one whose level the step holds there, on
 another line the nearer end of the segment, and `hit.mark.label` names the line. The tooltip of `lineChart`
 reads the row nearest the pointer's x, or with `curve: 'step'` the row whose step is under it, however far the line is
-above or below; a `comboChart` with bars reads the nearest row on steps too. In
+above or below; a `comboChart` with bars reads the nearest row on steps too. The default tooltip of `mount()` and
+`<Plot>` over lines and areas alone reads the same rows. In
 [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its share and the number at risk.
 
 Where marks overlap, a dot or a line within 20 px of the pointer, or `reach` if smaller, answers first; then the bar or

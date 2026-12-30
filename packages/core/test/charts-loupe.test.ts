@@ -8,6 +8,7 @@ import {
   scatterChart,
   type BarChartProps,
   type LineChartProps,
+  type PlotOptions,
 } from '../src/charts/index.js';
 import { sankeyChart, sunburstChart, treemapChart } from '../src/charts/flow.js';
 import { funnelChart, pieChart, radialBarChart } from '../src/charts/parts.js';
@@ -24,9 +25,14 @@ import '../src/loupe.js';
 import '../src/syncing.js';
 import { grouped as groupedTip, grouping } from '../src/features/tooltip.js';
 import {
+  area,
+  band,
   bar,
+  box,
+  candlestick,
   crosshair,
   dots,
+  errorBars,
   fonts,
   heatmap,
   hover as hoverOf,
@@ -34,11 +40,15 @@ import {
   legend,
   line,
   linked,
+  log,
   type LoupeAt,
+  monotoneX,
   onHover as onHoverOf,
   plot,
+  rule,
   sync,
   tooltip,
+  zone,
 } from '../src/index.js';
 import type { Axis, Hover, Internals, Layout, Mark, Options } from '../src/types.js';
 import { palette } from '../src/paint.js';
@@ -86,6 +96,7 @@ import {
   RED,
   ROOMY,
   ROWS,
+  SIZE,
   SPREAD,
   XS,
   asStyled,
@@ -96,6 +107,7 @@ import {
   days,
   explicit,
   fontedAs,
+  heard,
   hoverBar,
   internalsOf,
   lastHit,
@@ -1944,6 +1956,208 @@ test('steps in a link send the x of the pointer and the key of the row picked, a
   const own = stepChart(ROW_KINDS[0], { tooltip: { snap: Math.ceil } });
   hover(own.el, own.chart.xPx(2.2), 50);
   expect(tipRows(own.el)![0]).toBe('3');
+});
+
+/** STEPS as mount() is given them: a line of steps, on the same window as stepChart()'s. */
+const STEP_LINE = {
+  label: 'v',
+  x: STEPS.map(r => r.t),
+  y: STEPS.map(r => r.v as number | null) as number[],
+  curve: 'step',
+  color: RED,
+} as const;
+const stepMount = (more: Partial<PlotOptions> = {}) => {
+  const el = host();
+  const marks = [line(STEP_LINE)];
+  const c = mount(el, { ...BOX, x: { domain: [0, 4], label: '' }, marks, ...more });
+  const chart = internalsOf(c);
+  const at = (x: number) => (hover(el, chart.xPx(x), 50), tipRows(el));
+  return { el, c, chart, at };
+};
+
+test.each([
+  ['a line', line(STEP_LINE)],
+  ['an area', area(STEP_LINE)],
+  ['a band', area({ ...STEP_LINE, y1: STEP_LINE.x.map(() => 0), y2: STEP_LINE.y })],
+] as const)(
+  'the default tooltip of mount() over %s of steps reads the step under the pointer, with the loupe, onHover and the keys, and its line at the pointer',
+  async (_name, mark) => {
+    const onHover = vi.fn();
+    const { el, chart } = stepMount({ width: 300, height: 200, marks: [mark], loupe: true, onHover });
+    for (const [x, row] of [
+      [2.7, 2],
+      [3, 3],
+      [2.999, 2],
+      [3.001, 3],
+      [0, 0],
+      [4, 4],
+    ] as const) {
+      const { v } = STEPS[row]!;
+      hover(el, chart.xPx(x), 180);
+      expect([tipRows(el), crossAt(el)], String(x)).toEqual([
+        [String(row), `v: ${v}`],
+        Math.round(chart.xPx(x)),
+      ]);
+      expect(loupeTexts(el)).toEqual([String(row), String(v)]);
+      expect(onHover.mock.lastCall![0].rows).toMatchObject([{ label: 'v', y: v }]);
+    }
+    out(el);
+    groupOf(el).focus();
+    await keys('{Home}', '{ArrowRight}', '{ArrowRight}', '{ArrowRight}');
+    expect([tipRows(el), said(el)]).toEqual([
+      ['3', 'v: 90'],
+      ['3', 'v: 90'],
+    ]);
+  },
+);
+
+test.each([
+  ['a turned axis', [4, 0], {}, {}],
+  ['a zoomed view', [0, 4], { view: { x: [1.5, 3.5] } }, {}],
+  ['room before the first row and after the last', [-2, 6], {}, {}],
+  ['a null y', [0, 4], {}, { 2: null }],
+  ['a hidden line on rows of its own', [0, 4], { hidden: ['w'] }, {}],
+  ['two lines on rows of their own', [0, 4], {}, {}],
+] as const)(
+  'steps on mount() read as on lineChart: %s',
+  (_name, domain, more, gaps: Record<number, null>) => {
+    const v = STEPS.map(r => ({ ...r, s: 'v', v: r.t in gaps ? null : r.v }));
+    const w = [0.5, 2.5, 3.5].map((t, i) => ({ t, s: 'w', v: 5 + i }));
+    const of = (label: string, rows: { t: number; v: number | null }[]) =>
+      line({ ...STEP_LINE, label, x: rows.map(r => r.t), y: rows.map(r => r.v) as number[] });
+    const lone = 'hidden' in more || _name.startsWith('two') ? [] : ['v'];
+    const link = [sync(), sync()];
+    const sent = link.map(l => heard(l));
+    const mounted = stepMount({
+      ...(more as object),
+      x: { domain: [...domain], label: '' },
+      marks: lone.length ? [of('v', v)] : [of('v', v), of('w', w)],
+      sync: link[0],
+    });
+    const easy = stepChart(ROW_KINDS[0], {
+      ...more,
+      data: lone.length ? v : [...v, ...w],
+      y: 'v',
+      series: 's',
+      colors: undefined,
+      xAxis: { domain: [...domain] },
+      sync: link[1],
+    });
+    const reads = ({ el, chart }: { el: HTMLElement; chart: Internals }) => {
+      const [a, b] = [chart.margin().left, chart.size().width - chart.margin().right];
+      return run(41, i => (hover(el, a + ((b - a) * (i + 0.5)) / 41, 50), tipRows(el)));
+    };
+    const read = reads(mounted);
+    expect(new Set(read.map(r => r![0])).size).toBeGreaterThan(2);
+    expect(read).toEqual(reads(easy));
+    const keysOf = (got: unknown[]) => got.map(m => (m as { key?: unknown } | null)?.key);
+    expect(keysOf(sent[0]!)).toEqual(expect.arrayContaining([...new Set(keysOf(sent[1]!))]));
+  },
+);
+
+test('steps on mount() skip an empty line, read none without a label, and take a band, a log axis and one row', () => {
+  const none = line({ ...STEP_LINE, label: 'w', x: [], y: [] });
+  expect(stepMount({ marks: [none, line(STEP_LINE)] }).at(2.7)).toEqual(['2', 'w: –', 'v: 35']);
+  expect(stepMount({ marks: [none] }).at(2)).toEqual(['2', 'w: –']);
+  const got = sync();
+  const sent = heard(got);
+  stepMount({ marks: [line({ ...STEP_LINE, label: undefined })], sync: got }).at(2.7);
+  expect(sent).toEqual([{ x: expect.closeTo(2.7, 9) }]);
+  const lone = stepMount({ marks: [line({ ...STEP_LINE, x: [2], y: [7] })] });
+  expect([lone.at(0.5), lone.at(3.5)]).toEqual([
+    ['2', 'v: 7'],
+    ['2', 'v: 7'],
+  ]);
+  const named = stepMount({
+    x: band({ label: '', categories: ['p', 'q', 'r'] }),
+    marks: [line({ ...STEP_LINE, x: [0, 1, 2], y: [0, 1, 2] })],
+  });
+  expect(named.at(1.8)).toEqual(['q', 'v: 1']);
+  const x = log({ label: '', domain: [1, 1000] });
+  const logged = stepMount({
+    x,
+    marks: [line({ ...STEP_LINE, x: x.col([1, 10, 100, 1000]), y: [1, 2, 3, 4] })],
+  });
+  expect([logged.at(1.9), logged.at(2)].map(r => r![1])).toEqual(['v: 2', 'v: 3']);
+});
+
+test('beside its steps, mount() reads the step with rules, zones, error bars and dots, and the nearest row with a line of another curve, a bar, a box, a candle or a heatmap', () => {
+  const own = { x: STEP_LINE.x, color: BLUE };
+  const [low, high] = [STEP_LINE.y.map(v => v - 5), STEP_LINE.y.map(v => v + 5)];
+  const beside: [string, Mark, string][] = [
+    ['rule', rule({ y: 50, color: BLUE }), '2'],
+    ['zone', zone({ x1: 1, x2: 2, color: BLUE }), '2'],
+    ['errorBars', errorBars({ ...own, y1: low, y2: high }), '2'],
+    ['dots', dots({ ...own, y: STEP_LINE.y, r: STEP_LINE.x.map(() => 3) }), '2'],
+    ['a smooth line', line({ ...own, y: low, curve: monotoneX }), '3'],
+    ['a straight line', line({ ...own, y: low }), '3'],
+    ['a straight area', area({ ...own, y: low }), '3'],
+    ['bar', bar({ ...own, y: low }), '3'],
+    ['box', box({ ...own, min: low, q1: low, median: STEP_LINE.y, q3: high, max: high }), '3'],
+    ['candlestick', candlestick({ ...own, open: low, close: high, low, high }), '3'],
+    ['heatmap', heatmap({ columns: 5, values: STEP_LINE.x, x: [0, 4], y: [0, 100] }), '3'],
+  ];
+  for (const [name, mark, row] of beside) {
+    const { c, at } = stepMount();
+    expect(at(2.7)![0], name).toBe('2');
+    c.update({ marks: [line(STEP_LINE), mark] });
+    expect(at(2.7)![0], `${name} added`).toBe(row);
+    c.update({ marks: [line(STEP_LINE)] });
+    expect(at(2.7)![0], `${name} gone`).toBe('2');
+  }
+});
+
+test('an update of the curve on mount() turns the reading on the same chart, its link and its onHover rows, also with tooltip: false', () => {
+  const link = sync();
+  const got = heard(link);
+  const onHover = vi.fn();
+  const { el, c, chart, at } = stepMount({ sync: link, onHover });
+  const straight = [line({ ...STEP_LINE, curve: 'linear' })];
+  expect(at(2.7)).toEqual(['2', 'v: 35']);
+  c.update({ marks: straight });
+  expect([tipRows(el), got.at(-1)]).toEqual([['3', 'v: 90'], { x: expect.closeTo(2.7, 9), key: 3 }]);
+  c.update({ marks: [line(STEP_LINE)] });
+  expect([tipRows(el), got.at(-1)]).toEqual([['2', 'v: 35'], { x: expect.closeTo(2.7, 9), key: 2 }]);
+  expect(internalsOf(c)).toBe(chart);
+  const quiet = stepMount({ tooltip: false, onHover });
+  quiet.at(2.7);
+  expect(onHover.mock.lastCall![0].rows).toMatchObject([{ label: 'v', y: 35 }]);
+});
+
+test('a tooltip of the app over steps on mount(), in the prop, in use or on mountBare() and plot(), reads by its own snap or at the pointer', () => {
+  const tip = { mode: 'x', title: (x: number) => x.toFixed(1), value: String } as const;
+  const snapped = { ...tip, snap: vi.fn(Math.ceil) };
+  const doors = [
+    (t: typeof tip) => stepMount({ tooltip: t }),
+    (t: typeof tip) => stepMount({ use: [tooltip(t)] }),
+    (t: typeof tip) => {
+      const el = host();
+      const c = mountBare(el, {
+        ...BOX,
+        x: { domain: [0, 4], label: '' },
+        marks: [line(STEP_LINE)],
+        tooltip: t,
+      });
+      return { el, chart: internalsOf(c) };
+    },
+    (t: typeof tip) => {
+      const el = host();
+      let chart!: Internals;
+      const use = [tooltip(t), (i: Internals) => ((chart = i), { destroy() {} })];
+      plot(el, { ...SIZE, x: { domain: [0, 4], label: '' }, marks: [line(STEP_LINE)], use });
+      return { el, chart };
+    },
+  ];
+  for (const door of doors)
+    for (const [t, title] of [
+      [tip, '2.2'],
+      [snapped, '3.0'],
+    ] as const) {
+      const { el, chart } = door(t);
+      hover(el, chart.xPx(2.2), 50);
+      expect(tipRows(el)![0]).toBe(title);
+    }
+  for (const given of snapped.snap.mock.calls) expect(given).toEqual([expect.any(Number)]);
 });
 
 test('compared steps read by the rows of the current period alone', () => {
