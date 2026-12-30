@@ -133,9 +133,9 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.7 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  80.4 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 135.4 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 234.3 before gzip                |  96.4 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 234.3 before gzip                |  96.5 |
 | cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 350.0 before gzip | 141.6 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 350.0 before gzip                        | 141.6 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 350.0 before gzip                        | 141.7 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
 
@@ -143,16 +143,16 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | ----------------- | -------------------------- | ----: |
 | line-chart        | `lineChart`                |  78.6 |
 | area-chart        | `areaChart`                |  77.4 |
-| bar-chart         | `barChart`                 |  79.4 |
+| bar-chart         | `barChart`                 |  79.5 |
 | scatter-chart     | `scatterChart`             |  74.1 |
-| pie-chart         | `pieChart`                 |  52.6 |
+| pie-chart         | `pieChart`                 |  52.7 |
 | funnel-chart      | `funnelChart`              |  51.7 |
-| radial-bar-chart  | `radialBarChart`           |  50.8 |
-| radar-chart       | `radarChart`               |  51.2 |
-| heatmap-chart     | `heatmapChart`             |  52.9 |
+| radial-bar-chart  | `radialBarChart`           |  50.9 |
+| radar-chart       | `radarChart`               |  51.3 |
+| heatmap-chart     | `heatmapChart`             |  53.0 |
 | histogram-chart   | `histogramChart`           |  60.8 |
 | box-plot-chart    | `boxPlotChart`             |  56.5 |
-| candlestick-chart | `candlestickChart`         |  57.1 |
+| candlestick-chart | `candlestickChart`         |  57.2 |
 | combo-chart       | `comboChart`               |  85.6 |
 | sankey-chart      | `sankeyChart`              |  55.9 |
 | treemap-chart     | `treemapChart`             |  51.7 |

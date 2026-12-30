@@ -114,14 +114,14 @@ A mark takes columns, not rows: `x`, `y` and the like are typed arrays or plain 
 `Float64Array.from(rows, r => r.value)` makes a column from rows, and `Map.groupBy(rows, r => r.series)` splits rows
 into series, one mark each.
 
-To `line()`, `area()`, `dots()`, `bar()` and `errorBars()` a `null` in a column is a missing value, as `NaN` is, and not a 0.
-A row of dots, bars or error bars with a place, a value or an end missing draws nothing, answers no pointer and adds
-nothing to a stack. The optional columns only fall back: an error bar with no `point` reports the middle of its ends, and
-a bar with no `textAt` has its label at its own end.
+A `null` among the values of `line()` and `area()`, or in a column of `dots()`, `bar()` and `errorBars()`, is a missing
+value, as `NaN` is, and not a 0. A row of dots, bars or error bars with a place, a value or an end missing draws
+nothing, answers no pointer and adds nothing to a stack. The optional columns only fall back: an error bar with no
+`point` reports the middle of its ends, and a bar with no `textAt` has its label at its own end.
 
-A line or an area needs `x` finite and ascending. A `y` that is `NaN`, `null` or infinite leaves a gap: nothing is joined
-across it, and a lone point between two gaps draws nothing. `join: true` draws straight across it instead.
-`curve: monotoneX`, imported from `swiftplot`, curves through the points without overshooting them; the easy charts
+A line or an area needs `x` finite and ascending: neither `null` nor `NaN` is a gap there. A `y` that is
+`NaN`, `null` or infinite leaves a gap: nothing is joined across it, and a lone point between two gaps draws nothing.
+`join: true` draws straight across it instead. `curve: monotoneX`, imported from `swiftplot`, curves through the points without overshooting them; the easy charts
 take it as `curve: 'smooth'`.
 
 ## Mix marks

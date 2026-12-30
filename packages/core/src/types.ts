@@ -64,7 +64,7 @@ export type Label = {
   x: number;
   y: number;
   text: string;
-  /** The font size as a multiple of its font's, its role's or else the chart's; 1 by default. */
+  /** The font size as a multiple of its font's, its role's or else the chart's; 1 by default, and for anything but a number from 0 up. */
   scale?: number;
   /** A CSS font-family in place of the chart's, which the label is measured in too. */
   font?: string;
