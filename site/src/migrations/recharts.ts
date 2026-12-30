@@ -52,7 +52,7 @@ export const recharts: Migration = {
         {
           theirs: '<Tooltip cursor>',
           ours: ['crosshair'],
-          note: "The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`.",
+          note: "The line at the row the tooltip reads, on by default; `false` takes it away. Its colour is the theme's `muted`.",
         },
         {
           theirs: '<Legend />',

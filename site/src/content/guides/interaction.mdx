@@ -545,9 +545,10 @@ leave it out. [Click to pin](/examples/click-pin) names each cafe by `source` an
 The lines of `lineChart` and `comboChart` answer the pointer: `onHover`, `onClick`, the cursor and a nearest tooltip
 get the row of the line within `reach`. In `plot()` a `line()` answers only given `hit: nearestOnLine`, imported
 from `swiftplot`. On a step line the row is the one whose level the step holds there, on
-another line the nearer end of the segment, and `hit.mark.label` names the line. The tooltip of `lineChart` still
-reads the row nearest the pointer's x. In [How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its
-share and the number at risk.
+another line the nearer end of the segment, and `hit.mark.label` names the line. The tooltip of `lineChart`
+reads the row nearest the pointer's x, or with `curve: 'step'` the row whose step is under it, however far the line is
+above or below; a `comboChart` with bars reads the nearest row on steps too. In
+[How far the pointer reaches](/examples/line-hit) a Kaplan–Meier step gives its month, its share and the number at risk.
 
 Where marks overlap, a dot or a line within 20 px of the pointer, or `reach` if smaller, answers first; then the bar or
 other filled shape the pointer is inside; then the nearest edge within `reach`. So on a combo chart a line drawn over a
@@ -614,8 +615,8 @@ state of your own; `pointer` is for an app that moves the pointer itself.
 
 Charts given the same `sync` key share the pointer: what the pointer, a tap or the keys show on one, the others show at
 the same row, their tooltip, crosshair and the dim included, and `onHover` reports it there with `synced: true`. The
-chart pointed at reads its own tooltip at that row too, the row nearest the pointer, as a line's tooltip reads
-without `sync` too.
+chart pointed at reads its own tooltip at that row too, the row nearest the pointer or the one whose step is under it,
+as its tooltip reads without `sync` too.
 
 ```js
 import { barChart, lineChart } from 'swiftplot/charts';

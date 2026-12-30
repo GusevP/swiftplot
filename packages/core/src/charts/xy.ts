@@ -138,7 +138,7 @@ type Text = {
   /** The table's title: with no locale it writes a date as YYYY-MM-DD, where the tooltip writes it in words. */
   listTitle: (x: number) => string;
   snap: (x: number) => number;
-  /** The x of the row nearest x, undefined with none: the key linked() sends. */
+  /** The x of the row read at x, undefined with none: the key linked() sends. */
   rowKey: (x: number) => number | undefined;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
@@ -452,6 +452,21 @@ function nearestX(ys: Series[], v: number): number | undefined {
       best = own;
   }
   return best;
+}
+
+/** The x of the row whose step holds v: the last at or before it, else the first. */
+function steppedX(ys: Series[], v: number): number | undefined {
+  let [held, first]: (number | undefined)[] = [];
+  for (const { x } of ys) {
+    const [from, to] = [x[0], x[x.length - 1]];
+    if (from === undefined || to === undefined) continue;
+    // A pointer on a row's own x can come back from its pixel a few ulps short of it.
+    const slack = 1e-12 * to - 1e-12 * from + 8 * Number.EPSILON * Math.max(Math.abs(from), Math.abs(to));
+    const own = x[upTo(x, v + slack) - 1];
+    if (own !== undefined && (held === undefined || own > held)) held = own;
+    if (first === undefined || from < first) first = from;
+  }
+  return held ?? first;
 }
 
 /** The ids with the last stack first, those of a stack kept in its order: lying bars turned over stand bottom-up. */
@@ -855,6 +870,8 @@ export function xy(
       formatOn,
     });
     const rowed = kind === 'line' || kind === 'area' || combo;
+    // A combo's bars are centred on the x they share with its lines, so with any the nearest row is read.
+    const stepped = rowed && curve === 'step' && !ys.some((_, i) => barred(i));
     const timed = (key: string, locale: Base['locale']) =>
       memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
         lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, locale, p.xAxis?.unit)),
@@ -878,7 +895,7 @@ export function xy(
       rowKey: v => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        return nearestX(cmp ? ys.slice(0, 1) : ys, v);
+        return (stepped ? steppedX : nearestX)(cmp ? ys.slice(0, 1) : ys, v);
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);

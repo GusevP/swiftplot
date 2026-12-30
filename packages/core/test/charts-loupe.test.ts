@@ -1533,7 +1533,164 @@ test.each(ROW_KINDS)(
 test('a step line has its dot on the level its row starts', () => {
   const { el, chart } = rowChart(ROW_KINDS[0], { colors: [RED], curve: 'step' });
   hover(el, chart.xPx(0.9), 50);
-  expect(readDotsIn(el)).toEqual([dotAt(chart, 1, 4, RED)]);
+  expect(readDotsIn(el)).toEqual([dotAt(chart, 0, 1, RED)]);
+});
+
+const STEPS = [10, 20, 35, 90, 40].map((v, t) => ({ t, v }));
+const stepChart = (kind: Parameters<typeof rowChart>[0], more: object = {}) =>
+  rowChart(kind, { data: STEPS, curve: 'step', colors: [RED], ...more });
+
+test.each(ROW_KINDS)(
+  '%s of steps reads the step under the pointer in the box, the crosshair, the dot, the live region, the loupe and onHover',
+  async (...kind) => {
+    const onHover = vi.fn();
+    const { el, chart } = stepChart(kind, { width: 300, height: 200, loupe: true, onHover });
+    const foot = chart.size().height - chart.margin().bottom - 2;
+    for (const [x, row] of [
+      [2.7, 2],
+      [3, 3],
+      [2.999, 2],
+      [3.001, 3],
+      [0, 0],
+      [4, 4],
+    ] as const) {
+      const { v } = STEPS[row]!;
+      hover(el, chart.xPx(x), foot);
+      expect([tipRows(el), crossAt(el)], String(x)).toEqual([
+        [String(row), `v: ${v}`],
+        Math.round(chart.xPx(row)),
+      ]);
+      expect(readDotsIn(el)[0]).toEqual(dotAt(chart, row, v, RED));
+      expect(loupeTexts(el)).toEqual([String(row), String(v)]);
+      expect(onHover.mock.lastCall![0].rows).toMatchObject([{ label: 'v', y: v }]);
+    }
+    out(el);
+    groupOf(el).focus();
+    await keys('{Home}', '{ArrowRight}', '{ArrowRight}', '{ArrowRight}');
+    expect([tipRows(el), said(el)]).toEqual([
+      ['3', 'v: 90'],
+      ['3', 'v: 90'],
+    ]);
+    expect(crossAt(el)).toBe(Math.round(chart.xPx(3)));
+  },
+);
+
+test('steps read the first row before it, the last after it, a gap as one, and nothing past a finite reach', () => {
+  const xAxis = { domain: [-2, 6] };
+  const { el, c, chart } = stepChart(ROW_KINDS[0], { xAxis });
+  const at = (x: number) => (hover(el, chart.xPx(x), 50), tipRows(el));
+  expect([at(-1.5), at(5.8)]).toEqual([
+    ['0', 'v: 10'],
+    ['4', 'v: 40'],
+  ]);
+  c.update({ data: STEPS.map(r => (r.t === 2 ? { t: 2, v: null } : r)) });
+  expect([at(1.9), at(2.7)]).toEqual([
+    ['1', 'v: 20'],
+    ['2', 'v: –'],
+  ]);
+  c.update({ data: STEPS, tooltip: { reach: 5 } });
+  hover(el, chart.xPx(2.9), 50);
+  expect([tipOf(el)(), crossAt(el)]).toEqual([false, null]);
+  expect(at(3.1)).toEqual(['3', 'v: 90']);
+  c.update({ data: [{ t: 0, v: 7 }], tooltip: true });
+  expect([at(-1), at(0), at(3)]).toEqual([
+    ['0', 'v: 7'],
+    ['0', 'v: 7'],
+    ['0', 'v: 7'],
+  ]);
+});
+
+test('steps on a turned x axis, a time axis and a band read the row at or before the pointer', () => {
+  const turned = stepChart(ROW_KINDS[0], { xAxis: { domain: [4, 0] } });
+  expect(turned.chart.xPx(4)).toBeLessThan(turned.chart.xPx(0));
+  hover(turned.el, turned.chart.xPx(2.7), 50);
+  expect(tipRows(turned.el)).toEqual(['2', 'v: 35']);
+  const dated = stepChart(ROW_KINDS[0], { data: days(4, i => ({ v: i })), x: 'date' });
+  const day = (n: number) => (
+    hover(dated.el, dated.chart.xPx(dayOf('2024-01-01') + (n - 1) * DAY), 50),
+    tipRows(dated.el)
+  );
+  expect([day(1.9), day(2), day(3)]).toEqual([
+    ['Jan 1, 2024', 'v: 0'],
+    ['Jan 2, 2024', 'v: 1'],
+    ['Jan 3, 2024', 'v: 2'],
+  ]);
+  const band = stepChart(ROW_KINDS[0], { data: ['p', 'q', 'r'].map((t, v) => ({ t, v })) });
+  hover(band.el, band.chart.xPx(1.8), 50);
+  expect(tipRows(band.el)).toEqual(['q', 'v: 1']);
+});
+
+test("a pointer the app puts on a row's x reads that row's step, whatever the pixel rounds to", () => {
+  for (const width of [97, 101, 233, 307])
+    for (const [from, gap] of [
+      [0, 0.1],
+      [-3, 1],
+      [Date.UTC(2026, 0, 1), 1],
+      [Date.UTC(2026, 0, 1), DAY],
+    ] as const) {
+      const data = Array.from({ length: 12 }, (_, i) => ({ t: from + i * gap, v: i }));
+      const { el, c } = stepChart(ROW_KINDS[0], { data, width });
+      for (const { t, v } of data) {
+        c.update({ pointer: { x: t } });
+        expect(tipRows(el)![1], `${width} ${t}`).toBe(`v: ${v}`);
+      }
+    }
+});
+
+test('steps of series on rows of their own read at the last row of any at or before the pointer', () => {
+  const data = [
+    { t: 1, s: 'a', v: 1 },
+    { t: 4, s: 'a', v: 3 },
+    { t: 0, s: 'b', v: 5 },
+    { t: 3, s: 'b', v: 6 },
+  ];
+  const { el, chart } = stepChart(ROW_KINDS[0], { data, y: 'v', series: 's', xAxis: { domain: [-1, 5] } });
+  const title = (x: number) => (hover(el, chart.xPx(x), 50), tipRows(el));
+  expect([-0.5, 0.9, 2.9, 3.9, 4.5].map(x => title(x)![0])).toEqual(['0', '0', '1', '3', '4']);
+  expect(title(3.9)).toEqual(['3', 'a: 1', 'b: 6']);
+});
+
+test('a combo of steps with any bar, or of bars alone, keeps the nearest row, and update() turns the reading', () => {
+  const data = STEPS.map(r => ({ ...r, b: r.v, c: r.v }));
+  const kind = (fields: object) => ['comboChart', comboChart, fields] as const;
+  const read = (fields: object) => {
+    const { el, chart } = stepChart(kind(fields), { data, colors: undefined });
+    hover(el, chart.xPx(2.7), 50);
+    return tipRows(el)![0];
+  };
+  expect(read({ lines: ['v', 'b'] })).toBe('2');
+  expect(read({ lines: 'v', y2Lines: 'b' })).toBe('2');
+  expect(read({ lines: 'v', bars: 'b' })).toBe('3');
+  expect(read({ lines: 'v', y2Bars: 'b' })).toBe('3');
+  expect(read({ bars: ['b', 'c'] })).toBe('3');
+  const { el, c, chart } = stepChart(ROW_KINDS[0]);
+  hover(el, chart.xPx(2.7), 50);
+  const titles = (['linear', 'step', 'smooth'] as const).map(curve => (c.update({ curve }), tipRows(el)![0]));
+  expect(titles).toEqual(['3', '2', '3']);
+});
+
+test('steps in a link send the x of the pointer and the key of the row picked, and leave a snap and a key heard alone', () => {
+  const link = sync();
+  const got: unknown[] = [];
+  link.join(m => got.push(m));
+  const sender = stepChart(ROW_KINDS[0], { sync: link });
+  const other = stepChart(ROW_KINDS[0], { sync: link });
+  hover(sender.el, sender.chart.xPx(2.7), 50);
+  expect(got).toEqual([{ x: expect.closeTo(2.7, 9), key: 2 }]);
+  expect([tipRows(sender.el)![0], tipRows(other.el)![0]]).toEqual(['2', '2']);
+  sender.c.update({ curve: 'linear' });
+  hover(sender.el, sender.chart.xPx(1.7), 50);
+  expect(got.at(-1)).toEqual({ x: expect.closeTo(1.7, 9), key: 2 });
+  expect(tipRows(other.el)![0]).toBe('2');
+  const own = stepChart(ROW_KINDS[0], { tooltip: { snap: Math.ceil } });
+  hover(own.el, own.chart.xPx(2.2), 50);
+  expect(tipRows(own.el)![0]).toBe('3');
+});
+
+test('compared steps read by the rows of the current period alone', () => {
+  const { el, chart } = stepChart(ROW_KINDS[0], { ...COMPARED, data: GROWN.filter((_, i) => i !== 45) });
+  hover(el, chart.xPx(dayOf('2024-02-15') + 0.9 * DAY), 50);
+  expect(tipRows(el)).toEqual(['Feb 14, 2024', 'v: 127', 'Previous: 100 (Jan 15, 2024, +27%)']);
 });
 
 test('stacked areas have a dot at the top of each layer, none on a missing row though a zero has one', () => {

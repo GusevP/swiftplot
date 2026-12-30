@@ -175,7 +175,7 @@ comboChart(el, {
 `cumulative: true` on `lineChart`, `areaChart`, `barChart` and `comboChart` draws each series as its running total,
 added up in the order the chart draws: by x on a line, an area or a combo on dates or numbers, and in the order of the
 categories on a band. A missing value adds zero, so the line goes on flat. With `stack` each total is stacked on the
-ones below; `errorBars` do not go with it. The tooltip snaps to the nearest row and gives the total, then the row's own
+ones below; `errorBars` do not go with it. The tooltip snaps to a row and gives the total, then the row's own
 value, as `1,240 (+35)`. The total is added up once when the data changes, not again for a zoom, a pan or a resize.
 `histogramChart` takes `cumulative: true` for the count of every value up to each bin's upper edge, or `'share'` for
 that count over all the values counted, from 0 to 1. See [Running total](/examples/running-total) and the Cumulative

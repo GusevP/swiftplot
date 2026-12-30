@@ -430,7 +430,8 @@ With no options a chart already has its look, so give a prop only to change it. 
 its baseline under a 2 px edge; overlapping areas have a flat fill under their edges; stacked areas are solid. Bars have
 value ends rounded 4 px, a stack at its outer ends only, and the bars of a chart of one series take 0.62 of their
 category. The grid and the tick text are light grey, on `plot()` too. On a line, area or combo chart the
-tooltip reads the row nearest the pointer, a dot marks each line there and a date title reads "Nov 6, 2026"; every
+tooltip reads the row nearest the pointer, or with `curve: 'step'` the row whose step is under it, though a combo with
+bars keeps the nearest; a dot marks each line there and a date title reads "Nov 6, 2026"; every
 tooltip's box has round corners and a shadow. A heatmap runs
 from near the surface through the first series colour, with a 1 px gap between cells of 8 px or more. The dark theme has
 the same look in its own colours.
@@ -878,8 +879,8 @@ const chart = lineChart(el, {
 ```
 
 A line answers within `reach` (20 px by default), and within 20 px ahead of a bar or another filled shape the pointer
-is inside; `onClick` gets the same row. `hit: false` turns it off, and the built-in tooltip reads the row nearest the
-pointer's x either way. Error bars and `shape: 'tick'` answer
+is inside; `onClick` gets the same row. `hit: false` turns it off, and the built-in tooltip reads the row whose step
+is under the pointer either way, or on another curve the row nearest its x. Error bars and `shape: 'tick'` answer
 with their rows too, so a forest plot's interval and its marker both reach `onHover`.
 
 ### Compare with the previous period
@@ -1307,7 +1308,7 @@ Values an option takes, each imported from `swiftplot` and bringing its own code
 ### A small line chart
 
 For a page where size matters more than options, such as a landing page. This is 23.2 KB gzip, where a page with `lineChart`
-is 78.4 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
+is 78.5 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
 
 ```js
 import { a11y, dark, light, line, plot, tooltip } from 'swiftplot';
@@ -1662,7 +1663,7 @@ On `lineChart`:
 | `<Tooltip formatter>` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `<Tooltip labelFormatter>` | `tooltip`, `locale` | `tooltip: { title: x => … }` writes the title, or `{ prefix: 'Week ' }` goes before the chart's own; dates are written in the chart's `locale`. |
 | `<Tooltip content>` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring. |
-| `<Tooltip cursor>` | `crosshair` | The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
+| `<Tooltip cursor>` | `crosshair` | The line at the row the tooltip reads, on by default; `false` takes it away. Its colour is the theme's `muted`. |
 | `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
 | `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
 | `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot; on a line or an area chart `text: true` writes the names to its right instead. It needs `import 'swiftplot/text'` once in the app. |
@@ -2005,8 +2006,8 @@ On `lineChart`:
 | `scales.x.grid.display` | `grid` | swiftplot draws the horizontal lines, where Chart.js draws both: `'both'` adds the vertical ones, `false` leaves them out. |
 | `scales.x.display: false` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `scales.y.type: 'logarithmic'` | `yAxis.scale` | `'log'`. |
-| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the row nearest the pointer's x. |
-| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x. |
+| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the row nearest the pointer's x, or with `curve: 'step'` at the row whose step is under it. |
+| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row it reads by the pointer's x. |
 | `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns the box off, and `dim: false` and `crosshair: false` what else the pointer shows. |
 | `plugins.tooltip.callbacks.label` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `plugins.tooltip.external` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring. |
