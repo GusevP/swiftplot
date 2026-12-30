@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- With `curve: 'step'`, the tooltip of `lineChart`, `areaChart` and a `comboChart` without bars reads the row whose step is under the pointer, where it read the nearest row, often the next step. The crosshair, the dots, the loupe and the charts linked by `sync` go by the same row. Where you set a `reach`, on the chart or on its tooltip, the distance is counted from that row, so the tooltip can hide near the end of a wide step. A combo with bars keeps the nearest row, and a `snap` of your own is used as before.
+- On `plot()`, `mount()` and `<Plot>`, a `null` in a column no longer pulls the axis to 0, and a line or an area breaks at a `null` value, as at `NaN`. A dot with a `null` is still placed at 0, which can now be outside the axis, and a bar still counts it as 0.
+
+### Fixed
+
+- An axis with a `domain` from high to low, such as `[100, 0]`, has its tick text and grid lines, on `plot()` and on the charts from data. The marks were drawn on it, with neither.
+- A line or an area chart with its names at the ends (`text: true`) and `legend: true` or its options is no longer made again when one series becomes two, or two become one, so a name with the keyboard focus keeps it.
+- `theme.text` sets the colour of the legend and of the labels on the chart and nothing else, where one with a semicolon in it could set other styles too.
+
+### Sizes
+
+- `plot-line` 14,720 → 14,729 B: a line breaks at a `null`, and `Date` objects in a column still set the axis. The other limits raised by that and by the rest of this version (the ticks of an axis from high to low, the row whose step is under the pointer, the legend that stays beside the names), in bytes gzipped: `area-chart` 78,932 → 79,266, `bar-chart` 80,891 → 81,208, `box-plot-chart` 57,736 → 57,853, `candlestick-chart` 58,347 → 58,468, `combo-chart` 87,153 → 87,487, `funnel-chart` 52,897 → 52,923, `heatmap-chart` 54,169 → 54,199, `histogram-chart` 61,974 → 62,080, `line-chart` 80,127 → 80,453, `pie-chart` 53,873 → 53,897, `radar-chart` 52,422 → 52,452, `radial-bar-chart` 52,030 → 52,061, `sankey-chart` 57,218 → 57,251, `scatter-chart` 75,506 → 75,831, `sunburst-chart` 52,703 → 52,728, `treemap-chart` 52,905 → 52,932, `line-bar-charts` 88,236 → 88,553, `all-charts` 114,999 → 115,312, `cdn/swiftplot.js` 98,490 → 98,623, `cdn/swiftplot.charts.js` 144,385 → 144,740 and `cdn/swiftplot.charts.global.js` 144,433 → 144,780.
+
 ## 0.25.0 - 2026-12-29
 
 ### Added
