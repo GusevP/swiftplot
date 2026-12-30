@@ -78,6 +78,7 @@ import {
   nextFrame,
   tipOf,
   decode,
+  entriesOf,
   twoFrames,
   swatchOf,
   tipRow,
@@ -555,6 +556,37 @@ test("a replaced theme restyles the legend's swatches in a variable's new colour
   expect(swatch()).toBe('rgb(0, 255, 0)');
   chart.update({ theme: { ...light } });
   expect(swatch()).toBe('rgb(0, 0, 255)');
+});
+
+test("the theme's text colours the legend and the labels at the first draw and later, and brings no other style", () => {
+  const layersOf = (el: HTMLElement) => {
+    const label = [...el.querySelectorAll('div')].find(d => !d.children.length && d.textContent === 'goal')!;
+    return [entriesOf(el)[0]!.parentElement!.parentElement!, label.parentElement!];
+  };
+  const marks = [thick(RED, 'a'), rule({ y: 0.5, color: BLUE, text: 'goal' })];
+  const themed = (text: string) => ({ theme: { ...light, text } });
+  const drawn = (text: string) => {
+    const el = host();
+    const options = { ...frame, height: 200, ...themed(text), marks, use: [legend()] };
+    return { el, chart: plot(el, options), options };
+  };
+  const inks = (el: HTMLElement) => layersOf(el).map(d => d.style.color);
+  const others = (el: HTMLElement) => layersOf(el).map(d => [...d.style].filter(k => k !== 'color').sort());
+  const { el, chart, options } = drawn('rgb(1, 2, 3)');
+  const plain = others(el);
+  expect(inks(el)).toEqual(['rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
+  chart.update(themed('rgb(4, 5, 6)'));
+  expect(inks(el)).toEqual(['rgb(4, 5, 6)', 'rgb(4, 5, 6)']);
+
+  const BAD = 'red;outline:9px solid lime';
+  expect(others(drawn(BAD).el)).toEqual(plain);
+  chart.update(themed(BAD));
+  expect(others(el)).toEqual(plain);
+
+  const late = host();
+  const c = plot(late, { ...options, marks: marks.slice(0, 1) });
+  c.update({ marks });
+  expect(inks(late)).toEqual(['rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
 });
 
 test('a missing variable throws nothing on the frames of an animation', async () => {

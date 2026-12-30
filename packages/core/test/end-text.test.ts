@@ -462,10 +462,11 @@ test.each([
 ] as const)(
   'two series on %s have a legend where their names do not fit, though the first spec() had one series',
   (_, draw) => {
-    for (const [, chart] of CHARTS)
-      for (const first of [{ y: 'a' }, { data: [] }]) {
+    for (const [i, first] of [{ y: 'a' }, { data: [] }, { y: 'a' }, { data: [] }].entries())
+      for (const [, chart] of CHARTS) {
         const el = uiHost();
-        const spec = (props: object) => chart.spec({ ...base, text: true, ...props }) as never;
+        const legend = i < 2 ? undefined : true;
+        const spec = (props: object) => chart.spec({ ...base, text: true, legend, ...props }) as never;
         const c = draw(el, spec({ margin: { right: 20 }, ...first }));
         expect([named(el), listed(el)]).toEqual([[], []]);
         c.update(spec({ margin: { right: 20 } }));
@@ -570,6 +571,93 @@ test.each(CHARTS)(
     expect(c.chart).toBe(was);
   },
 );
+
+test.each(
+  CHARTS.flatMap(([name, chart]) =>
+    [true, {}, { rows: 1 }, { toggle: false }].map(l => [name, l, chart] as const),
+  ),
+)(
+  '%s with legend: %j beside its names keeps the focus and the chart from one series to two and back',
+  (_, legend, chart) => {
+    const { el, c, last } = laid(chart, { y: 'a', text: true, legend });
+    const { chart: was } = c;
+    const inert = typeof legend === 'object' && 'toggle' in legend;
+    const states = (n: number) => (inert ? [] : Array<string>(n).fill('true'));
+    const alone = (names = ['a 3']) => {
+      const plain = laid(chart, {
+        y: 'a',
+        text: true,
+        legend: false,
+        width: el.firstElementChild!.clientWidth,
+      });
+      expect([named(el), listed(el), pressed(el)]).toEqual([names, [], states(names.length)]);
+      expect(last().margin).toEqual(plain.last().margin);
+      expect(shotOf(el)).toBe(shotOf(plain.el));
+    };
+    alone();
+    if (!inert) rowsIn(el)[0]!.focus();
+    const held = () => inert || document.activeElement === rowsIn(el)[0];
+    for (let i = 0; i < 2; i++) {
+      c.update({ y: ['a', 'b'] });
+      expect([named(el), listed(el), pressed(el), held()]).toEqual([BOTH, LEGEND, states(4), true]);
+      c.update({ y: 'a' });
+      alone();
+      expect(held()).toBe(true);
+    }
+    c.update({ width: 80 });
+    alone([]);
+    c.update({ y: ['a', 'b'], width: 120 });
+    expect([named(el), listed(el), pressed(el)]).toEqual([[], LEGEND, states(2)]);
+    c.update({ data: [] });
+    expect([named(el), listed(el)]).toEqual([[], []]);
+    c.update({ data: rows, y: 'a', width: 600 });
+    alone();
+    expect(c.chart).toBe(was);
+  },
+);
+
+test('an entry with the keyboard focus hands it to the name of its series as the legend beside the names empties', () => {
+  const { el, c } = laid(line, { text: true, legend: true });
+  entriesOf(el)[0]!.focus();
+  c.update({ y: 'a' });
+  expect([named(el), listed(el)]).toEqual([['a 3'], []]);
+  expect(document.activeElement).toBe(rowsIn(el)[0]);
+});
+
+test('other rows or toggle reach the legend beside the names, given while it lists one series or two', () => {
+  const y = [
+    { field: 'a', label: 'a name as long as the plot' },
+    { field: 'b', label: 'another as long as the plot' },
+  ];
+  const { el, c } = laid(line, { y, text: true, legend: true, width: 260 });
+  const more = () => el.textContent.includes('+1 more');
+  expect([listed(el).length, more(), pressed(el).length]).toEqual([2, false, 2]);
+  c.update({ legend: { rows: 1 } });
+  expect([listed(el).length, more(), pressed(el).length]).toEqual([1, true, 1]);
+  c.update({ y: y.slice(0, 1) });
+  expect([listed(el).length, more()]).toEqual([0, false]);
+  c.update({ legend: { toggle: false } });
+  c.update({ y });
+  expect([listed(el).length, more(), pressed(el).length]).toEqual([2, false, 0]);
+});
+
+test('from one series to two, values alone have the legend that is given, and legend: false and a sparkline none', () => {
+  const cases: [props: object, one: string[], two: string[], entries: string[]][] = [
+    [{ text: 'value', legend: true }, ['3'], ['3', '7'], LEGEND],
+    [{ text: 'value' }, ['3'], ['3', '7'], LEGEND],
+    [{ text: true, legend: false }, ['a 3'], BOTH, []],
+    [{ text: true, sparkline: true }, ['a 3'], BOTH, []],
+    [{ text: true, sparkline: true, legend: true }, ['a 3'], BOTH, LEGEND],
+  ];
+  for (const [props, one, two, entries] of cases) {
+    const { el, c } = laid(line, { ...props, y: 'a' });
+    expect([named(el), listed(el)], JSON.stringify(props)).toEqual([one, []]);
+    c.update({ y: ['a', 'b'] });
+    expect([named(el), listed(el)], JSON.stringify(props)).toEqual([two, entries]);
+    c.update({ y: 'a' });
+    expect([named(el), listed(el)], JSON.stringify(props)).toEqual([one, []]);
+  }
+});
 
 test('charts that share a window through sync each say their own values at its end', async () => {
   const group = { data: upTo(10), text: true, zoom: true, sync: { key: 'end-text', view: true } };

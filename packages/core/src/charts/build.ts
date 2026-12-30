@@ -376,7 +376,12 @@ const withTip =
   };
 
 export const install = (
-  f: ReturnType<typeof featuresOf> & { columns?: boolean; rows?: boolean; yields?: boolean },
+  f: ReturnType<typeof featuresOf> & {
+    columns?: boolean;
+    rows?: boolean;
+    yields?: boolean;
+    several?: boolean;
+  },
   own: Grouped,
   order?: () => readonly string[] | undefined,
   table?: Grouped,
@@ -388,7 +393,7 @@ export const install = (
     shown.length > 0 && preset(...shown),
     f.a11y && accessible(tip),
     f.table && tabled(table ? (read ? laid(table, read) : table) : tip),
-    f.legend && listedIn(legendOf(f.legend, f.yields), order),
+    f.legend && listedIn(legendOf(f.legend, f.yields, f.several), order),
     names,
     f.zoom && zoom(f.zoom),
     f.follow && follow(),

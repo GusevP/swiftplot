@@ -35,11 +35,18 @@ export function legend({ toggle = true, rows }: LegendOptions = {}): Feature {
   return legendOf({ toggle, rows });
 }
 
-/** legend(), which with `yields` leaves the chart to the names on the right of the plot while they stand there, and lists no lone series. */
-export function legendOf({ toggle = true, rows: cap }: LegendOptions, yields = false): Feature {
+/**
+ * legend(), which with `yields` leaves the chart to the names on the right of the plot while they stand there, and with
+ * `several` lists no lone series.
+ */
+export function legendOf(
+  { toggle = true, rows: cap }: LegendOptions,
+  yields = false,
+  several = yields,
+): Feature {
   return chart => {
     const { doc } = chart;
-    const box = chart.layer('div', `color:${chart.theme().text}`);
+    const box = chart.layer('div');
     const items = entriesIn(chart, box, toggle);
     const cut =
       chart.win.ResizeObserver &&
@@ -72,7 +79,7 @@ export function legendOf({ toggle = true, rows: cap }: LegendOptions, yields = f
         listed.add(id);
         entries.push({ label: k.label, color: k.color, swatch: k.swatch, id, group: k.group });
       });
-      if (yields && (named || entries.length < 2)) return { room: 0, commit: clear };
+      if ((yields && named) || (several && entries.length < 2)) return { room: 0, commit: clear };
       // By default entries and strips share one budget of rows; a strip left out goes behind "+N more",
       // which needs a row of entries to sit in.
       const font = chart.font('legend');

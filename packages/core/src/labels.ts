@@ -132,7 +132,6 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         return;
       }
       const { dpr, font, fontFor, theme } = view;
-      if (notes) notes.style.color = theme.text;
       const measure = (label: Label) => {
         const { text, scale = 1, role } = label;
         let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
@@ -262,9 +261,10 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           }
           return { ...k, el, lines };
         });
-        notes ??= layer('div', `inset:0;color:${theme.text}`);
+        notes ??= layer('div', 'inset:0');
         notes.replaceChildren(...boxes.flatMap(k => [...(k.lines ?? []), k.el]));
       }
+      if (notes) notes.style.color = theme.text;
 
       const { left, top, width, height } = view;
       const wanted = rules.map(r => ({ ...r, color: color(r.color) }));
