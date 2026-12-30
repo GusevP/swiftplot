@@ -134,7 +134,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  80.4 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 135.2 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 233.9 before gzip                |  96.3 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 349.5 before gzip | 141.4 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 349.4 before gzip | 141.3 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 349.4 before gzip                        | 141.4 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:

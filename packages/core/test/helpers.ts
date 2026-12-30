@@ -6,7 +6,7 @@ import { xy as shared } from '../src/charts/xy.js';
 import { build as barBuild } from '../src/charts/xyBars.js';
 import { dotParts } from '../src/charts/xyDots.js';
 import { areaParts, lineParts } from '../src/charts/xyLines.js';
-import type { Internals } from '../src/types.js';
+import type { Internals, Span } from '../src/types.js';
 
 const parts = { line: lineParts, area: areaParts, scatter: dotParts };
 
@@ -51,14 +51,17 @@ export function pixel(el: HTMLElement, x: number, y: number, nth = 0) {
   return [...copy.getImageData(0, 0, 1, 1).data];
 }
 
+const rgba = (source: HTMLCanvasElement) => {
+  const { width, height } = source;
+  const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+  copy.drawImage(source, 0, 0);
+  return copy.getImageData(0, 0, width, height).data;
+};
+
 /** One readback of the nth canvas: RGBA of a CSS pixel (x, y), for scans too long for pixel() per point. */
 export function snapshot(el: HTMLElement, nth = 0) {
   const source = el.querySelectorAll('canvas')[nth]!;
-  const copy = document.createElement('canvas');
-  [copy.width, copy.height] = [source.width, source.height];
-  const context = copy.getContext('2d')!;
-  context.drawImage(source, 0, 0);
-  const { data } = context.getImageData(0, 0, source.width, source.height);
+  const data = rgba(source);
   return (x: number, y: number) => {
     const i = (Math.round(y * devicePixelRatio) * source.width + Math.round(x * devicePixelRatio)) * 4;
     return [...data.subarray(i, i + 4)];
@@ -421,6 +424,23 @@ export const rectInParent = (el: HTMLElement): [number, number, number, number] 
   return [r.left - p.left, r.top - p.top, r.width, r.height];
 };
 
+/** Each tick label with the middle of its box, in CSS pixels from the chart's corner. */
+export const placesOf = (el: HTMLElement) => {
+  const root = el.firstElementChild!;
+  const from = root.getBoundingClientRect();
+  return [...root.querySelector(':scope > div')!.children]
+    .filter(d => d.textContent)
+    .map(d => {
+      const r = d.getBoundingClientRect();
+      return {
+        text: d.textContent!,
+        x: (r.left + r.right) / 2 - from.left,
+        y: (r.top + r.bottom) / 2 - from.top,
+      };
+    });
+};
+export const reversed = ([a, b]: Span): Span => [b, a];
+
 /** The loupe's box in el: the box beside the tooltip that holds its canvas. */
 export const loupeBox = (el: ParentNode) =>
   [...el.querySelectorAll('div')].find(
@@ -435,14 +455,7 @@ export const loupeDrawn = async (el: ParentNode) => {
   const canvas = loupeBox(el)!.querySelector('canvas')!;
   canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height);
   await nextFrame();
-  await expect
-    .poll(() => {
-      const { width, height } = canvas;
-      const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
-      copy.drawImage(canvas, 0, 0);
-      return copy.getImageData(0, 0, width, height).data.some(v => v > 0);
-    })
-    .toBe(true);
+  await expect.poll(() => rgba(canvas).some(v => v > 0)).toBe(true);
 };
 
 /** The navigator's canvas, undefined where there is none or it is left out for want of room. */

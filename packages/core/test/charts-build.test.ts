@@ -38,6 +38,9 @@ import {
   loupeBox,
   nextFrame,
   pixel,
+  placesOf,
+  reversed,
+  snapshot,
   tap,
   reddish,
   bluish,
@@ -5153,7 +5156,8 @@ test('lineChart on a turned y2 has its labels at their values, and the grid stay
       .filter(d => d.text && d.box.left - corner.left >= 250)
       .map(({ text, box }) => ({ text, y: (box.top + box.bottom) / 2 - corner.top }));
     // Between the ends, where the lines at zero of both series are.
-    const grid = Array.from({ length: 190 }, (_, i) => i + 15).filter(y => pixel(el, 75, y)[3]! > 0);
+    const at = snapshot(el);
+    const grid = Array.from({ length: 190 }, (_, i) => i + 15).filter(y => at(75, y)[3]! > 0);
     return { labels, grid, layout: onLayout.mock.lastCall![0] as Layout };
   };
   const [up, down] = [drawn([0, 100]), drawn([100, 0])];
@@ -5169,7 +5173,6 @@ test('lineChart on a turned y2 has its labels at their values, and the grid stay
 test('lineChart on turned axes writes the ticks of the ascending ones, mirrored in the plot', () => {
   const margin = { top: 20, right: 40, bottom: 30, left: 50 };
   const [width, height] = [450, 250];
-  const turn = ([a, b]: [number, number]): [number, number] => [b, a];
   const day = 864e5;
   const from = Date.UTC(2024, 0, 1);
   for (const [name, data, x] of [
@@ -5190,22 +5193,10 @@ test('lineChart on turned axes writes the ticks of the ascending ones, mirrored 
         xAxis: { domain: xs },
         yAxis: { domain: ys },
       });
-      const root = el.firstElementChild!;
-      const corner = root.getBoundingClientRect();
-      return [...root.querySelector(':scope > div')!.children]
-        .filter(d => d.textContent)
-        .map(d => {
-          const r = d.getBoundingClientRect();
-          return {
-            text: d.textContent!,
-            x: (r.left + r.right) / 2 - corner.left,
-            y: (r.top + r.bottom) / 2 - corner.top,
-          };
-        })
-        .sort((p, q) => (p.text < q.text ? -1 : p.text > q.text ? 1 : p.y - q.y));
+      return placesOf(el).sort((p, q) => (p.text < q.text ? -1 : p.text > q.text ? 1 : p.y - q.y));
     };
     const up = ticksOf(x, [0, 100]);
-    const down = ticksOf(turn(x), [100, 0]);
+    const down = ticksOf(reversed(x), [100, 0]);
     expect(
       down.map(p => p.text),
       name,

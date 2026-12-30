@@ -462,20 +462,20 @@ test.each([
 ] as const)(
   'two series on %s have a legend where their names do not fit, though the first spec() had one series',
   (_, draw) => {
-    for (const [i, first] of [{ y: 'a' }, { data: [] }, { y: 'a' }, { data: [] }].entries())
-      for (const [, chart] of CHARTS) {
-        const el = uiHost();
-        const legend = i < 2 ? undefined : true;
-        const spec = (props: object) => chart.spec({ ...base, text: true, legend, ...props }) as never;
-        const c = draw(el, spec({ margin: { right: 20 }, ...first }));
-        expect([named(el), listed(el)]).toEqual([[], []]);
-        c.update(spec({ margin: { right: 20 } }));
-        expect([named(el), listed(el)]).toEqual([[], LEGEND]);
-        clickOn(entriesOf(el)[0]!);
-        expect(pressed(el)).toEqual(['false', 'true']);
-        c.update(spec({ margin: { right: 20 }, y: 'a' }));
-        expect([named(el), listed(el)]).toEqual([[], []]);
-      }
+    for (const legend of [undefined, true])
+      for (const first of [{ y: 'a' }, { data: [] }])
+        for (const [, chart] of CHARTS) {
+          const el = uiHost();
+          const spec = (props: object) => chart.spec({ ...base, text: true, legend, ...props }) as never;
+          const c = draw(el, spec({ margin: { right: 20 }, ...first }));
+          expect([named(el), listed(el)]).toEqual([[], []]);
+          c.update(spec({ margin: { right: 20 } }));
+          expect([named(el), listed(el)]).toEqual([[], LEGEND]);
+          clickOn(entriesOf(el)[0]!);
+          expect(pressed(el)).toEqual(['false', 'true']);
+          c.update(spec({ margin: { right: 20 }, y: 'a' }));
+          expect([named(el), listed(el)]).toEqual([[], []]);
+        }
   },
 );
 

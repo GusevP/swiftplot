@@ -880,6 +880,7 @@ export function xy(
     const rowed = kind === 'line' || kind === 'area' || combo;
     // A combo's bars are centred on the x they share with its lines, so with any the nearest row is read.
     const stepped = rowed && curve === 'step' && !ys.some((_, i) => barred(i));
+    const readSeries = cmp ? ys.slice(0, 1) : ys;
     const timed = (key: string, locale: Base['locale']) =>
       memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
         lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, locale, p.xAxis?.unit)),
@@ -903,8 +904,7 @@ export function xy(
       rowKey: (v, px, chart) => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        const read = cmp ? ys.slice(0, 1) : ys;
-        return stepped ? steppedX(read, v, px, chart) : nearestX(read, v);
+        return stepped ? steppedX(readSeries, v, px, chart) : nearestX(readSeries, v);
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);

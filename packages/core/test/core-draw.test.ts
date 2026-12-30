@@ -105,6 +105,8 @@ import {
   tipBoxOf,
   loupeBox as loupeOf,
   shownText,
+  placesOf,
+  reversed,
 } from './helpers.js';
 import { dataOf, viewData } from './keyboard.js';
 import {
@@ -5670,23 +5672,6 @@ test('an axis with an end off a tick labels every k-th of its grid lines, counte
     ticks: [0, 60, 120],
   });
 });
-
-/** Each tick label with the middle of its box, in CSS pixels from the chart's corner. */
-const placesOf = (el: HTMLElement) => {
-  const root = el.firstElementChild!;
-  const from = root.getBoundingClientRect();
-  return [...root.querySelector(':scope > div')!.children]
-    .filter(d => d.textContent)
-    .map(d => {
-      const r = d.getBoundingClientRect();
-      return {
-        text: d.textContent!,
-        x: (r.left + r.right) / 2 - from.left,
-        y: (r.top + r.bottom) / 2 - from.top,
-      };
-    });
-};
-const reversed = ([a, b]: Span): Span => [b, a];
 
 test('a domain from high to low has the ticks and grid lines of the ascending one in the axis order, for any room', () => {
   const linear: Axis = { domain: 'nice', label: '' };
