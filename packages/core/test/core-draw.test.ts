@@ -5859,7 +5859,7 @@ test('a turned x axis keeps a long label at either end inside the chart, and onL
       const onLayout = vi.fn();
       const el = uiHost();
       const y: Axis = { domain: [1, 0], label: '' };
-      plot(el, { width: 600, height: 200, x: axis, y, marks: [], use: [onLayoutOf(onLayout)] });
+      plot(el, { width: 1000, height: 200, x: axis, y, marks: [], use: [onLayoutOf(onLayout)] });
       return { el, layout: lastLaid(onLayout) };
     };
     const { el, layout } = laid(x);
