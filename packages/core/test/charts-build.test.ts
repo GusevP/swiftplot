@@ -5127,3 +5127,62 @@ test("tooltip interval on a lineChart: to alone reads the same in the box and th
     body: expect.arrayContaining([['2', '–', '5', '8']]),
   });
 });
+
+test('lineChart on turned axes writes the ticks of the ascending ones, mirrored in the plot', () => {
+  const margin = { top: 20, right: 40, bottom: 30, left: 50 };
+  const [width, height] = [450, 250];
+  const turn = ([a, b]: [number, number]): [number, number] => [b, a];
+  const day = 864e5;
+  const from = Date.UTC(2024, 0, 1);
+  for (const [name, data, x] of [
+    ['numbers', ramp(5), [0, 4]],
+    ['dates', ramp(5).map(r => ({ ...r, x: new Date(from + r.x * day) })), [from, from + 4 * day]],
+  ] as [string, { x: number | Date; a: number }[], [number, number]][]) {
+    const ticksOf = (xs: [number, number], ys: [number, number]) => {
+      const el = host();
+      lineChart(el, {
+        data,
+        x: 'x',
+        y: 'a',
+        width,
+        height,
+        margin,
+        animate: false,
+        grid: 'both',
+        xAxis: { domain: xs },
+        yAxis: { domain: ys },
+      });
+      const root = el.firstElementChild!;
+      const corner = root.getBoundingClientRect();
+      return [...root.querySelector(':scope > div')!.children]
+        .filter(d => d.textContent)
+        .map(d => {
+          const r = d.getBoundingClientRect();
+          return {
+            text: d.textContent!,
+            x: (r.left + r.right) / 2 - corner.left,
+            y: (r.top + r.bottom) / 2 - corner.top,
+          };
+        })
+        .sort((p, q) => (p.text < q.text ? -1 : p.text > q.text ? 1 : p.y - q.y));
+    };
+    const up = ticksOf(x, [0, 100]);
+    const down = ticksOf(turn(x), [100, 0]);
+    expect(
+      down.map(p => p.text),
+      name,
+    ).toEqual(up.map(p => p.text));
+    expect(up.length, name).toBeGreaterThan(8);
+    down.forEach((p, i) => {
+      const { text, x: at, y } = up[i]!;
+      const below = y > height - margin.bottom;
+      expect(
+        Math.abs(p.x - (below ? margin.left + width - margin.right - at : at)),
+        text,
+      ).toBeLessThanOrEqual(1);
+      expect(Math.abs(p.y - (below ? y : margin.top + height - margin.bottom - y)), text).toBeLessThanOrEqual(
+        1,
+      );
+    });
+  }
+});

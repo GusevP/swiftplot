@@ -1,5 +1,5 @@
 import { widest as widestOf, widthIn } from './text.js';
-import type { Axis, Col, Room, Span } from './types.js';
+import type { Axis, Col, Resolved, Room, Span } from './types.js';
 
 /** The 1, 2 or 5 times a power of ten that cuts the span into at most `max` steps. */
 export function niceStep(span: number, max = 10) {
@@ -12,10 +12,10 @@ export function extent(cols: Col[], none: [number, number] = [0, 1]): [number, n
   let hi = -Infinity;
   for (const c of cols) {
     for (let i = 0; i < c.length; i++) {
-      // NaN fails both comparisons; an infinite value must not become a bound either.
       const v = c[i]!;
-      if (v < lo && v !== -Infinity) lo = v;
-      if (v > hi && v !== Infinity) hi = v;
+      if (!Number.isFinite(v)) continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
     }
   }
   return lo > hi ? none : [lo, hi];
@@ -89,6 +89,14 @@ export function closed(
     throw new Error(`${who} with one open end does not apply to ${what}`);
 }
 
+/** `resolve` over the ascending ends of a domain that runs from high to low, its ticks turned back into the axis' order. */
+export function upward<A extends Axis>(axis: A, resolve: (axis: A) => Resolved): Resolved {
+  const { domain } = axis;
+  if (!fixed(domain) || !(domain[0] > domain[1]) || !domain.every(Number.isFinite)) return resolve(axis);
+  const r = resolve({ ...axis, domain: [domain[1], domain[0]] });
+  return { ...r, lo: r.hi, hi: r.lo, ticks: [...r.ticks].reverse() };
+}
+
 /** The widest of these tick labels in CSS pixels along the axis, 0 on a vertical one. */
 export const widestIn = (labels: string[], room?: Room) =>
   widestOf(labels, room?.horizontal ? widthIn(room) : () => 0);
@@ -111,18 +119,15 @@ export function scale(
   if (typeof first !== typeof last) {
     if (!isFinite(lo)) lo = of[0];
     if (!isFinite(hi)) hi = of[1];
-  }
-  if (typeof first === typeof last) {
-    if (typeof first === 'number') {
-      // An end that is not finite, as Math.max() of no values gives, takes the other end.
-      if (!isFinite(lo)) lo = isFinite(hi) ? hi : 0;
-      if (!isFinite(hi)) hi = lo;
-      if (lo === hi) hi = lo + 1;
-    } else if (lo === hi) {
-      const pad = Math.abs(lo) / 2 || 0.5;
-      lo -= pad;
-      hi += pad;
-    }
+  } else if (typeof first === 'number') {
+    // An end that is not finite, as Math.max() of no values gives, takes the other end.
+    if (!isFinite(lo)) lo = isFinite(hi) ? hi : 0;
+    if (!isFinite(hi)) hi = lo;
+    if (lo === hi) hi = lo + 1;
+  } else if (lo === hi) {
+    const pad = Math.abs(lo) / 2 || 0.5;
+    lo -= pad;
+    hi += pad;
   }
   if (lo === hi || (typeof first !== typeof last && lo >= hi)) {
     // Data at or past the fixed end, or a value too large to move by one: an end moves away, so the axis does not invert.
@@ -131,6 +136,8 @@ export function scale(
     // A fixed end at ±MAX_VALUE has no room past it, so it moves inward by half instead.
     if (lo === hi) [lo, hi] = typeof first === 'number' ? [lo / 2, hi] : [lo, hi / 2];
   }
+  const down = lo > hi;
+  if (down) [lo, hi] = [hi, lo];
   // The bounds are rounded to this step whatever the room, so they hold still when the chart is resized.
   // A span too small to divide is its own step, and a bound rounded past the largest number stays on it.
   const fixed = fix?.(lo, hi);
@@ -162,7 +169,10 @@ export function scale(
     const v = fixed || digits > 100 ? clean((from + k) * step) : +((from + k) * step).toFixed(digits);
     if (v !== ticks.at(-1)) ticks.push(v);
   }
-  if (fixed || !room) return { lo, hi, ticks };
-  const shown = ended(ticks, step, lo, hi, room, format);
+  const shown = fixed || !room ? ticks : ended(ticks, step, lo, hi, room, format);
+  if (down) {
+    [lo, hi] = [hi, lo];
+    shown.reverse();
+  }
   return { lo, hi, ticks: shown, lines: shown.length < ticks.length ? ticks : undefined };
 }

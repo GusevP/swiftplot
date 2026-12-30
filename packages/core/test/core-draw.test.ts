@@ -65,7 +65,7 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Margin, Span, View } from '../src/types.js';
+import type { GlLayer, Margin, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
 import { columns, hull, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
@@ -132,6 +132,7 @@ import {
   isRed,
   labelled,
   labelsOf,
+  lastLaid,
   losing,
   magnified,
   measured,
@@ -144,6 +145,7 @@ import {
   ringed,
   seriesAB,
   stepped,
+  textLeaves,
   textOf,
   tickValues,
   twigs,
@@ -5666,6 +5668,249 @@ test('an axis with an end off a tick labels every k-th of its grid lines, counte
     ...off,
     ticks: [0, 60, 120],
   });
+});
+
+/** Each tick label with the middle of its box, in CSS pixels from the chart's corner. */
+const placesOf = (el: HTMLElement) => {
+  const root = el.firstElementChild!;
+  const from = root.getBoundingClientRect();
+  return [...root.querySelector(':scope > div')!.children]
+    .filter(d => d.textContent)
+    .map(d => {
+      const r = d.getBoundingClientRect();
+      return {
+        text: d.textContent!,
+        x: (r.left + r.right) / 2 - from.left,
+        y: (r.top + r.bottom) / 2 - from.top,
+      };
+    });
+};
+const reversed = ([a, b]: Span): Span => [b, a];
+
+test('a domain from high to low has the ticks and grid lines of the ascending one in the axis order, for any room', () => {
+  const linear: Axis = { domain: 'nice', label: '' };
+  const D = 864e5;
+  const numbers: Span[] = [
+    [0, 100],
+    [0, 170],
+    [-35, 95],
+    [-165, -35],
+    [0.25, 0.95],
+    [-0.3, 0.1 + 0.2],
+    [0, 3],
+    [0, 1e-300],
+    [1e15, 1e15 + 4],
+    [-Number.MAX_VALUE, Number.MAX_VALUE],
+  ];
+  const dates: Span[] = [
+    [0, 10 * D],
+    [-400 * D, 35 * D],
+    [Date.UTC(2026, 0, 30, 5), Date.UTC(2026, 2, 3, 7)],
+    [0.5, 5e3],
+    [0, 60 * 365 * D],
+  ];
+  const plain = (axis: Axis, _: unknown, room?: Room) => {
+    const { lo, hi, ticks, lines } = scale(axis.domain, [0, 1], room);
+    const tick = (value: number) => ({ value, label: String(value) });
+    return { lo, hi, ticks: ticks.map(tick), lines: lines?.map(tick) };
+  };
+  const kinds: [string, Axis, Span[]][] = [
+    ['plain', { ...linear, scale: plain }, numbers],
+    ['step 7', ticked(linear, { step: 7 }), numbers],
+    ['step 0.05', ticked(linear, { step: 0.05 }), numbers],
+    ['step 0', ticked(linear, { step: 0 }), numbers],
+    ['integer', ticked(linear, { integer: true }), numbers],
+    ['maxTicks 2', ticked(linear, { maxTicks: 2 }), numbers],
+    ['maxTicks 6 of step 3', ticked(linear, { maxTicks: 6, step: 3 }), numbers],
+    ['time', time({ label: '' }), dates],
+    ['every 2 days', time({ label: '', unit: 'day', every: 2 }), dates],
+    ['months in Paris', time({ label: '', unit: 'month', timeZone: 'Europe/Paris' }), dates],
+    ['a unit too fine', time({ label: '', unit: 'second' }), dates],
+  ];
+  for (const [name, axis, domains] of kinds)
+    for (const domain of domains)
+      for (const length of [undefined, 0, 22, 49, 120, 300, 900])
+        for (const horizontal of [true, false]) {
+          const at = (d: Span) =>
+            axis.scale!(
+              { ...axis, domain: d },
+              () => [0, 1],
+              length === undefined ? undefined : { length, horizontal },
+            );
+          const up = at(domain);
+          const down = at(reversed(domain));
+          expect(down, `${name}, ${domain.join('…')} in ${length}`).toEqual({
+            ...up,
+            lo: up.hi,
+            hi: up.lo,
+            ticks: [...up.ticks].reverse(),
+          });
+        }
+  expect(scale([100, 0], [0, 1], { length: 71, horizontal: false })).toMatchObject({
+    lo: 100,
+    hi: 0,
+    ticks: [100, 50, 0],
+  });
+  expect(stepped([10, -10], [0, 1], undefined, 4).ticks).toEqual([8, 4, 0, -4, -8]);
+  const days = time({ label: '', domain: [3 * D, 0], unit: 'day' });
+  expect(days.scale!(days, () => [0, 1]).ticks.map(t => t.label)).toEqual([
+    'Jan 4',
+    'Jan 3',
+    'Jan 2',
+    'Jan 1',
+  ]);
+});
+
+test('a domain with an end that is not finite is ticked as before, whichever end it is', () => {
+  for (const [domain, lo, hi] of [
+    [[5, -Infinity], 5, 6],
+    [[Infinity, 5], 5, 6],
+    [[-Infinity, 5], 5, 6],
+    [[NaN, 5], 5, 6],
+  ] as [Span, number, number][]) {
+    expect(scale(domain, [0, 1])).toMatchObject({ lo, hi });
+    expect(stepped(domain, [0, 1], undefined, 0.5)).toMatchObject({ lo, hi, ticks: [5, 5.5, 6] });
+  }
+  const dates = time({ label: '', domain: [Infinity, 0] });
+  expect(dates.scale!(dates, () => [0, 1])).toMatchObject({ lo: Infinity, hi: 0, ticks: [] });
+});
+
+test('plot() writes the ticks of a turned axis mirrored in the plot, with their grid lines, whole and under a window', () => {
+  const margin = { top: 20, right: 40, bottom: 30, left: 50 };
+  const [width, height] = [450, 250];
+  const D = 864e5;
+  const axes: [string, Axis, Axis, Options['view']?][] = [
+    ['whole', { domain: [0, 100], label: '' }, { domain: [-20, 35], label: '' }],
+    [
+      'zoomed',
+      { domain: [0, 100], label: '' },
+      { domain: [-20, 35], label: '' },
+      { x: [12, 48], y: [-3, 9] },
+    ],
+    [
+      'panned, stepped',
+      ticked({ domain: [0, 100], label: '' }, { step: 6 }),
+      ticked({ domain: [0, 9], label: '' }, { integer: true, maxTicks: 4 }),
+      { x: [50, 100], y: [2, 7] },
+    ],
+    ['dates', time({ label: '', domain: [0, 20 * D] }), { domain: [0, 1], label: '' }, { x: [2 * D, 9 * D] }],
+  ];
+  for (const [name, x, y, view] of axes) {
+    const drawn = (turn: boolean) => {
+      const turned = (a: Axis): Axis => (turn ? { ...a, domain: reversed(a.domain as Span) } : a);
+      const { el } = windowed({
+        width,
+        height,
+        margin,
+        x: turned(x),
+        y: turned(y),
+        grid: 'both',
+        view: view && (turn ? { x: reversed(view.x!), ...(view.y && { y: reversed(view.y) }) } : view),
+      });
+      return el;
+    };
+    const [up, down] = [drawn(false), drawn(true)];
+    const [forward, back] = [placesOf(up), placesOf(down)];
+    expect(forward.length, name).toBeGreaterThan(5);
+    const isX = (p: { y: number }) => p.y > height - margin.bottom;
+    const [across, along] = [back.filter(isX), back.filter(p => !isX(p))].map(ps => ps.reverse());
+    expect(
+      [...across!, ...along!].map(p => p.text),
+      name,
+    ).toEqual(forward.map(p => p.text));
+    [...across!, ...along!].forEach((p, i) => {
+      const want = forward[i]!;
+      const at = isX(want)
+        ? [margin.left + width - margin.right - want.x, want.y]
+        : [want.x, margin.top + height - margin.bottom - want.y];
+      expect(Math.abs(p.x - at[0]!), `${name} ${p.text}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(p.y - at[1]!), `${name} ${p.text}`).toBeLessThanOrEqual(1);
+      const line = (el: HTMLElement, q: { x: number; y: number }) =>
+        [-1, 0, 1].some(
+          d =>
+            pixel(el, ...((isX(want) ? [q.x + d, margin.top + 3] : [margin.left + 3, q.y + d]) as Span))[3]! >
+            0,
+        );
+      expect([line(up, want), line(down, p)], `${name} ${p.text}`).toEqual([true, true]);
+    });
+  }
+});
+
+test('a turned y2 has its labels at their values, and the grid stays that of y', () => {
+  const margin = { top: 10, right: 50, bottom: 10, left: 0 };
+  const drawn = (y2: Span) =>
+    windowed({
+      height: 220,
+      margin,
+      x: bare([0, 10]),
+      y: ticked({ domain: [0, 3], label: '' }, { step: 1 }),
+      y2: { domain: y2, label: '' },
+      marks: [line({ x: [0, 10], y: [0, 0], color: RED, yAxis: 'y2' })],
+    });
+  const [up, down] = [drawn([0, 100]), drawn([100, 0])];
+  const labels = (el: HTMLElement) => placesOf(el).filter(p => p.x > 50);
+  const right = labels(down.el);
+  expect(right.map(p => p.text)).toEqual(
+    labels(up.el)
+      .map(p => p.text)
+      .reverse(),
+  );
+  expect(right.length).toBeGreaterThan(5);
+  for (const p of right)
+    expect(Math.abs(p.y - down.internals.yPx(+p.text, 'y2')), p.text).toBeLessThanOrEqual(1);
+  expect(down.internals.yPx(100, 'y2')).toBeCloseTo(210);
+  const grid = (el: HTMLElement) =>
+    Array.from({ length: 190 }, (_, i) => i + 12).filter(y => pixel(el, 25, y)[3]! > 0);
+  expect(grid(down.el)).toEqual(grid(up.el));
+  expect(grid(up.el)).toHaveLength(2);
+});
+
+test('a turned x axis keeps a long label at either end inside the chart, and onLayout gives its ticks in its order', () => {
+  const long = 'a label much wider than the margin';
+  for (const at of [0, 100]) {
+    const x: Axis = { domain: [100, 0], label: '', format: v => (v === at ? long : String(v)) };
+    const laid = (axis: Axis) => {
+      const onLayout = vi.fn();
+      const el = uiHost();
+      const y: Axis = { domain: [1, 0], label: '' };
+      plot(el, { width: 600, height: 200, x: axis, y, marks: [], use: [onLayoutOf(onLayout)] });
+      return { el, layout: lastLaid(onLayout) };
+    };
+    const { el, layout } = laid(x);
+    for (const axis of [layout.x!, layout.y!]) {
+      const values = axis.ticks.map(t => t.value);
+      expect(values.length).toBeGreaterThan(1);
+      expect(values).toEqual([...values].sort((a, b) => b - a));
+      expect([values[0], values.at(-1)]).toEqual(axis.domain);
+    }
+    const chart = el.firstElementChild!.getBoundingClientRect();
+    const label = textLeaves(el)
+      .find(e => e.textContent === long)!
+      .getBoundingClientRect();
+    expect(label.left).toBeGreaterThanOrEqual(chart.left - 0.5);
+    expect(label.right).toBeLessThanOrEqual(chart.right + 0.5);
+    const { margin } = layout;
+    expect(margin).toEqual(laid(ticked(x, [0, 50, 100])).layout.margin);
+    const [beside, across] = at ? [margin.left, margin.right] : [margin.right, margin.left];
+    expect(beside).toBeGreaterThan(80);
+    expect(across).toBeLessThan(60);
+  }
+});
+
+test('null and undefined in a column leave the extent of plot() alone, on x and on y, as NaN does', () => {
+  const extents = (x: unknown[], y: unknown[]) => {
+    const { internals } = windowed({
+      x: { domain: 'data', label: '' },
+      y: { domain: 'data', label: '' },
+      marks: [dots({ x: x as number[], y: y as number[], r: x.map(() => 0), color: RED })],
+    });
+    return internals.domain();
+  };
+  for (const gap of [null, undefined, NaN, Infinity, -Infinity]) {
+    expect(extents([50, gap, 60], [-60, -55, gap]), String(gap)).toEqual({ x: [50, 60], y: [-60, -55] });
+    expect(extents([gap, gap], [gap, gap]), String(gap)).toEqual(extents([], []));
+  }
+  expect(extents([0, null, 5], [-5, 0, null])).toEqual({ x: [0, 5], y: [-5, 0] });
 });
 
 test('a short axis keeps a grid line at every step, zoomed, or hidden where compact keeps the grid', () => {

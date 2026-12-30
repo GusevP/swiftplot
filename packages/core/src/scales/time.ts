@@ -1,4 +1,4 @@
-import { closed, niceStep, slot, spaced, thin } from '../scale.js';
+import { closed, niceStep, slot, spaced, thin, upward } from '../scale.js';
 import { dateText, estimated, widest as widestOf, widthIn, type Locale } from '../text.js';
 import { calendar, hourly, instants, zoneFrom, type Calendar } from '../zone.js';
 import type { Axis, Resolved, Room } from '../types.js';
@@ -99,13 +99,15 @@ function label(p: number[], field: number, t: number, clock: Calendar, locale: L
   return h || mi ? `${pad(h!)}:${pad(mi!)}` : day;
 }
 
-function resolve(
+const resolve = (
   axis: TimeAxis,
   extent: () => [number, number],
   room?: Room,
   _number?: unknown,
   locale?: Locale,
-): Resolved {
+) => upward(axis, a => climbed(a, extent, room, locale));
+
+function climbed(axis: TimeAxis, extent: () => [number, number], room?: Room, locale?: Locale): Resolved {
   closed(axis.domain, 'time() domain', 'dates');
   const { lo, hi, ticks, fixed, keep } = stepped(
     axis,
