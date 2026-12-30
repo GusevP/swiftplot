@@ -11,7 +11,7 @@ import type {
   Span,
   View,
 } from '../types.js';
-import { base, corners, GLYPHS, num } from './common.js';
+import { base, corners, GLYPHS, num, origin } from './common.js';
 import { solve } from './reach.js';
 import type { Common } from './common.js';
 import { Path } from '../blank.js';
@@ -35,11 +35,6 @@ export type DotsOptions = Common & {
 const TAU = 2 * Math.PI;
 // Measured 2026-11-24: below this the canvas mounts sooner than WebGL can be set up, also at 4x CPU slowdown.
 const GL_FROM = 20_000;
-
-const origin = (c: Col) => {
-  for (let i = 0; i < c.length; i++) if (Number.isFinite(c[i])) return c[i]!;
-  return 0;
-};
 
 const programs = new WeakMap<WebGL2RenderingContext, ReturnType<typeof pointProgram>>();
 

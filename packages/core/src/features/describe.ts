@@ -28,7 +28,10 @@ export const bracketed = ({ ends: [low, high] }: Interval, w: Words = INTERVAL) 
 export const withEnds = (value: string, span: Interval | undefined, w?: Words) =>
   !span ? value : value ? value + bracketed(span, w) : bracketed(span, w).trimStart();
 /** A sample with no value as undefined, not NaN, so it is written as a gap. */
-export const kept = <T>(v: T) => (typeof v === 'number' && !Number.isFinite(v) ? undefined : v);
+export const kept = (v: number | Sample | undefined) => {
+  const own = typeof v !== 'object' ? [v] : v.band ? [v.y1, v.y2] : [v.value ?? v.y2];
+  return own.every(Number.isFinite) ? v : undefined;
+};
 
 /**
  * A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour; a row added by `after` has none.

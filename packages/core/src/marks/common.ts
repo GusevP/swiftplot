@@ -138,6 +138,12 @@ export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }
 /** Row i of a column: null reads as NaN, where arithmetic would make it 0. */
 export const num = (c: NullableCol, i: number) => c[i] ?? NaN;
 
+/** The first finite value of a column, else 0: what is taken off its values before they are kept as float32. */
+export const origin = (c: NullableCol) => {
+  for (let i = 0; i < c.length; i++) if (Number.isFinite(c[i])) return c[i]!;
+  return 0;
+};
+
 /** The least and the greatest finite x, or Infinity and -Infinity when there is none. */
 export function ends(x: Col): [number, number] {
   let [first, last] = [Infinity, -Infinity];

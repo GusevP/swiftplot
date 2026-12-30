@@ -39,6 +39,7 @@ import {
   hoverFocus,
   legend,
   line,
+  type Link,
   linked,
   log,
   type LoupeAt,
@@ -47,10 +48,12 @@ import {
   plot,
   rule,
   sync,
+  type SyncMessage,
+  ticks,
   tooltip,
   zone,
 } from '../src/index.js';
-import type { Axis, Hover, Internals, Layout, Mark, Options } from '../src/types.js';
+import type { Axis, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette } from '../src/paint.js';
 import {
   boldRows,
@@ -1958,6 +1961,7 @@ test('steps in a link send the x of the pointer and the key of the row picked, a
   expect(tipRows(own.el)![0]).toBe('3');
 });
 
+type At = { el: HTMLElement; chart: Internals };
 /** STEPS as mount() is given them: a line of steps, on the same window as stepChart()'s. */
 const STEP_LINE = {
   label: 'v',
@@ -1974,6 +1978,82 @@ const stepMount = (more: Partial<PlotOptions> = {}) => {
   const at = (x: number) => (hover(el, chart.xPx(x), 50), tipRows(el));
   return { el, c, chart, at };
 };
+
+/** The box's title and rows, or null while it is hidden. */
+const shownRows = (el: HTMLElement) => (tipOf(el)() ? tipRows(el) : null);
+type Alike = { sync: Link; curve: 'step' | 'linear'; domain: Span };
+const TWO_SERIES = [
+  ...[0.5, 1.2, 2.6, 3.4].map(t => ({ t, v: 10 * t, s: 'v' })),
+  ...[0, 1.6, 2.2, 3.9].map(t => ({ t, v: 9 * t, s: 'w' })),
+];
+const ALIKE: [string, (given: Alike) => At][] = [
+  ...ROW_KINDS.map((kind): (typeof ALIKE)[number] => [
+    kind[0],
+    ({ domain, ...given }) => stepChart(kind, { ...given, xAxis: { domain } }),
+  ]),
+  [
+    'lineChart, two series on rows of their own',
+    ({ domain, ...given }) =>
+      stepChart(ROW_KINDS[0], {
+        ...given,
+        xAxis: { domain },
+        data: TWO_SERIES,
+        series: 's',
+        colors: undefined,
+      }),
+  ],
+  [
+    'mount',
+    ({ domain, curve, ...given }) =>
+      stepMount({ ...given, x: { domain, label: '' }, marks: [line({ ...STEP_LINE, curve })] }),
+  ],
+];
+
+test.each(ALIKE)(
+  'two charts alike show one row in a link whose by gives several rows one key, on steps and on straight lines: %s',
+  (_, make) => {
+    for (const curve of ['step', 'linear'] as const)
+      for (const domain of [
+        [0, 4],
+        [4, 0],
+        [1, 3.5],
+      ] as Span[]) {
+        const given = { sync: sync({ by: k => Math.floor(k / 2) }), curve, domain };
+        const [one, other] = [make(given), make(given)];
+        const { left, right } = one.chart.margin();
+        const end = one.chart.size().width - right;
+        const read = new Set<string>();
+        for (let i = 0; i <= 40; i++) {
+          hover(one.el, left + ((end - left) * i) / 40, 50);
+          const own = shownRows(one.el)!;
+          read.add(own[0]!);
+          // A row out of view is shown on the chart pointed at alone.
+          if (+own[0]! >= Math.min(...domain) && +own[0]! <= Math.max(...domain))
+            expect(shownRows(other.el), `${curve} ${domain.join()} ${i}`).toEqual(own);
+        }
+        expect(read.size).toBeGreaterThan(2);
+      }
+  },
+);
+
+test('steps in a link show the nearest row of a key where the step at the x sent is of another, and a row of it where that x is out of view or missing', () => {
+  const link = sync({ by: k => Math.floor(k / 2) });
+  const { el } = stepChart(ROW_KINDS[0], { sync: link });
+  const narrow = stepChart(ROW_KINDS[0], { sync: link, xAxis: { domain: [2.5, 4] } });
+  const from = () => {};
+  const shown = (message: SyncMessage) => (
+    link.send(from, message),
+    [el, narrow.el].map(e => shownRows(e)?.[0])
+  );
+  expect(shown({ key: 1, x: 1.9 })).toEqual(['2', undefined]);
+  expect(shown({ key: 1, x: 2.4 })).toEqual(['2', undefined]);
+  expect(shown({ key: 1, x: 2.9 })[0]).toBe('2');
+  expect(shown({ key: 1, x: 3 })).toEqual(['3', '3']);
+  expect(shown({ key: 1, x: 9 })).toEqual(['3', '3']);
+  expect(shown({ key: 1 })[0]).toBe('2');
+  expect(shown({ key: 1, x: NaN })[0]).toBe('2');
+  expect(shown({ key: 7, x: 3 })).toEqual([undefined, undefined]);
+});
 
 test.each([
   ['a line', line(STEP_LINE)],
@@ -2081,7 +2161,7 @@ test('steps on mount() skip an empty line, read none without a label, and take a
   expect([logged.at(1.9), logged.at(2)].map(r => r![1])).toEqual(['v: 2', 'v: 3']);
 });
 
-test('beside its steps, mount() reads the step with rules, zones, error bars and dots, and the nearest row with a line of another curve, a bar, a box, a candle or a heatmap', () => {
+test('beside its steps, mount() reads the step with rules, zones, error bars, dots and ticks, and the nearest row with a line of another curve, a bar, a box, a candle or a heatmap', () => {
   const own = { x: STEP_LINE.x, color: BLUE };
   const [low, high] = [STEP_LINE.y.map(v => v - 5), STEP_LINE.y.map(v => v + 5)];
   const beside: [string, Mark, string][] = [
@@ -2089,6 +2169,7 @@ test('beside its steps, mount() reads the step with rules, zones, error bars and
     ['zone', zone({ x1: 1, x2: 2, color: BLUE }), '2'],
     ['errorBars', errorBars({ ...own, y1: low, y2: high }), '2'],
     ['dots', dots({ ...own, y: STEP_LINE.y, r: STEP_LINE.x.map(() => 3) }), '2'],
+    ['ticks', ticks({ ...own, y: STEP_LINE.y, size: 4 }), '2'],
     ['a smooth line', line({ ...own, y: low, curve: monotoneX }), '3'],
     ['a straight line', line({ ...own, y: low }), '3'],
     ['a straight area', area({ ...own, y: low }), '3'],

@@ -1,6 +1,6 @@
 import { program, rgba } from '../gl.js';
 import type { Col, NullableCol, View } from '../types.js';
-import { num } from './common.js';
+import { num, origin } from './common.js';
 
 const programs = new WeakMap<WebGL2RenderingContext, ReturnType<typeof rectProgram>>();
 
@@ -173,10 +173,7 @@ export function gpuRows(
   const kept = columns.flatMap((c, at) => (c ? [at] : []));
   const n = columns[kept[0] ?? 0]?.length ?? 0;
   // Offsets are subtracted in float64: a float32 cannot hold e.g. millisecond timestamps.
-  const first = (list: (Col | undefined)[]) => {
-    const v = list.find(c => c)?.[0];
-    return Number.isFinite(v) ? v! : 0;
-  };
+  const first = (list: (Col | undefined)[]) => origin(list.find(c => c) ?? []);
   const [x0, y0] = [first(x), first(y)];
   const zero = (at: number) => (at < x.length ? x0 : y0);
   return {

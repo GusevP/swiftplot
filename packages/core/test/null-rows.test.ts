@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, test } from 'vitest';
+import { expect, expectTypeOf, test, vi } from 'vitest';
 
 import { mount } from '../src/charts/index.js';
 import { geometry, geometryOf } from '../src/geometry.js';
@@ -632,6 +632,58 @@ test('a chart linked by its rows finds the row of a key beside rows whose place 
     }
 });
 
+const PLACED: [string, (x: (number | null)[]) => Mark, modes?: ['x']][] = [
+  ['dots', x => dots({ x, y: [0.4, 0.4, 0.5, 0.6], r: [4, 4, 4, 4], ...a })],
+  ['ticks', x => ticks({ x, y: [0.4, 0.4, 0.5, 0.6], size: 8, ...a })],
+  ['bars', x => bar({ x, y: [0.4, 0.4, 0.5, 0.6], dodge: 'd', width: 0.5, ...a })],
+  ['error bars', x => errorBars({ x, y1: [0, 0, 0, 0], y2: [0.4, 0.4, 0.5, 0.6], ...a }), ['x']],
+  ['boxes', x => box({ x, min: LOW, q1: Q1, median: Y, q3: Q3, max: HIGH, width: 0.5, ...a })],
+  ['candles', x => candlestick({ x, open: Q1, high: HIGH, low: LOW, close: Q3, width: 0.5, ...a })],
+];
+
+test.each(PLACED)(
+  'a chart linked by its rows keys no row of %s whose place is missing, and shows one that has a place',
+  (_, make, modes) => {
+    for (const gap of [null, undefined, NaN, Infinity, -Infinity] as (number | null)[])
+      for (const mode of modes ?? (['x', 'nearest'] as const))
+        for (const grouped of [false, true]) {
+          let member: SyncMember | undefined;
+          const by = vi.fn((k: number) => (grouped ? 0 : k));
+          const link: Link = { join: m => ((member = m), () => {}), send() {}, show() {}, by };
+          const { internals } = windowed({
+            x: { domain: [-1, 10], label: '' },
+            y: { domain: [-1, 1], label: '' },
+            marks: [make([gap, 6, gap, 2])],
+            use: [linked(link, { mode })],
+          });
+          const shown = (x?: number) => {
+            member!({ key: grouped ? 0 : 2, x });
+            const at = internals.linked!.at();
+            return at && typeof at === 'object' && ('hit' in at ? at.hit!.x : at.x);
+          };
+          const name = `${gap} ${mode} ${grouped}`;
+          expect(shown(2), name).toBe(2);
+          expect(shown(), name).toBe(grouped ? 6 : 2);
+          if (grouped) expect(shown(5.5), name).toBe(6);
+          for (const [k] of by.mock.calls) expect(k, name).toSatisfy(Number.isFinite);
+        }
+  },
+);
+
+test('a chart linked by its rows shows nothing of a mark with no place at all', () => {
+  for (const mode of ['x', 'nearest'] as const) {
+    let member: SyncMember | undefined;
+    const link: Link = { join: m => ((member = m), () => {}), send() {}, show() {}, by: () => 0 };
+    const { internals } = windowed({
+      ...fixed,
+      marks: [dots({ x: [NaN, null], y: [0.4, 0.5], r: [4, 4], ...a })],
+      use: [linked(link, { mode })],
+    });
+    member!({ key: 0, x: 2 });
+    expect(internals.linked!.at(), mode).toBeNull();
+  }
+});
+
 test('a lying bar with a null edge is in no category', () => {
   const [y1, y2] = [
     [null, 0.6, 1.6],
@@ -766,22 +818,106 @@ test('a mark of the app that gives and reads columns of numbers alone still fits
   expect(windowed({ ...fixed, marks: [own] }).internals.marks()).toHaveLength(1);
 });
 
-test('a mark read at its rows has no line in the tooltip where its value is null', () => {
-  const lines = (gap: number | null, at: number) => {
+test.each<[string, (y: (number | null)[]) => Mark]>([
+  ['a line', y => line({ x: [2, 4, 6], y, ...a })],
+  ['an area', y => area({ x: [2, 4, 6], y, ...a })],
+  ['a band, its far edge', y => area({ x: [2, 4, 6], y1: [0, 0, 0], y2: y, ...a })],
+  ['a band, its near edge', y => area({ x: [2, 4, 6], y1: y, y2: [0, 0, 0], ...a })],
+])('%s read at its rows has no line in the tooltip where its value is missing', (_, make) => {
+  const lines = (y: (number | null)[], at: number) => {
     const { el } = windowed({
       ...fixed,
-      marks: [
-        { ...line({ x: [2, 4, 6], y: [0.4, gap, 0.5], ...a }), atRows: true },
-        line({ x: [2, 4, 6], y: [0.1, 0.2, 0.3], ...b }),
-      ],
+      marks: [{ ...make(y), atRows: true }, line({ x: [2, 4, 6], y: [0.1, 0.2, 0.3], ...b })],
       use: [tooltip({ ...tips.x, snap: () => at })],
     });
     hover(el, 50, 50);
     return tipLines(el);
   };
-  expect(lines(null, 4)).toEqual(lines(NaN, 4));
-  expect(lines(null, 4).join()).toContain('0.200');
-  expect(lines(null, 2).join()).toContain('0.400');
+  for (const gap of [null, NaN, Infinity]) {
+    expect(lines([0.4, gap, 0.5], 4), String(gap)).toEqual(['4.000', 'b: 0.200']);
+    expect(lines([0.4, gap, 0.5], 2)[1], String(gap)).toMatch(/^a: -?0\.400$/);
+  }
+  expect(lines([0.4, 0, 0.5], 4)[1]).toMatch(/^a: -?0\.000$/);
+});
+
+test('a missing value of a stacked area counts as zero, so read at its rows its line is 0', () => {
+  for (const gap of [null, NaN]) {
+    const { el } = windowed({
+      ...fixed,
+      marks: [{ ...area({ x: [2, 4, 6], y: [0.4, gap, 0.5], stack: 's', ...a }), atRows: true }],
+      use: [tooltip({ ...tips.x, snap: () => 4 })],
+    });
+    hover(el, 50, 50);
+    expect(tipLines(el)).toEqual(['4.000', 'a: 0.000']);
+  }
+});
+
+const MINUTE = 60_000;
+const T0 = Date.UTC(2026, 0, 1);
+const minutes = (gap: unknown, gaps: number, by = 0) =>
+  Array.from({ length: 20_000 }, (_, i) => (i < gaps ? gap : T0 + i * MINUTE + by)) as number[];
+const every = (v: number) => new Float64Array(20_000).fill(v);
+const TIMED: [string, (at: (by?: number) => number[]) => Mark, upright?: false][] = [
+  ['bars', at => bar({ x1: at(-15_000), x2: at(15_000), y: every(0.5), color: RED })],
+  [
+    'lying bars',
+    at => bar({ y1: at(-15_000), y2: at(15_000), x: every(0.5), horizontal: true, color: RED }),
+    false,
+  ],
+  ['error bars', at => errorBars({ x: at(), y1: every(-0.5), y2: every(0.5), cap: 1, color: RED })],
+  [
+    'level error bars',
+    at => errorBars({ y: at(), x1: every(-0.5), x2: every(0.5), cap: 1, color: RED }),
+    false,
+  ],
+  [
+    'boxes',
+    at =>
+      box({
+        x: at(),
+        min: every(-0.8),
+        q1: every(-0.5),
+        median: every(0),
+        q3: every(0.5),
+        max: every(0.8),
+        width: 30_000,
+        color: RED,
+      }),
+  ],
+  [
+    'candles',
+    at =>
+      candlestick({
+        x: at(),
+        open: every(-0.5),
+        high: every(0.8),
+        low: every(-0.8),
+        close: every(0.5),
+        width: 30_000,
+        color: RED,
+      }),
+  ],
+];
+
+test.each(TIMED)('on WebGL %s stand at their minutes after rows with no place', (_, make, upright) => {
+  const time: Axis = { domain: [T0 + 99.5 * MINUTE, T0 + 109.5 * MINUTE], label: '' };
+  const value: Axis = { domain: [-1, 1], label: '' };
+  const drawn = (gap: unknown, gaps: number) => {
+    const { el } = windowed({
+      width: 200,
+      height: 200,
+      ...(upright === false ? { x: value, y: time } : { x: time, y: value }),
+      marks: [make(by => minutes(gap, gaps, by))],
+    });
+    const layers = el.querySelectorAll('canvas');
+    expect(layers).toHaveLength(2);
+    return ink(layers[1]!);
+  };
+  const whole = drawn(NaN, 0);
+  expect(whole.some(v => v > 0)).toBe(true);
+  for (const gap of [null, NaN, Infinity])
+    for (const gaps of [1, 50]) expect(drift(drawn(gap, gaps), whole), `${gap} ${gaps}`).toBeLessThan(8);
+  expect(drawn(null, 20_000).some(v => v > 0)).toBe(false);
 });
 
 test('error bars stand nowhere on a row whose place is null', () => {

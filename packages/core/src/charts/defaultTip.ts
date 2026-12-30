@@ -269,7 +269,7 @@ export function defaultTip(
     const stepped = marks.every(m =>
       lined(m)
         ? (m.options as { curve?: unknown }).curve === 'step'
-        : m.backdrop || m.type === 'errorBars' || m.type === 'dots',
+        : m.backdrop || m.type === 'errorBars' || m.type === 'dots' || m.type === 'ticks',
     );
     // Hidden ones too, as on the easy charts.
     const steps = stepped && marks.filter(listed).map(m => ({ x: xsOf(m) }));
