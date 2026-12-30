@@ -5959,6 +5959,33 @@ test('null in a line or an area breaks it as NaN does, whatever the curve, and i
   }
 });
 
+test('a gradient under a line or in an area runs as far with a null beside a value too large to draw as with NaN', () => {
+  const x = [0, 2, 4, 6, 8, 10];
+  const fill = gradient(1, 0);
+  const far = x.map(() => -0.8);
+  const marksOf: [string, (y: number[]) => Mark][] = [
+    ['line', y => line({ x, y, fill, color: RED })],
+    ['area', y => area({ x, y, fill, color: RED })],
+    ['band, its y2', y2 => area({ x, y1: far, y2, fill, color: RED })],
+    ['band, its y1', y1 => area({ x, y1, y2: far, fill, color: RED })],
+  ];
+  for (const huge of [Number.MAX_VALUE, -Number.MAX_VALUE])
+    for (const domain of [
+      [-1, 1],
+      [1, -1],
+    ] as Span[])
+      for (const [name, make] of marksOf) {
+        const drawn = (gap: unknown) => {
+          const y = [-0.4, -0.6, gap, huge, -0.4, -0.6] as number[];
+          return pixels(windowed({ y: { domain, label: '' }, marks: [make(y)] }).el);
+        };
+        const ink = drawn(null);
+        expect(drift(ink, drawn(NaN)), `${name} ${huge} ${domain.join()}`).toBe(0);
+        if (name !== 'area' && domain[0] < 0)
+          expect(drift(ink, drawn(0)), `${name} ${huge}`).toBeGreaterThan(100);
+      }
+});
+
 test('nearestOnLine never answers with a row whose y is null, also in the pixel column of one that has a value', () => {
   const { internals } = windowed({
     y: { domain: [-1, 1], label: '' },

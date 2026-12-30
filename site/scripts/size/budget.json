@@ -1,14 +1,14 @@
 {
-  "plot-line": 14728,
-  "area-chart": 79044,
+  "plot-line": 14729,
+  "area-chart": 79047,
   "bar-chart": 80991,
   "box-plot-chart": 57826,
   "candlestick-chart": 58433,
-  "combo-chart": 87268,
+  "combo-chart": 87271,
   "funnel-chart": 52907,
   "heatmap-chart": 54176,
   "histogram-chart": 62044,
-  "line-chart": 80235,
+  "line-chart": 80237,
   "pie-chart": 53881,
   "radar-chart": 52430,
   "radial-bar-chart": 52040,
@@ -16,9 +16,9 @@
   "scatter-chart": 75598,
   "sunburst-chart": 52711,
   "treemap-chart": 52914,
-  "line-bar-charts": 88343,
-  "all-charts": 115107,
-  "cdn/swiftplot.js": 98596,
+  "line-bar-charts": 88346,
+  "all-charts": 115109,
+  "cdn/swiftplot.js": 98597,
   "cdn/swiftplot.charts.js": 144480,
-  "cdn/swiftplot.charts.global.js": 144542
+  "cdn/swiftplot.charts.global.js": 144541
 }

@@ -435,7 +435,7 @@ export function extent(ys: Col[], f = (v: number) => v): [number, number] {
  */
 export function reach([lo, hi]: [number, number], ys: Col[], oy: number, ky: number): [number, number] {
   const [a, b] = [oy - lo * ky, oy - hi * ky];
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return extent(ys, v => oy - v * ky);
+  if (!isFinite(a - b)) return extent(ys, v => oy - ky * (v ?? NaN));
   return a < b ? [a, b] : [b, a];
 }
 

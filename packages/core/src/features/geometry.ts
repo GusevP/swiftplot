@@ -301,8 +301,8 @@ const errorBoxes: Boxes = (view, { at, from, to, among }, options) => {
   return [box, ink];
 };
 
-const pointBoxes: Boxes = (view, { x, y, y1, value, marker }) => [
-  around(view, x!, y ?? value, i => (y1 && !Number.isFinite(y1[i]) ? NaN : (marker?.[i] ?? 0))),
+const pointBoxes: Boxes = (view, { x, value, y = value, y1, marker }) => [
+  around(view, x!, y, i => (y[i] == null || (y1 && !Number.isFinite(y1[i])) ? NaN : (marker?.[i] ?? 0))),
 ];
 
 /** What a line or an area would give of its rows: each at the y it is drawn to, on a stack the top of its layer. */

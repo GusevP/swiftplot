@@ -42,6 +42,7 @@ import {
 } from '../src/index.js';
 import type {
   ArcsOptions,
+  Axis,
   BarOptions,
   Chart,
   Col,
@@ -1894,6 +1895,50 @@ test('geometry() gives a point to each row with a value, joined or not, and to a
     [0, 10],
     [2, 100],
   ]);
+});
+
+test('geometry() has no point where a line or an area has null in y, as where it has NaN', () => {
+  const x = [0, 0.25, 0.5, 0.75, 1];
+  const read = (mark: Mark, y: Axis) => {
+    const made = geometryOf(plot(host(), { ...PLAIN, y, marks: [mark], use: [geometry()] }))!;
+    return {
+      items: made.items().map(({ row, value, box }) => ({ row, value, box })),
+      boxes: x.map((_, row) => made.box('a', row)),
+      keys: x.map((_, row) => made.keysOf(row).length),
+    };
+  };
+  const common = { x, label: 'a', color: RED };
+  const flat = x.map(() => 1);
+  const marksOf: [string, (y: number[]) => Mark][] = [
+    ['line', y => line({ ...common, y })],
+    ['joined line', y => line({ ...common, y, join: true })],
+    ['area', y => area({ ...common, y })],
+    ['joined area', y => area({ ...common, y, join: true })],
+    ['band, its y2', y2 => area({ ...common, y1: flat, y2 })],
+    ['band, its y1', y1 => area({ ...common, y1, y2: flat })],
+  ];
+  const column = (gap: unknown) => [gap, 2, gap, 0, gap] as number[];
+  for (const [name, make] of marksOf)
+    for (const y of [bare([-1, 10]), bare([10, -1])]) {
+      const missing = read(make(column(null)), y);
+      expect(missing, name).toEqual(read(make(column(NaN)), y));
+      expect(
+        missing.items.map(k => k.row),
+        name,
+      ).toEqual([1, 3]);
+      expect(missing.keys, name).toEqual([0, 1, 0, 1, 0]);
+    }
+  const both = read(area({ ...common, y1: column(null), y2: column(null) }), bare([-1, 10]));
+  expect(both.items.map(k => k.row)).toEqual([1, 3]);
+  expect(
+    read(line({ ...common, y: x.map(() => null) as unknown as number[] }), bare([-1, 10])).items,
+  ).toEqual([]);
+  const stacked = (gap: unknown) =>
+    read(area({ ...common, y: column(gap), stack: 's' }), bare([-1, 10])).items;
+  expect(stacked(null)).toEqual(stacked(NaN));
+  expect(stacked(null)).toHaveLength(5);
+  const dot = read(dots({ ...common, y: column(null), r: flat }), bare([-1, 10]));
+  expect(dot.items.map(k => k.row)).toEqual([0, 1, 2, 3, 4]);
 });
 
 test('geometry() lists the points on the edge of the plot and none a part of a pixel past it', () => {
