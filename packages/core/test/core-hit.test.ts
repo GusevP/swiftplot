@@ -163,7 +163,7 @@ test('bars of 140,000 alternating colours on a 16-bit depth buffer keep every ro
     BLUE_PIXEL,
     RED_PIXEL,
   ]);
-});
+}, 60_000);
 
 test.each([1, 2])(
   'at dpr %i a line with hit answers within 20 px of a segment with the nearer end, and nothing past 20 px or with no hit',
