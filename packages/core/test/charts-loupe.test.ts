@@ -29,12 +29,16 @@ import {
   dots,
   fonts,
   heatmap,
+  hover as hoverOf,
+  hoverFocus,
   legend,
   line,
+  linked,
   type LoupeAt,
   onHover as onHoverOf,
   plot,
   sync,
+  tooltip,
 } from '../src/index.js';
 import type { Axis, Hover, Internals, Layout, Mark, Options } from '../src/types.js';
 import { palette } from '../src/paint.js';
@@ -1620,109 +1624,183 @@ test('steps on a turned x axis, a time axis and a band read the row at or before
   expect(tipRows(band.el)).toEqual(['q', 'v: 1']);
 });
 
-test("a pointer the app puts on a row's x reads that row's step, whatever the pixel rounds to", () => {
-  for (const width of [97, 101, 233, 307])
-    for (const [from, gap] of [
-      [0, 0.1],
-      [-3, 1],
-      [Date.UTC(2026, 0, 1), 1],
-      [Date.UTC(2026, 0, 1), DAY],
-    ] as const) {
-      const data = Array.from({ length: 12 }, (_, i) => ({ t: from + i * gap, v: i }));
-      const { el, c } = stepChart(ROW_KINDS[0], { data, width });
-      for (const { t, v } of data) {
-        c.update({ pointer: { x: t } });
-        expect(tipRows(el)![1], `${width} ${t}`).toBe(`v: ${v}`);
+const run = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i));
+const T0 = Date.UTC(2026, 0, 1);
+/** The rows of each series, and the windows on them that a pointer reads. */
+const STEP_ROWS: [string, rows: number[][], windows: [from: number, to: number][]][] = [
+  ['tenths', [run(12, i => i * 0.1)], [[0, 1.1]]],
+  ['numbers from below zero', [run(12, i => i - 3)], [[-3, 8]]],
+  ['rows that share a pixel', [[0, 0.5, 0.5 + 1e-12, 1]], [[0, 1]]],
+  ['a row far outside the view', [[0, 1, 2, 1e12]], [[0, 2]]],
+  ['a view deep in one long step', [[0, 1e12]], [[1e12 - 10, 1e12 + 10]]],
+  ['a series of one row', [[-20, 0.9, 1.1, 40], [1]], [[-20, 40]]],
+  ['a series of one row off the tens', [[-100, 4.9, 5.1, 100], [5]], [[-100, 100]]],
+  ['one row and a far one', [[-10, 0.2, 0.4, 10, 1e12], [0.3]], [[-10, 10]]],
+  ['numbers at 1e15', [run(17, i => 1e15 + i)], [[1e15, 1e15 + 16]]],
+  ['numbers at 1e15, and one row', [run(17, i => 1e15 + 2 * i), [1e15 + 5]], [[1e15, 1e15 + 32]]],
+  [
+    'dates 1 ms apart',
+    [run(5000, i => T0 + i)],
+    [
+      [T0, T0 + 4999],
+      [T0 + 990, T0 + 1010],
+    ],
+  ],
+  ['dates a day apart', [run(12, i => T0 + i * DAY)], [[T0, T0 + 11 * DAY]]],
+];
+
+test.each(
+  STEP_ROWS.flatMap(([name, rows, windows]) =>
+    windows.flatMap(([from, to]) => [
+      [name, from, to, rows] as const,
+      [`${name}, turned`, to, from, rows] as const,
+    ]),
+  ),
+)('steps read the row the pointer is on or past, and send its key: %s, %s to %s', (_name, from, to, rows) => {
+  const [lo, hi] = [Math.min(from, to), Math.max(from, to)];
+  const all = [...new Set(rows.flat())].sort((a, b) => a - b);
+  const shown = all.filter(x => x >= lo && x <= hi);
+  // A few of many rows: the ends and some between.
+  const asked = shown.filter((_, i) => i < 9 || i > shown.length - 4 || i % 611 === 0);
+  const data = rows.flatMap((xs, s) => xs.map(t => ({ t, s: 'ab'[s], v: 1 })));
+  for (const [width, left] of [
+    [512, 0],
+    [97, 0],
+    [233, 7.3],
+    [451, 60],
+  ] as const) {
+    const link = sync();
+    const got: { key?: unknown }[] = [];
+    link.join(m => m && got.push(m));
+    const { el, c, chart } = stepChart(ROW_KINDS[0], {
+      data,
+      y: 'v',
+      series: 's',
+      colors: undefined,
+      width,
+      margin: { left, right: 0, top: 0, bottom: 0 },
+      xAxis: { domain: [from, to].map(x => (lo >= T0 && lo < 1e15 ? new Date(x) : x)) },
+      tooltip: { title: String },
+      sync: link,
+    });
+    const what = (x: number) => `${x} at ${width} from ${left}`;
+    const read = () => tipRows(el)![0];
+    const [least, most] = [chart.margin().left, chart.size().width];
+    // A row on the edge of the plot can land a rounding outside it, where nothing is read.
+    const px = (x: number) => Math.min(Math.max(chart.xPx(x), least), most);
+    const inside = asked.filter(x => px(x) === chart.xPx(x));
+    for (const x of asked) {
+      hover(el, px(x), 50);
+      expect([read(), got.at(-1)!.key], what(x)).toEqual([String(x), x]);
+      const next = all[all.indexOf(x) + 1] ?? hi;
+      const within = Math.min(next, hi);
+      if (Math.abs(px(within) - px(x)) < 8) continue;
+      // Past the row by a pixel or a few, midway, and a pixel short of the next; at 1e15 a float holds one pixel in four.
+      const way = Math.sign(px(within) - px(x));
+      const short = way * (x < 1e15 ? 1 : 8);
+      const past = [1, 2, 3].map(n => px(x) + n * way);
+      for (const p of [...past, (px(x) + px(within)) / 2, px(within) - short]) {
+        hover(el, p, 50);
+        expect([read(), got.at(-1)!.key], `${what(x)}, pixel ${p}`).toEqual([String(x), x]);
       }
     }
-});
-
-test('steps with a row far outside the view read the step under the pointer, and send its key', () => {
-  const link = sync();
-  const got: unknown[] = [];
-  link.join(m => got.push(m));
-  const read = (data: object[], domain: number[], x: number) => {
-    const { el, chart } = stepChart(ROW_KINDS[0], { data, xAxis: { domain }, sync: link });
-    hover(el, chart.xPx(x), 50);
-    return [tipRows(el)![1], (got.at(-1) as { key: number }).key];
-  };
-  const far = [0, 1, 2, 1e12].map((t, v) => ({ t, v }));
-  for (const domain of [
-    [0, 2],
-    [2, 0],
-  ])
-    expect([0, 0.25, 0.999, 1, 2].map(x => read(far, domain, x))).toEqual([
-      ['v: 0', 0],
-      ['v: 0', 0],
-      ['v: 0', 0],
-      ['v: 1', 1],
-      ['v: 2', 2],
-    ]);
-  const ends = [0, 1e12].map((t, v) => ({ t, v }));
-  expect([1e12 - 9, 1e12 - 1, 1e12].map(x => read(ends, [1e12 - 10, 1e12 + 10], x))).toEqual([
-    ['v: 0', 0],
-    ['v: 0', 0],
-    ['v: 1', 1e12],
-  ]);
-});
-
-test("a pointer on the x of a series' only row reads it beside a series of a wide range, the app's or a link's", () => {
-  for (const [from, to, only] of [
-    [-20, 40, 1],
-    [40, -20, 1],
-    [-10, 10, 0.3],
-    [-100, 100, 5],
-  ] as const)
-    for (const beyond of [[], [1e12]])
-      for (const width of [97, 101, 233, 307])
-        for (const left of [0, 7.3, 60]) {
-          const [lo, hi] = [Math.min(from, to), Math.max(from, to)];
-          const data = [
-            ...[lo, only - 0.1, only + 0.1, hi, ...beyond].map(t => ({ t, s: 'a', v: 1 })),
-            { t: only, s: 'b', v: 2 },
-          ];
-          const link = sync();
-          const { el, c } = stepChart(ROW_KINDS[0], {
-            data,
-            y: 'v',
-            series: 's',
-            width,
-            margin: { left, right: 0 },
-            xAxis: { domain: [from, to] },
-            sync: link,
-          });
-          const what = `${from} ${to} ${beyond.length} ${width} ${left}`;
-          c.update({ pointer: { x: only } });
-          expect(tipRows(el)![0], what).toBe(String(only));
-          c.update({ pointer: { x: only - 0.001 } });
-          expect(tipRows(el)![0], what).not.toBe(String(only));
-          c.update({ pointer: null });
-          link.send(() => {}, { x: only });
-          expect(tipRows(el)![0], what).toBe(String(only));
-        }
-});
-
-test('a spec of steps reads the step under the pointer, with its tooltip alone too', () => {
-  const spec = lineChart.spec({ ...BOX, data: STEPS, x: 't', y: 'v', curve: 'step' });
-  for (const use of [spec.use!, spec.use!.filter(f => kindsOf(f).includes('tooltip'))]) {
-    const el = host();
-    let chart!: Internals;
-    plot(el, { ...spec, use: [...use, c => ((chart = c), { destroy() {} })] });
-    hover(el, chart.xPx(2.7), 50);
-    expect(tipRows(el)).toEqual(['2', 'v: 35']);
+    out(el);
+    for (const x of inside) {
+      c.update({ pointer: { x } });
+      expect(read(), `the app's ${what(x)}`).toBe(String(x));
+    }
+    c.update({ pointer: null });
+    for (const x of inside) {
+      link.send(() => {}, { x });
+      expect(read(), `a link's ${what(x)}`).toBe(String(x));
+    }
   }
 });
 
-test('dense steps read the row the pointer is put on, whole and zoomed in', () => {
-  const from = Date.UTC(2026, 0, 1);
-  const data = Array.from({ length: 5000 }, (_, v) => ({ t: from + v, v }));
-  const { el, c } = stepChart(ROW_KINDS[0], { data, width: 97 });
-  for (const view of [undefined, { x: [from + 990, from + 1010] }]) {
-    c.update({ view });
-    for (let v = 991; v < 1010; v++) {
-      c.update({ pointer: { x: from + v } });
-      expect(tipRows(el)![1]!.replace(/\D/g, ''), String(v)).toBe(String(v));
-    }
+test('a pointer a rounding short of the pixel of a row is on it, and one a hundredth short is not', () => {
+  for (const domain of [
+    [0, 4],
+    [4, 0],
+  ]) {
+    const { el, chart } = stepChart(ROW_KINDS[0], { xAxis: { domain } });
+    const way = Math.sign(chart.xPx(1) - chart.xPx(0));
+    const at = (off: number) => (hover(el, chart.xPx(3) - way * off, 50), tipRows(el)![0]);
+    expect([at(1e-9), at(0.01)]).toEqual(['3', '2']);
+  }
+});
+
+test('one spec of steps on two charts at once reads each by its own window, and after either is destroyed', () => {
+  const data = [0, 0.001, 0.002, 1e12].map((t, v) => ({ t, v }));
+  const reads = (at: { el: HTMLElement; chart: Internals }, xs: number[]) =>
+    xs.map(x => (hover(at.el, at.chart.xPx(x), 50), tipRows(at.el)![0]));
+  const zoomed = (at: { el: HTMLElement; chart: Internals }) =>
+    expect(reads(at, [0, 0.0005, 0.001, 0.0019, 0.002])).toEqual(['0', '0', '0.001', '0.001', '0.002']);
+  const whole = (at: { el: HTMLElement; chart: Internals }) =>
+    expect(reads(at, [5e11, 1e12])).toEqual(['0.002', String(1e12)]);
+  for (const gone of [0, 1]) {
+    const link = sync();
+    const keys: unknown[] = [];
+    link.join(m => m && keys.push(m.key));
+    const spec = lineChart.spec({
+      ...BOX,
+      data,
+      x: 't',
+      y: 'v',
+      curve: 'step',
+      tooltip: { title: String },
+      sync: link,
+    });
+    const made = [[0, 0.002] as [number, number], 'data' as const].map(domain => {
+      const el = host();
+      let chart!: Internals;
+      const c = plot(el, {
+        ...spec,
+        x: { ...spec.x, domain } as Axis,
+        use: [...spec.use!, i => ((chart = i), { destroy() {} })],
+      });
+      return { el, chart, c };
+    });
+    const checks = [zoomed, whole];
+    checks.forEach((check, i) => check(made[i]!));
+    zoomed(made[0]!);
+    expect(keys.slice(-5)).toEqual([0, 0, 0.001, 0.001, 0.002]);
+    made[gone]!.c.destroy();
+    checks[1 - gone]!(made[1 - gone]!);
+  }
+});
+
+test('a spec of steps with its tooltip alone reads the step under the pointer', () => {
+  const spec = lineChart.spec({ ...BOX, data: STEPS, x: 't', y: 'v', curve: 'step' });
+  const el = host();
+  let chart!: Internals;
+  const alone = spec.use!.filter(f => kindsOf(f).includes('tooltip'));
+  plot(el, { ...spec, use: [...alone, c => ((chart = c), { destroy() {} })] });
+  const at = (x: number) => (hover(el, chart.xPx(x), 50), tipRows(el));
+  expect([at(2.7), at(3)]).toEqual([
+    ['2', 'v: 35'],
+    ['3', 'v: 90'],
+  ]);
+});
+
+test("an app's snap is given the x alone, by an easy chart, a mount and each feature of plot()", () => {
+  const snap = vi.fn((x: number) => Math.round(x));
+  const link = sync();
+  const easy = stepChart(ROW_KINDS[0], { tooltip: { snap }, sync: link });
+  const text = { mode: 'x', title: String, value: String, snap } as const;
+  const marks = [line({ label: 'v', x: [0, 1, 2], y: [1, 2, 3], color: RED })];
+  const mounted = host();
+  mount(mounted, { ...BOX, marks, tooltip: text, sync: link });
+  const plain = [tooltip(text), hoverFocus({ snap }), hoverOf(text), linked(link, { snap })].map(f => {
+    const el = host();
+    plot(el, { width: 200, height: 100, marks, use: [f] });
+    return el;
+  });
+  for (const el of [easy.el, mounted, ...plain]) {
+    snap.mockClear();
+    hover(el, 60, 50);
+    expect(snap).toHaveBeenCalled();
+    for (const given of snap.mock.calls) expect(given).toEqual([expect.any(Number)]);
+    out(el);
   }
 });
 

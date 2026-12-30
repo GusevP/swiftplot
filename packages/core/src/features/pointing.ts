@@ -28,7 +28,13 @@ export type Along = {
 };
 /** Where the pointer is in mode 'nearest' and what is nearest it. */
 export type Near = { px: number; py: number; hit: Hit & { mark: Mark } };
-type Snaps = { snap?: (x: number) => number };
+type Snaps = {
+  snap?: (x: number) => number;
+  /** An easy chart's own, in place of `snap`: it also takes the pointer's pixel and the chart, which an app's is not given. */
+  snapOn?: SnapOn;
+};
+/** The x of the row read at x, from the pixel x came from and the chart it is on. */
+export type SnapOn<X = number> = (x: number, px: number, chart: Internals) => X;
 /** How far the reader reaches, in CSS pixels, read at each move; undefined for its own default. */
 type Reaches = { reach?: () => number | undefined };
 /** What a reader is shown: the point the keys chose, the user's own pointer or a pin, the app's `pointer`, or a link's. */
@@ -152,7 +158,7 @@ function placing(
       let x = key ? xsOf(key.mark)[key.row]! : (exact ?? snapped.get(from));
       if (x === undefined) {
         const free = (at.free = chart.xValue(px));
-        x = from.snap?.(free) ?? free;
+        x = (from.snapOn ? from.snapOn(free, px, chart) : from.snap?.(free)) ?? free;
         snapped.set(from, x);
       }
       const had = read.get(x);

@@ -12,7 +12,7 @@ import { originals } from '../scales/log.js';
 import type { Feature, Internals, Mark, Span } from '../types.js';
 import { heldRow, inOrder, xAxisOf, xsOf } from './describe.js';
 import { reachOf } from './pointer.js';
-import { follows, type Source } from './pointing.js';
+import { follows, type SnapOn, type Source } from './pointing.js';
 import { rowXs } from './rowXs.js';
 import { tipReach } from './tooltip.js';
 
@@ -92,8 +92,12 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
   if ((options as { by?: unknown }).by !== undefined)
     throw new Error('linked: by is an option of sync(), not of linked()');
   const mode = options.mode ?? 'x';
-  const snap = mode === 'x' ? options.snap : undefined;
-  const { held } = options as { held?: Held };
+  const { snap: own } = options;
+  const { held, snapOn = own && ((x: number) => own(x)) } = options as {
+    held?: Held;
+    snapOn?: SnapOn<number | undefined>;
+  };
+  const snap = mode === 'x' ? snapOn : undefined;
   return chart => {
     if (chart.linked) throw new Error('linked: one per chart');
     let heard: SyncMessage | null = null;
@@ -344,9 +348,9 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
     };
     chart.linked = slot;
     // What this chart shows at x in the marks' space, a row's own where `row` is set. A band's index never leaves it.
-    const show = (x: number, row: boolean, from: Source) => {
+    const show = (x: number, row: boolean, from: Source, px: number) => {
       if (from !== 'own' && from !== 'keys') return void (wanted = null);
-      const snapped = snap?.(x);
+      const snapped = snap?.(x, px, chart);
       const near = Number.isFinite(snapped) ? snapped : undefined;
       const at = near ?? x;
       const { axis } = keyed();
@@ -384,18 +388,26 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
             reach: () => reachOf(chart, tipReach.get(chart)?.()),
             pins: false,
             // A row's own x, a dodged bar's category, not its drawn centre.
-            show: ({ hit }, _, from) =>
+            show: ({ hit, px }, _, from) =>
               show(
                 keyed().onY
                   ? hit.y
                   : ((hit.mark.rows && xsOf(hit.mark)[inOrder(hit.mark, hit.row!)]) ?? hit.x),
                 true,
                 from,
+                px,
               ),
             hide,
             done,
           }
-        : { mode: 'x', pins: false, from: {}, show: (p, _, from) => show(p.x, !!p.key, from), hide, done },
+        : {
+            mode: 'x',
+            pins: false,
+            from: {},
+            show: (p, _, from) => show(p.x, !!p.key, from, p.px),
+            hide,
+            done,
+          },
     );
     return {
       ...following,

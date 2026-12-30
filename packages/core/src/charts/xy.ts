@@ -10,6 +10,7 @@ import {
   type Interval,
   type Words,
 } from '../features/describe.js';
+import type { SnapOn } from '../features/pointing.js';
 import type { Grouped } from '../features/tooltip.js';
 import { middle, nearest, upTo, widthOf } from '../marks/common.js';
 import { errorBars, PERCENT, strokes } from '../marks/errorBars.js';
@@ -137,9 +138,9 @@ type Text = {
   title: (x: number) => string;
   /** The table's title: with no locale it writes a date as YYYY-MM-DD, where the tooltip writes it in words. */
   listTitle: (x: number) => string;
-  snap: (x: number) => number;
+  snap: SnapOn;
   /** The x of the row read at x, undefined with none: the key linked() sends. */
-  rowKey: (x: number) => number | undefined;
+  rowKey: SnapOn<number | undefined>;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
@@ -454,25 +455,24 @@ function nearestX(ys: Series[], v: number): number | undefined {
   return best;
 }
 
-/** The x of the row whose step holds v: the last at or before it, else the first. */
-function steppedX(ys: Series[], v: number): number | undefined {
-  let [held, first]: (number | undefined)[] = [];
-  for (const { x } of ys) {
-    const from = x[0];
-    if (from === undefined) continue;
-    const own = x[upTo(x, v) - 1];
-    if (own !== undefined && (held === undefined || own > held)) held = own;
-    if (first === undefined || from < first) first = from;
-  }
-  return held ?? first;
-}
-
 /**
- * How far short of a row's x a pointer on it can come back from its pixel: ulps of the greatest x on the canvas. A spec
- * whose `use` was picked over may have no chart.
+ * The x of the row whose step the pointer at px is on: the last at or before v, the x there, else the first. v is worked
+ * out from px and can fall short of a row the pointer has reached, so of the row after v the pixel decides.
  */
-const slackOf = (chart?: Internals) =>
-  chart ? 8 * Number.EPSILON * Math.hypot(chart.xValue(0), chart.xValue(chart.size().width)) : 0;
+function steppedX(ys: Series[], v: number, px: number, chart: Internals): number | undefined {
+  let [held, next]: (number | undefined)[] = [];
+  for (const { x } of ys) {
+    const after = upTo(x, v);
+    const [a, b] = [x[after - 1], x[after]];
+    if (a !== undefined && (held === undefined || a > held)) held = a;
+    if (b !== undefined && (next === undefined || b < next)) next = b;
+  }
+  if (held === undefined || next === undefined) return held ?? next;
+  const at = chart.xPx(next);
+  const reached = (at - px) * Math.sign(at - chart.xPx(held)) <= 1e-6;
+  // Rows can share a pixel, where only the nearer can be the one the pointer was put on.
+  return reached && next - v < v - held ? next : held;
+}
 
 /** The ids with the last stack first, those of a stack kept in its order: lying bars turned over stand bottom-up. */
 function turned(ids: string[], stackOf: (id: string, i: number) => string): string[] {
@@ -896,12 +896,12 @@ export function xy(
       title: titleOf(titled),
       listTitle: titleOf(listed),
       // A column is read from the pointer's own x, which a reach can then never find too far.
-      snap: v => (column ? v : (text.rowKey(v) ?? v)),
-      rowKey: v => {
+      snap: (v, px, chart) => (column ? v : (text.rowKey(v, px, chart) ?? v)),
+      rowKey: (v, px, chart) => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
         const read = cmp ? ys.slice(0, 1) : ys;
-        return stepped ? steppedX(read, v + slackOf(ref.chart)) : nearestX(read, v);
+        return stepped ? steppedX(read, v, px, chart) : nearestX(read, v);
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
@@ -991,7 +991,7 @@ export function xy(
       gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
     };
-    const ref = memo<{ current?: Text; chart?: Internals }>('tooltip', [], () => ({}));
+    const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
 
     const axesOf = <T extends { axes?: 'x' | 'y' | 'xy' }>(f: T | false, own?: 'y' | 'xy') =>
       f && own && !f.axes ? { ...f, axes: own } : f;
@@ -1057,7 +1057,7 @@ export function xy(
       return {
         mode: 'x',
         xLabel: () => ref.current!.xLabel,
-        snap: v => ref.current!.snap(v),
+        snapOn: (...at) => ref.current!.snap(...at),
         title: v => title()((shownX = v)),
         note: v => void (shownX = v),
         plain,
@@ -1127,7 +1127,7 @@ export function xy(
       features,
       texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat, written?.format],
       text: said,
-      rowKey: v => ref.current!.rowKey(v),
+      rowKey: (...at) => ref.current!.rowKey(...at),
       rowOf: (m, row) => {
         const rows = rowsOf(m);
         return rows === true ? row : rows?.[row];
@@ -1150,11 +1150,6 @@ export function xy(
           features.table && said.mode === 'x' ? readX(true) : undefined,
           placing?.feature,
         );
-        if (rowed)
-          drawn.unshift(chart => {
-            ref.chart = chart;
-            return { destroy() {} };
-          });
         if (features.brush)
           drawn.push(
             brush({

@@ -13,7 +13,7 @@ import { legendOf } from '../features/legend.js';
 import type { LinkedOptions } from '../features/linked.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
-import { xText } from '../features/pointing.js';
+import { xText, type SnapOn } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { tabled } from '../features/table.js';
 import { DIM } from '../features/unprinted.js';
@@ -290,9 +290,9 @@ const laid = (own: Grouped, read: () => Tip | undefined): Grouped => {
             const t = app();
             return t?.value ? t.value(args[0], args[1], args[2]) : own.value(...args);
           },
-          snap: x => {
+          snapOn: (x, px, chart) => {
             const t = app();
-            return (t?.snap ? t.snap(x) : own.snap?.(x)) ?? x;
+            return (t?.snap ? t.snap(x) : own.snapOn?.(x, px, chart)) ?? x;
           },
         }
       : {
@@ -363,7 +363,10 @@ const withTip =
       features: [b.features, own.mode],
       texts: [b.texts, (p as Pick<Base, 'tooltip'>).tooltip, loupeSaid(given)],
       text: tip,
-      ...(rowKey && { rowKey: (x: number) => (read() as XTooltipProps | undefined)?.snap?.(x) ?? rowKey(x) }),
+      ...(rowKey && {
+        rowKey: (...at: Parameters<SnapOn>) =>
+          (read() as XTooltipProps | undefined)?.snap?.(at[0]) ?? rowKey(...at),
+      }),
       adopt,
       use: () => {
         adopt();
@@ -698,7 +701,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
     use.push(
       registry.linked!.linked(synced.key, {
         mode: b.text?.mode ?? 'x',
-        snap: b.rowKey,
+        snapOn: b.rowKey,
         view: synced.view,
         held: () =>
           p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),

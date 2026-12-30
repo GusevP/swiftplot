@@ -8,7 +8,7 @@ import type { HoverFocusOptions } from './hoverFocus.js';
 import type { ReadDots } from './readDots.js';
 import { kinded } from './kinds.js';
 import { pixelOf, reachOf } from './pointer.js';
-import { bolds, follows, litAt, loupes, pxAt, readAt, xTexts, type ByX } from './pointing.js';
+import { bolds, follows, litAt, loupes, pxAt, readAt, xTexts, type ByX, type SnapOn } from './pointing.js';
 import { fader, unprinted } from './unprinted.js';
 
 /** A tooltip at the pointer: a row for each visible, labelled line, area or bar at its x, or the text for what is nearest it. */
@@ -97,6 +97,8 @@ export type Grouped =
       plain?: (y: number, axis: 'y' | 'y2') => string;
       /** The x axis's title, which heads x in a table. */
       xLabel?: () => string;
+      /** An easy chart's own `snap`, which stands in place of one. */
+      snapOn?: SnapOn;
       /** Takes the x read where an app's title stands in for this one's, so the values still read at it. */
       note?: (x: number) => void;
       /** A mark's error bar at its row i in x order, as xsOf() and sampleOf() read them; undefined without both ends. */
