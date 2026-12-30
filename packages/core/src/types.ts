@@ -6,7 +6,7 @@ import type { TooltipSeries } from './features/tooltip.js';
 export type Col = ArrayLike<number>;
 /** A column in which `null` and `undefined` are missing values, as `NaN` is. */
 export type NullableCol = ArrayLike<number | null | undefined>;
-export type MarkColumns = { readonly value: Col; readonly [name: string]: Col | undefined };
+export type MarkColumns = { readonly value: NullableCol; readonly [name: string]: NullableCol | undefined };
 
 /** Device pixels: px = ox + x * kx, py = oy - y * ky. left/top/width/height is the plot rectangle. */
 export type View = {
@@ -234,13 +234,13 @@ export type Mark = {
   yAxis?: 'y' | 'y2';
   points: number;
   /** Columns the 'nice' domains are computed from. */
-  channels: { x: Col[]; y: Col[] };
+  channels: { x: NullableCol[]; y: NullableCol[] };
   /**
    * Where the rows stand along x, the only columns follow() reads: `channels.x` can reach past them, as a candle's
    * half width or an error bar's ends do. A mark that stands at no x, as a level error bar or a rule does, gives none.
    * `channels.x` when left out.
    */
-  places?: Col[];
+  places?: NullableCol[];
   /** Where row i stands along its axis as last drawn, in the marks' space, which a slot or a cap can move off its data. */
   stand?(i: number): number;
   /**

@@ -1,7 +1,7 @@
 import { extent } from '../scale.js';
 import { sequential } from '../scales/color.js';
 import type { ColorScale } from '../scales/color.js';
-import type { Col, Mark } from '../types.js';
+import type { Mark, NullableCol } from '../types.js';
 import type { Built, Common } from './common.js';
 import { inside } from './common.js';
 import { blank, Path } from '../blank.js';
@@ -12,7 +12,7 @@ import { blank, Path } from '../blank.js';
  */
 export type HeatmapOptions = Omit<Common, 'color' | 'yAxis'> & {
   /** The cells along x first: column c of row r is values[r * columns + c], and row 0 lies at the first y edge. */
-  values: Col;
+  values: NullableCol;
   /** How many cells a row holds, rounded down and at least 1. */
   columns: number;
   /** The grid's x edges, in either order; left out, column c is centred on x = c, as a band axis places it. */
@@ -27,7 +27,7 @@ export type HeatmapOptions = Omit<Common, 'color' | 'yAxis'> & {
 export const readOn = new WeakMap<ColorScale, (ctx: CanvasRenderingContext2D) => ColorScale>();
 
 /** Where the first of the cells along an axis starts in device pixels, and how far on each next one does. */
-export const laneOf = ({ 0: from, 1: to, 2: n }: Col, origin: number, k: number) =>
+export const laneOf = ({ 0: from, 1: to, 2: n }: NullableCol, origin: number, k: number) =>
   [origin + from! * k, ((to! - from!) / (n || 1)) * k] as const;
 
 /** A gap of a CSS pixel, in whole device pixels, between cells of 8 CSS px or more each way; else none. */

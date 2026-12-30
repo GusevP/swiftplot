@@ -1,5 +1,5 @@
 import { widest as widestOf, widthIn } from './text.js';
-import type { Axis, Col, Resolved, Room, Span } from './types.js';
+import type { Axis, NullableCol, Resolved, Room, Span } from './types.js';
 
 /** The 1, 2 or 5 times a power of ten that cuts the span into at most `max` steps. */
 export function niceStep(span: number, max = 10) {
@@ -7,7 +7,7 @@ export function niceStep(span: number, max = 10) {
   return mag * ([1, 2, 5].find(k => span / (mag * k) <= max) ?? 10);
 }
 
-export function extent(cols: Col[], none: [number, number] = [0, 1]): [number, number] {
+export function extent(cols: NullableCol[], none: [number, number] = [0, 1]): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (const c of cols) {

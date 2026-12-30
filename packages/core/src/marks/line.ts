@@ -59,9 +59,9 @@ export type LineHit = (
   step: boolean,
   width: number,
   x: Col,
-  y: Col,
+  y: NullableCol,
   keep: number[] | undefined,
-  src: { x: Col; y: Col },
+  src: { x: Col; y: NullableCol },
 ) => Pick<Prepared, 'hit' | 'row'>;
 
 export function line(o: LineOptions): Mark {
@@ -76,13 +76,13 @@ export function line(o: LineOptions): Mark {
     if (p && typeof p !== 'string' && !p.paint)
       throw new TypeError(`line: ${k} takes a colour or gradient()`);
   }
-  const [[x, y], cuts, keep] = o.join ? joined(o.x, o.y as Col) : [[o.x, o.y as Col]];
+  const [[x, y], cuts, keep] = o.join ? joined(o.x, o.y) : [[o.x, o.y]];
   const end = o.join && !Number.isFinite(o.y[o.y.length - 1]!) ? x[x.length - 1]! : Infinity;
   const step = curve === 'step';
   const bend = typeof curve === 'object' ? curve || undefined : undefined;
   const ys = o.fill ? extent([y]) : undefined;
   return {
-    ...base('line', o, [o.x], [o.y as Col], [o.x]),
+    ...base('line', o, [o.x], [o.y], [o.x]),
     oneShape: true,
     overhang: width / 2,
     swatch: o.dash?.swatch,
@@ -133,9 +133,7 @@ export function line(o: LineOptions): Mark {
         shade = painted(o.fill, [left, high, left + wide, floor]);
       }
       const dashes = o.dash?.stroke(view, path);
-      const answers = o.hit
-        ? o.hit(view, c, cx, trace, step, width, x, y, keep, o as { x: Col; y: Col })
-        : undefined;
+      const answers = o.hit ? o.hit(view, c, cx, trace, step, width, x, y, keep, o) : undefined;
       return {
         paint(a) {
           ctx.globalAlpha = alpha * a;

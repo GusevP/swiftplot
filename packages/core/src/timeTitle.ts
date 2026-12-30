@@ -1,6 +1,6 @@
 import { dateText, type Locale } from './text.js';
 import type { TimeAxis } from './scales/time.js';
-import type { Col } from './types.js';
+import type { NullableCol } from './types.js';
 import { calendar, hourly, type Calendar } from './zone.js';
 
 export const DAY = 864e5;
@@ -8,14 +8,14 @@ export const DAY = 864e5;
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
 /** Whether f holds for every finite time of the columns, stopping at the first that fails. */
-function every(columns: readonly Col[], f: (t: number) => boolean): boolean {
+function every(columns: readonly NullableCol[], f: (t: number) => boolean): boolean {
   for (const xs of columns)
     for (let i = 0; i < xs.length; i++) if (Number.isFinite(xs[i]) && !f(xs[i]!)) return false;
   return true;
 }
 
 /** No two instants on one date in the zone, and either one wall clock or whole days apart in time. */
-function daily(columns: readonly Col[], clock: Calendar): boolean {
+function daily(columns: readonly NullableCol[], clock: Calendar): boolean {
   let t0: number | undefined;
   let w0 = 0;
   let byTime = true;
@@ -34,7 +34,7 @@ function daily(columns: readonly Col[], clock: Calendar): boolean {
 }
 
 /** The finite times of the columns, in order. */
-function ascending(columns: readonly Col[]): Float64Array {
+function ascending(columns: readonly NullableCol[]): Float64Array {
   const distinct = [...new Set(columns)];
   const times = new Float64Array(distinct.reduce((n, xs) => n + xs.length, 0));
   let n = 0;
@@ -52,7 +52,7 @@ const DATES = new Set(['year', 'month', 'day']);
  * else with the time; `'midnight'` writes a date alone only when every time is at midnight, as names do.
  */
 export function timeTitle(
-  columns: readonly Col[],
+  columns: readonly NullableCol[],
   zone: boolean | string,
   distinct = false,
   locale?: Locale,

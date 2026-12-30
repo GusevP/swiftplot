@@ -50,7 +50,9 @@ type Carried = {
   free: () => readonly boolean[];
 };
 
-type Row = { k: Mark; id: string; rows: EndRows; text: string };
+/** A line or an area, whose x are all numbers. */
+type Curve = Mark & { channels: { x: Col[] } };
+type Row = { k: Curve; id: string; rows: EndRows; text: string };
 type Spot = { px: number; py: number; early: boolean };
 type Column = {
   font: Font;
@@ -83,7 +85,7 @@ const straightAt = (chart: Internals, k: Mark, v: number) => {
   const laid = chart.laid();
   if (!laid || typeof (k.options as { curve?: unknown }).curve !== 'object') return false;
   const [, , { lo, hi }, ox, kx] = laid.axes[0]!;
-  const [x, y] = [k.channels.x[0]!, k.channels.y.at(-1)!];
+  const [x, y] = [(k as Curve).channels.x[0]!, k.channels.y.at(-1)!];
   const past = k.type === 'line' ? 2 * k.overhang! * laid.density : 1;
   const [from, to] = span(x, ox, kx, ox + lo * kx - past, ox + hi * kx + past, 2);
   const joins = (i: number) => Math.round(ox + x[i]! * kx) === Math.round(ox + x[i - 1]! * kx);
@@ -163,7 +165,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
 
     const listOf = ({ series }: EndNames): Row[] => {
       const [lo, hi] = chart.view().x;
-      return chart.listed().flatMap((k): Row[] => {
+      return (chart.listed() as readonly Curve[]).flatMap((k): Row[] => {
         const id = idOf(k);
         const rows = id === undefined ? undefined : series.get(id);
         if (!rows || k.label === undefined || (k.type !== 'line' && k.type !== 'area')) return [];

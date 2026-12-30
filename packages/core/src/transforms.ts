@@ -24,7 +24,7 @@ export function binOf(edges: Col, v: number) {
  * @param values The values to count.
  * @param by The bin edges in ascending order, or how many equal bins span the finite values, rounded and at least 1; Sturges' rule when left out.
  */
-export function bin(values: Col, by?: number | Col) {
+export function bin(values: NullableCol, by?: number | Col) {
   let edges: Float64Array;
   if (typeof by === 'object') edges = Float64Array.from(by);
   else {
@@ -63,7 +63,7 @@ export function bin(values: Col, by?: number | Col) {
  * Negative values stack downwards from zero, apart from the positive ones; NaN counts as zero.
  * @param series The y column of each layer, stacked in this order.
  */
-export function stack(series: Col[]) {
+export function stack(series: NullableCol[]) {
   const n = series[0]?.length ?? 0;
   const up = new Float64Array(n);
   const down = new Float64Array(n);
@@ -85,7 +85,7 @@ export function stack(series: Col[]) {
  * @param values The values to add up.
  * @param out Filled and returned, with its rows past the values left as they are, when it holds at least as many.
  */
-export function cumulate(values: Col, out?: Float64Array): Float64Array {
+export function cumulate(values: NullableCol, out?: Float64Array): Float64Array {
   const n = values.length;
   const sums = out && out.length >= n ? out : new Float64Array(n);
   let total = 0;
@@ -98,7 +98,7 @@ export function cumulate(values: Col, out?: Float64Array): Float64Array {
  * @param at A count for categories 0 to n - 1, or the indices themselves.
  */
 export function bands(
-  at: number | Col,
+  at: number | NullableCol,
   {
     slot = 0,
     of = 1,
@@ -134,9 +134,13 @@ export function fiveNumbers(groups: NullableCol[]) {
   const column = () => new Float64Array(groups.length);
   const [min, q1, median, q3, max] = [column(), column(), column(), column(), column()];
   groups.forEach((group, g) => {
-    const v = Float64Array.from(group, v => v ?? NaN)
-      .filter(Number.isFinite)
-      .sort();
+    const finite = new Float64Array(group.length);
+    let n = 0;
+    for (let i = 0; i < group.length; i++) {
+      finite[n] = group[i] ?? NaN;
+      if (Number.isFinite(finite[n])) n++;
+    }
+    const v = finite.subarray(0, n).sort();
     const quantile = (p: number) => {
       const at = (v.length - 1) * p;
       const [a, b, t] = [v[Math.floor(at)]!, v[Math.ceil(at)]!, at % 1];
@@ -153,7 +157,7 @@ export function fiveNumbers(groups: NullableCol[]) {
 }
 
 /** 0.6 of the smallest gap between distinct x, or of fallback where there is none, and that gap. */
-export function spacing(x: Col, fallback: number): { width: number; gap: number; lone?: Span } {
+export function spacing(x: NullableCol, fallback: number): { width: number; gap: number; lone?: Span } {
   const at = Float64Array.from(x, v => v ?? NaN).sort();
   let gap = Infinity;
   for (let i = 1; i < at.length; i++) {

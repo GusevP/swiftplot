@@ -1,5 +1,5 @@
 import { program, rgba } from '../gl.js';
-import type { Col, View } from '../types.js';
+import type { Col, NullableCol, View } from '../types.js';
 import { num } from './common.js';
 
 const programs = new WeakMap<WebGL2RenderingContext, ReturnType<typeof rectProgram>>();
@@ -37,7 +37,7 @@ export type Blend = { stops: number[][]; upright: boolean; based: boolean };
 type Held = { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
 
 /** A slot of `of` in each category, the slots `width` wide together about `at`, the category's centre. */
-export type Slot = { at: Col; slot: number; of: number; width?: number };
+export type Slot = { at: NullableCol; slot: number; of: number; width?: number };
 
 const pixels = (max: number, dpr: number) => Math.max(max * dpr, 1);
 

@@ -125,7 +125,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | geometry                       | `barChart` with `geometry` and `geometryOf` from `swiftplot/geometry`    |  83.9 |
 | line-navigator                 | `lineChart` with `import 'swiftplot/navigator'`                          |  82.9 |
 | line-text                      | `lineChart` with `import 'swiftplot/text'`                               |  82.3 |
-| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  80.7 |
+| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  80.8 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  36.6 |
 | react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  42.9 |
 | vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  81.5 |
@@ -134,7 +134,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  80.4 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 135.4 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 234.3 before gzip                |  96.5 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 350.1 before gzip | 141.6 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 350.1 before gzip | 141.7 |
 | cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 350.1 before gzip                        | 141.7 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
@@ -151,7 +151,7 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | radar-chart       | `radarChart`               |  51.3 |
 | heatmap-chart     | `heatmapChart`             |  53.0 |
 | histogram-chart   | `histogramChart`           |  60.8 |
-| box-plot-chart    | `boxPlotChart`             |  56.5 |
+| box-plot-chart    | `boxPlotChart`             |  56.6 |
 | candlestick-chart | `candlestickChart`         |  57.2 |
 | combo-chart       | `comboChart`               |  85.6 |
 | sankey-chart      | `sankeyChart`              |  55.9 |

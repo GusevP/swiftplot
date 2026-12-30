@@ -73,7 +73,7 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
   };
 }
 
-const binAt = ({ data, edges }: MarkColumns, row: number) => binOf(edges!, data![row]!);
+const binAt = ({ data, edges }: MarkColumns, row: number) => binOf(edges as Col, data![row]!);
 
 export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, theme, palette, memo }) => {
   if (s.length)

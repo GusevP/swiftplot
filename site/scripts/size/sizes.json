@@ -2,7 +2,7 @@
   "all-charts": 112.8,
   "area-chart": 77.4,
   "bar-chart": 79.5,
-  "box-plot-chart": 56.5,
+  "box-plot-chart": 56.6,
   "candlestick-chart": 57.2,
   "combo-chart": 85.6,
   "element-all": 135.4,
@@ -21,7 +21,7 @@
   "radar-chart": 51.3,
   "radial-bar-chart": 50.9,
   "react-bare-plot": 36.6,
-  "react-line-chart": 80.7,
+  "react-line-chart": 80.8,
   "react-plot": 42.9,
   "sankey-chart": 55.9,
   "scatter-chart": 74.1,
@@ -32,6 +32,6 @@
   "vue-line-chart": 81.5,
   "vue-plot": 43.7,
   "cdn/swiftplot.charts.global.js": 141.7,
-  "cdn/swiftplot.charts.js": 141.6,
+  "cdn/swiftplot.charts.js": 141.7,
   "cdn/swiftplot.js": 96.5
 }

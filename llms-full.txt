@@ -1256,9 +1256,10 @@ Rules of the explicit API:
   variables included; their marks' colours are still yours. `plot()` reads no `--swiftplot-` colour variable and has no
   `refresh()`; `chart.update({ theme: { ...theme } })` reads its font again.
 - A `null` in a column is a missing value, as `NaN` is, not a 0: a `null` value (`y`) is a gap in `line()` and
-  `area()`, whose `x` must be finite and ascending, `null` no more than `NaN`; in `dots()`, `ticks()`, `bar()`, `errorBars()`, `box()` and `candlestick()` a row with no place, value or end draws nothing, answers no pointer and adds nothing to a stack. In the list of a `rule()` or as an end of a `zone()` it is 0. A missing
+  `area()`, whose `x` must be finite and ascending, `null` no more than `NaN`; in `dots()`, `ticks()`, `bar()`, `errorBars()`, `box()` and `candlestick()` a row with no place, value or end draws nothing, answers no pointer and adds nothing to a stack. A `heatmap()` cell of `null` is left empty. A missing
   `point` of `errorBars()` reports the middle of the ends, and a missing `textAt` of `bar()` writes the label at the bar's end. TypeScript takes `(number | null)[]` for each of these columns, `NullableCol` by name; `x` of `line()` and `area()` and `r` of `dots()` take numbers alone.
-  `fiveNumbers()` leaves a `null` out of its group.
+  So do `rule()` and `zone()`, where a `null` in the list or as an end is 0. `log().col()`, `bin()`, `stack()`, `cumulate()` and `bands()` take a `null` as `NaN`, and
+  `fiveNumbers()` leaves it out of its group.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
   new array or a view of it (`x.subarray(0)`).
 - Define `format` functions and colour scales once, not inside the update. An easy chart's `format` or `text` of

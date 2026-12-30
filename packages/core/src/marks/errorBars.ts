@@ -53,7 +53,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
 
 const onBar = (a: number, b: number, share: number) => [(a + b) / 2, (share * (b - a)) / 2] as const;
 
-type Spot = { at: Col; upright: boolean; cap?: number; share?: number };
+type Spot = { at: NullableCol; upright: boolean; cap?: number; share?: number };
 /**
  * Where row i stands across and half its cap, in device pixels: on the middle of its bar's box, its cap `share` of that
  * bar's width, else moved `by` units.
@@ -181,7 +181,7 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
     }),
     oneShape: true,
     overhang,
-    stand: i => stood?.(i) ?? at[i]! + moved,
+    stand: i => stood?.(i) ?? num(at, i) + moved,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
       const shift = place?.(view) ?? 0;

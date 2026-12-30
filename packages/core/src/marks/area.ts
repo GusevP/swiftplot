@@ -71,7 +71,7 @@ function shape(o: AreaOptions, lower: boolean): Mark {
   if ((curve as unknown) === 'smooth') throw new TypeError("area: curve 'smooth' is the monotoneX import");
   const step = curve === 'step';
   const bend = typeof curve === 'object' ? curve || undefined : undefined;
-  const given = ('y' in o ? [o.y] : [o.y2, o.y1]) as [Col] | [Col, Col];
+  const given = ('y' in o ? [o.y] : [o.y2, o.y1]) as [NullableCol] | [NullableCol, NullableCol];
   const [[x, y2, y1], cuts] = o.join ? joined(o.x, ...given) : [[o.x, ...given]];
   const outlines = y1 ? [y2, y1] : [y2];
   const ys = o.fill ? extent(outlines) : undefined;

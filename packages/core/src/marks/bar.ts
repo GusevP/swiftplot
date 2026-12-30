@@ -478,7 +478,7 @@ export type Standing = Pick<BarOptions, 'color' | 'maxWidth'> & {
 };
 
 /** Where error bars with these options stand among the bars laid at `at`: moved as a cap moves those, or with `share` on them. */
-export const footing = (o: Standing, at: Col) => {
+export const footing = (o: Standing, at: NullableCol) => {
   const lying = 'y' in o;
   const slot = { at, slot: o.slot, of: o.of, width: o.band };
   return {

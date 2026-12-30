@@ -116,10 +116,11 @@ into series, one mark each.
 
 A `null` among the values of `line()` and `area()`, or in a column of `dots()`, `ticks()`, `bar()`, `errorBars()`,
 `box()` and `candlestick()`, is a missing value, as `NaN` is, and not a 0. A row of these with a place, a value or an
-end missing draws nothing, answers no pointer and adds nothing to a stack. In the list of a `rule()` or as an end of a
-`zone()` a `null` is 0. In TypeScript these columns take `(number | null)[]`, or `NullableCol` from `swiftplot`; the `x`
-of a line or an area and the radii of `dots()` take numbers alone. The optional columns only fall back: an error bar with no
-`point` reports the middle of its ends, and a bar with no `textAt` has its label at its own end.
+end missing draws nothing, answers no pointer and adds nothing to a stack. The optional columns only fall back: an error
+bar with no `point` reports the middle of its ends, and a bar with no `textAt` has its label at its own end. A cell of a
+`heatmap()` whose value is `null` is left empty. In TypeScript the columns named so far take `(number | null)[]`, or
+`NullableCol` from `swiftplot`; the `x` of a line or an area and the radii of `dots()` take numbers alone. So do `rule()`
+and `zone()`: in the list of a `rule()` or as an end of a `zone()` a `null` is 0.
 
 A line or an area needs `x` finite and ascending: neither `null` nor `NaN` is a gap there. A `y` that is
 `NaN`, `null` or infinite leaves a gap: nothing is joined across it, and a lone point between two gaps draws nothing.
@@ -449,7 +450,7 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
 - `time({ label })` takes millisecond timestamps and puts ticks on calendar boundaries, in UTC unless `utc: false`,
   or in the IANA zone `timeZone` names, such as `'Europe/Paris'`; `utc` and `timeZone` together throw.
 - `log({ label })` is a log axis. Marks take their columns through it, as `y.col(counts)`, which makes a value at or
-  below zero a gap.
+  below zero, or a `null`, a gap.
 - `band({ label, categories })` puts category `i` at `x = i`, owning `i - 0.5` to `i + 0.5`. `bands(n)` gives the bar
   bounds for it.
 - `bare()` places the marks and draws no ticks, grid or label, for a chart inside a card. A fixed `domain` whose ends
@@ -624,7 +625,8 @@ this page, and give it to `plot()`.
 
 ## Helpers
 
-Some data needs shaping before a mark takes it. These plain functions do it:
+Some data needs shaping before a mark takes it. These plain functions do it, and those that take columns of values read
+a `null` there as `NaN`:
 
 - `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`.
 - `cumulate(values)` gives the running total of a column in its order, `NaN` adding zero; given as its second argument a

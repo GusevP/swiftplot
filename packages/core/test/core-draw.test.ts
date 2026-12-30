@@ -6355,6 +6355,22 @@ test('fiveNumbers leaves out a null and an undefined of each group, as NaN', () 
   });
 });
 
+test('fiveNumbers reads each group by its finite numbers alone, whatever holds them, and leaves the group as it was', () => {
+  const gapped = [null, 7, NaN, -0.5, undefined, 0, -Infinity, 3, Infinity, null];
+  const typed = new Float64Array([NaN, 3, 0, 7, -0.5, Infinity]);
+  const dates = [new Date(3), new Date(1)] as unknown as number[];
+  const before = [[...gapped], [...typed]];
+  // A group of few numbers after a longer one keeps nothing of it.
+  expect(plain(fiveNumbers([gapped, typed, [2, null], new Float32Array(0), dates]))).toEqual({
+    min: [-0.5, -0.5, 2, NaN, 1],
+    q1: [-0.125, -0.125, 2, NaN, 1.5],
+    median: [1.5, 1.5, 2, NaN, 2],
+    q3: [4, 4, 2, NaN, 2.5],
+    max: [7, 7, 2, NaN, 3],
+  });
+  expect([gapped, [...typed]]).toEqual(before);
+});
+
 test('a box spans its quartiles with whiskers to the extremes and answers the tooltip with its median', () => {
   const el = host();
   plot(el, {

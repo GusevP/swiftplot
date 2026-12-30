@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, expectTypeOf, test } from 'vitest';
 
 import { mount } from '../src/charts/index.js';
 import { geometry, geometryOf } from '../src/geometry.js';
@@ -7,21 +7,38 @@ import { rowXs } from '../src/features/rowXs.js';
 import {
   a11y,
   area,
+  bands,
   bar,
+  bin,
   box,
   candlestick,
+  cumulate,
   dots,
   errorBars,
+  heatmap,
   lastDot,
   line,
   linked,
   log,
   loupe,
+  stack,
   ticks,
   time,
   tooltip,
 } from '../src/index.js';
-import type { Axis, Link, Mark, NullableCol, Options, SyncMember, TooltipOptions } from '../src/index.js';
+import type {
+  Axis,
+  Col,
+  LineHit,
+  Link,
+  Mark,
+  MarkColumns,
+  NullableCol,
+  Options,
+  Smooth,
+  SyncMember,
+  TooltipOptions,
+} from '../src/index.js';
 import { BLUE, RED, drift, windowed } from './core-support.js';
 import { host, hover, loupeTexts, stripOf, tipLines } from './helpers.js';
 import { groupOf, said } from './keyboard.js';
@@ -194,6 +211,7 @@ const TICKS: typeof MARKS = [
     'ticks, the first of both',
     c => [ticks({ x: c(...cut(X, 0)), y: c(...cut(Y, 0)), size: 8, width: 3, ...a })],
   ],
+  ['a heatmap, values', c => [heatmap({ values: c(...cut(Y)), columns: 2, label: 'a' })]],
 ];
 
 const ink = (canvas: HTMLCanvasElement) => {
@@ -683,6 +701,92 @@ test('each column a null is missing in takes null and undefined by its type; the
   area({ x: holed, y: x, color });
   // @ts-expect-error a radius is a number
   dots({ x, y: x, r: holed, color });
+});
+
+test('the helpers and a log axis take a column with null and undefined, and read both as NaN', () => {
+  const holed: NullableCol = [1, null, 100, undefined];
+  const gaps = Array.from(holed, v => v ?? NaN);
+  const y = log({ label: '' });
+  const list: (number | null)[] = [1, null, 100];
+  expectTypeOf(y.col(list)).toEqualTypeOf<number[]>();
+  expect(y.col(list)).toEqual([0, NaN, 2]);
+  expect(y.col(holed)).toEqual([0, NaN, 2, NaN]);
+  expect(y.col({ length: 2, 0: 10, 1: null })).toEqual(new Float64Array([1, NaN]));
+  expect(line({ x: [1, 2, 3], y: y.col(list), color: RED }).points).toBe(3);
+  expect(bin(holed)).toEqual(bin(gaps));
+  expect(bin(holed, [0, 10, 100]).y2).toEqual(new Float64Array([1, 1]));
+  expect(stack([holed, [1, 1, null, 1]])).toEqual(stack([gaps, [1, 1, NaN, 1]]));
+  expect(cumulate(holed)).toEqual(new Float64Array([1, 1, 101, 101]));
+  expect(bands(holed)).toEqual(bands(gaps));
+  expect(bands(holed)[0][1]).toBeNaN();
+});
+
+test('the columns a mark hands out are typed with the null they can hold', () => {
+  const y = [0.4, null, 0.5];
+  let seen: unknown[] = [];
+  const hit: LineHit = (_view, _c, _cx, _trace, _step, _width, _x, own, _keep, src) => {
+    expectTypeOf(own).toEqualTypeOf<NullableCol>();
+    expectTypeOf(src.y).toEqualTypeOf<NullableCol>();
+    seen = [own[1], src.y[1]];
+    return {};
+  };
+  const drawn = line({ x: [2, 4, 6], y, hit, color: RED });
+  windowed({ ...fixed, marks: [drawn] });
+  expect(seen).toEqual([null, null]);
+  windowed({ ...fixed, marks: [line({ x: [2, 4, 6], y, hit, join: true, color: RED })] });
+  expect(seen).toEqual([0.5, null]);
+  expectTypeOf(drawn.channels).toEqualTypeOf<{ x: NullableCol[]; y: NullableCol[] }>();
+  expect(drawn.channels.y[0]![1]).toBeNull();
+  const dot = dots({ x: y, y, r: [1, 1, 1], color: RED });
+  expectTypeOf(dot.places!).toEqualTypeOf<NullableCol[]>();
+  expectTypeOf(dot.inputs!.columns.value).toEqualTypeOf<NullableCol>();
+  expect([dot.places![0]![1], dot.inputs!.columns.value[1]]).toEqual([null, null]);
+  expectTypeOf<Parameters<Smooth['sample']>[1]>().toEqualTypeOf<NullableCol>();
+  // Always worked out, never the app's own.
+  expectTypeOf<ReturnType<NonNullable<Mark['drawnX']>>>().toEqualTypeOf<Col[]>();
+  expectTypeOf<NonNullable<Mark['rows']>['x']>().toEqualTypeOf<Col>();
+});
+
+test('a mark of the app that gives and reads columns of numbers alone still fits the type', () => {
+  const x: Col = [2, 4];
+  const columns: { value: Col; x: Col } = { value: x, x };
+  const own: Mark = {
+    type: 'own',
+    color: RED,
+    options: {},
+    points: 2,
+    channels: { x: [x], y: [x] },
+    places: [x],
+    inputs: { kind: 'dot', valueAxis: 'y', columns },
+    marker: columns,
+    boxes: (_view, { value }: { value: Col }) => [new Float64Array(value.length * 4)],
+    prepare: () => ({ paint() {} }),
+  };
+  expectTypeOf(columns).toExtend<MarkColumns>();
+  expect(windowed({ ...fixed, marks: [own] }).internals.marks()).toHaveLength(1);
+});
+
+test('a mark read at its rows has no line in the tooltip where its value is null', () => {
+  const lines = (gap: number | null, at: number) => {
+    const { el } = windowed({
+      ...fixed,
+      marks: [
+        { ...line({ x: [2, 4, 6], y: [0.4, gap, 0.5], ...a }), atRows: true },
+        line({ x: [2, 4, 6], y: [0.1, 0.2, 0.3], ...b }),
+      ],
+      use: [tooltip({ ...tips.x, snap: () => at })],
+    });
+    hover(el, 50, 50);
+    return tipLines(el);
+  };
+  expect(lines(null, 4)).toEqual(lines(NaN, 4));
+  expect(lines(null, 4).join()).toContain('0.200');
+  expect(lines(null, 2).join()).toContain('0.400');
+});
+
+test('error bars stand nowhere on a row whose place is null', () => {
+  const bars = errorBars({ x: [3, null], y1: [1, 1], y2: [2, 2], color: RED });
+  expect([bars.stand!(0), bars.stand!(1)]).toEqual([3, NaN]);
 });
 
 test('undefined in a column draws as NaN does', () => {

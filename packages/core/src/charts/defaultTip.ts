@@ -9,7 +9,7 @@ import type { Grouped } from '../features/tooltip.js';
 import type { BandAxis } from '../scales/band.js';
 import { zoneOfAxis, type TimeAxis } from '../scales/time.js';
 import { numberText } from '../text.js';
-import type { Axis, Col, Hit, Mark, Options, Span } from '../types.js';
+import type { Axis, Col, Hit, Mark, NullableCol, Options, Span } from '../types.js';
 import { zoneKey } from './build.js';
 import type { Context } from './controller.js';
 import { timeTitle } from '../timeTitle.js';
@@ -45,7 +45,10 @@ const isBar = (k: Mark): k is Mark & { options: Laid } => k.type === 'bar';
 const down = (k: Mark) => isBar(k) && lies(k.options);
 
 /** The times a title reads: columns of the app's own, and what makes the times of them. */
-type Times = [make: (...of: (Col | undefined)[]) => Col[], ...of: (Col | undefined)[]];
+type Times = [
+  make: (...of: (NullableCol | undefined)[]) => NullableCol[],
+  ...of: (NullableCol | undefined)[],
+];
 const given: Times[0] = (...of) => of.filter(c => c !== undefined);
 const middles: Times[0] = (from, to, point) => [
   Float64Array.from(to!, (end, i) =>
@@ -289,7 +292,7 @@ export function defaultTip(
   const write = (v: number, axis?: 'x' | 'y' | 'y2') => (axis === 'x' ? x : axis === 'y2' ? y2 : y)(v);
   /** A dodged bar's category, off which its own slot stands, in the marks' space. */
   const slotOf = (mark: Mark, row: number | undefined) =>
-    isBar(mark) ? mark.options.slot?.at[row!] : undefined;
+    isBar(mark) ? (mark.options.slot?.at[row!] as number | undefined) : undefined;
   /** Where a hit whose value is on x stands on its y axis, written: a dodged bar's own place, else its y. */
   const placeOn = (hit: Hit & { mark: Mark }, axis: 'y' | 'y2') =>
     (axis === 'y2' ? y2 : y)(real(axis, slotOf(hit.mark, hit.row) ?? hit.y));
