@@ -142,8 +142,9 @@ export const num = (c: Col, i: number) => c[i] ?? NaN;
 export function ends(x: Col): [number, number] {
   let [first, last] = [Infinity, -Infinity];
   for (let i = 0; i < x.length; i++) {
-    if (x[i]! < first && x[i] !== -Infinity) first = x[i]!;
-    if (x[i]! > last && x[i] !== Infinity) last = x[i]!;
+    const v = num(x, i);
+    if (v < first && v !== -Infinity) first = v;
+    if (v > last && v !== Infinity) last = v;
   }
   return [first, last];
 }

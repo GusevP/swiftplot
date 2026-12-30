@@ -1,4 +1,5 @@
 import { lying } from '../marks/bar.js';
+import { num } from '../marks/common.js';
 import type { Mark } from '../types.js';
 import { xsOf } from './describe.js';
 
@@ -10,7 +11,7 @@ export const rowXs = (k: Mark, onY: boolean): ArrayLike<number> => {
   if (onY) {
     if (!lying(k)) return [];
     const [a, b] = k.channels.y;
-    return Float64Array.from(a!, (v, i) => Math.round((v + b![i]!) / 2));
+    return Float64Array.from(a!, (_, i) => Math.round((num(a!, i) + num(b!, i)) / 2));
   }
   const xs = xsOf(k);
   const first = k.channels.x[0];

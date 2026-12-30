@@ -3,8 +3,22 @@ import { expect, test } from 'vitest';
 import { mount } from '../src/charts/index.js';
 import { geometry, geometryOf } from '../src/geometry.js';
 import { navigator } from '../src/features/navigator.js';
-import { a11y, bar, box, candlestick, dots, errorBars, loupe, time, tooltip } from '../src/index.js';
-import type { Axis, Mark, Options, TooltipOptions } from '../src/index.js';
+import { rowXs } from '../src/features/rowXs.js';
+import {
+  a11y,
+  bar,
+  box,
+  candlestick,
+  dots,
+  errorBars,
+  linked,
+  log,
+  loupe,
+  ticks,
+  time,
+  tooltip,
+} from '../src/index.js';
+import type { Axis, Link, Mark, Options, SyncMember, TooltipOptions } from '../src/index.js';
 import { BLUE, RED, drift, windowed } from './core-support.js';
 import { host, hover, loupeTexts, stripOf, tipLines } from './helpers.js';
 import { groupOf, said } from './keyboard.js';
@@ -24,6 +38,7 @@ const X = [2, 4, 6, 8] as const;
 const Y = [0.4, 0.6, 0.5, -0.7] as const;
 const R = [6, 6, 6, 6] as const;
 const [LOW, HIGH] = [[0.2, 0.3, 0.1, -0.8] as const, [0.6, 0.9, 0.7, -0.3] as const];
+const [Q1, Q3] = [[0.3, 0.45, 0.3, -0.75] as const, [0.5, 0.7, 0.6, -0.5] as const];
 /** These values with one of them missing. */
 const cut = (values: readonly number[], at = 1) => values.map((v, i) => (i === at ? null : v));
 const a = { color: RED, label: 'a' };
@@ -137,6 +152,42 @@ const MARKS: [name: string, marks: (c: Columns) => Mark[], unseen?: true][] = [
   ],
   ['level error bars, x1', c => [errorBars({ y: c(...Y), x1: c(...cut(X)), x2: c(3, 5, 7, 9), ...a })]],
   ['level error bars, y', c => [errorBars({ y: c(...cut(Y)), x1: c(...X), x2: c(3, 5, 7, 9), ...a })]],
+  [
+    'boxes, x',
+    c => [
+      box({
+        x: c(...cut(X)),
+        min: c(...LOW),
+        q1: c(...Q1),
+        median: c(...Y),
+        q3: c(...Q3),
+        max: c(...HIGH),
+        ...a,
+      }),
+    ],
+  ],
+  [
+    'candles, x',
+    c => [
+      candlestick({
+        x: c(...cut(X)),
+        open: c(...Q1),
+        high: c(...HIGH),
+        low: c(...LOW),
+        close: c(...Q3),
+        ...a,
+      }),
+    ],
+  ],
+];
+/** Never on WebGL. */
+const TICKS: typeof MARKS = [
+  ['ticks, y', c => [ticks({ x: c(...X), y: c(...cut(Y)), size: 8, width: 3, ...a })]],
+  ['ticks, x', c => [ticks({ x: c(...cut(X)), y: c(...Y), size: 8, width: 3, ...a })]],
+  [
+    'ticks, the first of both',
+    c => [ticks({ x: c(...cut(X, 0)), y: c(...cut(Y, 0)), size: 8, width: 3, ...a })],
+  ],
 ];
 
 const ink = (canvas: HTMLCanvasElement) => {
@@ -220,20 +271,23 @@ const VIEWS: [string, Partial<Options>][] = [
 ];
 
 for (const webgl of [false, true])
-  test.each(MARKS)(`null reads as NaN ${webgl ? 'on WebGL' : 'on the canvas'}: %s`, (_, make, unseen) => {
-    const rows = webgl ? 20_000 : 0;
-    // The axes and the text come from no renderer, so WebGL is read on one view alone.
-    for (const [view, options] of webgl ? VIEWS.slice(0, 1) : VIEWS)
-      for (const mode of webgl ? (['nearest'] as const) : (['nearest', 'x'] as const)) {
-        const of = (gap: unknown) => read(make(columnsOf(gap, rows)), options, webgl, mode);
-        const [missing, none] = [of(null), of(NaN)];
-        expect(missing.rest, `${view} ${mode}`).toEqual(none.rest);
-        missing.inks.forEach((d, i) => expect(drift(d, none.inks[i]!), `${view} ${i}`).toBe(0));
-        expect(missing.inks.some(d => d.some(v => v > 0))).toBe(true);
-        if (options === fixed && !unseen)
-          expect(drift(missing.inks.at(-1)!, of(0).inks.at(-1)!), view).toBeGreaterThan(100);
-      }
-  });
+  test.each(webgl ? MARKS : [...MARKS, ...TICKS])(
+    `null reads as NaN ${webgl ? 'on WebGL' : 'on the canvas'}: %s`,
+    (_, make, unseen) => {
+      const rows = webgl ? 20_000 : 0;
+      // The axes and the text come from no renderer, so WebGL is read on one view alone.
+      for (const [view, options] of webgl ? VIEWS.slice(0, 1) : VIEWS)
+        for (const mode of webgl ? (['nearest'] as const) : (['nearest', 'x'] as const)) {
+          const of = (gap: unknown) => read(make(columnsOf(gap, rows)), options, webgl, mode);
+          const [missing, none] = [of(null), of(NaN)];
+          expect(missing.rest, `${view} ${mode}`).toEqual(none.rest);
+          missing.inks.forEach((d, i) => expect(drift(d, none.inks[i]!), `${view} ${i}`).toBe(0));
+          expect(missing.inks.some(d => d.some(v => v > 0))).toBe(true);
+          if (options === fixed && !unseen)
+            expect(drift(missing.inks.at(-1)!, of(0).inks.at(-1)!), view).toBeGreaterThan(100);
+        }
+    },
+  );
 
 const reach: Partial<Options> = { x: { domain: [-1, 10], label: '' }, y: { domain: [-8, 8], label: '' } };
 const across: Partial<Options> = { x: reach.y!, y: reach.x! };
@@ -496,6 +550,72 @@ test('the navigator leaves out a candle with a null among more candles than pixe
     expect(drift(strip(null, key), strip(NaN, key)), key).toBe(0);
     expect(drift(strip(null, key), strip(0, key)), key).toBeGreaterThan(100);
   }
+});
+
+test('a null place of a box or a candle leaves the axis to the others', () => {
+  const makers = [
+    (x: number[]) => {
+      const v = x.map(() => 0.5);
+      return box({ x, min: v, q1: v, median: v, q3: v, max: v, width: 1, color: RED });
+    },
+    (x: number[]) => {
+      const v = x.map(() => 0.5);
+      return candlestick({ x, open: v, high: v, low: v, close: v, width: 1, color: RED });
+    },
+  ];
+  for (const make of makers)
+    for (const [x, domain] of [
+      [
+        [10, null, 12],
+        [9.5, 12.5],
+      ],
+      [
+        [null, -12, -10],
+        [-12.5, -9.5],
+      ],
+      [
+        [-Infinity, 10, null, Infinity],
+        [9.5, 10.5],
+      ],
+      [
+        [null, null],
+        [0, 1],
+      ],
+    ])
+      expect(
+        windowed({ x: { domain: 'data', label: '' }, marks: [make(x as number[])] }).internals.domain().x,
+        String(x),
+      ).toEqual(domain);
+});
+
+test('a chart linked by its rows finds the row of a key beside rows whose place is null', () => {
+  for (const [x, by] of [
+    [{ domain: [-1, 10], label: '' }, undefined],
+    [log({ label: '', domain: [0.1, 1000] }), k => k],
+  ] as [Axis, Link['by']][])
+    for (const mode of ['x', 'nearest'] as const) {
+      let member: SyncMember | undefined;
+      const link: Link = { join: m => ((member = m), () => {}), send() {}, show() {}, by };
+      const { internals } = windowed({
+        x,
+        marks: [dots({ x: [null, null, 0, 1] as number[], y: [0.4, 0.4, 0.5, 0.6], r: [4, 4, 4, 4], ...a })],
+        use: [linked(link, { mode })],
+      });
+      // On the log x a place of 0 is the value 1.
+      member!({ key: by ? 1 : 0 });
+      expect(internals.linked!.at(), `${mode} ${!!by}`).toMatchObject(
+        mode === 'x' ? { x: 0 } : { row: 2, hit: { x: 0, y: 0.5 } },
+      );
+    }
+});
+
+test('a lying bar with a null edge is in no category', () => {
+  const [y1, y2] = [[null, 0.6, 1.6] as number[], [0.4, null, 2.4] as number[]];
+  expect([...(rowXs(bar({ y1, y2, x: [1, 2, 3], color: RED }), true) as Float64Array)]).toEqual([
+    NaN,
+    NaN,
+    2,
+  ]);
 });
 
 test("mount() titles a bar's time the same beside a row of null as beside one of NaN", () => {

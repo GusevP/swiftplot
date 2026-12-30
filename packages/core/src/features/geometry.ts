@@ -226,8 +226,8 @@ const around = (
 ) => {
   const box = new Float64Array(x.length * 4);
   for (let i = 0; i < x.length; i++) {
-    const cx = ox + x[i]! * kx;
-    const cy = oy - y[i]! * ky;
+    const cx = ox + num(x, i) * kx;
+    const cy = oy - num(y, i) * ky;
     const w = across(i) * dpr;
     const h = up(i) * dpr;
     box[i * 4] = cx - w;
@@ -253,8 +253,7 @@ const dotBoxes: Boxes = (view, { x, value, r }, options) => {
       ),
     ];
   }
-  const stands = (i: number) => x![i] != null && value[i] != null;
-  const grown = (by: number) => around(view, x!, value, i => (r[i]! > 0 && stands(i) ? r[i]! + by : NaN));
+  const grown = (by: number) => around(view, x!, value, i => (r[i]! > 0 ? r[i]! + by : NaN));
   const rim = rimOf(options as DotsOptions);
   return rim > 0 ? [grown(0), grown(rim)] : [grown(0)];
 };
@@ -306,7 +305,7 @@ const errorBoxes: Boxes = (view, { at, from, to, among }, options) => {
 };
 
 const pointBoxes: Boxes = (view, { x, value, y = value, y1, marker }) => [
-  around(view, x!, y, i => (y[i] == null || (y1 && !Number.isFinite(y1[i])) ? NaN : (marker?.[i] ?? 0))),
+  around(view, x!, y, i => (y1 && !Number.isFinite(y1[i]) ? NaN : (marker?.[i] ?? 0))),
 ];
 
 /** What a line or an area would give of its rows: each at the y it is drawn to, on a stack the top of its layer. */

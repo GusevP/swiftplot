@@ -1,5 +1,5 @@
 import type { Col, Mark } from '../types.js';
-import { base, toBox, toShown, widthOf } from './common.js';
+import { base, num, toBox, toShown, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { Path } from '../blank.js';
 
@@ -30,8 +30,8 @@ export function ticks(o: TicksOptions): Mark {
         px >= left && px <= left + wide && py >= top && py <= top + height;
       const path = new Path();
       for (let i = 0; i < x.length; i++) {
-        const px = ox + x[i]! * kx;
-        const py = oy - y[i]! * ky;
+        const px = ox + num(x, i) * kx;
+        const py = oy - num(y, i) * ky;
         path.moveTo(px, py - h);
         path.lineTo(px, py + h);
       }
@@ -52,7 +52,7 @@ export function ticks(o: TicksOptions): Mark {
           let best = max;
           let at = -1;
           for (let i = 0; i < x.length; i++) {
-            const [cx, cy] = [(ox + x[i]! * kx) / dpr, (oy - y[i]! * ky) / dpr];
+            const [cx, cy] = [(ox + num(x, i) * kx) / dpr, (oy - num(y, i) * ky) / dpr];
             const d = toBox(px, py, cx - half, cy - stem, cx + half, cy + stem);
             if (d < best && toShown(py, px, cx, cy - size, cy + size, down, across, width / 2) < Infinity)
               [best, at] = [d, i];
@@ -60,7 +60,7 @@ export function ticks(o: TicksOptions): Mark {
           return at < 0 ? null : { x: x[at]!, y: y[at]!, distance: best, row: at };
         },
         row(i) {
-          const [px, py] = [ox + x[i]! * kx, oy - y[i]! * ky];
+          const [px, py] = [ox + num(x, i) * kx, oy - num(y, i) * ky];
           if (!shown(px, py)) return null;
           return { x: x[i]!, y: y[i]!, distance: 0, row: i, px: px / dpr, py: py / dpr };
         },

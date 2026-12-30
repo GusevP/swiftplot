@@ -114,9 +114,10 @@ A mark takes columns, not rows: `x`, `y` and the like are typed arrays or plain 
 `Float64Array.from(rows, r => r.value)` makes a column from rows, and `Map.groupBy(rows, r => r.series)` splits rows
 into series, one mark each.
 
-A `null` among the values of `line()` and `area()`, or in a column of `dots()`, `bar()` and `errorBars()`, is a missing
-value, as `NaN` is, and not a 0. A row of dots, bars or error bars with a place, a value or an end missing draws
-nothing, answers no pointer and adds nothing to a stack. The optional columns only fall back: an error bar with no
+A `null` among the values of `line()` and `area()`, or in a column of `dots()`, `ticks()`, `bar()`, `errorBars()`,
+`box()` and `candlestick()`, is a missing value, as `NaN` is, and not a 0. A row of these with a place, a value or an
+end missing draws nothing, answers no pointer and adds nothing to a stack. In the list of a `rule()` or as an end of a
+`zone()` a `null` is 0. The optional columns only fall back: an error bar with no
 `point` reports the middle of its ends, and a bar with no `textAt` has its label at its own end.
 
 A line or an area needs `x` finite and ascending: neither `null` nor `NaN` is a gap there. A `y` that is

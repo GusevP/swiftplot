@@ -284,7 +284,7 @@ export function linked(link: Link | string, options: LinkedOptions = {}): Featur
         // In data order, so a key heard with no x finds its first row, though rows.x is sorted.
         for (let row = 0; row < k.points; row++) {
           const x = xs[inOrder(k, row)];
-          if (x === undefined) continue;
+          if (x == null) continue;
           if (!band) add(keyOf(x), x);
           if (mode === 'nearest') put(x, [k, row]);
         }
