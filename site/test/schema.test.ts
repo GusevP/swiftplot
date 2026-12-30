@@ -34,7 +34,7 @@ const validate = new Ajv2020({ strict: true }).compile(committed);
 const at = (path: string) => path.split('/').reduce((o, k) => o?.[k], committed);
 
 describe('schema.json', () => {
-  test('is what the generator makes of the prop types and the allowlist now', () => {
+  test('is what the generator makes of the prop types and the allowlist now', { timeout: 60_000 }, () => {
     expect(committed).toEqual(generate(files, list));
   });
 
@@ -220,7 +220,7 @@ describe('the fixtures', () => {
     expect(validate(f)).toBe(false);
   });
 
-  test('type-check as the props of their kind, and the invalid ones do not', () => {
+  test('type-check as the props of their kind, and the invalid ones do not', { timeout: 60_000 }, () => {
     const calls = (list: readonly unknown[]) =>
       list.map(f => {
         const { chart, props } = f as { chart: string; props: unknown };

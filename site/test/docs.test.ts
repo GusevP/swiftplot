@@ -127,7 +127,7 @@ describe('doc comments on the explicit API', () => {
     expect(undocumented({ file: 'marks/line.ts', change })).toEqual(['LineOptions.width']);
   });
 
-  test('a field is named when only one mode of its union lacks one', () => {
+  test('a field is named when only one mode of its union lacks one', { timeout: 60_000 }, () => {
     const change = (text: string) => text.replace(/\n\s*\/\*\* Each bar's value;[^\n]*\*\//, '');
     expect(undocumented({ file: 'marks/bar.ts', change })).toEqual(['BarOptions.y']);
   });

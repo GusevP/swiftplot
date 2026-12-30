@@ -45,6 +45,7 @@ import {
   host,
   hover,
   loupeBox,
+  loupeDrawn,
   rangeOf,
   stripOf,
   loupeTexts,
@@ -2473,7 +2474,7 @@ test("the loupe by the nearest point reads a histogram's bar and a candle from a
     });
     const [px, py] = at(chart);
     hover(el, px, py);
-    await nextFrame();
+    await loupeDrawn(el);
     const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
     const nth = [...el.querySelectorAll('canvas')].indexOf(box.querySelector('canvas')!);
     return runOf(el, 40, nth, p => p[3]! > 0, true, 80);
@@ -2732,9 +2733,7 @@ test("a loupe over lying bars shows all of x and whole category groups up y, mov
     const out = [];
     for (const [px, py] of points) {
       hover(el, px, py);
-      await nextFrame();
-      // A paint slower than a frame, as on a loaded machine, keeps the window hidden until the mouse rests.
-      await expect.poll(() => plotted().style.display).not.toBe('none');
+      await loupeDrawn(el);
       const r = plotted().firstElementChild!.getBoundingClientRect();
       const box = loupeBox(el)!;
       const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
@@ -2833,7 +2832,7 @@ test("a loupe over a lying stack writes every member's value where short members
       use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
     });
     hover(el, chart.xPx(values.reduce((a, b) => a + b) / 2), chart.yPx(0));
-    await nextFrame();
+    await loupeDrawn(el);
     const box = loupeBox(el)!;
     const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
     const where = `${values.join()} at ${dpr}`;
@@ -2912,7 +2911,7 @@ test('a loupe over a dense lying dodge leaves labels that cover one another on o
     use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
   });
   hover(el, chart.xPx(10), chart.yPx(0));
-  await nextFrame();
+  await loupeDrawn(el);
   const box = loupeBox(el)!;
   const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
   expect(labels.length).toBeGreaterThan(0);
@@ -2947,7 +2946,7 @@ test('a loupe moves no turned label of a lying stack off its row, so none gets a
       use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
     });
     hover(el, chart.xPx(values.reduce((a, b) => a + b) / 2), chart.yPx(0));
-    await nextFrame();
+    await loupeDrawn(el);
     const divs = [...loupeBox(el)!.querySelectorAll('div')];
     const where = `${rotate} ${values.join()}`;
     const labels = divs.filter(d => d.style.textAlign === 'center');
@@ -2981,7 +2980,7 @@ test('a loupe over a lying bar below zero writes its value beyond its end, on th
     use: [...spec.use!, loupe({ mode: 'nearest' }), c => ((chart = c), { destroy() {} })],
   });
   hover(el, chart.xPx(-1), chart.yPx(0));
-  await nextFrame();
+  await loupeDrawn(el);
   const box = loupeBox(el)!;
   const labels = [...box.querySelectorAll('div')].filter(d => d.style.textAlign === 'center');
   expect(labels.map(d => d.textContent)).toEqual([loupeTexts(el)[1]]);
@@ -3016,7 +3015,7 @@ test('a loupe over many lying categories adds whole groups round the one hit as 
     )!;
   const spanAt = async (i: number) => {
     hover(el, chart.xPx(5), chart.yPx(i));
-    await nextFrame();
+    await loupeDrawn(el);
     const r = plotted().firstElementChild!.getBoundingClientRect();
     return Math.round(r.height / band);
   };

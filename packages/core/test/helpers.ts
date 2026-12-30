@@ -1,4 +1,4 @@
-import { onTestFinished } from 'vitest';
+import { expect, onTestFinished } from 'vitest';
 
 import { captures } from '../src/chart.js';
 import { barChart, lineChart } from '../src/charts/index.js';
@@ -426,6 +426,24 @@ export const loupeBox = (el: ParentNode) =>
   [...el.querySelectorAll('div')].find(
     d => d.style.zIndex === '99' && d.firstElementChild?.tagName === 'CANVAS',
   );
+
+/**
+ * Waits until the loupe has drawn the hover just made, which after a paint slower than a frame is once the mouse rests.
+ * Call it before any other await: it wipes the canvas, so that the ink it waits for is not the last hover's.
+ */
+export const loupeDrawn = async (el: ParentNode) => {
+  const canvas = loupeBox(el)!.querySelector('canvas')!;
+  canvas.getContext('2d')!.clearRect(0, 0, canvas.width, canvas.height);
+  await nextFrame();
+  await expect
+    .poll(() => {
+      const { width, height } = canvas;
+      const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+      copy.drawImage(canvas, 0, 0);
+      return copy.getImageData(0, 0, width, height).data.some(v => v > 0);
+    })
+    .toBe(true);
+};
 
 /** The navigator's canvas, undefined where there is none or it is left out for want of room. */
 export const stripOf = (el: ParentNode) =>

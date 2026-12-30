@@ -50,6 +50,7 @@ import {
   hover,
   loupeBits,
   loupeBox,
+  loupeDrawn,
   loupeTexts,
   middleOf,
   nextFrame,
@@ -182,19 +183,20 @@ test("the loupe on a barChart reads the focus' bar from a key step and with the 
     ...spec,
     use: [...spec.use!, loupe({ size: [80, 60], place: 'top-left' }), c => ((chart = c), { destroy() {} })],
   });
-  const dotShown = async () => {
-    await nextFrame();
+  const dotShown = () => {
     const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
     const dot = ([...box.children] as HTMLElement[]).find(k => k.style.borderRadius === '50%')!;
     return dot.style.display !== 'none';
   };
   hover(el, chart.xPx(0), chart.yPx(6));
   expect(loupeTexts(el)).toEqual(['a', '2']);
-  expect(await dotShown()).toBe(true);
+  await loupeDrawn(el);
+  expect(dotShown()).toBe(true);
   groupOf(el).focus();
   await keys('{End}');
   expect(loupeTexts(el)).toEqual(['b', '8']);
-  expect(await dotShown()).toBe(true);
+  await nextFrame();
+  expect(dotShown()).toBe(true);
   const stacked = host();
   const rows = [
     { c: 'a', v: 4, s: 'p' },
@@ -225,7 +227,7 @@ test("the loupe's caption of a heatmapChart's cell by the nearest point is its c
   expect(caption).toBe('01');
   expect(tipBoxOf(el)!.textContent).toContain('01');
   expect(badge).toBeNull();
-  await nextFrame();
+  await loupeDrawn(el);
   const box = [...el.querySelectorAll('div')].find(d => d.style.zIndex === '99')!;
   const dot = ([...box.children] as HTMLElement[]).find(k => k.style.borderRadius === '50%')!;
   // On the cell hit, which the box centres.
@@ -330,11 +332,12 @@ test.each(Object.entries(LOUPED))(
         const { width, margin, y, yPx } = layout!;
         const [lo, hi] = y!.domain;
         hover(el, (margin.left + width - margin.right) / 2, yPx!(lo + (hi - lo) / 5));
+        await loupeDrawn(el);
       } else {
         groupOf(el).focus();
         await keys('{Home}');
+        await nextFrame();
       }
-      await nextFrame();
       const box = loupeBox(el)!;
       expect(boxShows(box), place).toBe(true);
       const [caption, badge] = loupeTexts(el);
