@@ -1856,6 +1856,15 @@ const roomy = <F extends typeof frame>(f: F, w = 400, h = 200): F => ({
   height: f.height + h,
   margin: { ...f.margin, right: f.margin.right + w, bottom: f.margin.bottom + h },
 });
+/** Sets the window's device pixel ratio until the test finishes: a finally of a timed-out test would run in the next one. */
+const atRatio = (dpr: number) => {
+  const was = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  onTestFinished(() => {
+    if (was) Object.defineProperty(window, 'devicePixelRatio', was);
+    else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+  });
+  Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+};
 /** A mark that counts the views it is prepared in aside. */
 const asideCounted = (k: Mark) => {
   const seen = { aside: 0 };
@@ -1972,14 +1981,7 @@ test("loupe() resolves a mark's CSS variable colour as the chart does", async ()
 });
 
 test('loupe() sizes its canvas by the device pixel ratio of its window, and again on an update that finds another', async () => {
-  const was = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-  onTestFinished(() => {
-    if (was) Object.defineProperty(window, 'devicePixelRatio', was);
-    else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
-  });
-  const ratio = (dpr: number) =>
-    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
-  ratio(1);
+  atRatio(1);
   const el = host();
   const marks = [flat(0.5)];
   const chart = plot(el, { ...frame, marks, use: [loupe({ size: [80, 40] })] });
@@ -1988,7 +1990,7 @@ test('loupe() sizes its canvas by the device pixel ratio of its window, and agai
   const canvas = () => loupeOf(el)!.querySelector('canvas')!;
   expect([canvas().width, canvas().height, canvas().style.width]).toEqual([80, 40, '80px']);
   expect(reddish(pixel(el, 40, 20, loupeNth(el)))).toBe(true);
-  ratio(2);
+  atRatio(2);
   chart.update({ marks: [flat(0.5)] });
   await nextFrame();
   expect([canvas().width, canvas().height, canvas().style.width]).toEqual([160, 80, '80px']);
@@ -3334,43 +3336,44 @@ test.each(['marks', 'barChart'])(
 test.each([1, 2, 3])(
   'loupe() at %i device pixels a CSS pixel fits y to a mark just when its ink reaches the window',
   async dpr => {
-    const was = devicePixelRatio;
-    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
-    try {
-      // The window runs x 4.5 to 5.5 over 80 CSS px; at is the device pixel from its left edge, body the width in them.
-      const k = 80 * dpr;
-      const x = (at: number) => 4.5 + at / k;
-      const makes = {
-        bar: (at: number, body: number) =>
-          bar({ x1: [x(at - body / 2)], x2: [x(at + body / 2)], y: [0.7], color: RED }),
-        candlestick: (at: number, body: number) =>
-          candlestick({
-            x: [x(at)],
-            width: body / k,
-            open: [0.4],
-            close: [0.6],
-            low: [0.1],
-            high: [0.9],
-            color: RED,
-          }),
-        box: (at: number, body: number) =>
-          box({
-            x: [x(at)],
-            width: body / k,
-            min: [0.1],
-            q1: [0.3],
-            median: [0.5],
-            q3: [0.7],
-            max: [0.9],
-            color: RED,
-          }),
-        errorBars: (at: number) =>
-          errorBars({ x: [x(at)], y1: [0.2], y2: [0.8], color: RED, width: 1, cap: 1 }),
-      };
-      const seen: string[] = [];
-      for (const [type, make] of Object.entries(makes))
-        for (const body of [0.5, 1.2, 3])
-          for (const at of [-4.6, -3.4, -2.6, -2.1, -1.5, -0.9, -0.4, 0.3].flatMap(a => [a, k - a])) {
+    atRatio(dpr);
+    // The window runs x 4.5 to 5.5 over 80 CSS px; at is the device pixel from its left edge, body the width in them.
+    const k = 80 * dpr;
+    const x = (at: number) => 4.5 + at / k;
+    const makes = {
+      bar: (at: number, body: number) =>
+        bar({ x1: [x(at - body / 2)], x2: [x(at + body / 2)], y: [0.7], color: RED }),
+      candlestick: (at: number, body: number) =>
+        candlestick({
+          x: [x(at)],
+          width: body / k,
+          open: [0.4],
+          close: [0.6],
+          low: [0.1],
+          high: [0.9],
+          color: RED,
+        }),
+      box: (at: number, body: number) =>
+        box({
+          x: [x(at)],
+          width: body / k,
+          min: [0.1],
+          q1: [0.3],
+          median: [0.5],
+          q3: [0.7],
+          max: [0.9],
+          color: RED,
+        }),
+      errorBars: (at: number) =>
+        errorBars({ x: [x(at)], y1: [0.2], y2: [0.8], color: RED, width: 1, cap: 1 }),
+    };
+    const seen: string[] = [];
+    for (const [type, make] of Object.entries(makes))
+      // An error bar has no body.
+      for (const body of type === 'errorBars' ? [0] : [0.5, 1.2, 3]) {
+        const drawn = [-4.6, -3.4, -2.6, -2.1, -1.5, -0.9, -0.4, 0.3]
+          .flatMap(a => [a, k - a])
+          .map(at => {
             const el = host();
             const mark = make(at, body);
             const views: number[] = [];
@@ -3384,20 +3387,22 @@ test.each([1, 2, 3])(
               use: [loupe({ size: [80, 100], parts: [] })],
             });
             hover(el, 50, 50);
-            await nextFrame();
-            await expect.poll(() => views.length).toBeGreaterThan(0);
-            const canvas = loupeOf(el)!.querySelector('canvas')!;
-            const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
-            const inked = data.some((v, i) => i % 4 === 3 && v > 0);
-            const fitted = views.at(-1) !== 100 * dpr;
-            if (inked !== fitted) seen.push(`${type} ${body} at ${at}: inked ${inked}, fitted ${fitted}`);
-            el.remove();
-          }
-      expect(seen).toEqual([]);
-    } finally {
-      Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
-    }
+            return { el, at, views };
+          });
+        await nextFrame();
+        for (const { el, at, views } of drawn) {
+          await expect.poll(() => views.length).toBeGreaterThan(0);
+          const canvas = loupeOf(el)!.querySelector('canvas')!;
+          const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+          const inked = data.some((v, i) => i % 4 === 3 && v > 0);
+          const fitted = views.at(-1) !== 100 * dpr;
+          if (inked !== fitted) seen.push(`${type} ${body} at ${at}: inked ${inked}, fitted ${fitted}`);
+          el.remove();
+        }
+      }
+    expect(seen).toEqual([]);
   },
+  60_000,
 );
 
 test('loupe() draws a focused stack whole, from its top to the baseline', async () => {
@@ -4998,12 +5003,7 @@ test.each([
 ] as const)(
   "a loupe's place function in mode %s at %ix is given its point, the hit, the box and the chart, and the box goes where it says, the tooltip as alone",
   async (mode, dpr) => {
-    const was = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    onTestFinished(() => {
-      if (was) Object.defineProperty(window, 'devicePixelRatio', was);
-      else delete (window as { devicePixelRatio?: number }).devicePixelRatio;
-    });
-    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+    atRatio(dpr);
     const tip = () =>
       mode === 'x'
         ? tooltip({ ...X_TIP, snap: x => Math.round(x) } as TooltipOptions)

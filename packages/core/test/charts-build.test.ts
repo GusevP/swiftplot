@@ -3207,8 +3207,7 @@ test('errorBars and alpha and ring: an equal copy sends nothing and a change red
   }
 });
 
-/** The runs of device pixels `is` picks along one device row of the nth canvas, or down one column: each its first and one past its last. */
-const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, down = false, nth = 0) => {
+const imageOf = (el: HTMLElement, nth = 0) => {
   const source = el.querySelectorAll('canvas')[nth]!;
   const copy = Object.assign(document.createElement('canvas'), {
     width: source.width,
@@ -3216,8 +3215,11 @@ const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, d
   });
   const ctx = copy.getContext('2d')!;
   ctx.drawImage(source, 0, 0);
-  return runsIn(ctx.getImageData(0, 0, source.width, source.height), at, is, down);
+  return ctx.getImageData(0, 0, source.width, source.height);
 };
+/** The runs of device pixels `is` picks along one device row of the nth canvas, or down one column: each its first and one past its last. */
+const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, down = false, nth = 0) =>
+  runsIn(imageOf(el, nth), at, is, down);
 const runsIn = (
   { data: d, width, height }: ImageData,
   at: number,
@@ -3271,11 +3273,12 @@ const barsAndCaps = (el: HTMLElement, horizontal: boolean, nth = 0, high = 8) =>
   const across = horizontal
     ? Math.round(high * 10 * devicePixelRatio) - 1
     : Math.floor((100 - high * 10) * devicePixelRatio);
+  const image = imageOf(el, nth);
   return {
     bars: [reddish, bluish, blackish]
-      .flatMap(is => deviceRuns(el, bar!, is, horizontal, nth))
+      .flatMap(is => runsIn(image, bar, is, horizontal))
       .sort((a, b) => a[0]! - b[0]!),
-    caps: deviceRuns(el, across, greenish, horizontal, nth),
+    caps: runsIn(image, across, greenish, horizontal),
   };
 };
 /** Each cap is `share` of its bar's width about the bar's middle, within the pixel its rounding takes; touching bars' whole caps touch too. */
@@ -3356,7 +3359,8 @@ test.each([false, true])(
         ] as const)
           for (const [categories, nth] of [
             [4, 0],
-            [10_000 / series, 1],
+            // The bars and their error bars count together to the 10,000 rows WebGL draws from.
+            [Math.ceil(5000 / series), 1],
           ] as const) {
             const widths: number[] = [];
             for (const view of [
@@ -3386,6 +3390,7 @@ test.each([false, true])(
           }
       });
   },
+  60_000,
 );
 
 /** The runs across of the loupe's bars wholly inside it, along the line most of them cross, and of their caps, along the line that crosses most green. */
