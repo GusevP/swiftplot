@@ -1,7 +1,7 @@
 import { plot } from '../chart.js';
 import { equal, plain } from '../equal.js';
 import { clicks, hovers, pointers } from '../features/onHover.js';
-import { xText } from '../features/pointing.js';
+import { xText, type SnapOn } from '../features/pointing.js';
 import { reaching } from '../features/pointer.js';
 import { focusing, track } from '../features/focusing.js';
 import type { LinkedOptions, relayed } from '../features/linked.js';
@@ -60,8 +60,8 @@ export type Built = {
   text?: Grouped;
   /** `xAxis.valueFormat`, by which a navigator writes x too. */
   writeX?: (v: number) => string;
-  /** The x of the row nearest x, in the marks' space, undefined with none: what `linked()` is given as `snap`. */
-  rowKey?: (x: number) => number | undefined;
+  /** The x of the row read at x, in the marks' space, undefined with none: what `linked()` is given as `snapOn`. */
+  rowKey?: SnapOn<number | undefined>;
   /** The row of the data that row `row` of `mark` draws, where that is exactly one. */
   rowOf?(mark: Mark, row: number): number | undefined;
   /** The data behind all the rows of `mark`, as `swiftplot/geometry` reads it both ways: left out, no item has a row. */
@@ -300,7 +300,7 @@ export function create<P extends ControllerProps>(
     // The relay decides whether the window is shared, as `sync` changes without a new linked().
     linking = registry.linked!.linked(relay.link, {
       mode: modeOf(wired!),
-      snap: x => wired?.rowKey?.(x),
+      snapOn: (...at: Parameters<SnapOn>) => wired?.rowKey?.(...at),
       view: true,
       held: () => (props.view === undefined ? undefined : tellView),
     } as LinkedOptions)(linkOn);

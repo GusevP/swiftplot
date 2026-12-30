@@ -430,7 +430,8 @@ With no options a chart already has its look, so give a prop only to change it. 
 its baseline under a 2 px edge; overlapping areas have a flat fill under their edges; stacked areas are solid. Bars have
 value ends rounded 4 px, a stack at its outer ends only, and the bars of a chart of one series take 0.62 of their
 category. The grid and the tick text are light grey, on `plot()` too. On a line, area or combo chart the
-tooltip reads the row nearest the pointer, a dot marks each line there and a date title reads "Nov 6, 2026"; every
+tooltip reads the row nearest the pointer, or with `curve: 'step'` the row whose step is under it, though a combo with
+bars keeps the nearest; a dot marks each line there and a date title reads "Nov 6, 2026"; every
 tooltip's box has round corners and a shadow. A heatmap runs
 from near the surface through the first series colour, with a 1 px gap between cells of 8 px or more. The dark theme has
 the same look in its own colours.
@@ -878,8 +879,8 @@ const chart = lineChart(el, {
 ```
 
 A line answers within `reach` (20 px by default), and within 20 px ahead of a bar or another filled shape the pointer
-is inside; `onClick` gets the same row. `hit: false` turns it off, and the built-in tooltip reads the row nearest the
-pointer's x either way. Error bars and `shape: 'tick'` answer
+is inside; `onClick` gets the same row. `hit: false` turns it off, and the built-in tooltip reads the row whose step
+is under the pointer either way, or on another curve the row nearest its x. Error bars and `shape: 'tick'` answer
 with their rows too, so a forest plot's interval and its marker both reach `onHover`.
 
 ### Compare with the previous period
@@ -1254,6 +1255,11 @@ Rules of the explicit API:
   `<Plot>` default to `theme: 'auto'` and follow the page as the easy charts do, `--swiftplot-text` and the other theme
   variables included; their marks' colours are still yours. `plot()` reads no `--swiftplot-` colour variable and has no
   `refresh()`; `chart.update({ theme: { ...theme } })` reads its font again.
+- A `null` in a column is a missing value, as `NaN` is, not a 0: a `null` value (`y`) is a gap in `line()` and
+  `area()`, whose `x` must be finite and ascending, `null` no more than `NaN`; in `dots()`, `ticks()`, `bar()`, `errorBars()`, `box()` and `candlestick()` a row with no place, value or end draws nothing, answers no pointer and adds nothing to a stack. A `heatmap()` cell of `null` is left empty. A missing
+  `point` of `errorBars()` reports the middle of the ends, and a missing `textAt` of `bar()` writes the label at the bar's end. TypeScript takes `(number | null)[]` for each of these columns, `NullableCol` by name; `x` of `line()` and `area()` and `r` of `dots()` take numbers alone.
+  So do `rule()` and `zone()`, where a `null` in the list or as an end is 0. `log().col()`, `bin()`, `stack()`, `cumulate()` and `bands()` take a `null` as `NaN`, and
+  `fiveNumbers()` leaves it out of its group.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
   new array or a view of it (`x.subarray(0)`).
 - Define `format` functions and colour scales once, not inside the update. An easy chart's `format` or `text` of
@@ -1307,7 +1313,7 @@ Values an option takes, each imported from `swiftplot` and bringing its own code
 ### A small line chart
 
 For a page where size matters more than options, such as a landing page. This is 23.2 KB gzip, where a page with `lineChart`
-is 78.2 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
+is 78.6 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
 
 ```js
 import { a11y, dark, light, line, plot, tooltip } from 'swiftplot';
@@ -1400,7 +1406,8 @@ update rules: it sends the chart only what changed.
 show a tooltip, with a crosshair in mode `'x'`, and take the keyboard. What is given replaces its default: the props `animate`, `dim`, `tooltip`,
 `crosshair` and `a11y`, each `false` to turn it off, or a feature of the same kind in `use`. `defaults={false}` turns off
 all that is not given. Left out, the tooltip's text is the axes' own: mode `'x'` over lines and areas alone, with any rules, zones and error bars, else `'nearest'`;
-in mode `'x'` only the lines and areas with a `label` get a row and the keys' steps, so give each one; an update that adds other marks keeps `'x'` while a line or an area is left. An update of `marks` that changes that mode makes the chart again.
+mode `'x'` reads the row nearest the pointer, or the row whose step is under it where every line and area has `curve: 'step'`;
+in mode `'x'` only the lines and areas with a `label` get a row and the keys' steps, so give each one; an update that adds other marks keeps `'x'` while a line or an area is left, and with a bar, a box, a candle or a heatmap it reads the nearest row on steps too. An update of `marks` that changes that mode makes the chart again.
 `BarePlot` (from `@swiftplot/react/bare` or `@swiftplot/vue/bare`) and `mountBare()` (from `swiftplot/charts`) have no
 defaults and load less code; a `tooltip` given to them brings the box, the focus and the crosshair, and `dim: 0.3` the dim.
 `plot()` turns nothing on.
@@ -1662,7 +1669,7 @@ On `lineChart`:
 | `<Tooltip formatter>` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `<Tooltip labelFormatter>` | `tooltip`, `locale` | `tooltip: { title: x => … }` writes the title, or `{ prefix: 'Week ' }` goes before the chart's own; dates are written in the chart's `locale`. |
 | `<Tooltip content>` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring. |
-| `<Tooltip cursor>` | `crosshair` | The line at the row nearest the pointer, on by default; `false` takes it away. Its colour is the theme's `muted`. |
+| `<Tooltip cursor>` | `crosshair` | The line at the row the tooltip reads, on by default; `false` takes it away. Its colour is the theme's `muted`. |
 | `<Legend />` | `legend` | On with two or more series; a click hides or shows one. |
 | `<Legend onClick>` | `hidden`, `onHiddenChange` |  |
 | `<Legend verticalAlign>` | not yet | The legend sits in rows above the plot; on a line or an area chart `text: true` writes the names to its right instead. It needs `import 'swiftplot/text'` once in the app. |
@@ -1723,7 +1730,7 @@ On `areaChart`:
 - A number on each point of a line or an area (`<LabelList>`): there `text` writes only the name and the last value of each series, at its end, once `import 'swiftplot/text'` is in the app.
 - `<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.
 - A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.
-- A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.
+- A flag that turns an axis of numbers or dates over (`reversed`): a fixed `domain` given from high to low turns it, such as `yAxis: { domain: [100, 0] }`, and an automatic one always runs upward.
 - A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 
 ### From Chart.js 4.6.3
@@ -2005,8 +2012,8 @@ On `lineChart`:
 | `scales.x.grid.display` | `grid` | swiftplot draws the horizontal lines, where Chart.js draws both: `'both'` adds the vertical ones, `false` leaves them out. |
 | `scales.x.display: false` | `xAxis` | `xAxis: false`, and `yAxis: false` for the y axis. |
 | `scales.y.type: 'logarithmic'` | `yAxis.scale` | `'log'`. |
-| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the row nearest the pointer's x. |
-| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x. |
+| `interaction: { mode: 'index', intersect: false }` | `tooltip` | What a line's tooltip does already: it lists every series at the row nearest the pointer's x, or with `curve: 'step'` at the row whose step is under it. |
+| `interaction: { mode: 'nearest' }` | `hit` | `onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row it reads by the pointer's x. |
 | `plugins.tooltip` | `tooltip` | On by default; `tooltip: false` turns the box off, and `dim: false` and `crosshair: false` what else the pointer shows. |
 | `plugins.tooltip.callbacks.label` | `yAxis.valueFormat`, `tooltip` | `yAxis.valueFormat` writes the tooltip's values apart from the ticks, as a function or number format options; `tooltip: { value: (v, axis, label) => … }` writes each one itself. |
 | `plugins.tooltip.external` | `tooltip` | `after` adds rows under the series', such as a total, a `value` that returns `null` leaves a row out and `missing` writes a gap; on the other charts `text` returns a title and rows. For markup of your own, `onHover` reports what is under the pointer and `beside()` puts your box by it, with no measuring. |
@@ -2061,7 +2068,7 @@ On `areaChart`:
 - A fill colour of an area's own, apart from its line's (`backgroundColor` beside `borderColor`): an area takes one colour per series.
 - `stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.
 - A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.
-- A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.
+- A flag that turns an axis of numbers or dates over (`reverse`): a fixed `domain` given from high to low turns it, such as `yAxis: { domain: [100, 0] }`, and an automatic one always runs upward.
 - A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
 - Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.
 - A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.

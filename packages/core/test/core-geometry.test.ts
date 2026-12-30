@@ -42,6 +42,7 @@ import {
 } from '../src/index.js';
 import type {
   ArcsOptions,
+  Axis,
   BarOptions,
   Chart,
   Col,
@@ -51,6 +52,7 @@ import type {
   HeatmapOptions,
   Hover,
   Internals,
+  Label,
   Layout,
   Mark,
   Options,
@@ -628,6 +630,68 @@ test("a donut centre's or a label's family cannot add declarations to its text",
     ['7', '', '', true],
     ['note', '', '', true],
   ]);
+});
+
+test("a label's scale is a finite number from 0 up or 1, and cannot add declarations to its text", () => {
+  const noted = (scale: unknown, more?: Partial<Label>): Mark => ({
+    type: 'noted',
+    color: RED,
+    options: { scale },
+    points: 0,
+    channels: { x: [], y: [] },
+    places: [],
+    prepare: v => ({
+      labels: [
+        {
+          x: v.left + 60,
+          y: v.top + 40,
+          text: 'note',
+          color: RED,
+          ...more,
+          scale: scale as number | undefined,
+        },
+      ],
+      annotate,
+      paint() {},
+    }),
+  });
+  const styles = (el: HTMLElement) => labelsOf(el).map(d => d.style.cssText);
+  const cssOf = (scale: unknown, more?: Partial<Label>) => {
+    const el = host();
+    plot(el, { ...frame, marks: [noted(scale, more)] });
+    return styles(el);
+  };
+  const injected = '2em;position:fixed;display:none;background-image:url(data:,x)';
+  for (const more of [{}, { role: 'dataLabel', font: 'serif' }, { rotate: -90 }, { align: 'end' }] as const) {
+    const plain = cssOf(undefined, more);
+    expect(plain).toHaveLength(1);
+    for (const scale of [
+      injected,
+      'big',
+      '2',
+      '',
+      ' ',
+      false,
+      true,
+      [],
+      {},
+      null,
+      NaN,
+      -1,
+      -Infinity,
+      Infinity,
+    ])
+      expect(cssOf(scale, more)).toEqual(plain);
+    expect(cssOf(2, more)).not.toEqual(plain);
+  }
+  expect(cssOf(1)[0]).toContain('font-size: 1em');
+  expect(cssOf(0.5)[0]).toContain('font-size: 0.5em');
+  expect(cssOf(0)[0]).toContain('font-size: 0em');
+
+  const el = host();
+  const chart = plot(el, { ...frame, marks: [noted(2)] });
+  chart.update({ marks: [noted(injected)] });
+  expect(styles(el)).toEqual(cssOf(undefined));
 });
 
 test('fonts(): a label kept apart at 400 collides at 700 of the same size, and one left out at 400 is still left out', () => {
@@ -1894,6 +1958,48 @@ test('geometry() gives a point to each row with a value, joined or not, and to a
     [0, 10],
     [2, 100],
   ]);
+});
+
+test('geometry() has no point where a line or an area has null in y, as where it has NaN', () => {
+  const x = [0, 0.25, 0.5, 0.75, 1];
+  const read = (mark: Mark, y: Axis) => {
+    const made = geometryOf(plot(host(), { ...PLAIN, y, marks: [mark], use: [geometry()] }))!;
+    return {
+      items: made.items().map(({ row, value, box }) => ({ row, value, box })),
+      boxes: x.map((_, row) => made.box('a', row)),
+      keys: x.map((_, row) => made.keysOf(row).length),
+    };
+  };
+  const common = { x, label: 'a', color: RED };
+  const flat = x.map(() => 1);
+  const marksOf: [string, (y: (number | null)[]) => Mark][] = [
+    ['line', y => line({ ...common, y })],
+    ['joined line', y => line({ ...common, y, join: true })],
+    ['area', y => area({ ...common, y })],
+    ['joined area', y => area({ ...common, y, join: true })],
+    ['band, its y2', y2 => area({ ...common, y1: flat, y2 })],
+    ['band, its y1', y1 => area({ ...common, y1, y2: flat })],
+  ];
+  const column = (gap: number | null) => [gap, 2, gap, 0, gap];
+  for (const [name, make] of marksOf)
+    for (const y of [bare([-1, 10]), bare([10, -1])]) {
+      const missing = read(make(column(null)), y);
+      expect(missing, name).toEqual(read(make(column(NaN)), y));
+      expect(
+        missing.items.map(k => k.row),
+        name,
+      ).toEqual([1, 3]);
+      expect(missing.keys, name).toEqual([0, 1, 0, 1, 0]);
+    }
+  const both = read(area({ ...common, y1: column(null), y2: column(null) }), bare([-1, 10]));
+  expect(both.items.map(k => k.row)).toEqual([1, 3]);
+  expect(read(line({ ...common, y: x.map(() => null) }), bare([-1, 10])).items).toEqual([]);
+  const stacked = (gap: number | null) =>
+    read(area({ ...common, y: column(gap), stack: 's' }), bare([-1, 10])).items;
+  expect(stacked(null)).toEqual(stacked(NaN));
+  expect(stacked(null)).toHaveLength(5);
+  const dot = read(dots({ ...common, y: column(null), r: flat }), bare([-1, 10]));
+  expect(dot.items.map(k => k.row)).toEqual([1, 3]);
 });
 
 test('geometry() lists the points on the edge of the plot and none a part of a pixel past it', () => {

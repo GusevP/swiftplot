@@ -54,10 +54,12 @@ a plain object or array.
 What you give `mount()` or `<Plot>` replaces its default: `animate`, `dim`, `tooltip`, `crosshair` or `a11y`, each
 `false` to turn it off, or a feature of the same kind in `use`, such as `hover(tip)`. `defaults: false`,
 `defaults={false}` in React, turns off all that is not given. Left out, the tooltip's text is the axes' own: over lines and
-areas alone, with any rules, zones and error bars, a row for each that has a `label` at the pointer's x (mode `'x'`), and
-over any other mark what is nearest (mode `'nearest'`), a line there only with `hit: nearestOnLine`. In mode `'x'` a line or
+areas alone, with any rules, zones and error bars, a row for each that has a `label` (mode `'x'`), and
+over any other mark what is nearest (mode `'nearest'`), a line there only with `hit: nearestOnLine`. Mode `'x'` reads the row
+nearest the pointer's x, or the row whose step is under it where every line and area has `curve: 'step'`. In it a line or
 an area with no `label` has no row, and the keys do not step it: with no label at all, the box holds the x alone. An update
-that adds other marks keeps mode `'x'` while a line or an area is left.
+that adds other marks keeps mode `'x'` while a line or an area is left, and with a bar, a box, a candle or a heatmap it reads the
+nearest row on steps too.
 
 `mountBare()` from `swiftplot/charts`, and `BarePlot` from `@swiftplot/react/bare` or `@swiftplot/vue/bare`, have no
 defaults to turn off, and load less code. There a `tooltip` brings the box, the focus and the crosshair, and `dim: 0.3` what
@@ -112,9 +114,17 @@ A mark takes columns, not rows: `x`, `y` and the like are typed arrays or plain 
 `Float64Array.from(rows, r => r.value)` makes a column from rows, and `Map.groupBy(rows, r => r.series)` splits rows
 into series, one mark each.
 
-A line or an area needs `x` finite and ascending. A `y` that is `NaN` or infinite leaves a gap: nothing is joined
-across it, and a lone point between two gaps draws nothing. `join: true` draws straight across it instead.
-`curve: monotoneX`, imported from `swiftplot`, curves through the points without overshooting them; the easy charts
+A `null` among the values of `line()` and `area()`, or in a column of `dots()`, `ticks()`, `bar()`, `errorBars()`,
+`box()` and `candlestick()`, is a missing value, as `NaN` is, and not a 0. A row of these with a place, a value or an
+end missing draws nothing, answers no pointer and adds nothing to a stack. The optional columns only fall back: an error
+bar with no `point` reports the middle of its ends, and a bar with no `textAt` has its label at its own end. A cell of a
+`heatmap()` whose value is `null` is left empty. In TypeScript the columns named so far take `(number | null)[]`, or
+`NullableCol` from `swiftplot`; the `x` of a line or an area and the radii of `dots()` take numbers alone. So do `rule()`
+and `zone()`: in the list of a `rule()` or as an end of a `zone()` a `null` is 0.
+
+A line or an area needs `x` finite and ascending: neither `null` nor `NaN` is a gap there. A `y` that is
+`NaN`, `null` or infinite leaves a gap: nothing is joined across it, and a lone point between two gaps draws nothing.
+`join: true` draws straight across it instead. `curve: monotoneX`, imported from `swiftplot`, curves through the points without overshooting them; the easy charts
 take it as `curve: 'smooth'`.
 
 ## Mix marks
@@ -175,7 +185,7 @@ comboChart(el, {
 `cumulative: true` on `lineChart`, `areaChart`, `barChart` and `comboChart` draws each series as its running total,
 added up in the order the chart draws: by x on a line, an area or a combo on dates or numbers, and in the order of the
 categories on a band. A missing value adds zero, so the line goes on flat. With `stack` each total is stacked on the
-ones below; `errorBars` do not go with it. The tooltip snaps to the nearest row and gives the total, then the row's own
+ones below; `errorBars` do not go with it. The tooltip snaps to a row and gives the total, then the row's own
 value, as `1,240 (+35)`. The total is added up once when the data changes, not again for a zoom, a pan or a resize.
 `histogramChart` takes `cumulative: true` for the count of every value up to each bin's upper edge, or `'share'` for
 that count over all the values counted, from 0 to 1. See [Running total](/examples/running-total) and the Cumulative
@@ -440,7 +450,7 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
 - `time({ label })` takes millisecond timestamps and puts ticks on calendar boundaries, in UTC unless `utc: false`,
   or in the IANA zone `timeZone` names, such as `'Europe/Paris'`; `utc` and `timeZone` together throw.
 - `log({ label })` is a log axis. Marks take their columns through it, as `y.col(counts)`, which makes a value at or
-  below zero a gap.
+  below zero, or a `null`, a gap.
 - `band({ label, categories })` puts category `i` at `x = i`, owning `i - 0.5` to `i + 0.5`. `bands(n)` gives the bar
   bounds for it.
 - `bare()` places the marks and draws no ticks, grid or label, for a chart inside a card. A fixed `domain` whose ends
@@ -615,7 +625,8 @@ this page, and give it to `plot()`.
 
 ## Helpers
 
-Some data needs shaping before a mark takes it. These plain functions do it:
+Some data needs shaping before a mark takes it. These plain functions do it, and those that take columns of values read
+a `null` there as `NaN`:
 
 - `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`.
 - `cumulate(values)` gives the running total of a column in its order, `NaN` adding zero; given as its second argument a
@@ -624,7 +635,8 @@ Some data needs shaping before a mark takes it. These plain functions do it:
   each `area` or `bar` the same `stack` id instead: the chart does not restack layers given as `y1` and `y2`, so with
   `stack()` call it again in `onHiddenChange` on the series still shown. Either way negative values stack downwards;
   with an id a tooltip and `onClick` report a layer's own value.
-- `fiveNumbers(groups)` gives the columns a `box` takes. The whiskers go to the minimum and the maximum: leave
+- `fiveNumbers(groups)` gives the columns a `box` takes. A `null`, `NaN` or an infinite value is left
+  out of its group. The whiskers go to the minimum and the maximum: leave
   outliers out and draw them with `dots`.
 - `fromTree(tree)` and `fromLinks(links)` turn nested objects and a list of links into the columns of a treemap,
   a sunburst or a sankey.

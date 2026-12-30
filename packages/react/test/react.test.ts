@@ -342,6 +342,24 @@ test('Plot with an explicit bar() draws it square, as on 0.18.1, not with the ea
   expect(given).not.toBe(shot({ radius: 4 }));
 });
 
+test('the default tooltip of Plot reads the step under the pointer, and the nearest row once a line is straight', () => {
+  const marks = (curve: 'step' | 'linear') => [
+    line({ x: [0, 1, 2, 3, 4], y: [10, 20, 35, 90, 40], curve, color: '#ff0000', label: 'v' }),
+  ];
+  const box = {
+    width: 400,
+    height: 200,
+    animate: false,
+    margin: ZERO,
+    x: { domain: [0, 4] as [number, number], label: '' },
+  };
+  const r = mount(h(Plot, { ...box, marks: marks('step') }));
+  hover(r.el, 270, 100);
+  expect(tipLines(r.el)).toEqual(['2', 'v: 35']);
+  r.rerender(h(Plot, { ...box, marks: marks('linear') }));
+  expect(tipLines(r.el)).toEqual(['3', 'v: 90']);
+});
+
 test("Plot and BarePlot with an explicit line take the theme and the tooltip's box, and have no read dot and a crosshair at the pointer", () => {
   const marks = [line({ key: 'a', label: 'a', x: [0, 5, 10], y: [0.2, 0.8, 0.4], color: '#ff0000' })];
   const frame = {

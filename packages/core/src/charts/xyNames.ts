@@ -1,5 +1,6 @@
 import { endNames, type EndNames } from '../features/endNames.js';
 import type { Axis, Feature, Mark } from '../types.js';
+import { on } from './build.js';
 import type { Context } from './controller.js';
 import { asChart, checkFormat, numberOptions, textFormat } from './defaults.js';
 import type { Base, EndText } from './types.js';
@@ -65,7 +66,7 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
       mark: Mark;
       feature: Feature;
       adopt: () => void;
-      features: { names: unknown[]; yields: boolean; legend?: object };
+      features: { names: unknown[]; yields: boolean; several: boolean; legend?: object | false };
     } {
       const yields = named && legend === undefined;
       const toggle = (legend as Exclude<typeof legend, boolean>)?.toggle;
@@ -87,7 +88,12 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
         ...memo('names', [toggle], () => endNames(() => ref.current!, toggle)),
         adopt: () => void (ref.current = now),
         // Whatever the number of series now, as an update can bring a second to a chart that keeps its features.
-        features: { names: [named, valued, toggle], yields, ...(yields && { legend: {} }) },
+        features: {
+          names: [named, valued, toggle],
+          yields,
+          several: named,
+          ...(named && { legend: yields ? {} : on(legend) }),
+        },
       };
     },
   };

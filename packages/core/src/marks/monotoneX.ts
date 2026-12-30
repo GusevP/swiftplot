@@ -1,4 +1,4 @@
-import type { Col } from '../types.js';
+import type { Col, NullableCol } from '../types.js';
 import type { Smooth } from './common.js';
 
 /**
@@ -27,7 +27,7 @@ export const monotoneX: Smooth = Object.freeze({
       path.bezierCurveTo(x0 + third, y0 + lean(k - 1) * third, x1 - third, y1 - lean(k) * third, x1, y1);
     }
   },
-  sample(x: Col, y: Col, a: number, t: number, ok: (i: number) => boolean, cuts?: Set<number>) {
+  sample(x: Col, y: NullableCol, a: number, t: number, ok: (i: number) => boolean, cuts?: Set<number>) {
     const [x0, y0, x1, y1] = [x[a - 1]!, y[a - 1]!, x[a]!, y[a]!];
     const rise = (i: number) =>
       i >= 0 && i + 1 < x.length && ok(i) && ok(i + 1) && !cuts?.has(i)

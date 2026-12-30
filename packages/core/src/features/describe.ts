@@ -1,7 +1,7 @@
 import { upTo } from '../marks/common.js';
 import type { BandAxis } from '../scales/band.js';
 import { spacing } from '../transforms.js';
-import type { Axis, Hit, Internals, Mark, Sample } from '../types.js';
+import type { Axis, Col, Hit, Internals, Mark, Sample } from '../types.js';
 import type { Grouped, TooltipSeries, TooltipText } from './tooltip.js';
 
 type Mode<M> = Extract<Grouped, { mode: M }>;
@@ -28,7 +28,10 @@ export const bracketed = ({ ends: [low, high] }: Interval, w: Words = INTERVAL) 
 export const withEnds = (value: string, span: Interval | undefined, w?: Words) =>
   !span ? value : value ? value + bracketed(span, w) : bracketed(span, w).trimStart();
 /** A sample with no value as undefined, not NaN, so it is written as a gap. */
-export const kept = <T>(v: T) => (typeof v === 'number' && !Number.isFinite(v) ? undefined : v);
+export const kept = (v: number | Sample | undefined) => {
+  const own = typeof v !== 'object' ? [v] : v.band ? [v.y1, v.y2] : [v.value ?? v.y2];
+  return own.every(Number.isFinite) ? v : undefined;
+};
 
 /**
  * A line of a tooltip in mode 'x': the mark's label, its value as text, and its colour; a row added by `after` has none.
@@ -73,10 +76,13 @@ export const realHit = <H extends Hit & { mark: Mark }>(chart: Internals, hit: H
 const one = (k: Mark) => k.channels.x.length === 1 && k.channels.y.length === 1;
 /** Whether a mark's rows can be read: it gives `rows`, or has one x and one y. */
 export const readable = (k: Mark) => !!k.rows || one(k);
-/** The x of each of a mark's rows: its `rows`, else its one x column when it has one x and one y. */
-export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? k.channels.x[0]! : []);
+/**
+ * The x of each of a mark's rows: its `rows`, else its one x column when it has one x and one y. A null is there only
+ * on a mark that is not read at an x, such as dots().
+ */
+export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? (k.channels.x[0] as Col) : []);
 /** What row i of a mark shows, read as a sample is. */
-export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : k.channels.y[0]![i]);
+export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : (k.channels.y[0]![i] ?? undefined));
 
 /** The chart's x axis as it was given, while it has a layout. */
 export const xAxisOf = (chart: Internals) => {

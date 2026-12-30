@@ -132,16 +132,16 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         return;
       }
       const { dpr, font, fontFor, theme } = view;
-      if (notes) notes.style.color = theme.text;
       const measure = (label: Label) => {
-        const { text, scale = 1, role } = label;
+        const { text, role, scale: sized } = label;
+        const scale = Number.isFinite(sized) && sized! >= 0 ? sized! : 1;
         let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
         if (label.font) f = f.in(label.font);
         const [x, y, w] = [label.x / dpr, label.y / dpr, f.width(text) * scale];
         const half = (8 * f.size * scale) / 12;
         const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
         const deg = +label.rotate! || 0;
-        return { f, x, y, w, half, l, deg, turn: turned(x, y, l, w, half, deg) };
+        return { f, scale, x, y, w, half, l, deg, turn: turned(x, y, l, w, half, deg) };
       };
       // The bar labels, all level, all turned or none: never one left out for a neighbour among them.
       const set = labels.filter(l => (l as Crowded)[CROWD]);
@@ -210,8 +210,8 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       const faces: Font[] = [];
       const from: Label[] = [];
       for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-        const { text, scale = 1 } = label;
-        const { f, x, y, w, half, l, deg, turn } = measure(label);
+        const { text } = label;
+        const { f, scale, x, y, w, half, l, deg, turn } = measure(label);
         const [on, frame] = turn;
         const box = {
           l,
@@ -262,9 +262,10 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           }
           return { ...k, el, lines };
         });
-        notes ??= layer('div', `inset:0;color:${theme.text}`);
+        notes ??= layer('div', 'inset:0');
         notes.replaceChildren(...boxes.flatMap(k => [...(k.lines ?? []), k.el]));
       }
+      if (notes) notes.style.color = theme.text;
 
       const { left, top, width, height } = view;
       const wanted = rules.map(r => ({ ...r, color: color(r.color) }));

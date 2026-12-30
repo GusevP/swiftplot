@@ -38,6 +38,9 @@ import {
   loupeBox,
   nextFrame,
   pixel,
+  placesOf,
+  reversed,
+  snapshot,
   tap,
   reddish,
   bluish,
@@ -3204,8 +3207,7 @@ test('errorBars and alpha and ring: an equal copy sends nothing and a change red
   }
 });
 
-/** The runs of device pixels `is` picks along one device row of the nth canvas, or down one column: each its first and one past its last. */
-const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, down = false, nth = 0) => {
+const imageOf = (el: HTMLElement, nth = 0) => {
   const source = el.querySelectorAll('canvas')[nth]!;
   const copy = Object.assign(document.createElement('canvas'), {
     width: source.width,
@@ -3213,8 +3215,11 @@ const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, d
   });
   const ctx = copy.getContext('2d')!;
   ctx.drawImage(source, 0, 0);
-  return runsIn(ctx.getImageData(0, 0, source.width, source.height), at, is, down);
+  return ctx.getImageData(0, 0, source.width, source.height);
 };
+/** The runs of device pixels `is` picks along one device row of the nth canvas, or down one column: each its first and one past its last. */
+const deviceRuns = (el: HTMLElement, at: number, is: (p: number[]) => boolean, down = false, nth = 0) =>
+  runsIn(imageOf(el, nth), at, is, down);
 const runsIn = (
   { data: d, width, height }: ImageData,
   at: number,
@@ -3268,11 +3273,12 @@ const barsAndCaps = (el: HTMLElement, horizontal: boolean, nth = 0, high = 8) =>
   const across = horizontal
     ? Math.round(high * 10 * devicePixelRatio) - 1
     : Math.floor((100 - high * 10) * devicePixelRatio);
+  const image = imageOf(el, nth);
   return {
     bars: [reddish, bluish, blackish]
-      .flatMap(is => deviceRuns(el, bar!, is, horizontal, nth))
+      .flatMap(is => runsIn(image, bar, is, horizontal))
       .sort((a, b) => a[0]! - b[0]!),
-    caps: deviceRuns(el, across, greenish, horizontal, nth),
+    caps: runsIn(image, across, greenish, horizontal),
   };
 };
 /** Each cap is `share` of its bar's width about the bar's middle, within the pixel its rounding takes; touching bars' whole caps touch too. */
@@ -3353,7 +3359,8 @@ test.each([false, true])(
         ] as const)
           for (const [categories, nth] of [
             [4, 0],
-            [10_000 / series, 1],
+            // The bars and their error bars count together to the 10,000 rows WebGL draws from.
+            [Math.ceil(5000 / series), 1],
           ] as const) {
             const widths: number[] = [];
             for (const view of [
@@ -3383,6 +3390,7 @@ test.each([false, true])(
           }
       });
   },
+  60_000,
 );
 
 /** The runs across of the loupe's bars wholly inside it, along the line most of them cross, and of their caps, along the line that crosses most green. */
@@ -5126,4 +5134,89 @@ test("tooltip interval on a lineChart: to alone reads the same in the box and th
     head: ['t', 'v', 'min', 'max'],
     body: expect.arrayContaining([['2', '–', '5', '8']]),
   });
+});
+
+test('lineChart on a turned y2 has its labels at their values, and the grid stays that of y', () => {
+  const drawn = (domain: [number, number]) => {
+    const el = host();
+    const onLayout = vi.fn();
+    lineChart(el, {
+      data: [0, 1, 2].map(x => ({ x, a: 0, b: 0 })),
+      x: 'x',
+      y: 'a',
+      y2: 'b',
+      width: 300,
+      height: 220,
+      margin: { top: 10, right: 50, bottom: 10, left: 50 },
+      animate: false,
+      legend: false,
+      yAxis: { domain: [0, 3], step: 1 },
+      y2Axis: { domain },
+      onLayout,
+    });
+    const root = el.firstElementChild!;
+    const corner = root.getBoundingClientRect();
+    const labels = [...root.querySelector(':scope > div')!.children]
+      .map(d => ({ text: d.textContent!, box: d.getBoundingClientRect() }))
+      .filter(d => d.text && d.box.left - corner.left >= 250)
+      .map(({ text, box }) => ({ text, y: (box.top + box.bottom) / 2 - corner.top }));
+    // Between the ends, where the lines at zero of both series are.
+    const at = snapshot(el);
+    const grid = Array.from({ length: 190 }, (_, i) => i + 15).filter(y => at(75, y)[3]! > 0);
+    return { labels, grid, layout: onLayout.mock.lastCall![0] as Layout };
+  };
+  const [up, down] = [drawn([0, 100]), drawn([100, 0])];
+  expect(down.labels.map(l => l.text)).toEqual(up.labels.map(l => l.text).reverse());
+  expect(down.labels.length).toBeGreaterThan(5);
+  for (const { text, y } of down.labels)
+    expect(Math.abs(y - down.layout.yPx!(+text, 'y2')), text).toBeLessThanOrEqual(1);
+  expect(down.layout.yPx!(100, 'y2')).toBeGreaterThan(down.layout.yPx!(0, 'y2'));
+  expect(down.grid.length).toBeGreaterThan(0);
+  expect(down.grid).toEqual(up.grid);
+});
+
+test('lineChart on turned axes writes the ticks of the ascending ones, mirrored in the plot', () => {
+  const margin = { top: 20, right: 40, bottom: 30, left: 50 };
+  const [width, height] = [450, 250];
+  const day = 864e5;
+  const from = Date.UTC(2024, 0, 1);
+  for (const [name, data, x] of [
+    ['numbers', ramp(5), [0, 4]],
+    ['dates', ramp(5).map(r => ({ ...r, x: new Date(from + r.x * day) })), [from, from + 4 * day]],
+  ] as [string, { x: number | Date; a: number }[], [number, number]][]) {
+    const ticksOf = (xs: [number, number], ys: [number, number]) => {
+      const el = host();
+      lineChart(el, {
+        data,
+        x: 'x',
+        y: 'a',
+        width,
+        height,
+        margin,
+        animate: false,
+        grid: 'both',
+        xAxis: { domain: xs },
+        yAxis: { domain: ys },
+      });
+      return placesOf(el).sort((p, q) => (p.text < q.text ? -1 : p.text > q.text ? 1 : p.y - q.y));
+    };
+    const up = ticksOf(x, [0, 100]);
+    const down = ticksOf(reversed(x), [100, 0]);
+    expect(
+      down.map(p => p.text),
+      name,
+    ).toEqual(up.map(p => p.text));
+    expect(up.length, name).toBeGreaterThan(8);
+    down.forEach((p, i) => {
+      const { text, x: at, y } = up[i]!;
+      const below = y > height - margin.bottom;
+      expect(
+        Math.abs(p.x - (below ? margin.left + width - margin.right - at : at)),
+        text,
+      ).toBeLessThanOrEqual(1);
+      expect(Math.abs(p.y - (below ? y : margin.top + height - margin.bottom - y)), text).toBeLessThanOrEqual(
+        1,
+      );
+    });
+  }
 });

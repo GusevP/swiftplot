@@ -3673,7 +3673,7 @@ test('an easy chart makes its text without a tooltip: a time chart its date titl
   const dated = textOf(xy('lineChart') as Build<never>, { data: days(3, i => ({ v: i })), tooltip: false });
   expect(dated.mode === 'x' && dated.title(Date.UTC(2024, 0, 3))).toBe('Jan 3, 2024');
   const combo = textOf(comboBuild as Build<never>, { data: ramp(3), lines: 'a', tooltip: false });
-  expect(combo.mode === 'x' && combo.snap!(0.8)).toBe(1);
+  expect(combo.mode === 'x' && combo.snapOn!(0.8, 0, undefined as never)).toBe(1);
 });
 
 test("a line chart's and a combo's mode-x text write a value plainly in its axis' format, y2's on y2, without a running total's change", () => {

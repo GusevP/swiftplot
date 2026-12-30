@@ -44,7 +44,7 @@ page's theme. Pick React or Vue in the top bar for the code. It starts at {kb('r
 
 ## What each import adds
 
-Added alone to the chart above, measured on 0.25:
+Added alone to the chart above, measured on 0.25.1:
 
 | Import                    | What you get                                                                 | Adds, KB |
 | ------------------------- | ---------------------------------------------------------------------------- | -------: |
@@ -55,19 +55,19 @@ Added alone to the chart above, measured on 0.25:
 | `area()`                  | an area                                                                      |      1.8 |
 | `table()`                 | the View data button and its table                                           |      1.8 |
 | `zoom()`                  | zoom and pan                                                                 |      2.1 |
-| `linked()`                | [linked charts](/guides/interaction#linked-charts)                           |      2.4 |
-| `time()`                  | a date axis                                                                  |      2.5 |
+| `linked()`                | [linked charts](/guides/interaction#linked-charts)                           |      2.5 |
+| `time()`                  | a date axis                                                                  |      2.6 |
 | `legend()`                | a legend that hides series                                                   |      2.6 |
 | `dots()`                  | points, on WebGL when there are many                                         |      4.0 |
 | `bar()`                   | bars, with their labels, stacks and WebGL                                    |     12.0 |
 
 With `hover()`, `animate()`, `legend()`, `zoom()`, `table()`, `time()`, `monotoneX` and `gradient()` all in, the chart is
-35.4 KB.
+35.6 KB.
 
 ## When lineChart is the better choice
 
 - **The page already has a line, area, bar or scatter chart from data.** They share most of their code. Beside one
-  `lineChart` another costs nothing, and beside a `barChart` it adds 7.2 KB, where the small chart adds 2.2.
+  `lineChart` another costs nothing, and beside a `barChart` it adds 7.2 KB, where the small chart adds 2.3.
 - **Your data is rows with dates.** `lineChart(el, { data: rows })` finds the fields and writes the axes and the tooltip.
 - **The chart changes with your app.** `update()` takes a new tooltip, legend or zoom, and the chart follows the page's
   theme and its [CSS variables](/guides/themes-and-colours#set-it-once-in-css).

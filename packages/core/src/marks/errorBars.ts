@@ -1,6 +1,6 @@
 import { glLayer, webgl } from '../gl.js';
-import type { Col, Mark, Prepared, View } from '../types.js';
-import { base, middle, toShown } from './common.js';
+import type { Col, Mark, NullableCol, Prepared, View } from '../types.js';
+import { base, middle, num, toShown } from './common.js';
 import type { Common } from './common.js';
 import { gpuRows, type Part } from './rects.js';
 import type { footing } from './bar.js';
@@ -13,25 +13,25 @@ export type ErrorBarsOptions = Common & {
   /** Half the length of each cap, in CSS pixels. @default 4 */
   cap?: number;
   /** The observed value along each bar, such as a mean, which its hit reports; the middle of its ends where missing. */
-  point?: Col;
+  point?: NullableCol;
   /** The colour a hit reports, for every row or one per row, such as that of the bar it stands on; the stroke keeps `color`. */
   hitColor?: string | readonly string[];
 } & (
     | {
         /** Where each upright bar stands. */
-        x: Col;
+        x: NullableCol;
         /** One end of each upright bar. */
-        y1: Col;
+        y1: NullableCol;
         /** The other end of each upright bar. */
-        y2: Col;
+        y2: NullableCol;
       }
     | {
         /** Where each level bar stands. */
-        y: Col;
+        y: NullableCol;
         /** One end of each level bar. */
-        x1: Col;
+        x1: NullableCol;
         /** The other end of each level bar. */
-        x2: Col;
+        x2: NullableCol;
       }
   );
 
@@ -53,7 +53,7 @@ export function errorBars(o: ErrorBarsOptions): Mark {
 
 const onBar = (a: number, b: number, share: number) => [(a + b) / 2, (share * (b - a)) / 2] as const;
 
-type Spot = { at: Col; upright: boolean; cap?: number; share?: number };
+type Spot = { at: NullableCol; upright: boolean; cap?: number; share?: number };
 /**
  * Where row i stands across and half its cap, in device pixels: on the middle of its bar's box, its cap `share` of that
  * bar's width, else moved `by` units.
@@ -65,7 +65,8 @@ export const spotOf = (
   by: number,
   i: number,
 ) => {
-  if (!box) return [upright ? ox + (at[i]! + by) * kx : oy! - (at[i]! + by) * ky!, cap * dpr] as const;
+  if (!box)
+    return [upright ? ox + (num(at, i) + by) * kx : oy! - (num(at, i) + by) * ky!, cap * dpr] as const;
   return onBar(box[i * 4 + +!upright]!, box[i * 4 + 2 + +!upright]!, share);
 };
 
@@ -78,7 +79,7 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
   const { place, bars } = on ?? {};
   const upright = 'x' in o;
   // `at` is the position the bar stands on; `from` and `to` are its ends along the other axis.
-  const [at, from, to] = upright ? [o.x, o.y1, o.y2] : [o.y, o.x1, o.x2];
+  const [at, from, to] = (upright ? [o.x, o.y1, o.y2] : [o.y, o.x1, o.x2]) as [Col, Col, Col];
   const across = bars ? bars.ends : [at];
   const rows = upright
     ? gpuRows(new WeakMap(), across, [from, to])
@@ -180,7 +181,7 @@ export function standing(o: ErrorBarsOptions & { share?: number }, on?: ReturnTy
     }),
     oneShape: true,
     overhang,
-    stand: i => stood?.(i) ?? at[i]! + moved,
+    stand: i => stood?.(i) ?? num(at, i) + moved,
     prepare(view) {
       const { ctx, dpr, ox, kx, oy, ky } = view;
       const shift = place?.(view) ?? 0;

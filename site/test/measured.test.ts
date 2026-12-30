@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import budget from '../scripts/size/budget.json';
 import sizes from '../scripts/size/sizes.json';
+import schema from '../../packages/core/schema.json';
 import { firstDraw, pan } from '../src/data/measured';
 
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
@@ -49,5 +50,18 @@ test('the two size tables are sizes.json, one row per entry, the budgeted charts
   for (const [entry, kb] of Object.entries(sizes)) {
     const table = entry in budget && entry !== 'plot-line' && !entry.startsWith('cdn/') ? charts : rest;
     expect(table.cell(entry, 'KB'), entry).toBe(kb.toFixed(1));
+  }
+});
+
+// The core's build writes dist/schema.json as this, and these tests run without a build.
+test('the guides and the MCP example give the size of the published schema.json, to 10 KB', () => {
+  const kb = Buffer.byteLength(JSON.stringify(schema)) / 1024;
+  for (const path of [
+    'site/src/content/guides/ai-sdk.mdx',
+    'site/src/content/guides/mcp-apps.mdx',
+    'examples/mcp-app/README.md',
+  ]) {
+    const text = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    expect(text.match(/about \d+ KB/g), path).toEqual([`about ${Math.round(kb / 10) * 10} KB`]);
   }
 });

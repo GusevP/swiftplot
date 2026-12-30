@@ -10,6 +10,7 @@ import {
   type Interval,
   type Words,
 } from '../features/describe.js';
+import type { SnapOn } from '../features/pointing.js';
 import type { Grouped } from '../features/tooltip.js';
 import { middle, nearest, upTo, widthOf } from '../marks/common.js';
 import { errorBars, PERCENT, strokes } from '../marks/errorBars.js';
@@ -24,7 +25,7 @@ import { sharedZero } from '../scales/sharedZero.js';
 import { cumulate, spacing } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
-import type { Axis, Col, Mark } from '../types.js';
+import type { Axis, Col, Internals, Mark } from '../types.js';
 import {
   BY_X,
   dates,
@@ -137,9 +138,9 @@ type Text = {
   title: (x: number) => string;
   /** The table's title: with no locale it writes a date as YYYY-MM-DD, where the tooltip writes it in words. */
   listTitle: (x: number) => string;
-  snap: (x: number) => number;
-  /** The x of the row nearest x, undefined with none: the key linked() sends. */
-  rowKey: (x: number) => number | undefined;
+  snap: SnapOn;
+  /** The x of the row read at x, undefined with none: the key linked() sends. */
+  rowKey: SnapOn<number | undefined>;
   value: (y: number, axis: 'y' | 'y2', observed: () => number[]) => string;
   around: (x: number, axis: 'y' | 'y2') => number[];
   at: (id: string, row?: number) => number[];
@@ -452,6 +453,33 @@ function nearestX(ys: Series[], v: number): number | undefined {
       best = own;
   }
   return best;
+}
+
+/**
+ * The x of the row whose step the pointer at px is on: the last whose pixel it has reached along the axis; of rows that
+ * share a pixel, the nearest to v; else the first. v, worked out from px, can be off by a row or two near 1e15, so it
+ * only finds where to look.
+ */
+export function steppedX(
+  ys: readonly { x: Col }[],
+  v: number,
+  px: number,
+  chart: Internals,
+): number | undefined {
+  const [lo, hi] = chart.view().x;
+  const ahead = (x: number) => (chart.xPx(x) - px) * Math.sign(hi - lo) > 1e-6;
+  let [held, next]: (number | undefined)[] = [];
+  for (const { x } of ys) {
+    let after = upTo(x, v);
+    while (after && ahead(x[after - 1]!)) after--;
+    const [a, b] = [x[after - 1], x[after]];
+    if (a !== undefined && (held === undefined || a > held)) held = a;
+    if (b !== undefined && (next === undefined || b < next)) next = b;
+  }
+  if (held === undefined || next === undefined) return held ?? next;
+  if (ahead(next)) return held;
+  const shared = Math.abs(chart.xPx(next) - chart.xPx(held)) <= 1e-6;
+  return shared && v - held < next - v ? held : next;
 }
 
 /** The ids with the last stack first, those of a stack kept in its order: lying bars turned over stand bottom-up. */
@@ -855,6 +883,9 @@ export function xy(
       formatOn,
     });
     const rowed = kind === 'line' || kind === 'area' || combo;
+    // A combo's bars are centred on the x they share with its lines, so with any the nearest row is read.
+    const stepped = rowed && curve === 'step' && !ys.some((_, i) => barred(i));
+    const readSeries = cmp ? ys.slice(0, 1) : ys;
     const timed = (key: string, locale: Base['locale']) =>
       memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
         lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, locale, p.xAxis?.unit)),
@@ -874,11 +905,11 @@ export function xy(
       title: titleOf(titled),
       listTitle: titleOf(listed),
       // A column is read from the pointer's own x, which a reach can then never find too far.
-      snap: v => (column ? v : (text.rowKey(v) ?? v)),
-      rowKey: v => {
+      snap: (v, px, chart) => (column ? v : (text.rowKey(v, px, chart) ?? v)),
+      rowKey: (v, px, chart) => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        return nearestX(cmp ? ys.slice(0, 1) : ys, v);
+        return stepped ? steppedX(readSeries, v, px, chart) : nearestX(readSeries, v);
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
@@ -1034,7 +1065,7 @@ export function xy(
       return {
         mode: 'x',
         xLabel: () => ref.current!.xLabel,
-        snap: v => ref.current!.snap(v),
+        snapOn: (...at) => ref.current!.snap(...at),
         title: v => title()((shownX = v)),
         note: v => void (shownX = v),
         plain,
@@ -1104,7 +1135,7 @@ export function xy(
       features,
       texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat, written?.format],
       text: said,
-      rowKey: v => ref.current!.rowKey(v),
+      rowKey: (...at) => ref.current!.rowKey(...at),
       rowOf: (m, row) => {
         const rows = rowsOf(m);
         return rows === true ? row : rows?.[row];

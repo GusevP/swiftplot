@@ -4,7 +4,9 @@ import type { GeometryKind } from './features/geometry.js';
 import type { TooltipSeries } from './features/tooltip.js';
 
 export type Col = ArrayLike<number>;
-export type MarkColumns = { readonly value: Col; readonly [name: string]: Col | undefined };
+/** A column in which `null` and `undefined` are missing values, as `NaN` is. */
+export type NullableCol = ArrayLike<number | null | undefined>;
+export type MarkColumns = { readonly value: NullableCol; readonly [name: string]: NullableCol | undefined };
 
 /** Device pixels: px = ox + x * kx, py = oy - y * ky. left/top/width/height is the plot rectangle. */
 export type View = {
@@ -64,7 +66,7 @@ export type Label = {
   x: number;
   y: number;
   text: string;
-  /** The font size as a multiple of its font's, its role's or else the chart's; 1 by default. */
+  /** The font size as a multiple of its font's, its role's or else the chart's; 1 by default, and for anything but a finite number from 0 up. */
   scale?: number;
   /** A CSS font-family in place of the chart's, which the label is measured in too. */
   font?: string;
@@ -232,13 +234,13 @@ export type Mark = {
   yAxis?: 'y' | 'y2';
   points: number;
   /** Columns the 'nice' domains are computed from. */
-  channels: { x: Col[]; y: Col[] };
+  channels: { x: NullableCol[]; y: NullableCol[] };
   /**
    * Where the rows stand along x, the only columns follow() reads: `channels.x` can reach past them, as a candle's
    * half width or an error bar's ends do. A mark that stands at no x, as a level error bar or a rule does, gives none.
    * `channels.x` when left out.
    */
-  places?: Col[];
+  places?: NullableCol[];
   /** Where row i stands along its axis as last drawn, in the marks' space, which a slot or a cap can move off its data. */
   stand?(i: number): number;
   /**
@@ -317,7 +319,8 @@ export type Mark = {
   };
   /**
    * The tooltip and the live region read the mark at its rows' own x only, where sampleAtX would interpolate between
-   * them: at an x with no row, or a row with no value, they write no line for it.
+   * them: at an x with no row, or a row with no value, they write no line for it. A stacked area counts a missing value
+   * as 0, and its line is 0 there.
    */
   atRows?: boolean;
   /** A chart has dropped the mark; `layer` is that chart's, so only what was made for it is freed. */

@@ -1255,7 +1255,7 @@
           ]
         },
         "tooltip": {
-          "description": "The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "description": "The hover tooltip, a row per series at the row nearest the pointer's x, or with `curve: 'step'` at the row whose step is under it, in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
             {
               "type": "boolean"
@@ -1279,7 +1279,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -4091,7 +4091,7 @@
           ]
         },
         "tooltip": {
-          "description": "The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "description": "The hover tooltip, a row per series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
             {
               "type": "boolean"
@@ -4115,7 +4115,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -6759,7 +6759,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {
@@ -18649,7 +18649,7 @@
           ]
         },
         "tooltip": {
-          "description": "The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options.",
+          "description": "The hover tooltip, a row per series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
             {
               "type": "boolean"
@@ -18673,7 +18673,7 @@
                   ]
                 },
                 "mode": {
-                  "description": "Reads every series at the row nearest the pointer's x, as the chart does without it.",
+                  "description": "Reads every series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, as the chart does without it.",
                   "const": "x"
                 },
                 "title": {

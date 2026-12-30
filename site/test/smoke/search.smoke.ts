@@ -129,6 +129,19 @@ test('terms documented only per framework are found through the neutral line bes
   expect(await search(page, 'lineChart onError')).toContain(`${referencePath('lineChart')}#errors`);
 });
 
+test('an excerpt of code shows its tags as written, and makes no element of them', async ({ page }) => {
+  await page.goto('/');
+  const example = '/guides/from-recharts#a-line-chart-with-a-tooltip-and-a-legend';
+  expect(await search(page, 'XAxis dataKey')).toContain(example);
+  await expect(page.locator(`#search-results a[href="${example}"] span`)).toContainText(
+    '<LineChart data={data}>',
+  );
+  const list = page.locator('#search-results');
+  await expect(list).not.toContainText(/&[lg]t;/);
+  const tags = await list.evaluate(ul => [...new Set([...ul.querySelectorAll('*')].map(e => e.localName))]);
+  expect(tags.sort()).toEqual(['a', 'b', 'li', 'span']);
+});
+
 test('the results close when focus leaves the search box', async ({ page }) => {
   await page.goto('/');
   const list = page.locator('#search-results');

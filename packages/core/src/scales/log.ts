@@ -1,6 +1,6 @@
 import { closed, fits, scale as linear, slot, spaced } from '../scale.js';
 import { widest as widestOf, widthIn } from '../text.js';
-import type { Axis, Col, Resolved, Room, Span, Tick } from '../types.js';
+import type { Axis, NullableCol, Resolved, Room, Span, Tick } from '../types.js';
 
 export type LogAxis = Axis & {
   /** The logarithm's base. */
@@ -9,10 +9,10 @@ export type LogAxis = Axis & {
   to(real: number, axis: Axis): number;
   /** The inverse of `to`: the base raised to a value in the marks' space. */
   from(v: number, axis: Axis): number;
-  /** The values in the axis's space, to give a mark; one at or below zero becomes NaN, a gap. */
-  col(values: readonly number[]): number[];
-  col(values: ArrayBufferView & Col): Float64Array;
-  col(values: Col): number[] | Float64Array;
+  /** The values in the axis's space, to give a mark; one missing, or at or below zero, becomes NaN, a gap. */
+  col(values: readonly (number | null | undefined)[]): number[];
+  col(values: ArrayBufferView & NullableCol): Float64Array;
+  col(values: NullableCol): number[] | Float64Array;
 };
 export type LogOptions = {
   /** The axis title; an empty string shows none. */
@@ -38,11 +38,11 @@ const baseOf = (axis: Axis) => (axis as LogAxis).base;
 const to = (v: number, axis: Axis) => (v > 0 ? lg(v, baseOf(axis)) : NaN);
 export const from = (v: number, axis: Axis) => baseOf(axis) ** v;
 /** The values each column col() returned was made from. */
-export const originals = new WeakMap<Col, Col>();
-function col(this: LogAxis, values: Col): number[] | Float64Array {
+export const originals = new WeakMap<NullableCol, NullableCol>();
+function col(this: LogAxis, values: NullableCol): number[] | Float64Array {
   const c = Array.isArray(values)
-    ? values.map(v => to(v, this))
-    : Float64Array.from(values, v => to(v, this));
+    ? values.map(v => to(v!, this))
+    : Float64Array.from(values, v => to(v!, this));
   originals.set(c, values);
   return c;
 }

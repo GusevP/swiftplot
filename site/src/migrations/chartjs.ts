@@ -204,12 +204,12 @@ export const chartjs: Migration = {
         {
           theirs: "interaction: { mode: 'index', intersect: false }",
           ours: ['tooltip'],
-          note: "What a line's tooltip does already: it lists every series at the row nearest the pointer's x.",
+          note: "What a line's tooltip does already: it lists every series at the row nearest the pointer's x, or with `curve: 'step'` at the row whose step is under it.",
         },
         {
           theirs: "interaction: { mode: 'nearest' }",
           ours: ['hit'],
-          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row nearest the pointer's x.",
+          note: "`onHover` and `onClick` get the row of the line nearest the pointer, within 20 px of it, or `reach`, which `Infinity` makes any distance as `intersect: false` does; the tooltip still lists every series at the row it reads by the pointer's x.",
         },
         {
           theirs: 'plugins.tooltip',
@@ -354,7 +354,7 @@ export const chartjs: Migration = {
     "A fill colour of an area's own, apart from its line's (`backgroundColor` beside `borderColor`): an area takes one colour per series.",
     "`stepped: 'after'` and `'middle'`, and a `tension` you can set: swiftplot's `'step'` holds each value until the next point, and `'smooth'` is one monotone curve.",
     'A log y axis on bars or areas, which swiftplot refuses as they start at zero: `lineChart`, `scatterChart` and an axis of `comboChart` without bars take `yAxis.scale`. A log x axis in an easy chart: the explicit API, `plot()`, has one.',
-    'A reversed axis of numbers or dates (`reverse`): swiftplot reverses only categories on y.',
+    'A flag that turns an axis of numbers or dates over (`reverse`): a fixed `domain` given from high to low turns it, such as `yAxis: { domain: [100, 0] }`, and an automatic one always runs upward.',
     'A curve, line width, points, gap spanning or fill per dataset (`tension`, `stepped`, `borderWidth`, `pointRadius`, `spanGaps`, `fill`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
     'Bar widths as a share of their category (`barPercentage`, `categoryPercentage`): `maxBarWidth` caps them in pixels.',
     "A legend beside or below the plot (`plugins.legend.position`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.",

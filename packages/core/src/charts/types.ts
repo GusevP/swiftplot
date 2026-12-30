@@ -251,9 +251,9 @@ type Ended = {
 export type XTooltipIntervalProps = XTooltipProps & Ended;
 /** NearestTooltipProps on a chart with error bars, which also takes the words round their ends. */
 export type NearestTooltipIntervalProps = NearestTooltipProps & Ended;
-/** An easy chart's tooltip that reads every series at the row nearest the pointer's x: what is given replaces the chart's own. */
+/** An easy chart's tooltip that reads every series at one row, by the pointer's x: what is given replaces the chart's own. */
 export type XTooltipProps = TooltipBase & {
-  /** Reads every series at the row nearest the pointer's x, as the chart does without it. */
+  /** Reads every series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, as the chart does without it. */
   mode?: 'x';
   /**
    * The first line, for the x read: a function, given on a band axis the index of the column and its category, or
@@ -262,7 +262,7 @@ export type XTooltipProps = TooltipBase & {
   title?: ((x: number, category?: string) => string) | { prefix: string };
   /** A series' value as text, after its label, for its y on the axis it is drawn against, in place of the axis' `valueFormat`; `null` leaves its row out of the box and the live region. */
   value?: (y: number, axis: 'y' | 'y2', label: string) => string | null;
-  /** The x to read the series at, from the one at the pointer, both in the marks' space; also the row `sync` sends. Without it a line, an area and a combo read the row nearest the pointer; `x => x` reads at the pointer. */
+  /** The x to read the series at, from the one at the pointer, both in the marks' space; also the row `sync` sends. Without it a line, an area and a combo read the row nearest the pointer, or with `curve: 'step'` and no bars the row whose step is under it; `x => x` reads at the pointer. */
   snap?: (x: number) => number;
   /** Rows put under the series', such as a total, given x as the title is and every series read there, its row shown or left out. Anything but a list adds none. */
   after?: (x: number, series: TooltipSeries[]) => { label: string; value: string }[];
@@ -394,12 +394,12 @@ export type Base = {
 };
 /** The tooltip of the charts that read it by x. */
 type ByX = {
-  /** The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  /** The hover tooltip, a row per series at the row nearest the pointer's x, or with `curve: 'step'` and no bars at the row whose step is under it, in the format of its axis, else two decimals at most, or its options. @default true */
   tooltip?: boolean | XTooltipProps;
 };
 /** The tooltip of a line chart, which reads it by x and writes its error bars' ends. */
 type LineTip = {
-  /** The hover tooltip, a row per series at the row nearest the pointer's x in the format of its axis, else two decimals at most, or its options. @default true */
+  /** The hover tooltip, a row per series at the row nearest the pointer's x, or with `curve: 'step'` at the row whose step is under it, in the format of its axis, else two decimals at most, or its options. @default true */
   tooltip?: boolean | XTooltipIntervalProps;
 };
 

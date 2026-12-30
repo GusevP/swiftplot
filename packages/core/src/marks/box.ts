@@ -1,6 +1,6 @@
 import { glLayer, webgl } from '../gl.js';
 import { painter, stops, type Paint } from '../paint.js';
-import type { Col, Mark, MarkColumns, Prepared, View } from '../types.js';
+import type { Col, Mark, MarkColumns, NullableCol, Prepared, View } from '../types.js';
 import { base, ends, inside } from './common.js';
 import type { Common } from './common.js';
 import { columns, focused, gpuRows, type Part } from './rects.js';
@@ -13,17 +13,17 @@ import { Path } from '../blank.js';
  */
 export type BoxOptions = Common & {
   /** Where each box stands along x. */
-  x: Col;
+  x: NullableCol;
   /** Where the lower whisker ends. */
-  min: Col;
+  min: NullableCol;
   /** The bottom of the box, the first quartile. */
-  q1: Col;
+  q1: NullableCol;
   /** Where the line across the box is drawn. */
-  median: Col;
+  median: NullableCol;
   /** The top of the box, the third quartile. */
-  q3: Col;
+  q3: NullableCol;
   /** Where the upper whisker ends. */
-  max: Col;
+  max: NullableCol;
   /** The box's width in x units, so 0.6 on a band axis is 60% of the category. @default 0.6 */
   width?: number;
   /** What the boxes are filled with: a colour, drawn faint, or a blend down each box, drawn as given. */
@@ -88,7 +88,17 @@ const boxes: NonNullable<Mark['boxes']> = (view, columns, options) => {
 };
 
 export function box(o: BoxOptions): Mark {
-  const { x, min, q1, median, q3, max, color, alpha = 1, width = 0.6 } = o;
+  const {
+    x,
+    min,
+    q1,
+    median,
+    q3,
+    max,
+    color,
+    alpha = 1,
+    width = 0.6,
+  } = o as BoxOptions & Record<'x' | 'min' | 'q1' | 'median' | 'q3' | 'max', Col>;
   const n = x.length;
   const [corner, heavy, faint] = [o.radius ?? 0, o.medianWidth ?? HEAVY, o.whiskers ?? 1];
   const blended = typeof o.fill === 'object' ? o.fill : undefined;

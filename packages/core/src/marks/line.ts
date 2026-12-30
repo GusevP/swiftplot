@@ -1,4 +1,4 @@
-import type { Col, Mark, Prepared, View } from '../types.js';
+import type { Col, Mark, NullableCol, Prepared, View } from '../types.js';
 import type { Blend } from '../paint.js';
 import type { Dash } from './dashed.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, span } from './common.js';
@@ -10,7 +10,7 @@ export type LineOptions = Common & {
   /** The x of each point, ascending. */
   x: Col;
   /** The y of each point; one that is not finite leaves a gap. */
-  y: Col;
+  y: NullableCol;
   /**
    * How the line runs from point to point: straight, in steps, or smoothly with `monotoneX` from 'swiftplot'. Throws
    * when `'smooth'`. @default 'linear'
@@ -59,9 +59,9 @@ export type LineHit = (
   step: boolean,
   width: number,
   x: Col,
-  y: Col,
+  y: NullableCol,
   keep: number[] | undefined,
-  src: { x: Col; y: Col },
+  src: { x: Col; y: NullableCol },
 ) => Pick<Prepared, 'hit' | 'row'>;
 
 export function line(o: LineOptions): Mark {

@@ -94,6 +94,15 @@
     status.className = 'sr';
   };
 
+  // Pagefind lists a page's sections in page order, so a row that only mentions the word can come before the row it names.
+  const namedFirst = (subs: Sub[], words: string[]) => {
+    const named = (sub: Sub) => Number(words.includes(sub.title.toLowerCase()));
+    return [...subs].sort((a, b) => named(b) - named(a));
+  };
+
+  // Pagefind escapes these two in an excerpt, and nothing else; the text goes in by textContent, never as markup.
+  const unescaped = (excerpt: string) => excerpt.replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+
   const show = (found: { data: Data; sub: Sub }[]) => {
     list.replaceChildren(
       ...found.map(({ data, sub }) => {
@@ -103,7 +112,7 @@
         const b = document.createElement('b');
         b.textContent = sub.title === title ? title : `${title} › ${sub.title}`;
         const excerpt = document.createElement('span');
-        excerpt.textContent = sub.plain_excerpt;
+        excerpt.textContent = unescaped(sub.plain_excerpt);
         a.append(b, excerpt);
         const li = document.createElement('li');
         li.append(a);
@@ -133,7 +142,8 @@
       if (!search) return;
       const pages = await Promise.all(search.results.slice(0, 6).map(r => r.data()));
       if (current !== generation) return;
-      show(pages.flatMap(data => data.sub_results.slice(0, 2).map(sub => ({ data, sub }))));
+      const words = query.toLowerCase().split(/\s+/);
+      show(pages.flatMap(data => namedFirst(data.sub_results, words).slice(0, 2).map(sub => ({ data, sub }))));
     } catch {
       pagefind = undefined;
       if (current !== generation) return;

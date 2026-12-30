@@ -1,5 +1,6 @@
 import { program, rgba } from '../gl.js';
-import type { Col, View } from '../types.js';
+import type { Col, NullableCol, View } from '../types.js';
+import { num, origin } from './common.js';
 
 const programs = new WeakMap<WebGL2RenderingContext, ReturnType<typeof rectProgram>>();
 
@@ -36,7 +37,7 @@ export type Blend = { stops: number[][]; upright: boolean; based: boolean };
 type Held = { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
 
 /** A slot of `of` in each category, the slots `width` wide together about `at`, the category's centre. */
-export type Slot = { at: Col; slot: number; of: number; width?: number };
+export type Slot = { at: NullableCol; slot: number; of: number; width?: number };
 
 const pixels = (max: number, dpr: number) => Math.max(max * dpr, 1);
 
@@ -100,17 +101,18 @@ export function capped(
     const cuts = cutTo(max, k, dpr, slot);
     if (!cuts) return [a, b];
     const [near, far] = cuts;
-    return [Float64Array.from(slot.at, c => c + near), Float64Array.from(slot.at, c => c + far)];
+    const by = (d: number) => Float64Array.from(slot.at, (_, i) => num(slot.at, i) + d);
+    return [by(near), by(far)];
   }
   const limit = pixels(max, dpr) / Math.abs(k);
   let lo: Float64Array | undefined;
   let hi: Float64Array | undefined;
   for (let i = 0; i < b.length; i++) {
-    const [p, q] = [a ? a[i]! : 0, b[i]!];
+    const [p, q] = [a ? num(a, i) : 0, num(b, i)];
     const w = Math.abs(q - p);
     if (!(w > limit)) continue;
-    lo ??= a ? Float64Array.from(a) : new Float64Array(b.length);
-    hi ??= Float64Array.from(b);
+    lo ??= a ? Float64Array.from(a, (_, j) => num(a, j)) : new Float64Array(b.length);
+    hi ??= Float64Array.from(b, (_, j) => num(b, j));
     const [c, h] = [(p + q) / 2, ((q - p) / 2) * (limit / w)];
     [lo[i], hi[i]] = [c - h, c + h];
   }
@@ -171,10 +173,7 @@ export function gpuRows(
   const kept = columns.flatMap((c, at) => (c ? [at] : []));
   const n = columns[kept[0] ?? 0]?.length ?? 0;
   // Offsets are subtracted in float64: a float32 cannot hold e.g. millisecond timestamps.
-  const first = (list: (Col | undefined)[]) => {
-    const v = list.find(c => c)?.[0];
-    return Number.isFinite(v) ? v! : 0;
-  };
+  const first = (list: (Col | undefined)[]) => origin(list.find(c => c) ?? []);
   const [x0, y0] = [first(x), first(y)];
   const zero = (at: number) => (at < x.length ? x0 : y0);
   return {
@@ -209,7 +208,7 @@ export function gpuRows(
         kept.forEach((at, k) => {
           const c = columns[at]!;
           const z = zero(at);
-          for (let i = 0, j = k; i < n; i++, j += w) data[j] = c[i]! - z;
+          for (let i = 0, j = k; i < n; i++, j += w) data[j] = num(c, i) - z;
         });
         for (let j = 0; j < data.length; j += w) {
           let sum = 0;

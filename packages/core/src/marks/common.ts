@@ -1,5 +1,5 @@
 import { extent as bounds } from '../scale.js';
-import type { Col, DotShape, Edge, Mark, View } from '../types.js';
+import type { Col, DotShape, Edge, Mark, NullableCol, View } from '../types.js';
 
 export type Common = {
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -19,7 +19,7 @@ export type Common = {
   yAxis?: 'y' | 'y2';
 };
 
-export type Built = Mark & { places: Col[] };
+export type Built = Mark & { places: NullableCol[] };
 
 /**
  * The upper hull by u of the edges at us[i] reaching hs[i], of those with hs[i] above 0 and a u that passes keep:
@@ -74,7 +74,7 @@ export const hull = (us: ArrayLike<number>, hs: ArrayLike<number>, keep: (u: num
   return out;
 };
 
-export const base = (type: string, o: Common, x: Col[], y: Col[], places: Col[]) =>
+export const base = (type: string, o: Common, x: NullableCol[], y: NullableCol[], places: NullableCol[]) =>
   ({
     type,
     key: o.key,
@@ -135,12 +135,22 @@ export const middle = (a: number, b: number) => a / 2 + b / 2;
 export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }) =>
   `${type}:stack:${o.yAxis ?? 'y'}:${o.stack}`;
 
+/** Row i of a column: null reads as NaN, where arithmetic would make it 0. */
+export const num = (c: NullableCol, i: number) => c[i] ?? NaN;
+
+/** The first finite value of a column, else 0: what is taken off its values before they are kept as float32. */
+export const origin = (c: NullableCol) => {
+  for (let i = 0; i < c.length; i++) if (Number.isFinite(c[i])) return c[i]!;
+  return 0;
+};
+
 /** The least and the greatest finite x, or Infinity and -Infinity when there is none. */
 export function ends(x: Col): [number, number] {
   let [first, last] = [Infinity, -Infinity];
   for (let i = 0; i < x.length; i++) {
-    if (x[i]! < first && x[i] !== -Infinity) first = x[i]!;
-    if (x[i]! > last && x[i] !== Infinity) last = x[i]!;
+    const v = num(x, i);
+    if (v < first && v !== -Infinity) first = v;
+    if (v > last && v !== Infinity) last = v;
   }
   return [first, last];
 }
@@ -163,7 +173,14 @@ export type Smooth = {
     back?: boolean,
   ): void;
   /** y at t of the way from row a - 1 to row a, where `ok` says which rows have a value and a row in `cuts` is joined straight to the next. */
-  sample(x: Col, y: Col, a: number, t: number, ok: (i: number) => boolean, cuts?: Set<number>): number;
+  sample(
+    x: Col,
+    y: NullableCol,
+    a: number,
+    t: number,
+    ok: (i: number) => boolean,
+    cuts?: Set<number>,
+  ): number;
 };
 
 export function widthOf(name: string, width = 1) {
@@ -233,13 +250,13 @@ export const turnAt = (dx: number, dy: number) => ((((Math.atan2(dy, dx) + TURN 
  */
 export function columns(
   x: Col,
-  y: Col,
+  y: NullableCol,
   ox: number,
   kx: number,
   oy: number,
   ky: number,
   straight = false,
-  also?: Col,
+  also?: NullableCol,
   [from, to] = [0, x.length],
   cuts?: Set<number>,
 ) {
@@ -258,8 +275,8 @@ export function columns(
   for (let i = from; i < to; i++) {
     const p = ox + x[i]! * kx;
     const c = Math.round(p);
-    const v = oy - y[i]! * ky;
-    if (!Number.isFinite(v) || (also && !Number.isFinite(oy - also[i]! * ky))) {
+    const v = oy - ky * (y[i] ?? NaN);
+    if (!Number.isFinite(v) || (also && !Number.isFinite(oy - ky * (also[i] ?? NaN)))) {
       cut = true;
       bridged = false;
       continue;
@@ -298,13 +315,13 @@ export function chains<T extends [number, number, number, boolean]>(runs: T[]) {
  * x and ys cut to the rows where every y is finite, the kept rows a gap follows: the curve is
  * drawn straight from each of those to the next; and, where rows were cut, the input row of each kept one.
  */
-export function joined<T extends Col[]>(x: Col, ...ys: T): [[Col, ...T], Set<number>, number[]?] {
+export function joined<T extends NullableCol[]>(x: Col, ...ys: T): [[Col, ...T], Set<number>, number[]?] {
   const keep: number[] = [];
   for (let i = 0; i < x.length; i++) if (ys.every(y => Number.isFinite(y[i]!))) keep.push(i);
   const cuts = new Set<number>();
   for (let k = 1; k < keep.length; k++) if (keep[k] !== keep[k - 1]! + 1) cuts.add(k - 1);
   if (keep.length === x.length) return [[x, ...ys], cuts];
-  const cut = (c: Col) => Float64Array.from(keep, i => c[i]!);
+  const cut = (c: NullableCol) => Float64Array.from(keep, i => c[i]!);
   return [[cut(x), ...ys.map(cut)] as unknown as [Col, ...T], cuts, keep];
 }
 
@@ -325,7 +342,14 @@ export function upTo(x: Col, v: number) {
  * A connected mark's x is ascending, so its rows are found by binary search, and its values at the two edges count too.
  * A row counts only where every value of it is a number, as a mark draws nothing of it otherwise.
  */
-export function extentIn(k: Mark, X: Col[], Y: Col[], a: number, b: number, add: (v: number) => void) {
+export function extentIn(
+  k: Mark,
+  X: NullableCol[],
+  Y: NullableCol[],
+  a: number,
+  b: number,
+  add: (v: number) => void,
+) {
   let seen = false;
   const put = (v: number) => {
     if (!Number.isFinite(v)) return;
@@ -351,7 +375,7 @@ export function extentIn(k: Mark, X: Col[], Y: Col[], a: number, b: number, add:
   if (!X.some(c => c.length === n)) {
     for (let i = 0; i < n; i++) take(i);
   } else if (k.sampleAtX && X.length === 1) {
-    const x = X[0]!;
+    const x = X[0] as Col;
     let from = upTo(x, a);
     while (from > 0 && x[from - 1] === a) from--;
     for (let i = from, to = upTo(x, b); i < to; i++) take(i);
@@ -372,7 +396,7 @@ export function extentIn(k: Mark, X: Col[], Y: Col[], a: number, b: number, add:
       let p = Infinity;
       let q = -Infinity;
       for (const c of across) {
-        const v = c[c.length === 1 ? 0 : i]!;
+        const v = c[i % c.length] ?? NaN;
         p = Math.min(p, v);
         q = Math.max(q, v);
       }
@@ -406,7 +430,7 @@ export function span(x: Col, ox: number, kx: number, lo: number, hi: number, kee
 }
 
 /** The least and greatest f(value) over the rows where f of every column is finite. */
-export function extent(ys: Col[], f = (v: number) => v): [number, number] {
+export function extent(ys: NullableCol[], f = (v: number) => v): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   const [col, two] = ys;
@@ -433,9 +457,14 @@ export function extent(ys: Col[], f = (v: number) => v): [number, number] {
  * The least and greatest oy - y * ky over the rows of ys, from their extent: when an end of it
  * overflows once projected, the rows are scanned again for the ones that do not.
  */
-export function reach([lo, hi]: [number, number], ys: Col[], oy: number, ky: number): [number, number] {
+export function reach(
+  [lo, hi]: [number, number],
+  ys: NullableCol[],
+  oy: number,
+  ky: number,
+): [number, number] {
   const [a, b] = [oy - lo * ky, oy - hi * ky];
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return extent(ys, v => oy - v * ky);
+  if (!isFinite(a - b)) return extent(ys, v => oy - ky * (v ?? NaN));
   return a < b ? [a, b] : [b, a];
 }
 
@@ -446,11 +475,11 @@ export function reach([lo, hi]: [number, number], ys: Col[], oy: number, ky: num
  */
 export function sampleAt(
   x: Col,
-  y: Col,
+  y: NullableCol,
   v: number,
   step: boolean,
   bend?: Smooth,
-  also?: Col,
+  also?: NullableCol,
   cuts?: Set<number>,
 ) {
   const ok = (i: number) => Number.isFinite(y[i]!) && (!also || Number.isFinite(also[i]!));

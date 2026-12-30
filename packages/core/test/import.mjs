@@ -230,6 +230,11 @@ strictEqual(
 const json = { with: { type: 'json' } };
 const { default: schema } = await import('swiftplot/schema.json', json);
 strictEqual(schema, (await import('../dist/schema.json', json)).default, 'swiftplot/schema.json');
+strictEqual(
+  readFileSync(new URL('../dist/schema.json', import.meta.url), 'utf8'),
+  JSON.stringify(schema),
+  'dist/schema.json has no whitespace',
+);
 deepStrictEqual(
   Object.keys(schema.$defs)
     .map(kind => `${kind}Chart`)

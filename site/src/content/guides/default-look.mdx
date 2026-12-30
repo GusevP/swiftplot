@@ -17,8 +17,9 @@ A chart made with its data alone is already styled, so a prop is needed only to 
   cuts stays square. The bars of a chart of one series take 0.62 of their category, so there is air between them;
   dodged and stacked bars share 0.8.
 - **The grid and the tick text** are light grey, in the light and the dark theme, and on `plot()` too.
-- **The tooltip** of a line, area or combo chart reads the row nearest the pointer, a dot marks each line there, and
-  a date title is written as "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
+- **The tooltip** of a line, area or combo chart reads the row nearest the pointer, or with `curve: 'step'` the row
+  whose step is under it, unless a combo has bars. A dot marks each line there, and a date title is written as
+  "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
 - **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
   between cells of 8 px or more.
 

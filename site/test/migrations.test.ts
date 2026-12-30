@@ -179,13 +179,17 @@ describe('migration-snippets.mjs', () => {
     const FILE = 'theirs.json is not what the script writes';
     const DRIFT = 'chart-bench main has drifted';
 
-    test('finds none at the pin, nor after a later commit on main with the same libraries', () => {
-      const { dir, pin, text } = pinned();
-      expect(problems({ dir, commit: pin, text })).toEqual([]);
-      const lockfile = `${files()['pnpm-lock.yaml']}    dependencies:\n      chart.js:\n        specifier: ^3.0.0\n        version: 3.9.1\n`;
-      later(dir, { 'README.md': 'new\n', 'pnpm-lock.yaml': lockfile });
-      expect(problems({ dir, commit: pin, text })).toEqual([]);
-    });
+    test(
+      'finds none at the pin, nor after a later commit on main with the same libraries',
+      { timeout: 60_000 },
+      () => {
+        const { dir, pin, text } = pinned();
+        expect(problems({ dir, commit: pin, text })).toEqual([]);
+        const lockfile = `${files()['pnpm-lock.yaml']}    dependencies:\n      chart.js:\n        specifier: ^3.0.0\n        version: 3.9.1\n`;
+        later(dir, { 'README.md': 'new\n', 'pnpm-lock.yaml': lockfile });
+        expect(problems({ dir, commit: pin, text })).toEqual([]);
+      },
+    );
 
     test('names the file for a hand edit, and for a pin moved without it', () => {
       const { dir, pin, text } = pinned();

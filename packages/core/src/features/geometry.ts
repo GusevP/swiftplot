@@ -3,12 +3,13 @@ import type { Built } from '../charts/controller.js';
 import { every as everyPair, plain, sameData, typed } from '../equal.js';
 import { layers, ownerOf } from '../gl.js';
 import { footing, type Standing } from '../marks/bar.js';
+import { num } from '../marks/common.js';
 import { rimOf, type DotsOptions } from '../marks/dots.js';
 import { spotOf, type ErrorBarsOptions } from '../marks/errorBars.js';
 import { gapOf, laneOf } from '../marks/heatmap.js';
 import type { TicksOptions } from '../marks/ticks.js';
 import { from as raised } from '../scales/log.js';
-import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns } from '../types.js';
+import type { Axis, Chart, Col, Feature, Internals, Mark, MarkColumns, NullableCol } from '../types.js';
 import { CURVE, moves } from './unprinted.js';
 
 /** CSS pixels of the chart, from its left and its top: `x1 <= x2` and `y1 <= y2`. */
@@ -218,15 +219,15 @@ type Boxes = NonNullable<Mark['boxes']>;
 /** A box round each row's place, `across` CSS pixels to each side and `up` above and below: NaN for a row that draws nothing. */
 const around = (
   { ox, kx, oy, ky, dpr }: Parameters<Boxes>[0],
-  x: Col,
-  y: Col,
+  x: NullableCol,
+  y: NullableCol,
   across: (i: number) => number,
   up = across,
 ) => {
   const box = new Float64Array(x.length * 4);
   for (let i = 0; i < x.length; i++) {
-    const cx = ox + x[i]! * kx;
-    const cy = oy - y[i]! * ky;
+    const cx = ox + num(x, i) * kx;
+    const cy = oy - num(y, i) * ky;
     const w = across(i) * dpr;
     const h = up(i) * dpr;
     box[i * 4] = cx - w;
@@ -286,7 +287,9 @@ const errorBoxes: Boxes = (view, { at, from, to, among }, options) => {
   const own = { ...o, at: at!, upright };
   for (let i = 0; i < at!.length; i++) {
     const [p, cap] = spotOf(own, view, bars, by, i);
-    const [a, b] = [from![i]!, to![i]!].map(v => (upright ? view.oy - v * view.ky : view.ox + v * view.kx));
+    const [a, b] = [num(from!, i), num(to!, i)].map(v =>
+      upright ? view.oy - v * view.ky : view.ox + v * view.kx,
+    );
     const [lo, hi] = [Math.min(a!, b!), Math.max(a!, b!)];
     // A stem of no length with no caps paints nothing.
     if (!Number.isFinite(p + lo + hi) || (!cap && lo === hi)) continue;
@@ -301,8 +304,8 @@ const errorBoxes: Boxes = (view, { at, from, to, among }, options) => {
   return [box, ink];
 };
 
-const pointBoxes: Boxes = (view, { x, y, y1, value, marker }) => [
-  around(view, x!, y ?? value, i => (y1 && !Number.isFinite(y1[i]) ? NaN : (marker?.[i] ?? 0))),
+const pointBoxes: Boxes = (view, { x, value, y = value, y1, marker }) => [
+  around(view, x!, y, i => (y1 && !Number.isFinite(y1[i]) ? NaN : (marker?.[i] ?? 0))),
 ];
 
 /** What a line or an area would give of its rows: each at the y it is drawn to, on a stack the top of its layer. */
@@ -316,7 +319,7 @@ const pointsOf = ({ type, options }: Mark, origin: Mark): Pick<Mark, 'inputs' | 
   return { inputs: { kind: 'point', valueAxis: 'y', columns }, boxes: pointBoxes };
 };
 
-const sameList = (a: Col, b: Col) => a === b || everyPair(a, b, Object.is);
+const sameList = (a: NullableCol, b: NullableCol) => a === b || everyPair(a, b, Object.is);
 
 /** The radius of the marker drawn on each point of a line or an area, by where both are drawn. */
 const markerOf = (chart: Internals, mark: Mark, { x, value, y = value }: MarkColumns) =>
@@ -383,12 +386,12 @@ const take = (chart: Internals, rowsOf?: RowsOf): Taken | undefined => {
 };
 
 // Not slice(), which gives a view of the same memory on Node's Buffer.
-const copyOf = (v: Col): Col => (typed(v) ? new Float64Array(v) : Array.from(v));
+const copyOf = (v: NullableCol): NullableCol => (typed(v) ? new Float64Array(v) : Array.from(v));
 
 /** Copies each list once, so that marks that share a column share its copy. */
 const copier = () => {
-  const copies = new Map<Col, Col>();
-  return (v: Col) => copies.get(v) ?? copies.set(v, copyOf(v)).get(v)!;
+  const copies = new Map<NullableCol, NullableCol>();
+  return (v: NullableCol) => copies.get(v) ?? copies.set(v, copyOf(v)).get(v)!;
 };
 
 const keep = (part: Part, copied = copier()) => {
@@ -415,7 +418,7 @@ const placed = ({ part: { columns, options, origin } }: Drawn) =>
 const sourceOf = ({ held }: Drawn) => held && sources.get(held);
 
 /** What WebGL draws a mark from, each list by its copy where there is one. */
-const painted = (k: Drawn, copied = (v: Col) => v): Fields => {
+const painted = (k: Drawn, copied = (v: NullableCol) => v): Fields => {
   const source = sourceOf(k);
   if (source) return source;
   const { mark, options, part, columns = {} } = k;
@@ -618,7 +621,7 @@ const snapshot = (picture: Picture): Geometry => {
    * Whether more than 0.01 px of cell i of a grid is between the ends shown, or half of a smaller one. Counted from the
    * grid's start, as a small part of a cell added to a time in ms is lost.
    */
-  const spans = ({ by, lo, hi }: Picture['axes'][number], ends: Col, i: number) => {
+  const spans = ({ by, lo, hi }: Picture['axes'][number], ends: NullableCol, i: number) => {
     const [from, step] = laneOf(ends, 0, 1);
     const [a, b] = [i * step, (i + 1) * step];
     const shown = Math.min(Math.max(a, b), hi - from) - Math.max(Math.min(a, b), lo - from);

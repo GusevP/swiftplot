@@ -5,6 +5,7 @@ import { table } from '../features/table.js';
 import { grouping, tipOf, type Grouped, type TooltipOptions } from '../features/tooltip.js';
 import type { ClickReport, HoverReport, PointerReport } from '../features/onHover.js';
 import type { GeometryReport } from '../features/geometry.js';
+import type { SnapOn } from '../features/pointing.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
@@ -85,10 +86,12 @@ export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> &
     dim?: number | false;
     /**
      * A tooltip at the pointer, on unless `false`. Left out, its text is the axes' own: in mode `'x'` over lines and areas
-     * alone, with any rules, zones and error bars, a row for each that has a `label`, else `'nearest'`; an update that adds
-     * other marks keeps mode `'x'` while a line or an area is left. A new one of the same mode is read from then on and
-     * keeps the chart. A `tooltip()` or a `hover()` in `use` stands in place of it, as a `hoverFocus()` and a
-     * `crosshair()` do of those beside it.
+     * alone, with any rules, zones and error bars, a row for each that has a `label`, else `'nearest'`. Mode `'x'` reads
+     * the row nearest the pointer's x, or the one whose step is under it where every line and area has `curve: 'step'`. An
+     * update that adds other marks keeps it while a line or an area is left; with a bar, a box, a candle or a heatmap it
+     * reads the nearest row on steps too. A new one of the same mode is read from then on and keeps the chart. A
+     * `tooltip()` or a `hover()` in `use` stands in place of it, as a `hoverFocus()` and a `crosshair()` do of those
+     * beside it.
      */
     tooltip?: TooltipOptions | false;
     /**
@@ -114,7 +117,10 @@ const current = (read: () => Grouped | undefined): Grouped => {
           mode: 'x',
           title: (...given) => tip<'x'>().title(...given),
           value: (...given) => tip<'x'>().value(...given),
-          snap: x => tip<'x'>().snap?.(x) ?? x,
+          snapOn: (x, px, chart) => {
+            const { snap, snapOn } = tip<'x'>();
+            return (snapOn ? snapOn(x, px, chart) : snap?.(x)) ?? x;
+          },
         }
       : {
           mode: 'nearest',
@@ -137,8 +143,8 @@ type Added = {
   said?: Grouped;
   /** The text whose mode `sync` reads, whether or not a tooltip shows it. */
   text?: Grouped;
-  /** The x of the row nearest an x, undefined with none: the key `sync` sends in mode 'x'. */
-  rowKey?: (x: number) => number | undefined;
+  /** The x of the row read at x, undefined with none: the key `sync` sends in mode 'x'. */
+  rowKey?: SnapOn<number | undefined>;
   features: unknown;
   /** The mode a tooltip with no text of the app's own has over these marks, whether or not it shows one. */
   mode?: Grouped['mode'];

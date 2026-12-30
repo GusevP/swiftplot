@@ -1,4 +1,4 @@
-import { ended, fixed, niceStep, scale, spaced, widestIn } from '../scale.js';
+import { ended, fixed, niceStep, scale, spaced, upward, widestIn } from '../scale.js';
 import { dateText, type Locale } from '../text.js';
 import type { Axis, Resolved, Room, Span } from '../types.js';
 import { calendar } from '../zone.js';
@@ -56,7 +56,9 @@ function resolve(
   return { lo, hi, ticks: ticks.sort((p, q) => (lo <= hi ? p.value - q.value : q.value - p.value)) };
 }
 
-function stepped(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
+const stepped: Scale = (axis, extent, room, number) => upward(axis, a => climbed(a, extent, room, number));
+
+function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
   const { tickStep, tickWhole, tickMost } = axis as Stepped;
   const whole = (v: number) => (tickWhole ? Math.max(1, Math.ceil(v)) : v);
   const most = tickMost && Math.min(tickMost, 1000);
