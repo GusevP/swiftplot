@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.25.1 - 2026-12-30
+
 ### Behaviour that changes
 
 - With `curve: 'step'`, the tooltip of `lineChart`, `areaChart` and a `comboChart` without bars, and the default one of `mount()` and `<Plot>` in mode `'x'` where every line and area is a step, reads the row whose step is under the pointer, where it read the nearest row, often the next step. The crosshair, the dots, the loupe and the charts linked by `sync` go by the same row, also where a `by` gives several rows one key; on `mount()` and `<Plot>` the crosshair stays at the pointer, as before. Where you set a `reach`, on the chart or on its tooltip, the distance is counted from that row, so the tooltip can hide near the end of a wide step. A combo with bars keeps the nearest row, and a `snap` of your own is used as before. On `mount()` and `<Plot>` that mode is the default over lines and areas alone, with any rules, zones and error bars, and an update that adds other marks keeps it: dots and ticks leave the reading as it is, and a bar, a box, a candle or a heatmap turns it to the nearest row.
