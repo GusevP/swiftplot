@@ -1,6 +1,6 @@
 import { arranger } from '../arrange.js';
 import { stack } from '../transforms.js';
-import type { Col, Mark } from '../types.js';
+import type { Col, Mark, NullableCol } from '../types.js';
 import { painter, type Paint } from '../paint.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, span, stackKey, widthOf } from './common.js';
 import type { Common, Curve } from './common.js';
@@ -29,15 +29,15 @@ export type AreaOptions = Common & {
 } & (
     | {
         /** The top of the area, which is filled from 0; a value that is not finite leaves a gap. */
-        y: Col;
+        y: NullableCol;
         /** Areas with the same id are stacked, in the order listed, over the shown ones; they must share x. */
         stack?: string;
       }
     | {
         /** One edge of a band, filled across to y2; a value that is not finite leaves a gap. */
-        y1: Col;
+        y1: NullableCol;
         /** The band's other edge. */
-        y2: Col;
+        y2: NullableCol;
       }
   );
 
@@ -71,7 +71,7 @@ function shape(o: AreaOptions, lower: boolean): Mark {
   if ((curve as unknown) === 'smooth') throw new TypeError("area: curve 'smooth' is the monotoneX import");
   const step = curve === 'step';
   const bend = typeof curve === 'object' ? curve || undefined : undefined;
-  const given: [Col] | [Col, Col] = 'y' in o ? [o.y] : [o.y2, o.y1];
+  const given = ('y' in o ? [o.y] : [o.y2, o.y1]) as [Col] | [Col, Col];
   const [[x, y2, y1], cuts] = o.join ? joined(o.x, ...given) : [[o.x, ...given]];
   const outlines = y1 ? [y2, y1] : [y2];
   const ys = o.fill ? extent(outlines) : undefined;

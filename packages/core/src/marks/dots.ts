@@ -1,5 +1,16 @@
 import { glLayer, program, rgba, webgl } from '../gl.js';
-import type { Col, DotShape, GlLayer, Mark, Prepared, Reach, Resolved, Span, View } from '../types.js';
+import type {
+  Col,
+  DotShape,
+  GlLayer,
+  Mark,
+  NullableCol,
+  Prepared,
+  Reach,
+  Resolved,
+  Span,
+  View,
+} from '../types.js';
 import { base, corners, GLYPHS, num } from './common.js';
 import { solve } from './reach.js';
 import type { Common } from './common.js';
@@ -8,9 +19,9 @@ import { Path } from '../blank.js';
 /** A dot at each point, each with its own radius. */
 export type DotsOptions = Common & {
   /** The x of each point. */
-  x: Col;
+  x: NullableCol;
   /** The y of each point. */
-  y: Col;
+  y: NullableCol;
   /** The radius of each point in CSS pixels: of the circle, or of the circle a glyph's corners lie on. */
   r: Col;
   /** The glyph of every point, on the canvas and on WebGL. Throws on another string. @default 'circle' */
@@ -69,7 +80,7 @@ export const rimOf = ({ ring = 0, shape = 'circle' }: Pick<DotsOptions, 'ring' |
   ring / 2 / nearOf(shape);
 
 export function dots(o: DotsOptions): Mark {
-  const { x, y, r, color, alpha = 1, shape = 'circle' } = o;
+  const { x, y, r, color, alpha = 1, shape = 'circle' } = o as DotsOptions & Record<'x' | 'y', Col>;
   checkShape(shape);
   const n = x.length;
   const unit = corners(shape);

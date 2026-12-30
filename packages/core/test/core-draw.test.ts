@@ -5948,7 +5948,7 @@ test('a gradient under a line or in an area runs as far with a null beside a val
   const x = [0, 2, 4, 6, 8, 10];
   const fill = gradient(1, 0);
   const far = x.map(() => -0.8);
-  const marksOf: [string, (y: number[]) => Mark][] = [
+  const marksOf: [string, (y: (number | null)[]) => Mark][] = [
     ['line', y => line({ x, y, fill, color: RED })],
     ['area', y => area({ x, y, fill, color: RED })],
     ['band, its y2', y2 => area({ x, y1: far, y2, fill, color: RED })],
@@ -5960,10 +5960,13 @@ test('a gradient under a line or in an area runs as far with a null beside a val
       [1, -1],
     ] as Span[])
       for (const [name, make] of marksOf) {
-        const drawn = (gap: unknown) => {
-          const y = [-0.4, -0.6, gap, huge, -0.4, -0.6] as number[];
-          return pixels(windowed({ y: { domain, label: '' }, marks: [make(y)] }).el);
-        };
+        const drawn = (gap: number | null) =>
+          pixels(
+            windowed({
+              y: { domain, label: '' },
+              marks: [make([-0.4, -0.6, gap, huge, -0.4, -0.6])],
+            }).el,
+          );
         const ink = drawn(null);
         expect(drift(ink, drawn(NaN)), `${name} ${huge} ${domain.join()}`).toBe(0);
         if (name !== 'area' && domain[0] < 0)
@@ -5974,9 +5977,7 @@ test('a gradient under a line or in an area runs as far with a null beside a val
 test('nearestOnLine never answers with a row whose y is null, also in the pixel column of one that has a value', () => {
   const { internals } = windowed({
     y: { domain: [-1, 1], label: '' },
-    marks: [
-      line({ x: [0, 5, 5.001, 10], y: [0.5, 0.5, null, 0.5] as number[], color: RED, hit: nearestOnLine }),
-    ],
+    marks: [line({ x: [0, 5, 5.001, 10], y: [0.5, 0.5, null, 0.5], color: RED, hit: nearestOnLine })],
   });
   const [k] = internals.marks();
   expect(internals.hit(50, 25, 20)).toMatchObject({ row: 1, y: 0.5 });
@@ -5987,7 +5988,7 @@ test('nearestOnLine never answers with a row whose y is null, also in the pixel 
     marks: [
       line({
         x: [0, 5, 5.001, 10],
-        y: [-0.5, 0.5, null, 0.5] as number[],
+        y: [-0.5, 0.5, null, 0.5],
         curve: 'step',
         color: RED,
         hit: nearestOnLine,
@@ -6333,6 +6334,24 @@ test('fiveNumbers gives the quartiles of each group, interpolated, without what 
     median: [3, 15, NaN],
     q3: [4, 17.5, NaN],
     max: [5, 20, NaN],
+  });
+});
+
+test('fiveNumbers leaves out a null and an undefined of each group, as NaN', () => {
+  const groups = [
+    [null, 50, 60],
+    [-5, undefined, -3, null],
+    [null, null],
+    [0, null],
+  ];
+  const gaps = groups.map(g => g.map(v => v ?? NaN));
+  expect(plain(fiveNumbers(groups))).toEqual(plain(fiveNumbers(gaps)));
+  expect(plain(fiveNumbers(groups))).toEqual({
+    min: [50, -5, NaN, 0],
+    q1: [52.5, -4.5, NaN, 0],
+    median: [55, -4, NaN, 0],
+    q3: [57.5, -3.5, NaN, 0],
+    max: [60, -3, NaN, 0],
   });
 });
 

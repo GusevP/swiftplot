@@ -1250,7 +1250,7 @@ test('bars are rounded at their value end and blended alike on the canvas and on
 });
 
 test("a blended area's fade reads only its finite values, as its outline does", () => {
-  const draw = (y: number[]) => {
+  const draw = (y: (number | null | undefined)[]) => {
     const el = host();
     plot(el, {
       ...frame,
@@ -1263,16 +1263,16 @@ test("a blended area's fade reads only its finite values, as its outline does", 
   const gapped = draw([0.5, 0.5, NaN, NaN, -0.5, -0.5]);
   expect(gapped.some(p => p[3]! > 0)).toBe(true);
   expect(draw([0.5, 0.5, Infinity, -Infinity, -0.5, -0.5])).toEqual(gapped);
-  expect(draw([0.5, 0.5, null as never, undefined as never, -0.5, -0.5])).toEqual(gapped);
+  expect(draw([0.5, 0.5, null, undefined, -0.5, -0.5])).toEqual(gapped);
   expect(draw([NaN, NaN, NaN, NaN, NaN, NaN]).every(p => p[3] === 0)).toBe(true);
   expect(draw([])).toEqual(draw([NaN, NaN, NaN, NaN, NaN, NaN]));
   const above = draw([0.25, 0.25, NaN, NaN, 0.75, 0.75]);
-  expect(draw([0.25, 0.25, null as never, undefined as never, 0.75, 0.75])).toEqual(above);
+  expect(draw([0.25, 0.25, null, undefined, 0.75, 0.75])).toEqual(above);
   expect(draw([0.25, 0.25, Infinity, -Infinity, 0.75, 0.75])).toEqual(above);
 });
 
 test("a tinted line's fade reads only its finite values, so a missing one never lifts it to zero", () => {
-  const draw = (y: number[]) => {
+  const draw = (y: (number | null | undefined)[]) => {
     const el = host();
     plot(el, {
       ...frame,
@@ -1284,7 +1284,7 @@ test("a tinted line's fade reads only its finite values, so a missing one never 
   };
   const below = draw([-0.25, -0.25, NaN, NaN, -0.75, -0.75]);
   expect(below.some(p => p[3]! > 0)).toBe(true);
-  expect(draw([-0.25, -0.25, null as never, undefined as never, -0.75, -0.75])).toEqual(below);
+  expect(draw([-0.25, -0.25, null, undefined, -0.75, -0.75])).toEqual(below);
   expect(draw([-0.25, -0.25, Infinity, -Infinity, -0.75, -0.75])).toEqual(below);
 });
 

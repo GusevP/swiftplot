@@ -6,11 +6,14 @@ import { navigator } from '../src/features/navigator.js';
 import { rowXs } from '../src/features/rowXs.js';
 import {
   a11y,
+  area,
   bar,
   box,
   candlestick,
   dots,
   errorBars,
+  lastDot,
+  line,
   linked,
   log,
   loupe,
@@ -18,14 +21,17 @@ import {
   time,
   tooltip,
 } from '../src/index.js';
-import type { Axis, Link, Mark, Options, SyncMember, TooltipOptions } from '../src/index.js';
+import type { Axis, Link, Mark, NullableCol, Options, SyncMember, TooltipOptions } from '../src/index.js';
 import { BLUE, RED, drift, windowed } from './core-support.js';
 import { host, hover, loupeTexts, stripOf, tipLines } from './helpers.js';
 import { groupOf, said } from './keyboard.js';
 
 const SIZE = 100;
 /** A column of these values, its nulls standing for the gap, then as many missing rows as put its mark on WebGL. */
-type Columns = (...values: (number | null)[]) => number[];
+type Columns = {
+  (...values: number[]): number[];
+  (...values: (number | null)[]): (number | null)[];
+};
 const columnsOf =
   (gap: unknown, rows: number): Columns =>
   (...values) => {
@@ -49,7 +55,7 @@ const MARKS: [name: string, marks: (c: Columns) => Mark[], unseen?: true][] = [
   ['dots, y', c => [dots({ x: c(...X), y: c(...cut(Y)), r: c(...R), ...a })]],
   ['dots, x', c => [dots({ x: c(...cut(X)), y: c(...Y), r: c(...R), ...a })]],
   ['dots, the first of both', c => [dots({ x: c(...cut(X, 0)), y: c(...cut(Y, 0)), r: c(...R), ...a })]],
-  ['dots, r', c => [dots({ x: c(...X), y: c(...Y), r: c(...cut(R)), ...a })], true],
+  ['dots, r', c => [dots({ x: c(...X), y: c(...Y), r: c(...cut(R)) as number[], ...a })], true],
   ['dots of a glyph, y', c => [dots({ x: c(...X), y: c(...cut(Y)), r: c(...R), shape: 'star', ...a })]],
   ['bars, y', c => [bar({ x1: c(...X), x2: c(3, 5, 7, 9), y: c(...cut(Y)), text, ...a })], true],
   [
@@ -313,7 +319,7 @@ for (const webgl of [false, true])
         for (const dodge of webgl ? [undefined] : [undefined, 'd'])
           for (const [places, values, sum] of webgl ? PILES.slice(0, 2) : PILES) {
             const name = `${lying} ${dodge} ${places.join()} ${values.join()}`;
-            const shown = (lay: (i: number) => [at: number[], value: number[]]) => {
+            const shown = (lay: (i: number) => [at: (number | null)[], value: (number | null)[]]) => {
               const marks = [a, b].map((own, i) => {
                 const [at, value] = lay(i);
                 const columns = lying ? { x: value, y: at, horizontal: true } : { x: at, y: value };
@@ -337,7 +343,7 @@ for (const webgl of [false, true])
   );
 
 test('a bar on a row whose place is missing in another of its stack starts at 0, and the axis ends at the bars drawn', () => {
-  for (const gap of [null, NaN] as unknown as number[])
+  for (const gap of [null, NaN])
     for (const lying of [false, true]) {
       const [low, high] = [
         [gap, 2],
@@ -376,9 +382,10 @@ test("the loupe's caption writes a date alone beside a place of null, as beside 
   const day = (i: number) => new Date(2026, 0, 1 + i).getTime();
   const zones = [{ utc: false }, { timeZone: 'America/New_York' }];
   expect(new Date(0).getHours()).not.toBe(0);
-  const caption = (axis: object, rows: number, at: number, gap: unknown, make: (x: number[]) => Mark) => {
-    const x = Array.from({ length: rows }, (_, i) => day(i));
-    x[at] = gap as number;
+  type Places = (number | null)[];
+  const caption = (axis: object, rows: number, at: number, gap: number | null, make: (x: Places) => Mark) => {
+    const x: Places = Array.from({ length: rows }, (_, i) => day(i));
+    x[at] = gap;
     const { el, internals } = windowed({
       x: time({ label: '', ...axis }),
       marks: [make(x)],
@@ -387,10 +394,10 @@ test("the loupe's caption writes a date alone beside a place of null, as beside 
     hover(el, internals.xPx(day(1)), internals.yPx(0.5));
     return loupeTexts(el)[0];
   };
-  const ones = (x: number[], v: number) => new Float64Array(x.length).fill(v);
+  const ones = (x: Places, v: number) => new Float64Array(x.length).fill(v);
   const makers = [
-    (x: number[]) => dots({ x, y: ones(x, 0.5), r: ones(x, 4), color: RED }),
-    (x: number[]) => bar({ x, y: ones(x, 0.8), dodge: 'd', width: 864e5, color: RED }),
+    (x: Places) => dots({ x, y: ones(x, 0.5), r: ones(x, 4), color: RED }),
+    (x: Places) => bar({ x, y: ones(x, 0.8), dodge: 'd', width: 864e5, color: RED }),
   ];
   for (const axis of zones)
     for (const make of makers)
@@ -465,7 +472,7 @@ test('a null written over a column shows as a gap in the next view, and a number
   const y: (number | null)[] = [0.4, null, 0.5];
   const { el, chart } = windowed({
     ...fixed,
-    marks: [dots({ x: [2, 4, 6], y: y as number[], r: [6, 6, 6], color: RED })],
+    marks: [dots({ x: [2, 4, 6], y, r: [6, 6, 6], color: RED })],
   });
   const inks = (values: number[]) =>
     ink(
@@ -481,39 +488,37 @@ test('a null written over a column shows as a gap in the next view, and a number
 });
 
 test('a dot with a null takes no room beside the plot', () => {
-  const margins = (x: unknown, y: unknown) =>
+  const margins = (x: number | null, y: number | null) =>
     windowed({
       margin: {},
       x: { domain: [0, 10], label: '' },
       y: { domain: [0, 1], label: '' },
-      marks: [dots({ x: [x, 5] as number[], y: [y, 0.5] as number[], r: [30, 3], color: RED })],
+      marks: [dots({ x: [x, 5], y: [y, 0.5], r: [30, 3], color: RED })],
     }).internals.margin();
   for (const [x, y] of [
     [null, 0.5],
     [5, null],
     [null, 0],
     [0, null],
-  ]) {
+  ] as const) {
     expect(margins(x, y)).toEqual(margins(x ?? NaN, y ?? NaN));
     expect(margins(x, y)).not.toEqual(margins(x ?? 0, y ?? 0));
   }
 });
 
 test('the navigator leaves out a dot with a null among more dots than pixels', () => {
-  const strip = (gap: unknown, at: 'x' | 'y') => {
+  const strip = (gap: number | null, at: 'x' | 'y') => {
     const n = 2000;
     const c = {
-      x: Array.from({ length: n }, (_, i) => (i ? 5 + i / n : 2) as unknown),
-      y: Array.from({ length: n }, (_, i) => (i ? 0.5 : -0.9) as unknown),
+      x: Array.from({ length: n }, (_, i) => (i ? 5 + i / n : 2) as number | null),
+      y: Array.from({ length: n }, (_, i) => (i ? 0.5 : -0.9) as number | null),
     };
     c[at][0] = gap;
     const { el } = windowed({
       ...fixed,
       width: 200,
       height: 200,
-      marks: [
-        dots({ ...(c as { x: number[]; y: number[] }), r: Array.from({ length: n }, () => 3), color: RED }),
-      ],
+      marks: [dots({ ...c, r: Array.from({ length: n }, () => 3), color: RED })],
       use: [navigator()],
     });
     return ink(stripOf(el)!);
@@ -526,8 +531,8 @@ test('the navigator leaves out a dot with a null among more dots than pixels', (
 
 test('the navigator leaves out a candle with a null among more candles than pixels', () => {
   const n = 2000;
-  const strip = (gap: unknown, key: 'x' | 'open' | 'high' | 'low' | 'close') => {
-    const of = (first: number, rest: (i: number) => number) =>
+  const strip = (gap: number | null, key: 'x' | 'open' | 'high' | 'low' | 'close') => {
+    const of = (first: number, rest: (i: number) => number): (number | null)[] =>
       Array.from({ length: n }, (_, i) => (i ? rest(i) : first));
     const c = {
       x: of(2, i => 5 + i / n),
@@ -536,7 +541,7 @@ test('the navigator leaves out a candle with a null among more candles than pixe
       low: of(-0.9, () => 0.2),
       close: of(-0.5, () => 0.5),
     };
-    c[key][0] = gap as number;
+    c[key][0] = gap;
     const { el } = windowed({
       ...fixed,
       width: 200,
@@ -554,11 +559,11 @@ test('the navigator leaves out a candle with a null among more candles than pixe
 
 test('a null place of a box or a candle leaves the axis to the others', () => {
   const makers = [
-    (x: number[]) => {
+    (x: (number | null)[]) => {
       const v = x.map(() => 0.5);
       return box({ x, min: v, q1: v, median: v, q3: v, max: v, width: 1, color: RED });
     },
-    (x: number[]) => {
+    (x: (number | null)[]) => {
       const v = x.map(() => 0.5);
       return candlestick({ x, open: v, high: v, low: v, close: v, width: 1, color: RED });
     },
@@ -581,9 +586,9 @@ test('a null place of a box or a candle leaves the axis to the others', () => {
         [null, null],
         [0, 1],
       ],
-    ])
+    ] as [x: (number | null)[], domain: number[]][])
       expect(
-        windowed({ x: { domain: 'data', label: '' }, marks: [make(x as number[])] }).internals.domain().x,
+        windowed({ x: { domain: 'data', label: '' }, marks: [make(x)] }).internals.domain().x,
         String(x),
       ).toEqual(domain);
 });
@@ -598,7 +603,7 @@ test('a chart linked by its rows finds the row of a key beside rows whose place 
       const link: Link = { join: m => ((member = m), () => {}), send() {}, show() {}, by };
       const { internals } = windowed({
         x,
-        marks: [dots({ x: [null, null, 0, 1] as number[], y: [0.4, 0.4, 0.5, 0.6], r: [4, 4, 4, 4], ...a })],
+        marks: [dots({ x: [null, null, 0, 1], y: [0.4, 0.4, 0.5, 0.6], r: [4, 4, 4, 4], ...a })],
         use: [linked(link, { mode })],
       });
       // On the log x a place of 0 is the value 1.
@@ -610,7 +615,10 @@ test('a chart linked by its rows finds the row of a key beside rows whose place 
 });
 
 test('a lying bar with a null edge is in no category', () => {
-  const [y1, y2] = [[null, 0.6, 1.6] as number[], [0.4, null, 2.4] as number[]];
+  const [y1, y2] = [
+    [null, 0.6, 1.6],
+    [0.4, null, 2.4],
+  ];
   expect([...(rowXs(bar({ y1, y2, x: [1, 2, 3], color: RED }), true) as Float64Array)]).toEqual([
     NaN,
     NaN,
@@ -620,9 +628,9 @@ test('a lying bar with a null edge is in no category', () => {
 
 test("mount() titles a bar's time the same beside a row of null as beside one of NaN", () => {
   const [DAY, noon] = [864e5, Date.UTC(2026, 0, 1, 12)];
-  const lines = (gap: unknown) => {
+  const lines = (gap: number | null) => {
     const el = host();
-    const ends = (by: number) => [noon + by, noon + DAY + by, gap] as number[];
+    const ends = (by: number) => [noon + by, noon + DAY + by, gap];
     mount(el, {
       width: 200,
       height: 100,
@@ -637,4 +645,51 @@ test("mount() titles a bar's time the same beside a row of null as beside one of
   };
   expect(lines(NaN).length).toBeGreaterThan(0);
   expect(lines(null)).toEqual(lines(NaN));
+});
+
+test('each column a null is missing in takes null and undefined by its type; the x of a line and an area and the radii take numbers', () => {
+  const color = RED;
+  const x: readonly number[] = [2, 4];
+  const holed: readonly (number | null | undefined)[] = [1, undefined];
+  const columns: NullableCol[] = [
+    new Float32Array([1, 2]),
+    new Float64Array([1, 2]),
+    [1, 2],
+    [1, null] satisfies (number | null)[],
+    holed,
+  ];
+  for (const c of columns)
+    for (const mark of [
+      line({ x, y: c, color }),
+      area({ x, y: c, color }),
+      area({ x, y: c, stack: 's', color }),
+      area({ x, y1: c, y2: c, color }),
+      dots({ x: c, y: c, r: x, color }),
+      ticks({ x: c, y: c, size: 4, color }),
+      bar({ x1: c, x2: c, y: c, textAt: c, color }),
+      bar({ x: c, y1: c, y2: c, color }),
+      bar({ x: c, y: c, stack: 's', color }),
+      bar({ x: c, y: c, dodge: 'd', color }),
+      errorBars({ x: c, y1: c, y2: c, point: c, color }),
+      errorBars({ y: c, x1: c, x2: c, color }),
+      box({ x: c, min: c, q1: c, median: c, q3: c, max: c, color }),
+      candlestick({ x: c, open: c, high: c, low: c, close: c, color }),
+    ])
+      expect(mark.points, mark.type).toBe(2);
+  expect(lastDot({ x, y: holed, color }).channels.y[0]).toEqual([1]);
+  // @ts-expect-error a line's x has no gaps
+  line({ x: holed, y: x, color });
+  // @ts-expect-error an area's x has no gaps
+  area({ x: holed, y: x, color });
+  // @ts-expect-error a radius is a number
+  dots({ x, y: x, r: holed, color });
+});
+
+test('undefined in a column draws as NaN does', () => {
+  for (const [name, make] of [...MARKS, ...TICKS]) {
+    const of = (gap: unknown) => read(make(columnsOf(gap, 0)), fixed, false, 'nearest');
+    const [missing, none] = [of(undefined), of(NaN)];
+    expect(missing.rest, name).toEqual(none.rest);
+    expect(drift(missing.inks[0]!, none.inks[0]!), name).toBe(0);
+  }
 });

@@ -3,7 +3,7 @@ import { annotate, CROWD, turned, type Crowd } from '../labels.js';
 import { glLayer, rgba, webgl } from '../gl.js';
 import { inkOn, painter, paintedAt, stops, type Paint } from '../paint.js';
 import { bands, spacing, stack } from '../transforms.js';
-import type { Col, Hit, Label, Mark, MarkColumns, Prepared, View } from '../types.js';
+import type { Col, Hit, Label, Mark, MarkColumns, NullableCol, Prepared, View } from '../types.js';
 import { base, inside, middle, num, stackKey, toBox, upTo, widthOf } from './common.js';
 import type { Common } from './common.js';
 import { barsDrawn, hoverColorOf, movePick, pickedRow } from './hovered.js';
@@ -45,7 +45,7 @@ export type BarOptions = Common & {
    * Where each row's label stands along the value axis in data units, such as the far end of its error bar; a row whose
    * place is missing or not beyond its bar's end, and a stack of more than one bar, writes at the bar's end.
    */
-  textAt?: Col;
+  textAt?: NullableCol;
   /**
    * `'drop'`: of two labels that meet, the lower is left out, as on 0.17. Left out, the labels of every bar of the chart
    * laid in a stack or a dodge are all level, all turned -90 (upright bars only) or none, as their slots allow; with
@@ -70,32 +70,32 @@ export type BarOptions = Common & {
     | ((
         | {
             /** One end of each bar along x, in data units. */
-            x1: Col;
+            x1: NullableCol;
             /** The other end of each bar along x. */
-            x2: Col;
+            x2: NullableCol;
           }
         | {
             /** Where each bar ends along x; it starts at zero. */
-            x: Col;
+            x: NullableCol;
           }
       ) &
         (
           | {
               /** One end of each bar along y, in data units. */
-              y1: Col;
+              y1: NullableCol;
               /** The other end of each bar along y. */
-              y2: Col;
+              y2: NullableCol;
             }
           | {
               /** Where each bar ends along y; it starts at zero. */
-              y: Col;
+              y: NullableCol;
             }
         ) & { stack?: never; dodge?: never; width?: never })
     | ({
         /** The place of each bar's category on a band axis; with `horizontal`, each bar's value. */
-        x: Col;
+        x: NullableCol;
         /** Each bar's value; with `horizontal`, the place of each bar's category on a band axis. */
-        y: Col;
+        y: NullableCol;
         /** How much of the category axis the bars of one place take together, in data units. @default 0.8 */
         width?: number;
       } & (
@@ -141,7 +141,7 @@ type Said = {
   from?: Col;
   on?: { k: Uint32Array; members: BarOptions[] };
   rotate?: number;
-  cap?: Col;
+  cap?: NullableCol;
   drop?: 'drop';
   format?: (value: number) => string;
 };
@@ -335,12 +335,13 @@ const laidIn = (
 
 // A bound left out is zero throughout, which needs no column.
 type Bounds = { x1?: Col; x2: Col; y1?: Col; y2: Col };
-const bounds = (o: BarOptions): Bounds => ({
-  x1: 'x' in o ? undefined : o.x1,
-  x2: 'x' in o ? o.x : o.x2,
-  y1: 'y' in o ? undefined : o.y1,
-  y2: 'y' in o ? o.y : o.y2,
-});
+const bounds = (o: BarOptions) =>
+  ({
+    x1: 'x' in o ? undefined : o.x1,
+    x2: 'x' in o ? o.x : o.x2,
+    y1: 'y' in o ? undefined : o.y1,
+    y2: 'y' in o ? o.y : o.y2,
+  }) as Bounds;
 
 // The gap and the cap come off a bar's thickness: its width, or its height when it lies down.
 export const lies = (o: BarOptions) => !!o.horizontal || ('x' in o && !('y' in o));

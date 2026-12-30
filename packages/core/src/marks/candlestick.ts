@@ -1,5 +1,5 @@
 import { glLayer, webgl } from '../gl.js';
-import type { Col, Mark, MarkColumns, Prepared, View } from '../types.js';
+import type { Col, Mark, MarkColumns, NullableCol, Prepared, View } from '../types.js';
 import { base, ends, inside, num } from './common.js';
 import type { Common } from './common.js';
 import { columns, focused, gpuRows, type Part } from './rects.js';
@@ -8,15 +8,15 @@ import { Path } from '../blank.js';
 /** A candle per x: a wick from low to high and a body from open to close. */
 export type CandlestickOptions = Common & {
   /** Where each candle stands along x. */
-  x: Col;
+  x: NullableCol;
   /** One end of the body. */
-  open: Col;
+  open: NullableCol;
   /** The top of the wick. */
-  high: Col;
+  high: NullableCol;
   /** The bottom of the wick. */
-  low: Col;
+  low: NullableCol;
   /** The other end of the body; below `open`, the candle takes the `down` colour. */
-  close: Col;
+  close: NullableCol;
   /** The body's width in x units, so 0.6 on a band axis is 60% of the category. @default 0.6 */
   width?: number;
   /** The colour of a candle whose close is not below its open; `color` unless given. */
@@ -82,7 +82,16 @@ const boxes: NonNullable<Mark['boxes']> = (view, columns, options) => {
 };
 
 export function candlestick(o: CandlestickOptions): Mark {
-  const { x, open, high, low, close, color, alpha = 1, width = 0.6 } = o;
+  const {
+    x,
+    open,
+    high,
+    low,
+    close,
+    color,
+    alpha = 1,
+    width = 0.6,
+  } = o as CandlestickOptions & Record<'x' | 'open' | 'high' | 'low' | 'close', Col>;
   const n = x.length;
   const inks = [o.up ?? color, o.down ?? color];
   const falls = (i: number) => close[i]! < open[i]!;

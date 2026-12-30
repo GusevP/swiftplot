@@ -117,7 +117,8 @@ into series, one mark each.
 A `null` among the values of `line()` and `area()`, or in a column of `dots()`, `ticks()`, `bar()`, `errorBars()`,
 `box()` and `candlestick()`, is a missing value, as `NaN` is, and not a 0. A row of these with a place, a value or an
 end missing draws nothing, answers no pointer and adds nothing to a stack. In the list of a `rule()` or as an end of a
-`zone()` a `null` is 0. The optional columns only fall back: an error bar with no
+`zone()` a `null` is 0. In TypeScript these columns take `(number | null)[]`, or `NullableCol` from `swiftplot`; the `x`
+of a line or an area and the radii of `dots()` take numbers alone. The optional columns only fall back: an error bar with no
 `point` reports the middle of its ends, and a bar with no `textAt` has its label at its own end.
 
 A line or an area needs `x` finite and ascending: neither `null` nor `NaN` is a gap there. A `y` that is
@@ -632,7 +633,8 @@ Some data needs shaping before a mark takes it. These plain functions do it:
   each `area` or `bar` the same `stack` id instead: the chart does not restack layers given as `y1` and `y2`, so with
   `stack()` call it again in `onHiddenChange` on the series still shown. Either way negative values stack downwards;
   with an id a tooltip and `onClick` report a layer's own value.
-- `fiveNumbers(groups)` gives the columns a `box` takes. The whiskers go to the minimum and the maximum: leave
+- `fiveNumbers(groups)` gives the columns a `box` takes. A `null`, `NaN` or an infinite value is left
+  out of its group. The whiskers go to the minimum and the maximum: leave
   outliers out and draw them with `dots`.
 - `fromTree(tree)` and `fromLinks(links)` turn nested objects and a list of links into the columns of a treemap,
   a sunburst or a sankey.

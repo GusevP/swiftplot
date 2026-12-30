@@ -2024,7 +2024,7 @@ test.each([
     const v = STEPS.map(r => ({ ...r, s: 'v', v: r.t in gaps ? null : r.v }));
     const w = [0.5, 2.5, 3.5].map((t, i) => ({ t, s: 'w', v: 5 + i }));
     const of = (label: string, rows: { t: number; v: number | null }[]) =>
-      line({ ...STEP_LINE, label, x: rows.map(r => r.t), y: rows.map(r => r.v) as number[] });
+      line({ ...STEP_LINE, label, x: rows.map(r => r.t), y: rows.map(r => r.v) });
     const lone = 'hidden' in more || _name.startsWith('two') ? [] : ['v'];
     const link = [sync(), sync()];
     const sent = link.map(l => heard(l));

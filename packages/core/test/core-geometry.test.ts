@@ -1972,7 +1972,7 @@ test('geometry() has no point where a line or an area has null in y, as where it
   };
   const common = { x, label: 'a', color: RED };
   const flat = x.map(() => 1);
-  const marksOf: [string, (y: number[]) => Mark][] = [
+  const marksOf: [string, (y: (number | null)[]) => Mark][] = [
     ['line', y => line({ ...common, y })],
     ['joined line', y => line({ ...common, y, join: true })],
     ['area', y => area({ ...common, y })],
@@ -1980,7 +1980,7 @@ test('geometry() has no point where a line or an area has null in y, as where it
     ['band, its y2', y2 => area({ ...common, y1: flat, y2 })],
     ['band, its y1', y1 => area({ ...common, y1, y2: flat })],
   ];
-  const column = (gap: unknown) => [gap, 2, gap, 0, gap] as number[];
+  const column = (gap: number | null) => [gap, 2, gap, 0, gap];
   for (const [name, make] of marksOf)
     for (const y of [bare([-1, 10]), bare([10, -1])]) {
       const missing = read(make(column(null)), y);
@@ -1993,10 +1993,8 @@ test('geometry() has no point where a line or an area has null in y, as where it
     }
   const both = read(area({ ...common, y1: column(null), y2: column(null) }), bare([-1, 10]));
   expect(both.items.map(k => k.row)).toEqual([1, 3]);
-  expect(
-    read(line({ ...common, y: x.map(() => null) as unknown as number[] }), bare([-1, 10])).items,
-  ).toEqual([]);
-  const stacked = (gap: unknown) =>
+  expect(read(line({ ...common, y: x.map(() => null) }), bare([-1, 10])).items).toEqual([]);
+  const stacked = (gap: number | null) =>
     read(area({ ...common, y: column(gap), stack: 's' }), bare([-1, 10])).items;
   expect(stacked(null)).toEqual(stacked(NaN));
   expect(stacked(null)).toHaveLength(5);

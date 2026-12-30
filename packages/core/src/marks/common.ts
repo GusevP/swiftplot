@@ -1,5 +1,5 @@
 import { extent as bounds } from '../scale.js';
-import type { Col, DotShape, Edge, Mark, View } from '../types.js';
+import type { Col, DotShape, Edge, Mark, NullableCol, View } from '../types.js';
 
 export type Common = {
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -136,7 +136,7 @@ export const stackKey = (type: string, o: { yAxis?: 'y' | 'y2'; stack?: string }
   `${type}:stack:${o.yAxis ?? 'y'}:${o.stack}`;
 
 /** Row i of a column: null reads as NaN, where arithmetic would make it 0. */
-export const num = (c: Col, i: number) => c[i] ?? NaN;
+export const num = (c: NullableCol, i: number) => c[i] ?? NaN;
 
 /** The least and the greatest finite x, or Infinity and -Infinity when there is none. */
 export function ends(x: Col): [number, number] {

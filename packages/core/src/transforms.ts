@@ -1,4 +1,4 @@
-import type { Col, Span } from './types.js';
+import type { Col, NullableCol, Span } from './types.js';
 
 /**
  * The bin that counts a value, among ascending edges: it holds its lower edge, and the last bin also its upper one. -1
@@ -126,15 +126,17 @@ export function bands(
 
 /**
  * The five numbers a box plot draws, for each group of values: minimum, quartiles and maximum.
- * Quartiles are interpolated between the two nearest values; NaN and infinite values are left out,
- * and a group with nothing left gives NaN, which draws nothing.
+ * Quartiles are interpolated between the two nearest values; null, NaN and infinite values are
+ * left out, and a group with nothing left gives NaN, which draws nothing.
  * @param groups The values of each group, one box per group.
  */
-export function fiveNumbers(groups: Col[]) {
+export function fiveNumbers(groups: NullableCol[]) {
   const column = () => new Float64Array(groups.length);
   const [min, q1, median, q3, max] = [column(), column(), column(), column(), column()];
   groups.forEach((group, g) => {
-    const v = Float64Array.from(group).filter(Number.isFinite).sort();
+    const v = Float64Array.from(group, v => v ?? NaN)
+      .filter(Number.isFinite)
+      .sort();
     const quantile = (p: number) => {
       const at = (v.length - 1) * p;
       const [a, b, t] = [v[Math.floor(at)]!, v[Math.ceil(at)]!, at % 1];

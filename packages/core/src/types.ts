@@ -4,6 +4,8 @@ import type { GeometryKind } from './features/geometry.js';
 import type { TooltipSeries } from './features/tooltip.js';
 
 export type Col = ArrayLike<number>;
+/** A column in which `null` and `undefined` are missing values, as `NaN` is. */
+export type NullableCol = ArrayLike<number | null | undefined>;
 export type MarkColumns = { readonly value: Col; readonly [name: string]: Col | undefined };
 
 /** Device pixels: px = ox + x * kx, py = oy - y * ky. left/top/width/height is the plot rectangle. */
