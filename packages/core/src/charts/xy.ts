@@ -24,7 +24,7 @@ import { sharedZero } from '../scales/sharedZero.js';
 import { cumulate, spacing } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
-import type { Axis, Col, Mark } from '../types.js';
+import type { Axis, Col, Internals, Mark } from '../types.js';
 import {
   BY_X,
   dates,
@@ -458,16 +458,21 @@ function nearestX(ys: Series[], v: number): number | undefined {
 function steppedX(ys: Series[], v: number): number | undefined {
   let [held, first]: (number | undefined)[] = [];
   for (const { x } of ys) {
-    const [from, to] = [x[0], x[x.length - 1]];
-    if (from === undefined || to === undefined) continue;
-    // A pointer on a row's own x can come back from its pixel a few ulps short of it.
-    const slack = 1e-12 * to - 1e-12 * from + 8 * Number.EPSILON * Math.max(Math.abs(from), Math.abs(to));
-    const own = x[upTo(x, v + slack) - 1];
+    const from = x[0];
+    if (from === undefined) continue;
+    const own = x[upTo(x, v) - 1];
     if (own !== undefined && (held === undefined || own > held)) held = own;
     if (first === undefined || from < first) first = from;
   }
   return held ?? first;
 }
+
+/**
+ * How far short of a row's x a pointer on it can come back from its pixel: ulps of the greatest x on the canvas. A spec
+ * whose `use` was picked over may have no chart.
+ */
+const slackOf = (chart?: Internals) =>
+  chart ? 8 * Number.EPSILON * Math.hypot(chart.xValue(0), chart.xValue(chart.size().width)) : 0;
 
 /** The ids with the last stack first, those of a stack kept in its order: lying bars turned over stand bottom-up. */
 function turned(ids: string[], stackOf: (id: string, i: number) => string): string[] {
@@ -895,7 +900,8 @@ export function xy(
       rowKey: v => {
         // A band's boundary is the category on its right, as its title and its bars read it.
         if (column) return categories.length ? categoryAt(categories, v)[0] : undefined;
-        return (stepped ? steppedX : nearestX)(cmp ? ys.slice(0, 1) : ys, v);
+        const read = cmp ? ys.slice(0, 1) : ys;
+        return stepped ? steppedX(read, v + slackOf(ref.chart)) : nearestX(read, v);
       },
       value: (v, axis, observed) => {
         if (axis === 'y' && ay.categories) return bandTitle(ay.categories, v);
@@ -985,7 +991,7 @@ export function xy(
       gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
     };
-    const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
+    const ref = memo<{ current?: Text; chart?: Internals }>('tooltip', [], () => ({}));
 
     const axesOf = <T extends { axes?: 'x' | 'y' | 'xy' }>(f: T | false, own?: 'y' | 'xy') =>
       f && own && !f.axes ? { ...f, axes: own } : f;
@@ -1144,6 +1150,11 @@ export function xy(
           features.table && said.mode === 'x' ? readX(true) : undefined,
           placing?.feature,
         );
+        if (rowed)
+          drawn.unshift(chart => {
+            ref.chart = chart;
+            return { destroy() {} };
+          });
         if (features.brush)
           drawn.push(
             brush({

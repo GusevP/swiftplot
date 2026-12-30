@@ -1637,6 +1637,95 @@ test("a pointer the app puts on a row's x reads that row's step, whatever the pi
     }
 });
 
+test('steps with a row far outside the view read the step under the pointer, and send its key', () => {
+  const link = sync();
+  const got: unknown[] = [];
+  link.join(m => got.push(m));
+  const read = (data: object[], domain: number[], x: number) => {
+    const { el, chart } = stepChart(ROW_KINDS[0], { data, xAxis: { domain }, sync: link });
+    hover(el, chart.xPx(x), 50);
+    return [tipRows(el)![1], (got.at(-1) as { key: number }).key];
+  };
+  const far = [0, 1, 2, 1e12].map((t, v) => ({ t, v }));
+  for (const domain of [
+    [0, 2],
+    [2, 0],
+  ])
+    expect([0, 0.25, 0.999, 1, 2].map(x => read(far, domain, x))).toEqual([
+      ['v: 0', 0],
+      ['v: 0', 0],
+      ['v: 0', 0],
+      ['v: 1', 1],
+      ['v: 2', 2],
+    ]);
+  const ends = [0, 1e12].map((t, v) => ({ t, v }));
+  expect([1e12 - 9, 1e12 - 1, 1e12].map(x => read(ends, [1e12 - 10, 1e12 + 10], x))).toEqual([
+    ['v: 0', 0],
+    ['v: 0', 0],
+    ['v: 1', 1e12],
+  ]);
+});
+
+test("a pointer on the x of a series' only row reads it beside a series of a wide range, the app's or a link's", () => {
+  for (const [from, to, only] of [
+    [-20, 40, 1],
+    [40, -20, 1],
+    [-10, 10, 0.3],
+    [-100, 100, 5],
+  ] as const)
+    for (const beyond of [[], [1e12]])
+      for (const width of [97, 101, 233, 307])
+        for (const left of [0, 7.3, 60]) {
+          const [lo, hi] = [Math.min(from, to), Math.max(from, to)];
+          const data = [
+            ...[lo, only - 0.1, only + 0.1, hi, ...beyond].map(t => ({ t, s: 'a', v: 1 })),
+            { t: only, s: 'b', v: 2 },
+          ];
+          const link = sync();
+          const { el, c } = stepChart(ROW_KINDS[0], {
+            data,
+            y: 'v',
+            series: 's',
+            width,
+            margin: { left, right: 0 },
+            xAxis: { domain: [from, to] },
+            sync: link,
+          });
+          const what = `${from} ${to} ${beyond.length} ${width} ${left}`;
+          c.update({ pointer: { x: only } });
+          expect(tipRows(el)![0], what).toBe(String(only));
+          c.update({ pointer: { x: only - 0.001 } });
+          expect(tipRows(el)![0], what).not.toBe(String(only));
+          c.update({ pointer: null });
+          link.send(() => {}, { x: only });
+          expect(tipRows(el)![0], what).toBe(String(only));
+        }
+});
+
+test('a spec of steps reads the step under the pointer, with its tooltip alone too', () => {
+  const spec = lineChart.spec({ ...BOX, data: STEPS, x: 't', y: 'v', curve: 'step' });
+  for (const use of [spec.use!, spec.use!.filter(f => kindsOf(f).includes('tooltip'))]) {
+    const el = host();
+    let chart!: Internals;
+    plot(el, { ...spec, use: [...use, c => ((chart = c), { destroy() {} })] });
+    hover(el, chart.xPx(2.7), 50);
+    expect(tipRows(el)).toEqual(['2', 'v: 35']);
+  }
+});
+
+test('dense steps read the row the pointer is put on, whole and zoomed in', () => {
+  const from = Date.UTC(2026, 0, 1);
+  const data = Array.from({ length: 5000 }, (_, v) => ({ t: from + v, v }));
+  const { el, c } = stepChart(ROW_KINDS[0], { data, width: 97 });
+  for (const view of [undefined, { x: [from + 990, from + 1010] }]) {
+    c.update({ view });
+    for (let v = 991; v < 1010; v++) {
+      c.update({ pointer: { x: from + v } });
+      expect(tipRows(el)![1]!.replace(/\D/g, ''), String(v)).toBe(String(v));
+    }
+  }
+});
+
 test('steps of series on rows of their own read at the last row of any at or before the pointer', () => {
   const data = [
     { t: 1, s: 'a', v: 1 },
