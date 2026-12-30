@@ -5128,6 +5128,44 @@ test("tooltip interval on a lineChart: to alone reads the same in the box and th
   });
 });
 
+test('lineChart on a turned y2 has its labels at their values, and the grid stays that of y', () => {
+  const drawn = (domain: [number, number]) => {
+    const el = host();
+    const onLayout = vi.fn();
+    lineChart(el, {
+      data: [0, 1, 2].map(x => ({ x, a: 0, b: 0 })),
+      x: 'x',
+      y: 'a',
+      y2: 'b',
+      width: 300,
+      height: 220,
+      margin: { top: 10, right: 50, bottom: 10, left: 50 },
+      animate: false,
+      legend: false,
+      yAxis: { domain: [0, 3], step: 1 },
+      y2Axis: { domain },
+      onLayout,
+    });
+    const root = el.firstElementChild!;
+    const corner = root.getBoundingClientRect();
+    const labels = [...root.querySelector(':scope > div')!.children]
+      .map(d => ({ text: d.textContent!, box: d.getBoundingClientRect() }))
+      .filter(d => d.text && d.box.left - corner.left >= 250)
+      .map(({ text, box }) => ({ text, y: (box.top + box.bottom) / 2 - corner.top }));
+    // Between the ends, where the lines at zero of both series are.
+    const grid = Array.from({ length: 190 }, (_, i) => i + 15).filter(y => pixel(el, 75, y)[3]! > 0);
+    return { labels, grid, layout: onLayout.mock.lastCall![0] as Layout };
+  };
+  const [up, down] = [drawn([0, 100]), drawn([100, 0])];
+  expect(down.labels.map(l => l.text)).toEqual(up.labels.map(l => l.text).reverse());
+  expect(down.labels.length).toBeGreaterThan(5);
+  for (const { text, y } of down.labels)
+    expect(Math.abs(y - down.layout.yPx!(+text, 'y2')), text).toBeLessThanOrEqual(1);
+  expect(down.layout.yPx!(100, 'y2')).toBeGreaterThan(down.layout.yPx!(0, 'y2'));
+  expect(down.grid.length).toBeGreaterThan(0);
+  expect(down.grid).toEqual(up.grid);
+});
+
 test('lineChart on turned axes writes the ticks of the ascending ones, mirrored in the plot', () => {
   const margin = { top: 20, right: 40, bottom: 30, left: 50 };
   const [width, height] = [450, 250];

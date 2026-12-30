@@ -258,8 +258,8 @@ export function columns(
   for (let i = from; i < to; i++) {
     const p = ox + x[i]! * kx;
     const c = Math.round(p);
-    const v = oy - y[i]! * ky;
-    if (!Number.isFinite(v) || (also && !Number.isFinite(oy - also[i]! * ky))) {
+    const v = oy - ky * (y[i] ?? NaN);
+    if (!Number.isFinite(v) || (also && !Number.isFinite(oy - ky * (also[i] ?? NaN)))) {
       cut = true;
       bridged = false;
       continue;

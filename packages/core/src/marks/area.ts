@@ -78,7 +78,10 @@ function shape(o: AreaOptions, lower: boolean): Mark {
   return {
     ...base('area', o, [o.x], [given[1] ?? (o.x.length ? [0] : []), given[0]], [o.x]),
     oneShape: true,
-    rows: { x: o.x, at: i => ({ y1: given[1]?.[i] ?? 0, y2: given[0][i]!, band: !!given[1] }) },
+    rows: {
+      x: o.x,
+      at: i => ({ y1: given[1] ? (given[1][i] ?? NaN) : 0, y2: given[0][i] ?? NaN, band: !!given[1] }),
+    },
     sampleAtX(v, straight) {
       // A step line holds its last value, but the fill ends at the last x.
       if (v > x[x.length - 1]!) return undefined;

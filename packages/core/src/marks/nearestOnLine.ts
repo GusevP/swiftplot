@@ -22,7 +22,7 @@ export const nearestOnLine: LineHit = (
   const rowOf = (k: number, ey?: number) => {
     let at = c.start[k]!;
     for (let i = at; i < c.start[k + 1]!; i++) {
-      const v = oy - y[i]! * ky;
+      const v = oy - (y[i] ?? NaN) * ky;
       if (!Number.isFinite(v)) break;
       if (v === ey) return i;
       if (ey === undefined) at = i;
@@ -104,7 +104,7 @@ export const nearestOnLine: LineHit = (
       };
     },
     row(i) {
-      const [vx, vy] = [src.x[i]!, src.y[i]!];
+      const [vx, vy] = [src.x[i]!, src.y[i] ?? NaN];
       const [qx, qy] = [ox + vx * kx, oy - vy * ky];
       return shown(qx, qy) ? { x: vx, y: vy, distance: 0, row: i, px: qx / dpr, py: qy / dpr } : null;
     },

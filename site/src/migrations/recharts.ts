@@ -211,7 +211,7 @@ export const recharts: Migration = {
     "A number on each point of a line or an area (`<LabelList>`): there `text` writes only the name and the last value of each series, at its end, once `import 'swiftplot/text'` is in the app.",
     '`<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.',
     "A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.",
-    'A reversed axis of numbers or dates (`reversed`): swiftplot reverses only categories on y.',
+    'A flag that turns an axis of numbers or dates over (`reversed`): a fixed `domain` given from high to low turns it, such as `yAxis: { domain: [100, 0] }`, and an automatic one always runs upward.',
     'A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.',
   ],
 };

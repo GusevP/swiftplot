@@ -32,6 +32,7 @@ import {
   log,
   loupe,
   monotoneX,
+  nearestOnLine,
   onHover as onHoverOf,
   onLayout as onLayoutOf,
   place,
@@ -5911,6 +5912,137 @@ test('null and undefined in a column leave the extent of plot() alone, on x and 
     expect(extents([gap, gap], [gap, gap]), String(gap)).toEqual(extents([], []));
   }
   expect(extents([0, null, 5], [-5, 0, null])).toEqual({ x: [0, 5], y: [-5, 0] });
+});
+
+test('null in a line or an area breaks it as NaN does, whatever the curve, and is no row of it', () => {
+  const x = [0, 2, 4, 6, 8, 10];
+  const ends: Axis = { domain: [-1, 1], label: '' };
+  const columnsOf: [string, (gap: unknown) => unknown[]][] = [
+    ['inside', gap => [0.4, 0.6, gap, 0.5, 0.8, 0.7]],
+    ['at the ends', gap => [gap, 0.6, 0.4, 0.5, 0.8, gap]],
+    ['everywhere', gap => x.map(() => gap)],
+  ];
+  const base = x.map(() => -0.5);
+  for (const curve of ['linear', 'step', 'smooth'] as const) {
+    const curves = { x, color: RED, curve: curved(curve) };
+    const marksOf: [string, (y: number[]) => Mark][] = [
+      ['line', y => line({ ...curves, y })],
+      ['filled line', y => line({ ...curves, y, fill: gradient(0.5, 0) })],
+      ['joined line', y => line({ ...curves, y, join: true })],
+      ['area', y => area({ ...curves, y })],
+      ['joined area', y => area({ ...curves, y, join: true })],
+      ['stacked area', y => area({ ...curves, y, stack: 's' })],
+      ['band, its y2', y2 => area({ ...curves, y1: base, y2, stroke: BLUE })],
+      ['band, its y1', y1 => area({ ...curves, y1, y2: base, stroke: BLUE })],
+    ];
+    for (const [mark, make] of marksOf)
+      for (const [where, column] of columnsOf)
+        for (const y of [ends, { ...ends, domain: [1, -1] as Span }]) {
+          const name = `${curve} ${mark} ${where}`;
+          const drawn = (gap: unknown) => {
+            const { el, internals } = windowed({ y, marks: [make(column(gap) as number[])] });
+            const [k] = internals.marks();
+            return { ink: pixels(el), samples: [1, 2, 3, 4, 5, 9].map(v => k!.sampleAtX!(v)) };
+          };
+          const [missing, none] = [drawn(null), drawn(NaN)];
+          expect(drift(missing.ink, none.ink), name).toBe(0);
+          expect(missing.samples, name).toEqual(none.samples);
+          if (where === 'inside' && !mark.startsWith('stacked') && !mark.startsWith('joined'))
+            expect(drift(missing.ink, drawn(0).ink), name).toBeGreaterThan(100);
+        }
+  }
+  for (const y1 of [undefined, [0.1, 0.1, 0.1], [0.1, null, 0.1]]) {
+    const y2 = [0.5, y1?.[1] === null ? 0.5 : null, 0.6];
+    const k = area({ x: [0, 5, 10], ...(y1 ? { y1, y2 } : { y: y2 }), color: RED } as never);
+    const row = k.rows!.at(1) as { y1: number; y2: number };
+    expect(row.y2 - row.y1).toBeNaN();
+  }
+});
+
+test('nearestOnLine never answers with a row whose y is null, also in the pixel column of one that has a value', () => {
+  const { internals } = windowed({
+    y: { domain: [-1, 1], label: '' },
+    marks: [
+      line({ x: [0, 5, 5.001, 10], y: [0.5, 0.5, null, 0.5] as number[], color: RED, hit: nearestOnLine }),
+    ],
+  });
+  const [k] = internals.marks();
+  expect(internals.hit(50, 25, 20)).toMatchObject({ row: 1, y: 0.5 });
+  expect(internals.row(k!, 1)).toMatchObject({ y: 0.5 });
+  expect(internals.row(k!, 2)).toBeNull();
+  const step = windowed({
+    y: { domain: [-1, 1], label: '' },
+    marks: [
+      line({
+        x: [0, 5, 5.001, 10],
+        y: [-0.5, 0.5, null, 0.5] as number[],
+        curve: 'step',
+        color: RED,
+        hit: nearestOnLine,
+      }),
+    ],
+  });
+  expect(step.internals.hit(51, 40, 20)).toMatchObject({ row: 1, y: 0.5 });
+});
+
+test('Date objects in a column of plot() set the axis and are drawn as their milliseconds, an invalid one as NaN', () => {
+  const D = 864e5;
+  const from = Date.UTC(2026, 0, 1);
+  const days = [0, 1, 2, 4, 5].map(d => from + d * D);
+  const values = [3, 1, 4, 2, 5];
+  const withGap = days.map((d, i) => (i === 2 ? NaN : d));
+  const dates = (c: number[]) => c.map(d => new Date(d)) as unknown as number[];
+  const axis = () => time({ label: '' });
+  const plain = (): Axis => ({ domain: 'nice', label: '' });
+  const drawn = (x: Axis, y: Axis, marks: Mark[]) => {
+    const { el, internals } = windowed({ width: 400, height: 200, x, y, marks });
+    const { x: xs, y: ys } = internals.domain();
+    return { ink: pixels(el), text: placesOf(el), domain: [...xs, ...ys!].map(Number) };
+  };
+  const same = (
+    name: string,
+    cast: () => ReturnType<typeof drawn>,
+    plainly: () => ReturnType<typeof drawn>,
+  ) => {
+    const [got, want] = [cast(), plainly()];
+    expect(got.domain, name).toEqual(want.domain);
+    expect(got.text, name).toEqual(want.text);
+    expect(drift(got.ink, want.ink), name).toBe(0);
+  };
+  for (const make of [line, area] as const) {
+    const onX = (x: number[]) => drawn(axis(), plain(), [make({ x, y: values, color: RED })]);
+    same(
+      `${make.name} x`,
+      () => onX(dates(days)),
+      () => onX(days),
+    );
+    expect(onX(dates(days)).domain.slice(0, 2)).toEqual([days[0], days.at(-1)]);
+    const onY = (y: number[]) =>
+      drawn(plain(), axis(), [make({ x: values.map((_, i) => i), y, color: RED })]);
+    same(
+      `${make.name} y`,
+      () => onY(dates(days)),
+      () => onY(days),
+    );
+    same(
+      `${make.name} y with a gap`,
+      () => onY(dates(withGap)),
+      () => onY(withGap),
+    );
+  }
+  const band = (y2: number[]) =>
+    drawn(plain(), axis(), [area({ x: values.map((_, i) => i), y1: days.map(d => d - D), y2, color: RED })]);
+  same(
+    'band',
+    () => band(dates(withGap)),
+    () => band(withGap),
+  );
+  const across = (x: number[]) => drawn(axis(), plain(), [dots({ x, y: values, r: values, color: RED })]);
+  same(
+    'dots with an invalid x',
+    () => across(dates(withGap)),
+    () => across(withGap),
+  );
 });
 
 test('a short axis keeps a grid line at every step, zoomed, or hidden where compact keeps the grid', () => {

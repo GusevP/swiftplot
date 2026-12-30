@@ -12,8 +12,8 @@ export function extent(cols: Col[], none: [number, number] = [0, 1]): [number, n
   let hi = -Infinity;
   for (const c of cols) {
     for (let i = 0; i < c.length; i++) {
-      const v = c[i]!;
-      if (!Number.isFinite(v)) continue;
+      const v = c[i] ?? NaN;
+      if (!isFinite(v)) continue;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
