@@ -1624,7 +1624,7 @@ test('steps on a turned x axis, a time axis and a band read the row at or before
   expect(tipRows(band.el)).toEqual(['q', 'v: 1']);
 });
 
-const run = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i));
+const run = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 const T0 = Date.UTC(2026, 0, 1);
 /** The rows of each series, and the windows on them that a pointer reads. */
 const STEP_ROWS: [string, rows: number[][], windows: [from: number, to: number][]][] = [
@@ -1686,20 +1686,19 @@ test.each(
     const what = (x: number) => `${x} at ${width} from ${left}`;
     const read = () => tipRows(el)![0];
     const [least, most] = [chart.margin().left, chart.size().width];
-    // A row on the edge of the plot can land a rounding outside it, where nothing is read.
+    // A row on the edge of the plot can land a rounding outside it, where nothing is read: at 1e15 by pixels.
     const px = (x: number) => Math.min(Math.max(chart.xPx(x), least), most);
     const inside = asked.filter(x => px(x) === chart.xPx(x));
-    for (const x of asked) {
+    for (const x of asked.filter(x => Math.abs(px(x) - chart.xPx(x)) <= 1e-6)) {
       hover(el, px(x), 50);
       expect([read(), got.at(-1)!.key], what(x)).toEqual([String(x), x]);
       const next = all[all.indexOf(x) + 1] ?? hi;
       const within = Math.min(next, hi);
       if (Math.abs(px(within) - px(x)) < 8) continue;
-      // Past the row by a pixel or a few, midway, and a pixel short of the next; at 1e15 a float holds one pixel in four.
+      // Past the row by a pixel or a few, midway, and a pixel short of the next.
       const way = Math.sign(px(within) - px(x));
-      const short = way * (x < 1e15 ? 1 : 8);
       const past = [1, 2, 3].map(n => px(x) + n * way);
-      for (const p of [...past, (px(x) + px(within)) / 2, px(within) - short]) {
+      for (const p of [...past, (px(x) + px(within)) / 2, px(within) - way]) {
         hover(el, p, 50);
         expect([read(), got.at(-1)!.key], `${what(x)}, pixel ${p}`).toEqual([String(x), x]);
       }
@@ -1727,6 +1726,96 @@ test('a pointer a rounding short of the pixel of a row is on it, and one a hundr
     const at = (off: number) => (hover(el, chart.xPx(3) - way * off, 50), tipRows(el)![0]);
     expect([at(1e-9), at(0.01)]).toEqual(['3', '2']);
   }
+});
+
+test.each([
+  [
+    'forward',
+    [1e15, 1e15 + 16],
+    [
+      [31, 0],
+      [32, 1],
+      [511, 15],
+      [512, 16],
+    ],
+  ],
+  [
+    'turned',
+    [1e15 + 16, 1e15],
+    [
+      [481, 0],
+      [480, 1],
+      [1, 15],
+      [0, 16],
+    ],
+  ],
+] as const)(
+  'a pointer a pixel short of a step at 1e15 is not on it, here or over a link: %s',
+  (_way, domain, reads) => {
+    const link = sync();
+    const got: { key?: unknown }[] = [];
+    link.join(m => m && got.push(m));
+    const [here, there] = [0, 1].map(() =>
+      stepChart(ROW_KINDS[0], {
+        data: run(17, i => ({ t: 1e15 + i, v: i })),
+        width: 512,
+        margin: { left: 0, right: 0, top: 0, bottom: 0 },
+        xAxis: { domain },
+        tooltip: { title: String },
+        sync: link,
+      }),
+    );
+    for (const [p, row] of reads) {
+      hover(here!.el, p, 50);
+      const x = 1e15 + row;
+      expect([tipRows(here!.el)![0], got.at(-1)!.key, tipRows(there!.el)![0]], `pixel ${p}`).toEqual([
+        String(x),
+        x,
+        String(x),
+      ]);
+    }
+  },
+);
+
+/** The row read by the rule alone: the last whose pixel is reached, of those that share it the nearest, else the first. */
+const steppedTo = (xs: number[], px: number, chart: Internals, way: number) => {
+  const reached = xs.filter(x => (chart.xPx(x) - px) * way <= 1e-6);
+  const last = chart.xPx(reached.at(-1)!);
+  const off = (x: number) => Math.abs(x - chart.xValue(px));
+  const shared = reached.filter(x => Math.abs(chart.xPx(x) - last) <= 1e-6);
+  return shared.length ? shared.reduce((best, x) => (off(x) <= off(best) ? x : best)) : xs[0]!;
+};
+
+test.each([1, 1.25, 2, 3])('steps read the last row whose pixel the pointer has reached, at dpr %s', dpr => {
+  const was = devicePixelRatio;
+  Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true });
+  onTestFinished(() => {
+    Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true });
+  });
+  for (const from of [0, 1e9, 1.79e12, 1e15, 1.8e15])
+    for (const wide of [4, 16, 1e12])
+      for (const way of [1, -1]) {
+        const xs = run(17, i => from + (i * wide) / 16);
+        const far = from + wide + 1e12;
+        const data = [...xs, far].map((t, i) => ({ t, s: way > 0 || i % 3 ? 'a' : 'b', v: 1 }));
+        const left = way > 0 ? 0 : 7.3;
+        const { el, chart } = stepChart(ROW_KINDS[0], {
+          data,
+          y: 'v',
+          series: 's',
+          colors: undefined,
+          width: 233,
+          margin: { left, right: 0, top: 0, bottom: 0 },
+          xAxis: { domain: way > 0 ? [from, from + wide] : [from + wide, from] },
+          tooltip: { title: String },
+        });
+        const on = xs.map(x => chart.xPx(x)).filter(p => p >= left && p <= 233);
+        for (const p of [...run(45, i => 8 + i * 5), ...run(9, i => 10.5 + i * 24), ...on]) {
+          hover(el, p, 50);
+          const what = `${wide} from ${from}, way ${way}, pixel ${p}`;
+          expect(tipRows(el)![0], what).toBe(String(steppedTo([...xs, far], p, chart, way)));
+        }
+      }
 });
 
 test('one spec of steps on two charts at once reads each by its own window, and after either is destroyed', () => {

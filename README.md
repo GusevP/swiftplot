@@ -128,23 +128,23 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  80.7 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  36.6 |
 | react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  42.7 |
-| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  81.4 |
+| vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  81.5 |
 | vue-bare-plot                  | `BarePlot` from `@swiftplot/vue/bare`, Vue not counted                   |  37.1 |
 | vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.4 |
-| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  80.3 |
+| element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  80.4 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 135.2 |
 | cdn/swiftplot.js               | everything in `swiftplot`, as a module; 234.0 before gzip                |  96.3 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 349.4 before gzip | 141.3 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 349.4 before gzip                        | 141.4 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 349.5 before gzip | 141.3 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 349.5 before gzip                        | 141.4 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
 
 | entry             | imports                    |    KB |
 | ----------------- | -------------------------- | ----: |
-| line-chart        | `lineChart`                |  78.5 |
+| line-chart        | `lineChart`                |  78.6 |
 | area-chart        | `areaChart`                |  77.4 |
 | bar-chart         | `barChart`                 |  79.3 |
-| scatter-chart     | `scatterChart`             |  74.0 |
+| scatter-chart     | `scatterChart`             |  74.1 |
 | pie-chart         | `pieChart`                 |  52.6 |
 | funnel-chart      | `funnelChart`              |  51.7 |
 | radial-bar-chart  | `radialBarChart`           |  50.9 |

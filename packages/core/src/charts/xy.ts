@@ -456,22 +456,25 @@ function nearestX(ys: Series[], v: number): number | undefined {
 }
 
 /**
- * The x of the row whose step the pointer at px is on: the last at or before v, the x there, else the first. v is worked
- * out from px and can fall short of a row the pointer has reached, so of the row after v the pixel decides.
+ * The x of the row whose step the pointer at px is on: the last whose pixel it has reached along the axis; of rows that
+ * share a pixel, the nearest to v; else the first. v, worked out from px, can be off by a row or two near 1e15, so it
+ * only finds where to look.
  */
 function steppedX(ys: Series[], v: number, px: number, chart: Internals): number | undefined {
+  const [lo, hi] = chart.view().x;
+  const ahead = (x: number) => (chart.xPx(x) - px) * Math.sign(hi - lo) > 1e-6;
   let [held, next]: (number | undefined)[] = [];
   for (const { x } of ys) {
-    const after = upTo(x, v);
+    let after = upTo(x, v);
+    while (after && ahead(x[after - 1]!)) after--;
     const [a, b] = [x[after - 1], x[after]];
     if (a !== undefined && (held === undefined || a > held)) held = a;
     if (b !== undefined && (next === undefined || b < next)) next = b;
   }
   if (held === undefined || next === undefined) return held ?? next;
-  const at = chart.xPx(next);
-  const reached = (at - px) * Math.sign(at - chart.xPx(held)) <= 1e-6;
-  // Rows can share a pixel, where only the nearer can be the one the pointer was put on.
-  return reached && next - v < v - held ? next : held;
+  if (ahead(next)) return held;
+  const shared = Math.abs(chart.xPx(next) - chart.xPx(held)) <= 1e-6;
+  return shared && v - held < next - v ? held : next;
 }
 
 /** The ids with the last stack first, those of a stack kept in its order: lying bars turned over stand bottom-up. */
