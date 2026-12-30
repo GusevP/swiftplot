@@ -113,8 +113,9 @@ A mark takes columns, not rows: `x`, `y` and the like are typed arrays or plain 
 into series, one mark each.
 
 To `line()`, `area()`, `dots()`, `bar()` and `errorBars()` a `null` in a column is a missing value, as `NaN` is, and not a 0.
-A row of dots, bars or error bars with a place, a value or an end missing draws nothing and answers no pointer, and a
-missing value adds nothing to a stack.
+A row of dots, bars or error bars with a place, a value or an end missing draws nothing, answers no pointer and adds
+nothing to a stack. The optional columns only fall back: an error bar with no `point` reports the middle of its ends, and
+a bar with no `textAt` has its label at its own end.
 
 A line or an area needs `x` finite and ascending. A `y` that is `NaN`, `null` or infinite leaves a gap: nothing is joined
 across it, and a lone point between two gaps draws nothing. `join: true` draws straight across it instead.

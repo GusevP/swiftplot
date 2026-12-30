@@ -100,11 +100,11 @@ function thinCandles(k: Mark, { ctx, ox, kx, oy, ky, width: W, height: H }: View
   const [first, last] = [new Int32Array(W).fill(-1), new Int32Array(W)];
   let n = 0;
   for (let i = 0; i < x!.length; i++) {
-    const [a, b] = [Math.round(oy - high![i]! * ky), Math.round(oy - low![i]! * ky)];
+    const [a, b] = [Math.round(oy - num(high!, i) * ky), Math.round(oy - num(low!, i) * ky)];
     // A flat candle is a pixel high.
     const t = Math.min(a, b);
     const u = Math.max(a, b, t + 1);
-    const px = ox + x![i]! * kx;
+    const px = ox + num(x!, i) * kx;
     if (!(px >= 0 && px <= W && [a, b, open![i], close[i]].every(Number.isFinite))) continue;
     if (u <= 0 || t >= H) continue;
     n++;

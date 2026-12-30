@@ -1256,7 +1256,8 @@ Rules of the explicit API:
   variables included; their marks' colours are still yours. `plot()` reads no `--swiftplot-` colour variable and has no
   `refresh()`; `chart.update({ theme: { ...theme } })` reads its font again.
 - A `null` in a column is a missing value, as `NaN` is, not a 0: a gap in `line()` and `area()`; in `dots()`, `bar()` and
-  `errorBars()` the row draws nothing and answers no pointer, and a missing value adds nothing to a stack.
+  `errorBars()` a row with no place, value or end draws nothing, answers no pointer and adds nothing to a stack. A missing
+  `point` of `errorBars()` reports the middle of the ends, and a missing `textAt` of `bar()` writes the label at the bar's end.
 - Marks whose columns are the same arrays keep their geometry; after writing into an array, pass a
   new array or a view of it (`x.subarray(0)`).
 - Define `format` functions and colour scales once, not inside the update. An easy chart's `format` or `text` of

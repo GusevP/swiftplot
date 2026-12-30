@@ -3,10 +3,10 @@ import { expect, test } from 'vitest';
 import { mount } from '../src/charts/index.js';
 import { geometry, geometryOf } from '../src/geometry.js';
 import { navigator } from '../src/features/navigator.js';
-import { a11y, bar, box, candlestick, dots, errorBars, time, tooltip } from '../src/index.js';
+import { a11y, bar, box, candlestick, dots, errorBars, loupe, time, tooltip } from '../src/index.js';
 import type { Axis, Mark, Options, TooltipOptions } from '../src/index.js';
 import { BLUE, RED, drift, windowed } from './core-support.js';
-import { host, hover, stripOf, tipLines } from './helpers.js';
+import { host, hover, loupeTexts, stripOf, tipLines } from './helpers.js';
 import { groupOf, said } from './keyboard.js';
 
 const SIZE = 100;
@@ -235,8 +235,124 @@ for (const webgl of [false, true])
       }
   });
 
+const reach: Partial<Options> = { x: { domain: [-1, 10], label: '' }, y: { domain: [-8, 8], label: '' } };
+const across: Partial<Options> = { x: reach.y!, y: reach.x! };
+const total = (_: number, v: number) => `sum ${v}`;
+/** The place and the value of a first row in each of two bars of a stack, and the total written over the two. */
+const PILES: [places: (number | null)[], values: number[], sum?: number][] = [
+  [[null, 2], [3, 4], 4],
+  [[2, null], [4, 3], 4],
+  [[null, 2], [-3, -4], -4],
+  [[null, 2], [-3, 4], 4],
+  [
+    [null, null],
+    [3, 4],
+  ],
+];
+
+for (const webgl of [false, true])
+  test.each([null, NaN, Infinity])(
+    `a row whose place is %s gives nothing to its stack ${webgl ? 'on WebGL' : 'on the canvas'}`,
+    gap => {
+      const [missing, none] = [gap, NaN].map(g => columnsOf(g, webgl ? 20_000 : 0)) as [Columns, Columns];
+      for (const lying of [false, true])
+        for (const dodge of webgl ? [undefined] : [undefined, 'd'])
+          for (const [places, values, sum] of webgl ? PILES.slice(0, 2) : PILES) {
+            const name = `${lying} ${dodge} ${places.join()} ${values.join()}`;
+            const shown = (lay: (i: number) => [at: number[], value: number[]]) => {
+              const marks = [a, b].map((own, i) => {
+                const [at, value] = lay(i);
+                const columns = lying ? { x: value, y: at, horizontal: true } : { x: at, y: value };
+                return bar({ ...columns, stack: 's', dodge, radius: 3, ...(!i && { text: total }), ...own });
+              });
+              return read(marks, lying ? across : reach, webgl, 'nearest');
+            };
+            const got = shown(i => [missing(places[i]!, 6), none(values[i]!, 1)]);
+            const want = shown(i => [
+              none(places[i] ?? 2, 6),
+              none(places[i] === null ? null : values[i]!, 1),
+            ]);
+            // A flat bar in the wanted path changes the antialiasing of a rounded corner by a few levels.
+            got.inks.forEach((d, i) => expect(drift(d, want.inks[i]!), name).toBeLessThan(8));
+            for (const key of ['hits', 'shown', 'written'] as const)
+              expect(got.rest[key], `${name} ${key}`).toEqual(want.rest[key]);
+            const sums = got.rest.written.map(([words]) => String(words)).filter(w => w.startsWith('sum'));
+            expect(sums.sort(), name).toEqual(sum === undefined ? ['sum 2'] : [`sum ${sum}`, 'sum 2'].sort());
+          }
+    },
+  );
+
+test('a bar on a row whose place is missing in another of its stack starts at 0, and the axis ends at the bars drawn', () => {
+  for (const gap of [null, NaN] as unknown as number[])
+    for (const lying of [false, true]) {
+      const [low, high] = [
+        [gap, 2],
+        [1, 2],
+      ];
+      const value: Axis = { domain: 'data', label: '' };
+      const place: Axis = { domain: [0, 3], label: '' };
+      const { chart, internals } = windowed({
+        x: lying ? value : place,
+        y: lying ? place : value,
+        marks: [
+          [low, [3, 1]],
+          [high, [4, 1]],
+        ].map(([at, v], i) =>
+          bar({
+            ...(lying ? { x: v!, y: at!, horizontal: true } : { x: at!, y: v! }),
+            stack: 's',
+            ...[a, b][i]!,
+          }),
+        ),
+        use: [geometry()],
+      });
+      expect(internals.domain()[lying ? 'x' : 'y']).toEqual([0, 4]);
+      const items = geometryOf(chart)!.items();
+      expect(items.map(k => [k.seriesId, k.row, k.value])).toEqual([
+        ['a', 1, 1],
+        ['b', 0, 4],
+        ['b', 1, 1],
+      ]);
+      const { box } = items[1]!;
+      expect(lying ? [box.x1, box.x2] : [box.y1, box.y2]).toEqual([0, SIZE]);
+    }
+});
+
+test("the loupe's caption writes a date alone beside a place of null, as beside one of NaN, where the epoch has a time", () => {
+  const day = (i: number) => new Date(2026, 0, 1 + i).getTime();
+  const zones = [{ utc: false }, { timeZone: 'America/New_York' }];
+  expect(new Date(0).getHours()).not.toBe(0);
+  const caption = (axis: object, rows: number, at: number, gap: unknown, make: (x: number[]) => Mark) => {
+    const x = Array.from({ length: rows }, (_, i) => day(i));
+    x[at] = gap as number;
+    const { el, internals } = windowed({
+      x: time({ label: '', ...axis }),
+      marks: [make(x)],
+      use: [loupe({ mode: 'nearest', parts: ['caption'] })],
+    });
+    hover(el, internals.xPx(day(1)), internals.yPx(0.5));
+    return loupeTexts(el)[0];
+  };
+  const ones = (x: number[], v: number) => new Float64Array(x.length).fill(v);
+  const makers = [
+    (x: number[]) => dots({ x, y: ones(x, 0.5), r: ones(x, 4), color: RED }),
+    (x: number[]) => bar({ x, y: ones(x, 0.8), dodge: 'd', width: 864e5, color: RED }),
+  ];
+  for (const axis of zones)
+    for (const make of makers)
+      // Past its 512th row a column is read in pairs three rows apart here: 512 with 513.
+      for (const [rows, at] of [
+        [3, 2],
+        [1025, 512],
+        [1025, 513],
+      ] as const)
+        for (const gap of [NaN, null])
+          expect(caption(axis, rows, at, gap, make), `${rows} ${at} ${gap}`).toMatch(/^Jan \d, 2026$/);
+});
+
 test('error bars, a box and a candle with a null draw on WebGL what they draw on the canvas', () => {
-  const makers: [string, (c: Columns) => Mark][] = [
+  type Maker = [string, (c: Columns) => Mark];
+  const makers: Maker[] = [
     ['error bars', c => errorBars({ x: c(...X), y1: c(...cut(LOW)), y2: c(...HIGH), color: RED })],
     [
       'a box',
@@ -263,6 +379,18 @@ test('error bars, a box and a candle with a null draw on WebGL what they draw on
           color: RED,
         }),
     ],
+    ...[0.6, -0.6].map((close): Maker => [
+      `a candle, open, its close at ${close}`,
+      c =>
+        candlestick({
+          x: c(2, 6),
+          open: c(null, -0.4),
+          high: c(0.8, 0.8),
+          low: c(-0.8, -0.8),
+          close: c(close, 0.4),
+          color: RED,
+        }),
+    ]),
   ];
   for (const [name, make] of makers) {
     const { el } = windowed({ ...fixed, marks: [make(columnsOf(null, 10_000))] });
@@ -339,6 +467,34 @@ test('the navigator leaves out a dot with a null among more dots than pixels', (
   for (const at of ['x', 'y'] as const) {
     expect(drift(strip(null, at), strip(NaN, at)), at).toBe(0);
     expect(drift(strip(null, at), strip(0, at)), at).toBeGreaterThan(100);
+  }
+});
+
+test('the navigator leaves out a candle with a null among more candles than pixels', () => {
+  const n = 2000;
+  const strip = (gap: unknown, key: 'x' | 'open' | 'high' | 'low' | 'close') => {
+    const of = (first: number, rest: (i: number) => number) =>
+      Array.from({ length: n }, (_, i) => (i ? rest(i) : first));
+    const c = {
+      x: of(2, i => 5 + i / n),
+      open: of(-0.6, () => 0.4),
+      high: of(-0.4, () => 0.6),
+      low: of(-0.9, () => 0.2),
+      close: of(-0.5, () => 0.5),
+    };
+    c[key][0] = gap as number;
+    const { el } = windowed({
+      ...fixed,
+      width: 200,
+      height: 200,
+      marks: [candlestick({ ...c, color: RED })],
+      use: [navigator()],
+    });
+    return ink(stripOf(el)!);
+  };
+  for (const key of ['x', 'open', 'high', 'low', 'close'] as const) {
+    expect(drift(strip(null, key), strip(NaN, key)), key).toBe(0);
+    expect(drift(strip(null, key), strip(0, key)), key).toBeGreaterThan(100);
   }
 });
 

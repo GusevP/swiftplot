@@ -1,6 +1,6 @@
 import { glLayer, webgl } from '../gl.js';
 import type { Col, Mark, MarkColumns, Prepared, View } from '../types.js';
-import { base, ends, inside } from './common.js';
+import { base, ends, inside, num } from './common.js';
 import type { Common } from './common.js';
 import { columns, focused, gpuRows, type Part } from './rects.js';
 import { Path } from '../blank.js';
@@ -197,7 +197,7 @@ export function candlestick(o: CandlestickOptions): Mark {
         if (!own) {
           own = [false, true].map(fall => {
             const opened = new Float64Array(n);
-            for (let i = 0; i < n; i++) opened[i] = falls(i) === fall ? open[i]! : NaN;
+            for (let i = 0; i < n; i++) opened[i] = falls(i) === fall ? num(open, i) : NaN;
             return gpuRows(new WeakMap(), [x], [high, low, close, opened]);
           });
           sides.set(gl, own);

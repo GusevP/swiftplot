@@ -229,6 +229,14 @@ const arranged = (members: readonly Arranged[]) => {
   return drawn;
 };
 
+/** The values a stack adds up: a row whose place is missing draws nothing, so it gives none. */
+const placed = (value: Col, at: Col): Col => {
+  for (let i = 0; i < value.length; i++)
+    if (!Number.isFinite(at[i]))
+      return Float64Array.from(value, (_, j) => (Number.isFinite(at[j]) ? num(value, j) : NaN));
+  return value;
+};
+
 const laidIn = (
   members: readonly Arranged[],
   slot: number,
@@ -237,8 +245,12 @@ const laidIn = (
   maxWidth?: number,
 ) => {
   const lying = !!members[0]?.horizontal;
-  const values = members.map(m => (lying ? m.x : m.y));
-  const stacked = members[0]?.stack !== undefined && stack(values);
+  const piled = members[0]?.stack !== undefined;
+  const values = members.map(m => {
+    const [value, at] = lying ? [m.x, m.y] : [m.y, m.x];
+    return piled ? placed(value, at) : value;
+  });
+  const stacked = piled && stack(values);
   const lead = stacked && members.find(m => m.text);
   const text = lead && lead.text;
   const shaped = members.map((m, i) => {

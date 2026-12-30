@@ -2,7 +2,7 @@ import { context } from '../blank.js';
 import { extend } from '../color.js';
 import { annotate, turned } from '../labels.js';
 import { bar, lying, type BarOptions } from '../marks/bar.js';
-import { extentIn } from '../marks/common.js';
+import { extentIn, num } from '../marks/common.js';
 import { silenced } from '../marks/noHit.js';
 import { scale } from '../scale.js';
 import { dates } from '../scales/ticked.js';
@@ -520,8 +520,8 @@ export function loupeOf(
       for (const c of columns) {
         const step = Math.ceil(c.length / LOOKS);
         for (let i = 0; i < c.length; i += i < LOOKS ? 1 : step) {
-          xs.push(c[i]!);
-          if (i >= LOOKS && i + 1 < c.length) xs.push(c[i + 1]!);
+          xs.push(num(c, i));
+          if (i >= LOOKS && i + 1 < c.length) xs.push(num(c, i + 1));
         }
       }
       const write = dates(axis as TimeAxis, xs, locale);
