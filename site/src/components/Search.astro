@@ -94,6 +94,12 @@
     status.className = 'sr';
   };
 
+  // Pagefind lists a page's sections in page order, so a row that only mentions the word can come before the row it names.
+  const namedFirst = (subs: Sub[], words: string[]) => {
+    const named = (sub: Sub) => Number(words.includes(sub.title.toLowerCase()));
+    return [...subs].sort((a, b) => named(b) - named(a));
+  };
+
   const show = (found: { data: Data; sub: Sub }[]) => {
     list.replaceChildren(
       ...found.map(({ data, sub }) => {
@@ -133,7 +139,8 @@
       if (!search) return;
       const pages = await Promise.all(search.results.slice(0, 6).map(r => r.data()));
       if (current !== generation) return;
-      show(pages.flatMap(data => data.sub_results.slice(0, 2).map(sub => ({ data, sub }))));
+      const words = query.toLowerCase().split(/\s+/);
+      show(pages.flatMap(data => namedFirst(data.sub_results, words).slice(0, 2).map(sub => ({ data, sub }))));
     } catch {
       pagefind = undefined;
       if (current !== generation) return;
