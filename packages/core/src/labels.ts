@@ -133,9 +133,8 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
       }
       const { dpr, font, fontFor, theme } = view;
       const measure = (label: Label) => {
-        const { text, role } = label;
-        const sized = +(label.scale ?? 1);
-        const scale = sized >= 0 ? sized : 1;
+        const { text, role, scale: sized } = label;
+        const scale = Number.isFinite(sized) && sized! >= 0 ? sized! : 1;
         let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
         if (label.font) f = f.in(label.font);
         const [x, y, w] = [label.x / dpr, label.y / dpr, f.width(text) * scale];

@@ -632,7 +632,7 @@ test("a donut centre's or a label's family cannot add declarations to its text",
   ]);
 });
 
-test("a label's scale is a number from 0 up or 1, and cannot add declarations to its text", () => {
+test("a label's scale is a finite number from 0 up or 1, and cannot add declarations to its text", () => {
   const noted = (scale: unknown, more?: Partial<Label>): Mark => ({
     type: 'noted',
     color: RED,
@@ -665,15 +665,28 @@ test("a label's scale is a number from 0 up or 1, and cannot add declarations to
   for (const more of [{}, { role: 'dataLabel', font: 'serif' }, { rotate: -90 }, { align: 'end' }] as const) {
     const plain = cssOf(undefined, more);
     expect(plain).toHaveLength(1);
-    for (const scale of [injected, 'big', NaN, -1, -Infinity, null, {}])
+    for (const scale of [
+      injected,
+      'big',
+      '2',
+      '',
+      ' ',
+      false,
+      true,
+      [],
+      {},
+      null,
+      NaN,
+      -1,
+      -Infinity,
+      Infinity,
+    ])
       expect(cssOf(scale, more)).toEqual(plain);
-    expect(cssOf('2', more)).toEqual(cssOf(2, more));
     expect(cssOf(2, more)).not.toEqual(plain);
   }
   expect(cssOf(1)[0]).toContain('font-size: 1em');
   expect(cssOf(0.5)[0]).toContain('font-size: 0.5em');
   expect(cssOf(0)[0]).toContain('font-size: 0em');
-  expect(cssOf(Infinity)).toEqual([]);
 
   const el = host();
   const chart = plot(el, { ...frame, marks: [noted(2)] });
