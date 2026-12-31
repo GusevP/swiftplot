@@ -1,15 +1,15 @@
 {
-  "all-charts": 112.7,
+  "all-charts": 112.9,
   "area-chart": 77.3,
   "bar-chart": 79.4,
   "box-plot-chart": 56.5,
   "candlestick-chart": 57,
-  "combo-chart": 85.4,
-  "element-all": 135.3,
+  "combo-chart": 85.5,
+  "element-all": 135.6,
   "element-line": 80.3,
   "funnel-chart": 51.6,
   "geometry": 83.8,
-  "heatmap-chart": 52.8,
+  "heatmap-chart": 53,
   "histogram-chart": 60.7,
   "line-all": 106,
   "line-bar-charts": 86.5,
@@ -32,7 +32,7 @@
   "vue-bare-plot": 37.2,
   "vue-line-chart": 81.5,
   "vue-plot": 43.7,
-  "cdn/swiftplot.charts.global.js": 141.6,
-  "cdn/swiftplot.charts.js": 141.6,
-  "cdn/swiftplot.js": 96.6
+  "cdn/swiftplot.charts.global.js": 141.9,
+  "cdn/swiftplot.charts.js": 141.8,
+  "cdn/swiftplot.js": 96.8
 }

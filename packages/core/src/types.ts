@@ -274,6 +274,11 @@ export type Mark = {
     options: object,
   ): [box: Float64Array | ((row: number) => ArrayLike<number>), ink?: Float64Array];
   /**
+   * The CSS colour and the opacity the mark paints a device pixel in at rest, by its last prepare() for this context;
+   * undefined where it paints none. Internal: for a mark whose `inputs` and `options` do not tell it.
+   */
+  fillAt?(ctx: CanvasRenderingContext2D, x: number, y: number): [color: string, opacity: number] | undefined;
+  /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
    * same type and key that an update replaced with this one; it has been released by then.
    */

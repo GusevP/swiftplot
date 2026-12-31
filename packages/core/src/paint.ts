@@ -154,6 +154,16 @@ export function paintedAt(ctx: CanvasRenderingContext2D, paint: Paint | undefine
   };
 }
 
+/** A colour's red, green and blue painted at the opacity `a` over an opaque one's. */
+export const over = (c: number[], a: number, back: number[]) => back.map((v, i) => c[i]! * a + v * (1 - a));
+
+/** A colour as the canvas writes it back; false for one it cannot read, such as 'none', which leaves the fill before it in place. */
+export const readBack = (ctx: CanvasRenderingContext2D, color: string) => {
+  const read = (before: string) => ((ctx.fillStyle = before), (ctx.fillStyle = color), ctx.fillStyle);
+  const css = read('#000');
+  return css === read('#fff') && css;
+};
+
 const luminance = (rgb: number[]) =>
   [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
     const c = rgb[i]!;
@@ -199,10 +209,8 @@ export function inkOn(ctx: CanvasRenderingContext2D, surface: string) {
   const ink = luminance(rgbaOf(undefined, light.text)!);
   const known = new Map<string, string | undefined>();
   const judge = (color: string, opacity: number) => {
-    // A colour the canvas cannot read, such as 'none', leaves the fill before it in place.
-    const read = (before: string) => ((ctx.fillStyle = before), (ctx.fillStyle = color), ctx.fillStyle);
-    const css = read('#000');
-    if (css !== read('#fff')) return undefined;
+    const css = readBack(ctx, color);
+    if (css === false) return undefined;
     // A stand-in for a canvas (jsdom, happy-dom, a mock) may read back no colour, or have no pixel for rgba() to read.
     if (typeof css !== 'string') return '#fff';
     const [own, back] = [rgbaOf(ctx, color), rgbaOf(ctx, surface)];
@@ -210,7 +218,7 @@ export function inkOn(ctx: CanvasRenderingContext2D, surface: string) {
     if (!own || !back) return '#fff';
     const a = own[3]! * opacity;
     if (!a) return undefined;
-    const l = luminance(own.map((c, i) => c * a + back[i]! * (1 - a)));
+    const l = luminance(over(own, a, back));
     // WCAG's contrast of the ink, (l + 0.05) / (ink + 0.05), against white's, 1.05 / (l + 0.05); a tie stays white.
     return (l + 0.05) ** 2 > 1.05 * (ink + 0.05) ? light.text : '#fff';
   };

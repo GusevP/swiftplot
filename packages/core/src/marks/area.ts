@@ -1,6 +1,6 @@
 import { arranger } from '../arrange.js';
 import { stack } from '../transforms.js';
-import type { Col, Mark, NullableCol } from '../types.js';
+import type { Col, Mark, NullableCol, View } from '../types.js';
 import { painter, type Paint } from '../paint.js';
 import { base, chains, columns, extent, joined, reach, sampleAt, span, stackKey, widthOf } from './common.js';
 import type { Common, Curve } from './common.js';
@@ -64,6 +64,18 @@ export function area(o: AreaOptions): Mark {
   return shape(o, true);
 }
 
+/** The box of device pixels a blend runs across, the whole area's, then the level of its baseline where it has one. */
+export function blendBox(
+  ys: [number, number],
+  outlines: NullableCol[],
+  { left, width, oy, ky }: Pick<View, 'left' | 'width' | 'oy' | 'ky'>,
+): [box: number[], turn?: number] {
+  const [high, low] = reach(ys, outlines, oy, ky);
+  return outlines[1]
+    ? [[left, high, left + width, low]]
+    : [[left, Math.min(oy, high), left + width, Math.max(oy, low)], oy];
+}
+
 /** A stacked layer strokes no lower edge: it is the baseline or the top edge of the layer below. */
 function shape(o: AreaOptions, lower: boolean): Mark {
   const { color, curve = 'linear', alpha = 1 } = o;
@@ -91,7 +103,8 @@ function shape(o: AreaOptions, lower: boolean): Mark {
       if (top === undefined || bottom === undefined) return undefined;
       return { y1: bottom, y2: top, band: y1 !== undefined };
     },
-    prepare({ ctx, dpr, ox, kx, oy, ky, left, width }) {
+    prepare(view) {
+      const { ctx, dpr, ox, kx, oy, ky, left, width } = view;
       // Both outlines break where either value is missing, so their runs share their columns.
       // A pixel column's first point can lie up to half a pixel inside the plot, so the area reads one further.
       const rows = span(x, ox, kx, left - 1, left + width + 1, bend ? 2 : 1);
@@ -151,15 +164,7 @@ function shape(o: AreaOptions, lower: boolean): Mark {
         }
         path.closePath();
       }
-      let ink: string | CanvasGradient = color;
-      if (u.n && o.fill) {
-        // How far up and down the whole area reaches, for a blend to run across.
-        const [high, low] = reach(ys!, outlines, oy, ky);
-        const box = l
-          ? [left, high, left + width, low]
-          : [left, Math.min(oy, high), left + width, Math.max(oy, low)];
-        ink = painter(ctx, o.fill, color)(box, l ? undefined : oy);
-      }
+      const ink = u.n && o.fill ? painter(ctx, o.fill, color)(...blendBox(ys!, outlines, view)) : color;
       return {
         paint(a) {
           ctx.globalAlpha = alpha * a;

@@ -446,6 +446,28 @@ test.each([
   expect(Math.abs((mark === line ? (top + end) / 2 : top) - middle)).toBeLessThan(1.5);
 });
 
+test('the name of a smooth band after a gap in its lower edge stands where the curve is drawn, past rows in one column', () => {
+  const x = [0, 0.001, 1, 2, 6, 10];
+  const y1 = [0, 0, NaN, 0, 0, 0];
+  const band = ({ y, ...o }: Parameters<typeof line>[0]) =>
+    area({ ...o, stroke: undefined, fill: undefined, y1, y2: y });
+  const a = [5, 5, 5, 1, 9, 2];
+  const totals = { a: [NaN, NaN, NaN, 1, 9, 2] };
+  const n = named(
+    { a },
+    { x, totals, mark: band as typeof area, more: { curve: monotoneX }, options: { grid: false } },
+  );
+  n.chart.update({ view: { x: [0, 8.5] } });
+  const [curved, straight] = [false, true].map(
+    s => (n.c.marks()[0]!.sampleAtX!(8.5, s) as { y2: number }).y2 / 2,
+  );
+  expect(Math.abs(yAt(curved!) - yAt(straight!))).toBeGreaterThan(4);
+  expect(n.places()[0]).toBeCloseTo(yAt(curved!), 2);
+  const edge = 400 - Math.ceil(n.c.margin().right) - 1;
+  const [top, end] = runOf(snapshot(n.el), edge, 0, isRed, true, 288) as Span;
+  expect(Math.abs((top + end) / 2 - yAt(curved!))).toBeLessThan(1.5);
+});
+
 test.each([
   ['lines', line, {}, { a: [1, 2, 5], b: [9, 9, 5] }],
   ['areas', area, {}, { a: [1, 2, 5], b: [9, 9, 5] }],

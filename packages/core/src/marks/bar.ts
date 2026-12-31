@@ -153,11 +153,11 @@ export function labelling(rotate: unknown, overlap: unknown, turn: string, drop:
   if (overlap !== undefined && overlap !== 'drop') throw new RangeError(`${drop} takes 'drop'`);
 }
 
-/** What a label inside a bar is read against: the bar's paint where the label's middle is, at the mark's opacity. */
-const ground = (
+/** What a label or a note on a bar is read against: the bar's paint where the text's middle is, at the mark's opacity. */
+export const ground = (
   o: BarOptions | Arranged,
   i: number,
-  view: View,
+  view: Pick<View, 'ctx' | 'oy'>,
   box: number[],
   x: number,
   y: number,
@@ -170,7 +170,23 @@ const ground = (
   ),
   o.alpha ?? 1,
 ];
-type Ground = [color: string, opacity: number];
+export type Ground = [color: string, opacity: number];
+
+/**
+ * The runs of rows of one colour. A later run lies over an earlier one on both renderers, as hit() reads them; a run
+ * paints a pixel once.
+ * ponytail: a run is a fill, or a WebGL draw, so alternating colours are one per bar; a colour attribute would make it one.
+ */
+export const runsOf = (n: number, color: string, colors?: readonly string[]) => {
+  const runs: [from: number, count: number, color: string][] = colors ? [] : [[0, n, color]];
+  for (let i = 0; colors && i < n; i++) {
+    const c = colors[i]!;
+    const last = runs.at(-1);
+    if (last?.[2] === c) last[1]++;
+    else runs.push([i, 1, c]);
+  }
+  return runs;
+};
 
 /** The row of these bars to draw in their `hoverColor`; with `row`, the one the chart focuses, only if it is that. */
 const hoveredRow = (o: BarOptions | Arranged, { ctx }: View, n: number, row = n) => {
@@ -615,15 +631,7 @@ function make(o: BarOptions, value?: Col, stacked?: Said, outer?: (row: number) 
   if (colors && colors.length !== n)
     throw new RangeError(`colors takes one colour per bar: ${colors.length} for ${n} bars`);
   const shade = (i: number) => (colors ? colors[i]! : color);
-  // A later run lies over an earlier one on both renderers, as hit() reads them; a run paints a pixel once.
-  // ponytail: a run of rows of one colour is a fill, or a WebGL draw, so alternating colours are one per bar; a colour attribute would make it one.
-  const runs: [from: number, count: number, color: string][] = colors ? [] : [[0, n, color]];
-  for (let i = 0; colors && i < n; i++) {
-    const c = colors[i]!;
-    const last = runs.at(-1);
-    if (last?.[2] === c) last[1]++;
-    else runs.push([i, 1, c]);
-  }
+  const runs = runsOf(n, color, colors);
   const hues = new Set(runs.map(r => r[2]));
   const zero = n ? [0] : [];
   const corner = o.radius ?? 0;
