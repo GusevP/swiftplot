@@ -184,8 +184,8 @@ type Button = Shut & { e: HTMLButtonElement };
  * of the button.
  */
 type Hold = number | 'tap' | 'focus';
-/** The last event of a mouse on a ring or the box, and the ring it came to and has not moved on yet. */
-type Mouse = { e: PointerEvent; coming?: Button | undefined };
+/** The last event of a mouse on a ring, and whether it came there and has not moved yet. */
+type Mouse = { e: PointerEvent; coming: boolean };
 /** The middle of a text that is written, in px, by which its colours go, and the colour its note has. */
 type Said = { x: number; y: number; color: string | undefined };
 
@@ -196,7 +196,9 @@ type Said = { x: number; y: number; color: string | undefined };
  * The box is open for one button while something holds it. A mouse holds it that has moved onto the button, or is on the
  * box, until it is on neither; a drag from the box counts as on it. A pen is a mouse of its own. A tap holds it, and the
  * focus until a key or the app takes it on. Escape and a finished tap elsewhere, but on the app's overlay, end all of
- * them; else a pointer ends no hold but its own. A layout opens no box: it moves the open one with its ring, and closes it
+ * them; else a pointer ends no hold but its own. Browsers send no leave for a ring that is taken out of the page, or put in
+ * again, under a mouse: what is known of one on a ring goes with that ring's button, and its hold with the box, or once a
+ * move or a layout finds the mouse elsewhere. A layout opens no box: it moves the open one with its ring, and closes it
  * where the ring is gone or is no longer under a mouse that alone held it.
  */
 function unwritten(chart: Internals) {
@@ -208,16 +210,15 @@ function unwritten(chart: Internals) {
   // The button that has the focus and no ring any more, and whether no note is drawn at all.
   let going: Button | undefined;
   let none = false;
-  // The pointer of the last press on the chart.
+  // The pointer of the last press on the chart, but for a finger, which is on no ring before it.
   let by: number | undefined;
   // Whether a press since the last click began or ended on a ring, and whether the last click and the one before it
   // came of such a press.
   let ringed = false;
   let stray = false;
   let before = false;
-  const holds = new Set<Hold>();
-  // A ring that a layout puts under a mouse at rest shows nothing, so each waits for its mouse to move.
-  const mice = new Map<number, Mouse>();
+  // Each with the last event of its mouse.
+  const holds = new Map<Hold, PointerEvent | undefined>();
   // The press that may still end as a tap elsewhere, and whether one is what moves the focus now.
   let press: PointerEvent | undefined;
   let pressed = false;
@@ -236,6 +237,11 @@ function unwritten(chart: Internals) {
   const start = (e: PointerEvent) => {
     hit();
     press = e.isPrimary && !e.button ? e : undefined;
+  };
+  /** Ends the hold of a mouse that was last elsewhere. A null tells nothing: happy-dom, which lays nothing out, gives it too. */
+  const check = (e: PointerEvent) => {
+    const to = holds.has(e.pointerId) && !dragged(e) && under(e);
+    if (to && !isOn(to)) end(e.pointerId);
   };
   const slip = (e: PointerEvent) => {
     if (
@@ -258,7 +264,13 @@ function unwritten(chart: Internals) {
   };
   const HEARS = [
     ['pointerdown', start],
-    ['pointermove', slip],
+    [
+      'pointermove',
+      (e: PointerEvent) => {
+        slip(e);
+        check(e);
+      },
+    ],
     ['pointerup', lift],
     ['pointercancel', lift],
   ] as const;
@@ -318,7 +330,7 @@ function unwritten(chart: Internals) {
     style.overflow = scrolls ? 'hidden scroll' : 'hidden';
     style.pointerEvents = scrolls ? 'auto' : 'none';
   };
-  const show = (b: Button, hold: Hold) => {
+  const show = (b: Button, hold: Hold, e?: PointerEvent) => {
     // The app may take the ring away while an event is on its way to the button.
     if (buttons.get(b.n.id) !== b || b === going || !chart.laid()) return;
     if (!open) {
@@ -335,8 +347,9 @@ function unwritten(chart: Internals) {
       stand(b);
       box.scrollTop = 0;
     }
-    holds.add(hold);
+    holds.set(hold, e);
   };
+  const track = (e: PointerEvent) => holds.has(e.pointerId) && holds.set(e.pointerId, e);
   /** The mouse has gone from the button or the box to `to`. */
   const left = (e: PointerEvent, to: EventTarget | null) => {
     // A box that scrolls lies over its ring, and the pointer goes from one to the other.
@@ -344,45 +357,47 @@ function unwritten(chart: Internals) {
     const id = e.pointerId;
     const next = holds.has(id) && !e.buttons ? [...buttons.values()].find(b => b.e === to) : undefined;
     if (next) {
-      mice.set(id, { e });
       close();
-      show(next, id);
-    } else {
-      mice.delete(id);
-      end(id);
-    }
+      show(next, id, e);
+    } else end(id);
   };
   const buttonOf = (ring: Shut): Button => {
     const e = doc.createElement('button');
     const b = { ...ring, e };
+    const mice = new Map<number, Mouse>();
     e.type = 'button';
     e.style.cssText = `position:absolute;box-sizing:border-box;width:${HIT}px;height:${HIT}px;margin:0;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;pointer-events:auto`;
     rings.add(e);
-    // A finger's enter and leave come with its tap; a pointer held down is a drag that passes by.
+    // A finger's enter and leave come with its tap; a pointer held down is a drag that passes by. A ring that a layout
+    // puts under a mouse at rest shows nothing until that moves.
     // For one that comes from a box that is closed, it closed over the ring, as by Escape.
     e.addEventListener('pointerenter', p => {
       if (p.pointerType === 'touch') return;
-      const coming = !p.buttons && (open || p.relatedTarget !== parts?.box) ? b : undefined;
-      mice.set(p.pointerId, { e: p, coming });
+      mice.set(p.pointerId, { e: p, coming: !p.buttons && (!!open || p.relatedTarget !== parts?.box) });
+      track(p);
     });
     e.addEventListener('pointermove', p => {
       if (p.pointerType === 'touch') return;
       const id = p.pointerId;
-      const comes = mice.get(id)?.coming === b;
-      mice.set(id, { e: p, coming: comes && p.buttons ? b : undefined });
-      if (comes && !p.buttons) show(b, id);
+      const comes = !!mice.get(id)?.coming;
+      mice.set(id, { e: p, coming: comes && !!p.buttons });
+      track(p);
+      if (comes && !p.buttons) show(b, id, p);
     });
     e.addEventListener('pointerleave', p => {
       if (p.pointerType === 'touch') return;
+      mice.delete(p.pointerId);
       if (open === b) left(p, p.relatedTarget);
-      else mice.delete(p.pointerId);
     });
     // A press gives the button the focus in some browsers, which holds nothing of its own.
-    const byPress = () => (mice.has(by!) ? by! : 'tap');
-    e.addEventListener('focus', () => show(b, ringed && pressed ? byPress() : 'focus'));
+    const byPress = () => {
+      const mouse = mice.get(by!);
+      show(b, mouse ? by! : 'tap', mouse?.e);
+    };
+    e.addEventListener('focus', () => (ringed && pressed ? byPress() : show(b, 'focus')));
     e.addEventListener('blur', () => open === b && !pressed && end('focus'));
     // The keys and a script click with no detail.
-    e.addEventListener('click', p => show(b, p.detail ? byPress() : focusIn(root) === e ? 'focus' : 'tap'));
+    e.addEventListener('click', p => (p.detail ? byPress() : show(b, focusIn(root) === e ? 'focus' : 'tap')));
     return b;
   };
 
@@ -390,7 +405,8 @@ function unwritten(chart: Internals) {
   // element the chart is in, so before the root's own listeners in any use order, and inside a shadow tree too.
   const down = (e: Event) => {
     hit();
-    by = (e as PointerEvent).pointerId;
+    const { pointerId, pointerType } = e as PointerEvent;
+    by = pointerType === 'touch' ? undefined : pointerId;
     // The click of the press before went past the chart.
     if (ringed) stray = true;
     ringed = rings.has(e.target!);
@@ -449,8 +465,8 @@ function unwritten(chart: Internals) {
     for (const type of ['pointerenter', 'pointermove'] as const)
       made.box.addEventListener(type, e => {
         if (e.pointerType === 'touch') return;
-        mice.set(e.pointerId, { e });
-        if (open && !e.buttons) holds.add(e.pointerId);
+        if (open && !e.buttons) holds.set(e.pointerId, e);
+        else track(e);
       });
     // Safari sends a leave amid a drag of the scroll bar too: the release tells where the mouse is.
     made.box.addEventListener('pointerleave', e => {
@@ -461,7 +477,6 @@ function unwritten(chart: Internals) {
   const destroy = () => {
     close();
     buttons.clear();
-    mice.clear();
     going = undefined;
     if (!parts) return;
     listen('removeEventListener');
@@ -526,12 +541,8 @@ function unwritten(chart: Internals) {
       else if (open && (open === going || buttons.get(open.n.id) !== open)) close();
       else if (open) {
         stand(open);
-        // Browsers send no leave at once for a ring that moves away from a mouse at rest. A null tells nothing: it is
-        // also what happy-dom gives, which lays nothing out.
-        for (const [id, { e }] of mice) {
-          const to = holds.has(id) && !dragged(e) && under(e);
-          if (to && !isOn(to)) end(id);
-        }
+        // Browsers send no leave at once for a ring that moves away from a mouse at rest.
+        for (const e of holds.values()) if (e) check(e);
       }
       return !!going;
     },

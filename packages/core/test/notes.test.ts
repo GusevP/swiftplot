@@ -2432,6 +2432,88 @@ describe('an open box over a new layout', () => {
     expect(seen).toEqual(wanted);
   });
 
+  test('what is known of a pointer goes with the ring it is on, also with no leave', async () => {
+    const B = { ...SHUT, x: 8, text: `${LONG}2` };
+    const AT_B = [260, 120] as const;
+    const ways: [how: string, go: (c: ReturnType<typeof noted>, a: HTMLElement) => void][] = [
+      ['taken away', c => c.n.set([B])],
+      [
+        'taken away with the focus',
+        (c, a) => {
+          a.focus();
+          c.n.set([B]);
+        },
+      ],
+      ['moved away and put in again', c => c.n.set([B, { ...SHUT, x: 2 }])],
+    ];
+    for (const [how, go] of ways) {
+      const c = noted([SHUT, B]);
+      const [a, b] = buttonsOf(c.el);
+      const fire = (
+        pointerType: 'pen' | 'touch',
+        on: Element,
+        type: string,
+        [x, y]: readonly [number, number],
+        init = {},
+      ) => {
+        const { left, top } = rootOf(c.el).getBoundingClientRect();
+        const who = { pointerId: 99, pointerType, isPrimary: true, bubbles: !/enter|leave/.test(type) };
+        on.dispatchEvent(new PointerEvent(type, { ...who, clientX: left + x, clientY: top + y, ...init }));
+      };
+      fire('pen', a!, 'pointerenter', RING);
+      fire('pen', a!, 'pointermove', RING);
+      expect(tipOf(c.el), how).toBe(LONG);
+      go(c, a!);
+      await twoFrames();
+      expect(tipOf(c.el), how).toBeUndefined();
+      // A browser may give a finger the id of a pointer that is no more.
+      fire('touch', b!, 'pointerdown', AT_B, { buttons: 1 });
+      fire('touch', b!, 'pointerup', AT_B);
+      fire('touch', b!, 'click', AT_B, { detail: 1 });
+      expect(tipOf(c.el), how).toBe(B.text);
+      shift(c.made, -30);
+      await twoFrames();
+      expect(tipOf(c.el), how).toBe(B.text);
+      await keys('{Escape}');
+      shift(c.made, 0);
+      fire('pen', b!, 'pointerenter', AT_B);
+      fire('pen', b!, 'pointermove', AT_B);
+      expect(tipOf(c.el), how).toBe(B.text);
+      fire('pen', b!, 'pointerleave', OFF, { relatedTarget: rootOf(c.el) });
+      expect(tipOf(c.el), how).toBeUndefined();
+      c.made.destroy();
+    }
+  });
+
+  test('a ring that a pointer was on when it went is not kept', async () => {
+    const B = { ...SHUT, x: 8, text: `${LONG}2` };
+    const { el, n } = noted([SHUT, B]);
+    const gone = new WeakRef(buttonsOf(el)[0]!);
+    await mouse(el, ...RING);
+    expect(tipOf(el)).toBe(LONG);
+    n.set([B]);
+    await expect
+      .poll(async () => {
+        await devtools('HeapProfiler.collectGarbage', {});
+        return gone.deref();
+      })
+      .toBeUndefined();
+    expect(buttonsOf(el)).toHaveLength(1);
+  });
+
+  test('a mouse that goes straight off a ring put in again under it closes its box, and one still on it does not', async () => {
+    const { el, n } = await opened('mouse');
+    const first = { ...SHUT, x: 2, text: `${LONG}2` };
+    n.set([first, SHUT]);
+    await twoFrames();
+    expect(tipOf(el)).toBe(LONG);
+    await mouse(el, 172, 121);
+    expect(tipOf(el)).toBe(LONG);
+    n.set([SHUT, first]);
+    await mouse(el, ...OFF);
+    expect(tipOf(el)).toBeUndefined();
+  });
+
   test('a finger that wobbles taps elsewhere, and one that taps a ring under a mouse at rest holds its box alone', async () => {
     const { el, made } = await opened('mouse');
     await fingerTap(el, ...RING);
