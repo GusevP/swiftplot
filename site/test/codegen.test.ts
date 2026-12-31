@@ -155,7 +155,17 @@ test("notes print import 'swiftplot/notes' in each framework on a chart that tak
       .filter(l => l.startsWith("import 'swiftplot/"));
   const notes = [{ x: 1, y: 2, text: 'Peak' }];
   for (const fw of ['js', 'react', 'vue'] as const)
-    for (const chart of ['lineChart', 'areaChart', 'barChart', 'scatterChart', 'comboChart']) {
+    for (const chart of [
+      'lineChart',
+      'areaChart',
+      'barChart',
+      'scatterChart',
+      'comboChart',
+      'histogramChart',
+      'boxPlotChart',
+      'candlestickChart',
+      'heatmapChart',
+    ]) {
       expect(entries(fw, chart, { notes })).toEqual(["import 'swiftplot/notes';"]);
       expect(entries(fw, chart, {})).toEqual([]);
     }

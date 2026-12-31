@@ -650,6 +650,26 @@ export const dateIn = (v: XValue, zone: string | false, local?: () => void): num
   return c.kind === 'text' ? Number.NaN : c.values[0]!;
 };
 
+export const anX = (v: unknown): v is XValue =>
+  typeof v === 'number' || typeof v === 'string' || v instanceof Date;
+
+/** The index of a category or a date on an axis of slots, NaN for one it does not have. */
+export const slotOf = <T>(v: T, slots: ArrayLike<T>) => {
+  const i = Array.prototype.indexOf.call(slots, v);
+  return i < 0 ? Number.NaN : i;
+};
+
+/** An axis of numbers as `notes` are read on it. */
+export const NUMBERS = { at: (v: unknown) => v as number };
+/** An axis of categories of text as `notes` are read on it: a number is a place on it, as in `rules`. */
+export const slotted = (categories: readonly string[]) => ({
+  at: (v: unknown) => (typeof v === 'string' ? slotOf(v, categories) : +(v as number)),
+  any: anX,
+});
+/** An axis of slots as `notes` are read on it, by the `keys` behind its categories where those are dates or numbers. */
+export const keyed = (categories: readonly string[], keys: ArrayLike<number> | undefined) =>
+  keys ? { at: (v: unknown) => slotOf(dateIn(v as XValue, 'UTC'), keys), any: anX } : slotted(categories);
+
 export const dates = (a: Formatted<XAxisProps> | undefined, name: string, zone: string | false): Axis => {
   const t = titleFrom(a?.label, name);
   const axis: TimeAxis = {

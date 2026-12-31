@@ -11,12 +11,16 @@ import {
   histogramChart,
   lineChart,
   scatterChart,
+  type BoxPlotChartProps,
+  type CandlestickChartProps,
+  type HeatmapChartProps,
+  type HistogramChartProps,
   type LineChartProps,
   type Note,
 } from '../src/charts/index.js';
 import { notesOn } from '../src/charts/noted.js';
 import { define } from '../src/element/index.js';
-import { plot } from '../src/index.js';
+import { plot, sequential } from '../src/index.js';
 import '../src/endText.js';
 import '../src/notes.js';
 import type { Internals, Options } from '../src/types.js';
@@ -37,17 +41,47 @@ const area = areaChart as unknown as Loose;
 const bar = barChart as unknown as Loose;
 const scatter = scatterChart as unknown as Loose;
 const combo = comboChart as unknown as Loose;
+const histogram = histogramChart as unknown as Loose;
+const box = boxPlotChart as unknown as Loose;
+const candlestick = candlestickChart as unknown as Loose;
+const heat = heatmapChart as unknown as Loose;
+
+const DAY = 864e5;
+const day = Date.UTC(2024, 0, 3);
 
 const FRAME = { width: 400, height: 300, margin: ZERO, animate: false, legend: false };
 const rows = [0, 1, 2, 3, 4].map(x => ({ x, a: 10 + x, b: 20 - x }));
 const named = rows.map(({ x, ...r }) => ({ c: 'pqrst'[x]!, ...r }));
-const KINDS: [name: string, chart: Loose, props: object][] = [
-  ['lineChart', line, { data: rows, x: 'x', y: ['a', 'b'] }],
-  ['areaChart', area, { data: rows, x: 'x', y: ['a', 'b'] }],
-  ['barChart', bar, { data: named, x: 'c', y: ['a', 'b'] }],
-  ['scatterChart', scatter, { data: rows, x: 'x', y: 'a', zoom: true }],
-  ['comboChart', combo, { data: named, x: 'c', bars: 'a', lines: 'b' }],
+const candles = rows.map(({ x, a, b }) => ({
+  date: `2024-01-0${x + 1}`,
+  c: 'pqrst'[x]!,
+  open: a,
+  high: b + 9,
+  low: a - 5,
+  close: b,
+}));
+const grouped = named.flatMap(r => [r, { ...r, a: r.a + 4 }]);
+const cells = named.flatMap(({ c }, i) => ['one', 'two', 'three'].map((d, j) => ({ c, d, v: i * 3 + j })));
+/** A chart of each kind, a point near its middle as a note gives it, and as the marks have it. */
+const KINDS: [
+  name: string,
+  chart: Loose,
+  props: object,
+  point: { x: unknown; y: unknown },
+  at: [x: number, y: number],
+][] = [
+  ['lineChart', line, { data: rows, x: 'x', y: ['a', 'b'] }, { x: 2, y: 12 }, [2, 12]],
+  ['areaChart', area, { data: rows, x: 'x', y: ['a', 'b'] }, { x: 2, y: 12 }, [2, 12]],
+  ['barChart', bar, { data: named, x: 'c', y: ['a', 'b'] }, { x: 'r', y: 12 }, [2, 12]],
+  ['scatterChart', scatter, { data: rows, x: 'x', y: 'a' }, { x: 2, y: 12 }, [2, 12]],
+  ['comboChart', combo, { data: named, x: 'c', bars: 'a', lines: 'b' }, { x: 'r', y: 12 }, [2, 12]],
+  ['histogramChart', histogram, { data: [0, 1, 3, 4, 5, 5, 6, 7, 10] }, { x: 5, y: 1.5 }, [5, 1.5]],
+  ['boxPlotChart', box, { data: grouped, x: 'c', y: 'a' }, { x: 'r', y: 14 }, [2, 14]],
+  ['candlestickChart', candlestick, { data: candles, x: 'date' }, { x: '2024-01-03', y: 15 }, [day, 15]],
+  ['heatmapChart', heat, { data: cells }, { x: 'r', y: 'two' }, [2, 1]],
 ];
+/** The charts that refuse `zoom`. */
+const UNZOOMED = ['boxPlotChart', 'heatmapChart'];
 
 const linesOf = (el: ParentNode) =>
   [...el.querySelectorAll<HTMLElement>('div')].filter(e => e.style.paintOrder === 'stroke');
@@ -72,20 +106,20 @@ const ruled = (chart: Loose, props: object, rule: object) => {
   return options as { x: number; y: number };
 };
 
-describe.each(KINDS)('%s', (name, chart, props) => {
-  const x = name === 'barChart' || name === 'comboChart' ? 'r' : 2;
-  const y = 12;
-  const note = { x, y, text: 'Here' };
+describe.each(KINDS)('%s', (name, chart, props, point, [at, up]) => {
+  const note = { ...point, text: 'Here' };
+  const zooms = !UNZOOMED.includes(name);
+  const anyOn = { x: name !== 'histogramChart', y: name === 'heatmapChart' };
+  const takes = (k: 'x' | 'y') => `notes[1].${k} takes a number${anyOn[k] ? ', a string or a Date' : ''}`;
 
-  test('writes a note where its rules stand, and an update of notes alone adds, changes and removes them on the same chart', async () => {
+  test('writes a note at its point, and an update of notes alone adds, changes and removes them on the same chart', async () => {
     const el = uiHost();
-    const c = chart(el, { ...FRAME, ...props, zoom: true });
+    const c = chart(el, { ...FRAME, ...props, ...(zooms && { zoom: true }) });
     const { chart: plotted } = c;
-    await zoomIn(el);
+    if (zooms) await zoomIn(el);
     const window = JSON.stringify(internalsOf(c).view());
-    expect(window).not.toBe(JSON.stringify(internalsOf(chart(host(), { ...FRAME, ...props })).view()));
-    const at = ruled(chart, props, { x }).x;
-    const { y: up } = ruled(chart, props, { y });
+    const whole = JSON.stringify(internalsOf(chart(host(), { ...FRAME, ...props })).view());
+    expect(window !== whole).toBe(zooms);
     c.update({ notes: [note] });
     expect(said(el)).toEqual(['Here']);
     expect(off(el, internalsOf(c), at, up)).toEqual([0, 0]);
@@ -109,9 +143,9 @@ describe.each(KINDS)('%s', (name, chart, props) => {
       [{ ...note, dx: 4 }, 'notes[1].dx is not an option'],
       [{ ...note, text: ' ' }, 'notes[1].text takes a string that is not empty'],
       [{ ...note, text: undefined }, 'notes[1].text takes a string that is not empty'],
-      [{ ...note, x: null }, 'notes[1].x takes a number, a string or a Date'],
-      [{ ...note, x: {} }, 'notes[1].x takes a number, a string or a Date'],
-      [{ ...note, y: 'q' }, 'notes[1].y takes a number'],
+      [{ ...note, x: null }, takes('x')],
+      [{ ...note, x: {} }, takes('x')],
+      [{ ...note, y: anyOn.y ? {} : 'q' }, takes('y')],
       [{ ...note, y: null }, 'notes[1] takes one of y and y2'],
       [{ ...note, y2: 1 }, 'notes[1] takes one of y and y2'],
       [{ ...note, y: undefined, y2: 1 }, 'notes[1] takes y2 on a chart with a second y axis'],
@@ -163,28 +197,6 @@ describe.each(KINDS)('%s', (name, chart, props) => {
   });
 });
 
-test('the charts that take no notes yet draw as without them', () => {
-  const candles = rows.map(r => ({
-    date: `2024-01-0${r.x + 1}`,
-    open: r.a,
-    high: r.b + 9,
-    low: r.a - 5,
-    close: r.b,
-  }));
-  for (const [chart, props] of [
-    [histogramChart, { data: [1, 2, 2, 5] }],
-    [boxPlotChart, { data: named.flatMap(r => [r, r]), x: 'c', y: 'a' }],
-    [candlestickChart, { data: candles }],
-    [heatmapChart, { data: named, x: 'c', y: 'c', value: 'a' }],
-  ] as unknown as [Loose, object][]) {
-    const el = host();
-    chart(el, { ...FRAME, ...props, notes: [{ x: 2, y: 12, text: 'Here' }] });
-    expect(said(el)).toEqual([]);
-  }
-});
-
-const DAY = 864e5;
-const day = Date.UTC(2024, 0, 3);
 const dated = [1, 2, 3, 4, 5].map(d => ({ d: `2024-01-0${d}`, v: d + 10, w: d }));
 
 test.each([
@@ -272,6 +284,171 @@ test.each([
     ],
   });
   expect(said(el)).toEqual(['kept']);
+});
+
+test.each([
+  ['a value past the bins', histogram, { data: [1, 2, 2, 5] }, { x: 40, y: 1 }, { x: 3, y: 1 }],
+  ['a count past the bins', histogram, { data: [1, 2, 2, 5] }, { x: 2, y: 40 }, { x: 3, y: 1 }],
+  [
+    'a group that is not there',
+    box,
+    { data: grouped, x: 'c', y: 'a' },
+    { x: 'nope', y: 14 },
+    { x: 'r', y: 14 },
+  ],
+  [
+    'a day past the last candle',
+    candlestick,
+    { data: candles, x: 'date' },
+    { x: '2024-02-01', y: 15 },
+    { x: '2024-01-03', y: 15 },
+  ],
+  [
+    'a text that no candle has',
+    candlestick,
+    { data: candles, x: 'c' },
+    { x: 'nope', y: 15 },
+    { x: 'r', y: 15 },
+  ],
+  ['a column that is not there', heat, { data: cells }, { x: 'nope', y: 'two' }, { x: 'r', y: 'two' }],
+  ['a row that is not there', heat, { data: cells }, { x: 'r', y: 'nope' }, { x: 'r', y: 'two' }],
+  ['a place past the rows', heat, { data: cells }, { x: 'r', y: 3 }, { x: 'r', y: 'two' }],
+] as const)('%s draws no text and no ring, and moves no axis', (_, chart, props, lost, kept) => {
+  const [el, plain] = [host(), host()];
+  const gone = { ...lost, text: 'gone', ring: true };
+  const c = chart(el, { ...FRAME, ...props, notes: [gone] });
+  expect(said(el)).toEqual([]);
+  expect(ringsOf(el)).toEqual([]);
+  expect(internalsOf(c).view()).toEqual(internalsOf(chart(plain, { ...FRAME, ...props })).view());
+  c.update({ notes: [gone, { ...kept, text: 'kept' }] });
+  expect(said(el)).toEqual(['kept']);
+});
+
+const inkOf = (el: ParentNode) => {
+  const { color, webkitTextStrokeColor: outline } = linesOf(el)[0]!.style;
+  return [color, outline];
+};
+const WHITE = 'rgb(255, 255, 255)';
+const INKY = 'rgb(17, 17, 17)';
+test('free text on the fill of a bin, a box and a candle is written for that fill', () => {
+  const colors = ['#111111'];
+  for (const [chart, props, point] of [
+    [histogram, { data: [0, 1, 5, 5, 5, 5, 9, 10], colors }, { x: 5, y: 1 }],
+    [histogram, { data: [0, 1, 5, 5, 5, 5, 9, 10], colors, cumulative: 'share' }, { x: 9.5, y: 0.5 }],
+    [
+      box,
+      { data: [1, 5, 9, 13, 17], fill: { from: '#111111', to: '#111111' }, yAxis: { domain: [0, 18] } },
+      { x: 0, y: 7 },
+    ],
+    [candlestick, { data: candles.slice(0, 2), x: 'c', up: '#111111' }, { x: 'p', y: 15 }],
+  ] as const) {
+    const el = host();
+    chart(el, { ...FRAME, ...props, notes: [{ ...point, text: 'a' }] });
+    expect(inkOf(el)).toEqual([WHITE, INKY]);
+  }
+});
+
+test('text on a heatmap cell is written for the colour the cell has after new data and a new scale', () => {
+  const el = host();
+  const color = (...stops: [string, string]) => sequential({ stops, domain: [0, 1] });
+  const data = (v: number) => cells.map(r => ({ ...r, v: r.c === 'r' && r.d === 'two' ? v : 0.5 }));
+  const notes = [{ x: 'r', y: 'two', text: 'a' }];
+  const c = heat(el, { ...FRAME, data: data(1), color: color('#ffffff', '#111111'), notes });
+  expect(inkOf(el)).toEqual([WHITE, INKY]);
+  c.update({ data: data(0) });
+  expect(inkOf(el)[1]).toBe(WHITE);
+  expect(inkOf(el)[0]).not.toBe(WHITE);
+  c.update({ color: color('#111111', '#ffffff') });
+  expect(inkOf(el)).toEqual([WHITE, INKY]);
+  c.update({ data: data(1) });
+  expect(inkOf(el)[1]).toBe(WHITE);
+});
+
+const SIDES = [
+  ['text', ['p', 'q', 'r'], ['r', 2]],
+  ['dates', ['2024-01-01', '2024-01-02', '2024-01-03'], ['2024-01-03', new Date(day), day]],
+  ['numbers', [2021, 2022, 2030], [2030]],
+] as const;
+test.each(SIDES.flatMap(x => SIDES.map(y => [x[0], y[0], x, y] as const)))(
+  'a heatmap reads %s along x and %s along y',
+  (_, kind, [, xs, x], [, ys, y]) => {
+    const data = xs.flatMap((a, i) => ys.map((b, j) => ({ a, b, v: i + j })));
+    const props = { data, x: 'a', y: 'b', value: 'v' };
+    const el = host();
+    const c = heat(el, { ...FRAME, ...props });
+    for (const given of x.flatMap(a => y.map(b => ({ x: a, y: b })))) {
+      c.update({ notes: [{ ...given, text: 'a' }] });
+      expect(off(el, internalsOf(c), 2, 2)).toEqual([0, 0]);
+      // The first row of text is at the top, that of dates and numbers at the bottom.
+      expect(middleOf(linesOf(el)[0]!)[1] > 150).toBe(kind === 'text');
+    }
+    for (const lost of ['nope', new Date(day + DAY), 2025, Number.NaN]) {
+      c.update({
+        notes: [
+          { x: lost, y: y[0], text: 'gone', ring: true },
+          { x: x[0], y: lost, text: 'gone' },
+        ],
+      });
+      expect(said(el)).toEqual([]);
+      expect(ringsOf(el)).toEqual([]);
+    }
+  },
+);
+
+test('a note on a heatmap whose rows are turned over goes with its row', () => {
+  const el = host();
+  const c = heat(el, { ...FRAME, data: cells, notes: [{ x: 'p', y: 'one', text: 'a' }] });
+  expect(middleOf(linesOf(el)[0]!)[1]).toBeCloseTo(50, 0);
+  c.update({ yAxis: { reverse: true } });
+  expect(middleOf(linesOf(el)[0]!)[1]).toBeCloseTo(250, 0);
+});
+
+test.each([
+  ['a text', ['b', 'a'], 'a', 1],
+  ['a date', ['2024-01-03', '2024-01-01'], '2024-01-01', 1],
+  ['a Date', ['2024-01-03', '2024-01-01'], new Date(day), 0],
+  ['a number', [2030, 2020], 2020, 1],
+  ['the one box by its place', [null], 0, 0],
+] as const)('a box plot takes %s as x, in the order of its groups', (_, groups, x, at) => {
+  const el = host();
+  const data = groups.flatMap(g => [1, 5, 9].map(v => ({ g, v })));
+  const c = box(el, {
+    ...FRAME,
+    data,
+    x: groups[0] === null ? null : 'g',
+    y: 'v',
+    notes: [{ x, y: 5, text: 'a' }],
+  });
+  expect(off(el, internalsOf(c), at, 5)).toEqual([0, 0]);
+});
+
+test.each([
+  ['a date text', { x: 'date' }, '2024-01-03', day],
+  ['a Date', { x: 'date' }, new Date(day), day],
+  ['a time in ms', { x: 'date' }, day, day],
+  ['a time between two candles', { x: 'date' }, '2024-01-03T12:00', day + DAY / 2],
+  ['a date text in a zone', { x: 'date', xAxis: { timeZone: 'Asia/Tokyo' } }, '2024-01-03', day - 9 * 36e5],
+  [
+    'a date text in the local zone',
+    { x: 'date', xAxis: { utc: false } },
+    '2024-01-03',
+    +new Date(2024, 0, 3),
+  ],
+  ['a text', { x: 'c' }, 'r', 2],
+  ['a number', { x: 'open', open: 'open' }, 12, 12],
+] as const)('a candle is found by %s', (_, props, x, at) => {
+  const el = host();
+  const c = candlestick(el, { ...FRAME, data: candles, ...props, notes: [{ x, y: 15, text: 'a' }] });
+  expect(off(el, internalsOf(c), at, 15)).toEqual([0, 0]);
+});
+
+test('of candles with one text the first is found, and one with none is not', () => {
+  const el = host();
+  const data = candles.map((r, i) => ({ ...r, c: ['', 'q', 'r', 'r', 't'][i] }));
+  const c = candlestick(el, { ...FRAME, data, x: 'c', notes: [{ x: 'r', y: 15, text: 'a' }] });
+  expect(off(el, internalsOf(c), 2, 15)).toEqual([0, 0]);
+  c.update({ notes: [{ x: '', y: 15, text: 'a' }] });
+  expect(said(el)).toEqual([]);
 });
 
 test('lying bars take a number as x and a category or a date as y', () => {
@@ -555,13 +732,46 @@ test('<swift-plot> writes the notes of a JSON spec, and tells of a wrong one', (
   expect(said(el.shadowRoot!)).toEqual(['Here']);
 });
 
+test('<swift-plot> keeps the notes over a change of kind, from a line chart to a heatmap and back', () => {
+  define({ line: lineChart, heatmap: heatmapChart });
+  const el = host().appendChild(document.createElement('swift-plot'));
+  el.style.cssText = 'display:block;width:400px;height:300px';
+  const failed = vi.fn();
+  el.addEventListener('swift-plot-error', failed);
+  onTestFinished(() => el.remove());
+  const data = named.map(({ c, a }) => ({ c, n: a, v: a }));
+  const show = (chart: string, own: object) => {
+    const notes = [{ x: 'r', y: 12, text: 'Here', ring: true }];
+    el.spec = { chart, props: { data, x: 'c', animate: false, legend: false, ...own, notes } } as never;
+  };
+  const place = () => {
+    const [ring] = ringsOf(el.shadowRoot!);
+    return parseFloat(ring!.style.top) + 6;
+  };
+  show('line', { y: 'v', yAxis: { domain: [0, 100] } });
+  const low = place();
+  for (const kind of ['heatmap', 'line']) {
+    show(kind, kind === 'line' ? { y: 'v', yAxis: { domain: [0, 100] } } : { y: 'n', value: 'v' });
+    expect(said(el.shadowRoot!)).toEqual(['Here']);
+    expect(ringsOf(el.shadowRoot!)).toHaveLength(1);
+    // Row 12 is the middle one of the five, and 12 is near the foot of a y axis up to 100.
+    if (kind === 'line') expect(place()).toBe(low);
+    else expect(place()).toBeLessThan(low - 50);
+  }
+  expect(failed).not.toHaveBeenCalled();
+});
+
 test('types: a Note takes a date or a category, and one of y and y2', () => {
   const notes: Note[] = [
     { x: 'a', y: 1, text: 'a', at: 'top', ring: true, leader: false, color: 'red' },
     { x: new Date(day), y2: 1, text: 'a' },
     { x: 1, y: 'b', text: 'a' },
   ];
-  const props: Pick<LineChartProps<typeof rows>, 'notes'> = { notes };
+  const props: Pick<LineChartProps<typeof rows>, 'notes'> &
+    Pick<HistogramChartProps<number[]>, 'notes'> &
+    Pick<BoxPlotChartProps<typeof grouped>, 'notes'> &
+    Pick<CandlestickChartProps<typeof candles>, 'notes'> &
+    Pick<HeatmapChartProps<typeof cells>, 'notes'> = { notes };
   expect(props.notes).toBe(notes);
   // @ts-expect-error -- one of y and y2
   const both: Note = { x: 1, y: 1, y2: 1, text: 'a' };

@@ -89,7 +89,9 @@ export function code(framework: Framework, definition: Example, state: State, de
   const imported = [
     'loupe',
     'navigator',
-    ...(/^(line|area|bar|scatter|combo)Chart$/.test(chart) ? ['notes'] : []),
+    ...(/^(line|area|bar|scatter|heatmap|histogram|boxPlot|candlestick|combo)Chart$/.test(chart)
+      ? ['notes']
+      : []),
     ...(/^(line|area)Chart$/.test(chart) ? ['text'] : []),
   ];
   const entries = imported.filter(e => shown.some(([name, value]) => name === e && value !== false));

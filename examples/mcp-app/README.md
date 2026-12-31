@@ -61,4 +61,4 @@ Then ask for a chart, such as "plot the visits of these five days as a line".
   server checks them before it answers, and `<swift-plot>` reports a spec that is not `{ chart, props }` as a
   `swift-plot-error`, which the view prints.
 - The tool's input schema leaves `props` open, so the tool list a model reads stays small. To hand the model every
-  prop instead, pass the whole `swiftplot/schema.json` (about 500 KB) as `inputSchema` through `fromJsonSchema`.
+  prop instead, pass the whole `swiftplot/schema.json` (about 510 KB) as `inputSchema` through `fromJsonSchema`.

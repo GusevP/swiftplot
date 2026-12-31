@@ -1820,6 +1820,43 @@
         "y": "c",
         "notes": [{ "x": 1.5, "y": "b", "text": "Here" }]
       }
+    },
+    {
+      "chart": "histogram",
+      "props": { "data": [1, 2, 2, 5], "notes": [{ "x": 2, "y": 1.5, "text": "Most", "leader": true }] }
+    },
+    {
+      "chart": "boxPlot",
+      "props": {
+        "data": [
+          ["a", 1],
+          ["a", 5],
+          ["b", 9]
+        ],
+        "notes": [{ "x": "a", "y": 3, "text": "Early" }]
+      }
+    },
+    {
+      "chart": "candlestick",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "open": 3, "high": 9, "low": 1, "close": 6 },
+          { "day": "2026-11-02", "open": 6, "high": 8, "low": 4, "close": 5 }
+        ],
+        "notes": [{ "x": "2026-11-01", "y": 9, "text": "High", "ring": true, "at": "right" }]
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "c": "a", "v": 3 },
+          { "day": "2026-11-02", "c": "b", "v": 5 }
+        ],
+        "x": "day",
+        "y": "c",
+        "notes": [{ "x": "2026-11-02", "y": "b", "text": "Here" }]
+      }
     }
   ],
   "invalid": {

@@ -4,8 +4,10 @@ import {
   areaChart,
   barChart,
   boxPlotChart,
+  candlestickChart,
   comboChart,
   heatmapChart,
+  histogramChart,
   lineChart,
   mount,
   mountBare,
@@ -506,6 +508,10 @@ test('without swiftplot/notes each chart that takes notes names the import, also
     ['barChart', barChart, { x: 'x', y: 'v' }],
     ['scatterChart', scatterChart, { x: 'v', y: 'v' }],
     ['comboChart', comboChart, { x: 'x', bars: 'v' }],
+    ['histogramChart', histogramChart, { x: 'v' }],
+    ['boxPlotChart', boxPlotChart, { x: 'x', y: 'v' }],
+    ['candlestickChart', candlestickChart, { x: 'x', open: 'v', high: 'v', low: 'v', close: 'v' }],
+    ['heatmapChart', heatmapChart, { x: 'x', y: 'x', value: 'v' }],
   ] as const) {
     const draw = chart as unknown as typeof lineChart;
     for (const notes of [[], false, [{ x: 'a', y: 2 }]])
@@ -521,7 +527,28 @@ test('swiftplot/notes loaded after a chart gives it its notes from an update tha
   const written = () => [...el.querySelectorAll('div')].filter(e => e.style.paintOrder === 'stroke');
   expect(() => c.update({ notes })).toThrow(refusal('lineChart', 'notes'));
   const first = c.chart;
+  const others = (
+    [
+      [histogramChart, { data: [1, 2, 2, 5] }, { x: 3, y: 1 }],
+      [boxPlotChart, { data: [1, 5, 9] }, { x: 0, y: 5 }],
+      [
+        candlestickChart,
+        { data, x: 'x', open: 'v', high: 'v', low: 'v', close: 'v', yAxis: { domain: [0, 10] } },
+        { x: 'a', y: 5 },
+      ],
+      [heatmapChart, { data, x: 'x', y: 'x', value: 'v' }, { x: 'a', y: 'a' }],
+    ] as const
+  ).map(([chart, own, point]) => {
+    const at = host();
+    const made = (chart as unknown as typeof lineChart)(at, { ...own, ...ROOMY } as never);
+    return { at, made, before: made.chart, notes: [{ ...point, text: 'Late' }] };
+  });
   await import('../src/notes.js');
+  for (const { at, made, before, notes } of others) {
+    made.update({ notes } as never);
+    expect(made.chart).not.toBe(before);
+    expect(at.textContent).toContain('Late');
+  }
   entriesOf(el)[0]!.click();
   wheel(el, 200, 150, -300, { ctrlKey: true });
   await nextFrame();

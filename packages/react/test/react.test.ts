@@ -3187,3 +3187,30 @@ test('the notes of a LineChart keep their chart and their side over live data, w
   expect(r.el.textContent).not.toContain('High');
   expect(r.el.querySelector('canvas')).toBe(canvas);
 });
+
+test('notes reach a HistogramChart, a BoxPlotChart, a CandlestickChart and a HeatmapChart, and a rerender without them takes them off', () => {
+  for (const [C, own, point] of [
+    [HistogramChart, { data: [1, 2, 2, 5] }, { x: 3, y: 1 }],
+    [BoxPlotChart, { data: [1, 5, 9] }, { x: 0, y: 5 }],
+    [
+      CandlestickChart,
+      { data: [1, 2, 3].map(x => ({ x, open: 3, high: 9, low: 1, close: 6 })), x: 'x' },
+      { x: 2, y: 5 },
+    ],
+    [
+      HeatmapChart,
+      { data: ['a', 'b', 'c'].map(x => ({ x, y: x, v: 1 })), x: 'x', y: 'y' },
+      { x: 'b', y: 'b' },
+    ],
+  ] as const) {
+    const props = { ...own, width: 400, height: 300, animate: false, notes: [{ ...point, text: 'Here' }] };
+    const node = (more: object) => h(C as FunctionComponent<object>, { ...props, ...more });
+    const r = render(node({}));
+    onTestFinished(r.unmount);
+    const canvas = r.el.querySelector('canvas');
+    expect(r.el.textContent).toContain('Here');
+    r.rerender(node({ notes: undefined }));
+    expect(r.el.textContent).not.toContain('Here');
+    expect(r.el.querySelector('canvas')).toBe(canvas);
+  }
+});

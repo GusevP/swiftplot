@@ -28,6 +28,7 @@ import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
 import type { Axis, Col, Internals, Mark } from '../types.js';
 import {
+  anX,
   BY_X,
   dates,
   defined,
@@ -38,6 +39,8 @@ import {
   notesFor,
   on,
   sizeOf,
+  slotOf,
+  slotted,
   inZone,
   titleFrom,
   dateIn,
@@ -210,12 +213,6 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
 
 /** A y as its axis lays it, for `rules`, `zones` and `notes` alike. */
 const yOn = (v: number, a: Axis) => (a.to ? a.to(v, a) : v);
-/** The index of a category or a date on an axis of slots, NaN for one it does not have. */
-const slotOf = <T>(v: T, slots: ArrayLike<T>) => {
-  const i = Array.prototype.indexOf.call(slots, v);
-  return i < 0 ? Number.NaN : i;
-};
-const anX = (v: unknown): v is XValue => typeof v === 'number' || typeof v === 'string' || v instanceof Date;
 
 function overlays(
   p: Overlays,
@@ -1006,11 +1003,6 @@ export function xy(
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
     const along = { at: xAt, any: anX };
     const valuesOn = (a: Axis) => ({ at: (v: number) => yOn(v, a) });
-    // With no rows yet a scatter does not know whether its y is text.
-    const slotted = {
-      at: (v: XValue) => (typeof v === 'string' ? slotOf(v, ay.categories ?? []) : yOn(+v, y)),
-      any: anX,
-    };
     const noted = notesFor(
       name,
       p.notes,
@@ -1018,7 +1010,8 @@ export function xy(
         ? { x: valuesOn(x), y: along }
         : {
             x: along,
-            y: ay.categories || (scatter && !s.length) ? slotted : valuesOn(y),
+            // With no rows yet a scatter does not know whether its y is text.
+            y: ay.categories || (scatter && !s.length) ? slotted(ay.categories ?? []) : valuesOn(y),
             y2: y2 && valuesOn(y2),
           }) as NoteAxes,
       !!s.length,

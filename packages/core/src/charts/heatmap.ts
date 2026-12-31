@@ -12,6 +12,8 @@ import {
   UNZOOMED,
   given,
   install,
+  keyed,
+  notesFor,
   sizeOf,
   titleFrom,
   unfocused,
@@ -21,10 +23,11 @@ import type { Build } from './controller.js';
 import { colorsFor, formatNumber, listOnly, namesOf, numbersIn, topDown } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Column, Source } from './source.js';
-import type { Base, HeatmapProps } from './types.js';
+import type { Base, HeatmapProps, Noted } from './types.js';
 
 type HeatmapFields<R> = { x?: Field<R>; y?: Field<R>; value?: Field<R> };
 type HeatmapInput = Base &
+  Noted &
   HeatmapFields<never> &
   Pick<HeatmapProps<undefined>, 'color' | 'xAxis' | 'yAxis'> & { data?: unknown };
 type Side = { label: string; categories: string[]; kind: Column['kind']; keys?: number[] };
@@ -196,10 +199,15 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
       }),
     );
   const down = picked && topDown(NAME, picked.y.kind === 'text', p.yAxis?.reverse);
-  const features = featuresOf({ ...p, ...UNZOOMED }, picked?.some ? 2 : 0);
+  const along = (side: Side | undefined) => keyed(side?.categories ?? [], side?.keys);
+  const noted = notesFor(NAME, p.notes, { x: along(picked?.x), y: along(picked?.y) }, !!s.length, memo);
+  const features = { ...featuresOf({ ...p, ...UNZOOMED }, picked?.some ? 2 : 0), notes: !!noted };
   const shown = picked && { ...picked, number: numbersIn(p.locale) };
   const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-  const adopt = () => void (ref.current = shown);
+  const adopt = () => {
+    ref.current = shown;
+    noted?.adopt();
+  };
   const place = (row: number) => {
     const { x, y } = ref.current!;
     const n = x.categories.length;
@@ -242,6 +250,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
         : [],
     },
     features,
+    texts: noted?.list,
     text,
     rowOf: (_, row) => picked?.rowOf(row),
     rowsOf: m => (picked && m.key === 'heatmap' ? { rows: picked.indexed() } : undefined),
@@ -249,7 +258,7 @@ export const build: Build<Shown<HeatmapInput>> = (p, { source: s, theme, palette
     adopt,
     use: () => {
       adopt();
-      return install(features, text);
+      return install(features, text, undefined, undefined, undefined, noted?.feature);
     },
   };
 };

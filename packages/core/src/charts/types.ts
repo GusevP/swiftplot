@@ -191,11 +191,11 @@ export type Zone = {
 );
 /** Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. */
 export type Note = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
-  /** Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars a number. One with no place on it, or outside the window, is not drawn. */
+  /** Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn. */
   x: XValue;
 } & (
     | {
-        /** Where the point stands on the y axis: a number; on lying bars and on a scatter with text on y a category. */
+        /** Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category. */
         y: XValue;
         y2?: never;
       }
@@ -209,11 +209,7 @@ type Brush = {
   /** The axes a drag marks out a range on. @default 'x' */
   axes?: BrushOptions['axes'];
 };
-export type Overlays = {
-  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
-  rules?: readonly Rule[];
-  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
-  zones?: readonly Zone[];
+export type Noted = {
   /**
    * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y`: centred on its point, or beside it with a
    * `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill
@@ -221,11 +217,18 @@ export type Overlays = {
    * A wrong note throws. Needs `swiftplot/notes` imported once in the app.
    */
   notes?: readonly Note[];
-  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
-  brush?: boolean | Brush;
-  /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
-  onBrush?: BrushOptions['onSelect'];
 };
+export type Overlays = {
+  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
+  rules?: readonly Rule[];
+  /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
+  zones?: readonly Zone[];
+} & Noted & {
+    /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
+    brush?: boolean | Brush;
+    /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
+    onBrush?: BrushOptions['onSelect'];
+  };
 
 export type Y2AxisProps = YAxisProps & Aligned;
 export type SecondAxis = {
@@ -921,7 +924,8 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
       : [D] extends [Record<string, ArrayLike<unknown>>]
         ? HeatmapColumnProps<D>
         : LooseHeatmapProps) &
-  Gridded & {
+  Gridded &
+  Noted & {
     /** The colours the values run through, over the values drawn. Left out, from near the surface through the first series colour (`--swiftplot-color-1` where set) to a deep step of it: darker on a light surface, lighter on a dark one. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
@@ -935,6 +939,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
   };
 
 type HistogramBase = Omit<Axes, 'xAxis'> &
+  Noted &
   Uncoloured &
   Loupe & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
@@ -981,7 +986,8 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
     yAxis?: false | YAxisProps;
   };
 
-type BoxPlotBase = Uncoloured &
+type BoxPlotBase = Noted &
+  Uncoloured &
   Gridded &
   Loupe & {
     /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
@@ -1036,6 +1042,7 @@ export type BoxPlotProps<D> = { data?: D | null } & (0 extends 1 & D
 
 type CandlestickBase = Axes &
   Following &
+  Noted &
   Uncoloured &
   Loupe & {
     /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
