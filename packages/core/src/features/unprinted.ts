@@ -1,6 +1,10 @@
 /** Layers toBlob() leaves out of the picture: what follows the pointer or the keys, and controls. */
 export const unprinted = new WeakSet<Element>();
 
+/** The CSS of what is there for screen readers alone. */
+export const HEARD =
+  'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+
 /**
  * Per chart, what puts back the frame an animation shows after toBlob() repaints the chart whole, and gives what
  * paints the live frame again once the picture is taken, where the picture differs from it. With `fresh`, only a

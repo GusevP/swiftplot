@@ -1,11 +1,16 @@
 import { context } from '../blank.js';
 import { lead, meets, written, type Rect } from '../labels.js';
 import { contrast, inkOn, over, overWhite } from '../paint.js';
+import { above } from '../place.js';
 import { same } from '../shared.js';
 import { fontInto, widest, type Font } from '../text.js';
-import type { Feature, Laid } from '../types.js';
+import type { Feature, Internals, Laid } from '../types.js';
+import { focusIn, focusPlot } from './entries.js';
 import { groundAt, readColor } from './ground.js';
 import { single } from './kinds.js';
+import { rings } from './pointer.js';
+import { BOX, shadowOf } from './tooltip.js';
+import { HEARD, unprinted } from './unprinted.js';
 
 /** A text at a point of the chart: free text centred on it, or beside it with `ring` or `leader`. */
 export type NoteOptions = {
@@ -13,9 +18,17 @@ export type NoteOptions = {
   x: number;
   /** The text; a line ends at `\n`, and at a word where it would be wider than 180 px or 40% of the plot. */
   text: string;
-  /** Draws a ring round the point, with the text beside it; the ring stays where the text has no room. @default false */
+  /**
+   * Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it
+   * is pointed at, tapped or reached with the keys.
+   * @default false
+   */
   ring?: boolean;
-  /** Draws a line from the point, or from its ring, to the text, which then stands further off. @default false */
+  /**
+   * Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room
+   * the point has a ring instead, as with `ring`.
+   * @default false
+   */
   leader?: boolean;
   /**
    * Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side
@@ -58,6 +71,8 @@ const CORNERS = [
 const [RADIUS, PEN, EDGE] = [6, 1.5, 1];
 /** From the ring to a text beside it, and to one at the end of a leader. */
 const [NEAR, FAR] = [[4], [24, 48]];
+/** The side of the button over a ring, and the most its box takes across. */
+const [HIT, WIDEST] = [24, 240];
 /** How far past the plot a point or a text may be, as one at the end of an axis can come out a rounding error past it. */
 const SLACK = 0.5;
 
@@ -112,11 +127,212 @@ const wrap = (text: string, most: number, width: Font['width']) =>
     return [...lines, line];
   });
 
+/** Puts these nodes in a box, which is left as it is where it has the same. */
+const fill = (box: Element, nodes: Element[]) => {
+  const was = box.children;
+  if (was.length !== nodes.length || nodes.some((e, i) => !e.isEqualNode(was[i]!)))
+    box.replaceChildren(...nodes);
+};
+
+/** A ring whose text is not written: its point in px, and what its button is known by from one placing to the next. */
+type Shut = { key: string; text: string; x: number; y: number };
+type Button = Shut & { e: HTMLButtonElement };
+
+/**
+ * What stands for the texts that are not written, in a layer the picture leaves out: a button over each of their rings,
+ * which shows the text in a box, and the free texts, for screen readers alone.
+ */
+function unwritten(chart: Internals) {
+  const { doc, root } = chart;
+  const host = root.parentElement!;
+  const buttons = new Map<string, Button>();
+  let parts: Record<'layer' | 'over' | 'heard' | 'box', HTMLElement> | undefined;
+  let open: Button | undefined;
+  // The button that has the focus and no ring any more, and whether no note is drawn at all.
+  let going: Button | undefined;
+  let none = false;
+  // Whether a press since the last click began or ended on a ring, and whether the last click came of such a press.
+  let ringed = false;
+  let stray = false;
+
+  const away = (e: Event) => {
+    if (!e.composedPath().includes(open!.e)) close();
+  };
+  const escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    close();
+  };
+  const close = () => {
+    if (!open) return;
+    open = undefined;
+    parts!.box.style.display = 'none';
+    doc.removeEventListener('pointerdown', away, true);
+    doc.removeEventListener('keydown', escape, true);
+  };
+  const show = (b: Button) => {
+    if (!chart.laid()) return;
+    const { text, surface, border } = chart.theme();
+    const bounds = chart.size();
+    const { box } = parts!;
+    box.textContent = b.text;
+    fontInto(box.style, chart.font('annotation'));
+    Object.assign(box.style, {
+      display: '',
+      color: text,
+      background: surface,
+      borderColor: border,
+      boxShadow: shadowOf(chart),
+      maxWidth: `${Math.min(WIDEST, bounds.width)}px`,
+      transform: above(b.x, b.y, bounds),
+    });
+    if (!open) {
+      doc.addEventListener('pointerdown', away, true);
+      doc.addEventListener('keydown', escape, true);
+    }
+    open = b;
+  };
+  const buttonOf = (ring: Shut): Button => {
+    const e = doc.createElement('button');
+    const b = { ...ring, e };
+    e.type = 'button';
+    e.style.cssText = `position:absolute;box-sizing:border-box;width:${HIT}px;height:${HIT}px;margin:0;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;pointer-events:auto`;
+    rings.add(e);
+    // A finger's enter and leave come with its tap; a pointer held down is a drag that passes by.
+    e.addEventListener('pointerenter', p => p.pointerType !== 'touch' && !p.buttons && show(b));
+    e.addEventListener('pointerleave', p => {
+      // A press leaves the focus on the button in some browsers; only one the keys brought keeps the box.
+      if (p.pointerType !== 'touch' && open === b && !e.matches(':focus-visible')) close();
+    });
+    e.addEventListener('focus', () => show(b));
+    e.addEventListener('blur', () => open === b && close());
+    e.addEventListener('click', () => show(b));
+    return b;
+  };
+
+  // The browser sends the click of a press with one end on a ring to the root, as a click on the plot. Heard on the
+  // element the chart is in, so before the root's own listeners in any use order, and inside a shadow tree too.
+  const down = (e: Event) => {
+    ringed = rings.has(e.target!);
+  };
+  const up = (e: Event) => {
+    ringed ||= rings.has(e.target!);
+  };
+  const click = (e: Event) => {
+    if (e.type === 'click') [stray, ringed] = [ringed, false];
+    if (stray && e.target === root) e.stopPropagation();
+  };
+  const listen = (how: 'addEventListener' | 'removeEventListener') => {
+    host[how]('pointerdown', down, true);
+    host[how]('pointerup', up, true);
+    host[how]('click', click, true);
+    host[how]('dblclick', click, true);
+  };
+  const make = () => {
+    const layer = chart.layer('div', 'inset:0');
+    unprinted.add(layer);
+    const part = (css: string) => {
+      const e = layer.appendChild(doc.createElement('div'));
+      e.style.cssText = css;
+      return e;
+    };
+    listen('addEventListener');
+    const made = {
+      layer,
+      over: part(''),
+      heard: part(HEARD),
+      box: part(
+        `position:absolute;left:0;top:0;z-index:100;display:none;${BOX};padding:4px 8px;box-sizing:border-box;width:max-content;max-height:100%;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere`,
+      ),
+    };
+    // A button is named by the whole text already.
+    made.box.setAttribute('aria-hidden', 'true');
+    return made;
+  };
+  const destroy = () => {
+    close();
+    buttons.clear();
+    going = undefined;
+    if (!parts) return;
+    listen('removeEventListener');
+    parts.layer.remove();
+    parts = undefined;
+  };
+
+  return {
+    close,
+    destroy,
+    /**
+     * Puts buttons over these rings, and these texts for screen readers, in place of those before, and closes the box. A
+     * ring that is still there keeps its button. A button that goes while it has the focus waits for rest(), as its ring
+     * may be back with the next placing of the same change. `bare` where no note is drawn at all. Gives whether one waits.
+     */
+    put(shut: Shut[], texts: string[], bare = false) {
+      close();
+      none = bare;
+      going = undefined;
+      if (shut.length || texts.length) parts ??= make();
+      if (!parts) return false;
+      const { over, heard } = parts;
+      const held = focusIn(root);
+      const now = shut.map(ring => {
+        const b = Object.assign(buttons.get(ring.key) ?? buttonOf(ring), ring);
+        b.e.setAttribute('aria-label', ring.text);
+        b.e.style.left = `${ring.x - HIT / 2}px`;
+        b.e.style.top = `${ring.y - HIT / 2}px`;
+        buttons.set(ring.key, b);
+        return b.e;
+      });
+      for (const [key, b] of buttons) {
+        if (now.includes(b.e)) continue;
+        if (b.e === held) going = b;
+        else {
+          buttons.delete(key);
+          b.e.remove();
+        }
+      }
+      // In the order of the list, which is the order of the keys, and never by moving the one with the focus.
+      const there = [...over.children].filter(e => e !== going?.e);
+      if (now.some((e, i) => e !== there[i])) {
+        const at = now.findIndex(e => e === held);
+        if (at < 0) over.append(...now);
+        else {
+          now[at]!.before(...now.slice(0, at));
+          now[at]!.after(...now.slice(at + 1));
+        }
+      }
+      fill(
+        heard,
+        texts.map(text => {
+          const e = doc.createElement('div');
+          e.textContent = text;
+          return e;
+        }),
+      );
+      if (none && !going) destroy();
+      return !!going;
+    },
+    /** Once the chart is at rest: the button that waits goes, and the focus it still has goes to the plot. */
+    rest() {
+      if (going) {
+        const { key, e } = going;
+        going = undefined;
+        // Before the focus moves, which runs the app's code: it may set notes that want a button for this ring.
+        buttons.delete(key);
+        if (focusIn(root) === e) focusPlot(root);
+        e.remove();
+      }
+      if (none) destroy();
+    },
+  };
+}
+
 /**
  * Writes notes on the plot, for `plot()` and its `use`: each text on its point, or beside it with a ring or a line to
  * it, in white or dark by the fill under it with an outline in that fill's colour. A text that has no room, or that
  * meets a label, a ring or a note before it in the list, is left out; one beside its point tries its other sides first,
- * and keeps the side it has while it fits. A note whose point is outside the window is not drawn. Throws for a note it
+ * and keeps the side it has while it fits. The ring of a text that is left out is a button that shows it, and a free text
+ * left out is still read by a screen reader. A note whose point is outside the window is not drawn. Throws for a note it
  * cannot take. A chart takes one.
  */
 export function notes(list: readonly NoteOptions[] = []): NotesFeature {
@@ -124,6 +340,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
   const live = new Set<() => void>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
+    const shut = unwritten(chart);
     let layer: HTMLElement | undefined;
     // Every letGo() is numbered. The two differ until the microtask of an update() that came after the last letGo() has
     // run, and while they do each update() places the notes: a letGo() that got no update() waits for one.
@@ -135,7 +352,9 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
     let sides = new WeakMap<NoteOptions, Place>();
     const remember = (next: typeof sides) =>
       queueMicrotask(() => {
-        if (handled === changed) sides = next;
+        if (handled !== changed) return;
+        sides = next;
+        shut.rest();
       });
 
     const place = (laid: Laid, font: Font) => {
@@ -158,11 +377,15 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
       const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
 
+      const times = new Map<string, number>();
       const drawn = own.flatMap(n => {
+        // By its text, as a list set again holds other notes, and by how many of that text come before it.
+        const nth = (times.get(n.text) ?? 0) + 1;
+        times.set(n.text, nth);
         const axis = n.y2 === undefined ? 'y' : 'y2';
         if (!laid.axes.some(([k]) => k === axis)) return [];
         const [x, y] = [chart.xPx(n.x), chart.yPx((n.y2 ?? n.y)!, axis)];
-        return inside({ l: x, t: y, r: x, b: y }) ? [{ n, x, y }] : [];
+        return inside({ l: x, t: y, r: x, b: y }) ? [{ n, x, y, key: `${nth} ${n.text}` }] : [];
       });
       // A leader's point too, as a ring is to mark it where its text has no room.
       const rim = RADIUS + EDGE;
@@ -172,7 +395,9 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       const stood: typeof sides = new WeakMap();
       const edges: HTMLElement[] = [];
       const shapes: HTMLElement[] = [];
-      const lines = drawn.flatMap(({ n, x, y }) => {
+      const closed: Shut[] = [];
+      const unseen: string[] = [];
+      const lines = drawn.flatMap(({ n, x, y, key }) => {
         const texts = wrap(n.text, most, font.width);
         const [w, h] = [widest(texts, font.width), texts.length * high];
         const endOf = ([dx, dy, off]: Place, far = off) => {
@@ -206,14 +431,18 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
             const from = endOf(place, n.ring ? RADIUS : 0);
             draw(edge, e => lead(e, [...from, ...endOf(place)], text, 'solid', 1 + 2 * edge));
           }
-          if (n.ring) {
+          if (n.ring || (n.leader && !place)) {
             const r = RADIUS + edge;
             draw(edge, e => {
               e.style.cssText = `position:absolute;box-sizing:border-box;left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;border:${PEN + 2 * edge}px solid;border-radius:50%`;
             });
           }
         }
-        if (!place) return [];
+        if (!place) {
+          if (pointed(n)) closed.push({ key, text: n.text, x, y });
+          else unseen.push(n.text);
+          return [];
+        }
         if (pointed(n)) stood.set(n, place);
         const [dx] = place;
         const box = boxOf(place);
@@ -236,9 +465,8 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       remember(stood);
       const all = [...edges, ...shapes, ...lines];
       if (all.length) fontInto((layer ??= chart.layer('div', 'inset:0')).style, font);
-      const was = layer?.children;
-      if (was?.length !== all.length || all.some((e, i) => !e.isEqualNode(was[i]!)))
-        layer?.replaceChildren(...all);
+      if (layer) fill(layer, all);
+      shut.put(closed, unseen);
     };
 
     const write = () => {
@@ -246,7 +474,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
         layer?.remove();
         layer = undefined;
         placed = [];
-        if (own.length) remember(new WeakMap());
+        if (shut.put([], [], true) || own.length) remember(new WeakMap());
         return;
       }
       const laid = chart.laid();
@@ -278,10 +506,13 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       update,
       letGo() {
         changed++;
+        // As a pinned tooltip goes: what the box stands beside is about to change, or the chart to have no size.
+        shut.close();
       },
       destroy() {
         live.delete(reset);
         layer?.remove();
+        shut.destroy();
       },
     };
   });

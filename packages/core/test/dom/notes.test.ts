@@ -52,8 +52,22 @@ test.each([
   expect(said().map(e => e.textContent)).toEqual(['Ring']);
   // The text, and the ring and the leader with an edge each.
   expect(said()[0]!.parentElement!.childElementCount).toBe(5);
+  // Ringed where it has no room, with a button that shows it, on a plot of 1 px.
+  chart.update({ width: 100, margin: { left: 50, right: 49 } });
+  const button = el.querySelector('button')!;
+  expect(button.getAttribute('aria-label')).toBe('Ring');
+  const shown = () => [...el.querySelectorAll<HTMLElement>('div[aria-hidden=true]')].at(-1)!.style.display;
+  for (const [type, display] of [
+    ['pointerenter', ''],
+    ['pointerleave', 'none'],
+    ['click', ''],
+  ] as const) {
+    button.dispatchEvent(new MouseEvent(type));
+    expect(shown()).toBe(display);
+  }
   n.set([]);
   expect(said()).toEqual([]);
+  expect(el.querySelector('button')).toBeNull();
   chart.destroy();
   expect(el.childElementCount).toBe(0);
   expect(seen).toEqual([]);

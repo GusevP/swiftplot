@@ -7,6 +7,7 @@ import {
   limited,
   locate as where,
   narrowest,
+  rings,
   settle,
   SLOP_PX,
   strayed,
@@ -70,7 +71,7 @@ export function zoom(z: ZoomOptions = {}): Feature {
       if (z.wheel === false) return;
       const plain = z.wheel === 'plain';
       if (!plain && !e.ctrlKey && !e.metaKey) return;
-      const { over, at } = locate(e);
+      const { over, at } = where(chart, e, rings.has(e.target!) ? root : e.target);
       if (!over || !e.deltaY) return;
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? chart.size().height : 1;
       const zoomed = Math.exp(e.deltaY * unit * 0.002);

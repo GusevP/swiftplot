@@ -10,6 +10,15 @@ const hovers = new WeakMap<HTMLElement, ReturnType<typeof hover>>();
 
 const isHidden = ({ chart }: List, e: Entry) => e.id !== undefined && chart.hidden().includes(e.id);
 
+/** What has the keyboard focus in the page or the shadow tree the chart is in. */
+export const focusIn = (root: HTMLElement) => (root.getRootNode() as Document | ShadowRoot).activeElement;
+/** Gives the keyboard focus to the plot, as a control that has it is about to go. */
+export const focusPlot = (root: HTMLElement) => {
+  const plot = root.querySelector<HTMLElement>(':scope > [aria-roledescription="chart"]') ?? root;
+  if (plot === root) root.tabIndex = -1;
+  plot.focus({ preventScroll: true });
+};
+
 function hover({ root, doc }: Internals) {
   const lists = new Set<List>();
   let hovered: string | undefined;
@@ -108,8 +117,8 @@ export function entriesIn(chart: Internals, box: HTMLElement, toggle: boolean) {
   hovers.set(root, shared);
   shared.lists.add(list);
   const focused = () => {
-    const { activeElement } = root.getRootNode() as Document | ShadowRoot;
-    for (const [item, e] of shown) if (item.contains(activeElement)) return e.id;
+    const on = focusIn(root);
+    for (const [item, e] of shown) if (item.contains(on)) return e.id;
     return undefined;
   };
   const itemOf = (of: List, id: string) => {
@@ -162,10 +171,8 @@ export function entriesIn(chart: Internals, box: HTMLElement, toggle: boolean) {
       const id = focused();
       if (id !== undefined) {
         const next = [...shared.lists].flatMap(l => (l === list ? [] : (itemOf(l, id) ?? [])))[0];
-        const plot = root.querySelector<HTMLElement>(':scope > [aria-roledescription="chart"]');
-        const to = next ?? plot ?? root;
-        if (to === root) root.tabIndex = -1;
-        to.focus({ preventScroll: true });
+        if (next) next.focus({ preventScroll: true });
+        else focusPlot(root);
       }
       shown.clear();
       box.replaceChildren();
