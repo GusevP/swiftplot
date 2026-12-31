@@ -12,7 +12,7 @@
 
 ### Sizes
 
-- `plot-line` is unchanged. Lower with the message that is gone, in bytes gzipped: `area-chart` 79,323 → 79,143, `bar-chart` 81,408 → 81,234, `box-plot-chart` 57,965 → 57,782, `candlestick-chart` 58,556 → 58,362, `combo-chart` 87,667 → 87,446, `funnel-chart` 52,968 → 52,772, `heatmap-chart` 54,240 → 54,044, `histogram-chart` 62,280 → 62,098, `line-chart` 80,533 → 80,346, `pie-chart` 53,941 → 53,741, `radar-chart` 52,496 → 52,312, `radial-bar-chart` 52,109 → 51,908, `sankey-chart` 57,302 → 57,150, `scatter-chart` 75,894 → 75,715, `sunburst-chart` 52,773 → 52,585, `treemap-chart` 52,979 → 52,798, `line-bar-charts` 88,729 → 88,530, `all-charts` 115,551 → 115,362, `cdn/swiftplot.charts.js` 145,160 → 144,943, `cdn/swiftplot.charts.global.js` 145,183 → 144,996.
+- `plot-line` is unchanged. Lower with the message that is gone, in bytes gzipped: `area-chart` 79,323 → 79,147, `bar-chart` 81,408 → 81,237, `box-plot-chart` 57,965 → 57,795, `candlestick-chart` 58,556 → 58,367, `combo-chart` 87,667 → 87,450, `funnel-chart` 52,968 → 52,779, `heatmap-chart` 54,240 → 54,059, `histogram-chart` 62,280 → 62,102, `line-chart` 80,533 → 80,350, `pie-chart` 53,941 → 53,749, `radar-chart` 52,496 → 52,319, `radial-bar-chart` 52,109 → 51,917, `sankey-chart` 57,302 → 57,157, `scatter-chart` 75,894 → 75,719, `sunburst-chart` 52,773 → 52,592, `treemap-chart` 52,979 → 52,805, `line-bar-charts` 88,729 → 88,534, `all-charts` 115,551 → 115,369, `cdn/swiftplot.charts.js` 145,160 → 144,984, `cdn/swiftplot.charts.global.js` 145,183 → 145,014.
 
 ## 0.25.1 - 2026-12-30
 

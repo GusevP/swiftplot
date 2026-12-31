@@ -14,7 +14,7 @@ import {
   install,
   noAxes,
   sizeOf,
-  UNZOOMED,
+  AXISLESS,
   unfocused,
 } from './build.js';
 import type { Build } from './controller.js';
@@ -73,7 +73,7 @@ function parts<P>(
   return (p, { source: s, theme, palette, memo }) => {
     if (s.length) reject(p, name);
     const picked = memo('fields', [s, p.label, p.value, String(p.locale)], () => pick(s, p, name, p.locale));
-    const features = featuresOf({ ...p, ...UNZOOMED }, picked?.labels?.length ?? 0);
+    const features = featuresOf({ ...p, ...AXISLESS }, picked?.labels?.length ?? 0);
     const shown = picked && {
       ...picked,
       number: numbersIn(p.locale),

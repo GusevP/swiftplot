@@ -15,7 +15,7 @@ import {
   install,
   noAxes,
   sizeOf,
-  UNZOOMED,
+  AXISLESS,
   unfocused,
 } from './build.js';
 import { summed, type Decimal } from './defaultTip.js';
@@ -201,7 +201,7 @@ export const sankeyBuild: Build<SankeyInput> = (p, { source: s, theme, palette, 
       ];
     });
   });
-  const features = featuresOf({ ...p, ...UNZOOMED }, 0);
+  const features = featuresOf({ ...p, ...AXISLESS }, 0);
   const shown = picked && {
     ...picked,
     names: names!,
@@ -292,7 +292,7 @@ function trees(
         draw(defined({ key: kind, nodes, parent, value, colors, shade: p.shade, text: hidden(p.text) })),
       ];
     });
-    const features = featuresOf({ ...p, ...UNZOOMED }, 0);
+    const features = featuresOf({ ...p, ...AXISLESS }, 0);
     const shown = tree && {
       ...tree,
       number: numbersIn(p.locale),

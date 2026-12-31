@@ -3,12 +3,16 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   areaChart,
   barChart,
+  boxPlotChart,
   comboChart,
   heatmapChart,
   lineChart,
   mount,
   mountBare,
   pieChart,
+  radarChart,
+  sankeyChart,
+  treemapChart,
 } from '../src/charts/index.js';
 import { define } from '../src/element/index.js';
 import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
@@ -73,6 +77,34 @@ test('without the imports a chart without axes keeps its own errors, and takes a
   c.update({ frame: 'axes', onGeometry: undefined });
   expect(onLayout.mock.lastCall![0]).toMatchObject({ frame: 'axes' });
   expect(onGeometry).not.toHaveBeenCalled();
+});
+
+test('without the imports a chart with no data yet draws its empty state with a loupe or a navigator it can never take, and names the import of one it can', () => {
+  const both = ['loupe', 'navigator'] as const;
+  const rows = [{ k: 'a', to: 'b', v: 2 }];
+  for (const [name, chart, own, never] of [
+    ['pieChart', pieChart, { data: rows, label: 'k', value: 'v' }, both],
+    ['radarChart', radarChart, { data: rows, x: 'k', y: 'v' }, both],
+    ['sankeyChart', sankeyChart, { data: rows, source: 'k', target: 'to', value: 'v' }, both],
+    ['treemapChart', treemapChart, { data: { name: 'a', value: 2 } }, both],
+    ['heatmapChart', heatmapChart, { data: rows, x: 'k', y: 'to', value: 'v' }, ['navigator']],
+    ['boxPlotChart', boxPlotChart, { data: rows, x: 'k', y: 'v' }, ['navigator']],
+    ['lineChart', lineChart, { data: rows, x: 'k', y: 'v' }, []],
+  ] as const) {
+    const draw = chart as unknown as typeof lineChart;
+    for (const prop of both) {
+      const el = host();
+      const empty = { ...ROOMY, data: [], empty: 'None', [prop]: true };
+      if (!(never as readonly string[]).includes(prop)) {
+        expect(messageOf(() => draw(el, empty))).toBe(refusal(name, prop));
+        continue;
+      }
+      const c = draw(el, empty);
+      expect(el.querySelector('canvas'), `${name} ${prop}`).not.toBeNull();
+      expect(() => draw.spec(empty)).not.toThrow();
+      expect(() => c.update(own as never)).toThrow(`${name}: ${prop} does not apply`);
+    }
+  }
 });
 
 const explicit = () => ({

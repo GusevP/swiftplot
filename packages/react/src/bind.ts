@@ -87,6 +87,7 @@ const keyOf = (e: unknown, { data, ...rest }: Props): Key => [
 const callback = (k: string) => /^on[A-Z]/.test(k);
 /** The one callback a chart refuses, without its import: coming or going, it is a change to try again. */
 const refusable = (k: string, was: Props, now: Props) => k === 'onGeometry' && !was[k] !== !now[k];
+const unimported = (e: unknown) => String(e).includes("onGeometry needs import 'swiftplot/geometry'");
 
 const changed = (was: Props, now: Props) =>
   [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(k => !Object.is(was[k], now[k]));
@@ -260,12 +261,20 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       b.attempted = props;
       if (held && !b.chart) return;
       const callbacks = () => {
-        const diff: Props = {};
-        for (const k of changed(b.applied!, props))
-          if (callback(k) && !(props[k] && refusable(k, b.applied!, props))) diff[k] = props[k];
-        if (!Object.keys(diff).length) return;
-        b.chart!.update(diff as Partial<P>);
-        b.applied = { ...b.applied, ...diff };
+        const give = (keys: string[]) => {
+          if (!keys.length) return;
+          const diff = Object.fromEntries(keys.map(k => [k, props[k]]));
+          b.chart!.update(diff as Partial<P>);
+          b.applied = { ...b.applied, ...diff };
+        };
+        const due = changed(b.applied!, props).filter(callback);
+        const asking = due.filter(k => props[k] && refusable(k, b.applied!, props));
+        give(due.filter(k => !asking.includes(k)));
+        try {
+          give(asking);
+        } catch (e) {
+          if (!unimported(e)) throw e;
+        }
       };
       const report = (e: unknown) => {
         if (!onError) throw e;

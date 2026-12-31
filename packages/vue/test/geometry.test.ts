@@ -8,7 +8,7 @@ import { CHARTS, expectPlaced, PLACED } from '../../core/test/acceptance.js';
 import * as components from '../src/index.js';
 import { h, host, render } from './helpers.js';
 
-const { BarChart, Plot } = components;
+const { BarChart, LineChart, Plot } = components;
 
 const mounted: (() => void)[] = [];
 const mount = (view: Parameters<typeof render>[0], container?: HTMLElement) => {
@@ -141,6 +141,39 @@ test('@geometry taken away and given back beside a slot hears the geometry at on
   await next({ data: rowsOf(2) });
   expect(seen.at(-1)!.geometry!.items()[0]!.value).toBe(2);
 });
+
+test.each([
+  ['together with', [{ lineWidth: -1, heard: true }]],
+  ['after', [{ lineWidth: -1 }, { lineWidth: -1, heard: true }]],
+])(
+  'a @geometry added %s a wrong prop hears the last good chart, at once and at a resize while the prop stays wrong',
+  async (_, steps) => {
+    const onGeometry = vi.fn();
+    const onError = vi.fn();
+    const el = host();
+    el.style.cssText = 'width:300px;height:200px';
+    const given = shallowRef<{ heard?: boolean; lineWidth?: number }>({});
+    mount(() => {
+      const { heard, ...own } = given.value;
+      return show(LineChart, { ...props(), onError, ...own, ...(heard && { onGeometry }) });
+    }, el);
+    const next = async (step: object) => {
+      given.value = { ...step };
+      await nextTick();
+    };
+    for (const step of steps) await next(step);
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    expect((onGeometry.mock.lastCall![0] as Geometry).items()).toHaveLength(3);
+    await next(steps.at(-1)!);
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    el.style.width = '400px';
+    await expect.poll(() => onGeometry.mock.calls.length).toBe(2);
+    expect((onGeometry.mock.lastCall![0] as Geometry).plot.x2).toBe(390);
+    expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+      expect.stringContaining('lineWidth takes'),
+    ]);
+  },
+);
 
 test('a Plot turned polar hands its slot no geometry, and its bars again on the way back', async () => {
   const seen: Scope[] = [];

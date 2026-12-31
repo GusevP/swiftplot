@@ -10,7 +10,7 @@ import { CHARTS, expectPlaced, PLACED } from '../../core/test/acceptance.js';
 import * as components from '../src/index.js';
 import { act, host, render } from './helpers.js';
 
-const { BarChart, Plot } = components;
+const { BarChart, LineChart, Plot } = components;
 
 const mounted: (() => void)[] = [];
 const mount = (node: ReactNode, container?: HTMLElement) => {
@@ -143,6 +143,33 @@ test('onGeometry taken away and given back beside children hears the geometry at
   r.rerender(node({ ...size, data: rowsOf(2) }, children));
   expect(seen.at(-1)![1]!.items()[0]!.value).toBe(2);
 });
+
+test.each([
+  ['together with', [{ lineWidth: -1, heard: true }]],
+  ['after', [{ lineWidth: -1 }, { lineWidth: -1, heard: true }]],
+])(
+  'an onGeometry added %s a wrong prop hears the last good chart, at once and at a resize while the prop stays wrong',
+  async (_, steps) => {
+    const onGeometry = vi.fn();
+    const onError = vi.fn();
+    const el = host();
+    el.style.cssText = 'width:300px;height:200px';
+    const line = ({ heard, ...own }: { heard?: boolean; lineWidth?: number }) =>
+      h(LineChart<Row[]>, { ...props(), onError, ...own, ...(heard && { onGeometry }) });
+    const r = mount(line({}), el);
+    for (const step of steps) r.rerender(line(step));
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    expect((onGeometry.mock.lastCall![0] as Geometry).items()).toHaveLength(3);
+    r.rerender(line(steps.at(-1)!));
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    el.style.width = '400px';
+    await expect.poll(() => onGeometry.mock.calls.length).toBe(2);
+    expect((onGeometry.mock.lastCall![0] as Geometry).plot.x2).toBe(390);
+    expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+      expect.stringContaining('lineWidth takes'),
+    ]);
+  },
+);
 
 test('a Plot turned polar hands its children no geometry, and its bars again on the way back', () => {
   const seen: Drawn[] = [];

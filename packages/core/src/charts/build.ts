@@ -120,6 +120,9 @@ export const featuresOf = (
 /** What featuresOf() is given on a chart that does not zoom, which refuses these props only once it has data. */
 export const UNZOOMED = { zoom: false, navigator: false } as const;
 
+/** The same on a chart without axes. */
+export const AXISLESS = { ...UNZOOMED, loupe: false } as const;
+
 /** The marks with those whose id `order` names moved into its order, the rest in place. */
 const ranked = (marks: readonly Mark[], order: readonly string[] | undefined) => {
   const at = order ? marks.flatMap((k, i) => (order.includes((k.group ?? k.label)!) ? [i] : [])) : [];
@@ -321,7 +324,8 @@ const withTip =
     ).filter(([k, v]) => asked(name, k, v));
     const [loupe, keep] = loupeLive(given, context);
     const b = build(loupe === given ? p : { ...p, loupe }, context);
-    for (const [k] of wanted) needs(name, k, k);
+    // Before there is data a chart takes a prop that never applies to it, and leaves it out of its features.
+    for (const [k] of wanted) if ((b.features as Pick<Loupe & Axes, typeof k>)[k]) needs(name, k, k);
     const own = b.text;
     if (!own) return b;
     const tipped = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
