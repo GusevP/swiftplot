@@ -1,4 +1,4 @@
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { describe, expect, expectTypeOf, onTestFinished, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import {
@@ -1275,35 +1275,30 @@ test('mountBare() has no notes prop, and writes those of a notes() in use', () =
 });
 
 test("types: mount() takes in `notes` numbers of the marks' space, and mountBare() has no such option", () => {
-  const taken: PlotOptions['notes'][] = [
-    [
-      { x: 1, y: 1, text: 'a', ring: true },
-      { x: 1, y2: 1, text: 'a' },
-    ],
-    // @ts-expect-error -- a category has no place in the marks' space
-    [{ x: 'a', y: 1, text: 'a' }],
-    // @ts-expect-error -- one of y and y2
-    [{ x: 1, y: 1, y2: 1, text: 'a' }],
-  ];
-  expect(taken).toHaveLength(3);
-  // @ts-expect-error -- it takes notes() in use
-  const bare: Parameters<typeof mountBare>[1] = { marks: [], notes: [] };
-  expect(bare.marks).toEqual([]);
+  type Taken = NonNullable<PlotOptions['notes']>;
+  expectTypeOf<
+    [{ x: number; y: number; text: string; ring: true }, { x: number; y2: number; text: string }]
+  >().toExtend<Taken>();
+  expectTypeOf<{ x: string; y: number; text: string }[]>().not.toExtend<Taken>();
+  expectTypeOf<{ x: number; y: number; y2: number; text: string }[]>().not.toExtend<Taken>();
+  expectTypeOf<Parameters<typeof mountBare>[1]>().not.toHaveProperty('notes');
 });
 
 test('types: a Note takes a date or a category, and one of y and y2', () => {
-  const notes: Note[] = [
-    { x: 'a', y: 1, text: 'a', at: 'top', ring: true, leader: false, color: 'red' },
-    { x: new Date(day), y2: 1, text: 'a' },
-    { x: 1, y: 'b', text: 'a' },
-  ];
-  const props: Pick<LineChartProps<typeof rows>, 'notes'> = { notes };
-  expect(props.notes).toBe(notes);
-  // @ts-expect-error -- one of y and y2
-  const both: Note = { x: 1, y: 1, y2: 1, text: 'a' };
-  // @ts-expect-error -- a text is needed
-  const none: Note = { x: 1, y: 1 };
-  expect([both, none]).toHaveLength(2);
+  expectTypeOf<{
+    x: string;
+    y: number;
+    text: string;
+    at: 'top';
+    ring: true;
+    leader: false;
+    color: string;
+  }>().toExtend<Note>();
+  expectTypeOf<{ x: Date; y2: number; text: string }>().toExtend<Note>();
+  expectTypeOf<{ x: number; y: string; text: string }>().toExtend<Note>();
+  expectTypeOf<{ x: number; y: number; y2: number; text: string }>().not.toExtend<Note>();
+  expectTypeOf<{ x: number; y: number }>().not.toExtend<Note>();
+  expectTypeOf<Note[]>().toExtend<LineChartProps<typeof rows>['notes']>();
 });
 
 test('types: a chart whose axes are fixed takes in `notes` only what they show', () => {
@@ -1312,48 +1307,30 @@ test('types: a chart whose axes are fixed takes in `notes` only what they show',
   type Box = Taken<BoxPlotChartProps<typeof grouped>>;
   type Candles = Taken<CandlestickChartProps<typeof candles>>;
   type Heat = Taken<HeatmapChartProps<typeof cells>>;
-  const at = new Date(day);
-  const numbers = [{ x: 1, y: 1, text: 'a', at: 'top', ring: true }] as const;
-  const named = [...numbers, { x: 'a', y: 1, text: 'a' }, { x: at, y: 1, text: 'a' }];
-  const taken: [Histogram, Box, Candles, Heat, readonly Note[]] = [
-    numbers,
-    named,
-    named,
-    [...named, { x: 'a', y: 'b', text: 'a' }, { x: 1, y: at, text: 'a' }],
-    numbers,
-  ];
-  expect(taken).toHaveLength(5);
+  type At<X, Y> = { x: X; y: Y; text: string };
+  type Second = { x: number; y2: number; text: string };
 
-  const broad: Note[] = [];
-  // @ts-expect-error -- a Note may have a category, a date or y2
-  const a: Histogram = broad;
-  // @ts-expect-error -- a Note may have a category on y, or y2
-  const b: Box = broad;
-  // @ts-expect-error -- a Note may have a category on y, or y2
-  const c: Candles = broad;
-  // @ts-expect-error -- a Note may have y2
-  const d: Heat = broad;
-  const wrong: [Histogram, Histogram, Histogram, Box, Candles] = [
-    // @ts-expect-error -- x is a number
-    [{ x: 'a', y: 1, text: 'a' }],
-    // @ts-expect-error -- x is a number
-    [{ x: at, y: 1, text: 'a' }],
-    // @ts-expect-error -- y is a number
-    [{ x: 1, y: 'a', text: 'a' }],
-    // @ts-expect-error -- y is a number
-    [{ x: 'a', y: 'b', text: 'a' }],
-    // @ts-expect-error -- y is a number
-    [{ x: at, y: at, text: 'a' }],
-  ];
-  const second: [Histogram, Box, Candles, Heat] = [
-    // @ts-expect-error -- no second y axis
-    [{ x: 1, y2: 1, text: 'a' }],
-    // @ts-expect-error -- no second y axis
-    [{ x: 1, y2: 1, text: 'a' }],
-    // @ts-expect-error -- no second y axis
-    [{ x: 1, y2: 1, text: 'a' }],
-    // @ts-expect-error -- no second y axis
-    [{ x: 1, y2: 1, text: 'a' }],
-  ];
-  expect([a, b, c, d, wrong, second]).toHaveLength(6);
+  type Numbers = readonly [At<number, number> & { at: 'top'; ring: true }];
+  expectTypeOf<Numbers>().toExtend<Histogram>();
+  expectTypeOf<Numbers>().toExtend<readonly Note[]>();
+  type Named = [...Numbers, At<string, number>, At<Date, number>];
+  expectTypeOf<Named>().toExtend<Box>();
+  expectTypeOf<Named>().toExtend<Candles>();
+  expectTypeOf<[...Named, At<string, string>, At<number, Date>]>().toExtend<Heat>();
+
+  expectTypeOf<Note[]>().not.toExtend<Histogram>();
+  expectTypeOf<Note[]>().not.toExtend<Box>();
+  expectTypeOf<Note[]>().not.toExtend<Candles>();
+  expectTypeOf<Note[]>().not.toExtend<Heat>();
+
+  expectTypeOf<At<string, number>[]>().not.toExtend<Histogram>();
+  expectTypeOf<At<Date, number>[]>().not.toExtend<Histogram>();
+  expectTypeOf<At<number, string>[]>().not.toExtend<Histogram>();
+  expectTypeOf<At<string, string>[]>().not.toExtend<Box>();
+  expectTypeOf<At<Date, Date>[]>().not.toExtend<Candles>();
+
+  expectTypeOf<Second[]>().not.toExtend<Histogram>();
+  expectTypeOf<Second[]>().not.toExtend<Box>();
+  expectTypeOf<Second[]>().not.toExtend<Candles>();
+  expectTypeOf<Second[]>().not.toExtend<Heat>();
 });

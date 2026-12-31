@@ -119,7 +119,7 @@ const follow = (list: Keyed[], before: Note[]): Note[] => {
 };
 
 /** An axis as the notes of an easy chart are read on it: `any` tells what it takes where that is more than a number. */
-export type NoteAxis = { at(v: unknown): number; any?: ((v: unknown) => boolean) | undefined };
+type NoteAxis = { at(v: unknown): number; any?: ((v: unknown) => boolean) | undefined };
 export type NoteAxes = { x: NoteAxis; y: NoteAxis; y2?: NoteAxis | undefined };
 
 /** A copy of the list, each option read once, checked; an easy chart's by its `axes`. */
