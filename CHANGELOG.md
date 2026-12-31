@@ -10,9 +10,13 @@
 
 - `import 'swiftplot/all'` turns on every prop that needs an import: `sync`, `loupe`, `navigator`, `onGeometry` and the `text` of a line or an area chart. A page with `lineChart` and all of them is 106.0 KB gzip.
 
+### Fixed
+
+- In React and Vue, a listener such as `onLayout` that throws during an update the chart has taken no longer leaves the component behind its chart: going back to the props before it draws them again, and a listener added beside a wrong prop is not called once it is taken away. `onError` and `@error` are told of both failures, the listener's and the wrong prop's, where the listener's was thrown past them.
+
 ### Sizes
 
-- `plot-line` is unchanged. Lower with the message that is gone, in bytes gzipped: `area-chart` 79,323 → 79,147, `bar-chart` 81,408 → 81,237, `box-plot-chart` 57,965 → 57,795, `candlestick-chart` 58,556 → 58,367, `combo-chart` 87,667 → 87,450, `funnel-chart` 52,968 → 52,779, `heatmap-chart` 54,240 → 54,059, `histogram-chart` 62,280 → 62,102, `line-chart` 80,533 → 80,350, `pie-chart` 53,941 → 53,749, `radar-chart` 52,496 → 52,319, `radial-bar-chart` 52,109 → 51,917, `sankey-chart` 57,302 → 57,157, `scatter-chart` 75,894 → 75,719, `sunburst-chart` 52,773 → 52,592, `treemap-chart` 52,979 → 52,805, `line-bar-charts` 88,729 → 88,534, `all-charts` 115,551 → 115,369, `cdn/swiftplot.charts.js` 145,160 → 144,984, `cdn/swiftplot.charts.global.js` 145,183 → 145,014.
+- `plot-line` is unchanged. Lower with the message that is gone, in bytes gzipped: `area-chart` 79,323 → 79,155, `bar-chart` 81,408 → 81,246, `box-plot-chart` 57,965 → 57,803, `candlestick-chart` 58,556 → 58,376, `combo-chart` 87,667 → 87,457, `funnel-chart` 52,968 → 52,787, `heatmap-chart` 54,240 → 54,067, `histogram-chart` 62,280 → 62,108, `line-chart` 80,533 → 80,358, `pie-chart` 53,941 → 53,757, `radar-chart` 52,496 → 52,326, `radial-bar-chart` 52,109 → 51,925, `sankey-chart` 57,302 → 57,164, `scatter-chart` 75,894 → 75,728, `sunburst-chart` 52,773 → 52,600, `treemap-chart` 52,979 → 52,813, `line-bar-charts` 88,729 → 88,541, `all-charts` 115,551 → 115,378, `cdn/swiftplot.charts.js` 145,160 → 144,992, `cdn/swiftplot.charts.global.js` 145,183 → 145,022.
 
 ## 0.25.1 - 2026-12-30
 

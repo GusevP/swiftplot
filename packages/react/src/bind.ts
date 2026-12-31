@@ -22,7 +22,14 @@ import type { Geometry } from 'swiftplot/geometry';
 export type Mount<P> = (
   el: HTMLElement,
   props: P,
-) => { update(partial: Partial<P>): void; destroy(): void; refresh(): void; readonly overlay: HTMLElement };
+) => {
+  update(partial: Partial<P>): void;
+  destroy(): void;
+  refresh(): void;
+  readonly overlay: HTMLElement;
+  /** Another object after each update the chart took: one that throws may have been refused, or taken before a listener threw. */
+  readonly props?: unknown;
+};
 type Children = (layout: Layout, hover: Hover | null, geometry: Geometry | undefined) => ReactNode;
 export type HostProps = {
   className?: string;
@@ -87,7 +94,6 @@ const keyOf = (e: unknown, { data, ...rest }: Props): Key => [
 const callback = (k: string) => /^on[A-Z]/.test(k);
 /** The one callback a chart refuses, without its import: coming or going, it is a change to try again. */
 const refusable = (k: string, was: Props, now: Props) => k === 'onGeometry' && !was[k] !== !now[k];
-const unimported = (e: unknown) => String(e).includes("onGeometry needs import 'swiftplot/geometry'");
 
 const changed = (was: Props, now: Props) =>
   [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(k => !Object.is(was[k], now[k]));
@@ -260,20 +266,34 @@ export function bind<P extends Sized>(chart: Mount<P>) {
         failed && onError && !changed(was, props).some(k => !callback(k) || refusable(k, was, props));
       b.attempted = props;
       if (held && !b.chart) return;
-      const callbacks = () => {
-        const give = (keys: string[]) => {
-          if (!keys.length) return;
-          const diff = Object.fromEntries(keys.map(k => [k, props[k]]));
+      const created = !b.chart;
+      let thrown: { e: unknown } | undefined;
+      const heard: unknown[] = [];
+      /** Leaves b.applied what the chart holds, also where it throws. */
+      const update = (diff: Props, next: Props) => {
+        const before = b.chart!.props;
+        try {
           b.chart!.update(diff as Partial<P>);
-          b.applied = { ...b.applied, ...diff };
-        };
+          b.applied = next;
+        } catch (e) {
+          if (b.chart!.props !== before) b.applied = next;
+          throw e;
+        }
+      };
+      const callbacks = () => {
         const due = changed(b.applied!, props).filter(callback);
         const asking = due.filter(k => props[k] && refusable(k, b.applied!, props));
-        give(due.filter(k => !asking.includes(k)));
-        try {
-          give(asking);
-        } catch (e) {
-          if (!unimported(e)) throw e;
+        // Two updates: one that is refused takes none of its keys, and onGeometry can be.
+        for (const keys of [due.filter(k => !asking.includes(k)), asking]) {
+          if (!keys.length) continue;
+          const diff = Object.fromEntries(keys.map(k => [k, props[k]]));
+          const next = { ...b.applied, ...diff };
+          try {
+            update(diff, next);
+          } catch (e) {
+            if (b.applied === next) heard.push(e);
+            else if (keys !== asking) thrown ??= { e };
+          }
         }
       };
       const report = (e: unknown) => {
@@ -283,8 +303,6 @@ export function bind<P extends Sized>(chart: Mount<P>) {
         reported.current = key;
         onError(e);
       };
-      const created = !b.chart;
-      let thrown: { e: unknown } | undefined;
       let restore = false;
       try {
         if (created) b.chart = chart(el, props as P);
@@ -292,7 +310,7 @@ export function bind<P extends Sized>(chart: Mount<P>) {
         else {
           const diff: Props = {};
           for (const k of changed(b.applied!, props)) diff[k] = props[k];
-          if (Object.keys(diff).length) b.chart!.update(diff as Partial<P>);
+          if (Object.keys(diff).length) update(diff, props);
           else restore = !!failed;
         }
       } catch (e) {
@@ -310,11 +328,15 @@ export function bind<P extends Sized>(chart: Mount<P>) {
           }
         b.inline = inline;
       }
-      if (thrown) report(thrown.e);
-      else if (!held) {
+      if (!thrown && !held) {
         b.applied = props;
         reported.current = undefined;
       }
+      for (const e of heard) {
+        if (!onError) throw e;
+        onError(e);
+      }
+      if (thrown) report(thrown.e);
       if (unmeasured) report(unmeasured.e);
     });
     // After the effect above, so a callback ref that exports at once gets the chart with these props.

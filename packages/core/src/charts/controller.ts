@@ -680,9 +680,13 @@ export function create<P extends ControllerProps>(
       pending.hover = shown;
   }
 
-  const easy: EasyChart<P> = {
+  const easy: EasyChart<P> & { readonly props: P } = {
     get chart() {
       return chart;
+    },
+    /** For the wrappers, and so not in EasyChart: another object after each commit. */
+    get props() {
+      return props;
     },
     get overlay() {
       return (overlay ??= chart.overlay);

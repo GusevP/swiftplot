@@ -6,8 +6,8 @@ import { BarePlot } from '../src/bare.js';
 import { AreaChart, LineChart, Plot } from '../src/index.js';
 import { act, hover, render, shows, tipBoxOf } from './helpers.js';
 
-// '../../core/src/navigator.js' and '../../core/src/endText.js' are never imported, and '../../core/src/syncing.js' only inside its test, once the charts
-// are refused without it.
+// '../../core/src/navigator.js' and '../../core/src/endText.js' are never imported; '../../core/src/syncing.js' and '../../core/src/geometry.js' only
+// inside their tests, once the charts are refused without them.
 
 const refusal = (name: string, prop: string) => `${name}: ${prop} needs import 'swiftplot/${prop}'`;
 const messagesOf = (onError: Mock) => onError.mock.calls.map(([e]) => (e as Error).message);
@@ -73,5 +73,29 @@ test('sync on a Plot and a BarePlot goes to onError without swiftplot/sync, and 
   for (const { again } of [a!, b!]) again({ sync: 'late' });
   act(() => void hover(a!.r.el, 100, 50));
   expect(shows(tipBoxOf(b!.r.el))).toBe(true);
+  expect(onError).toHaveBeenCalledTimes(3);
+});
+
+test('an onGeometry refused beside another wrong prop keeps no other callback from the chart, and is given once it is imported', async () => {
+  const onError = vi.fn();
+  const onGeometry = vi.fn();
+  const onLayout = vi.fn();
+  const data = [1, 3, 2];
+  const node = (own: object) => h(LineChart<number[]>, { ...box, data, onError, ...own });
+  const r = render(node({}));
+  onTestFinished(r.unmount);
+  const wrong = { lineWidth: -1, onGeometry, onLayout };
+  r.rerender(node(wrong));
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  expect(messagesOf(onError)).toEqual([expect.stringContaining('lineWidth takes')]);
+  r.rerender(node({ onGeometry, onLayout }));
+  expect(messagesOf(onError).slice(1)).toEqual([
+    expect.stringContaining('lineChart: onGeometry needs import'),
+  ]);
+
+  await import('../../core/src/geometry.js');
+  r.rerender(node(wrong));
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  expect(onLayout).toHaveBeenCalledTimes(1);
   expect(onError).toHaveBeenCalledTimes(3);
 });

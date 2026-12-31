@@ -1,13 +1,13 @@
 import { line } from 'swiftplot';
 import { expect, onTestFinished, test, vi, type Mock } from 'vitest';
-import { nextTick, ref, type Component } from 'vue';
+import { nextTick, ref, shallowRef, type Component } from 'vue';
 
 import { BarePlot } from '../src/bare.js';
 import { AreaChart, LineChart, Plot } from '../src/index.js';
 import { h, hover, render, shows, tipBoxOf } from './helpers.js';
 
-// '../../core/src/navigator.js' and '../../core/src/endText.js' are never imported, and '../../core/src/syncing.js' only inside its test, once the charts
-// are refused without it.
+// '../../core/src/navigator.js' and '../../core/src/endText.js' are never imported; '../../core/src/syncing.js' and '../../core/src/geometry.js' only
+// inside their tests, once the charts are refused without them.
 
 const refusal = (name: string, prop: string) => `${name}: ${prop} needs import 'swiftplot/${prop}'`;
 const messagesOf = (onError: Mock) => onError.mock.calls.map(([e]) => (e as Error).message);
@@ -69,5 +69,33 @@ test('sync on a Plot and a BarePlot goes to @error without swiftplot/sync, and l
   hover(a!.r.el, 100, 50);
   await nextTick();
   expect(shows(tipBoxOf(b!.r.el))).toBe(true);
+  expect(onError).toHaveBeenCalledTimes(3);
+});
+
+test('an onGeometry refused beside another wrong prop keeps no other callback from the chart, and is given once it is imported', async () => {
+  const onError = vi.fn();
+  const onGeometry = vi.fn();
+  const onLayout = vi.fn();
+  const data = [1, 3, 2];
+  const given = shallowRef<object>({});
+  const r = render(() => h(LineChart as Component, { ...box, data, onError, ...given.value }));
+  onTestFinished(r.unmount);
+  const next = async (own: object) => {
+    given.value = own;
+    await nextTick();
+  };
+  const wrong = { lineWidth: -1, onGeometry, onLayout };
+  await next(wrong);
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  expect(messagesOf(onError)).toEqual([expect.stringContaining('lineWidth takes')]);
+  await next({ onGeometry, onLayout });
+  expect(messagesOf(onError).slice(1)).toEqual([
+    expect.stringContaining('lineChart: onGeometry needs import'),
+  ]);
+
+  await import('../../core/src/geometry.js');
+  await next(wrong);
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  expect(onLayout).toHaveBeenCalledTimes(1);
   expect(onError).toHaveBeenCalledTimes(3);
 });
