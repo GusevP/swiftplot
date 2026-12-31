@@ -786,7 +786,7 @@ export function plot(el: HTMLElement, options: Options): Chart {
       cache.set(k, e);
       (g ? onGl : flat).push([k, e.p]);
     }
-    flat = [...flat.filter(([k]) => k.backdrop), ...flat.filter(([k]) => !k.backdrop)];
+    flat.sort(([a], [b]) => +!a.backdrop - +!b.backdrop);
     if (!all) morphs = [];
     replaced.clear();
     paired = true;
@@ -886,27 +886,28 @@ export function plot(el: HTMLElement, options: Options): Chart {
         ctx.restore();
       }
     };
+    const on = (k: Mark) => isLit(k, lit);
     const pick = (k: Mark, p: Prepared, rows: number[]) => {
       if (p.select) p.select(rows, view.theme.text);
       else if (k.oneShape) {
-        if (!isLit(k, lit)) p.paint(1);
+        if (!on(k)) p.paint(1);
       } else for (const row of rows) p.paint(1, row, 0);
     };
     // Beside a focused row the other marks keep their strength, unless they are other series.
     const others = lit || (only && several) || picked ? dim : 1;
-    const [under, over] = [flat.filter(([k]) => k.backdrop), flat.filter(([k]) => !k.backdrop)];
-    for (const [k, p] of under) cut(k, () => p.paint(1));
-    for (const [k, p] of over) {
-      if (k === only?.mark) cut(k, () => p.paint(1, only.row, dim));
-      else if (!isLit(k, lit)) cut(k, () => p.paint(others));
+    // The backdrops are the first of them.
+    for (const [k, p] of flat) {
+      if (k === only?.mark && !k.backdrop) cut(k, () => p.paint(1, only.row, dim));
+      else if (!on(k)) cut(k, () => p.paint(k.backdrop ? 1 : others));
     }
-    for (const [k, p] of over) if (isLit(k, lit)) cut(k, () => p.paint(1));
-    for (const [k, p] of over) {
-      const rows = picked?.get(k);
+    for (const [k, p] of flat) if (on(k)) cut(k, () => p.paint(1));
+    for (const [k, p] of flat) {
+      const rows = !k.backdrop && picked?.get(k);
       if (rows) cut(k, () => pick(k, p, rows));
     }
-    if (onGl.length) layered!.paint(onGl, others, dim, only, k => isLit(k, lit), picked, pick);
+    if (onGl.length) layered!.paint(onGl, others, dim, only, on, picked, pick);
     notes?.ink();
+    internals.painted?.(others, dim, only, on, picked);
   };
 
   let painter: Painter | undefined;

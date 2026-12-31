@@ -257,9 +257,10 @@ must not miss are safer with `ring: true`.
 
 ### Notes in TypeScript
 
-A list for a line, area, bar, scatter or combo chart can be typed `Note[]`, a type of `swiftplot/charts`, `@swiftplot/react`
-and `@swiftplot/vue`. The other four have fixed axes and take less: a histogram two numbers, a box plot and a candlestick a
-number for `y`, and none of the four a `y2`. A `Note[]` does not fit them, so type the list by the chart:
+`Note` is a type of `swiftplot/charts`, `@swiftplot/react` and `@swiftplot/vue`. On a line, an area and a combo chart `y` is a
+number, so a list for them is `Note<number>[]`. On a bar and a scatter chart it can be a text or a date too, and theirs is
+`Note[]`. The other four have fixed axes and take less: a histogram two numbers, a box plot and a candlestick a
+number for `y`, and none of the four a `y2`. Neither list fits them, so type the list by the chart:
 
 ```ts
 import { histogramChart, type HistogramChartProps } from 'swiftplot/charts';
@@ -303,7 +304,8 @@ shown.set([]); // no notes
 ```
 
 A chart's `spec()` on `plot()` brings its notes in `use`, which is read once: `chart.update(lineChart.spec(next))` keeps the
-notes of the first spec.
+notes of the first spec. A spec made without `notes` carries none, so you can add your own:
+`plot(el, { ...spec, use: [...spec.use, notes(list)] })`.
 
 As a JSON spec for [`<swift-plot>`](/guides/custom-element), the notes of a chart are data like the rest:
 

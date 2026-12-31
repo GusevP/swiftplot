@@ -1830,56 +1830,6 @@
               {
                 "type": "object",
                 "properties": {
-                  "text": {
-                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "ring": {
-                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
-                    "type": "boolean"
-                  },
-                  "leader": {
-                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
-                    "type": "boolean"
-                  },
-                  "at": {
-                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
-                    "enum": ["top", "right", "bottom", "left"]
-                  },
-                  "color": {
-                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
-                    "type": "string"
-                  },
-                  "x": {
-                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  },
-                  "y": {
-                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  }
-                },
-                "required": ["text", "x", "y"],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
                   "x": {
                     "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
                     "anyOf": [
@@ -1918,6 +1868,49 @@
                   }
                 },
                 "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "type": "number"
+                  }
+                },
+                "required": ["text", "x", "y"],
                 "additionalProperties": false
               }
             ]
@@ -4740,56 +4733,6 @@
               {
                 "type": "object",
                 "properties": {
-                  "text": {
-                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "ring": {
-                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
-                    "type": "boolean"
-                  },
-                  "leader": {
-                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
-                    "type": "boolean"
-                  },
-                  "at": {
-                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
-                    "enum": ["top", "right", "bottom", "left"]
-                  },
-                  "color": {
-                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
-                    "type": "string"
-                  },
-                  "x": {
-                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  },
-                  "y": {
-                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  }
-                },
-                "required": ["text", "x", "y"],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
                   "x": {
                     "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
                     "anyOf": [
@@ -4828,6 +4771,49 @@
                   }
                 },
                 "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "type": "number"
+                  }
+                },
+                "required": ["text", "x", "y"],
                 "additionalProperties": false
               }
             ]
@@ -7560,6 +7546,49 @@
               {
                 "type": "object",
                 "properties": {
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the point stands on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
                   "text": {
                     "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
                     "type": "string",
@@ -7605,49 +7634,6 @@
                   }
                 },
                 "required": ["text", "x", "y"],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "x": {
-                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  },
-                  "text": {
-                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "ring": {
-                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
-                    "type": "boolean"
-                  },
-                  "leader": {
-                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
-                    "type": "boolean"
-                  },
-                  "at": {
-                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
-                    "enum": ["top", "right", "bottom", "left"]
-                  },
-                  "color": {
-                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
-                    "type": "string"
-                  },
-                  "y2": {
-                    "description": "Where the point stands on the second y axis, the one of `y2`.",
-                    "type": "number"
-                  }
-                },
-                "required": ["x", "text", "y2"],
                 "additionalProperties": false
               }
             ]
@@ -10349,6 +10335,49 @@
               {
                 "type": "object",
                 "properties": {
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the point stands on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
                   "text": {
                     "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
                     "type": "string",
@@ -10394,49 +10423,6 @@
                   }
                 },
                 "required": ["text", "x", "y"],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "x": {
-                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  },
-                  "text": {
-                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "ring": {
-                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
-                    "type": "boolean"
-                  },
-                  "leader": {
-                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
-                    "type": "boolean"
-                  },
-                  "at": {
-                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
-                    "enum": ["top", "right", "bottom", "left"]
-                  },
-                  "color": {
-                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
-                    "type": "string"
-                  },
-                  "y2": {
-                    "description": "Where the point stands on the second y axis, the one of `y2`.",
-                    "type": "number"
-                  }
-                },
-                "required": ["x", "text", "y2"],
                 "additionalProperties": false
               }
             ]
@@ -18836,56 +18822,6 @@
               {
                 "type": "object",
                 "properties": {
-                  "text": {
-                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
-                    "type": "string",
-                    "pattern": "\\S"
-                  },
-                  "ring": {
-                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
-                    "type": "boolean"
-                  },
-                  "leader": {
-                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
-                    "type": "boolean"
-                  },
-                  "at": {
-                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
-                    "enum": ["top", "right", "bottom", "left"]
-                  },
-                  "color": {
-                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
-                    "type": "string"
-                  },
-                  "x": {
-                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  },
-                  "y": {
-                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "number"
-                      }
-                    ]
-                  }
-                },
-                "required": ["text", "x", "y"],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
                   "x": {
                     "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
                     "anyOf": [
@@ -18924,6 +18860,49 @@
                   }
                 },
                 "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "type": "number"
+                  }
+                },
+                "required": ["text", "x", "y"],
                 "additionalProperties": false
               }
             ]

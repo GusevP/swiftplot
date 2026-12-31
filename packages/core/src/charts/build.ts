@@ -61,6 +61,7 @@ import type {
   LoupeProps,
   LineProps,
   NearestTooltipProps,
+  Noted,
   PieProps,
   RadarProps,
   RadialBarProps,
@@ -711,7 +712,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   const b = build(p, context);
   refuse(name, p, b);
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
-  const use = b.use();
+  // Left out unless given: the app may list a notes() of its own beside these, and a chart takes one.
+  const use = b.use().filter(f => (p as Noted).notes != null || !kindsOf(f).includes('notes'));
   // Before onLayout, which may read it, and told after it, as on the chart itself.
   const geometry = registry.geometry?.on;
   if (geometry) use.push(geometry(undefined, b));

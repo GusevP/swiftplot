@@ -10,25 +10,30 @@ import {
   dark,
   fonts,
   heatmap,
+  hoverFocus,
   light,
   line,
   log,
+  navigator,
   notes,
   onClick,
   plot,
   rule,
   sequential,
+  toBlob,
   tooltip,
   zone,
   zoom,
 } from '../src/index.js';
-import type { Chart, Internals, Mark, NoteOptions, Options } from '../src/index.js';
+import type { Chart, Feature, Internals, Mark, NoteOptions, Options } from '../src/index.js';
 import { unprinted } from '../src/features/unprinted.js';
 import { lead } from '../src/labels.js';
 import { readOn } from '../src/marks/heatmap.js';
 import {
   atDensity,
   BLUE,
+  channels,
+  easeClock,
   fakeClock,
   grab,
   imageOf,
@@ -42,7 +47,7 @@ import {
   sameImage,
   wideCentre,
 } from './core-support.js';
-import { drag, host, nextFrame, press, twoFrames, wheel } from './helpers.js';
+import { decode, drag, host, hover, nextFrame, press, twoFrames, wheel } from './helpers.js';
 import { groupOf, keys } from './keyboard.js';
 
 /** 30 px a unit across and 20 px down, from 20 px in. */
@@ -62,6 +67,14 @@ const linesOf = (el: HTMLElement) =>
 const said = (el: HTMLElement) => linesOf(el).map(e => e.textContent);
 const boxOf = (e: HTMLElement) => [e.style.left, e.style.top, e.style.width].map(parseFloat);
 const inkOf = (e: HTMLElement) => [e.style.color, e.style.webkitTextStrokeColor];
+
+/** What `color` is at a strength of `k` over the surface. */
+const blend = (color: string, k: number, surface = light.surface) => {
+  const under = channels(surface);
+  return `rgb(${channels(color)
+    .map((v, i) => Math.round(v * k + under[i]! * (1 - k)))
+    .join(', ')})`;
+};
 
 const noted = (list: NoteOptions[], options: Partial<Options> = {}) => {
   const n = notes(list);
@@ -419,7 +432,170 @@ test('what moves nothing leaves the notes as they are, and new data under one is
   chart.sync();
   expect(lines()[0]).toBe(e);
   made.update({ marks: [block(PALE), still] });
-  expect(inkOf(lines()[0]!)).toEqual([rgb(light.text), rgb(PALE)]);
+  expect(inkOf(lines()[0]!)).toEqual([rgb(light.text), blend(PALE, 0.2)]);
+});
+
+/** Fills the plot from x `from` to `to`, on WebGL where `many`. */
+const filled = (label: string, from: number, to: number, color: string, many = false, more: object = {}) => {
+  const c = (v: number) => (many ? Float64Array.from({ length: 12_000 }, (_, i) => (i ? NaN : v)) : [v]);
+  return bar({ x1: c(from), x2: c(to), y: c(10), color, label, ...more });
+};
+const channelsOf = (color: string) => color.match(/\d+/g)!.map(Number);
+/** What tells where the parts of the notes stand, which a highlight leaves. */
+const placedIn = (el: HTMLElement) =>
+  linesOf(el)[0]!.parentElement!.innerHTML.replaceAll(/(color|stroke): [^;]*;/g, '');
+
+describe.each([
+  ['light', light, false],
+  ['light, on WebGL', light, true],
+  ['dark', dark, false],
+  ['dark, on WebGL', dark, true],
+] as const)('in the theme %s', (_, theme, many) => {
+  const list: NoteOptions[] = [
+    { x: 2.5, y: 8, text: 'On a' },
+    { x: 2.5, y: 5, text: 'Ringed', ring: true, leader: true },
+    { x: 2.5, y: 2, text: 'Own', color: PALE },
+    { x: 7.5, y: 8, text: 'On b' },
+  ];
+  const marks = () => [filled('a', 0, 5, NAVY, many), filled('b', 5, 10, '#7f1d1d', many)];
+
+  test('the texts on a dimmed fill go by it as it is painted, and by the full one again as the highlight ends', () => {
+    const { el, made, lines } = noted(list, { theme, marks: marks(), dim: 0.3 });
+    const all = [...lines()[0]!.parentElement!.children];
+    const [html, places, inks] = [lines()[0]!.parentElement!.innerHTML, placedIn(el), lines().map(inkOf)];
+    expect(inks[0]).toEqual([rgb('#ffffff'), rgb(NAVY)]);
+    expect(inks[2]).toEqual([rgb(PALE), rgb(NAVY)]);
+    const ring = () =>
+      [...linesOf(el)[0]!.parentElement!.children].slice(0, 4).map(e => (e as HTMLElement).style.cssText);
+    const rings = ring();
+    made.update({ focused: 'b' });
+    const under = blend(NAVY, 0.3, theme.surface);
+    const [first, ringed, own, lit] = lines().map(inkOf);
+    const ink = theme === light ? rgb(light.text) : rgb('#ffffff');
+    for (const got of [first, ringed]) {
+      expect(got![0]).toBe(ink);
+      channelsOf(got![1]!).forEach((v, i) => expect(Math.abs(v - channelsOf(under)[i]!)).toBeLessThan(2));
+    }
+    expect(own![0]).toBe(theme === light ? ink : rgb(PALE));
+    expect(lit).toEqual(inks[3]);
+    expect(ring()).toEqual(rings);
+    expect(placedIn(el)).toBe(places);
+    expect([...lines()[0]!.parentElement!.children].every((e, i) => e === all[i])).toBe(true);
+    made.update({ focused: null });
+    expect(lines()[0]!.parentElement!.innerHTML).toBe(html);
+  });
+
+  test('notes set, a new size and new data amid a highlight are coloured by it', () => {
+    const { made, lines, n } = noted([], { theme, marks: marks(), dim: 0.3, focused: 'b' });
+    n.set(list);
+    const dimmed = lines().map(inkOf);
+    expect(dimmed[0]![1]).not.toBe(rgb(NAVY));
+    made.update({ width: 420 });
+    expect(lines().map(inkOf)).toEqual(dimmed);
+    made.update({ marks: marks() });
+    expect(lines().map(inkOf)).toEqual(dimmed);
+    made.update({ focused: null });
+    expect(inkOf(lines()[0]!)).toEqual([rgb('#ffffff'), rgb(NAVY)]);
+  });
+});
+
+test('the colours of the notes ease with the dim of animate(), and touch no element once it rests', () => {
+  easeClock();
+  onTestFinished(() => void vi.useRealTimers());
+  const { made, lines, chart } = noted([{ x: 2.5, y: 5, text: 'On a' }], {
+    marks: [filled('a', 0, 5, NAVY), filled('b', 5, 10, RED)],
+    dim: 0.3,
+    use: [animate({ duration: 600 })],
+  });
+  vi.advanceTimersByTime(700);
+  const red = () => channelsOf(lines()[0]!.style.webkitTextStrokeColor)[0]!;
+  const [full, faint] = [channels(NAVY)[0]!, channelsOf(blend(NAVY, 0.3))[0]!];
+  expect(red()).toBe(full);
+  made.update({ focused: 'b' });
+  vi.advanceTimersByTime(60);
+  expect(red()).toBeGreaterThan(full);
+  expect(red()).toBeLessThan(faint - 2);
+  vi.advanceTimersByTime(1000);
+  expect(Math.abs(red() - faint)).toBeLessThanOrEqual(1);
+  const seen = new MutationObserver(() => {});
+  onTestFinished(() => seen.disconnect());
+  seen.observe(lines()[0]!.parentElement!, { attributes: true, childList: true, subtree: true });
+  chart.sync();
+  vi.advanceTimersByTime(1000);
+  expect(seen.takeRecords()).toEqual([]);
+  made.update({ focused: null });
+  vi.advanceTimersByTime(1000);
+  expect(red()).toBe(full);
+});
+
+test('a pointer that moves within what it has lit works out no colour again', () => {
+  const { el, chart, lines } = noted([{ x: 2.5, y: 5, text: 'On a' }], {
+    marks: [filled('a', 0, 5, NAVY), filled('b', 5, 10, RED)],
+    dim: 0.3,
+    use: [hoverFocus()],
+  });
+  const seen = new MutationObserver(() => {});
+  onTestFinished(() => seen.disconnect());
+  seen.observe(lines()[0]!.parentElement!, { attributes: true, childList: true, subtree: true });
+  hover(el, chart.xPx(7), chart.yPx(5));
+  expect(seen.takeRecords().length).toBeGreaterThan(0);
+  expect(inkOf(lines()[0]!)[0]).toBe(rgb(light.text));
+  for (const x of [7.1, 7.5, 8, 8.4]) hover(el, chart.xPx(x), chart.yPx(4));
+  expect(seen.takeRecords()).toEqual([]);
+});
+
+test('a highlight keeps the focus on the button of a ring and its box open', async () => {
+  const { el, made } = noted([{ x: 2.5, y: 5, text: 'W'.repeat(60), ring: true }], {
+    marks: [filled('a', 0, 5, NAVY), filled('b', 5, 10, RED)],
+    dim: 0.3,
+  });
+  const button = el.querySelector('button')!;
+  button.focus();
+  button.click();
+  const open = () =>
+    [...el.querySelectorAll<HTMLElement>('div')].find(
+      e => e.style.display !== 'none' && e.textContent === 'W'.repeat(60) && e !== button,
+    );
+  const box = open();
+  expect(box).toBeTruthy();
+  for (const focused of ['b', 'a', null]) {
+    made.update({ focused });
+    await twoFrames();
+    expect(open()).toBe(box);
+    expect(document.activeElement).toBe(button);
+  }
+});
+
+test.each([
+  ['of the layout of the screen', []],
+  ['of a layout of its own', [navigator()]],
+])('a PNG %s has the notes as the highlight has them, and none of the hoverColor', async (_, use) => {
+  const marks = () => [
+    filled('a', 0, 5, NAVY, false, { hoverColor: '#14532d' }),
+    filled('b', 5, 10, '#7f1d1d'),
+  ];
+  const list: NoteOptions[] = [{ x: 2.5, y: 5, text: 'On a' }];
+  const of = (more: Partial<Options>, extra: Feature[] = []) =>
+    noted(list, { marks: marks(), dim: 0.3, ...more, use: [...use, ...extra] });
+  const shot = async (made: Chart) => (await decode(await toBlob(made, { scale: 1 }))).all;
+  const focused = of({ focused: 'b' });
+  const before = focused.lines()[0]!.parentElement!.innerHTML;
+  const picture = await shot(focused.made);
+  const near = (p: ArrayLike<number>, color: string) => {
+    const c = channels(color);
+    let n = 0;
+    for (let i = 0; i < p.length; i += 4) if (c.every((v, k) => Math.abs(p[i + k]! - v) < 12)) n++;
+    return n;
+  };
+  expect(near(picture, NAVY)).toBe(0);
+  expect(near(await shot(of({}).made), NAVY)).toBeGreaterThan(1000);
+  expect(focused.lines()[0]!.parentElement!.innerHTML).toBe(before);
+
+  const hovered = of({ dim: 1 }, [hoverFocus()]);
+  hover(hovered.el, hovered.chart.xPx(2.5), hovered.chart.yPx(8));
+  expect(inkOf(hovered.lines()[0]!)[1]).toBe(rgb('#14532d'));
+  expect(near(await shot(hovered.made), '#14532d')).toBe(0);
+  expect(inkOf(hovered.lines()[0]!)[1]).toBe(rgb('#14532d'));
 });
 
 test('a variable that changes is read again with the theme, after a copy of the theme that changed nothing', () => {

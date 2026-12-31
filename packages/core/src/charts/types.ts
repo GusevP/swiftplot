@@ -197,9 +197,12 @@ type NoteAt<X, Y> = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
   y: Y;
   y2?: never;
 };
-/** Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. */
-export type Note =
-  | NoteAt<XValue, XValue>
+/**
+ * Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. `Y` is what its `y` can be: any
+ * value on bars and scatters, `number` on lines, areas and combos.
+ */
+export type Note<Y extends XValue = XValue> =
+  | NoteAt<XValue, Y>
   | (Omit<NoteAt<XValue, never>, 'y' | 'y2'> & {
       /** Where the point stands on the second y axis, the one of `y2`. */
       y2: number;
@@ -218,12 +221,12 @@ export type Noted<N = Note> = {
    */
   notes?: readonly N[];
 };
-export type Overlays = {
+export type Overlays<Y extends XValue = XValue> = {
   /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
-} & Noted & {
+} & Noted<Note<Y>> & {
     /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
     brush?: boolean | Brush;
     /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
@@ -625,7 +628,7 @@ export type LineProps<D> = {
   LineTip &
   Following &
   ScaledAxes &
-  Overlays &
+  Overlays<number> &
   Crosshair &
   Loupe &
   Curve &
@@ -652,7 +655,7 @@ export type AreaProps<D> = {
 } & Omit<Props<D>, 'tooltip'> &
   ByX &
   Following &
-  Overlays &
+  Overlays<number> &
   Crosshair &
   Loupe &
   Curve &
@@ -1104,7 +1107,7 @@ export type CandlestickProps<D> = { data?: D | null } & (0 extends 1 & D
 type ComboBase = Axes &
   Following &
   ScaledAxes &
-  Overlays &
+  Overlays<number> &
   Omit<Base, 'tooltip'> &
   ByX &
   Crosshair &

@@ -142,11 +142,11 @@ export async function toBlob(
       hovered = was;
       try {
         chartOf(capture, 'toBlob');
+        note();
       } finally {
         if (!lay) live = replays.get(chart)?.(was);
       }
     });
-    note();
     const { root, win } = chart;
     const { width: W, height: H } = chart.size();
     const k = scale ?? win.devicePixelRatio;

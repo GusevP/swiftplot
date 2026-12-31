@@ -1,10 +1,11 @@
 import { context } from '../blank.js';
 import { lead, meets, written, type Rect } from '../labels.js';
+import { pickedRow } from '../marks/hovered.js';
 import { contrast, inkOn, over, overWhite } from '../paint.js';
 import { above } from '../place.js';
 import { same } from '../shared.js';
 import { fontInto, widest, type Font } from '../text.js';
-import type { Feature, Internals, Laid } from '../types.js';
+import type { Feature, Internals, Laid, Lighting } from '../types.js';
 import { focusIn, focusPlot } from './entries.js';
 import { groundAt, readColor } from './ground.js';
 import { single } from './kinds.js';
@@ -178,6 +179,8 @@ const fill = (box: Element, nodes: Element[]) => {
 /** A ring whose text is not written, and its point in px. */
 type Shut = { n: Note; x: number; y: number };
 type Button = Shut & { e: HTMLButtonElement };
+/** The middle of a text that is written, in px, by which its colours go, and the colour its note has. */
+type Said = { x: number; y: number; color: string | undefined };
 
 /**
  * What stands for the texts that are not written, in a layer the picture leaves out: a button over each of their rings,
@@ -446,7 +449,7 @@ function unwritten(chart: Internals) {
 
 /**
  * Writes notes on the plot, for `plot()` and its `use`: each text on its point, or beside it with a ring or a line to
- * it, in white or dark by the fill under it with an outline in that fill's colour. A text that has no room, or that
+ * it, in white or dark by the fill under it, dimmed or not, with an outline in that fill's colour. A text that has no room, or that
  * meets a label, a ring or a note before it in the list, is left out; one beside its point tries its other sides first,
  * and keeps the side it has while it fits. The ring of a text that is left out is a button that shows it, and a free text
  * left out is still read by a screen reader. A note whose point is outside the window is not drawn. Throws for a note it
@@ -504,6 +507,44 @@ export function noting(list: Keyed[]) {
     let shown = sides;
     let picture: HTMLElement | undefined;
     let held = false;
+    // What each element of the texts written says, the last ones of the layer, and how the marks were lit when their
+    // colours were read.
+    let said: Said[] = [];
+    let lit: unknown[] = [];
+    let how: Lighting | undefined;
+    /** What tells one lighting of the marks from another: nothing where all are at full strength. */
+    const litBy = () => {
+      const picks = chart.marks().flatMap(k => {
+        const row = pickedRow(chart.canvas, k.options);
+        return row === undefined ? [] : [k, row];
+      });
+      if (!how) return picks;
+      const [others, dim, only, isLit, picked] = how;
+      if (others === 1 && !only && !picked) return picks;
+      const rows = chart.marks().map(k => [isLit(k), ...(picked?.get(k) ?? [])].join());
+      return [others, dim, only?.mark, only?.row, ...rows, ...picks];
+    };
+    /** Gives what colours a text by the fills under its middle, as they are lit now. */
+    const tinting = () => {
+      const { text, surface } = chart.theme();
+      const ctx = context(chart.canvas);
+      // On white, as groundAt() lays a surface that is not opaque.
+      const ink = ctx && inkOn(ctx, '#fff');
+      const legible = (color: string, under: string) => {
+        const [c, u] = [color, under].map(v => ctx && readColor(ctx, v));
+        if (!c || !u) return true;
+        const back = overWhite(u);
+        return contrast(over(c, c[3]!, back), back) >= 3;
+      };
+      return ({ style }: HTMLElement, { x, y, color }: Said) => {
+        const ground = groundAt(chart, x, y, how);
+        const under = ground ?? surface;
+        style.webkitTextStroke = `4px ${under}`;
+        // A colour CSS cannot read leaves the one before it.
+        style.color = (ground && ink?.(ground)) ?? text;
+        if (color) style.color = legible(color, under) ? color : (ink?.(under) ?? text);
+      };
+    };
     const remember = (next: typeof sides) =>
       queueMicrotask(() => {
         if (handled !== changed) return;
@@ -522,15 +563,7 @@ export function noting(list: Keyed[]) {
       const inside = ({ l, t, r, b }: Rect) =>
         l >= plot.l - SLACK && r <= plot.r + SLACK && t >= plot.t - SLACK && b <= plot.b + SLACK;
       const { text, surface } = chart.theme();
-      const ctx = context(chart.canvas);
-      // On white, as groundAt() lays a surface that is not opaque.
-      const ink = ctx && inkOn(ctx, '#fff');
-      const legible = (color: string, under: string) => {
-        const [c, u] = [color, under].map(v => ctx && readColor(ctx, v));
-        if (!c || !u) return true;
-        const back = overWhite(u);
-        return contrast(over(c, c[3]!, back), back) >= 3;
-      };
+      const tint = tinting();
       const high = (16 * font.size) / 12;
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
       const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
@@ -551,6 +584,7 @@ export function noting(list: Keyed[]) {
       const shapes: HTMLElement[] = [];
       const closed: Shut[] = [];
       const unseen: string[] = [];
+      const said: Said[] = [];
       const lines = drawn.flatMap(({ n, x, y }) => {
         const texts = wrap(n.text, most, font.width);
         const [w, h] = [widest(texts, font.width), texts.length * high];
@@ -576,7 +610,7 @@ export function noting(list: Keyed[]) {
           const e = doc.createElement('div');
           css(e);
           e.style.borderColor = edge ? surface : text;
-          // A colour CSS cannot read leaves the one before it, for the text below too.
+          // A colour CSS cannot read leaves the one before it.
           if (color && !edge) e.style.borderColor = color;
           (edge ? edges : shapes).push(e);
         };
@@ -603,22 +637,42 @@ export function noting(list: Keyed[]) {
         const { l, t } = box;
         taken.push(box);
 
-        const ground = groundAt(chart, l + w / 2, t + h / 2);
-        const under = ground ?? surface;
-        const plain = (ground && ink?.(ground)) ?? text;
+        const own: Said = { x: l + w / 2, y: t + h / 2, color };
         return texts.map((line, i) => {
           const e = doc.createElement('div');
           e.textContent = line;
           e.style.cssText = `position:absolute;white-space:nowrap;paint-order:stroke;left:${l}px;top:${t + i * high}px;width:${w}px;line-height:${high}px;text-align:${dx ? (dx > 0 ? 'left' : 'right') : 'center'}`;
-          e.style.webkitTextStroke = `4px ${under}`;
-          e.style.color = plain;
-          if (color) e.style.color = legible(color, under) ? color : (ink?.(under) ?? text);
+          tint(e, own);
+          said.push(own);
           return e;
         });
       });
-      return { all: [...edges, ...shapes, ...lines], font, stood, closed, unseen };
+      return { all: [...edges, ...shapes, ...lines], said, font, stood, closed, unseen };
     };
 
+    // The axes' pixels too, as in a letGo() for a new density they are still those of the old one.
+    const placing = (laid: Laid) => [
+      laid.key,
+      ...laid.axes.flatMap(([, , , at, by]) => [at, by]),
+      chart.theme(),
+      written.get(root),
+      ...chart.marks(),
+    ];
+    /** Colours the texts again where the marks are lit otherwise than they were, and moves nothing. */
+    const retint = () => {
+      const next = litBy();
+      if (!said.length || same(next, lit)) return;
+      lit = next;
+      const tint = tinting();
+      const { children } = layer!;
+      said.forEach((s, i) => tint(children[children.length - said.length + i] as HTMLElement, s));
+    };
+    chart.painted = (...next) => {
+      how = next;
+      const laid = !held && said.length && chart.laid();
+      // In the paint of a new layout the texts still stand by the old one: update() places them after it.
+      if (laid && same(placing(laid), placed)) retint();
+    };
     const write = () => {
       // Notes the app sets from its own code in the layout of a picture wait for the one of the screen.
       if (held) return;
@@ -627,16 +681,16 @@ export function noting(list: Keyed[]) {
         layer?.remove();
         layer = undefined;
         placed = [];
+        said = [];
         if (shut.put([], [], true) || length) remember(new WeakMap());
         return;
       }
       const laid = chart.laid();
       if (!laid) return;
-      // The axes' pixels too, as in a letGo() for a new density they are still those of the old one.
-      const pixels = laid.axes.flatMap(([, , , at, by]) => [at, by]);
-      const next = [laid.key, ...pixels, chart.theme(), written.get(root), ...chart.marks()];
-      if (same(next, placed)) return;
-      const { all, font, stood, closed, unseen } = place(laid, sides);
+      const next = placing(laid);
+      if (same(next, placed)) return retint();
+      const { all, said: texts, font, stood, closed, unseen } = place(laid, sides);
+      [said, lit] = [texts, litBy()];
       remember((shown = stood));
       if (all.length) fontInto((layer ??= chart.layer('div', 'inset:0')).style, font);
       if (layer) fill(layer, all);
@@ -689,6 +743,7 @@ export function noting(list: Keyed[]) {
         live.delete(listed);
         relays.delete(chart);
         picturing.delete(root);
+        chart.painted = undefined;
         picture?.remove();
         layer?.remove();
         shut.destroy();

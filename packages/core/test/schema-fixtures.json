@@ -3209,6 +3209,24 @@
         "chart": "line",
         "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "dx": 4 }] }
       },
+      "a line chart's note with a y that is a string": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": "1", "text": "a" }] }
+      },
+      "an area chart's note with a y that is a date": {
+        "chart": "area",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": "2026-11-01", "text": "a" }] }
+      },
+      "a combo chart's note with a y that is a category": {
+        "chart": "combo",
+        "props": {
+          "data": [{ "day": "a", "v": 3, "w": 9 }],
+          "x": "day",
+          "bars": "v",
+          "lines": "w",
+          "notes": [{ "x": "a", "y": "b", "text": "a" }]
+        }
+      },
       "a histogram's note at a category": {
         "chart": "histogram",
         "props": { "data": [1, 2, 2], "notes": [{ "x": "a", "y": 1, "text": "a" }] }

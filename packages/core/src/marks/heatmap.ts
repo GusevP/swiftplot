@@ -95,7 +95,7 @@ export function heatmap(o: HeatmapOptions): Mark {
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
     inputs: { kind: 'cell', valueAxis: null, columns: grid },
     boxes,
-    fillAt: (view, x, y) => fills.get(view.ctx)?.(view, x, y),
+    fillAt: (view, ...at) => fills.get(view.ctx)?.(view, ...at),
     places: [Array.from({ length: Math.min(columns, values.length) }, (_, c) => cell(c, 0).x)],
     ramp(ctx) {
       const [lo, hi] = domain();
@@ -180,11 +180,27 @@ export function heatmap(o: HeatmapOptions): Mark {
         const [from, to] = endsOf(a, b, n, Math.floor((at - a) / b), gap);
         return at < from || at >= to;
       };
-      fills.set(ctx, (_, x, y) => {
+      // The pixel of the picture that holds a cell; undefined where the cell is out of the view.
+      const spotOf = (i = -1) => {
+        const [c, r] = [i % columns, Math.floor(i / columns)];
+        if (c < c0 || c > c1 || r < r0 || r > r1) return undefined;
+        return [
+          dl + (pixel(ax + (c + 0.5) * bx, dl, dw, w) * dw) / w,
+          dt + (pixel(ay + (r + 0.5) * by, dt, dh, h) * dh) / h,
+          dw / w,
+          dh / h,
+        ] as const;
+      };
+      fills.set(ctx, (_, x, y, row, rest = 1) => {
         const i = shownAt(x, y);
         if (i < 0 || (gap && (between(x, ax, bx, columns) || between(y, ay, by, rows)))) return undefined;
         const c = ink!(i);
-        return [`rgba(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255},${(c >>> 24) / 255})`, alpha];
+        const [l, t, across, down] = spotOf(row) ?? [];
+        const lit = l === undefined || (x >= l && x < l + across! && y >= t! && y < t! + down!);
+        return [
+          `rgba(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255},${(c >>> 24) / 255})`,
+          alpha * (lit ? 1 : rest),
+        ];
       });
       const strips = (a: number, b: number, n: number, lo: number, hi: number, across: boolean) => {
         const path = new Path();
@@ -208,17 +224,11 @@ export function heatmap(o: HeatmapOptions): Mark {
       return {
         paint(k, row, rest = 1) {
           if (!picture) return;
-          const c = (row ?? -1) % columns;
-          const r = Math.floor((row ?? -1) / columns);
-          if (row === undefined || c < c0 || c > c1 || r < r0 || r > r1) return draw(k);
-          // The pixel of the picture that holds the focused cell, at full strength; the rest dimmed.
+          const spot = spotOf(row);
+          if (!spot) return draw(k);
+          // The focused cell's pixel at full strength; the rest dimmed.
           const one = new Path();
-          one.rect(
-            dl + (pixel(ax + (c + 0.5) * bx, dl, dw, w) * dw) / w,
-            dt + (pixel(ay + (r + 0.5) * by, dt, dh, h) * dh) / h,
-            dw / w,
-            dh / h,
-          );
+          one.rect(...spot);
           const around = new Path(one);
           around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
           for (const [clip, strength] of [

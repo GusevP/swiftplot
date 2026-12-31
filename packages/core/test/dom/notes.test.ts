@@ -38,13 +38,22 @@ test.each([
     height: 200,
     x: { domain: [0, 10], label: '' },
     y: { domain: [0, 10], label: '' },
-    marks: [bar({ x1: [2], x2: [8], y: [9], color: '#1e3a8a' })],
+    dim: 0.3,
+    marks: [
+      bar({ x1: [2], x2: [8], y: [9], color: '#1e3a8a', label: 'a' }),
+      bar({ x1: [8], x2: [9], y: [9], color: '#1e3a8a', label: 'b', hoverColor: '#000000' }),
+    ],
     use: [n],
   });
   const said = () =>
     [...el.querySelectorAll('div')].filter(e => !e.children.length && /[a-z]/i.test(e.textContent!));
   expect(said().map(e => e.textContent)).toEqual(['Peak']);
   expect(el.textContent).toContain('Peak2008');
+  for (const focused of ['b', 'a', null]) {
+    chart.update({ focused });
+    expect(said().map(e => e.textContent)).toEqual(['Peak']);
+  }
+  chart.update({ selected: [{ id: 'b', rows: [0] }] });
   n.set([{ x: 5, y: 5, text: 'Low' }]);
   chart.update({ theme: dark });
   expect(said().map(e => e.textContent)).toEqual(['Low']);

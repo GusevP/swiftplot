@@ -259,8 +259,8 @@ stays readable where it runs over an edge. With no fill under it, the text is th
 A `color` of your own is used unless its contrast with what is under it is below 3:1; then the text is white or dark after
 all. The ring and the line are always in `color`, or else in the theme's `text`, with a thin edge of `surface`.
 
-The colour is read at full strength, so it does not change while a hover dims the chart, and the outline then stands out from the paler layer. Two places are near enough,
-not exact: the rounded corner of a bar counts as bar, and at the edge of an area with many rows to a pixel the colour can be
+While a highlight dims a layer, as when the pointer is on a legend entry, the text and its outline follow the paler colour, and
+go back with it. Two places are near enough, not exact: the rounded corner of a bar counts as bar, and at the edge of an area with many rows to a pixel the colour can be
 that of the other side. The text and its outline still go together there.
 
 ## A colour per bar

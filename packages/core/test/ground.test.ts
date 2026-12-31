@@ -8,6 +8,7 @@ import {
   dark,
   gradient,
   heatmap,
+  hoverFocus,
   light,
   line,
   log,
@@ -15,7 +16,7 @@ import {
   rule,
   zone,
 } from '../src/index.js';
-import type { Col, Internals, Mark, Options } from '../src/index.js';
+import type { Col, Internals, Lighting, Mark, Options } from '../src/types.js';
 import {
   areaChart,
   barChart,
@@ -30,7 +31,7 @@ import { captures } from '../src/chart.js';
 import { groundAt } from '../src/features/ground.js';
 import { inkOn } from '../src/paint.js';
 import { atDensity, BLUE, channels, GREEN, internalsOf, NAVY, PALE, RED } from './core-support.js';
-import { host } from './helpers.js';
+import { host, hover } from './helpers.js';
 
 /** The chart's canvases as they lie over each other on the surface. Read in the task that drew them, as WebGL is not kept. */
 const picture = (el: HTMLElement, surface = light.surface) => {
@@ -58,7 +59,13 @@ const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs
 const compared = (
   el: HTMLElement,
   chart: Internals,
-  { step = 3, edges = false, inside = false, surface = light.surface } = {},
+  {
+    step = 3,
+    edges = false,
+    inside = false,
+    surface = light.surface,
+    how = undefined as Lighting | undefined,
+  } = {},
 ) => {
   const p = picture(el, surface);
   const dpr = devicePixelRatio;
@@ -83,7 +90,7 @@ const compared = (
       const beside = near.flatMap(d => [p.at(x + d, y), p.at(x - d, y), p.at(x, y + d), p.at(x, y - d)]);
       if (inside && strokes.some(c => apart(c, painted) < 2)) continue;
       if (edges && beside.some(q => apart(q, painted) > (inside ? 2 : 6))) continue;
-      const got = groundAt(chart, (x + 0.5) / dpr, (y + 0.5) / dpr);
+      const got = groundAt(chart, (x + 0.5) / dpr, (y + 0.5) / dpr, how);
       seen[got ? 'on' : 'off']++;
       if (apart(channels(got ?? surface), painted) > 3) wrong.push(`${x},${y}: ${got} not ${painted.join()}`);
     }
@@ -716,6 +723,153 @@ test('the ground is that at full strength while something is dimmed, and follows
   expect(groundAt(chart, 50, 50)).toBe(both);
   made.destroy();
   expect(groundAt(chart, 50, 50)).toBeUndefined();
+});
+
+const lower = [1, 1, 1, 1, 1, 1];
+const wideBars = (label: string, color: string, more: object = {}) =>
+  bar({ x1: [1, 4, 5], x2: [5, 8, 9], y: [0.9, 0.6, 0.4], color, label, ...more });
+/** The same rows where WebGL draws them, as it does from ten thousand on. */
+const manyBars = (label: string, color: string, more: object = {}) => {
+  const c = (...first: number[]) => Float64Array.from({ length: 12_000 }, (_, i) => first[i] ?? NaN);
+  return bar({ x1: c(1, 4, 5), x2: c(5, 8, 9), y: c(0.9, 0.6, 0.4), color, label, ...more });
+};
+const boxed = () =>
+  box({
+    x: [2, 4],
+    min: [1, 1],
+    q1: [2, 3],
+    median: [4, 5],
+    q3: [7, 8],
+    max: [9, 9],
+    color: BLUE,
+    fill: RED,
+    width: 3,
+    alpha: 0.6,
+  });
+const candled = (label?: string) =>
+  candlestick({
+    x: [3, 4, 5],
+    open: [2, 8, 3],
+    close: [7, 3, 9],
+    high: [9, 9, 9.5],
+    low: [1, 1, 1],
+    color: BLUE,
+    up: GREEN,
+    down: RED,
+    alpha: 0.6,
+    width: 3,
+    label,
+  });
+type Lights = Partial<Options> | ((c: Internals) => void);
+test.each<[string, () => Mark[], Lights, Partial<Options>?]>([
+  [
+    'areas with one of them lit, over a zone',
+    () => [
+      zone({ x1: 0, x2: 6, color: GREEN, alpha: 0.4 }),
+      area({ x: X, y: [6, 5, 6, 8, 6, 9], color: RED, alpha: 0.5, label: 'a' }),
+      area({ x: X, y: [5, 2, 7, 4, 9, 1], color: BLUE, alpha: 0.8, label: 'b' }),
+      area({ x: X, y1: lower, y2: [3, 4, 3, 4, 3, 4], color: NAVY, label: 'c' }),
+    ],
+    { focused: 'b' },
+    { y: TEN },
+  ],
+  [
+    'bars with one series lit',
+    () => [wideBars('a', RED), wideBars('b', BLUE, { alpha: 0.5 })],
+    { focused: 'a' },
+  ],
+  [
+    'bars of a gradient, dimmed',
+    () => [wideBars('a', RED, { fill: SOFT }), wideBars('b', BLUE, { y: [0.2, 0.3, 0.1] })],
+    { focused: 'b' },
+  ],
+  [
+    'one bar lit in its series',
+    () => [wideBars('a', RED)],
+    c => c.focus(null, { mark: c.marks()[0]!, row: 1 }),
+  ],
+  [
+    'one see-through bar lit in its series',
+    () => [wideBars('a', RED, { fill: gradient(0.6, 0.6) })],
+    c => c.focus(null, { mark: c.marks()[0]!, row: 1 }),
+  ],
+  [
+    'selected bars of two series',
+    () => [wideBars('a', RED), wideBars('b', BLUE, { alpha: 0.5 })],
+    { selected: [{ id: 'a', rows: [0, 2] }] },
+  ],
+  ['one box lit', () => [boxed()], c => c.focus(null, { mark: c.marks()[0]!, row: 0 }), { y: TEN }],
+  ['one candle lit', () => [candled()], c => c.focus(null, { mark: c.marks()[0]!, row: 0 }), { y: TEN }],
+  [
+    'candles dimmed beside a bar',
+    () => [candled('a'), bar({ x1: [7], x2: [9], y: [5], color: NAVY, label: 'b' })],
+    { focused: 'b' },
+    { y: TEN },
+  ],
+  [
+    'heatmaps, one of them lit',
+    () =>
+      ['a', 'b'].map((label, i) =>
+        heatmap({ ...cells(2, 2, j => j + i), alpha: 0.5, label, x: [0, 10], y: [0, 1] }),
+      ),
+    { focused: 'b' },
+  ],
+  [
+    'one cell lit',
+    () => [heatmap({ ...cells(4, 3, i => i), x: [0, 10], y: [0, 1] })],
+    c => c.focus(null, { mark: c.marks()[0]!, row: 5 }),
+  ],
+  [
+    'bars on WebGL with one series lit, over a zone',
+    () => [
+      zone({ x1: 0, x2: 6, color: GREEN, alpha: 0.4 }),
+      manyBars('a', RED, { alpha: 0.8 }),
+      manyBars('b', BLUE, { alpha: 0.5 }),
+    ],
+    { focused: 'a' },
+  ],
+  [
+    'bars on WebGL, all of them dimmed beside an area',
+    () => [
+      area({ x: X, y: [6, 5, 6, 8, 6, 9].map(v => v / 10), color: GREEN, label: 'c' }),
+      manyBars('a', RED),
+      manyBars('b', BLUE, { alpha: 0.5 }),
+    ],
+    { focused: 'c' },
+  ],
+  [
+    'one bar lit on WebGL',
+    () => [manyBars('a', RED, { alpha: 0.7 })],
+    c => c.focus(null, { mark: c.marks()[0]!, row: 1 }),
+  ],
+  [
+    'selected bars on WebGL',
+    () => [manyBars('a', RED), manyBars('b', BLUE, { alpha: 0.5 })],
+    { selected: [{ id: 'a', rows: [0, 2] }] },
+  ],
+])('the ground of %s is the painted pixel, at a dim of 0.3 and of 0', (_, marks, lights, axes) => {
+  for (const dim of [0.3, 0]) {
+    const { el, chart, made } = drawn(marks(), { dim, ...axes });
+    let how: Lighting | undefined;
+    chart.painted = (...next) => (how = next);
+    if (typeof lights === 'function') lights(chart);
+    else made.update(lights);
+    const seen = compared(el, chart, { how, edges: true });
+    expect(seen.on).toBeGreaterThan(200);
+    expect(() => compared(el, chart, { edges: true })).toThrow();
+  }
+});
+
+test.each([
+  ['the canvas', wideBars],
+  ['WebGL', manyBars],
+])('a bar in its hoverColor on %s has that colour for its ground, the others theirs', (_, bars) => {
+  const { el, chart } = drawn([bars('a', RED, { hoverColor: GREEN })], { dim: 0.3, use: [hoverFocus()] });
+  let how: Lighting | undefined;
+  chart.painted = (...next) => (how = next);
+  hover(el, chart.xPx(6), chart.yPx(0.55));
+  expect(groundAt(chart, chart.xPx(6), chart.yPx(0.3), how)).toBe(GREEN);
+  compared(el, chart, { how, edges: true });
 });
 
 test.each([1.5, 2])('at a density of %s the ground is that of the device pixel', dpr => {

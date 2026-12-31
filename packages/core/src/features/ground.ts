@@ -1,16 +1,19 @@
 import { context } from '../blank.js';
 import { layers } from '../gl.js';
 import { blendBox, type AreaOptions } from '../marks/area.js';
-import { ground, runsOf, type BarOptions, type Ground } from '../marks/bar.js';
+import { ground, hoveredRow, runsOf, type BarOptions, type Ground } from '../marks/bar.js';
 import type { BoxOptions } from '../marks/box.js';
 import type { CandlestickOptions } from '../marks/candlestick.js';
 import { extent, num, reach, upTo } from '../marks/common.js';
 import type { LineOptions } from '../marks/line.js';
 import { over, overWhite, paintedAt, readBack, rgbaOf, shadeOf } from '../paint.js';
-import type { Col, Internals, Mark, MarkColumns, NullableCol, Span, View } from '../types.js';
+import type { Col, Internals, Lighting, Mark, MarkColumns, NullableCol, Span, View } from '../types.js';
 import { straightAt } from './describe.js';
 
 type Plot = Pick<View, 'ctx' | 'ox' | 'kx' | 'oy' | 'ky' | 'dpr' | 'left' | 'top' | 'width' | 'height'>;
+
+/** Every mark at full strength. */
+const PLAIN: Lighting = [1, 1, undefined, () => false, undefined];
 
 /** What a mark paints at a device pixel, in the order it paints it. */
 type Fills = readonly Ground[];
@@ -98,8 +101,18 @@ const orderOf = (columns: MarkColumns, o: RowOptions, flat: boolean): Order => {
   return order;
 };
 
+/** What Prepared.paint() takes after its alpha. */
+type Lit = [row?: number, rest?: number];
+
 /** Bars, boxes or candles, by the boxes of the rows within 2 device pixels alone, as boxes() makes those of every row it is given. */
-const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fills => {
+const rowFills = (
+  k: Mark,
+  view: Plot,
+  onGl: boolean,
+  x: number,
+  y: number,
+  ...[row = Infinity, rest = 1]: Lit
+): Fills => {
   const { columns, valueAxis } = k.inputs!;
   const o = k.options as RowOptions;
   const flat = valueAxis === 'x';
@@ -120,10 +133,26 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
   const alpha = o.alpha ?? 1;
   const { open, value } = columns;
   const falls = (i: number) => open !== undefined && value[i]! < open[i]!;
-  // Rows of one shape paint a pixel once. The canvas fills blended rows one by one; WebGL keeps the first of a shape.
+  const one = row < value.length;
+  // The row that is drawn apart from the others: the focused one, or the bar in its `hoverColor`.
+  const hovered = k.type === 'bar' ? hoveredRow(o as BarOptions, view, value.length, row) : undefined;
+  const apart = hovered ?? row;
+  // A bar drawn apart is cut out of the others, but where the canvas fills them one by one.
+  const alone = k.type === 'bar' && !(blended && !onGl);
+  // Rows of one shape paint a pixel once. The canvas fills blended rows one by one, and a box or a candle apart over the
+  // others; WebGL keeps the first of a shape, which is the row apart.
   const shapeOf = (i: number) =>
-    blended && !onGl ? i : k.type === 'bar' ? upTo(runs, i) : k.type === 'candlestick' ? +falls(i) : 0;
+    i === apart && k.type !== 'bar' && !onGl
+      ? Infinity
+      : blended && !onGl
+        ? i
+        : k.type === 'bar'
+          ? upTo(runs, i)
+          : k.type === 'candlestick'
+            ? +falls(i)
+            : 0;
   const inkOf = (i: number, box: number[]): Ground => {
+    if (i === hovered) return [(o as BarOptions).hoverColor!, alpha];
     if (k.type === 'bar') return ground(o as BarOptions, i, view, box, x, y);
     if (k.type === 'box')
       return [paintedAt(view.ctx, (o as BoxOptions).fill, o.color)(box, x, y), alpha * (blended ? 1 : 0.25)];
@@ -133,6 +162,7 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
   // The canvas draws a corner of under a device pixel square, and WebGL every one.
   const radius = (k.type === 'box' && !onGl && (o as BoxOptions).radius) || 0;
   const shapes = new Map<number, Ground>();
+  let only: Ground | undefined;
   near.forEach((i, at) => {
     const j = at * 4;
     const [l, t, r, b] = [boxes[j]!, boxes[j + 1]!, boxes[j + 2]!, boxes[j + 3]!];
@@ -142,21 +172,33 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
     const [dx, dy] = [Math.max(l + corner - x, x - r + corner), Math.max(t + corner - y, y - b + corner)];
     if (corner >= 1 && dx > 0 && dy > 0 && Math.hypot(dx, dy) > corner) return;
     const shape = shapeOf(i);
-    if (!shapes.has(shape)) shapes.set(shape, inkOf(i, [l, t, r, b]));
+    if (i !== apart && shapes.has(shape)) return;
+    const [ink, opacity] = inkOf(i, [l, t, r, b]);
+    const lit: Ground = [ink, opacity * (one && i !== row ? rest : 1)];
+    shapes.set(shape, lit);
+    if (i === apart && alone) only = lit;
   });
-  return [...shapes].sort(([a], [b]) => a - b).map(([, ink]) => ink);
+  return only ? [only] : [...shapes].sort(([a], [b]) => a - b).map(([, ink]) => ink);
 };
 
 /** A mark of the app's own that takes a name of these has not always what they are read from. */
-const fillsOf = (chart: Internals, k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fills => {
+const fillsOf = (
+  chart: Internals,
+  k: Mark,
+  view: Plot,
+  onGl: boolean,
+  x: number,
+  y: number,
+  ...lit: Lit
+): Fills => {
   if (k.fillAt) {
-    const ink = k.fillAt(view, x, y);
+    const ink = k.fillAt(view, x, y, ...lit);
     return ink ? [ink] : [];
   }
   if (k.sampleAtX && (k.type === 'area' || (k.type === 'line' && (k.options as LineOptions).fill)))
     return curveFills(chart, k, view, x, y);
   return k.boxes && k.inputs && ['bar', 'box', 'candlestick'].includes(k.type)
-    ? rowFills(k, view, onGl, x, y)
+    ? rowFills(k, view, onGl, x, y, ...lit)
     : [];
 };
 
@@ -172,11 +214,17 @@ export const readColor = (ctx: CanvasRenderingContext2D, color: string) => {
 
 /**
  * The opaque colour, as #rrggbb, that the fills of a chart's marks give its point (px, py) in CSS pixels over the
- * theme's surface, at rest and with nothing dimmed: areas, shaded lines, bars, boxes, candles, zones and heatmap cells.
- * Undefined where none fills it. Strokes, a zone's hatching and the grid are left out; a bar's rounded corner counts
- * as bar, and where several rows of an area share a pixel column its edge may be off within that column.
+ * theme's surface, at rest: areas, shaded lines, bars, boxes, candles, zones and heatmap cells, lit and dimmed as `how`
+ * says the chart last painted them, at full strength without it. Undefined where none fills it. Strokes, a zone's
+ * hatching and the grid are left out; a bar's rounded corner counts as bar, and where several rows of an area share a
+ * pixel column its edge may be off within that column.
  */
-export function groundAt(chart: Internals, px: number, py: number): string | undefined {
+export function groundAt(
+  chart: Internals,
+  px: number,
+  py: number,
+  [others, dim, only, isLit, picked]: Lighting = PLAIN,
+): string | undefined {
   const laid = chart.laid();
   const ctx = context(chart.canvas);
   if (!laid || !laid.axes.length || !ctx) return undefined;
@@ -203,19 +251,48 @@ export function groundAt(chart: Internals, px: number, py: number): string | und
   // The middle of the device pixel, which is what a canvas colours it by.
   const [x, y] = [Math.floor(px * dpr) + 0.5, Math.floor(py * dpr) + 0.5];
   const on = layers.get(chart.canvas)?.[0];
-  // Backdrops first and the WebGL layer last, as the chart paints them.
-  const tier = (k: Mark) => (k.backdrop ? 0 : on?.(k) ? 2 : 1);
   let back = overWhite(readColor(ctx, chart.theme().surface) ?? [1, 1, 1, 1]);
   let filled = false;
-  for (const k of [...chart.marks()].sort((a, b) => tier(a) - tier(b)))
-    for (const [color, opacity] of fillsOf(chart, k, viewOf(k), tier(k) === 2, x, y)) {
+  const paint = (k: Mark, strength = 1, ...lit: Lit) => {
+    for (const [color, opacity] of fillsOf(chart, k, viewOf(k), !!on?.(k), x, y, ...lit)) {
       const own = readColor(ctx, color);
+      const at = opacity * strength;
       // A canvas takes no opacity out of range, and paints at full strength.
-      const a = own ? own[3]! * (opacity >= 0 && opacity <= 1 ? opacity : 1) : 0;
+      const a = own ? own[3]! * (at >= 0 && at <= 1 ? at : 1) : 0;
       if (!a) continue;
       filled = true;
       back = over(own!, a, back);
     }
+  };
+  const marks = chart.marks();
+  for (const k of marks) if (k.backdrop) paint(k);
+  // The WebGL layer last, as the chart paints them.
+  for (const onGl of [false, true]) {
+    const list = marks.filter(k => !k.backdrop && !!on?.(k) === onGl);
+    const under = back;
+    const was: boolean = filled;
+    for (const k of list) {
+      if (k === only?.mark) {
+        if (!onGl) paint(k, 1, only.row, dim);
+      } else if (!isLit(k)) paint(k, onGl ? 1 : others);
+    }
+    // The layer is faded as one, and what is lit is drawn on it after.
+    if (onGl && others !== 1) {
+      const left = Math.min(Math.max(dim, 0), 1);
+      back = over(back, left, under);
+      filled &&= was || left > 0;
+    }
+    for (const k of list) {
+      if (k === only?.mark) {
+        if (onGl) paint(k, 1, only.row, dim);
+      } else if (isLit(k)) paint(k);
+    }
+    for (const k of list) {
+      const rows = picked?.get(k);
+      if (rows && !k.oneShape) for (const row of rows) paint(k, 1, row, 0);
+      else if (rows && !isLit(k)) paint(k);
+    }
+  }
   return filled
     ? `#${back
         .map(v =>

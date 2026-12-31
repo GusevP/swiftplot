@@ -187,7 +187,7 @@ export type Webgl = (
     dim: number,
     only: { mark: Mark; row: number } | undefined,
     lit: (k: Mark) => boolean,
-    picked: Map<Mark, number[]> | undefined,
+    picked: ReadonlyMap<Mark, number[]> | undefined,
     pick: (k: Mark, p: Prepared, rows: number[]) => void,
   ): void;
   uncover(shape: unknown, reveal: number, opacity: number, clip: string): void;
@@ -275,12 +275,15 @@ export type Mark = {
   ): [box: Float64Array | ((row: number) => ArrayLike<number>), ink?: Float64Array];
   /**
    * The CSS colour and the opacity the mark paints a device pixel in at rest, by `view` or its last prepare() for the
-   * context of it; undefined where it paints none. Internal: for a mark whose `inputs` and `options` do not tell it.
+   * context of it; undefined where it paints none. `row` and `rest` are those of paint(), at an `alpha` of 1. Internal:
+   * for a mark whose `inputs` and `options` do not tell it.
    */
   fillAt?(
     view: Pick<View, 'ctx' | 'ox' | 'kx' | 'oy' | 'ky' | 'left' | 'top' | 'width' | 'height'>,
     x: number,
     y: number,
+    row?: number,
+    rest?: number,
   ): [color: string, opacity: number] | undefined;
   /**
    * Called once per view change; the result is kept and repainted. `previous` is the mark of the
@@ -712,6 +715,18 @@ export type Chart = {
 export type Painter = (draw: (reveal?: number) => void, why: 'data' | 'size' | 'focus') => void;
 
 /**
+ * How a paint has lit the marks, as Webgl.paint() takes it: the strength of the marks that are not lit, that of the
+ * rows beside a focused one, the focused row, which marks are lit, and the rows drawn again at full strength.
+ */
+export type Lighting = readonly [
+  others: number,
+  dim: number,
+  only: { mark: Mark; row: number } | undefined,
+  lit: (k: Mark) => boolean,
+  picked: ReadonlyMap<Mark, number[]> | undefined,
+];
+
+/**
  * What a feature works with. Pixel values are CSS pixels relative to the chart. A feature is set
  * up before the first paint: the pixel helpers, hit(), view(), fit() and propose()
  * work from that paint on.
@@ -731,6 +746,8 @@ export type Internals = {
   overlay: HTMLElement | undefined;
   /** One painter per chart; the last one set wins. */
   onPaint(painter: Painter | undefined): void;
+  /** Set by notes(): told at the end of each paint of the marks how they were lit, also before a layout's update(). */
+  painted?: ((...how: Lighting) => void) | undefined;
   /**
    * Calls `report` after each change the app may hear of, once the features' update() has run: in phase 0, the
    * default, for a layout; in phase 2, after those, for a hover, which sync() also calls. Phase 1 runs at the end of

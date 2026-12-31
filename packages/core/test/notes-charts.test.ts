@@ -13,18 +13,24 @@ import {
   mount,
   mountBare,
   scatterChart,
+  type AreaChartProps,
+  type BarChartProps,
   type BoxPlotChartProps,
   type CandlestickChartProps,
+  type ComboChartProps,
   type HeatmapChartProps,
   type HistogramChartProps,
   type LineChartProps,
   type Note,
   type PlotOptions,
+  type ScatterChartProps,
 } from '../src/charts/index.js';
 import { notesOn } from '../src/charts/noted.js';
 import { define } from '../src/element/index.js';
 import {
   bar as bars,
+  dark,
+  light,
   line as lines,
   loupe,
   notes as notesFeature,
@@ -37,6 +43,7 @@ import '../src/endText.js';
 import '../src/notes.js';
 import type { Internals, Options } from '../src/types.js';
 import { internalsOf, ZERO, zoomIn } from './charts-support.js';
+import { rgb } from './core-support.js';
 import { entriesOf, host, nextFrame, uiHost } from './helpers.js';
 
 type Easy = {
@@ -209,6 +216,76 @@ describe.each(KINDS)('%s', (name, chart, props, point, [at, up]) => {
     c.update(chart.spec({ ...FRAME, ...props, notes: [{ ...note, text: 'There' }] }));
     expect(said(el)).toEqual(['Here']);
   });
+
+  test.each([
+    ['plot()', plot as (el: HTMLElement, options: Options) => object],
+    ['mount()', mount as (el: HTMLElement, options: Options) => object],
+  ])(
+    'its spec() with no notes takes a notes() of the app beside it on %s, and one with notes takes none',
+    (_, draws) => {
+      const own = [{ x: at, y: up, text: 'Own' }];
+      const beside = (given: object) => {
+        const el = host();
+        const s = chart.spec({ ...FRAME, ...props, ...given });
+        draws(el, { ...s, use: [...s.use!, notesFeature(own)] });
+        return said(el);
+      };
+      for (const given of [{}, { notes: undefined }, { notes: null }]) expect(beside(given)).toEqual(['Own']);
+      for (const given of [{ notes: [] }, { notes: [note] }])
+        expect(() => beside(given)).toThrow('notes: one per chart');
+    },
+  );
+});
+
+test.each([
+  ['light', '#ffffff'],
+  ['dark', '#101014'],
+] as const)(
+  'a legend entry pointed at colours the notes by the dimmed fills, in the theme %s',
+  async (_, surface) => {
+    const el = uiHost();
+    const theme = { ...(surface === '#ffffff' ? light : dark), surface };
+    const NAVY = '#1e3a8a';
+    const [full, white] = [rgb(NAVY), rgb('#ffffff')];
+    const props = { ...FRAME, theme, legend: true, stack: true, colors: { a: NAVY, b: '#7f1d1d' } };
+    const inks = () => linesOf(el).map(e => [e.style.color, e.style.webkitTextStrokeColor]);
+    const notes = [
+      { x: 2, y: 5, text: 'On a' },
+      { x: 2, y: 20, text: 'On b' },
+    ];
+    const c = area(el, { ...props, data: rows, x: 'x', y: ['a', 'b'], opacity: 1, notes });
+    const before = inks();
+    expect(before[0]).toEqual([white, full]);
+    const [, second] = entriesOf(el);
+    await userEvent.hover(second!);
+    await expect.poll(() => inks()[0]![1]).not.toBe(full);
+    expect(inks()[0]![0]).toBe(surface === '#ffffff' ? rgb(light.text) : white);
+    expect(inks()[1]).toEqual(before[1]);
+    await userEvent.unhover(second!);
+    await expect.poll(inks).toEqual(before);
+    c.update({ focused: ['b'] });
+    expect(inks()[0]![1]).not.toBe(full);
+    c.destroy();
+  },
+);
+
+test('update({ focused }) of mount() colours its notes by the dimmed fills', () => {
+  const el = host();
+  const block = (x1: number, color: string, label: string) =>
+    bars({ x1: [x1], x2: [x1 + 5], y: [10], color, label });
+  const c = mount(el, {
+    ...FRAME,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 10], label: '' },
+    marks: [block(0, '#1e3a8a', 'a'), block(5, '#7f1d1d', 'b')],
+    notes: [{ x: 2.5, y: 5, text: 'On a' }],
+  });
+  const ink = () => linesOf(el)[0]!.style.color;
+  expect(ink()).toBe(rgb('#ffffff'));
+  c.update({ focused: 'b' });
+  expect(ink()).toBe(rgb(light.text));
+  c.update({ focused: null });
+  expect(ink()).toBe(rgb('#ffffff'));
 });
 
 const dated = [1, 2, 3, 4, 5].map(d => ({ d: `2024-01-0${d}`, v: d + 10, w: d }));
@@ -1300,7 +1377,30 @@ test('types: a Note takes a date or a category, and one of y and y2', () => {
   expectTypeOf<{ x: number; y: string; text: string }>().toExtend<Note>();
   expectTypeOf<{ x: number; y: number; y2: number; text: string }>().not.toExtend<Note>();
   expectTypeOf<{ x: number; y: number }>().not.toExtend<Note>();
-  expectTypeOf<Note[]>().toExtend<LineChartProps<typeof rows>['notes']>();
+});
+
+test('types: y takes a number alone on line, area and combo charts, and what their axis has on bars and scatters', () => {
+  type Data = typeof rows;
+  type Text = { x: number; y: string; text: string };
+  type Dated = { x: number; y: Date; text: string };
+  type Second = { x: string; y2: number; text: string };
+  type Two<T> = [T, T];
+  type Three<T> = [T, T, T];
+  type Narrow = [
+    LineChartProps<Data>['notes'],
+    AreaChartProps<Data>['notes'],
+    ComboChartProps<Data>['notes'],
+  ];
+  type Open = [BarChartProps<Data>['notes'], ScatterChartProps<Data>['notes']];
+  expectTypeOf<Three<Note<number>[]>>().toExtend<Narrow>();
+  expectTypeOf<Two<Note<number>[]>>().toExtend<Open>();
+  expectTypeOf<Three<Second[]>>().toExtend<Narrow>();
+  expectTypeOf<Two<Note[]>>().toExtend<Open>();
+  expectTypeOf<Two<Text[]>>().toExtend<Open>();
+  expectTypeOf<Two<Dated[]>>().toExtend<Open>();
+  expectTypeOf<Note[]>().not.toExtend<Narrow[number]>();
+  expectTypeOf<Text[]>().not.toExtend<Narrow[number]>();
+  expectTypeOf<Dated[]>().not.toExtend<Narrow[number]>();
 });
 
 test('types: a chart whose axes are fixed takes in `notes` only what they show', () => {

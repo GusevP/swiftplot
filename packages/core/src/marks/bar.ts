@@ -189,7 +189,7 @@ export const runsOf = (n: number, color: string, colors?: readonly string[]) => 
 };
 
 /** The row of these bars to draw in their `hoverColor`; with `row`, the one the chart focuses, only if it is that. */
-const hoveredRow = (o: BarOptions | Arranged, { ctx }: View, n: number, row = n) => {
+export const hoveredRow = (o: BarOptions | Arranged, { ctx }: Pick<View, 'ctx'>, n: number, row = n) => {
   const at = o.hoverColor === undefined ? undefined : pickedRow(ctx.canvas, o);
   return at !== undefined && at < n && (row >= n || row === at) ? at : undefined;
 };
