@@ -198,8 +198,10 @@ type Said = { x: number; y: number; color: string | undefined };
  * focus until a key or the app takes it on. Escape and a finished tap elsewhere, but on the app's overlay, end all of
  * them; else a pointer ends no hold but its own. Browsers send no leave for a ring that is taken out of the page, or put in
  * again, under a mouse: what is known of one on a ring goes with that ring's button, and its hold with the box, or once a
- * move or a layout finds the mouse elsewhere. A layout opens no box: it moves the open one with its ring, and closes it
- * where the ring is gone or is no longer under a mouse that alone held it.
+ * move or a layout finds the mouse elsewhere. A layout opens no box: it moves the open one with its ring.
+ *
+ * One change may place the notes more than once, first by a layout it is about to replace. So no placing closes the box,
+ * ends a hold or takes away the button that is open or has the focus: rest() does, by the last one, before the next frame.
  */
 function unwritten(chart: Internals) {
   const { doc, root } = chart;
@@ -207,8 +209,8 @@ function unwritten(chart: Internals) {
   const buttons = new Map<symbol, Button>();
   let parts: Record<'layer' | 'over' | 'heard' | 'box', HTMLElement> | undefined;
   let open: Button | undefined;
-  // The button that has the focus and no ring any more, and whether no note is drawn at all.
-  let going: Button | undefined;
+  // The buttons that wait for rest() with no ring, and whether no note is drawn at all.
+  const going = new Set<Button>();
   let none = false;
   // The pointer of the last press on the chart, but for a finger, which is on no ring before it.
   let by: number | undefined;
@@ -332,7 +334,7 @@ function unwritten(chart: Internals) {
   };
   const show = (b: Button, hold: Hold, e?: PointerEvent) => {
     // The app may take the ring away while an event is on its way to the button.
-    if (buttons.get(b.n.id) !== b || b === going || !chart.laid()) return;
+    if (buttons.get(b.n.id) !== b || going.has(b) || !chart.laid()) return;
     if (!open) {
       for (const [type, f] of HEARS) doc.addEventListener(type, f, true);
       doc.addEventListener('mousedown', hit, true);
@@ -477,7 +479,7 @@ function unwritten(chart: Internals) {
   const destroy = () => {
     close();
     buttons.clear();
-    going = undefined;
+    going.clear();
     if (!parts) return;
     listen('removeEventListener');
     parts.layer.remove();
@@ -492,13 +494,12 @@ function unwritten(chart: Internals) {
     },
     /**
      * Puts buttons over these rings, and these texts for screen readers, in place of those before. A ring that is still
-     * there keeps its button, and its box if that is open. A button that goes while it has the focus waits for rest(), as
-     * its ring may be back with the next placing of the same change. `bare` where no note is drawn at all. Gives whether
-     * one waits.
+     * there keeps its button, and its box if that is open. A button with no ring that is open or has the focus waits for
+     * rest(). `bare` where no note is drawn at all. Gives whether one waits.
      */
     put(shut: Shut[], texts: string[], bare = false) {
       none = bare;
-      going = undefined;
+      going.clear();
       if (shut.length || texts.length) parts ??= make();
       if (!parts) return false;
       const { over, heard } = parts;
@@ -513,14 +514,14 @@ function unwritten(chart: Internals) {
       });
       for (const [id, b] of buttons) {
         if (now.includes(b.e)) continue;
-        if (b.e === held) going = b;
+        if (b === open || b.e === held) going.add(b);
         else {
           buttons.delete(id);
           b.e.remove();
         }
       }
       // In the order of the list, which is the order of the keys, and never by moving the one with the focus.
-      const there = [...over.children].filter(e => e !== going?.e);
+      const there = [...over.children].filter(e => now.includes(e as HTMLButtonElement));
       if (now.some((e, i) => e !== there[i])) {
         const at = now.findIndex(e => e === held);
         if (at < 0) over.append(...now);
@@ -537,27 +538,25 @@ function unwritten(chart: Internals) {
           return e;
         }),
       );
-      if (none && !going) destroy();
-      else if (open && (open === going || buttons.get(open.n.id) !== open)) close();
-      else if (open) {
-        stand(open);
-        // Browsers send no leave at once for a ring that moves away from a mouse at rest.
-        for (const e of holds.values()) if (e) check(e);
-      }
-      return !!going;
+      if (none && !going.size) destroy();
+      else if (open && !going.has(open)) stand(open);
+      return !!going.size;
     },
-    /** The notes that have a button, the one that waits for rest() too. */
+    /** The notes that have a button, those that wait for rest() too. */
     notes: () => [...buttons.values()].map(b => b.n),
-    /** Once the chart is at rest: the button that waits goes, and the focus it still has goes to the plot. */
+    /** Once the chart is at rest: the buttons that wait go, with the box of one, and the focus one still has goes to the plot. */
     rest() {
-      if (going) {
-        const { n, e } = going;
-        going = undefined;
-        // Before the focus moves, which runs the app's code: it may set notes that want a button for this ring.
-        buttons.delete(n.id);
+      const gone = [...going];
+      going.clear();
+      if (gone.includes(open!)) close();
+      // Before the focus moves, which runs the app's code: it may set notes that want a button for this ring.
+      for (const { n } of gone) buttons.delete(n.id);
+      for (const { e } of gone) {
         if (focusIn(root) === e) focusPlot(root);
         e.remove();
       }
+      // Browsers send no leave at once for a ring that moves away from a mouse at rest.
+      for (const e of holds.values()) if (e) check(e);
       if (none) destroy();
     },
   };

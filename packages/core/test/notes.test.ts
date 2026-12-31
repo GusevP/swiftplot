@@ -26,6 +26,8 @@ import {
   zoom,
 } from '../src/index.js';
 import type { Chart, Feature, Internals, Mark, NoteOptions, Options } from '../src/index.js';
+import { barChart, lineChart, mount } from '../src/charts/index.js';
+import '../src/notes.js';
 import { unprinted } from '../src/features/unprinted.js';
 import { lead } from '../src/labels.js';
 import { readOn } from '../src/marks/heatmap.js';
@@ -1379,8 +1381,8 @@ describe.each(['before', 'after'] as const)('with a listener %s the notes in use
     button!.addEventListener('blur', moved);
     c.made.update({ width: 440 });
     expect(seen).toEqual([0]);
-    expect(tipOf(c.el)).toBeUndefined();
     await Promise.resolve();
+    expect(tipOf(c.el)).toBe(LONG);
     expect(buttonsOf(c.el)).toEqual([button]);
     expect(document.activeElement).toBe(button);
     expect(moved).not.toHaveBeenCalled();
@@ -1977,6 +1979,7 @@ describe('a text higher than the chart', () => {
       else if (how === 'Escape') await keys('{Escape}');
       else if (how === 'destroy()') made.destroy();
       else n.set([OTHER]);
+      await Promise.resolve();
       expect(tipOf(el)).toBeUndefined();
       await devtools('Input.dispatchMouseEvent', {
         type: 'mouseReleased',
@@ -2080,6 +2083,48 @@ describe('a text higher than the chart', () => {
 
 const sleep = (ms: number) => new Promise(done => setTimeout(done, ms));
 
+/** Half the side of a ring's button. */
+const HALF = 12;
+const SMALL = {
+  width: 220,
+  height: 140,
+  margin: { left: 20, right: 20, top: 10, bottom: 20 },
+  animate: false,
+};
+const barsOf = (names: string) => ({ data: names.split('').map(c => ({ c, v: 3 })) });
+const rowsTo = (last: number, on = last) => ({
+  data: Array.from({ length: last }, (_, i) => ({ x: i + 1, v: (i % 2) + 1 })),
+  notes: [{ x: on, y: 1.5, text: LONG, ring: true }],
+});
+const marksTo = (last: number, on = last) => ({
+  marks: [line({ x: [1, last], y: [1, 2], color: BLUE })],
+  notes: [{ x: on, y: 1.5, text: LONG, ring: true }],
+});
+const barsWith = (names: string, x: string) => (el: HTMLElement) =>
+  barChart(el, { ...SMALL, ...barsOf(names), x: 'c', y: 'v', notes: [{ x, y: 2, text: LONG, ring: true }] });
+/** A chart with a ring, an update by which the ring's note has another x and stays near its place, and one that takes it away. */
+const MOVED: [
+  name: string,
+  start: (el: HTMLElement) => { update(props: object): void },
+  moved: object,
+  gone: object,
+][] = [
+  ['over a category put in front of a bar chart', barsWith('ABC', 'C'), barsOf('ZABC'), barsOf('ZAB')],
+  ['over categories put on both sides of a bar chart', barsWith('ABC', 'B'), barsOf('ZABCD'), barsOf('ZACD')],
+  [
+    'over a new row of a line chart whose note follows it',
+    el => lineChart(el, { ...SMALL, x: 'x', y: 'v', ...rowsTo(4) }),
+    rowsTo(5),
+    rowsTo(5, 6),
+  ],
+  [
+    'over new marks of mount() whose note follows them',
+    el => mount(el, { ...SMALL, ...marksTo(4) }),
+    marksTo(5),
+    marksTo(5, 6),
+  ],
+];
+
 describe('an open box over a new layout', () => {
   const OFF = [60, 60] as const;
   const RING = [170, 120] as const;
@@ -2139,8 +2184,8 @@ describe('an open box over a new layout', () => {
     ] as ((c: ReturnType<typeof noted>) => void)[]) {
       const c = await opened(how);
       change(c);
-      expect(tipOf(c.el)).toBeUndefined();
       await Promise.resolve();
+      expect(tipOf(c.el)).toBeUndefined();
       c.made.update({ ...FRAME, marks: [BASE] });
       c.chart.propose(null);
       c.n.set([SHUT]);
@@ -2175,6 +2220,7 @@ describe('an open box over a new layout', () => {
   test('a ring that moves from under a still mouse closes the box the mouse alone holds, and back there opens none', async () => {
     const { el, made } = await opened('mouse');
     shift(made, 60);
+    await Promise.resolve();
     expect(tipOf(el)).toBeUndefined();
     await twoFrames();
     shift(made, 0);
@@ -2205,6 +2251,7 @@ describe('an open box over a new layout', () => {
     shift(made, 3);
     expect(tipOf(el)).toBe(TALL.text);
     shift(made, 110);
+    await Promise.resolve();
     expect(tipOf(el)).toBeUndefined();
   });
 
@@ -2550,6 +2597,63 @@ describe('an open box over a new layout', () => {
     expect(tipOf(el)).toBe(TALL.text);
   });
 
+  describe.each(MOVED)('%s', (_, start, moved, gone) => {
+    const openedOn = async (how: (typeof HOW)[number]) => {
+      const el = host();
+      const c = start(el);
+      const [button] = buttonsOf(el);
+      const [b, r] = [button!, rootOf(el)].map(e => e.getBoundingClientRect());
+      const ring = [b!.left - r!.left + HALF, b!.top - r!.top + HALF] as const;
+      await mouse(el, 30, 20);
+      if (how === 'mouse') await mouse(el, ...ring);
+      else if (how === 'finger') await fingerTap(el, ...ring);
+      else button!.focus();
+      await expect.poll(() => tipOf(el)).toBe(LONG);
+      return { el, c, button: button!, box: tipBox(el)! };
+    };
+
+    test.each(HOW)('one opened by the %s stays, in the same element', async how => {
+      const { el, c, button, box } = await openedOn(how);
+      const focused = document.activeElement;
+      c.update(moved);
+      await Promise.resolve();
+      expect(tipOf(el)).toBe(LONG);
+      await twoFrames();
+      expect(tipOf(el)).toBe(LONG);
+      expect(tipBox(el)).toBe(box);
+      expect(buttonsOf(el)).toEqual([button]);
+      expect(document.activeElement).toBe(focused);
+      await keys('{Escape}');
+      expect(tipOf(el)).toBeUndefined();
+    });
+
+    test.each(HOW)('one opened by the %s closes before the next frame where its ring is gone', async how => {
+      const { el, c, button } = await openedOn(how);
+      const focused = document.activeElement === button;
+      c.update(gone);
+      await Promise.resolve();
+      expect(tipOf(el)).toBeUndefined();
+      expect(buttonsOf(el)).toEqual([]);
+      if (focused) expect(rootOf(el).contains(document.activeElement)).toBe(true);
+    });
+  });
+
+  test('the ring with the focus and the one with the box both wait for the last placing of a change', async () => {
+    const other = { ...SHUT, x: 8, text: `${LONG}2` };
+    const { el, n } = await opened('keys', SHUT, {}, [other]);
+    const was = buttonsOf(el);
+    await mouse(el, 260, 120);
+    expect(tipOf(el)).toBe(other.text);
+    n.set([]);
+    n.set([SHUT, other]);
+    await twoFrames();
+    expect(buttonsOf(el)).toEqual(was);
+    expect([tipOf(el), document.activeElement]).toEqual([other.text, was[0]]);
+    n.set([]);
+    await Promise.resolve();
+    expect([tipOf(el), buttonsOf(el), document.activeElement]).toEqual([undefined, [], rootOf(el)]);
+  });
+
   test('a picture leaves it open', async () => {
     const { el, made, box } = await opened('keys', SHUT, { use: [navigator()] });
     await toBlob(made, { scale: 1 });
@@ -2636,6 +2740,7 @@ test('a text that has room again after a resize has no button and no open box', 
   expect(tipOf(el)).toBe(LONG);
   made.update({ width: 1400 });
   expect(said()).toEqual([LONG]);
+  await Promise.resolve();
   expect(buttonsOf(el)).toEqual([]);
   expect(tipOf(el)).toBeUndefined();
 });
