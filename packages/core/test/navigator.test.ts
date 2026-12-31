@@ -2125,32 +2125,129 @@ test('notes set, updated or destroyed once the call has taken its picture are no
   expect(gone.html()).toBe('');
 });
 
-test('notes the app sets from a paint of the PNG are in it, and stand by the layout of the screen after it', async () => {
-  const next: NoteOptions[] = [{ x: 3, y: 0.3, text: 'Next', ring: true }];
-  const list: NoteOptions[] = [{ x: 5, y: 0.5, text: HIGH, ring: true }];
-  let set: NoteOptions[] | undefined;
+/** A mark that runs `act` in each paint from arm() on, with the number of the paint: 1 and 2 are the picture's. */
+const acting = () => {
+  let at = 0;
+  let act: ((paint: number) => void) | undefined;
   const mark: Mark = {
     ...failingPaint().failing,
-    prepare: () => ({
-      paint() {
-        const now = set;
-        set = undefined;
-        if (now) got.n.set(now);
-      },
-    }),
+    prepare: () => ({ paint: () => act?.(++at) }),
   };
-  const got = annotated(list, { marks: [mark, slope()] });
+  const arm = (next?: typeof act) => {
+    at = 0;
+    act = next;
+  };
+  return { mark, arm };
+};
+/** The parts of the notes on the screen as they are now, and what they are later, each one that is gone as undefined. */
+const kept = ({ all }: ReturnType<typeof annotated>) => {
+  const parts = all();
+  const now = () => parts.map(e => (e.isConnected ? e.outerHTML : undefined));
+  return { was: now(), now };
+};
+const OPENED: NoteOptions[] = [{ x: 5, y: 0.5, text: HIGH, ring: true }];
+const NEXT: NoteOptions[] = [{ x: 3, y: 0.3, text: 'Next', ring: true }];
+
+test.each([
+  ['the first', [1]],
+  ['the second', [2]],
+  ['every', [1, 2, 3]],
+])(
+  'notes the app sets from %s paint of a PNG are in it, and are on the screen only after it, by its layout',
+  async (_, paints) => {
+    const { mark, arm } = acting();
+    for (const [from, to] of [
+      [OPENED, OPENED],
+      [OPENED, NEXT],
+      [OPENED, []],
+      [[], NEXT],
+      [[], OPENED],
+    ]) {
+      const got = annotated(from!, { marks: [mark, slope()] });
+      const button = got.el.querySelector('button');
+      button?.focus();
+      const before = got.html();
+      expect(before.includes('z-index: 100')).toBe(from === OPENED);
+      const { was, now } = kept(got);
+      const seen: ReturnType<typeof now>[] = [];
+      for (let i = 0; i < 2; i++) {
+        arm(at => {
+          if (paints.includes(at)) got.n.set(to!.map(n => ({ ...n })));
+          if (i) return;
+          seen.push(now());
+          // The picture's own notes come after its second paint.
+          if (at < 3) expect.soft(got.all()).toHaveLength(was.length);
+        });
+        expect(alike(await shot(got.chart), await alone(to!))).toBe(true);
+        arm();
+      }
+      expect(seen).toEqual([was, was, was]);
+      if (from === to) {
+        expect(got.html()).toBe(before);
+        expect(document.activeElement).toBe(button);
+      } else expect(got.drawn()).toEqual(annotated(to!).drawn());
+      got.n.set(NEXT);
+      await twoFrames();
+      expect(got.drawn()).toEqual(annotated(NEXT).drawn());
+    }
+  },
+);
+
+test('notes set from a paint of a PNG that fails, or that is put back twice, are written once, by the layout of the screen', async () => {
+  for (const [bad, error] of [
+    [[1], 'paint failed'],
+    [[2], 'paint failed'],
+    [[3], undefined],
+    [[3, 5], 'paint failed'],
+  ] as const) {
+    const { mark, arm } = acting();
+    const got = annotated(OPENED, { marks: [mark, slope()] });
+    got.el.querySelector('button')!.focus();
+    const { was, now } = kept(got);
+    const seen: ReturnType<typeof now>[] = [];
+    arm(at => {
+      got.n.set(NEXT);
+      seen.push(now());
+      if ((bad as readonly number[]).includes(at)) throw new Error('paint failed');
+    });
+    const taken = toBlob(got.chart);
+    if (error) await expect(taken).rejects.toThrow(error);
+    else await taken;
+    arm();
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen).toEqual(seen.map(() => was));
+    expect(got.drawn()).toEqual(annotated(NEXT).drawn());
+    got.n.set(OPENED);
+    expect(got.drawn()).toEqual(annotated(OPENED).drawn());
+  }
+});
+
+test('a scale that throws as the chart is put back after a PNG leaves the notes on the screen as they were', async () => {
+  let armed = false;
+  const scale: typeof widening.scale = (...given) => {
+    if (armed && given[2] && given[2].length < 240) {
+      armed = false;
+      throw new Error('scale failed');
+    }
+    return widening.scale(...given);
+  };
+  const got = annotated(OPENED, { y: { ...widening, scale } });
   const button = got.el.querySelector('button')!;
   button.focus();
   const before = got.html();
-  expect(before).toContain('z-index: 100');
-  set = list.map(n => ({ ...n }));
-  expect(alike(await shot(got.chart), await alone(list))).toBe(true);
-  expect(set).toBeUndefined();
+  armed = true;
+  expect(alike(await shot(got.chart), await alone(OPENED))).toBe(true);
+  expect(armed).toBe(false);
   expect(got.html()).toBe(before);
   expect(document.activeElement).toBe(button);
+});
 
-  set = next;
-  expect(alike(await shot(got.chart), await alone(next))).toBe(true);
-  expect(got.drawn()).toEqual(annotated(next).drawn());
+test.each([1, 2])('a chart destroyed from paint %i of a PNG leaves nothing of its notes', async paint => {
+  const { mark, arm } = acting();
+  const got = annotated(OPENED, { marks: [mark, slope()] });
+  got.el.querySelector('button')!.focus();
+  arm(at => at === paint && got.chart.destroy());
+  await toBlob(got.chart).catch((e: Error) => expect(e.message).toContain('is not registered'));
+  got.n.set(NEXT);
+  expect(got.html()).toBe('');
 });

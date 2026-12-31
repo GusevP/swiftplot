@@ -10,7 +10,7 @@ import { groundAt, readColor } from './ground.js';
 import { single } from './kinds.js';
 import { rings } from './pointer.js';
 import { BOX, shadowOf } from './tooltip.js';
-import { HEARD, pictured, picturing, unprinted } from './unprinted.js';
+import { HEARD, picturing, unprinted } from './unprinted.js';
 
 /** A text at a point of the chart: free text centred on it, or beside it with `ring` or `leader`. */
 export type NoteOptions = {
@@ -503,6 +503,7 @@ export function noting(list: Keyed[]) {
     // Where it stands on the screen now, which a picture goes by, also one taken before the chart is at rest.
     let shown = sides;
     let picture: HTMLElement | undefined;
+    let held = false;
     const remember = (next: typeof sides) =>
       queueMicrotask(() => {
         if (handled !== changed) return;
@@ -620,7 +621,7 @@ export function noting(list: Keyed[]) {
 
     const write = () => {
       // Notes the app sets from its own code in the layout of a picture wait for the one of the screen.
-      if (pictured.has(root)) return;
+      if (held) return;
       const { length } = own;
       if (!length || !chart.marks().length) {
         layer?.remove();
@@ -642,10 +643,11 @@ export function noting(list: Keyed[]) {
       shut.put(closed, unseen);
       placed = next;
     };
-    picturing.set(root, without => {
-      picture?.remove();
-      picture = undefined;
-      if (!without) {
+    picturing.set(root, hold => {
+      if (hold !== undefined) {
+        held = hold;
+        picture?.remove();
+        picture = undefined;
         if (layer) unprinted.delete(layer);
         write();
         return;

@@ -15,7 +15,7 @@ import {
 import { dark, light, line, navigator, time, toBlob } from '../src/index.js';
 import '../src/navigator.js';
 import '../src/notes.js';
-import type { Layout } from '../src/types.js';
+import type { Layout, Mark } from '../src/types.js';
 import { decode, host, nextFrame, rangeOf, stripOf, wheel } from './helpers.js';
 
 const ROOMY = { width: 400, height: 300, animate: false };
@@ -237,3 +237,32 @@ test.each(['lineChart', 'mount'] as const)(
       }
   },
 );
+
+test.each([1, 2])('the notes prop of mount() updated from paint %i of a PNG is in it', async paint => {
+  const taken = async (first: string, then?: string) => {
+    let at = -Infinity;
+    const el = host();
+    const listed = (text: string) => [{ x: 50, y: 5, text, ring: true }];
+    const under = line({ x: [0, 100], y: [0, 9], color: 'red' });
+    const acting: Mark = {
+      ...under,
+      prepare: (...given) => {
+        const made = under.prepare(...given);
+        return {
+          ...made,
+          paint: (...how) => {
+            if (++at === paint) chart.update({ notes: listed(then!) });
+            made.paint(...how);
+          },
+        };
+      },
+    };
+    const chart = mount(el, { ...ROOMY, marks: [acting], notes: listed(first), navigator: true });
+    if (then) at = 0;
+    return { png: await decode(await toBlob(chart, { scale: 1 })), text: el.textContent };
+  };
+  const [got, want] = [await taken('Before', 'After'), await taken('After')];
+  expect(got.png.all.every((v, i) => v === want.png.all[i])).toBe(true);
+  expect(got.text).toBe(want.text);
+  expect(got.text).toContain('After');
+});

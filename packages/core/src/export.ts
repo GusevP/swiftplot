@@ -1,6 +1,6 @@
 import { context } from './blank.js';
 import { captures } from './chart.js';
-import { flushFrames, replays, roomless, settles, unprinted } from './features/unprinted.js';
+import { flushFrames, picturing, replays, roomless, settles, unprinted } from './features/unprinted.js';
 import { unpicked } from './marks/hovered.js';
 import type { Chart, Internals } from './types.js';
 
@@ -133,7 +133,10 @@ export async function toBlob(
   let live: (() => void) | undefined;
   let hovered = false;
   const lay = roomless.get(chart.root)?.();
+  // Looked up at each call, as a paint may destroy the chart.
+  const note = (held?: boolean) => lay && picturing.get(chart.root)?.(held);
   try {
+    note(true);
     lay?.(true);
     unpicked(chart.canvas, was => {
       hovered = was;
@@ -143,6 +146,7 @@ export async function toBlob(
         if (!lay) live = replays.get(chart)?.(was);
       }
     });
+    note();
     const { root, win } = chart;
     const { width: W, height: H } = chart.size();
     const k = scale ?? win.devicePixelRatio;
@@ -356,6 +360,7 @@ export async function toBlob(
             }
           }
       } finally {
+        note(false);
         live = replays.get(chart)?.();
       }
     live?.();
