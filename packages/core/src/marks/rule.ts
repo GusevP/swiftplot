@@ -210,6 +210,25 @@ export function zone(o: ZoneOptions): Mark {
     ![gap, thick].every(v => Number.isFinite(v) && v > 0),
     'zone: hatch.gap and hatch.width take a number above 0',
   );
+  const bounds = ({
+    ox,
+    kx,
+    oy,
+    ky,
+    left,
+    top,
+    width,
+    height,
+  }: Pick<View, 'ox' | 'kx' | 'oy' | 'ky' | 'left' | 'top' | 'width' | 'height'>) => {
+    const edges = (a: number, b: number, lo: number, hi: number) => {
+      const [p, q] = a < b ? [a, b] : [b, a];
+      return [Math.max(Math.round(p), lo), Math.min(Math.round(q), hi)] as const;
+    };
+    return [
+      'x1' in o ? edges(ox + o.x1 * kx, ox + o.x2 * kx, left, left + width) : [left, left + width],
+      'y1' in o ? edges(oy - o.y1 * ky, oy - o.y2 * ky, top, top + height) : [top, top + height],
+    ] as const;
+  };
   return {
     type: 'zone',
     key: o.key,
@@ -220,16 +239,13 @@ export function zone(o: ZoneOptions): Mark {
     channels: { x: [], y: [] },
     places: [],
     backdrop: true,
+    fillAt(view, x, y) {
+      const [[l, r], [t, b]] = bounds(view);
+      return x >= l && x < r && y >= t && y < b ? [color, alpha] : undefined;
+    },
     prepare(view) {
-      const { ctx, dpr, ox, kx, oy, ky, left, top, width, height, fontFor } = view;
-      const edges = (a: number, b: number, lo: number, hi: number) => {
-        const [p, q] = a < b ? [a, b] : [b, a];
-        return [Math.max(Math.round(p), lo), Math.min(Math.round(q), hi)] as const;
-      };
-      const [l, r] =
-        'x1' in o ? edges(ox + o.x1 * kx, ox + o.x2 * kx, left, left + width) : [left, left + width];
-      const [t, b] =
-        'y1' in o ? edges(oy - o.y1 * ky, oy - o.y2 * ky, top, top + height) : [top, top + height];
+      const { ctx, dpr, left, top, width, height, fontFor } = view;
+      const [[l, r], [t, b]] = bounds(view);
       if (!(l < r && t < b)) return { paint() {} };
       const labels: Label[] = [];
       if (value) {

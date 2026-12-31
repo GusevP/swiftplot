@@ -554,6 +554,69 @@ test('a zone given both pairs of edges is read as the rectangle it paints', () =
   expect(compared(el, chart, { step: 1 }).on).toBe(0);
 });
 
+const EDGES = { x1: 2.03, x2: 8, y1: 7.6, y2: 2 };
+const given = Array.from({ length: 16 }, (_, bits) =>
+  Object.fromEntries(Object.entries(EDGES).filter((_, i) => bits & (1 << i))),
+);
+
+test.each([
+  ...given,
+  ...given.map(edges => ({ x1: undefined, x2: undefined, y1: undefined, y2: undefined, ...edges })),
+  { x1: null, x2: 8 },
+  { x1: NaN, x2: 8, y1: 2, y2: 8 },
+  { x1: 5, x2: 5 },
+  { x1: 11, x2: 20 },
+  { x1: -Infinity, x2: Infinity, y1: 9, y2: 1e300 },
+])(
+  'a zone of the edges %o is read as it paints, and a mark that takes its name and paints nothing is not',
+  edges => {
+    for (const dpr of [1, 1.5])
+      atDensity(dpr, () => {
+        const real = zone({ ...edges, color: RED, alpha: 1 } as never);
+        const { el, chart } = drawn([real], { y: TEN });
+        compared(el, chart, { step: 1 });
+        const own: Mark = {
+          type: 'zone',
+          color: RED,
+          options: real.options,
+          backdrop: true,
+          points: 0,
+          channels: { x: [], y: [] },
+          prepare: () => ({ paint() {} }),
+        };
+        const other = drawn([own], { y: TEN });
+        expect(compared(other.el, other.chart, { step: 7 }).on).toBe(0);
+      });
+  },
+);
+
+test('one zone on two charts, and on y2, is read by the axes of each', () => {
+  const shared = zone({ y1: 0, y2: 5, yAxis: 'y2', color: RED, alpha: 1 });
+  const [low, high] = [10, 20].map(top =>
+    drawn([shared, line({ x: [0, 10], y: [0, 1], yAxis: 'y2', color: BLUE })], {
+      y: TEN,
+      y2: { domain: [0, top], label: '' },
+    }),
+  );
+  for (const { el, chart } of [low!, high!]) compared(el, chart, { step: 1, edges: true, inside: true });
+  expect([low!, high!].map(({ chart }) => groundAt(chart, 100, 120))).toEqual([RED, undefined]);
+});
+
+test('a zone of an easy chart with ends that are not there yet is read as it paints', () => {
+  for (const ends of [
+    { y: [undefined, undefined] },
+    { y: [undefined, 8] },
+    { y: [6, undefined] },
+    { x: [undefined, 9] },
+    { x: [4, 9] },
+  ]) {
+    const el = host();
+    const zones = [{ ...ends, color: RED }] as never;
+    lineChart(el, { ...xy, zones, width: 300, height: 200, animate: false, grid: false });
+    compared(el, captures.get(el.firstElementChild!)!() as Internals, { edges: true, inside: true });
+  }
+});
+
 const rounded = (n: number, more: object) => {
   const of = (...first: number[]) => Float64Array.from({ length: n }, (_, i) => first[i] ?? NaN);
   return box({
@@ -731,7 +794,7 @@ test("a mark of the app's own named as one that fills has no ground, and hides n
   const own = (type: string): Mark => ({
     type,
     color: RED,
-    options: { fill: RED },
+    options: { fill: RED, color: RED, alpha: 1 },
     points: 0,
     channels: { x: [], y: [] },
     prepare: () => ({ paint() {} }),

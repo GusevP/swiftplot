@@ -95,7 +95,7 @@ export function heatmap(o: HeatmapOptions): Mark {
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
     inputs: { kind: 'cell', valueAxis: null, columns: grid },
     boxes,
-    fillAt: (ctx, x, y) => fills.get(ctx)?.(ctx, x, y),
+    fillAt: (view, x, y) => fills.get(view.ctx)?.(view, x, y),
     places: [Array.from({ length: Math.min(columns, values.length) }, (_, c) => cell(c, 0).x)],
     ramp(ctx) {
       const [lo, hi] = domain();

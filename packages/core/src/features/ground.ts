@@ -6,7 +6,6 @@ import type { BoxOptions } from '../marks/box.js';
 import type { CandlestickOptions } from '../marks/candlestick.js';
 import { extent, num, reach, upTo } from '../marks/common.js';
 import type { LineOptions } from '../marks/line.js';
-import type { ZoneOptions } from '../marks/rule.js';
 import { over, overWhite, paintedAt, readBack, rgbaOf, shadeOf } from '../paint.js';
 import type { Col, Internals, Mark, MarkColumns, NullableCol, Span, View } from '../types.js';
 import { straightAt } from './describe.js';
@@ -52,16 +51,6 @@ const curveFills = (chart: Internals, k: Mark, view: Plot, x: number, y: number)
   }
   return [[paintedAt(ctx, fill, o.color)(box[0], x, y, box[1]), o.alpha ?? 1]];
 };
-
-const between = (at: number, a: number, b: number) =>
-  at >= Math.round(Math.min(a, b)) && at < Math.round(Math.max(a, b));
-
-/** A zone given both pairs of edges is painted as the rectangle they hold. */
-const zoneFills = (o: ZoneOptions, { ox, kx, oy, ky }: Plot, x: number, y: number): Fills =>
-  (!('x1' in o) || between(x, ox + o.x1 * kx, ox + o.x2 * kx)) &&
-  (!('y1' in o) || between(y, oy - o.y1 * ky, oy - o.y2 * ky))
-    ? [[o.color, o.alpha ?? 0.15]]
-    : [];
 
 /** The rows of a mark by where each starts across, `top` the furthest end up to it; `rows` where that is not their order. */
 type Order = { from: Col; to: Col; top: Col; rows?: number[]; runs: number[] };
@@ -153,10 +142,9 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
 /** A mark of the app's own that takes a name of these has not always what they are read from. */
 const fillsOf = (chart: Internals, k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fills => {
   if (k.fillAt) {
-    const ink = k.fillAt(view.ctx, x, y);
+    const ink = k.fillAt(view, x, y);
     return ink ? [ink] : [];
   }
-  if (k.type === 'zone') return zoneFills(k.options as ZoneOptions, view, x, y);
   if (k.sampleAtX && (k.type === 'area' || (k.type === 'line' && (k.options as LineOptions).fill)))
     return curveFills(chart, k, view, x, y);
   return k.boxes && k.inputs && ['bar', 'box', 'candlestick'].includes(k.type)
