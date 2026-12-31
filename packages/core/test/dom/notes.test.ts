@@ -68,13 +68,20 @@ test.each([
   const button = el.querySelector('button')!;
   expect(button.getAttribute('aria-label')).toBe('Ring');
   const shown = () => [...el.querySelectorAll<HTMLElement>('div[aria-hidden=true]')].at(-1)!.style.display;
-  for (const [type, display] of [
-    ['pointerenter', ''],
-    ['pointerleave', 'none'],
-    ['click', ''],
+  for (const [open, leave] of [
+    [['pointerenter', 'pointermove'], 'pointerleave'],
+    [['focus'], 'blur'],
+    [['click'], undefined],
   ] as const) {
-    button.dispatchEvent(new MouseEvent(type));
-    expect(shown()).toBe(display);
+    for (const type of open) button.dispatchEvent(new MouseEvent(type));
+    expect(shown()).toBe('');
+    chart.update({ y: { domain: [0, 12], label: '' } });
+    expect(shown()).toBe('');
+    if (leave) button.dispatchEvent(new MouseEvent(leave));
+    else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(shown()).toBe('none');
+    chart.update({ y: { domain: [0, 10], label: '' } });
+    expect(shown()).toBe('none');
   }
   n.set([]);
   expect(said()).toEqual([]);

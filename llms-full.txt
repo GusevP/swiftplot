@@ -1011,8 +1011,9 @@ export const Visits = ({ rows }: { rows: { day: string; visits: number }[] }) =>
 - `at` is the side tried first. With `ring` or `leader` the text takes another side where it does not fit there, so do not write code that needs an exact
   place: it differs on a phone, and may change between versions. Notes keep clear of each other, the values on bars and the text of rules and zones, not of
   lines, dots, bars or candles.
-- No room for the text of a ring or a leader, as on a phone: the ring stays and is a button that shows the text on hover, tap or focus; Escape, a tap elsewhere, any
-  new data, a zoom and a new size of the chart close the box, also where the point stays in its place. Do not write code for that case.
+- No room for the text of a ring or a leader, as on a phone: the ring stays and is a button that shows the text in a box on hover, tap or focus. The box stays open over new
+  data, a zoom and a new size, and goes along with its ring; Escape, a tap elsewhere, and the mouse or the focus leaving the ring that opened it close it, as does
+  a ring that goes out of view, a text that has room again, or another `text`. Do not write code for that case.
 - No room for free text: it is left out, and only a screen reader reads it. Give words that must be seen `ring: true`.
 - A note never widens an axis; set `yAxis.domain` for one past the data.
 - `Note` is a type of `swiftplot/charts` and the wrappers. Type a list for a line, area or combo chart `Note<number>[]`, as its `y` is a number, and one for a bar

@@ -9,7 +9,7 @@ import type { Feature, Internals, Laid } from '../types.js';
 import { focusIn, focusPlot } from './entries.js';
 import { groundAt, PLAIN, readColor } from './ground.js';
 import { single } from './kinds.js';
-import { rings } from './pointer.js';
+import { rings, SLOP_PX, TAP_MS, WOBBLE_PX } from './pointer.js';
 import { BOX, shadowOf } from './tooltip.js';
 import { HEARD, picturing, unprinted } from './unprinted.js';
 
@@ -179,6 +179,8 @@ const fill = (box: Element, nodes: Element[]) => {
 /** A ring whose text is not written, and its point in px. */
 type Shut = { n: Note; x: number; y: number };
 type Button = Shut & { e: HTMLButtonElement };
+/** What holds the box open: a mouse on the button or the box, a tap or a script's click, or the focus of the button. */
+type Hold = 'hover' | 'tap' | 'focus';
 /** The middle of a text that is written, in px, by which its colours go, and the colour its note has. */
 type Said = { x: number; y: number; color: string | undefined };
 
@@ -186,9 +188,10 @@ type Said = { x: number; y: number; color: string | undefined };
  * What stands for the texts that are not written, in a layer the picture leaves out: a button over each of their rings,
  * which shows the text in a box, and the free texts, for screen readers alone.
  *
- * The box is open for one button that is still in place: one a mouse came to with nothing held, or that was tapped,
- * clicked or focused. It stays while that mouse is on the button or the box or drags from the box, while the keys have the
- * button, or until a finger's next press. Escape, a press elsewhere but on the app's overlay, and a change close it.
+ * The box is open for one button while something holds it. A mouse holds it that has moved onto the button, or is on the
+ * box, until it is on neither; a drag from the box counts as on it. A tap holds it, and the focus until a key or the app
+ * takes it on. Escape and a finished tap elsewhere, but on the app's overlay, end all of them. A layout opens no box: it
+ * moves the open one with its ring, and closes it where the ring is gone or is no longer under a mouse that alone held it.
  */
 function unwritten(chart: Internals) {
   const { doc, root } = chart;
@@ -199,24 +202,59 @@ function unwritten(chart: Internals) {
   // The button that has the focus and no ring any more, and whether no note is drawn at all.
   let going: Button | undefined;
   let none = false;
-  // The rings and the texts last put, as one string.
-  let had = '';
+  // Whether the last press on the chart was a finger's.
+  let finger = false;
   // Whether a press since the last click began or ended on a ring, and whether the last click and the one before it
   // came of such a press.
   let ringed = false;
   let stray = false;
   let before = false;
-  // Whether the last press was on the app's overlay, which takes the focus from the button and leaves the box.
-  let overlaid = false;
+  const holds = new Set<Hold>();
+  // The last event of a mouse that is on a ring or the box, and the ring it came to and has not moved on yet: one that
+  // a layout puts under a mouse at rest shows nothing.
+  let at: PointerEvent | undefined;
+  let coming: Button | undefined;
+  // The press that may still end as a tap elsewhere, and whether one, with no key after it, is what takes the focus.
+  let press: PointerEvent | undefined;
+  let pressed = false;
 
   const tall = () => parts!.box.scrollHeight > parts!.box.clientHeight;
-  const away = (e: Event) => {
-    const path = e.composedPath();
-    overlaid = !!chart.overlay && path.includes(chart.overlay);
-    if (!overlaid && !path.includes(open!.e) && !path.includes(parts!.box)) close();
+  const isOn = (e: EventTarget | null) => e === open!.e || e === parts!.box;
+  /** What is at the place of the event, in a closed shadow tree too; undefined where that cannot be asked, as in jsdom. */
+  const under = ({ clientX, clientY }: PointerEvent) =>
+    (root.getRootNode() as Partial<DocumentOrShadowRoot>).elementFromPoint?.(clientX, clientY);
+  const dragged = (e: PointerEvent) => !!parts!.box.hasPointerCapture?.(e.pointerId);
+  const start = (e: PointerEvent) => {
+    pressed = true;
+    press = e.isPrimary && !e.button ? e : undefined;
   };
+  const slip = (e: PointerEvent) => {
+    if (
+      e.pointerId === press?.pointerId &&
+      Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) >=
+        (e.pointerType === 'touch' ? WOBBLE_PX : SLOP_PX)
+    )
+      press = undefined;
+  };
+  const lift = (e: PointerEvent) => {
+    slip(e);
+    const from = e.pointerId === press?.pointerId ? press : undefined;
+    if (from) press = undefined;
+    if (e.type !== 'pointerup') return;
+    const to = under(e);
+    if (to !== undefined && isOn(to)) return;
+    if (from && (e.pointerType !== 'touch' || e.timeStamp - from.timeStamp < TAP_MS)) close();
+    // Safari sends a leave amid a drag of the scroll bar, and none after its release.
+    else if (to !== undefined && holds.has('hover')) left(e, to);
+  };
+  const HEARS = [
+    ['pointerdown', start],
+    ['pointermove', slip],
+    ['pointerup', lift],
+    ['pointercancel', lift],
+  ] as const;
   const key = (e: KeyboardEvent) => {
-    overlaid = false;
+    pressed = false;
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
@@ -240,49 +278,66 @@ function unwritten(chart: Internals) {
   };
   const close = () => {
     if (!open) return;
-    open = undefined;
-    overlaid = false;
+    open = press = undefined;
+    pressed = false;
+    holds.clear();
     parts!.box.style.display = 'none';
-    doc.removeEventListener('pointerdown', away, true);
-    doc.removeEventListener('pointerup', left, true);
+    for (const [type, f] of HEARS) doc.removeEventListener(type, f, true);
     doc.removeEventListener('keydown', key, true);
   };
-  const show = (b: Button) => {
-    // The app may take the ring away while an event is on its way to the button.
-    if (buttons.get(b.n.id) !== b || b === going || !chart.laid()) return;
+  const end = (hold: Hold) => {
+    holds.delete(hold);
+    if (!holds.size) close();
+  };
+  /** Puts the box by its ring. */
+  const stand = ({ x, y }: Button) => {
     const { text, surface, border } = chart.theme();
     const bounds = chart.size();
-    const { box } = parts!;
-    if (open !== b) box.textContent = b.n.text;
-    fontInto(box.style, chart.font('annotation'));
-    Object.assign(box.style, {
+    const { style } = parts!.box;
+    fontInto(style, chart.font('annotation'));
+    Object.assign(style, {
       display: '',
       color: text,
       background: surface,
       borderColor: border,
       boxShadow: shadowOf(chart),
       maxWidth: `${Math.min(WIDEST, bounds.width)}px`,
-      transform: above(b.x, b.y, bounds),
-      overflow: 'hidden',
-      pointerEvents: 'none',
+      transform: above(x, y, bounds),
     });
-    // Not `auto`, which leaves the bar out of the width of a narrow text.
-    if (tall()) Object.assign(box.style, { overflow: 'hidden scroll', pointerEvents: 'auto' });
-    if (open !== b) box.scrollTop = 0;
+    // Not `auto`, which leaves the bar out of the width of a narrow text. Measured with the bar it has, as a drag of
+    // the bar ends where that is taken away.
+    const scrolls = tall();
+    style.overflow = scrolls ? 'hidden scroll' : 'hidden';
+    style.pointerEvents = scrolls ? 'auto' : 'none';
+  };
+  const show = (b: Button, hold: Hold) => {
+    // The app may take the ring away while an event is on its way to the button.
+    if (buttons.get(b.n.id) !== b || b === going || !chart.laid()) return;
     if (!open) {
-      doc.addEventListener('pointerdown', away, true);
+      for (const [type, f] of HEARS) doc.addEventListener(type, f, true);
       doc.addEventListener('keydown', key, true);
     }
-    open = b;
+    if (open !== b) {
+      const { box } = parts!;
+      open = b;
+      holds.clear();
+      box.textContent = b.n.text;
+      box.style.overflow = 'hidden';
+      stand(b);
+      box.scrollTop = 0;
+    }
+    holds.add(hold);
   };
-  const left = (e: PointerEvent) => {
-    const to = e.type === 'pointerup' ? e.composedPath()[0] : e.relatedTarget;
+  /** The mouse has gone from the button or the box to `to`. */
+  const left = (e: PointerEvent, to: EventTarget | null) => {
     // A box that scrolls lies over its ring, and the pointer goes from one to the other.
-    if (e.pointerType === 'touch' || !open || to === open.e || to === parts!.box) return;
-    const next = e.buttons ? undefined : [...buttons.values()].find(b => b.e === to);
-    // A press leaves the focus on the button in some browsers; only one the keys brought keeps the box.
-    if (next || !open.e.matches(':focus-visible')) close();
-    if (next) show(next);
+    if (open && isOn(to)) return;
+    const next = holds.has('hover') && !e.buttons ? [...buttons.values()].find(b => b.e === to) : undefined;
+    at = next && e;
+    if (next) {
+      close();
+      show(next, 'hover');
+    } else end('hover');
   };
   const buttonOf = (ring: Shut): Button => {
     const e = doc.createElement('button');
@@ -291,24 +346,43 @@ function unwritten(chart: Internals) {
     e.style.cssText = `position:absolute;box-sizing:border-box;width:${HIT}px;height:${HIT}px;margin:0;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;pointer-events:auto`;
     rings.add(e);
     // A finger's enter and leave come with its tap; a pointer held down is a drag that passes by.
-    // For one that comes from the box, left() has shown the text, or the box closed over the ring, as by Escape.
-    e.addEventListener(
-      'pointerenter',
-      p => p.pointerType !== 'touch' && !p.buttons && p.relatedTarget !== parts?.box && show(b),
-    );
-    e.addEventListener('pointerleave', p => open === b && left(p));
-    e.addEventListener('focus', () => show(b));
-    e.addEventListener('blur', () => open === b && !overlaid && close());
-    e.addEventListener('click', () => show(b));
+    // For one that comes from a box that is closed, it closed over the ring, as by Escape.
+    e.addEventListener('pointerenter', p => {
+      if (p.pointerType === 'touch') return;
+      at = p;
+      coming = !p.buttons && (open || p.relatedTarget !== parts?.box) ? b : undefined;
+    });
+    e.addEventListener('pointermove', p => {
+      if (p.pointerType === 'touch') return;
+      at = p;
+      if (coming !== b || p.buttons) return;
+      coming = undefined;
+      show(b, 'hover');
+    });
+    e.addEventListener('pointerleave', p => {
+      if (p.pointerType === 'touch') return;
+      coming = undefined;
+      if (open === b) left(p, p.relatedTarget);
+      else at = undefined;
+    });
+    // A press gives the button the focus in some browsers, which holds nothing of its own.
+    const byPress = () => (at && !finger ? 'hover' : 'tap');
+    e.addEventListener('focus', () => show(b, ringed && !e.matches(':focus-visible') ? byPress() : 'focus'));
+    e.addEventListener('blur', () => open === b && !pressed && end('focus'));
+    // The keys and a script click with no detail.
+    e.addEventListener('click', p => show(b, p.detail ? byPress() : focusIn(root) === e ? 'focus' : 'tap'));
     return b;
   };
 
   // The browser sends the click of a press with one end on a ring to the root, as a click on the plot. Heard on the
   // element the chart is in, so before the root's own listeners in any use order, and inside a shadow tree too.
   const down = (e: Event) => {
+    finger = (e as PointerEvent).pointerType === 'touch';
     // The click of the press before went past the chart.
     if (ringed) stray = true;
     ringed = rings.has(e.target!);
+    // Here and not in start(), which cannot see into a closed shadow tree and runs before.
+    if (open && e.composedPath().some(on => isOn(on) || on === chart.overlay)) press = undefined;
   };
   const up = (e: Event) => {
     ringed ||= rings.has(e.target!);
@@ -355,18 +429,22 @@ function unwritten(chart: Internals) {
       if (e.isTrusted && !e.button && !e.ctrlKey && made.box.isConnected)
         made.box.setPointerCapture(e.pointerId);
     });
+    for (const type of ['pointerenter', 'pointermove'] as const)
+      made.box.addEventListener(type, e => {
+        if (e.pointerType === 'touch') return;
+        at = e;
+        if (open && !e.buttons) holds.add('hover');
+      });
+    // Safari sends a leave amid a drag of the scroll bar too: the release tells where the mouse is.
     made.box.addEventListener('pointerleave', e => {
-      // Safari sends a leave amid a drag of the scroll bar too, and then the release to what is under the mouse.
-      if (made.box.hasPointerCapture?.(e.pointerId))
-        doc.addEventListener('pointerup', left, { capture: true, once: true });
-      else left(e);
+      if (e.pointerType !== 'touch' && !dragged(e)) left(e, e.relatedTarget);
     });
     return made;
   };
   const destroy = () => {
     close();
     buttons.clear();
-    going = undefined;
+    going = coming = at = undefined;
     if (!parts) return;
     listen('removeEventListener');
     parts.layer.remove();
@@ -374,18 +452,18 @@ function unwritten(chart: Internals) {
   };
 
   return {
-    close,
     destroy,
+    /** Closes the box where the change that begins leaves the chart no size, as no layout comes then. */
+    letGo() {
+      if (open) queueMicrotask(() => chart.laid() || close());
+    },
     /**
-     * Puts buttons over these rings, and these texts for screen readers, in place of those before, and closes the box
-     * unless all of them are as they were. A ring that is still there keeps its button. A button that goes while it has
-     * the focus waits for rest(), as its ring may be back with the next placing of the same change. `bare` where no note
-     * is drawn at all. Gives whether one waits.
+     * Puts buttons over these rings, and these texts for screen readers, in place of those before. A ring that is still
+     * there keeps its button, and its box if that is open. A button that goes while it has the focus waits for rest(), as
+     * its ring may be back with the next placing of the same change. `bare` where no note is drawn at all. Gives whether
+     * one waits.
      */
     put(shut: Shut[], texts: string[], bare = false) {
-      const next = JSON.stringify([shut.map(({ n, x, y }) => [n.text, x, y]), texts]);
-      if (next !== had || !shut.some(({ n }) => buttons.get(n.id) === open)) close();
-      had = next;
       none = bare;
       going = undefined;
       if (shut.length || texts.length) parts ??= make();
@@ -427,7 +505,14 @@ function unwritten(chart: Internals) {
         }),
       );
       if (none && !going) destroy();
-      else if (open) show(open);
+      else if (open && (open === going || buttons.get(open.n.id) !== open)) close();
+      else if (open) {
+        stand(open);
+        // Browsers send no leave at once for a ring that moves away from a mouse at rest. A null tells nothing: it is
+        // also what happy-dom gives, which lays nothing out.
+        const to = holds.has('hover') && !dragged(at!) && under(at!);
+        if (to && !isOn(to)) end('hover');
+      }
       return !!going;
     },
     /** The notes that have a button, the one that waits for rest() too. */
@@ -452,7 +537,9 @@ function unwritten(chart: Internals) {
  * it, in white or dark by the fill under it, dimmed or not, with an outline in that fill's colour. A text that has no room, or that
  * meets a label, a ring or a note before it in the list, is left out; one beside its point tries its other sides first,
  * and keeps the side it has while it fits. The ring of a text that is left out is a button that shows it, and a free text
- * left out is still read by a screen reader. A note whose point is outside the window is not drawn. Throws for a note it
+ * left out is still read by a screen reader. That box stays open over new data, a zoom and a new size, and goes along with
+ * its ring, until Escape, a tap elsewhere, or the mouse or the focus that opened it leaves; it closes where the ring goes
+ * out of view or its text has room again. A note whose point is outside the window is not drawn. Throws for a note it
  * cannot take. A chart takes one.
  */
 export function notes(list: readonly NoteOptions[] = []): NotesFeature {
@@ -734,8 +821,7 @@ export function noting(list: Keyed[]) {
       update,
       letGo() {
         changed++;
-        // As a pinned tooltip goes: what the box stands beside is about to change, or the chart to have no size.
-        shut.close();
+        shut.letGo();
       },
       destroy() {
         live.delete(listed);

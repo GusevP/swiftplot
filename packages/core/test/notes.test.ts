@@ -589,24 +589,25 @@ test('a pointer that moves within what it has lit works out no colour again', ()
   expect(seen.takeRecords()).toEqual([]);
 });
 
-test('a highlight keeps the focus on the button of a ring and its box open', async () => {
-  const { el, made } = noted([{ x: 2.5, y: 5, text: 'W'.repeat(60), ring: true }], {
+test('a highlight and a selection keep the focus on the button of a ring and its box open', async () => {
+  const { el, made } = noted([SHUT], {
     marks: [filled('a', 0, 5, NAVY), filled('b', 5, 10, RED)],
     dim: 0.3,
   });
   const button = el.querySelector('button')!;
   button.focus();
-  button.click();
-  const open = () =>
-    [...el.querySelectorAll<HTMLElement>('div')].find(
-      e => e.style.display !== 'none' && e.textContent === 'W'.repeat(60) && e !== button,
-    );
-  const box = open();
-  expect(box).toBeTruthy();
-  for (const focused of ['b', 'a', null]) {
-    made.update({ focused });
+  const box = tipBox(el);
+  for (const change of [
+    { focused: 'b' },
+    { focused: 'a' },
+    { focused: null },
+    { selected: [{ id: 'a', rows: [0] }] },
+    { selected: [] },
+  ]) {
+    made.update(change);
     await twoFrames();
-    expect(open()).toBe(box);
+    expect(tipOf(el)).toBe(LONG);
+    expect(tipBox(el)).toBe(box);
     expect(document.activeElement).toBe(button);
   }
 });
@@ -1399,6 +1400,10 @@ describe.each(['before', 'after'] as const)('with a listener %s the notes in use
 /** A word wider than the plot, so its note has room on no side. */
 const LONG = 'Peak2008'.repeat(12);
 const SHUT: NoteOptions = { x: 5, y: 5, text: LONG, ring: true };
+const TALL: NoteOptions = {
+  ...SHUT,
+  text: Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n'),
+};
 const buttonsOf = (el: HTMLElement) => [...el.querySelectorAll('button')];
 const tipBox = (el: HTMLElement) =>
   [...el.querySelectorAll<HTMLElement>('[aria-hidden=true]')].find(e => e.style.zIndex === '100');
@@ -1443,6 +1448,13 @@ const mouseClick = (el: HTMLElement, x: number, y: number) => mouseDrag(el, [x, 
 const fingerTap = async (el: HTMLElement, x: number, y: number) => {
   await send(el, 'Touch', 'touchStart', x, y);
   await send(el, 'Touch', 'touchEnd', x, y);
+};
+const devtools = (method: string, params: object) =>
+  (cdp() as unknown as { send(method: string, params: object): Promise<unknown> }).send(method, params);
+const pagePoint = (el: HTMLElement, x: number, y: number) => {
+  const [box, frame] = [rootOf(el).getBoundingClientRect(), window.frameElement!.getBoundingClientRect()];
+  const k = frame.width / innerWidth;
+  return { x: frame.left + (box.left + x) * k, y: frame.top + (box.top + y) * k };
 };
 /** Counts the listeners the document has from now on; to remove one it does not have changes nothing. */
 const listeners = () => {
@@ -1602,8 +1614,7 @@ test('a button keeps the focus over updates and a list set again in another orde
   button!.focus();
   made.update({ marks: [line({ x: [0, 10], y: [1, 1], color: RED })] });
   made.update({ width: 300, theme: dark });
-  // The box would stand by the place before.
-  expect(tipOf(el)).toBeUndefined();
+  expect(tipOf(el)).toBe(LONG);
   const other = { ...SHUT, x: 2, text: `${LONG}2` };
   for (const list of [[other, SHUT], [SHUT, other], [{ ...SHUT, x: 4 }]]) {
     n.set(list);
@@ -1692,7 +1703,7 @@ test('of notes of one text each keeps its button by its point and its axis, then
   expect(document.activeElement).toBe(c.was[1]);
 });
 
-test('a box opened once a change is drawn stays over a placing that finds the same rings, and goes with one that does not', () => {
+test('a box opened within a change stays over each placing after it, and goes along with its ring', () => {
   const { el, made, n } = noted([SHUT]);
   const [button] = buttonsOf(el);
   for (const [width, again] of [
@@ -1708,21 +1719,25 @@ test('a box opened once a change is drawn stays over a placing that finds the sa
     expect(tipOf(el)).toBe(LONG);
     expect(document.activeElement).toBe(button);
   }
-  for (const list of [
+  const box = tipBox(el);
+  const lists: NoteOptions[][] = [
     [{ ...SHUT, x: 4 }],
     [
-      { ...SHUT, x: 4 },
+      { ...SHUT, x: 3 },
       { ...SHUT, x: 8 },
     ],
     [
       { ...SHUT, x: 4 },
       { x: 8, y: 5, text: LONG },
     ],
-  ]) {
+  ];
+  for (const list of lists) {
+    const stood = box!.style.transform;
     n.set(list);
-    expect(tipOf(el)).toBeUndefined();
-    button!.click();
     expect(tipOf(el)).toBe(LONG);
+    expect(tipBox(el)).toBe(box);
+    expect(box!.style.transform).not.toBe(stood);
+    expect(document.activeElement).toBe(button);
   }
 });
 
@@ -1735,7 +1750,11 @@ test('a press on the overlay of the app keeps the open box, and one on the plot 
   onTestFinished(() => outside.remove());
   for (const close of [
     () => mouseClick(el, 60, 60),
-    () => outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
+    () => {
+      for (const type of ['pointerdown', 'pointerup'])
+        outside.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true }));
+      return Promise.resolve();
+    },
     () => keys('{Escape}'),
   ]) {
     button!.focus();
@@ -1751,7 +1770,8 @@ test('a press on the overlay of the app keeps the open box, and one on the plot 
   await fingerTap(el, 60, 190);
   await expect.poll(() => document.activeElement).not.toBe(button);
   expect(tipOf(el)).toBe(LONG);
-  // The keys that take the focus on from the button still close it.
+  // The keys that take the focus on from the button still close it, where no tap holds it.
+  await keys('{Escape}');
   button!.focus();
   await mouseClick(el, 60, 190);
   button!.focus();
@@ -1760,10 +1780,6 @@ test('a press on the overlay of the app keeps the open box, and one on the plot 
 });
 
 describe('a text higher than the chart', () => {
-  const TALL: NoteOptions = {
-    ...SHUT,
-    text: Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n'),
-  };
   /** Whether the last line is inside the box, and so on the screen. */
   const atEnd = (el: HTMLElement) => {
     const box = tipBox(el)!;
@@ -1774,14 +1790,6 @@ describe('a text higher than the chart', () => {
     const [line, frame] = [range, box].map(e => e.getBoundingClientRect());
     return line!.top >= frame!.top && line!.bottom <= frame!.bottom;
   };
-  const devtools = (method: string, params: object) =>
-    (cdp() as unknown as { send(method: string, params: object): Promise<unknown> }).send(method, params);
-  const pagePoint = (el: HTMLElement, x: number, y: number) => {
-    const [box, frame] = [rootOf(el).getBoundingClientRect(), window.frameElement!.getBoundingClientRect()];
-    const k = frame.width / innerWidth;
-    return { x: frame.left + (box.left + x) * k, y: frame.top + (box.top + y) * k };
-  };
-
   test('scrolls to its last line with the wheel, the pointer on the box, and closes as the pointer leaves it', async () => {
     const clicked = vi.fn();
     const { el, chart } = noted([TALL], { use: [zoom({ wheel: 'plain' }), onClick(clicked)] });
@@ -1856,28 +1864,33 @@ describe('a text higher than the chart', () => {
 
   test('left amid a drag of its scroll bar, as Safari has it, waits for the release', async () => {
     const { el } = noted([TALL, OTHER]);
-    const [button, next] = buttonsOf(el);
-    for (const [where, shown] of [
-      [() => document.body, undefined],
-      [() => tipBox(el)!, TALL.text],
-      [() => next!, LONG],
-    ] as const) {
-      button!.click();
-      const box = tipBox(el)!;
-      const held = vi.spyOn(box, 'hasPointerCapture').mockReturnValue(true);
-      box.dispatchEvent(new PointerEvent('pointerleave', { relatedTarget: rootOf(el) }));
+    const [button] = buttonsOf(el);
+    const { left, top } = rootOf(el).getBoundingClientRect();
+    const fire = (on: EventTarget, type: string, [x, y]: readonly [number, number], init = {}) =>
+      on.dispatchEvent(new PointerEvent(type, { clientX: left + x, clientY: top + y, ...init }));
+    const drag = () => {
+      fire(button!, 'pointerenter', RING);
+      fire(button!, 'pointermove', RING);
+      const held = vi.spyOn(tipBox(el)!, 'hasPointerCapture').mockReturnValue(true);
+      fire(tipBox(el)!, 'pointerleave', OFF, { relatedTarget: rootOf(el) });
       expect(tipOf(el)).toBe(TALL.text);
       held.mockRestore();
-      where().dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+    };
+    for (const [where, shown] of [
+      [OFF, undefined],
+      [BODY, TALL.text],
+      [NEXT, LONG],
+    ] as const) {
+      drag();
+      fire(document.body, 'pointerup', where, { bubbles: true });
       expect(tipOf(el)).toBe(shown);
+      await keys('{Escape}');
     }
     // Closed amid the drag, it leaves the release alone.
-    button!.click();
-    vi.spyOn(tipBox(el)!, 'hasPointerCapture').mockReturnValue(true);
-    tipBox(el)!.dispatchEvent(new PointerEvent('pointerleave', { relatedTarget: rootOf(el) }));
+    drag();
     await keys('{Escape}');
     button!.click();
-    document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    fire(document.body, 'pointerup', OFF, { bubbles: true });
     expect(tipOf(el)).toBe(TALL.text);
   });
 
@@ -2065,7 +2078,288 @@ describe('a text higher than the chart', () => {
   });
 });
 
-test.each(['click', 'pointerenter'] as const)(
+const sleep = (ms: number) => new Promise(done => setTimeout(done, ms));
+
+describe('an open box over a new layout', () => {
+  const OFF = [60, 60] as const;
+  const RING = [170, 120] as const;
+  const HOW = ['mouse', 'finger', 'keys'] as const;
+  const opened = async (
+    how: (typeof HOW)[number],
+    note: NoteOptions = SHUT,
+    options: Partial<Options> = {},
+    rest: NoteOptions[] = [],
+  ) => {
+    const c = noted([note, ...rest], options);
+    const [button] = buttonsOf(c.el);
+    await mouse(c.el, ...OFF);
+    if (how === 'mouse') await mouse(c.el, ...RING);
+    else if (how === 'finger') await fingerTap(c.el, ...RING);
+    else button!.focus();
+    await expect.poll(() => tipOf(c.el)).toBe(note.text);
+    return { ...c, button: button!, box: tipBox(c.el)! };
+  };
+  /** Moves the ring by this many px, as new data on an axis does. */
+  const shift = (made: Chart, px: number) =>
+    made.update({ x: { domain: [-px / 30, 10 - px / 30], label: '' } });
+  const fingers = (el: HTMLElement, type: string, ...at: (readonly [number, number])[]) =>
+    devtools('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: at.map(([x, y], id) => ({ ...pagePoint(el, x, y), id })),
+    });
+
+  test.each(HOW)(
+    'one opened by the %s keeps its place, its scroll and the focus over live data',
+    async how => {
+      const { el, made, button, box } = await opened(how, TALL);
+      box.scrollTop = 40;
+      const focused = document.activeElement;
+      for (let i = 1; i <= 8; i++) {
+        made.update({ marks: [line({ x: [0, 10], y: [0, i / 10], color: BLUE, label: 'base' })] });
+        shift(made, i % 4);
+        expect(tipBox(el)).toBe(box);
+        expect([tipOf(el), box.scrollTop]).toEqual([TALL.text, 40]);
+        expect(button.style.left).toBe(`${158 + (i % 4)}px`);
+        await nextFrame();
+        expect(tipOf(el)).toBe(TALL.text);
+        expect(document.activeElement).toBe(focused);
+      }
+      expect(buttonsOf(el)).toEqual([button]);
+    },
+  );
+
+  test.each(HOW)('one opened by the %s goes with its ring, its text and its note', async how => {
+    for (const change of [
+      c => c.chart.propose({ x: [6, 10] }),
+      c => c.made.update({ width: 1400 }),
+      c => c.made.update({ marks: [] }),
+      c => c.n.set([]),
+      c => c.n.set([{ ...SHUT, text: `${LONG}2` }]),
+      c => c.n.set([{ ...PEAK, ring: true }]),
+    ] as ((c: ReturnType<typeof noted>) => void)[]) {
+      const c = await opened(how);
+      change(c);
+      expect(tipOf(c.el)).toBeUndefined();
+      await Promise.resolve();
+      c.made.update({ ...FRAME, marks: [BASE] });
+      c.chart.propose(null);
+      c.n.set([SHUT]);
+      await twoFrames();
+      expect(tipOf(c.el)).toBeUndefined();
+      c.made.destroy();
+    }
+  });
+
+  test.each(HOW)('one opened by the %s stays over a zoom, a new size, theme and list', async how => {
+    const { el, made, chart, n, button, box } = await opened(how);
+    for (const change of [
+      () => chart.propose({ x: [1, 9] }),
+      () => chart.propose({ x: [1.1, 9.1] }),
+      () => chart.propose(null),
+      () => made.update({ width: 346, height: 236 }),
+      () => made.update({ theme: dark }),
+      () => n.set([{ ...SHUT, x: 2, text: 'Other' }, { ...SHUT }]),
+    ]) {
+      change();
+      await twoFrames();
+      expect(tipOf(el)).toBe(LONG);
+      expect(tipBox(el)).toBe(box);
+      expect(buttonsOf(el)).toEqual([button]);
+      const [b, r] = [box, button].map(e => e.getBoundingClientRect());
+      expect(b!.left).toBeLessThan(r!.right);
+      expect(b!.right).toBeGreaterThan(r!.left);
+    }
+    expect(getComputedStyle(box).backgroundColor).toBe(rgb(dark.surface));
+  });
+
+  test('a ring that moves from under a still mouse closes the box the mouse alone holds, and back there opens none', async () => {
+    const { el, made } = await opened('mouse');
+    shift(made, 60);
+    expect(tipOf(el)).toBeUndefined();
+    await twoFrames();
+    shift(made, 0);
+    await twoFrames();
+    await sleep(200);
+    expect(tipOf(el)).toBeUndefined();
+    await mouse(el, 172, 121);
+    expect(tipOf(el)).toBe(LONG);
+  });
+
+  test.each(['finger', 'keys'] as const)(
+    'a ring opened by the %s moves away from a still mouse with its box, which that no longer holds',
+    async how => {
+      const { el, made, button } = await opened(how);
+      await mouse(el, ...RING);
+      shift(made, 60);
+      await twoFrames();
+      expect(tipOf(el)).toBe(LONG);
+      if (how === 'keys') button.blur();
+      else await keys('{Escape}');
+      expect(tipOf(el)).toBeUndefined();
+    },
+  );
+
+  test('a mouse on a box that moves away from it holds it no more', async () => {
+    const { el, made } = await opened('mouse', TALL);
+    await mouse(el, 170, 60);
+    shift(made, 3);
+    expect(tipOf(el)).toBe(TALL.text);
+    shift(made, 110);
+    expect(tipOf(el)).toBeUndefined();
+  });
+
+  test.each(HOW)('one opened by the %s, once closed, is opened by no layout', async how => {
+    for (const close of ['Escape', 'tap'] as const) {
+      const { el, made, n, button } = await opened(how);
+      if (close === 'Escape') await keys('{Escape}');
+      else await mouseClick(el, ...OFF);
+      expect(tipOf(el)).toBeUndefined();
+      if (how === 'keys' && close === 'Escape') expect(document.activeElement).toBe(button);
+      for (const act of [() => shift(made, 5), () => shift(made, 0), () => n.set([{ ...SHUT }])]) {
+        act();
+        await twoFrames();
+        expect(tipOf(el)).toBeUndefined();
+      }
+      made.destroy();
+    }
+  });
+
+  test('a ring that new data puts under a mouse that closed the box shows nothing', async () => {
+    const { el, made } = await opened('keys');
+    await mouseClick(el, 110, 120);
+    shift(made, -60);
+    await twoFrames();
+    await sleep(200);
+    expect(tipOf(el)).toBeUndefined();
+  });
+
+  test.each(['finger', 'keys'] as const)(
+    'a pinch, a drag, a long press and a cancelled one elsewhere are no tap for a box opened by the %s',
+    async how => {
+      const { el, chart } = await opened(how, SHUT, { use: [zoom({ drag: 'pan' })] });
+      const still = async () => {
+        await twoFrames();
+        expect(tipOf(el)).toBe(LONG);
+      };
+      await fingers(el, 'touchStart', [60, 60]);
+      await fingers(el, 'touchStart', [60, 60], [100, 60]);
+      await fingers(el, 'touchMove', [50, 60], [110, 60]);
+      await fingers(el, 'touchEnd');
+      await still();
+      await fingers(el, 'touchStart', [60, 60]);
+      await fingers(el, 'touchStart', [60, 60], [100, 60]);
+      await fingers(el, 'touchEnd');
+      await still();
+      await fingers(el, 'touchStart', [60, 60]);
+      await fingers(el, 'touchCancel');
+      await still();
+      await fingers(el, 'touchStart', [60, 60]);
+      await sleep(600);
+      await fingers(el, 'touchEnd');
+      await still();
+      const { x } = chart.view();
+      chart.propose({ x: [2, 8] });
+      await mouseDrag(el, [60, 60], [80, 60]);
+      expect(chart.view().x).not.toEqual([2, 8]);
+      await still();
+      chart.propose({ x });
+      // Out and back is a drag too.
+      await mouse(el, 60, 60);
+      await send(el, 'Mouse', 'mousePressed', 60, 60);
+      await mouse(el, 80, 60, 1);
+      await mouse(el, 60, 60, 1);
+      await send(el, 'Mouse', 'mouseReleased', 60, 60);
+      await still();
+      await send(el, 'Mouse', 'mousePressed', 60, 60);
+      await still();
+      await send(el, 'Mouse', 'mouseReleased', 60, 60);
+      expect(tipOf(el)).toBeUndefined();
+    },
+  );
+
+  test('a finger that wobbles taps elsewhere, and one that taps a ring under a mouse at rest holds its box alone', async () => {
+    const { el, made } = await opened('mouse');
+    await fingerTap(el, ...RING);
+    shift(made, 60);
+    await twoFrames();
+    expect(tipOf(el)).toBe(LONG);
+    await fingers(el, 'touchStart', [60, 60]);
+    await fingers(el, 'touchMove', [66, 60]);
+    await fingers(el, 'touchEnd');
+    await expect.poll(() => tipOf(el)).toBeUndefined();
+  });
+
+  test('new data amid a drag from the box ends neither, and the release off it closes it', async () => {
+    const { el, made, box } = await opened('mouse', TALL);
+    await mouse(el, 170, 60);
+    await send(el, 'Mouse', 'mousePressed', 170, 60);
+    await mouse(el, ...OFF, 1);
+    shift(made, 3);
+    await twoFrames();
+    expect([tipOf(el), box.hasPointerCapture(1)]).toEqual([TALL.text, true]);
+    await send(el, 'Mouse', 'mouseReleased', ...OFF);
+    await expect.poll(() => tipOf(el)).toBeUndefined();
+  });
+
+  test('a finger scrolls the box on while new data comes', async () => {
+    const { el, made, box } = await opened('finger', TALL);
+    await send(el, 'Touch', 'touchStart', 170, 200);
+    for (let y = 190; y >= 60; y -= 10) {
+      await send(el, 'Touch', 'touchMove', 170, y);
+      shift(made, (y / 10) % 3);
+    }
+    await send(el, 'Touch', 'touchEnd', 170, 60);
+    await expect.poll(() => box.scrollTop).toBeGreaterThan(60);
+    expect(tipOf(el)).toBe(TALL.text);
+  });
+
+  test('a picture leaves it open', async () => {
+    const { el, made, box } = await opened('keys', SHUT, { use: [navigator()] });
+    await toBlob(made, { scale: 1 });
+    expect(tipOf(el)).toBe(LONG);
+    expect(tipBox(el)).toBe(box);
+  });
+
+  test.each(['closed', 'open', undefined] as const)(
+    'with a shadow root %s, a press on the box or the overlay keeps it, and a release is read where it is',
+    async mode => {
+      const outer = host();
+      const el = document.createElement('div');
+      if (mode) outer.attachShadow({ mode }).append(el);
+      else outer.append(el);
+      const made = plot(el, { ...FRAME, marks: [BASE], use: [notes([TALL])] });
+      const child = made.overlay.appendChild(document.createElement('div'));
+      child.style.cssText =
+        'position:absolute;left:40px;top:180px;width:40px;height:20px;pointer-events:auto';
+      const shown = () => tipOf(el);
+      await fingerTap(el, ...RING);
+      await expect.poll(shown).toBe(TALL.text);
+      await fingerTap(el, 170, 60);
+      await mouseClick(el, 170, 60);
+      await mouseClick(el, 60, 190);
+      await twoFrames();
+      expect(shown()).toBe(TALL.text);
+      await mouseClick(el, ...OFF);
+      expect(shown()).toBeUndefined();
+      await mouse(el, ...RING);
+      await mouse(el, 170, 60);
+      const drag = async ([x, y]: readonly [number, number]) => {
+        await send(el, 'Mouse', 'mousePressed', 170, 60);
+        await mouse(el, ...OFF, 1);
+        await mouse(el, x, y, 1);
+        await send(el, 'Mouse', 'mouseReleased', x, y);
+        await twoFrames();
+      };
+      await drag([170, 100]);
+      expect(shown()).toBe(TALL.text);
+      await mouse(el, 170, 60);
+      await drag(OFF);
+      expect(shown()).toBeUndefined();
+    },
+  );
+});
+
+test.each(['click', 'pointermove'] as const)(
   'a %s on its way to a button whose ring the app takes away shows nothing',
   async type => {
     const other = { ...SHUT, x: 8, text: `${LONG}2` };
@@ -2085,6 +2379,7 @@ test.each(['click', 'pointerenter'] as const)(
       window.addEventListener('error', failed);
       onTestFinished(() => window.removeEventListener('error', failed));
       el.addEventListener(type, () => n.set(list), { capture: true, once: true });
+      button!.dispatchEvent(new PointerEvent('pointerenter'));
       button!.dispatchEvent(new PointerEvent(type, { bubbles: type === 'click' }));
       expect(tipOf(el)).toBeUndefined();
       await Promise.resolve();
@@ -2113,6 +2408,7 @@ test('a chart of no size shows no text of a ring, and has the same button when i
   const [button] = buttonsOf(el);
   button!.focus();
   made.update({ width: 0, height: 0 });
+  await Promise.resolve();
   expect(tipOf(el)).toBeUndefined();
   button!.click();
   expect(tipOf(el)).toBeUndefined();
@@ -2341,11 +2637,11 @@ test('what stands for the texts is left out of the picture, and goes with its no
     expect(rootOf(el).childElementCount).toBe(list.length ? bare + 2 : bare);
   }
   buttonsOf(el)[0]!.focus();
-  expect(listening()).toBe(2);
-  n.set([{ ...SHUT, x: 4 }]);
+  expect(listening()).toBe(5);
+  await keys('{Escape}');
   expect(listening()).toBe(0);
   buttonsOf(el)[0]!.click();
-  expect([tipOf(el), listening()]).toEqual([LONG, 2]);
+  expect([tipOf(el), listening()]).toEqual([LONG, 5]);
   made.destroy();
   await Promise.resolve();
   expect(listening()).toBe(0);
