@@ -97,7 +97,10 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     let layer: HTMLElement | undefined;
-    let stale = false;
+    // Every letGo() is numbered. The two differ until the microtask of an update() that came after the last letGo() has
+    // run, and while they do each update() places the notes: a letGo() that got no update() waits for one.
+    let changed = 0;
+    let handled = 0;
     let placed: unknown[] = [];
 
     const place = (laid: Laid, font: Font) => {
@@ -173,10 +176,11 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       placed = next;
     };
     const update = () => {
-      if (stale) {
+      if (handled !== changed) {
         placed = [];
+        const change = changed;
         // Not at once: from another feature's letGo() the app may update the chart before the change itself is drawn.
-        queueMicrotask(() => (stale = false));
+        queueMicrotask(() => (handled = change));
       }
       write();
     };
@@ -188,7 +192,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
     return {
       update,
       letGo() {
-        stale = true;
+        changed++;
       },
       destroy() {
         live.delete(reset);

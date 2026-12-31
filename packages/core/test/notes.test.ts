@@ -398,6 +398,55 @@ test('a variable that changes is read again with the theme, after a copy of the 
   expect(inks()[1]).toEqual([rgb(RED), rgb(light.surface)]);
 });
 
+test.each([
+  ['width', { width: '0px' }],
+  ['height', { height: '0px' }],
+  ['width and height', { width: '0px', height: '0px' }],
+] as const)(
+  'a variable read again in a chart of no %s, right after another change, reaches the notes once it has its size back',
+  async (_, none) => {
+    const vars = document.body.style;
+    vi.stubGlobal('ResizeObserver', undefined);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+      vars.removeProperty('--fill');
+    });
+    vars.setProperty('--fill', NAVY);
+    const el = host();
+    const full = { width: '340px', height: '240px' };
+    Object.assign(el.style, full);
+    const { width: _w, height: _h, ...auto } = FRAME;
+    let internals!: Internals;
+    const chart = plot(el, {
+      ...auto,
+      theme: light,
+      marks: [zone({ x1: 0, x2: 10, color: 'var(--fill)', alpha: 1 })],
+      use: [
+        notes([{ x: 5, y: 5, text: 'Peak' }]),
+        given => {
+          internals = given;
+          return { destroy() {} };
+        },
+      ],
+    });
+    const inks = () => linesOf(el).map(inkOf);
+    expect(inks()).toEqual([[rgb('#ffffff'), rgb(NAVY)]]);
+    chart.update({});
+    chart.update({ theme: { ...light } });
+    Object.assign(el.style, none);
+    vars.setProperty('--fill', PALE);
+    chart.update({ theme: light });
+    await Promise.resolve();
+    Object.assign(el.style, full);
+    chart.update({ pointer: { x: 3 } });
+    expect(inks()).toEqual([[rgb(light.text), rgb(PALE)]]);
+    await Promise.resolve();
+    const placed = vi.spyOn(internals, 'xPx');
+    chart.update({ pointer: { x: 4 } });
+    expect(placed).not.toHaveBeenCalled();
+  },
+);
+
 test('a chart that draws no marks writes no notes, and writes them with the first it shows', () => {
   const { made, said, n } = noted([{ x: 5, y: 5, text: 'Peak' }]);
   expect(said()).toEqual(['Peak']);
