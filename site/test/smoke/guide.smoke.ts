@@ -53,7 +53,7 @@ test('/guides/marks-and-plot draws Room under the axis, a symbol under each bar 
   expect(errors).toEqual([]);
 });
 
-test('the framework select changes every code block and every framework-specific sentence', async ({
+test('the framework select changes every code block but the one import all three share, and every framework-specific sentence', async ({
   page,
 }) => {
   await page.goto('/guides/getting-started');
@@ -62,7 +62,9 @@ test('the framework select changes every code block and every framework-specific
   let before: { code: (string | null)[]; prose: (string | null)[] } | undefined;
   for (const fw of ['js', 'react', 'vue', 'js']) {
     await select.selectOption(fw);
-    const code = await visible(page, 'pre code');
+    const blocks = await visible(page, 'pre code');
+    expect(blocks.filter(b => !b.for).map(b => b.text)).toEqual(["import 'swiftplot/all';"]);
+    const code = blocks.filter(b => b.for);
     const prose = await visible(page, 'div[data-for] > p');
     expect(code).toHaveLength(fw === 'js' ? 5 : 4);
     expect(prose).toHaveLength(3);
@@ -205,19 +207,24 @@ test("on marks-and-plot, a switch on one example leaves the other's chart and co
   expect(errors).toEqual([]);
 });
 
-test('every chart from a definition on marks-and-plot is a Plot in its React and Vue code, showing what the guide describes', async ({
+test('on marks-and-plot, the React and Vue code of every chart from a definition is its component, showing what the guide describes', async ({
   page,
 }) => {
   await page.goto('/guides/marks-and-plot');
   const scopes = await page.locator('.doc [data-scope]:not(:has([data-scripted]))').all();
-  expect(scopes).toHaveLength(4);
+  const charts = [
+    { tag: '<Plot', shown: ["yAxis: 'y2'"] },
+    { tag: '<Plot', shown: ['rule({', 'zone({'] },
+    { tag: '<LineChart', shown: ["import 'swiftplot/notes'", 'ring: true', 'leader: true'] },
+    { tag: '<Plot', shown: ['y.col('] },
+    { tag: '<Plot', shown: ['ticks({'] },
+  ];
+  expect(scopes).toHaveLength(charts.length);
   for (const fw of ['react', 'vue']) {
     await page.getByLabel('Framework').selectOption(fw);
-    for (const scope of scopes) await expect.poll(() => codeOf(scope)).toContain('<Plot');
+    for (const [i, { tag, shown }] of charts.entries())
+      for (const part of [tag, ...shown]) await expect.poll(() => codeOf(scopes[i]!)).toContain(part);
   }
-  const code = await Promise.all(scopes.map(codeOf));
-  for (const [i, shown] of [["yAxis: 'y2'"], ['rule({', 'zone({'], ['y.col('], ['ticks({']].entries())
-    for (const part of shown) expect(code[i]).toContain(part);
 });
 
 test("on react-and-vue, each wrapper's code is generated: a chart from data, and a Plot keyed by its features", async ({

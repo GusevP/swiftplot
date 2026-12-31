@@ -20,7 +20,7 @@ test('/examples marks Examples in the top bar, and every card draws its chart in
   await page.goto('/examples');
   await expect(page.locator('nav[aria-label="Main"] [aria-current="page"]')).toHaveText(['Examples']);
   await expect(page.locator('.charts .chart')).toHaveCount(16);
-  await expect(page.locator('.group .chart:visible')).toHaveCount(51);
+  await expect(page.locator('.group .chart:visible')).toHaveCount(54);
   for (const el of await page.locator('.browse .chart:visible').all()) await expectChartDrawn(page, el);
   expect(errors).toEqual([]);
 });
