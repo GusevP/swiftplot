@@ -40,6 +40,10 @@ another series starts with its name. With `errorBars`, a value is followed by th
 the axis the bar runs along: `Mean: some, 7 (5 – 8)`. On a line chart and an upright bar chart the keys also stop on a
 row with both ends and no value, read as `mean: – (5 – 8)`.
 
+A [note](/guides/marks-and-plot#notes-text-at-a-point) whose text has no room on the chart is not lost. One on a ring is a
+button in the tab order, after the plot, named by the whole text, and Escape closes the box it opens; free text stays in the page for
+screen readers alone.
+
 Dates are read as the tooltip's title writes them: daily rows, those sent as timestamps too, as dates with no time
 of day, `xAxis.unit` deciding instead where it is given, and in the zone of `xAxis.timeZone` where there is one. With `compare`, a row adds the earlier row's date and the change in percent.
 

@@ -2,6 +2,7 @@ import areaStacked from './area-stacked';
 import areaCurves from './area-curves';
 import areaLongData from './area-long-data';
 import areaNames from './area-names';
+import areaNotes from './area-notes';
 import barEmpty from './bar-empty';
 import barErrorBars from './bar-error-bars';
 import barFromRows from './bar-from-rows';
@@ -11,6 +12,7 @@ import barNegative from './bar-negative';
 import barRotated from './bar-rotated';
 import barTimeTarget from './bar-time-target';
 import barTurnedLabels from './bar-turned-labels';
+import candlestickNotes from './candlestick-notes';
 import candlesticksNavigator from './candlesticks-navigator';
 import candlesticksZoom from './candlesticks-zoom';
 import comboLinesAnswer from './combo-lines-answer';
@@ -53,6 +55,7 @@ import landingFeatures from './landing-features';
 import lineAnnotated from './line-annotated';
 import lineBrush from './line-brush';
 import lineNames from './line-names';
+import lineNotes from './line-notes';
 import lineNavigator from './line-navigator';
 import lineCompare from './line-compare';
 import lineFromRows from './line-from-rows';
@@ -95,6 +98,7 @@ export const examples = registry([
   legendRows,
   lineLabels,
   lineNames,
+  lineNotes,
   keyboardTable,
   lineBrush,
   lineNavigator,
@@ -110,6 +114,7 @@ export const examples = registry([
   areaLongData,
   areaCurves,
   areaNames,
+  areaNotes,
   lineBand,
   barFromRows,
   barGrouped,
@@ -154,6 +159,7 @@ export const examples = registry([
   candlesticks,
   candlesticksZoom,
   candlesticksNavigator,
+  candlestickNotes,
 ]);
 
 export { scripted };

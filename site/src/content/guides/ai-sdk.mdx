@@ -82,7 +82,8 @@ export const showChart = tool({
 ## The part
 
 The page draws the tool's output with `ChartPart`. It imports the tool's type alone, so neither ajv nor the schema
-reaches the browser:
+reaches the browser. The schema takes props that need an import of their own, such as `notes`, and a chart given one without
+it throws, so the part imports `swiftplot/all`, which has them all:
 
 ```tsx
 import type { UIToolInvocation } from 'ai';
@@ -105,6 +106,7 @@ import {
   SunburstChart,
   TreemapChart,
 } from '@swiftplot/react';
+import 'swiftplot/all'; // a spec may use any prop, notes and loupe among them
 import type { showChart } from './show-chart';
 
 const charts = {

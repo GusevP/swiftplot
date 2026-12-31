@@ -273,8 +273,8 @@ lineChart(el, { data: rows, x: 'time', loupe: { size: [240, 200] } });
 The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/loupe'` is in the app, so a
 chart without one carries none of its code; without the import a chart given a `loupe` throws and
 names the line to add. `swiftplot/element/all` and the CDN files with the charts have it. `loupe()` from
-`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.6 KB gzip to a
-page with `lineChart` and 6.4 to one with `barChart`, which already has the bars a loupe can draw.
+`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.7 KB gzip to a
+page with `lineChart` and 6.3 to one with `barChart`, which already has the bars a loupe can draw.
 
 <GuideExample id="line-loupe" />
 
@@ -630,7 +630,7 @@ barChart(below, { data: days, x: 'date', y: 'signups', sync: 'traffic' });
 The charts from data, `mount()`, `<Plot>`, `<BarePlot>` and the element take `sync` only once `import 'swiftplot/sync'` is
 in the app, so a page with no linked charts carries none of their code. Without it a chart given `sync` throws and
 names the import. `swiftplot/element/all` and the CDN files with the charts have it. The import adds
-2.8 KB gzip to a page with `lineChart`. `linked()` from `swiftplot`, in the `use` of `plot()`, needs no import.
+2.9 KB gzip to a page with `lineChart`. `linked()` from `swiftplot`, in the `use` of `plot()`, needs no import.
 
 A row is matched by its key: its x as the app gives it, the ms of a date or a number, and on bars of categories the value
 behind the category, a date's ms where the categories are dates, else its text. So a line on a time axis above bars of

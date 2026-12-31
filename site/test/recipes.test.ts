@@ -103,6 +103,7 @@ test(
           jsx: 'react-jsx',
           resolveJsonModule: true,
           paths: {
+            'swiftplot/all': ['../../packages/core/src/all.ts'],
             'swiftplot/element': ['../../packages/core/src/element/index.ts'],
             'swiftplot/schema.json': ['../../packages/core/schema.json'],
             '@swiftplot/react': ['../../packages/react/src/index.ts'],
@@ -176,6 +177,31 @@ test('the AI SDK message part draws the chart of the tool output', () => {
       part: { toolCallId: '1', state: 'output-available', input: spec, output: spec },
     }),
   );
+  expect(r.el.textContent).toContain('February');
+  r.unmount();
+});
+
+test('the AI SDK message part draws a spec with each prop that needs an import', () => {
+  const props = {
+    data: rows,
+    x: 'month',
+    y: 'sales',
+    width: 300,
+    height: 200,
+    text: true,
+    loupe: true,
+    navigator: true,
+    sync: 'a',
+    notes: [{ x: 'February', y: 180, text: 'Peak', ring: true }],
+  };
+  const spec = { chart: 'line', props };
+  expect(validate(spec), JSON.stringify(validate.errors)).toBe(true);
+  const r = render(
+    h(ChartPart, {
+      part: { toolCallId: '1', state: 'output-available', input: spec, output: spec },
+    }),
+  );
+  expect(r.el.querySelector('[role=alert]')).toBeNull();
   expect(r.el.textContent).toContain('February');
   r.unmount();
 });

@@ -51,11 +51,22 @@ A navigator, or range slider, draws the whole data small under the chart, with a
 
 Names and last values at the ends of lines, or beside the layers of an area chart, in place of the legend: `text: true`, once `import 'swiftplot/text'` is in the app ([how](https://swiftplot.dev/guides/default-look#names-at-the-ends-of-lines)).
 
+Notes, or annotations, write your own words at a point of the chart, with a ring round it and a line to the text: `notes: [{ x, y, text }]`, once `import 'swiftplot/notes'` is in the app ([how](https://swiftplot.dev/guides/marks-and-plot#notes-text-at-a-point)).
+
+```ts
+import 'swiftplot/notes';
+
+lineChart(document.getElementById('chart')!, {
+  data: rows,
+  notes: [{ x: '2026-11-02', y: 132, text: 'Launch', ring: true, leader: true }],
+});
+```
+
 Charts given the same `sync` share the pointer and, if asked, the zoom, once `import 'swiftplot/sync'` is in the app ([linked charts](https://swiftplot.dev/guides/interaction#linked-charts)).
 
 To stand a label or a button of your own on a bar, a dot or a cell, `import 'swiftplot/geometry'` and take `onGeometry`: `geometry.box(series, row)` is where the chart drew that row, in CSS pixels ([how](https://swiftplot.dev/guides/interaction#where-a-mark-drew-a-row)).
 
-A prop given without its import throws and names the line to add. `import 'swiftplot/all'` turns on all six.
+A prop given without its import throws and names the line to add. `import 'swiftplot/all'` turns on all six: use it while you try things out, and in an app that draws JSON specs from outside.
 
 A page that shows one line can load less: [Small charts](https://swiftplot.dev/guides/small-charts) builds it from `plot()`, with a tooltip and keyboard access.
 

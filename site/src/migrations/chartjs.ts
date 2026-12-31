@@ -269,8 +269,8 @@ export const chartjs: Migration = {
         { theirs: 'chartjs-plugin-zoom', ours: ['zoom', 'view'] },
         {
           theirs: 'chartjs-plugin-annotation',
-          ours: ['rules', 'zones'],
-          note: 'Lines across the plot in `rules`, bands in `zones`.',
+          ours: ['rules', 'zones', 'notes'],
+          note: "Lines across the plot in `rules`, bands in `zones`, and points and labels in `notes`, which need `import 'swiftplot/notes'` once in the app.",
         },
       ],
     },

@@ -162,6 +162,33 @@ test('the names at the ends of lines are told with their import, and by the word
   for (const code of named) expect(code).toContain("import 'swiftplot/text';");
 });
 
+test('notes are told with their import, by the words a reader may search for, and never shown without it', () => {
+  const guide = read('../src/content/guides/marks-and-plot.mdx');
+  for (const words of [/annotation/i, /callout/i, /label a point/, /ReferenceDot/]) {
+    expect(guide).toMatch(words);
+    expect(full).toMatch(words);
+  }
+  const texts = Object.values(
+    import.meta.glob<string>('../src/content/guides/*.mdx', {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    }),
+  );
+  const fences = [full, read('../../README.md'), ...texts].flatMap(t =>
+    [...t.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)].map(m => m[1]!),
+  );
+  const noted = fences.filter(code => /\bnotes(: \[|=\{|":\[)/.test(code));
+  expect(noted.length).toBeGreaterThan(4);
+  for (const code of noted) expect(code).toMatch(/import 'swiftplot\/(notes|all|element\/all)'/);
+});
+
+test('an app that draws JSON specs from outside is told to turn on every prop, by the recipe and the guide for assistants', () => {
+  const section = full.split('\n### Props as JSON\n')[1]!.split('\n### ')[0]!;
+  const guides = ['ai-sdk', 'marks-and-plot'].map(name => read(`../src/content/guides/${name}.mdx`));
+  for (const text of [section, ...guides]) expect(text).toMatch(/^import 'swiftplot\/all';/m);
+});
+
 test("the small line chart of llms-full.txt is the example's, with the sizes measured", () => {
   const section = full.split('\n### A small line chart\n')[1]!.split('\n### ')[0]!;
   expect(section).toContain(`${sizes['small-line'].toFixed(1)} KB gzip`);

@@ -24,6 +24,7 @@ follows Tokyo's weather since 1940 in twelve charts, each with its code.
 | A radar, heatmap, histogram, box plot or candlesticks | `radarChart`, `heatmapChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` |
 | A sankey, treemap or sunburst | `sankeyChart`, `treemapChart`, `sunburstChart` |
 | A second y axis, reference lines, zones, a brush, a log y axis, error bars | props of the easy charts: `y2`, `rules`, `zones`, `brush`, `yAxis.scale`, `errorBars` |
+| An annotation or a callout: words at a point, a ring round it, a line to it | the prop `notes`, with `import 'swiftplot/notes'` (section 2, Notes) |
 | Bars lying down | `barChart` with `horizontal: true` |
 | Marks mixed in a way no easy chart does, a log x axis, your own mark | the explicit API: `plot()` from `swiftplot`, or `<Plot>` from a wrapper |
 | A million points already in typed arrays | the explicit API |
@@ -91,7 +92,8 @@ item of a list is no option and stays.
 
 Six props need an import of their own, once in the app, beside the charts' import: `loupe`, `navigator`, `sync`, `notes`,
 `onGeometry` (`import 'swiftplot/geometry'`) and the `text` of a line or an area chart. `import 'swiftplot/all'` turns on all six
-and adds the code of each. One given without its import throws, naming the line to add; left out or `null` it needs none.
+and adds the code of each: write that one line in a quick start or a prototype, and keep it in an app that draws JSON specs from outside, such as a
+model's answer, as a spec may hold any of the six. One given without its import throws, naming the line to add; left out or `null` it needs none.
 
 Every chart takes:
 
@@ -111,7 +113,7 @@ Every chart takes:
 | `margin` | `{ top?, right?, bottom?, left? }` | |
 | `description` | `string` | accessible description |
 | `empty` | `string` | text in the middle of the frame while there is no data to draw |
-| `font` | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | the weight (1 to 1000, `'normal'` or `'bold'`), size (px) and style (`'normal'` or `'italic'`) of the chart's text, and of each kind of text as `{ weight, size, style }`: `tick` the tick text, a radar's and radial bars' category names and a radar's ring values; `axisTitle`; `dataLabel` the values on bars and stack totals, a pie's shares and the names in a treemap, sunburst, sankey or funnel; `legend`, and the names at the ends of lines; `annotation` the text of rules and zones. A role's prop wins over `--swiftplot-{role}-font-{weight,size,style}` (`tick`, `axis-title`, `data-label`, `legend`, `annotation`), then the chart-wide prop, then `--swiftplot-font-{weight,size,style}`, then 12 px at 400, normal. Each kind of text is laid out in its font, so a bold tick widens its margin. The family is the page's, set in CSS. A role a chart has no text of is ignored. A donut's centre takes `center.font` and `--swiftplot-pie-center-font-*`; the `empty` text, the tooltip, the loupe and the table take the chart-wide font |
+| `font` | `{ weight, size, style, tick, axisTitle, dataLabel, legend, annotation }` | the weight (1 to 1000, `'normal'` or `'bold'`), size (px) and style (`'normal'` or `'italic'`) of the chart's text, and of each kind of text as `{ weight, size, style }`: `tick` the tick text, a radar's and radial bars' category names and a radar's ring values; `axisTitle`; `dataLabel` the values on bars and stack totals, a pie's shares and the names in a treemap, sunburst, sankey or funnel; `legend`, and the names at the ends of lines; `annotation` the text of rules, zones and notes. A role's prop wins over `--swiftplot-{role}-font-{weight,size,style}` (`tick`, `axis-title`, `data-label`, `legend`, `annotation`), then the chart-wide prop, then `--swiftplot-font-{weight,size,style}`, then 12 px at 400, normal. Each kind of text is laid out in its font, so a bold tick widens its margin. The family is the page's, set in CSS. A role a chart has no text of is ignored. A donut's centre takes `center.font` and `--swiftplot-pie-center-font-*`; the `empty` text, the tooltip, the loupe and the table take the chart-wide font |
 | `dataVersion` | `number` | bump after changing data in place |
 | `hidden`, `onHiddenChange` | `string[]` | hidden series, by name |
 | `focused` | `string \| string[] \| { ids, pin? } \| null` | the series drawn on top at full strength, and the others at `dim`, by name, while the pointer and the legend focus none: one they focus wins until they leave it; `null` for none. A list lights several: one that names no series, `[]` too, dims every series, where an unknown id alone dims nothing. `{ ids, pin: true }` stays lit over what the pointer and the legend focus, and the same ids without `pin` let go. Line, area, bar, scatter, combo and radar only; the charts of a single mark (pie, funnel, radial bars, sankey, treemap, sunburst, heatmap, histogram, box plot, candlestick) throw |
@@ -928,6 +930,7 @@ draws no earlier line; do not shift the rows yourself or add a `previous` field.
 ```js
 import Ajv2020 from 'ajv/dist/2020.js';
 import * as charts from 'swiftplot/charts';
+import 'swiftplot/all'; // the schema has props that need an import
 import schema from 'swiftplot/schema.json' with { type: 'json' };
 
 if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, answer.props);
@@ -969,6 +972,53 @@ areaChart(document.getElementById('areas')!, { data: rows, stack: true, text: 'n
 - The `spec()` of a line or an area chart with `text` draws the names on `plot()`, `mount()` and `<Plot>`, and an update with
   another such `spec()` writes the values of its data. Which parts are written, names, values or both, stays as in the first.
 - For words of your own on the plot, use `notes`, or the `text` of `rules` or `zones`.
+
+### Notes: text at a point
+
+Annotations, or callouts: the way to label a point, mark an event or name a layer, and to port `ReferenceDot` of Recharts.
+On `lineChart`, `areaChart`, `barChart`, `scatterChart`, `comboChart`, `histogramChart`, `boxPlotChart`, `candlestickChart` and
+`heatmapChart`, with one import:
+
+```ts
+import { lineChart } from 'swiftplot/charts';
+import 'swiftplot/notes'; // once in the app, beside the charts' import
+
+const rows = [
+  { day: '2026-11-01', visits: 120 },
+  { day: '2026-11-02', visits: 240 },
+  { day: '2026-11-03', visits: 150 },
+];
+lineChart(document.getElementById('chart')!, {
+  data: rows,
+  yAxis: { domain: [0, 400] }, // room above the highest point
+  notes: [
+    { x: '2026-11-02', y: 240, text: 'Launch', ring: true, leader: true, at: 'top' }, // on a point: a ring, and a line to the text
+    { x: '2026-11-02', y: 140, text: 'First week' }, // free text, centred on x and y
+  ],
+});
+```
+
+```tsx
+// React; the same prop and import in Vue: <LineChart :data="rows" :notes="notes" />
+import { LineChart } from '@swiftplot/react';
+import 'swiftplot/notes';
+
+const notes = [{ x: '2026-11-02', y: 240, text: 'Launch', ring: true }];
+export const Visits = ({ rows }: { rows: { day: string; visits: number }[] }) => <LineChart data={rows} notes={notes} />;
+```
+
+- `x` and `y` are values of the axes, not pixels; `y2` in place of `y` is the second axis. On stacked areas and bars `y` is a height in the stack.
+- `at` is the side tried first. With `ring` or `leader` the text takes another side where it does not fit there, so do not write code that needs an exact
+  place: it differs on a phone, and may change between versions. Notes keep clear of each other, the values on bars and the text of rules and zones, not of
+  lines, dots, bars or candles.
+- No room for the text of a ring or a leader, as on a phone: the ring stays and is a button that shows the text on hover, tap or focus; Escape, a tap elsewhere and new data that moves it
+  close the box. Do not write code for that case.
+- No room for free text: it is left out, and only a screen reader reads it. Give words that must be seen `ring: true`.
+- A note never widens an axis; set `yAxis.domain` for one past the data.
+- A list typed `Note[]`, from `swiftplot/charts` or a wrapper, fits line, area, bar, scatter and combo. The other four have fixed axes: type theirs as
+  `HistogramChartProps<typeof data>['notes']`, and the same for the box plot, the candlestick and the heatmap.
+- `mount()` and `<Plot>` take `notes` with numbers in the marks' space; `plot()`, `mountBare()` and `<BarePlot>` take `use: [notes(list)]` (section 5).
+- `toBlob()` prints them.
 
 ### Labels on bars
 
@@ -1018,7 +1068,7 @@ const blob = await toBlob(chart, { scale: 2 }); // scale: default devicePixelRat
 
 `toBlob` takes the handle of `plot()` or an easy chart, a `<swift-plot>` element, or a React or Vue ref typed
 `ChartRef` from `swiftplot` (`useRef<ChartRef>(null)`, `ref<ChartRef | null>(null)`). The PNG has the marks, axis
-text, rules, the legend and the names at the ends of lines, not the tooltip, the table or overlay nodes, nor the `navigator`, whose room the plot takes; a
+text, rules, notes, the legend and the names at the ends of lines, not the tooltip, the open box of a note, the table or overlay nodes, nor the `navigator`, whose room the plot takes; a
 chart that shows one is printed as its animation ends. It rejects with `toBlob: no chart is mounted`
 (`null`, an unmounted ref) or `toBlob: this chart is not registered with this copy of swiftplot...` (destroyed, or made
 by another copy: import `toBlob` from the copy that made the chart). For a fixed size, mount a second chart off screen
@@ -1710,6 +1760,7 @@ On `lineChart`:
 | `<Brush>` | `navigator`, `brush`, `zoom`, `view` | `navigator` is the strip under the chart, with a window to drag and resize; it needs `import 'swiftplot/navigator'` once in the app. `brush` marks out a range on the plot itself, reported to `onBrush`, and `zoom` and `view` zoom and pan the plot. |
 | `<ReferenceLine>` | `rules` |  |
 | `<ReferenceArea>` | `zones` |  |
+| `<ReferenceDot>` | `notes` | `notes: [{ x: 'Feb', y: 305, text: 'Launch', ring: true }]` draws a ring round the point and the text beside it, on the other charts with axes too. Needs `import 'swiftplot/notes'` once in the app. |
 | `<LineChart onClick>` | `onClick` |  |
 
 On `barChart`:
@@ -1743,7 +1794,8 @@ On `areaChart`:
 - A log or custom scale on x in an easy chart: the explicit API, `plot()`, has a log x axis.
 - A line or an area laid on its side (`layout="vertical"`): only `barChart` takes `horizontal`.
 - A number on each point of a line or an area (`<LabelList>`): there `text` writes only the name and the last value of each series, at its end, once `import 'swiftplot/text'` is in the app.
-- `<ReferenceDot>`, and a slanted `<ReferenceLine segment>`: `rules` run straight across the plot.
+- A slanted `<ReferenceLine segment>`: `rules` run straight across the plot.
+- A `<ReferenceDot>` with no label, or with a size or a shape of its own: a note always has a `text`, and its ring has one size.
 - A legend beside or below the plot (`verticalAlign`, `align`, `layout`): it sits in rows above the plot. On a line or an area chart `text: true` writes the names to its right instead, once `import 'swiftplot/text'` is in the app.
 - A flag that turns an axis of numbers or dates over (`reversed`): a fixed `domain` given from high to low turns it, such as `yAxis: { domain: [100, 0] }`, and an automatic one always runs upward.
 - A curve, line width, dots or gap joining per series (`<Line type>`, `strokeWidth`, `dot`, `connectNulls`) in an easy chart, which sets them for the whole chart, colours and dashes aside: the explicit API, `plot()`, sets them per mark.
@@ -2045,7 +2097,7 @@ On `lineChart`:
 | `chart.update()` | `data`, `dataVersion` | Pass new props: `chart.update({ data })`, or new props to the component. Data changed in place is read again when `dataVersion` changes. |
 | `Chart.register(...)` | not needed | Importing a chart, such as `lineChart`, brings everything it draws. |
 | `chartjs-plugin-zoom` | `zoom`, `view` |  |
-| `chartjs-plugin-annotation` | `rules`, `zones` | Lines across the plot in `rules`, bands in `zones`. |
+| `chartjs-plugin-annotation` | `rules`, `zones`, `notes` | Lines across the plot in `rules`, bands in `zones`, and points and labels in `notes`, which need `import 'swiftplot/notes'` once in the app. |
 
 On `barChart`:
 
