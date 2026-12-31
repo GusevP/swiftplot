@@ -50,6 +50,7 @@ export type {
 } from 'swiftplot/geometry';
 export type { HostProps };
 export type {
+  Note,
   Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,

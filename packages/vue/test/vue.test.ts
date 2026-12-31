@@ -58,6 +58,7 @@ import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/endText.js';
 import '../../core/src/loupe.js';
 import '../../core/src/navigator.js';
+import '../../core/src/notes.js';
 import '../../core/src/syncing.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -4213,3 +4214,56 @@ test('a null prop reads as left out on a LineChart, first and when set later, a 
   expect(shot(r.el)).toEqual(shot(left.el));
 });
 const STILL = [1, 3, 2];
+
+/** How far right of its ring the text of the one note stands, in px. */
+const noteOff = (el: HTMLElement) => {
+  const own = [...el.querySelectorAll('div')];
+  const text = own.find(e => e.style.paintOrder === 'stroke')!;
+  const ring = own.find(e => e.style.borderRadius === '50%' && e.style.borderWidth === '1.5px')!;
+  const middle = (e: Element) => (e.getBoundingClientRect().left + e.getBoundingClientRect().right) / 2;
+  return middle(text) - middle(ring);
+};
+/** Live data that rises, with the notes in a list made anew. The point is too high at first for a text above it. */
+const live = (n: number, text = 'High') => ({
+  data: Array.from({ length: n }, (_, x) => ({ x, v: x ? 20 + (n - 5) * 10 : 0 })),
+  x: 'x',
+  y: 'v',
+  yAxis: { domain: 'data' as const },
+  notes: [{ x: 2, y: 19.5, text, ring: true }],
+  width: 400,
+  height: 300,
+  margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  legend: false,
+  animate: false,
+});
+
+test('the notes of a LineChart keep their chart and their side over live data, with a list made anew at each render', async () => {
+  const onError = vi.fn();
+  const own = shallowRef<object>(live(5));
+  const r = render(() => h(LineChart as Component, { onError, ...own.value }));
+  onTestFinished(r.unmount);
+  const next = async (props: object) => {
+    own.value = props;
+    await nextTick();
+  };
+  const canvas = r.el.querySelector('canvas');
+  expect(noteOff(r.el)).toBeGreaterThan(10);
+  for (const n of [6, 7]) {
+    await nextFrame();
+    await next(live(n));
+    expect(noteOff(r.el)).toBeGreaterThan(10);
+  }
+  const fresh = render(() => h(LineChart as Component, live(7)));
+  onTestFinished(fresh.unmount);
+  expect(Math.abs(noteOff(fresh.el))).toBeLessThan(1);
+  await next(live(7, 'Higher'));
+  expect(r.el.textContent).toContain('Higher');
+  await next({ ...live(7), notes: [{ x: 2, y: 1, text: '' }] });
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+    'lineChart: notes[0].text takes a string that is not empty',
+  ]);
+  expect(r.el.textContent).toContain('Higher');
+  await next({ ...live(7), notes: undefined });
+  expect(r.el.textContent).not.toContain('High');
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+});

@@ -132,9 +132,9 @@ test('llms-full.txt has linked charts of 0.23: the sync prop with its import, an
 
 test('llms-full.txt tells that a prop without its import throws, and of the one import for all of them', () => {
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
-  expect(props).toContain("`import 'swiftplot/all'` turns on all five");
+  expect(props).toContain("`import 'swiftplot/all'` turns on all six");
   const missing = full.split('\n').filter(line => /^\| .* needs import 'swiftplot\/\w+'` \| /.test(line));
-  expect(missing).toHaveLength(5);
+  expect(missing).toHaveLength(6);
   for (const row of missing) expect(row).toContain("`import 'swiftplot/all'`");
   expect(full).not.toMatch(/logs `\w+ needs import/);
 });

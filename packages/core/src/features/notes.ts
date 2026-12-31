@@ -87,25 +87,37 @@ const placesOf = (n: NoteOptions): Place[] => {
   return (n.leader ? FAR : NEAR).flatMap(d => ways.map(way => [...way, RADIUS + d] as const));
 };
 
+/** What an easy chart's note was given as, by which one whose point the data moved is still the same note. */
+export type Keyed = NoteOptions & { key?: string };
 /** A note, known by its `id` from one list to the next. */
-type Note = NoteOptions & { id: symbol };
-/** These notes, each with the id of one before of its text: of that on the same point and axis, else of the next one left. */
-const follow = (list: NoteOptions[], before: Note[]): Note[] => {
+type Note = Keyed & { id: symbol };
+/**
+ * These notes, each with the id of one before of its text: of that on the same point and axis, else of the next one left.
+ * One with the `key` of one before is that note itself, on its new point, and so keeps its side.
+ */
+const follow = (list: Keyed[], before: Note[]): Note[] => {
   const left = new Set(before);
-  const take = (n: NoteOptions, fits: (b: Note) => boolean) => {
+  const take = (n: Keyed, fits: (b: Note) => boolean) => {
     for (const b of left)
       if (b.text === n.text && fits(b)) {
         left.delete(b);
-        return b.id;
+        return b;
       }
     return undefined;
   };
-  const still = list.map(n => take(n, b => b.x === n.x && b.y === n.y && b.y2 === n.y2));
-  return list.map((n, i) => ({ ...n, id: still[i] ?? take(n, () => true) ?? Symbol() }));
+  const own = list.map(n => (n.key === undefined ? undefined : take(n, b => b.key === n.key)));
+  const still = list.map((n, i) => own[i] ?? take(n, b => b.x === n.x && b.y === n.y && b.y2 === n.y2));
+  return list.map((n, i) =>
+    own[i] ? Object.assign(own[i], n) : { ...n, id: (still[i] ?? take(n, () => true))?.id ?? Symbol() },
+  );
 };
 
-/** A copy of the list, each option read once, checked. */
-function read(list: readonly NoteOptions[]) {
+/** An axis as the notes of an easy chart are read on it: `any` tells what it takes where that is more than a number. */
+export type NoteAxis = { at(v: unknown): number; any?: ((v: unknown) => boolean) | undefined };
+export type NoteAxes = { x: NoteAxis; y: NoteAxis; y2?: NoteAxis | undefined };
+
+/** A copy of the list, each option read once, checked; an easy chart's by its `axes`. */
+export function read(list: unknown, axes?: NoteAxes) {
   if (!Array.isArray(list)) throw new Error('notes takes a list of notes');
   return Array.from(list as unknown[], (note, i) => {
     const fail = (wrong: boolean, why: string) => {
@@ -116,8 +128,14 @@ function read(list: readonly NoteOptions[]) {
     const n = Object.fromEntries(KEYS.map(k => [k, (note as Record<string, unknown>)[k]]));
     fail(typeof n['text'] !== 'string' || !n['text'].trim(), '.text takes a string that is not empty');
     fail((n['y'] === undefined) === (n['y2'] === undefined), ' takes one of y and y2');
-    for (const k of ['x', n['y'] === undefined ? 'y2' : 'y'])
-      fail(typeof n[k] !== 'number', `.${k} takes a number`);
+    for (const k of ['x', n['y'] === undefined ? 'y2' : 'y'] as const) {
+      const any = axes?.[k]?.any;
+      fail(!!axes && !axes[k], ' takes y2 on a chart with a second y axis');
+      fail(
+        any ? !any(n[k]) : typeof n[k] !== 'number',
+        `.${k} takes a number${any ? ', a string or a Date' : ''}`,
+      );
+    }
     for (const k of ['ring', 'leader'])
       fail(n[k] !== undefined && typeof n[k] !== 'boolean', `.${k} takes true or false`);
     fail(
@@ -429,7 +447,13 @@ function unwritten(chart: Internals) {
  * cannot take. A chart takes one.
  */
 export function notes(list: readonly NoteOptions[] = []): NotesFeature {
-  let own = follow(read(list), []);
+  const { feature, set } = noting(read(list));
+  return Object.assign(feature, { set: (list: readonly NoteOptions[]) => set(read(list)) });
+}
+
+/** The feature of notes(), and what gives it another list, both of notes that are checked. */
+export function noting(list: Keyed[]) {
+  let own = follow(list, []);
   const live = new Set<{ reset(): void; waiting(): Note | undefined }>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
@@ -606,14 +630,14 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       },
     };
   });
-  return Object.assign(feature, {
-    set(list: readonly NoteOptions[]) {
-      const next = read(list);
+  return {
+    feature,
+    set: (next: Keyed[]) => {
       // One set away and back within a change is still the note its button waits for.
       const waiting = [...live].flatMap(c => c.waiting() ?? []);
       const gone = new Map(waiting.filter(w => !own.some(n => n.id === w.id)).map(w => [w.id, w]));
       own = follow(next, [...own, ...gone.values()]);
       for (const c of live) c.reset();
     },
-  });
+  };
 }

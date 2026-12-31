@@ -93,7 +93,7 @@ export type EasyChart<P> = {
 /** Where the options stand whose type takes null, by path from the chart's name; the x is boxPlotChart's. */
 const NULLS = /^(box\w+\.x|\w+\.(data|focused|pointer|selected|(tooltip|a11y|table(\.tip)?)\.missing))$/;
 /** The options whose list holds options; any other list is data, which can be a million rows long. */
-const LISTS = /^\w+\.(rules|zones|lines|bars|y2?(Lines|Bars)?)$/;
+const LISTS = /^\w+\.(rules|zones|notes|lines|bars|y2?(Lines|Bars)?)$/;
 /**
  * Plain props with every other null in a data property read as left out, in plain nested options too; the same object
  * where there is none. It runs no getter and hands on an instance of a class as it is. At the top the key stays, as

@@ -752,7 +752,7 @@ test('a PNG of a chart with a navigator tells no callback, and leaves its names,
 
 const LISTED = "'name', 'value' or a list of them, each once";
 const KIND = "text takes true, false, 'name', 'value', a list of them or { show, format }";
-const WORDS = `text takes ${LISTED}. For words of your own, use the text of rules or zones.`;
+const WORDS = `text takes ${LISTED}. For words of your own, use notes, or the text of rules or zones.`;
 const SHOW = `text.show takes false, ${LISTED}`;
 const FORMAT = 'text.format takes a function or number-format options';
 test.each<[unknown, string]>([

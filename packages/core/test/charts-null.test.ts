@@ -11,6 +11,7 @@ import { sankeyChart } from '../src/charts/flow.js';
 import { build as comboBuild } from '../src/charts/combo.js';
 import '../src/endText.js';
 import '../src/loupe.js';
+import '../src/notes.js';
 import '../src/syncing.js';
 import { sameData } from '../src/equal.js';
 import { line, sync } from '../src/index.js';
@@ -68,6 +69,7 @@ const TAKEN: Record<string, unknown> = {
   margin: { left: 50 },
   max: 20,
   maxBarWidth: 10,
+  notes: [{ x: 1, y: 2, text: 'n', ring: true }],
   order: ['q', 'p'],
   points: true,
   r: 6,
@@ -158,6 +160,7 @@ const HELD: Record<string, object> = {
   'y2Axis format': { style: 'percent' },
   'text format': { style: 'percent' },
   sync: { key: 'nulls' },
+  notes: { x: 1, y: 2, text: 'n' },
   rules: { y: 2 },
   zones: { y: [1, 3] },
   'rules text': { value: 'n' },
@@ -370,6 +373,9 @@ const NESTED: Record<string, unknown> = {
   'y2Bars.field': 'w',
   muted: '#ff0000',
   notation: 'scientific',
+  'notes.at': 'left',
+  'notes.leader': true,
+  'notes.ring': true,
   numberingSystem: 'arab',
   open: '<',
   to: '-',
@@ -452,7 +458,7 @@ const UNSEEN = [
   /^font\.annotation/,
   /^sync\.view$/,
   /^tooltip\.interval(\.low|\.high)?$/,
-  /^(rules|zones)\[\]\.y2$/,
+  /^(rules|zones|notes)\[\]\.y2$/,
   /^rules\[\]\.text\.align$/,
   /^loupe\.zoom$/,
   /^group\./,
@@ -460,7 +466,7 @@ const UNSEEN = [
   /^bars(\[\])?\.hit$/,
 ];
 // Refused with their values by the kinds they do not apply to, before a null comes.
-const REFUSED = /^(yAxis\.(reverse|scale)|tooltip\.mode)$/;
+const REFUSED = /^(yAxis\.(reverse|scale)|tooltip\.mode|notes\[\]\.y2)$/;
 
 test.each(kinds)('%s: update() with a null inside an option clears it as leaving it out does', kind => {
   const el = host();

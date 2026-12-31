@@ -204,6 +204,7 @@ strictEqual(
 for (const [entry, props] of Object.entries({
   'swiftplot/loupe': { loupe: true },
   'swiftplot/navigator': { navigator: true },
+  'swiftplot/notes': { notes: [{ x: 1, y: 1, text: 'a' }] },
   'swiftplot/sync': { sync: 'a' },
   'swiftplot/text': { text: true },
 })) {
@@ -228,7 +229,7 @@ execFileSync(
     `import { lineChart } from 'swiftplot/charts';
 import * as all from 'swiftplot/all';
 if (Object.keys(all).length) throw new Error('swiftplot/all exports something');
-lineChart.spec({ data: [1, 2], loupe: true, navigator: true, sync: 'a', text: true, onGeometry() {} });`,
+lineChart.spec({ data: [1, 2], loupe: true, navigator: true, notes: [], sync: 'a', text: true, onGeometry() {} });`,
   ],
   { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'inherit', 'inherit'] },
 );
@@ -334,9 +335,12 @@ const small = await import('../dist/cdn/swiftplot.js');
 deepStrictEqual(Object.keys(small).sort(), Object.keys(lib).sort(), 'cdn/swiftplot.js exports');
 const full = await import('../dist/cdn/swiftplot.charts.js');
 strictEqual(
-  refusal({ loupe: true, navigator: true, sync: 'a', text: true, onGeometry() {} }, full.lineChart),
+  refusal(
+    { loupe: true, navigator: true, notes: [], sync: 'a', text: true, onGeometry() {} },
+    full.lineChart,
+  ),
   undefined,
-  'cdn/swiftplot.charts.js registers the loupe, the navigator, sync, text and geometry',
+  'cdn/swiftplot.charts.js registers the loupe, the navigator, notes, sync, text and geometry',
 );
 deepStrictEqual(
   Object.keys(full).sort(),
@@ -372,6 +376,7 @@ strictEqual(imports('navigator.js'), false, 'charts entry imports no navigator')
 strictEqual(imports('geometry.js'), false, 'charts entry imports no geometry');
 strictEqual(imports('linked.js'), false, 'charts entry imports no linked charts');
 strictEqual(imports('endNames.js'), false, 'charts entry imports no names at the ends');
+strictEqual(imports('notes.js'), false, 'charts entry imports no notes');
 reached.clear();
 walk(new URL('../dist/loupe.js', import.meta.url));
 strictEqual(imports('loupe.js'), true, 'loupe entry imports the loupe');

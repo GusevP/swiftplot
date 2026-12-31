@@ -47,6 +47,7 @@ const registered = {
   'geometry.js': /\bkeysOf\b/,
   'loupe.js': /loupe: place gave no finite/,
   'navigator.js': /Start of the range shown/,
+  'notes.js': /notes takes a list of notes/,
   'syncing.js': /linked: one per chart/,
 };
 for (const [entry, brings] of Object.entries(draws)) {
@@ -66,6 +67,7 @@ for (const [entry, files] of Object.entries({
   'element-all': Object.keys(registered),
   'line-all': Object.keys(registered),
   'line-navigator': ['navigator.js'],
+  'line-notes': ['notes.js'],
   'line-text': ['endText.js'],
 })) {
   const code = (await bundle(entry)).join('\n');

@@ -141,6 +141,26 @@ test("text prints import 'swiftplot/text' on a line and an area, whose names nee
   expect(entries('barChart', { text: true })).toEqual([]);
 });
 
+test("notes print import 'swiftplot/notes' in each framework on a chart that takes them, and none without notes", () => {
+  const entries = (fw: 'js' | 'react' | 'vue', chart: string, own: object) =>
+    text(
+      code(
+        fw,
+        { ...lineZoom, chart, props: { ...(lineZoom as EasyExample).props, ...own } } as EasyExample,
+        {},
+        {},
+      ),
+    )
+      .split('\n')
+      .filter(l => l.startsWith("import 'swiftplot/"));
+  const notes = [{ x: 1, y: 2, text: 'Peak' }];
+  for (const fw of ['js', 'react', 'vue'] as const)
+    for (const chart of ['lineChart', 'areaChart', 'barChart', 'scatterChart', 'comboChart']) {
+      expect(entries(fw, chart, { notes })).toEqual(["import 'swiftplot/notes';"]);
+      expect(entries(fw, chart, {})).toEqual([]);
+    }
+});
+
 test("the site colours are the light theme's --c1, --c2 and --c3", () => {
   const light = /:root \{([^}]*)\}/.exec(tokens)![1]!;
   expect(['--c1', '--c2', '--c3'].map(c => new RegExp(`${c}: (#[0-9a-f]{6});`).exec(light)?.[1])).toEqual(

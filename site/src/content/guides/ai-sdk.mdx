@@ -20,7 +20,7 @@ below is a tool, `showChart`, whose input is an easy chart as JSON, and the part
 
 The input is `{ chart, props }`, the shape `swiftplot/schema.json` describes: `chart` names one of the sixteen easy
 charts and `#/$defs/<chart>` holds its props. The schema the model sees leaves `props` open, which keeps every request
-small; the whole schema is about 480 KB. The AI SDK checks an input only through the `validate` function given to
+small; the whole schema is about 500 KB. The AI SDK checks an input only through the `validate` function given to
 `jsonSchema`, so the recipe checks it there, against the whole schema, with [ajv](https://ajv.js.org). A spec that is
 not a chart, such as one with a prop the chart does not have, becomes a tool error that names it, and the model can
 correct the call. The schema takes a `format` of number options, such as `{ "style": "currency", "currency": "USD" }`

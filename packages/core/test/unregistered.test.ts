@@ -12,15 +12,28 @@ import {
   pieChart,
   radarChart,
   sankeyChart,
+  scatterChart,
   treemapChart,
 } from '../src/charts/index.js';
 import { define } from '../src/element/index.js';
 import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
 import { line, linked, loupe, navigator, onLayout, plot, sync, time } from '../src/index.js';
-import type { Hover, Layout } from '../src/types.js';
-import { host, hover, loupeBox, nextFrame, shows, stripOf, tipBoxOf, wheel } from './helpers.js';
+import { captures } from '../src/chart.js';
+import type { Hover, Internals, Layout } from '../src/types.js';
+import {
+  entriesOf,
+  host,
+  hover,
+  loupeBox,
+  nextFrame,
+  shows,
+  stripOf,
+  tipBoxOf,
+  uiHost,
+  wheel,
+} from './helpers.js';
 
-// This file never imports '../src/loupe.js' or '../src/navigator.js', and '../src/endText.js', '../src/geometry.js' and '../src/syncing.js' only in its last tests, so the easy charts find none registered.
+// This file never imports '../src/loupe.js' or '../src/navigator.js', and '../src/endText.js', '../src/geometry.js', '../src/syncing.js' and '../src/notes.js' only in its last tests, so the easy charts find none registered.
 
 const CORNER = { size: [60, 40], place: 'top-left' } as const;
 const ROOMY = { width: 400, height: 300, animate: false };
@@ -212,6 +225,8 @@ const IMPORTED: [
   ['loupe', 'loupe', true, door => door !== 'mountBare()'],
   ['navigator', 'navigator', { height: 50 }, door => door !== 'mountBare()'],
   ['text', 'text', true, (_, name) => name === 'lineChart'],
+  ['notes', 'notes', [], (_, name) => name === 'lineChart'],
+  ['notes', 'notes', [{ x: Date.UTC(2024, 0, 2), y: 2, text: 'a' }], (_, name) => name === 'lineChart'],
 ];
 
 test.each(
@@ -482,4 +497,53 @@ test('swiftplot/sync loaded after the charts links each at the update that sets 
   both.update({ height: 250 });
   hover(own, 200, 125);
   expect(shows(tipBoxOf(own))).toBe(true);
+});
+
+test('without swiftplot/notes each chart that takes notes names the import, also for a wrong list', () => {
+  for (const [name, chart, own] of [
+    ['lineChart', lineChart, { x: 'x', y: 'v' }],
+    ['areaChart', areaChart, { x: 'x', y: 'v' }],
+    ['barChart', barChart, { x: 'x', y: 'v' }],
+    ['scatterChart', scatterChart, { x: 'v', y: 'v' }],
+    ['comboChart', comboChart, { x: 'x', bars: 'v' }],
+  ] as const) {
+    const draw = chart as unknown as typeof lineChart;
+    for (const notes of [[], false, [{ x: 'a', y: 2 }]])
+      expect(messageOf(() => draw.spec({ data, ...own, notes } as never))).toBe(refusal(name, 'notes'));
+    expect(() => draw.spec({ data, ...own, notes: null } as never)).not.toThrow();
+  }
+});
+
+test('swiftplot/notes loaded after a chart gives it its notes from an update that sets the prop, which makes the plot anew once with its window and hidden series', async () => {
+  const el = uiHost();
+  const c = lineChart(el, { ...years, zoom: true });
+  const notes = [{ x: 1986, y: 8, text: 'Peak' }];
+  const written = () => [...el.querySelectorAll('div')].filter(e => e.style.paintOrder === 'stroke');
+  expect(() => c.update({ notes })).toThrow(refusal('lineChart', 'notes'));
+  const first = c.chart;
+  await import('../src/notes.js');
+  entriesOf(el)[0]!.click();
+  wheel(el, 200, 150, -300, { ctrlKey: true });
+  await nextFrame();
+  const on = () => captures.get(c.chart as never)!() as Internals;
+  const view = on().view();
+  expect(view.x).not.toEqual([1950, 2022]);
+  expect(c.chart).toBe(first);
+  c.update({ notes });
+  const made = c.chart;
+  expect(made).not.toBe(first);
+  expect(written().map(e => e.textContent)).toEqual(['Peak']);
+  const kept = () => {
+    expect(on().view().x).toEqual(view.x);
+    expect(on().hidden()).toEqual(['a']);
+  };
+  kept();
+  for (const text of ['Top', 'Peak']) {
+    c.update({ notes: [{ ...notes[0]!, text }] });
+    expect(written().map(e => e.textContent)).toEqual([text]);
+  }
+  c.update({ notes: null as never });
+  expect(written()).toEqual([]);
+  expect(c.chart).toBe(made);
+  kept();
 });

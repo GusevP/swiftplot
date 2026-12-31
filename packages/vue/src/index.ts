@@ -50,6 +50,7 @@ export type {
   GeometryReport,
 } from 'swiftplot/geometry';
 export type {
+  Note,
   Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,
@@ -125,7 +126,7 @@ const oneMark = {
 };
 const base = { ...oneMark, focused: null };
 const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, navigator: flag, view: null };
-const overlays = { rules: null, zones: null, brush: flag };
+const overlays = { rules: null, zones: null, notes: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>, () => ({

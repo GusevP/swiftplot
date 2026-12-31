@@ -7,6 +7,7 @@ import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { LoupeOptions } from '../features/loupe.js';
 import type { NavigatorOptions } from '../features/navigator.js';
+import type { NoteOptions } from '../features/notes.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
@@ -188,6 +189,22 @@ export type Zone = {
       y?: never;
     }
 );
+/** Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. */
+export type Note = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
+  /** Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars a number. One with no place on it, or outside the window, is not drawn. */
+  x: XValue;
+} & (
+    | {
+        /** Where the point stands on the y axis: a number; on lying bars and on a scatter with text on y a category. */
+        y: XValue;
+        y2?: never;
+      }
+    | {
+        /** Where the point stands on the second y axis, the one of `y2`. */
+        y2: number;
+        y?: never;
+      }
+  );
 type Brush = {
   /** The axes a drag marks out a range on. @default 'x' */
   axes?: BrushOptions['axes'];
@@ -197,6 +214,13 @@ export type Overlays = {
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
+  /**
+   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y`: centred on its point, or beside it with a
+   * `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill
+   * under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring.
+   * A wrong note throws. Needs `swiftplot/notes` imported once in the app.
+   */
+  notes?: readonly Note[];
   /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
   brush?: boolean | Brush;
   /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */

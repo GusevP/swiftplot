@@ -6,7 +6,7 @@ import { BarePlot } from '../src/bare.js';
 import { AreaChart, LineChart, Plot } from '../src/index.js';
 import { h, hover, render, shows, tipBoxOf } from './helpers.js';
 
-// '../../core/src/navigator.js' and '../../core/src/endText.js' are never imported; '../../core/src/syncing.js' and '../../core/src/geometry.js' only
+// '../../core/src/navigator.js', '../../core/src/notes.js' and '../../core/src/endText.js' are never imported; '../../core/src/syncing.js' and '../../core/src/geometry.js' only
 // inside their tests, once the charts are refused without them.
 
 const refusal = (name: string, prop: string) => `${name}: ${prop} needs import 'swiftplot/${prop}'`;
@@ -15,24 +15,25 @@ const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], label: 'a', color: '#ff
 const box = { width: 300, height: 200, animate: false };
 
 test.each([
-  ['navigator', 'lineChart', LineChart, { data: [1, 3, 2] }],
-  ['navigator', 'mount', Plot, { marks }],
-  ['text', 'lineChart', LineChart, { data: [1, 3, 2] }],
-  ['text', 'areaChart', AreaChart, { data: [1, 3, 2] }],
-])(
+  ['navigator', 'lineChart', LineChart, { data: [1, 3, 2] }, true, false],
+  ['navigator', 'mount', Plot, { marks }, true, false],
+  ['notes', 'lineChart', LineChart, { data: [1, 3, 2] }, [{ x: 1, y: 2, text: 'a' }], null],
+  ['text', 'lineChart', LineChart, { data: [1, 3, 2] }, true, false],
+  ['text', 'areaChart', AreaChart, { data: [1, 3, 2] }, true, false],
+] as const)(
   '%s without its import goes to @error from %s, which draws once the prop is gone and keeps that chart when it is back',
-  async (prop, name, C, own) => {
+  async (prop, name, C, own, given, none) => {
     const onError = vi.fn();
-    const on = ref(true);
+    const on = shallowRef<unknown>(given);
     const r = render(() => h(C as Component, { ...box, ...own, onError, [prop]: on.value }));
     onTestFinished(r.unmount);
     expect(messagesOf(onError)).toEqual([expect.stringContaining(refusal(name, prop))]);
     expect(r.el.childElementCount).toBe(0);
-    on.value = false;
+    on.value = none;
     await nextTick();
     const canvas = r.el.querySelector('canvas');
     expect(canvas).not.toBeNull();
-    on.value = true;
+    on.value = given;
     await nextTick();
     expect(onError).toHaveBeenCalledTimes(2);
     expect(r.el.querySelector('canvas')).toBe(canvas);

@@ -1,6 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { barChart, comboChart, lineChart } from '../../src/charts/index.js';
 import { bar, dark, notes, plot } from '../../src/index.js';
+import '../../src/notes.js';
 import { contextMock, errors, KeptContext, MockContext } from './errors.js';
 
 afterEach(() => {
@@ -72,3 +74,30 @@ test.each([
   expect(el.childElementCount).toBe(0);
   expect(seen).toEqual([]);
 });
+
+test.each([
+  ['lineChart', lineChart, { x: 'd', y: 'v' }],
+  ['barChart', barChart, { x: 'd', y: 'v' }],
+  ['comboChart', comboChart, { x: 'd', bars: 'v' }],
+] as const)(
+  'the notes of a %s are written, changed, refused and taken away without a canvas',
+  (name, chart, own) => {
+    const seen = errors();
+    const el = document.body.appendChild(document.createElement('div'));
+    const draw = chart as unknown as typeof lineChart;
+    const data = [1, 2, 3].map(v => ({ d: `2024-01-0${v}`, v }));
+    const at = { x: '2024-01-02', y: 1 };
+    const box = { width: 300, height: 200, animate: false } as const;
+    const c = draw(el, { ...box, data, ...own, notes: [{ ...at, text: 'Peak' }] } as never);
+    expect(el.textContent).toContain('Peak');
+    c.update({ notes: [{ ...at, text: 'Low', ring: true }] });
+    expect(el.textContent).toContain('Low');
+    expect(el.textContent).not.toContain('Peak');
+    expect(() => c.update({ notes: [{ ...at, text: '' }] })).toThrow(`${name}: notes[0].text takes`);
+    expect(el.textContent).toContain('Low');
+    c.update({ notes: [] });
+    expect(el.textContent).not.toContain('Low');
+    c.destroy();
+    expect(seen).toEqual([]);
+  },
+);

@@ -1771,6 +1771,55 @@
     {
       "chart": "scatter",
       "props": { "data": [{ "a": 1, "b": 2 }], "x": "a", "y": { "field": "b", "label": "B", "hit": false } }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": "v",
+        "y2": "w",
+        "notes": [
+          {
+            "x": "2026-11-01",
+            "y": 4,
+            "text": "Coal",
+            "ring": true,
+            "leader": true,
+            "at": "top",
+            "color": "#c00"
+          },
+          { "x": "2026-11-02", "y2": 8, "text": "Wind\nand sun", "ring": false }
+        ]
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": "v",
+        "horizontal": true,
+        "notes": [{ "x": 2, "y": "2026-11-01", "text": "Coal" }]
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [
+          { "x": 1, "c": "a" },
+          { "x": 2, "c": "b" }
+        ],
+        "x": "x",
+        "y": "c",
+        "notes": [{ "x": 1.5, "y": "b", "text": "Here" }]
+      }
     }
   ],
   "invalid": {
@@ -3093,6 +3142,39 @@
           "inner": 0.6,
           "center": { "value": "3", "caption": "all", "font": { "size": 0 } }
         }
+      },
+      "a note with no text": { "chart": "line", "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1 }] } },
+      "a note with a text of spaces": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": " \n" }] }
+      },
+      "a note with y and y2": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "y2": 1, "text": "a" }] }
+      },
+      "a note with neither y nor y2": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "text": "a" }] }
+      },
+      "a note with a y2 that is a string": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y2": "1", "text": "a" }] }
+      },
+      "a note with a ring that is no boolean": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "ring": 1 }] }
+      },
+      "a note at a side it does not take": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "at": "center" }] }
+      },
+      "a note with a key it does not take": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "dx": 4 }] }
+      },
+      "notes that are no list": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": { "x": 0, "y": 1, "text": "a" } }
       }
     }
   }

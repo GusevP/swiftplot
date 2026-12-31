@@ -24,6 +24,7 @@ import guide from '../../llms-full.txt?raw';
 import { assign, type Family, type FieldProps } from '../../packages/core/src/charts/fields';
 import { registry } from '../../packages/core/src/charts/registry';
 import { source, type Data } from '../../packages/core/src/charts/source';
+import { notesOn } from '../../packages/core/src/charts/noted';
 import { textAtEnds } from '../../packages/core/src/charts/xyNames';
 import { chartNames, type ChartName } from '../src/examples/define';
 import { byChart, errorsFor, table, xyOnly } from '../src/reference/errors';
@@ -428,6 +429,9 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "loupe needs import 'swiftplot/loupe'": () => ({ loupe: true }),
   "navigator needs import 'swiftplot/navigator'": () => ({ navigator: true }),
   "text needs import 'swiftplot/text'": () => ({ text: true }),
+  "notes needs import 'swiftplot/notes'": () => ({ notes: [note] }),
+  'notes[0].<name> takes a number, a string or a Date': () => ({ notes: [{ ...note, x: null }] }),
+  'notes[0] takes y2 on a chart with a second y axis': () => ({ notes: [{ x: 1, y2: 1, text: 'Peak' }] }),
   "onGeometry needs import 'swiftplot/geometry'": () => ({ onGeometry() {} }),
 };
 
@@ -619,6 +623,7 @@ const names: Record<string, string> = {
   'fonts: <name> is not an option': 'family',
   'notes[0].<name> is not an option': 'dx',
   'notes[0].<name> takes a number': 'x',
+  'notes[0].<name> takes a number, a string or a Date': 'x',
   'notes[0].<name> takes true or false': 'ring',
   'arcs: center.font.<name> is not an option': 'variant',
   'no value of "<name>" repeats, so every box would hold one row': 't',
@@ -684,6 +689,10 @@ describe('the errors of each chart', () => {
     if (written.has(message)) {
       registry.text = textAtEnds;
       onTestFinished(() => void delete registry.text);
+    }
+    if (message.startsWith('notes[0]')) {
+      registry.notes = notesOn;
+      onTestFinished(() => void delete registry.notes);
     }
     const made =
       marks[message] ??

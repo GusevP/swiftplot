@@ -11,6 +11,7 @@ import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { kindsOf, preset } from '../features/kinds.js';
 import { legendOf } from '../features/legend.js';
 import type { LinkedOptions } from '../features/linked.js';
+import type { NoteAxes } from '../features/notes.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { xText, type SnapOn } from '../features/pointing.js';
@@ -116,6 +117,18 @@ export const featuresOf = (
   navigator: on(p.navigator),
   animate: on(p.animate ?? true),
 });
+
+/** `notes` as `import 'swiftplot/notes'` writes them; undefined without it. */
+export const notesFor = (
+  name: string,
+  given: unknown,
+  axes: NoteAxes,
+  drawn: boolean,
+  memo: Context['memo'],
+) => {
+  if (given != null) needs(name, 'notes', 'notes');
+  return registry.notes?.(name, given, axes, drawn, memo);
+};
 
 /** What featuresOf() is given on a chart that does not zoom, which refuses these props only once it has data. */
 export const UNZOOMED = { zoom: false, navigator: false } as const;
@@ -377,6 +390,7 @@ export const install = (
   order?: () => readonly string[] | undefined,
   table?: Grouped,
   names?: Feature,
+  noted?: Feature,
 ): Feature[] => {
   const [tip, box, read, writeX] = laidOn.get(own) ?? [own, own];
   const shown = hovers(f, tip, box);
@@ -386,6 +400,7 @@ export const install = (
     f.table && tabled(table ? (read ? laid(table, read) : table) : tip),
     f.legend && listedIn(legendOf(f.legend, f.yields, f.several), order),
     names,
+    noted,
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
     f.navigator && registry.navigator!(f.navigator, writeX),

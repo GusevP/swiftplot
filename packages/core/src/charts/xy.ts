@@ -10,6 +10,7 @@ import {
   type Interval,
   type Words,
 } from '../features/describe.js';
+import type { NoteAxes } from '../features/notes.js';
 import type { SnapOn } from '../features/pointing.js';
 import type { Grouped } from '../features/tooltip.js';
 import { middle, nearest, upTo, widthOf } from '../marks/common.js';
@@ -34,6 +35,7 @@ import {
   FITTED,
   install,
   linear,
+  notesFor,
   on,
   sizeOf,
   inZone,
@@ -206,13 +208,20 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
   });
 }
 
+/** A y as its axis lays it, for `rules`, `zones` and `notes` alike. */
+const yOn = (v: number, a: Axis) => (a.to ? a.to(v, a) : v);
+/** The index of a category or a date on an axis of slots, NaN for one it does not have. */
+const slotOf = <T>(v: T, slots: ArrayLike<T>) => {
+  const i = Array.prototype.indexOf.call(slots, v);
+  return i < 0 ? Number.NaN : i;
+};
 const anX = (v: unknown): v is XValue => typeof v === 'number' || typeof v === 'string' || v instanceof Date;
 
 function overlays(
   p: Overlays,
   name: string,
   theme: Theme,
-  y: Axis,
+  axis: Axis,
   y2: Axis | undefined,
   xAt: (v: XValue) => number,
   onBand: boolean,
@@ -235,8 +244,7 @@ function overlays(
       if (v != null && !anX(v)) throw new Error(`${name}: ${what}.x takes a number, a string or a Date`);
     return vs.map(v => (lying ? (typeof v === 'number' ? v : flat(what)) : xAt(v)));
   };
-  const yAt = (v: number, a = y) => (a.to ? a.to(v, a) : v);
-  const edge = (v: number, a = y) => (a.to && v <= 0 ? -Infinity : yAt(v, a));
+  const edge = (v: number, a = axis) => (a.to && v <= 0 ? -Infinity : yOn(v, a));
   // The mark's own message, named by the chart and the rule's or zone's place.
   const named = (what: string, make: () => Mark) => {
     try {
@@ -281,9 +289,9 @@ function overlays(
           : y !== undefined
             ? lying
               ? flat(what)
-              : { y: yAt(y) }
+              : { y: yOn(y, axis) }
             : y2 !== undefined
-              ? { y: yAt(y2, second(what)), yAxis: 'y2' as const }
+              ? { y: yOn(y2, second(what)), yAxis: 'y2' as const }
               : neither(what);
       return named(what, () =>
         rule(defined({ key: `rule:${i}`, text, dash, width, dashed, color: color ?? theme.text, ...on })),
@@ -662,13 +670,9 @@ export function xy(
       }),
     );
     const xAt = (v: XValue): number => {
-      const bySlot = <T>(n: T, slots: ArrayLike<T>) => {
-        const i = Array.prototype.indexOf.call(slots, n);
-        return i < 0 ? Number.NaN : i;
-      };
-      if (typeof v === 'string' && ax.kind === 'text') return bySlot(v, categories);
+      if (typeof v === 'string' && ax.kind === 'text') return slotOf(v, categories);
       const at = dateIn(v, zone, local);
-      return bars ? bySlot(at, bars.slots) : at;
+      return bars ? slotOf(at, bars.slots) : at;
     };
     const { under, over } = overlays(p, name, theme, y, y2, xAt, banded, lying);
 
@@ -1000,6 +1004,26 @@ export function xy(
       onBrush: p.onBrush,
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
+    const along = { at: xAt, any: anX };
+    const valuesOn = (a: Axis) => ({ at: (v: number) => yOn(v, a) });
+    // With no rows yet a scatter does not know whether its y is text.
+    const slotted = {
+      at: (v: XValue) => (typeof v === 'string' ? slotOf(v, ay.categories ?? []) : yOn(+v, y)),
+      any: anX,
+    };
+    const noted = notesFor(
+      name,
+      p.notes,
+      (lying
+        ? { x: valuesOn(x), y: along }
+        : {
+            x: along,
+            y: ay.categories || (scatter && !s.length) ? slotted : valuesOn(y),
+            y2: y2 && valuesOn(y2),
+          }) as NoteAxes,
+      !!s.length,
+      memo,
+    );
 
     const axesOf = <T extends { axes?: 'x' | 'y' | 'xy' }>(f: T | false, own?: 'y' | 'xy') =>
       f && own && !f.axes ? { ...f, axes: own } : f;
@@ -1011,6 +1035,7 @@ export function xy(
       ...placing?.features,
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
+      notes: !!noted,
     };
     const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
     const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
@@ -1023,6 +1048,7 @@ export function xy(
     const adopt = () => {
       ref.current = text;
       placing?.adopt();
+      noted?.adopt();
     };
     let shownX = Number.NaN;
     // A lying bar's hit has its value end at x and its band at y; its value is read from its row.
@@ -1133,7 +1159,13 @@ export function xy(
       ...((lying || ay.categories) && { down }),
       ...(!lying && !s.length && { openX: true }),
       features,
-      texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, p.y2Axis?.valueFormat, written?.format],
+      texts: [
+        p.xAxis?.valueFormat,
+        p.yAxis?.valueFormat,
+        p.y2Axis?.valueFormat,
+        written?.format,
+        noted?.list,
+      ],
       text: said,
       rowKey: (...at) => ref.current!.rowKey(...at),
       rowOf: (m, row) => {
@@ -1157,6 +1189,7 @@ export function xy(
           () => ref.current!.order,
           features.table && said.mode === 'x' ? readX(true) : undefined,
           placing?.feature,
+          noted?.feature,
         );
         if (features.brush)
           drawn.push(
