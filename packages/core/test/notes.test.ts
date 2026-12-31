@@ -799,19 +799,23 @@ test('a text that a pixel is short of takes the next place, and one at the side 
   expect(at({ ...ring, x: 5, y: 5, at: 'left' }, 170, 120)).toBe('left 10');
 });
 
-test('with every side taken a leader goes to a corner, then further off, and then is not drawn', () => {
+/** The ways of a leader's text, in the order they are tried. */
+const ORDER = ['top', 'right', 'left', 'bottom', 'top right', 'top left', 'bottom right', 'bottom left'];
+/** The middles of the texts `off` px from PEAK, in the order they are tried. */
+const spots = (off: number) => {
   const w = measured(getComputedStyle(document.body).fontFamily, 'Peak');
-  const spots = (off: number) => {
-    const d = off / Math.SQRT2;
-    const [side, up] = [off + w / 2, off + HIGH / 2];
-    return [
-      [0, -up],
-      [side, 0],
-      [-side, 0],
-      [0, up],
-      ...[-1, 1].flatMap(dy => [1, -1].map(dx => [dx * (d + w / 2), dy * (d + HIGH / 2)])),
-    ].map(([dx, dy]) => ({ x: 170 + dx!, y: 120 + dy!, text: 'i' }));
-  };
+  const d = off / Math.SQRT2;
+  const [side, up] = [off + w / 2, off + HIGH / 2];
+  return [
+    [0, -up],
+    [side, 0],
+    [-side, 0],
+    [0, up],
+    ...[-1, 1].flatMap(dy => [1, -1].map(dx => [dx * (d + w / 2), dy * (d + HIGH / 2)])),
+  ].map(([dx, dy]) => ({ x: 170 + dx!, y: 120 + dy!, text: 'i' }));
+};
+
+test('with every side taken a leader goes to a corner, then further off, and then is not drawn', () => {
   const [near, far] = [spots(30), spots(54)];
   const { el, made, said } = noted([{ ...PEAK, leader: true }], { marks: [labelled(near.slice(0, 4))] });
   const place = () => placeOf(el, 170, 120);
@@ -929,32 +933,60 @@ test('a text keeps its side as data and size change, and a list set afresh does 
   expect(placeOf(el, 220, 120)).toBe('top 10');
 });
 
-test('a text keeps its side before the one asked for, and its distance', async () => {
-  const over = labelled([{ x: 170, y: 82, text: 'i' }]);
-  const sides = (
-    [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [1, -1],
-      [-1, -1],
-      [1, 1],
-      [-1, 1],
-    ] as const
-  ).map(([dx, dy]) => {
-    const [w, far] = [measured(getComputedStyle(document.body).fontFamily, 'Peak'), 30 / Math.hypot(dx, dy)];
-    return { x: 170 + dx * (far + w / 2), y: 120 + dy * (far + HIGH / 2), text: 'i' };
-  });
-  const { el, made } = noted([{ ...PEAK, at: 'top', leader: true }], { marks: [over] });
-  expect(placeOf(el, 170, 120)).toBe('right 30');
+test.each(ORDER)(
+  'a leader to the %s keeps its place, then its side at the other distance, both ways, and then starts over',
+  async way => {
+    const [near, far] = [spots(30), spots(54)];
+    const i = ORDER.indexOf(way);
+    const { el, made } = noted([{ ...PEAK, leader: true }], {
+      marks: [labelled(near.filter((_, k) => k !== i))],
+    });
+    const place = () => placeOf(el, 170, 120);
+    expect(place()).toBe(`${way} 30`);
+    const steps: [ReturnType<typeof spots>, string][] = [
+      [[], `${way} 30`],
+      [[near[i]!], `${way} 54`],
+      [[], `${way} 54`],
+      [[far[i]!], `${way} 30`],
+      [[near[i]!, far[i]!], way === 'top' ? 'right 30' : 'top 30'],
+    ];
+    for (const [labels, want] of steps) {
+      await Promise.resolve();
+      made.update({ marks: [labelled(labels)] });
+      expect(place()).toBe(want);
+    }
+  },
+);
+
+test('a text keeps its side before the one asked for, which a note that has stood nowhere takes', async () => {
+  const [near, far] = [spots(30), spots(54)];
+  const note: NoteOptions = { ...PEAK, at: 'bottom', leader: true };
+  const { el, made, n } = noted([note], { marks: [labelled([near[3]!])] });
+  const place = () => placeOf(el, 170, 120);
+  expect(place()).toBe('top 30');
   await Promise.resolve();
-  made.update({ marks: [BASE] });
-  expect(placeOf(el, 170, 120)).toBe('right 30');
-  made.update({ marks: [labelled([{ x: 170, y: 82, text: 'i' }, ...sides])] });
-  expect(placeOf(el, 170, 120)).toBe('top 54');
+  made.update({ marks: [labelled([near[0]!])] });
+  expect(place()).toBe('top 54');
   await Promise.resolve();
+  made.update({ marks: [labelled([near[0]!, far[0]!])] });
+  expect(place()).toBe('bottom 30');
   made.update({ marks: [BASE] });
-  expect(placeOf(el, 170, 120)).toBe('top 54');
+  expect(place()).toBe('top 54');
+  n.set([note]);
+  expect(place()).toBe('bottom 30');
+});
+
+test('a list set again after none, in the same task or later, has kept no side', async () => {
+  const { el, made, n } = noted([HIGHEST]);
+  n.set([]);
+  await Promise.resolve();
+  made.update(TALLER);
+  n.set([HIGHEST]);
+  expect(placeOf(el, 170, 120)).toBe('top 10');
+  await Promise.resolve();
+  n.set([]);
+  n.set([{ ...HIGHEST, at: 'left' }]);
+  expect(placeOf(el, 170, 120)).toBe('left 10');
 });
 
 test.each([

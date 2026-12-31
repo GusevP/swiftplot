@@ -132,7 +132,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
     let placed: unknown[] = [];
     // Where each text beside its point stood when the chart last came to rest: a place found amid a change, by the
     // layout before it, never gets here. A set() copies its notes, so none of them is in it.
-    let sides: ReadonlyMap<NoteOptions, Place> = new Map();
+    let sides = new WeakMap<NoteOptions, Place>();
     const remember = (next: typeof sides) =>
       queueMicrotask(() => {
         if (handled === changed) sides = next;
@@ -169,7 +169,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       for (const { n, x, y } of drawn)
         if (pointed(n)) taken.push({ l: x - rim, t: y - rim, r: x + rim, b: y + rim });
 
-      const stood = new Map<NoteOptions, Place>();
+      const stood: typeof sides = new WeakMap();
       const edges: HTMLElement[] = [];
       const shapes: HTMLElement[] = [];
       const lines = drawn.flatMap(({ n, x, y }) => {
@@ -185,7 +185,9 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
           return { l, t, r: l + w, b: t + h };
         };
         const was = sides.get(n);
-        const place = [...(was ? [was] : []), ...placesOf(n)].find(p => {
+        const all = placesOf(n);
+        const kept = was ? [was, ...all.filter(([dx, dy]) => dx === was[0] && dy === was[1])] : [];
+        const place = [...kept, ...all].find(p => {
           const box = boxOf(p);
           return inside(box) && !taken.some(b => meets(b, box));
         });
@@ -244,7 +246,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
         layer?.remove();
         layer = undefined;
         placed = [];
-        if (own.length) remember(new Map());
+        if (own.length) remember(new WeakMap());
         return;
       }
       const laid = chart.laid();
