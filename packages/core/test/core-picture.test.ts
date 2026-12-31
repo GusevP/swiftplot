@@ -3402,16 +3402,19 @@ test('toBlob prints the swatch of an empty slice with the straight sides it had,
   const own = chart.overlay.parentElement!.insertBefore(document.createElement('div'), chart.overlay);
   own.style.cssText = `position:absolute;bottom:0;-webkit-text-stroke:4px ${RED}`;
   own.textContent = 'own';
-  const png = await decode(await toBlob(chart, { scale: 1 }));
+  // At scale 1 its lines are blurred in fonts that put the swatch on half a pixel. The clip of its entry, of a whole width
+  // about the centre, can take up to a quarter of a px on the left, so the second column is read there.
+  const png = await decode(await toBlob(chart, { scale: 2 }));
   expect(stroked).not.toHaveBeenCalled();
   const swatch = entriesOf(el)[0]!.querySelector('span')!;
   const box = boxIn(el, swatch);
-  const [l, t] = [Math.round(box.left), Math.round(box.top)];
+  const [l, t] = [2 * box.left, 2 * box.top];
+  expect([l, t].every(Number.isInteger), `${l}, ${t}`).toBe(true);
   for (const [x, y] of [
-    [l, t],
-    [l + 9, t],
-    [l, t + 9],
-    [l + 9, t + 9],
+    [l + 1, t],
+    [l + 19, t],
+    [l + 1, t + 19],
+    [l + 19, t + 19],
   ])
     expect(like(png.at(x!, y!), RED, 10), `${x}, ${y}`).toBe(true);
 });

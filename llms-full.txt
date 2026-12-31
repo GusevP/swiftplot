@@ -1476,6 +1476,7 @@ defaults and load less code; a `tooltip` given to them brings the box, the focus
 (section 2), but with `x`, `y` and `y2` as numbers in the marks' space, as `rule()` takes them: a band's index, a time in ms, the logarithm on a
 log axis. A new list keeps the chart. It stands in place of the list of a `notes()` in `use`, on that chart alone, which has its
 own again once the prop is left out. `BarePlot`, `mountBare()` and `plot()` take `use: [notes(list)]`, with `notes` from `swiftplot`, which needs no other import; `set(list)` on what `notes()` returned gives it other notes.
+A chart's `spec()` on `plot()` brings its notes in `use`, which is read once: `chart.update(lineChart.spec(next))` keeps the notes of the first spec.
 
 `<Plot>` and `mount()` take the tooltip as a prop beside `a11y` and `table`, so a tip that closes over the data
 follows it with no new `key`: `<Plot marks={marks} tooltip={tip} a11y={tip} table={{ tip, x: 'Day' }} />`. A new tip

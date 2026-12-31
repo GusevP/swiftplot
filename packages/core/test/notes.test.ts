@@ -3,6 +3,7 @@ import { cdp, userEvent } from 'vitest/browser';
 
 import {
   a11y,
+  animate,
   area,
   bar,
   brush,
@@ -28,7 +29,9 @@ import { readOn } from '../src/marks/heatmap.js';
 import {
   atDensity,
   BLUE,
+  fakeClock,
   grab,
+  imageOf,
   internalsOf,
   labelled,
   measured,
@@ -36,6 +39,7 @@ import {
   PALE,
   RED,
   rgb,
+  sameImage,
   wideCentre,
 } from './core-support.js';
 import { drag, host, nextFrame, press, twoFrames, wheel } from './helpers.js';
@@ -125,6 +129,46 @@ test('a note is written and measured in the font of the annotation role', () => 
   expect([fontSize, fontWeight, fontStyle, lineHeight]).toEqual(['18px', '700', 'italic', '24px']);
   expect(boxOf(e!)[2]).toBeCloseTo(measured(fontFamily, 'Peak 2008', 18, document, 'italic 700 '), 2);
 });
+
+test.each(['reveal', 'fade'] as const)(
+  'notes stand at their final place and strength while an entrance by %s or a move runs',
+  enter => {
+    fakeClock();
+    onTestFinished(() => void vi.useRealTimers());
+    const list: NoteOptions[] = [
+      { x: 5, y: 4, text: 'On the bar' },
+      { x: 9, y: 2, text: 'Ring', ring: true, at: 'left' },
+      { x: 8, y: 9, text: 'Low', leader: true, at: 'left', color: RED },
+    ];
+    const at = (top: number, high: number) => ({
+      y: { domain: [0, high] as [number, number], label: '' },
+      marks: [bar({ x1: [0], x2: [10], y: [top], color: NAVY })],
+    });
+    const layerOf = (el: HTMLElement) => linesOf(el)[0]!.parentElement!;
+    const { el, made } = noted(list, { ...at(8, 10), use: [animate({ duration: 600, enter })] });
+    const runs = (top: number, high: number) => {
+      const want = layerOf(noted(list, at(top, high)).el).innerHTML;
+      const stand = () => {
+        expect(said(el)).toEqual(['On the bar', 'Ring', 'Low']);
+        expect(layerOf(el).innerHTML).toBe(want);
+        for (let e = layerOf(el); e !== el; e = e.parentElement!) {
+          const { opacity, clipPath, visibility } = getComputedStyle(e);
+          expect([opacity, clipPath, visibility]).toEqual(['1', 'none', 'visible']);
+        }
+      };
+      stand();
+      vi.advanceTimersByTime(200);
+      const during = imageOf(el);
+      stand();
+      vi.advanceTimersByTime(1000);
+      expect(sameImage(imageOf(el), during)).toBe(false);
+      stand();
+    };
+    runs(8, 10);
+    made.update(at(15, 20));
+    runs(15, 20);
+  },
+);
 
 test('a web font that loads later places its notes again by its own widths', async () => {
   const text = '2008';
@@ -1159,7 +1203,7 @@ const send = (
   return devtools.send(`Input.dispatch${method}Event`, {
     type,
     ...(method === 'Touch'
-      ? { touchPoints: type === 'touchStart' ? [point] : [] }
+      ? { touchPoints: type === 'touchEnd' ? [] : [point] }
       : type === 'mouseMoved'
         ? { ...point, buttons, button: buttons ? 'left' : 'none' }
         : { ...point, button: 'left', clickCount: 1 }),
@@ -1737,13 +1781,12 @@ describe('a text higher than the chart', () => {
     const { el } = noted([TALL], { use: [zoom()] });
     await fingerTap(el, 170, 120);
     await expect.poll(() => tipOf(el)).toBe(TALL.text);
-    for (let i = 0; i < 4; i++)
-      await devtools('Input.synthesizeScrollGesture', {
-        ...pagePoint(el, 170, 200),
-        yDistance: -150,
-        gestureSourceType: 'touch',
-        speed: 3000,
-      });
+    // Not Input.synthesizeScrollGesture: in headless Chromium on Linux a plain div does not scroll by it either.
+    for (let i = 0; i < 4; i++) {
+      await send(el, 'Touch', 'touchStart', 170, 200);
+      for (let y = 190; y >= 40; y -= 10) await send(el, 'Touch', 'touchMove', 170, y);
+      await send(el, 'Touch', 'touchEnd', 170, 40);
+    }
     await expect.poll(() => atEnd(el)).toBe(true);
     expect(tipOf(el)).toBe(TALL.text);
     await fingerTap(el, 60, 60);

@@ -302,6 +302,9 @@ plot(el, {
 shown.set([]); // no notes
 ```
 
+A chart's `spec()` on `plot()` brings its notes in `use`, which is read once: `chart.update(lineChart.spec(next))` keeps the
+notes of the first spec.
+
 As a JSON spec for [`<swift-plot>`](/guides/custom-element), the notes of a chart are data like the rest:
 
 ```html

@@ -202,9 +202,11 @@ describe.each(KINDS)('%s', (name, chart, props, point, [at, up]) => {
     expect(said(el)).toEqual([]);
   });
 
-  test('its spec() draws the notes on plot()', () => {
+  test('its spec() draws the notes on plot(), which an update with another spec() keeps', () => {
     const el = host();
-    plot(el, chart.spec({ ...FRAME, ...props, notes: [note] }));
+    const c = plot(el, chart.spec({ ...FRAME, ...props, notes: [note] }));
+    expect(said(el)).toEqual(['Here']);
+    c.update(chart.spec({ ...FRAME, ...props, notes: [{ ...note, text: 'There' }] }));
     expect(said(el)).toEqual(['Here']);
   });
 });
