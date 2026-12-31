@@ -14,6 +14,7 @@ import {
   type LineChartProps,
   type Note,
 } from '../src/charts/index.js';
+import { notesOn } from '../src/charts/noted.js';
 import { define } from '../src/element/index.js';
 import { plot } from '../src/index.js';
 import '../src/endText.js';
@@ -453,6 +454,53 @@ test('a ring whose text has no room keeps its button and the focus over an updat
   c.update(props());
   await nextFrame();
   expect(document.activeElement).toBe(button);
+});
+
+test.each([
+  ['a Date', ['a', 'b', 'c'], new Date(0).toISOString(), new Date(0)],
+  ['a number', ['a', 'b', 'c'], '0', 0],
+  ['a category', ['0', 'b', 'c'], Number.NaN, '0'],
+])('a ring at %s keeps its button once a note its axis does not have goes', async (_, of, lost, y) => {
+  const el = host();
+  const word = 'Donaudampfschifffahrtsgesellschaft'.repeat(3);
+  const [gone, stays] = [lost, y].map(at => ({ x: 2, y: at, text: word, ring: true }));
+  const data = of.map((v, i) => ({ x: i + 1, v }));
+  const c = scatter(el, { ...FRAME, data, x: 'x', y: 'v', notes: [gone, stays] });
+  const button = el.querySelector<HTMLElement>(`[aria-label="${word}"]`)!;
+  button.focus();
+  expect(document.activeElement).toBe(button);
+  c.update({ notes: [stays] });
+  await nextFrame();
+  expect(document.activeElement).toBe(button);
+});
+
+test('two notes have one key only where they were given alike', () => {
+  const axis = { at: Number, any: () => true };
+  const keys = (xs: unknown[]) =>
+    notesOn(
+      'lineChart',
+      xs.map(x => ({ x, y: 1, text: 'a' })),
+      { x: axis, y: axis },
+      true,
+      (_key, _deps, make) => make(),
+    ).list.map(n => n.key);
+  const day = new Date(0);
+  const xs = [
+    day,
+    day.toISOString(),
+    0,
+    '0',
+    new Date(1),
+    new Date(NaN),
+    NaN,
+    'NaN',
+    Infinity,
+    -Infinity,
+    'null',
+    '',
+  ];
+  expect(new Set(keys(xs)).size).toBe(xs.length);
+  expect(keys([new Date(0), 0])).toEqual(keys([day, -0]));
 });
 
 test('an update whose drawing throws goes back to the notes before it', () => {
