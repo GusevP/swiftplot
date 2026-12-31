@@ -87,6 +87,23 @@ const placesOf = (n: NoteOptions): Place[] => {
   return (n.leader ? FAR : NEAR).flatMap(d => ways.map(way => [...way, RADIUS + d] as const));
 };
 
+/** A note, known by its `id` from one list to the next. */
+type Note = NoteOptions & { id: symbol };
+/** These notes, each with the id of one before of its text: of that on the same point and axis, else of the next one left. */
+const follow = (list: NoteOptions[], before: Note[]): Note[] => {
+  const left = new Set(before);
+  const take = (n: NoteOptions, fits: (b: Note) => boolean) => {
+    for (const b of left)
+      if (b.text === n.text && fits(b)) {
+        left.delete(b);
+        return b.id;
+      }
+    return undefined;
+  };
+  const still = list.map(n => take(n, b => b.x === n.x && b.y === n.y && b.y2 === n.y2));
+  return list.map((n, i) => ({ ...n, id: still[i] ?? take(n, () => true) ?? Symbol() }));
+};
+
 /** A copy of the list, each option read once, checked. */
 function read(list: readonly NoteOptions[]) {
   if (!Array.isArray(list)) throw new Error('notes takes a list of notes');
@@ -134,8 +151,8 @@ const fill = (box: Element, nodes: Element[]) => {
     box.replaceChildren(...nodes);
 };
 
-/** A ring whose text is not written: its point in px, and what its button is known by from one placing to the next. */
-type Shut = { key: string; text: string; x: number; y: number };
+/** A ring whose text is not written, and its point in px. */
+type Shut = { n: Note; x: number; y: number };
 type Button = Shut & { e: HTMLButtonElement };
 
 /**
@@ -145,37 +162,65 @@ type Button = Shut & { e: HTMLButtonElement };
 function unwritten(chart: Internals) {
   const { doc, root } = chart;
   const host = root.parentElement!;
-  const buttons = new Map<string, Button>();
+  const buttons = new Map<symbol, Button>();
   let parts: Record<'layer' | 'over' | 'heard' | 'box', HTMLElement> | undefined;
   let open: Button | undefined;
   // The button that has the focus and no ring any more, and whether no note is drawn at all.
   let going: Button | undefined;
   let none = false;
-  // Whether a press since the last click began or ended on a ring, and whether the last click came of such a press.
+  // The rings and the texts last put, as one string.
+  let had = '';
+  // Whether a press since the last click began or ended on a ring, and whether the last click and the one before it
+  // came of such a press.
   let ringed = false;
   let stray = false;
+  let before = false;
+  // Whether the last press was on the app's overlay, which takes the focus from the button and leaves the box.
+  let overlaid = false;
 
+  const tall = () => parts!.box.scrollHeight > parts!.box.clientHeight;
   const away = (e: Event) => {
-    if (!e.composedPath().includes(open!.e)) close();
+    const path = e.composedPath();
+    overlaid = !!chart.overlay && path.includes(chart.overlay);
+    if (!overlaid && !path.includes(open!.e) && !path.includes(parts!.box)) close();
   };
-  const escape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+  const key = (e: KeyboardEvent) => {
+    overlaid = false;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (focusIn(root) !== open!.e || !tall() || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const { box } = parts!;
+    const page = 0.8 * box.clientHeight;
+    const line = Math.min(40, page);
+    const by = new Map([
+      ['ArrowUp', -line],
+      ['ArrowDown', line],
+      ['PageUp', -page],
+      ['PageDown', page],
+      ['Home', -box.scrollHeight],
+      ['End', box.scrollHeight],
+    ]).get(e.key);
+    if (by === undefined) return;
     e.preventDefault();
-    close();
+    box.scrollTop += by;
   };
   const close = () => {
     if (!open) return;
     open = undefined;
+    overlaid = false;
     parts!.box.style.display = 'none';
     doc.removeEventListener('pointerdown', away, true);
-    doc.removeEventListener('keydown', escape, true);
+    doc.removeEventListener('keydown', key, true);
   };
   const show = (b: Button) => {
     if (!chart.laid()) return;
     const { text, surface, border } = chart.theme();
     const bounds = chart.size();
     const { box } = parts!;
-    box.textContent = b.text;
+    if (open !== b) box.textContent = b.n.text;
     fontInto(box.style, chart.font('annotation'));
     Object.assign(box.style, {
       display: '',
@@ -185,12 +230,23 @@ function unwritten(chart: Internals) {
       boxShadow: shadowOf(chart),
       maxWidth: `${Math.min(WIDEST, bounds.width)}px`,
       transform: above(b.x, b.y, bounds),
+      overflow: 'hidden',
+      pointerEvents: 'none',
     });
+    // Not `auto`, which leaves the bar out of the width of a narrow text.
+    if (tall()) Object.assign(box.style, { overflow: 'hidden scroll', pointerEvents: 'auto' });
+    if (open !== b) box.scrollTop = 0;
     if (!open) {
       doc.addEventListener('pointerdown', away, true);
-      doc.addEventListener('keydown', escape, true);
+      doc.addEventListener('keydown', key, true);
     }
     open = b;
+  };
+  const left = (e: PointerEvent) => {
+    // A press leaves the focus on the button in some browsers; only one the keys brought keeps the box.
+    if (e.pointerType === 'touch' || !open || open.e.matches(':focus-visible')) return;
+    // A box that scrolls lies over its ring, and the pointer goes from one to the other.
+    if (e.relatedTarget !== open.e && e.relatedTarget !== parts!.box) close();
   };
   const buttonOf = (ring: Shut): Button => {
     const e = doc.createElement('button');
@@ -199,13 +255,14 @@ function unwritten(chart: Internals) {
     e.style.cssText = `position:absolute;box-sizing:border-box;width:${HIT}px;height:${HIT}px;margin:0;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;pointer-events:auto`;
     rings.add(e);
     // A finger's enter and leave come with its tap; a pointer held down is a drag that passes by.
-    e.addEventListener('pointerenter', p => p.pointerType !== 'touch' && !p.buttons && show(b));
-    e.addEventListener('pointerleave', p => {
-      // A press leaves the focus on the button in some browsers; only one the keys brought keeps the box.
-      if (p.pointerType !== 'touch' && open === b && !e.matches(':focus-visible')) close();
-    });
+    // One that comes from the box had it closed over the ring, as by Escape, or still has it open.
+    e.addEventListener(
+      'pointerenter',
+      p => p.pointerType !== 'touch' && !p.buttons && p.relatedTarget !== parts!.box && show(b),
+    );
+    e.addEventListener('pointerleave', p => open === b && left(p));
     e.addEventListener('focus', () => show(b));
-    e.addEventListener('blur', () => open === b && close());
+    e.addEventListener('blur', () => open === b && !overlaid && close());
     e.addEventListener('click', () => show(b));
     return b;
   };
@@ -213,14 +270,17 @@ function unwritten(chart: Internals) {
   // The browser sends the click of a press with one end on a ring to the root, as a click on the plot. Heard on the
   // element the chart is in, so before the root's own listeners in any use order, and inside a shadow tree too.
   const down = (e: Event) => {
+    // The click of the press before went past the chart.
+    if (ringed) stray = true;
     ringed = rings.has(e.target!);
   };
   const up = (e: Event) => {
     ringed ||= rings.has(e.target!);
   };
   const click = (e: Event) => {
-    if (e.type === 'click') [stray, ringed] = [ringed, false];
-    if (stray && e.target === root) e.stopPropagation();
+    const double = e.type === 'dblclick';
+    if (!double) [before, stray, ringed] = [stray, ringed, false];
+    if ((stray || (double && before)) && e.target === root) e.stopPropagation();
   };
   const listen = (how: 'addEventListener' | 'removeEventListener') => {
     host[how]('pointerdown', down, true);
@@ -242,11 +302,19 @@ function unwritten(chart: Internals) {
       over: part(''),
       heard: part(HEARD),
       box: part(
-        `position:absolute;left:0;top:0;z-index:100;display:none;${BOX};padding:4px 8px;box-sizing:border-box;width:max-content;max-height:100%;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere`,
+        `position:absolute;left:0;top:0;z-index:100;display:none;${BOX};padding:4px 8px;box-sizing:border-box;width:max-content;max-height:100%;white-space:pre-line;overflow-wrap:anywhere`,
       ),
     };
     // A button is named by the whole text already.
     made.box.setAttribute('aria-hidden', 'true');
+    // Browsers put a box that scrolls among the tab stops, and a press on it would take the focus from the button.
+    made.box.tabIndex = -1;
+    made.box.addEventListener('mousedown', e => e.preventDefault());
+    rings.add(made.box);
+    // A plain wheel scrolls the box also where it would zoom the chart.
+    made.box.addEventListener('wheel', e => !e.ctrlKey && !e.metaKey && e.stopPropagation());
+    // With a button held the pointer drags the scroll bar.
+    made.box.addEventListener('pointerleave', e => !e.buttons && left(e));
     return made;
   };
   const destroy = () => {
@@ -263,12 +331,15 @@ function unwritten(chart: Internals) {
     close,
     destroy,
     /**
-     * Puts buttons over these rings, and these texts for screen readers, in place of those before, and closes the box. A
-     * ring that is still there keeps its button. A button that goes while it has the focus waits for rest(), as its ring
-     * may be back with the next placing of the same change. `bare` where no note is drawn at all. Gives whether one waits.
+     * Puts buttons over these rings, and these texts for screen readers, in place of those before, and closes the box
+     * unless all of them are as they were. A ring that is still there keeps its button. A button that goes while it has
+     * the focus waits for rest(), as its ring may be back with the next placing of the same change. `bare` where no note
+     * is drawn at all. Gives whether one waits.
      */
     put(shut: Shut[], texts: string[], bare = false) {
-      close();
+      const next = JSON.stringify([shut.map(({ n, x, y }) => [n.text, x, y]), texts]);
+      if (next !== had || !shut.some(({ n }) => buttons.get(n.id) === open)) close();
+      had = next;
       none = bare;
       going = undefined;
       if (shut.length || texts.length) parts ??= make();
@@ -276,18 +347,18 @@ function unwritten(chart: Internals) {
       const { over, heard } = parts;
       const held = focusIn(root);
       const now = shut.map(ring => {
-        const b = Object.assign(buttons.get(ring.key) ?? buttonOf(ring), ring);
-        b.e.setAttribute('aria-label', ring.text);
+        const b = Object.assign(buttons.get(ring.n.id) ?? buttonOf(ring), ring);
+        b.e.setAttribute('aria-label', ring.n.text);
         b.e.style.left = `${ring.x - HIT / 2}px`;
         b.e.style.top = `${ring.y - HIT / 2}px`;
-        buttons.set(ring.key, b);
+        buttons.set(ring.n.id, b);
         return b.e;
       });
-      for (const [key, b] of buttons) {
+      for (const [id, b] of buttons) {
         if (now.includes(b.e)) continue;
         if (b.e === held) going = b;
         else {
-          buttons.delete(key);
+          buttons.delete(id);
           b.e.remove();
         }
       }
@@ -310,15 +381,18 @@ function unwritten(chart: Internals) {
         }),
       );
       if (none && !going) destroy();
+      else if (open) show(open);
       return !!going;
     },
+    /** The note whose button waits for rest(). */
+    waiting: () => going?.n,
     /** Once the chart is at rest: the button that waits goes, and the focus it still has goes to the plot. */
     rest() {
       if (going) {
-        const { key, e } = going;
+        const { n, e } = going;
         going = undefined;
         // Before the focus moves, which runs the app's code: it may set notes that want a button for this ring.
-        buttons.delete(key);
+        buttons.delete(n.id);
         if (focusIn(root) === e) focusPlot(root);
         e.remove();
       }
@@ -336,8 +410,8 @@ function unwritten(chart: Internals) {
  * cannot take. A chart takes one.
  */
 export function notes(list: readonly NoteOptions[] = []): NotesFeature {
-  let own = read(list);
-  const live = new Set<() => void>();
+  let own = follow(read(list), []);
+  const live = new Set<{ reset(): void; waiting(): Note | undefined }>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     const shut = unwritten(chart);
@@ -377,15 +451,11 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
       const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
 
-      const times = new Map<string, number>();
       const drawn = own.flatMap(n => {
-        // By its text, as a list set again holds other notes, and by how many of that text come before it.
-        const nth = (times.get(n.text) ?? 0) + 1;
-        times.set(n.text, nth);
         const axis = n.y2 === undefined ? 'y' : 'y2';
         if (!laid.axes.some(([k]) => k === axis)) return [];
         const [x, y] = [chart.xPx(n.x), chart.yPx((n.y2 ?? n.y)!, axis)];
-        return inside({ l: x, t: y, r: x, b: y }) ? [{ n, x, y, key: `${nth} ${n.text}` }] : [];
+        return inside({ l: x, t: y, r: x, b: y }) ? [{ n, x, y }] : [];
       });
       // A leader's point too, as a ring is to mark it where its text has no room.
       const rim = RADIUS + EDGE;
@@ -397,7 +467,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       const shapes: HTMLElement[] = [];
       const closed: Shut[] = [];
       const unseen: string[] = [];
-      const lines = drawn.flatMap(({ n, x, y, key }) => {
+      const lines = drawn.flatMap(({ n, x, y }) => {
         const texts = wrap(n.text, most, font.width);
         const [w, h] = [widest(texts, font.width), texts.length * high];
         const endOf = ([dx, dy, off]: Place, far = off) => {
@@ -439,7 +509,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
           }
         }
         if (!place) {
-          if (pointed(n)) closed.push({ key, text: n.text, x, y });
+          if (pointed(n)) closed.push({ n, x, y });
           else unseen.push(n.text);
           return [];
         }
@@ -501,7 +571,8 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       placed = [];
       write();
     };
-    live.add(reset);
+    const me = { reset, waiting: shut.waiting };
+    live.add(me);
     return {
       update,
       letGo() {
@@ -510,7 +581,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
         shut.close();
       },
       destroy() {
-        live.delete(reset);
+        live.delete(me);
         layer?.remove();
         shut.destroy();
       },
@@ -518,8 +589,12 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
   });
   return Object.assign(feature, {
     set(list: readonly NoteOptions[]) {
-      own = read(list);
-      for (const f of live) f();
+      const next = read(list);
+      // One set away and back within a change is still the note its button waits for.
+      const waiting = [...live].flatMap(c => c.waiting() ?? []);
+      const gone = new Map(waiting.filter(w => !own.some(n => n.id === w.id)).map(w => [w.id, w]));
+      own = follow(next, [...own, ...gone.values()]);
+      for (const c of live) c.reset();
     },
   });
 }

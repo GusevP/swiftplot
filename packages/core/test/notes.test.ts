@@ -1352,6 +1352,251 @@ test('of two notes of one text the button of the second keeps the focus while th
   expect(document.activeElement).toBe(second);
 });
 
+test('of notes of one text each keeps its button by its point and its axis, then by its order in the list', async () => {
+  const [a, b] = [
+    { ...SHUT, x: 1 },
+    { ...SHUT, x: 5 },
+  ];
+  const start = (focused: number) => {
+    const c = noted([a, b], { y2: { domain: [0, 10], label: '' }, margin: FRAME.margin });
+    buttonsOf(c.el)[focused]!.focus();
+    return { ...c, was: buttonsOf(c.el) };
+  };
+  const cases: [focused: number, list: NoteOptions[], want: (0 | 1 | undefined)[]][] = [
+    [1, [b], [1]],
+    [0, [b], [1]],
+    [0, [b, a], [1, 0]],
+    // Moved, with another that stays.
+    [0, [b, { ...a, x: 2 }], [1, 0]],
+    [
+      1,
+      [
+        { ...a, x: 2 },
+        { ...b, x: 6 },
+      ],
+      [0, 1],
+    ],
+    [0, [{ ...a, x: 7 }, a, b], [undefined, 0, 1]],
+    [0, [{ x: 1, y2: 5, text: LONG, ring: true }, a], [1, 0]],
+  ];
+  for (const [focused, list, want] of cases) {
+    const { el, n, was } = start(focused);
+    n.set(list);
+    await Promise.resolve();
+    const now = buttonsOf(el);
+    expect(now).toHaveLength(want.length);
+    for (const [i, k] of want.entries())
+      if (k === undefined) expect(was).not.toContain(now[i]);
+      else expect(now[i]).toBe(was[k]);
+    const kept = want.includes(focused as 0 | 1);
+    expect(document.activeElement).toBe(kept ? was[focused] : rootOf(el));
+  }
+  // The second moves while the first is out of the window.
+  const c = start(1);
+  c.chart.propose({ x: [3, 9] });
+  c.n.set([a, { ...b, x: 6 }]);
+  await Promise.resolve();
+  expect(document.activeElement).toBe(c.was[1]);
+  // Set away and back at once.
+  c.n.set([]);
+  c.n.set([a, { ...b, x: 6 }]);
+  await Promise.resolve();
+  expect(buttonsOf(c.el)).toEqual([c.was[1]]);
+  expect(document.activeElement).toBe(c.was[1]);
+});
+
+test('a box opened once a change is drawn stays over a placing that finds the same rings, and goes with one that does not', () => {
+  const { el, made, n } = noted([SHUT]);
+  const [button] = buttonsOf(el);
+  for (const [width, again] of [
+    [350, () => made.update({ pointer: { x: 2 } })],
+    [340, () => made.update({ focused: 'base' })],
+    [350, () => n.set([SHUT])],
+  ] as const) {
+    made.update({ width });
+    button!.blur();
+    button!.focus();
+    expect(tipOf(el)).toBe(LONG);
+    again();
+    expect(tipOf(el)).toBe(LONG);
+    expect(document.activeElement).toBe(button);
+  }
+  for (const list of [
+    [{ ...SHUT, x: 4 }],
+    [
+      { ...SHUT, x: 4 },
+      { ...SHUT, x: 8 },
+    ],
+    [
+      { ...SHUT, x: 4 },
+      { x: 8, y: 5, text: LONG },
+    ],
+  ]) {
+    n.set(list);
+    expect(tipOf(el)).toBeUndefined();
+    button!.click();
+    expect(tipOf(el)).toBe(LONG);
+  }
+});
+
+test('a press on the overlay of the app keeps the open box, and one on the plot or outside the chart closes it', async () => {
+  const { el, made } = noted([SHUT]);
+  const child = made.overlay.appendChild(document.createElement('div'));
+  child.style.cssText = 'position:absolute;left:40px;top:180px;width:40px;height:20px;pointer-events:auto';
+  const [button] = buttonsOf(el);
+  const outside = document.body.appendChild(document.createElement('div'));
+  onTestFinished(() => outside.remove());
+  for (const close of [
+    () => mouseClick(el, 60, 60),
+    () => outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })),
+    () => keys('{Escape}'),
+  ]) {
+    button!.focus();
+    await mouseClick(el, 60, 190);
+    // The browser takes the focus from the button.
+    expect(document.activeElement).not.toBe(button);
+    expect(tipOf(el)).toBe(LONG);
+    await close();
+    expect(tipOf(el)).toBeUndefined();
+  }
+  await fingerTap(el, 170, 120);
+  await expect.poll(() => tipOf(el)).toBe(LONG);
+  await fingerTap(el, 60, 190);
+  await expect.poll(() => document.activeElement).not.toBe(button);
+  expect(tipOf(el)).toBe(LONG);
+  // The keys that take the focus on from the button still close it.
+  button!.focus();
+  await mouseClick(el, 60, 190);
+  button!.focus();
+  await userEvent.tab();
+  expect(tipOf(el)).toBeUndefined();
+});
+
+describe('a text higher than the chart', () => {
+  const TALL: NoteOptions = {
+    ...SHUT,
+    text: Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join('\n'),
+  };
+  /** Whether the last line is inside the box, and so on the screen. */
+  const atEnd = (el: HTMLElement) => {
+    const box = tipBox(el)!;
+    const text = box.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(text, text.data.lastIndexOf('\n') + 1);
+    range.setEnd(text, text.data.length);
+    const [line, frame] = [range, box].map(e => e.getBoundingClientRect());
+    return line!.top >= frame!.top && line!.bottom <= frame!.bottom;
+  };
+  const devtools = (method: string, params: object) =>
+    (cdp() as unknown as { send(method: string, params: object): Promise<unknown> }).send(method, params);
+  const pagePoint = (el: HTMLElement, x: number, y: number) => {
+    const [box, frame] = [rootOf(el).getBoundingClientRect(), window.frameElement!.getBoundingClientRect()];
+    const k = frame.width / innerWidth;
+    return { x: frame.left + (box.left + x) * k, y: frame.top + (box.top + y) * k };
+  };
+
+  test('scrolls to its last line with the wheel, the pointer on the box, and closes as the pointer leaves it', async () => {
+    const clicked = vi.fn();
+    const { el, chart } = noted([TALL], { use: [zoom({ wheel: 'plain' }), onClick(clicked)] });
+    await mouse(el, 162, 120);
+    expect(tipOf(el)).toBe(TALL.text);
+    expect(atEnd(el)).toBe(false);
+    for (const y of [100, 40, 200, 120]) {
+      await mouse(el, 170, y);
+      expect(tipOf(el)).toBe(TALL.text);
+    }
+    await devtools('Input.dispatchMouseEvent', {
+      type: 'mouseWheel',
+      ...pagePoint(el, 170, 120),
+      deltaX: 0,
+      deltaY: 2000,
+    });
+    await expect.poll(() => atEnd(el)).toBe(true);
+    expect(chart.view().x).toEqual([0, 10]);
+    await mouseClick(el, 170, 60);
+    expect(tipOf(el)).toBe(TALL.text);
+    expect(atEnd(el)).toBe(true);
+    await mouseDrag(el, [170, 60], [170, 60]);
+    expect(clicked).not.toHaveBeenCalled();
+    await mouse(el, 60, 60);
+    expect(tipOf(el)).toBeUndefined();
+    await mouse(el, 170, 120);
+    expect(atEnd(el)).toBe(false);
+    // The ring under the box does not open it again.
+    await keys('{Escape}');
+    await mouse(el, 171, 120);
+    await nextFrame();
+    expect(tipOf(el)).toBeUndefined();
+  });
+
+  test('scrolls to its last line under a finger', async () => {
+    const { el } = noted([TALL], { use: [zoom()] });
+    await fingerTap(el, 170, 120);
+    await expect.poll(() => tipOf(el)).toBe(TALL.text);
+    for (let i = 0; i < 4; i++)
+      await devtools('Input.synthesizeScrollGesture', {
+        ...pagePoint(el, 170, 200),
+        yDistance: -150,
+        gestureSourceType: 'touch',
+        speed: 3000,
+      });
+    await expect.poll(() => atEnd(el)).toBe(true);
+    expect(tipOf(el)).toBe(TALL.text);
+    await fingerTap(el, 60, 60);
+    await expect.poll(() => tipOf(el)).toBeUndefined();
+  });
+
+  test('scrolls to its last line with the keys, is no tab stop, and leaves the focus on its button', async () => {
+    const { el, n } = noted([TALL, { ...SHUT, x: 8 }]);
+    const [button, next] = buttonsOf(el);
+    button!.focus();
+    const box = tipBox(el)!;
+    for (const [key, top] of [
+      ['{ArrowDown}', 40],
+      ['{ArrowUp}', 0],
+      ['{PageDown}', 0.8 * box.clientHeight],
+      ['{PageUp}', 0],
+      ['{End}', box.scrollHeight - box.clientHeight],
+      ['{Home}', 0],
+    ] as const) {
+      expect(await keys(key), key).toBe(true);
+      expect(Math.abs(box.scrollTop - top), key).toBeLessThan(1);
+    }
+    expect(await keys('{Shift>}{End}{/Shift}')).toBe(false);
+    expect(atEnd(el)).toBe(false);
+    await keys('{End}');
+    expect(atEnd(el)).toBe(true);
+    await mouseClick(el, 170, 60);
+    expect(document.activeElement).toBe(button);
+    expect([tipOf(el), atEnd(el)]).toEqual([TALL.text, true]);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(next);
+    // A text that fits takes neither the pointer nor the keys.
+    expect(tipOf(el)).toBe(LONG);
+    expect(getComputedStyle(box).pointerEvents).toBe('none');
+    expect(await keys('{ArrowDown}')).toBe(false);
+    n.set([TALL]);
+    buttonsOf(el)[0]!.focus();
+    expect(box.scrollTop).toBe(0);
+  });
+
+  test('leaves ctrl and the wheel over it to the chart', async () => {
+    const { el, chart } = noted([TALL], { use: [zoom()] });
+    buttonsOf(el)[0]!.click();
+    const { left, top } = rootOf(el).getBoundingClientRect();
+    const over = (ctrlKey: boolean) => {
+      const init = { bubbles: true, cancelable: true, clientX: left + 170, clientY: top + 60, deltaY: -100 };
+      const e = new WheelEvent('wheel', { ...init, ctrlKey });
+      tipBox(el)!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(over(false)).toBe(false);
+    expect(over(true)).toBe(true);
+    await nextFrame();
+    expect(chart.view().x[0]).toBeGreaterThan(0);
+  });
+});
+
 test('a text that has room again after a resize has no button and no open box', async () => {
   const { el, made, said } = noted([SHUT]);
   await mouse(el, 170, 120);
@@ -1412,7 +1657,7 @@ describe.each(['before', 'after'] as const)('with onClick %s the notes in use', 
   });
 
   test('a double click of such presses does not show the whole axis again', async () => {
-    const { el, chart } = clickable([SHUT]);
+    const { el, chart, clicked } = clickable([SHUT]);
     chart.propose({ x: [2.5, 7.5] });
     const send = (on: Element, type: string) =>
       on.dispatchEvent(new MouseEvent(type, { bubbles: true, composed: true, clientX: at.x, clientY: at.y }));
@@ -1426,6 +1671,27 @@ describe.each(['before', 'after'] as const)('with onClick %s the notes in use', 
     send(rootOf(el), 'dblclick');
     await twoFrames();
     expect(chart.view().x).toEqual([2.5, 7.5]);
+    const click = (from: Element, to = from) => {
+      send(from, 'pointerdown');
+      send(to, 'pointerup');
+      send(rootOf(el), 'click');
+    };
+    const [button] = buttonsOf(el);
+    clicked.mockClear();
+    for (const [first, second] of [
+      [() => click(button!, rootOf(el)), () => click(rootOf(el))],
+      [() => click(rootOf(el)), () => click(rootOf(el), button)],
+      // Let go past the chart, whose click the chart does not hear.
+      [() => send(button!, 'pointerdown'), () => click(rootOf(el))],
+    ] as const) {
+      first();
+      second();
+      send(rootOf(el), 'dblclick');
+      await twoFrames();
+      expect(chart.view().x).toEqual([2.5, 7.5]);
+      expect(clicked).toHaveBeenCalledTimes(1);
+      clicked.mockClear();
+    }
     for (let i = 0; i < 2; i++)
       for (const type of ['pointerdown', 'pointerup', 'click']) send(rootOf(el), type);
     send(rootOf(el), 'dblclick');
@@ -1579,7 +1845,7 @@ test('what stands for the texts is left out of the picture, and goes with its no
   }
   buttonsOf(el)[0]!.focus();
   expect(listening()).toBe(2);
-  n.set([SHUT]);
+  n.set([{ ...SHUT, x: 4 }]);
   expect(listening()).toBe(0);
   buttonsOf(el)[0]!.click();
   expect([tipOf(el), listening()]).toEqual([LONG, 2]);
