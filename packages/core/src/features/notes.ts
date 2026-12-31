@@ -1,5 +1,5 @@
 import { context } from '../blank.js';
-import { meets, written, type Rect } from '../labels.js';
+import { lead, meets, written, type Rect } from '../labels.js';
 import { contrast, inkOn, over, overWhite } from '../paint.js';
 import { same } from '../shared.js';
 import { fontInto, widest, type Font } from '../text.js';
@@ -13,15 +13,19 @@ export type NoteOptions = {
   x: number;
   /** The text; a line ends at `\n`, and at a word where it would be wider than 180 px or 40% of the plot. */
   text: string;
-  /** Draws a ring round the point, with the text beside it. @default false */
+  /** Draws a ring round the point, with the text beside it; the ring stays where the text has no room. @default false */
   ring?: boolean;
-  /** Draws a line from the point to the text. @default false */
+  /** Draws a line from the point, or from its ring, to the text, which then stands further off. @default false */
   leader?: boolean;
-  /** Where the text stands from the point. Left out, free text is centred on it. */
+  /**
+   * Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side
+   * tried first, before the top, the right, the left and the bottom.
+   */
   at?: 'top' | 'right' | 'bottom' | 'left';
   /**
-   * A CSS colour for the text. Left out, it is white or dark by the fill under it, and the theme's text colour where
-   * there is none. A colour whose contrast with what is under the text is below 3:1 gives way to white or dark.
+   * A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as
+   * is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose
+   * contrast with what is under it is below 3:1 gives way to white or dark.
    */
   color?: string;
 } & (
@@ -42,9 +46,31 @@ export type NotesFeature = Feature & {
 };
 
 const KEYS = ['x', 'y', 'y2', 'text', 'ring', 'leader', 'at', 'color'];
-const WAYS = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] } as const;
+/** The sides of a point, in the order they are tried. */
+const WAYS = { top: [0, -1], right: [1, 0], left: [-1, 0], bottom: [0, 1] } as const;
+const CORNERS = [
+  [1, -1],
+  [-1, -1],
+  [1, 1],
+  [-1, 1],
+] as const;
+/** The ring's radius to its outer side, its stroke, and the edge of the surface on both sides of it and of a leader. */
+const [RADIUS, PEN, EDGE] = [6, 1.5, 1];
+/** From the ring to a text beside it, and to one at the end of a leader. */
+const [NEAR, FAR] = [[4], [24, 48]];
 /** How far past the plot a point or a text may be, as one at the end of an axis can come out a rounding error past it. */
 const SLACK = 0.5;
+
+/** Which way a text stands from its point, and how far off in px: 0 and 0 where it is centred on it. */
+type Place = readonly [dx: number, dy: number, off: number];
+const pointed = (n: NoteOptions) => n.ring || n.leader;
+/** The places of a note's text, in the order they are tried. */
+const placesOf = (n: NoteOptions): Place[] => {
+  const at = n.at && WAYS[n.at];
+  if (!pointed(n)) return [[...(at ?? ([0, 0] as const)), 0]];
+  const ways = [...(at ? [at] : []), ...Object.values(WAYS), ...(n.leader ? CORNERS : [])];
+  return (n.leader ? FAR : NEAR).flatMap(d => ways.map(way => [...way, RADIUS + d] as const));
+};
 
 /** A copy of the list, each option read once, checked. */
 function read(list: readonly NoteOptions[]) {
@@ -87,9 +113,11 @@ const wrap = (text: string, most: number, width: Font['width']) =>
   });
 
 /**
- * Writes notes on the plot, for `plot()` and its `use`: each text on its point, in white or dark by the fill under
- * it with an outline in that fill's colour. One that has no room, or that meets a label or a note before it in the
- * list, is left out, as is one whose point is outside the window. Throws for a note it cannot take. A chart takes one.
+ * Writes notes on the plot, for `plot()` and its `use`: each text on its point, or beside it with a ring or a line to
+ * it, in white or dark by the fill under it with an outline in that fill's colour. A text that has no room, or that
+ * meets a label, a ring or a note before it in the list, is left out; one beside its point tries its other sides first,
+ * and keeps the side it has while it fits. A note whose point is outside the window is not drawn. Throws for a note it
+ * cannot take. A chart takes one.
  */
 export function notes(list: readonly NoteOptions[] = []): NotesFeature {
   let own = read(list);
@@ -102,6 +130,13 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
     let changed = 0;
     let handled = 0;
     let placed: unknown[] = [];
+    // Where each text beside its point stood when the chart last came to rest: a place found amid a change, by the
+    // layout before it, never gets here. A set() copies its notes, so none of them is in it.
+    let sides: ReadonlyMap<NoteOptions, Place> = new Map();
+    const remember = (next: typeof sides) =>
+      queueMicrotask(() => {
+        if (handled === changed) sides = next;
+      });
 
     const place = (laid: Laid, font: Font) => {
       const { width: W, height: H } = chart.size();
@@ -123,22 +158,68 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
       const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
 
-      const lines = own.flatMap(n => {
+      const drawn = own.flatMap(n => {
         const axis = n.y2 === undefined ? 'y' : 'y2';
         if (!laid.axes.some(([k]) => k === axis)) return [];
         const [x, y] = [chart.xPx(n.x), chart.yPx((n.y2 ?? n.y)!, axis)];
-        if (!inside({ l: x, t: y, r: x, b: y })) return [];
+        return inside({ l: x, t: y, r: x, b: y }) ? [{ n, x, y }] : [];
+      });
+      // A leader's point too, as a ring is to mark it where its text has no room.
+      const rim = RADIUS + EDGE;
+      for (const { n, x, y } of drawn)
+        if (pointed(n)) taken.push({ l: x - rim, t: y - rim, r: x + rim, b: y + rim });
+
+      const stood = new Map<NoteOptions, Place>();
+      const edges: HTMLElement[] = [];
+      const shapes: HTMLElement[] = [];
+      const lines = drawn.flatMap(({ n, x, y }) => {
         const texts = wrap(n.text, most, font.width);
         const [w, h] = [widest(texts, font.width), texts.length * high];
-        const [dx, dy] = n.at ? WAYS[n.at] : [0, 0];
-        const [l, t] = [x + ((dx - 1) * w) / 2, y + ((dy - 1) * h) / 2];
-        const box = { l, t, r: l + w, b: t + h };
-        if (!inside(box) || taken.some(b => meets(b, box))) return [];
+        const endOf = ([dx, dy, off]: Place, far = off) => {
+          const long = Math.hypot(dx, dy) || 1;
+          return [x + (dx / long) * far, y + (dy / long) * far] as const;
+        };
+        const boxOf = (place: Place) => {
+          const [ex, ey] = endOf(place);
+          const [l, t] = [ex + ((place[0] - 1) * w) / 2, ey + ((place[1] - 1) * h) / 2];
+          return { l, t, r: l + w, b: t + h };
+        };
+        const was = sides.get(n);
+        const place = [...(was ? [was] : []), ...placesOf(n)].find(p => {
+          const box = boxOf(p);
+          return inside(box) && !taken.some(b => meets(b, box));
+        });
+
+        const color = n.color && chart.color(n.color);
+        const draw = (edge: number, css: (e: HTMLElement) => void) => {
+          const e = doc.createElement('div');
+          css(e);
+          e.style.borderColor = edge ? surface : text;
+          // A colour CSS cannot read leaves the one before it, for the text below too.
+          if (color && !edge) e.style.borderColor = color;
+          (edge ? edges : shapes).push(e);
+        };
+        for (const edge of [EDGE, 0]) {
+          if (n.leader && place) {
+            const from = endOf(place, n.ring ? RADIUS : 0);
+            draw(edge, e => lead(e, [...from, ...endOf(place)], text, 'solid', 1 + 2 * edge));
+          }
+          if (n.ring) {
+            const r = RADIUS + edge;
+            draw(edge, e => {
+              e.style.cssText = `position:absolute;box-sizing:border-box;left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;border:${PEN + 2 * edge}px solid;border-radius:50%`;
+            });
+          }
+        }
+        if (!place) return [];
+        if (pointed(n)) stood.set(n, place);
+        const [dx] = place;
+        const box = boxOf(place);
+        const { l, t } = box;
         taken.push(box);
 
         const ground = groundAt(chart, l + w / 2, t + h / 2);
         const under = ground ?? surface;
-        const color = n.color && chart.color(n.color);
         const plain = (ground && ink?.(ground)) ?? text;
         return texts.map((line, i) => {
           const e = doc.createElement('div');
@@ -146,15 +227,16 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
           e.style.cssText = `position:absolute;white-space:nowrap;paint-order:stroke;left:${l}px;top:${t + i * high}px;width:${w}px;line-height:${high}px;text-align:${dx ? (dx > 0 ? 'left' : 'right') : 'center'}`;
           e.style.webkitTextStroke = `4px ${under}`;
           e.style.color = plain;
-          // A colour CSS cannot read leaves the one before it.
           if (color) e.style.color = legible(color, under) ? color : (ink?.(under) ?? text);
           return e;
         });
       });
-      if (lines.length) fontInto((layer ??= chart.layer('div', 'inset:0')).style, font);
+      remember(stood);
+      const all = [...edges, ...shapes, ...lines];
+      if (all.length) fontInto((layer ??= chart.layer('div', 'inset:0')).style, font);
       const was = layer?.children;
-      if (was?.length !== lines.length || lines.some((e, i) => !e.isEqualNode(was[i]!)))
-        layer?.replaceChildren(...lines);
+      if (was?.length !== all.length || all.some((e, i) => !e.isEqualNode(was[i]!)))
+        layer?.replaceChildren(...all);
     };
 
     const write = () => {
@@ -162,6 +244,7 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
         layer?.remove();
         layer = undefined;
         placed = [];
+        if (own.length) remember(new Map());
         return;
       }
       const laid = chart.laid();

@@ -17,15 +17,16 @@ export const CROWD = Symbol('crowd');
 export type Crowd = { slot: number; ends: number; lying: boolean; fixed: boolean; turned?: Label };
 type Crowded = Label & { [CROWD]?: Crowd };
 
-/** Makes an empty box the straight line from (x1, y1) to (x2, y2), in CSS pixels. */
+/** Makes an empty box the straight line from (x1, y1) to (x2, y2), `width` px thick about its middle, in CSS pixels. */
 export const lead = (
   line: HTMLElement,
   [x1, y1, x2, y2]: readonly [number, number, number, number],
   color: string,
   style: 'solid' | 'dashed' = 'solid',
+  width = 1,
 ) => {
   const long = Math.hypot(x2 - x1, y2 - y1);
-  line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2}px;width:${long}px;border-top:1px ${style};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+  line.style.cssText = `position:absolute;left:${(x1 + x2 - long) / 2}px;top:${(y1 + y2) / 2 - (width - 1) / 2}px;width:${long}px;border-top:${width}px ${style};transform:rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
   line.style.borderTopColor = color;
 };
 

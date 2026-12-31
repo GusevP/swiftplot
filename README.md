@@ -136,9 +136,9 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | vue-plot                       | `Plot` from `@swiftplot/vue`, Vue not counted                            |  43.7 |
 | element-line                   | `define` from `swiftplot/element` with `lineChart`                       |  80.4 |
 | element-all                    | `swiftplot/element/all`, every chart as `<swift-plot>`                   | 135.7 |
-| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 242.4 before gzip                |  99.9 |
-| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 357.4 before gzip | 144.9 |
-| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 357.4 before gzip                        | 144.9 |
+| cdn/swiftplot.js               | everything in `swiftplot`, as a module; 243.5 before gzip                | 100.4 |
+| cdn/swiftplot.charts.js        | that, `swiftplot/charts` and the element, as a module; 358.5 before gzip | 145.4 |
+| cdn/swiftplot.charts.global.js | the same as `window.swiftplot`; 358.5 before gzip                        | 145.4 |
 
 The charts of `swiftplot/charts`, each on a page that imports nothing else, measured the same way:
 
@@ -151,14 +151,14 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | pie-chart         | `pieChart`                 |  52.6 |
 | funnel-chart      | `funnelChart`              |  51.6 |
 | radial-bar-chart  | `radialBarChart`           |  50.8 |
-| radar-chart       | `radarChart`               |  51.1 |
+| radar-chart       | `radarChart`               |  51.2 |
 | heatmap-chart     | `heatmapChart`             |  53.0 |
 | histogram-chart   | `histogramChart`           |  60.8 |
 | box-plot-chart    | `boxPlotChart`             |  56.5 |
 | candlestick-chart | `candlestickChart`         |  57.1 |
 | combo-chart       | `comboChart`               |  85.6 |
-| sankey-chart      | `sankeyChart`              |  55.8 |
-| treemap-chart     | `treemapChart`             |  51.6 |
+| sankey-chart      | `sankeyChart`              |  55.9 |
+| treemap-chart     | `treemapChart`             |  51.7 |
 | sunburst-chart    | `sunburstChart`            |  51.5 |
 | line-bar-charts   | `lineChart` and `barChart` |  86.6 |
 | all-charts        | every chart                | 113.0 |

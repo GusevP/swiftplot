@@ -48,6 +48,10 @@ test.each([
   expect(said().map(e => e.textContent)).toEqual(['Low']);
   expect(() => n.set([{ x: 5, y: 5, text: '' }])).toThrow('notes[0].text takes');
   expect(said().map(e => e.textContent)).toEqual(['Low']);
+  n.set([{ x: 5, y: 5, text: 'Ring', ring: true, leader: true }]);
+  expect(said().map(e => e.textContent)).toEqual(['Ring']);
+  // The text, and the ring and the leader with an edge each.
+  expect(said()[0]!.parentElement!.childElementCount).toBe(5);
   n.set([]);
   expect(said()).toEqual([]);
   chart.destroy();

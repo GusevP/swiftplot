@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import {
   area,
@@ -17,7 +17,8 @@ import {
   tooltip,
   zone,
 } from '../src/index.js';
-import type { Internals, Mark, NoteOptions, Options } from '../src/index.js';
+import type { Chart, Internals, Mark, NoteOptions, Options } from '../src/index.js';
+import { lead } from '../src/labels.js';
 import { readOn } from '../src/marks/heatmap.js';
 import {
   atDensity,
@@ -699,6 +700,372 @@ test('a chart takes one notes()', () => {
   );
 });
 
-test('a note with a ring or a leader is taken', () => {
-  expect(noted([{ ...fine, x: 5, ring: true, leader: false }]).said()).toEqual(['a']);
+const shapesIn = (el: HTMLElement, is: (e: HTMLElement) => boolean) => {
+  const all = [...el.querySelectorAll<HTMLElement>('div')].filter(is);
+  // The edges are under every ring and leader.
+  return { edges: all.slice(0, all.length / 2), own: all.slice(all.length / 2) };
+};
+const ringsOf = (el: HTMLElement) => shapesIn(el, e => e.style.borderRadius === '50%');
+const leadersOf = (el: HTMLElement) => shapesIn(el, e => e.style.transform.startsWith('rotate'));
+const ringBox = (e: HTMLElement) =>
+  [e.style.left, e.style.top, e.style.width, e.style.height, e.style.borderTopWidth].map(parseFloat);
+/** A leader's two ends, through the middle of its thickness, and its thickness. */
+const endsOf = (e: HTMLElement) => {
+  const [l, t, w, pen] = [e.style.left, e.style.top, e.style.width, e.style.borderTopWidth].map(parseFloat);
+  const [x, y] = [l! + w! / 2, t! + (pen! - 1) / 2];
+  const a = parseFloat(e.style.transform.slice('rotate('.length));
+  const [dx, dy] = [(Math.cos(a) * w!) / 2, (Math.sin(a) * w!) / 2];
+  return [x - dx, y - dy, x + dx, y + dy, pen!];
+};
+/** Which way the text stands from the point at (x, y), and how far off its nearest side or corner is. */
+const placeOf = (el: HTMLElement, x: number, y: number, i = 0) => {
+  const [l, t, w] = boxOf(linesOf(el)[i]!) as [number, number, number];
+  const across = l + w / 2 - x;
+  const down = t + HIGH / 2 - y;
+  const [dx, dy] = [across, down].map(v => (Math.abs(v) < 0.01 ? 0 : Math.sign(v))) as [number, number];
+  const off = Math.hypot(dx && Math.abs(across) - w / 2, dy && Math.abs(down) - HIGH / 2);
+  const way = [['', 'top', 'bottom'].at(dy < 0 ? 1 : dy && 2), ['', 'right', 'left'].at(dx < 0 ? 2 : dx)];
+  return `${way.filter(Boolean).join(' ')} ${Math.round(off * 100) / 100}`;
+};
+const PEAK = { x: 5, y: 5, text: 'Peak' };
+const [xOf, yOf] = [(px: number) => (px - 20) / 30, (px: number) => 10 - (px - 20) / 20];
+
+test.each([
+  [undefined, 0, -1, 'center'],
+  ['top', 0, -1, 'center'],
+  ['right', 1, 0, 'left'],
+  ['bottom', 0, 1, 'center'],
+  ['left', -1, 0, 'right'],
+] as const)('a ring at %s has its text 4 px off, and a leader 24', (at, dx, dy, align) => {
+  const { el, lines, n } = noted([{ ...PEAK, at, ring: true }]);
+  const w = widthOf(el, 'Peak');
+  const box = (off: number) => [
+    170 + dx * off + ((dx - 1) * w) / 2,
+    120 + dy * off + ((dy - 1) * HIGH) / 2,
+    w,
+  ];
+  closeTo(boxOf(lines()[0]!), box(10));
+  expect(lines()[0]!.style.textAlign).toBe(align);
+  const { edges, own } = ringsOf(el);
+  expect(own.map(ringBox)).toEqual([[164, 114, 12, 12, 1.5]]);
+  expect(edges.map(ringBox)).toEqual([[163, 113, 14, 14, 3.5]]);
+  expect(leadersOf(el).own).toEqual([]);
+  for (const ring of [true, false]) {
+    n.set([{ ...PEAK, at, ring, leader: true }]);
+    closeTo(boxOf(lines()[0]!), box(30));
+    const start = ring ? 6 : 0;
+    const ends = [170 + dx * start, 120 + dy * start, 170 + dx * 30, 120 + dy * 30];
+    const drawn = leadersOf(el);
+    expect([drawn.own.length, drawn.edges.length]).toEqual([1, 1]);
+    closeTo(endsOf(drawn.own[0]!), [...ends, 1]);
+    closeTo(endsOf(drawn.edges[0]!), [...ends, 3]);
+    expect(ringsOf(el).own).toHaveLength(ring ? 1 : 0);
+  }
+});
+
+test.each([
+  ['the top edge', 5, 10, 'bottom 10', 'bottom 30'],
+  ['the right edge', 10, 5, 'left 10', 'left 30'],
+  ['the bottom edge', 5, 0, 'top 10', 'top 30'],
+  ['the left edge', 0, 5, 'right 10', 'right 30'],
+  ['the top left corner', 0, 10, undefined, 'bottom right 30'],
+  ['the top right corner', 10, 10, undefined, 'bottom left 30'],
+  ['the bottom right corner', 10, 0, undefined, 'top left 30'],
+  ['the bottom left corner', 0, 0, undefined, 'top right 30'],
+] as const)('on %s of the plot a text stands inside it, or its ring alone', (_, x, y, near, far) => {
+  const { el, said, n, chart } = noted([{ x, y, text: 'Peak', ring: true }], {
+    marks: [zone({ x1: 0, x2: 10, color: PALE })],
+  });
+  const [px, py] = [chart.xPx(x), chart.yPx(y)];
+  if (near) expect(placeOf(el, px, py)).toBe(near);
+  else expect(said()).toEqual([]);
+  expect(ringsOf(el).own.map(ringBox)).toEqual([[px - 6, py - 6, 12, 12, 1.5]]);
+  n.set([{ x, y, text: 'Peak', leader: true }]);
+  expect(placeOf(el, px, py)).toBe(far);
+  const [x1, y1, x2, y2] = endsOf(leadersOf(el).own[0]!) as [number, number, number, number];
+  closeTo([x1, y1, Math.hypot(x2 - x1, y2 - y1)], [px, py, 30]);
+});
+
+test('a text that a pixel is short of takes the next place, and one at the side asked for the first', () => {
+  const { el, n } = noted([{ x: 5, y: yOf(46), text: 'Peak', ring: true }]);
+  const at = (note: NoteOptions, px: number, py: number) => (n.set([note]), placeOf(el, px, py));
+  expect(placeOf(el, 170, 46)).toBe('top 10');
+  const ring = { text: 'Peak', ring: true };
+  expect(at({ ...ring, x: 5, y: yOf(45) }, 170, 45)).toBe('right 10');
+  const w = widthOf(el, 'Peak');
+  expect(at({ ...ring, x: xOf(310 - w), y: yOf(45) }, 310 - w, 45)).toBe('right 10');
+  expect(at({ ...ring, x: xOf(311 - w), y: yOf(45) }, 311 - w, 45)).toBe('left 10');
+  expect(at({ ...ring, x: 5, y: yOf(45), at: 'top' }, 170, 45)).toBe('right 10');
+  expect(at({ ...ring, x: 5, y: 5, at: 'left' }, 170, 120)).toBe('left 10');
+});
+
+test('with every side taken a leader goes to a corner, then further off, and then is not drawn', () => {
+  const w = measured(getComputedStyle(document.body).fontFamily, 'Peak');
+  const spots = (off: number) => {
+    const d = off / Math.SQRT2;
+    const [side, up] = [off + w / 2, off + HIGH / 2];
+    return [
+      [0, -up],
+      [side, 0],
+      [-side, 0],
+      [0, up],
+      ...[-1, 1].flatMap(dy => [1, -1].map(dx => [dx * (d + w / 2), dy * (d + HIGH / 2)])),
+    ].map(([dx, dy]) => ({ x: 170 + dx!, y: 120 + dy!, text: 'i' }));
+  };
+  const [near, far] = [spots(30), spots(54)];
+  const { el, made, said } = noted([{ ...PEAK, leader: true }], { marks: [labelled(near.slice(0, 4))] });
+  const place = () => placeOf(el, 170, 120);
+  expect(place()).toBe('top right 30');
+  const tries: [ReturnType<typeof spots>, string][] = [
+    [near.slice(0, 5), 'top left 30'],
+    [near.slice(0, 6), 'bottom right 30'],
+    [near.slice(0, 7), 'bottom left 30'],
+    [near, 'top 54'],
+    [[...near, far[0]!], 'right 54'],
+    [[...near, ...far.slice(0, 7)], 'bottom left 54'],
+  ];
+  for (const [labels, want] of tries) {
+    made.update({ marks: [labelled(labels)] });
+    expect(place()).toBe(want);
+  }
+  made.update({ marks: [labelled([...near, ...far])] });
+  expect(said()).toEqual([]);
+  expect([...leadersOf(el).own, ...ringsOf(el).own]).toEqual([]);
+});
+
+test("a rule's text over the point sends the text of the note to another side", () => {
+  const goal = rule({ y: 6, color: RED, text: { value: 'a long goal', align: 'center' } });
+  const { el, made } = noted([{ x: 5, y: 5.6, text: 'Peak', ring: true }], { marks: [goal] });
+  expect(placeOf(el, 170, 108)).not.toMatch('top');
+  made.update({ marks: [BASE] });
+  made.update({ marks: [goal] });
+  const [l, t, w] = boxOf(linesOf(el)[0]!) as [number, number, number];
+  const text = [...el.querySelectorAll('div')].find(
+    e => e.textContent === 'a long goal' && !e.children.length,
+  )!;
+  const [gl, gt, gw] = boxOf(text) as [number, number, number];
+  expect(l < gl + gw && gl < l + w && t < gt + HIGH && gt < t + HIGH).toBe(false);
+});
+
+test('notes on one point take its sides in list order, and the last of five is its ring', () => {
+  const five = ['a', 'b', 'c', 'd', 'e'].map(text => ({ ...PEAK, text, ring: true }));
+  const { el, said } = noted(five);
+  expect(said()).toEqual(['a', 'b', 'c', 'd']);
+  expect([0, 1, 2, 3].map(i => placeOf(el, 170, 120, i))).toEqual([
+    'top 10',
+    'right 10',
+    'left 10',
+    'bottom 10',
+  ]);
+  expect(ringsOf(el).own).toHaveLength(5);
+});
+
+test.each([{ ring: true }, { leader: true }])('the point of a later note with %j is kept clear of', shape => {
+  // Its ring reaches from 93 px down to 107, over the text at the top of the first, and past it at 87.
+  const later = (py: number): NoteOptions => ({ x: 5, y: yOf(py), text: 'b', at: 'right', ...shape });
+  const { el, said, n } = noted([{ ...PEAK, ring: true }, later(100)]);
+  expect(placeOf(el, 170, 120)).toBe('right 10');
+  n.set([{ ...PEAK, ring: true }, later(87)]);
+  expect(placeOf(el, 170, 120)).toBe('top 10');
+  n.set([{ ...PEAK, ring: true }, later(88)]);
+  expect(placeOf(el, 170, 120)).toBe('right 10');
+  n.set([{ ...PEAK, text: 'free' }, later(120)]);
+  expect(said()).toEqual(['b']);
+  n.set([
+    { ...PEAK, text: 'free' },
+    { ...later(120), x: 11 },
+  ]);
+  expect(said()).toEqual(['free']);
+});
+
+test('a ring leaves with its point, and is on the second axis with it', () => {
+  const { el, chart, made, n } = noted([{ x: 2, y: 5, text: 'Peak', ring: true, leader: true }]);
+  chart.propose({ x: [4, 8] });
+  expect([...ringsOf(el).own, ...leadersOf(el).own]).toEqual([]);
+  chart.propose(null);
+  n.set([{ x: 5, y2: 75, text: 'Peak', ring: true }]);
+  expect(ringsOf(el).own).toEqual([]);
+  made.update({ y2: { domain: [0, 100], label: '' } });
+  expect(ringBox(ringsOf(el).own[0]!)[1]).toBeCloseTo(70 - 6, 2);
+});
+
+test('a ring and a leader are in the text of the theme or in the color given, edged in the surface, whatever is under them', () => {
+  const { el, made, n, lines } = noted([{ ...PEAK, ring: true, leader: true }], {
+    marks: [zone({ x1: 0, x2: 10, color: NAVY, alpha: 1 })],
+  });
+  const inks = () =>
+    [ringsOf(el), leadersOf(el)].map(s =>
+      [s.own[0]!, s.edges[0]!].map(e => getComputedStyle(e).borderTopColor),
+    );
+  const both = (own: string, edge: string) => [
+    [rgb(own), rgb(edge)],
+    [rgb(own), rgb(edge)],
+  ];
+  expect(inks()).toEqual(both(light.text, light.surface));
+  expect(inkOf(lines()[0]!)).toEqual([rgb('#ffffff'), rgb(NAVY)]);
+  made.update({ theme: dark });
+  expect(inks()).toEqual(both(dark.text, dark.surface));
+  n.set([{ ...PEAK, ring: true, leader: true, color: NAVY }]);
+  expect(inks()).toEqual(both(NAVY, dark.surface));
+  expect(inkOf(lines()[0]!)[0]).toBe(rgb('#ffffff'));
+  n.set([{ ...PEAK, ring: true, leader: true, color: 'nope' }]);
+  expect(inks()).toEqual(both(dark.text, dark.surface));
+});
+
+/** A note whose point is at the top of the plot, so its text stands under it, and the axis that has it in the middle. */
+const HIGHEST: NoteOptions = { x: 5, y: 10, text: 'Peak', ring: true };
+const TALLER = { y: { domain: [0, 20], label: '' } } satisfies Partial<Options>;
+
+test('a text keeps its side as data and size change, and a list set afresh does not', async () => {
+  const { el, made, n } = noted([HIGHEST]);
+  expect(placeOf(el, 170, 20)).toBe('bottom 10');
+  await Promise.resolve();
+  made.update(TALLER);
+  expect(placeOf(el, 170, 120)).toBe('bottom 10');
+  await Promise.resolve();
+  made.update({ width: 440, marks: [line({ x: [0, 10], y: [1, 1], color: RED })] });
+  expect(placeOf(el, 220, 120)).toBe('bottom 10');
+  n.set([HIGHEST]);
+  expect(placeOf(el, 220, 120)).toBe('top 10');
+});
+
+test('a text keeps its side before the one asked for, and its distance', async () => {
+  const over = labelled([{ x: 170, y: 82, text: 'i' }]);
+  const sides = (
+    [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [1, -1],
+      [-1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const
+  ).map(([dx, dy]) => {
+    const [w, far] = [measured(getComputedStyle(document.body).fontFamily, 'Peak'), 30 / Math.hypot(dx, dy)];
+    return { x: 170 + dx * (far + w / 2), y: 120 + dy * (far + HIGH / 2), text: 'i' };
+  });
+  const { el, made } = noted([{ ...PEAK, at: 'top', leader: true }], { marks: [over] });
+  expect(placeOf(el, 170, 120)).toBe('right 30');
+  await Promise.resolve();
+  made.update({ marks: [BASE] });
+  expect(placeOf(el, 170, 120)).toBe('right 30');
+  made.update({ marks: [labelled([{ x: 170, y: 82, text: 'i' }, ...sides])] });
+  expect(placeOf(el, 170, 120)).toBe('top 54');
+  await Promise.resolve();
+  made.update({ marks: [BASE] });
+  expect(placeOf(el, 170, 120)).toBe('top 54');
+});
+
+test.each([
+  ['its point left the window', { x: { domain: [6, 10], label: '' } }],
+  ['its text had no room', { width: 60 }],
+  ['no marks were drawn', { hidden: ['base'] }],
+] as const)('a text forgets its side once %s', async (_, partial) => {
+  const { el, made, said } = noted([HIGHEST]);
+  await Promise.resolve();
+  made.update(partial as Partial<Options>);
+  expect(said()).toEqual([]);
+  await Promise.resolve();
+  made.update({ ...FRAME, ...TALLER, hidden: [] });
+  expect(placeOf(el, 170, 120)).toBe('top 10');
+});
+
+describe.each(['before', 'after'] as const)('with a listener %s the notes in use', order => {
+  const listened = (list: NoteOptions[], app: (c: { n: ReturnType<typeof notes>; made: Chart }) => void) => {
+    const n = notes(list);
+    let made!: Chart;
+    const listener = brush({
+      onSelect(range) {
+        if (!range) app({ n, made });
+      },
+    });
+    const c = internalsOf({
+      ...FRAME,
+      marks: [BASE],
+      use: order === 'before' ? [listener, n] : [n, listener],
+    });
+    made = c.made;
+    drag(c.el, [60, 160], [120, 160]);
+    return { ...c, n };
+  };
+
+  test('a list set amid a change stands by the layout after it', async () => {
+    const { el, made } = listened([HIGHEST], ({ n }) => n.set([HIGHEST]));
+    await Promise.resolve();
+    made.update(TALLER);
+    expect(placeOf(el, 170, 120)).toBe('top 10');
+    await Promise.resolve();
+    made.update({ width: 440 });
+    expect(placeOf(el, 220, 120)).toBe('top 10');
+  });
+
+  test('a list set and an update amid a change stand by the layout after both', async () => {
+    const { el, made } = listened([HIGHEST], c => {
+      c.n.set([HIGHEST]);
+      c.made.update({ width: 440 });
+    });
+    await Promise.resolve();
+    made.update(TALLER);
+    expect(placeOf(el, 170, 120)).toBe('top 10');
+  });
+
+  test('a list set amid a change to no size stands by the layout it comes back with', async () => {
+    const { el, made } = listened([HIGHEST], ({ n }) => n.set([HIGHEST]));
+    await Promise.resolve();
+    made.update({ width: 0, height: 0 });
+    await Promise.resolve();
+    made.update({ ...FRAME, ...TALLER });
+    expect(placeOf(el, 170, 120)).toBe('top 10');
+  });
+
+  test('a list set amid a new density stands by the layout after it', async () => {
+    const changes: (() => void)[] = [];
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      () =>
+        ({
+          addEventListener: (_type: string, f: () => void) => changes.push(f),
+          removeEventListener() {},
+        }) as unknown as MediaQueryList,
+    );
+    onTestFinished(() => void vi.restoreAllMocks());
+    const seen: string[] = [];
+    // At twice the density the chart's pixels are halved until it is laid out again: 70 px down is 35, too near the top.
+    const c = listened([{ x: 5, y: 7.5, text: 'Peak', ring: true }], ({ n }) => {
+      n.set([{ x: 5, y: 7.5, text: 'Peak', ring: true }]);
+      seen.push(placeOf(c.el, 85, 35));
+    });
+    expect(placeOf(c.el, 170, 70)).toBe('top 10');
+    await Promise.resolve();
+    atDensity(devicePixelRatio * 2, () => {
+      for (const f of changes.splice(0)) f();
+    });
+    expect(seen).toEqual(['right 10']);
+    expect(placeOf(c.el, 170, 70)).toBe('top 10');
+    await Promise.resolve();
+    c.made.update({ width: 440 });
+    expect(placeOf(c.el, 220, 70)).toBe('top 10');
+  });
+
+  test('an update amid a change that undoes it moves no text to another side', async () => {
+    const seen: string[] = [];
+    const c = listened([{ ...PEAK, ring: true }], ({ made }) => {
+      made.update({ y: { domain: [0, 5], label: '' } });
+      seen.push(placeOf(c.el, 170, 20));
+    });
+    await Promise.resolve();
+    c.made.update({ width: 440 });
+    expect(seen).toEqual(['bottom 10']);
+    expect(placeOf(c.el, 220, 120)).toBe('top 10');
+  });
+});
+
+test('a leader of the default width is written as before it took one', () => {
+  const e = document.createElement('div');
+  lead(e, [0.1, 0.2, 30.3, 40.7], RED);
+  const long = Math.hypot(30.3 - 0.1, 40.7 - 0.2);
+  const was = document.createElement('div');
+  was.style.cssText = `position:absolute;left:${(0.1 + 30.3 - long) / 2}px;top:${(0.2 + 40.7) / 2}px;width:${long}px;border-top:1px solid;transform:rotate(${Math.atan2(40.7 - 0.2, 30.3 - 0.1)}rad)`;
+  was.style.borderTopColor = RED;
+  expect(e.outerHTML).toBe(was.outerHTML);
 });
