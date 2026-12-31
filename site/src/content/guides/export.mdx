@@ -8,7 +8,7 @@ order: 15
 
 `toBlob(target, options?)` from `swiftplot` resolves a PNG `Blob` of the chart as it shows: its marks, on the canvas
 and on WebGL, the axis text, turned as shown when `rotate` turns it, labels, rules, notes, the legend and the names at the ends of lines. The tooltip, the crosshair, the keyboard ring, the data
-table, a brush's selection and your own nodes in the overlay are left out, and so is a navigator, whose room the plot takes. A note whose text has no room is its ring alone, without the box that shows the text on the page. The picture is taken in the call, so a change made after it
+table, a brush's selection and your own nodes in the overlay are left out, and so is a navigator, whose room the plot takes. A note with `ring` or `leader` whose text has no room in the picture is a ring alone, without the box that shows the text on the page, and free text with no room there is left out. The picture is taken in the call, so a change made after it
 does not show.
 
 - `scale` is pixels of the picture per CSS pixel, by default the window's `devicePixelRatio`: `scale: 2` gives twice

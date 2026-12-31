@@ -229,7 +229,8 @@ Without the import a chart given `notes` throws and names the line to add. In Re
 | `color`  | a CSS colour for the text, the ring and the line. Left out, they follow [the theme and the fill](/guides/themes-and-colours#text-on-a-fill) |
 
 Nine charts take `notes`: line, area, bar, scatter, combo, histogram, box plot, candlestick and heatmap. On bars lying down
-`x` is the number and `y` the category, and on a heatmap both can be categories. On stacked areas and bars, `y` is a height in the stack.
+`x` is the number and `y` the category, and on a heatmap both can be categories. On stacked areas and
+upright stacked bars `y` is a height in the stack, and on stacked bars lying down `x` is the place along the stack.
 
 A note never widens an axis. One whose point is out of view, as after a zoom, is not drawn, and comes back with its point.
 A category that is not on the axis draws nothing.

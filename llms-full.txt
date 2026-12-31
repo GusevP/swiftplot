@@ -1007,7 +1007,7 @@ const notes = [{ x: '2026-11-02', y: 240, text: 'Launch', ring: true }];
 export const Visits = ({ rows }: { rows: { day: string; visits: number }[] }) => <LineChart data={rows} notes={notes} />;
 ```
 
-- `x` and `y` are values of the axes, not pixels; `y2` in place of `y` is the second axis. On stacked areas and bars `y` is a height in the stack.
+- `x` and `y` are values of the axes, not pixels; `y2` in place of `y` is the second axis. On stacked areas and upright stacked bars `y` is a height in the stack; on stacked bars with `horizontal: true` `y` is still the category and `x` the place along the stack.
 - `at` is the side tried first. With `ring` or `leader` the text takes another side where it does not fit there, so do not write code that needs an exact
   place: it differs on a phone, and may change between versions. Notes keep clear of each other, the values on bars and the text of rules and zones, not of
   lines, dots, bars or candles.
