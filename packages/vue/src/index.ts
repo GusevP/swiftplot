@@ -326,6 +326,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   navigator: flag,
   ...plotProps(),
   font: null,
+  notes: null,
   defaults: bool,
   animate: flag,
   crosshair: bool,

@@ -10,6 +10,8 @@ import {
   heatmapChart,
   histogramChart,
   lineChart,
+  mount,
+  mountBare,
   scatterChart,
   type BoxPlotChartProps,
   type CandlestickChartProps,
@@ -17,10 +19,20 @@ import {
   type HistogramChartProps,
   type LineChartProps,
   type Note,
+  type PlotOptions,
 } from '../src/charts/index.js';
 import { notesOn } from '../src/charts/noted.js';
 import { define } from '../src/element/index.js';
-import { plot, sequential } from '../src/index.js';
+import {
+  bar as bars,
+  line as lines,
+  loupe,
+  notes as notesFeature,
+  plot,
+  sequential,
+  time,
+  zoom,
+} from '../src/index.js';
 import '../src/endText.js';
 import '../src/notes.js';
 import type { Internals, Options } from '../src/types.js';
@@ -759,6 +771,319 @@ test('<swift-plot> keeps the notes over a change of kind, from a line chart to a
     else expect(place()).toBeLessThan(low - 50);
   }
   expect(failed).not.toHaveBeenCalled();
+});
+
+/** The options of a mount() over 0 to 4 across and 0 to 20 up. */
+const plotted = (own: object = {}): PlotOptions => ({
+  width: 400,
+  height: 300,
+  margin: ZERO,
+  animate: false,
+  x: { domain: [0, 4], label: '' },
+  y: { domain: [0, 20], label: '' },
+  marks: [lines({ key: 'a', x: [0, 4], y: [1, 1], color: '#2563eb', label: 'a' })],
+  ...own,
+});
+const mounted = (own: object = {}) => {
+  const el = uiHost();
+  const c = mount(el, plotted(own));
+  return { el, c, on: () => internalsOf(c), update: (props: object) => c.update(props) };
+};
+const at = (text: string, more: object = {}) => ({ x: 2, y: 12, text, ...more });
+/** A word wider than the plot, whose note has room on no side of its ring. */
+const WIDE = 'Donaudampfschifffahrtsgesellschaft'.repeat(3);
+const buttonsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('button[aria-label]')];
+const opened = (el: HTMLElement) =>
+  [...el.querySelectorAll<HTMLElement>('div[aria-hidden=true]')].find(
+    e => e.style.zIndex === '100' && e.style.display !== 'none',
+  )?.textContent;
+
+test.each([
+  ['with none in use', () => ({})],
+  ['with an empty notes() in use', () => ({ use: [zoom(), notesFeature()] })],
+  [
+    'with a notes() in use that kinds.ts does not know',
+    () => {
+      const own = notesFeature();
+      return { use: [zoom(), (chart: Internals) => own(chart)] };
+    },
+  ],
+  ['with no defaults', () => ({ defaults: false })],
+])('mount() %s adds, changes, refuses and removes notes on the same chart', async (_, own) => {
+  const { el, c, on, update } = mounted({ use: [zoom()], ...own() });
+  const { chart } = c;
+  await zoomIn(el);
+  const window = JSON.stringify(on().view());
+  update({ notes: [at('Here')] });
+  expect(said(el)).toEqual(['Here']);
+  expect(off(el, on(), 2, 12)).toEqual([0, 0]);
+  update({ notes: [at('There', { ring: true, leader: null })] });
+  expect(said(el)).toEqual(['There']);
+  for (const [wrong, message] of [
+    ['Here', 'notes takes a list of notes'],
+    [false, 'notes takes a list of notes'],
+    [[at('')], 'notes[0].text takes a string that is not empty'],
+    [[at('Here'), at('Here', { x: '2' })], 'notes[1].x takes a number'],
+    [[at('Here', { y: new Date(0) })], 'notes[0].y takes a number'],
+    [[at('Here', { y2: 1 })], 'notes[0] takes one of y and y2'],
+    [[at('Here', { dx: 1 })], 'notes[0].dx is not an option'],
+  ] as const) {
+    expect(() => mount(host(), plotted({ notes: wrong }))).toThrow(`mount: ${message}`);
+    expect(() => update({ notes: wrong, height: 200 })).toThrow(`mount: ${message}`);
+    expect(said(el)).toEqual(['There']);
+    expect(ringsOf(el)).toHaveLength(1);
+  }
+  for (const none of [[], [at('Here')], null, [at('Here')], undefined]) {
+    update({ notes: none });
+    expect(said(el)).toEqual(none?.length ? ['Here'] : []);
+    expect(ringsOf(el)).toHaveLength(0);
+  }
+  expect(c.chart).toBe(chart);
+  expect(JSON.stringify(on().view())).toBe(window);
+  c.destroy();
+  expect(el.childElementCount).toBe(0);
+});
+
+test('the notes of mount() stand in place of those of a notes() in use, which come back with what it was set to meanwhile', () => {
+  const n = notesFeature([at('Own')]);
+  const { el, c, update } = mounted({ use: [n], notes: [at('Prop')] });
+  const { chart } = c;
+  expect(said(el)).toEqual(['Prop']);
+  n.set([at('Later')]);
+  expect(said(el)).toEqual(['Prop']);
+  update({ notes: [] });
+  expect(said(el)).toEqual([]);
+  update({ notes: undefined });
+  expect(said(el)).toEqual(['Later']);
+  n.set([at('Last')]);
+  expect(said(el)).toEqual(['Last']);
+  update({ notes: [at('Prop')] });
+  expect(said(el)).toEqual(['Prop']);
+  // A new set of features makes the plot anew, with the list over the one in use.
+  update({ tooltip: false });
+  expect(c.chart).not.toBe(chart);
+  expect(said(el)).toEqual(['Prop']);
+  update({ notes: null });
+  expect(said(el)).toEqual(['Last']);
+});
+
+test('the notes prop of one of two charts with one notes() is written on that chart alone', () => {
+  const n = notesFeature([at('Own', { ring: true })]);
+  const [a, b] = [mounted({ use: [n] }), mounted({ use: [n] })];
+  const both = () => [said(a.el), said(b.el)];
+  expect(both()).toEqual([['Own'], ['Own']]);
+  a.update({ notes: [at('Prop')] });
+  expect(both()).toEqual([['Prop'], ['Own']]);
+  expect([a, b].map(({ el }) => ringsOf(el).length)).toEqual([0, 1]);
+  n.set([at('Later')]);
+  expect(both()).toEqual([['Prop'], ['Later']]);
+  b.update({ height: 200 });
+  a.update({ notes: undefined });
+  expect(both()).toEqual([['Later'], ['Later']]);
+  b.update({ notes: [at('Prop')] });
+  a.c.destroy();
+  n.set([at('Last')]);
+  expect(said(b.el)).toEqual(['Prop']);
+  b.update({ notes: undefined });
+  expect(said(b.el)).toEqual(['Last']);
+});
+
+test('notes over those of a spec() given alike leave the ones of its other charts at their own points', () => {
+  const data = rows.map(({ x, a }) => ({ d: `2024-01-0${x + 1}`, a }));
+  const spec = line.spec({
+    ...FRAME,
+    data,
+    x: 'd',
+    y: 'a',
+    yAxis: { domain: [0, 20] },
+    notes: [{ x: day, y: 12, text: 'Day' }],
+  });
+  const [ea, eb] = [host(), host()];
+  const [a, b] = [ea, eb].map(el => mount(el, spec as PlotOptions));
+  expect([said(ea), said(eb)]).toEqual([['Day'], ['Day']]);
+  const later = day + DAY / 2;
+  a!.update({ notes: [{ x: later, y: 12, text: 'Day' }] });
+  expect(off(ea, internalsOf(a!), later, 12)).toEqual([0, 0]);
+  b!.update({ height: 200 });
+  expect(off(eb, internalsOf(b!), day, 12)).toEqual([0, 0]);
+  a!.update({ notes: undefined });
+  expect(off(ea, internalsOf(a!), day, 12)).toEqual([0, 0]);
+
+  // The same words on both: the time of a day, which is the third slot of the bars and far outside the window of the prop.
+  const note = { x: day, y: 5, text: 'Slot' };
+  const banded = bar.spec({ ...FRAME, data, x: 'd', y: 'a', notes: [note] });
+  const [ec, ed] = [host(), host()];
+  const [c, d] = [ec, ed].map(el => mount(el, banded as PlotOptions));
+  c!.update({ notes: [note] });
+  d!.update({ height: 200 });
+  expect(said(ec)).toEqual([]);
+  expect(off(ed, internalsOf(d!), 2, 5)).toEqual([0, 0]);
+  c!.update({ notes: undefined });
+  expect(off(ec, internalsOf(c!), 2, 5)).toEqual([0, 0]);
+});
+
+test.each([
+  ['alone', () => ({})],
+  ['over a notes() in use', () => ({ use: [notesFeature([at('Own')])] })],
+])(
+  'a list of mount() made anew, %s, keeps the side of a note, beside one that is edited too',
+  async (_, own) => {
+    const { el, update } = mounted(own());
+    const props = (up: number, text = 'Low') => ({
+      y: { domain: [0, up], label: '' },
+      notes: [{ ...HIGH }, { x: 1, y: 5, text }],
+    });
+    update(props(20));
+    expect(sideOf(el)).toBe('right');
+    await nextFrame();
+    for (const up of [40, 60]) {
+      update(props(up));
+      expect(sideOf(el)).toBe('right');
+      await nextFrame();
+    }
+    const [was] = linesOf(el);
+    update({ notes: props(60).notes });
+    expect(linesOf(el)[0]).toBe(was);
+    update(props(60, 'Lower'));
+    expect(said(el)).toEqual(['High', 'Lower']);
+    expect(sideOf(el)).toBe('right');
+  },
+);
+
+test.each([
+  ['alone', () => ({})],
+  ['over a notes() in use', () => ({ use: [notesFeature([at('Own')])] })],
+])('a list of mount() made anew, %s, keeps the open box, the button and its focus', async (_, own) => {
+  const { el, update } = mounted(own());
+  const list = (more: object[] = []) => ({ notes: [at(WIDE, { ring: true }), ...more] });
+  update(list());
+  const [button] = buttonsOf(el);
+  button!.focus();
+  expect(opened(el)).toBe(WIDE);
+  update(list());
+  await nextFrame();
+  expect(opened(el)).toBe(WIDE);
+  expect(() => update({ notes: [at('')] })).toThrow('mount: notes[0].text');
+  expect(() => update({ ...list([{ x: 1, y: 5, text: 'New' }]), reach: -1 })).toThrow('reach takes');
+  expect(opened(el)).toBe(WIDE);
+  update(list([{ x: 1, y: 5, text: 'New' }]));
+  await nextFrame();
+  expect(buttonsOf(el)).toEqual([button]);
+  expect(document.activeElement).toBe(button);
+});
+
+test('a button keeps its focus as its note goes from a notes() in use to the prop and back, also where set() gave it meanwhile', async () => {
+  const shut = at(WIDE, { ring: true });
+  const n = notesFeature([shut]);
+  const { el, update } = mounted({ use: [n] });
+  const [button] = buttonsOf(el);
+  const kept = async () => {
+    await nextFrame();
+    expect(buttonsOf(el)).toEqual([button]);
+    expect(document.activeElement).toBe(button);
+  };
+  button!.focus();
+  update({ notes: [{ ...shut }] });
+  await kept();
+  update({ notes: undefined });
+  await kept();
+  update({ notes: [{ ...shut }] });
+  n.set([]);
+  await kept();
+  n.set([shut]);
+  update({ notes: undefined });
+  await kept();
+});
+
+test('an update of mount() that is refused or whose drawing throws leaves the notes as they were', () => {
+  const n = notesFeature([at('Own')]);
+  const format = () => {
+    throw new Error('no format');
+  };
+  for (const use of [[], [n]]) {
+    const { el, c, update } = mounted({ use, notes: [at('Before')] });
+    const { chart } = c;
+    for (const [own, message] of [
+      [{ reach: -1 }, 'reach takes'],
+      [{ loupe: 1 }, 'loupe takes'],
+      [{ font: { size: -1 } }, 'font: size takes'],
+      [{ sync: 1 }, 'sync takes'],
+    ] as const) {
+      expect(() => update({ notes: [at('After')], ...own })).toThrow(message);
+      expect(said(el)).toEqual(['Before']);
+    }
+    expect(c.chart).toBe(chart);
+    for (const more of [{}, { tooltip: false }]) {
+      const y = { domain: [0, 20], label: '', format };
+      expect(() => update({ notes: [at('After')], y, ...more })).toThrow('no format');
+      expect(said(el)).toEqual(['Before']);
+    }
+    update({ notes: undefined });
+    expect(said(el)).toEqual(use.length ? ['Own'] : []);
+  }
+});
+
+test("mount() reads the points of its notes in the marks' space, and draws none that has no place there", () => {
+  const { el, on, update } = mounted();
+  update({
+    notes: [
+      { x: 1, y2: 5, text: 'Second' },
+      { x: Number.NaN, y: 1, text: 'Lost' },
+      { x: 9, y: 1, text: 'Out' },
+    ],
+  });
+  expect(said(el)).toEqual([]);
+  update({
+    y2: { domain: [0, 10], label: '' },
+    marks: [...plotted().marks, lines({ x: [0, 4], y: [1, 2], yAxis: 'y2', color: 'red' })],
+  });
+  expect(said(el)).toEqual(['Second']);
+  expect(off(el, on(), 1, 5, 'y2')).toEqual([0, 0]);
+  update({
+    y2: undefined,
+    marks: plotted().marks,
+    x: time({ label: '', domain: [day, day + DAY] }),
+    notes: [{ x: day + DAY / 2, y: 5, text: 'Noon' }],
+  });
+  expect(off(el, on(), day + DAY / 2, 5)).toEqual([0, 0]);
+  update({ marks: [] });
+  expect(said(el)).toEqual([]);
+  const polar = mounted({ frame: 'polar', x: undefined, y: undefined, marks: [], notes: [at('Here')] });
+  expect(said(polar.el)).toEqual([]);
+});
+
+test('mount() with a loupe beside its notes writes on a fill in white', () => {
+  const fill = bars({ x1: [0], x2: [4], y: [20], color: '#1e3a8a' });
+  const { el } = mounted({ marks: [fill], use: [loupe()], notes: [at('Here')] });
+  expect(linesOf(el)[0]!.style.color).toBe('rgb(255, 255, 255)');
+});
+
+test('mountBare() has no notes prop, and writes those of a notes() in use', () => {
+  const el = host();
+  const n = notesFeature([at('Own')]);
+  const c = mountBare(el, { ...plotted({ animate: undefined }), use: [n], notes: [at('Prop')] } as never);
+  expect(said(el)).toEqual(['Own']);
+  c.update({ notes: 'wrong' } as never);
+  expect(said(el)).toEqual(['Own']);
+  n.set([at('Later')]);
+  expect(said(el)).toEqual(['Later']);
+});
+
+test("types: mount() takes in `notes` numbers of the marks' space, and mountBare() has no such option", () => {
+  const taken: PlotOptions['notes'][] = [
+    [
+      { x: 1, y: 1, text: 'a', ring: true },
+      { x: 1, y2: 1, text: 'a' },
+    ],
+    // @ts-expect-error -- a category has no place in the marks' space
+    [{ x: 'a', y: 1, text: 'a' }],
+    // @ts-expect-error -- one of y and y2
+    [{ x: 1, y: 1, y2: 1, text: 'a' }],
+  ];
+  expect(taken).toHaveLength(3);
+  // @ts-expect-error -- it takes notes() in use
+  const bare: Parameters<typeof mountBare>[1] = { marks: [], notes: [] };
+  expect(bare.marks).toEqual([]);
 });
 
 test('types: a Note takes a date or a category, and one of y and y2', () => {

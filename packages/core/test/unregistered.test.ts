@@ -19,7 +19,17 @@ import {
 } from '../src/charts/index.js';
 import { define } from '../src/element/index.js';
 import type { Geometry, geometryOf as GeometryOf } from '../src/geometry.js';
-import { line, linked, loupe, navigator, onLayout, plot, sync, time } from '../src/index.js';
+import {
+  line,
+  linked,
+  loupe,
+  navigator,
+  notes as notesIn,
+  onLayout,
+  plot,
+  sync,
+  time,
+} from '../src/index.js';
 import { captures } from '../src/chart.js';
 import type { Hover, Internals, Layout } from '../src/types.js';
 import {
@@ -131,15 +141,17 @@ const explicit = () => ({
 });
 
 test('a feature in use needs no import, but the prop beside it does', () => {
-  for (const [prop, feature, find] of [
-    ['loupe', () => loupe(CORNER), (el: HTMLElement) => shows(loupeBox(el))],
-    ['navigator', () => navigator(), (el: HTMLElement) => !!stripOf(el)],
+  const noted = [{ x: 1, y: 0.2, text: 'Own' }];
+  for (const [prop, given, feature, find] of [
+    ['loupe', true, () => loupe(CORNER), (el: HTMLElement) => shows(loupeBox(el))],
+    ['navigator', true, () => navigator(), (el: HTMLElement) => !!stripOf(el)],
+    ['notes', noted, () => notesIn(noted), (el: HTMLElement) => el.textContent!.includes('Own')],
   ] as const) {
     const el = host();
     mount(el, { ...explicit(), use: [feature()] });
     hover(el, 200, 150);
     expect(find(el), prop).toBe(true);
-    expect(messageOf(() => mount(host(), { ...explicit(), [prop]: true, use: [feature()] }))).toBe(
+    expect(messageOf(() => mount(host(), { ...explicit(), [prop]: given, use: [feature()] }))).toBe(
       refusal('mount', prop),
     );
   }
@@ -227,8 +239,8 @@ const IMPORTED: [
   ['loupe', 'loupe', true, door => door !== 'mountBare()'],
   ['navigator', 'navigator', { height: 50 }, door => door !== 'mountBare()'],
   ['text', 'text', true, (_, name) => name === 'lineChart'],
-  ['notes', 'notes', [], (_, name) => name === 'lineChart'],
-  ['notes', 'notes', [{ x: Date.UTC(2024, 0, 2), y: 2, text: 'a' }], (_, name) => name === 'lineChart'],
+  ['notes', 'notes', [], door => door !== 'mountBare()'],
+  ['notes', 'notes', [{ x: Date.UTC(2024, 0, 2), y: 2, text: 'a' }], door => door !== 'mountBare()'],
 ];
 
 test.each(
@@ -543,7 +555,29 @@ test('swiftplot/notes loaded after a chart gives it its notes from an update tha
     const made = (chart as unknown as typeof lineChart)(at, { ...own, ...ROOMY } as never);
     return { at, made, before: made.chart, notes: [{ ...point, text: 'Late' }] };
   });
+  const two = [...explicit().marks, line({ key: 'b', label: 'b', x: [0, 2], y: [0.9, 0.9], color: 'blue' })];
+  const plotted = [[], [notesIn([{ x: 1, y: 0.2, text: 'Own' }])]].map(use => {
+    const at = uiHost();
+    const made = mount(at, { ...explicit(), marks: two, hidden: ['a'], use });
+    const late = { notes: [{ x: 1, y: 0.2, text: 'Late' }] };
+    expect(() => made.update(late)).toThrow(refusal('mount', 'notes'));
+    expect(at.textContent!.includes('Own')).toBe(!!use.length);
+    return { at, made, before: made.chart, late, use };
+  });
   await import('../src/notes.js');
+  for (const { at, made, before, late, use } of plotted) {
+    expect(made.chart).toBe(before);
+    made.update(late);
+    const { chart } = made;
+    expect(chart).not.toBe(before);
+    expect((captures.get(chart as never)!() as Internals).hidden()).toEqual(['a']);
+    expect(at.textContent).toContain('Late');
+    expect(at.textContent).not.toContain('Own');
+    made.update({ notes: undefined });
+    expect(at.textContent!.includes('Own')).toBe(!!use.length);
+    expect(at.textContent).not.toContain('Late');
+    expect(made.chart).toBe(chart);
+  }
   for (const { at, made, before, notes } of others) {
     made.update({ notes } as never);
     expect(made.chart).not.toBe(before);

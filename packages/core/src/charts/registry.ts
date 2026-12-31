@@ -2,7 +2,7 @@ import type { geometries } from '../features/geometry.js';
 import type { linked, relayed } from '../features/linked.js';
 import type { loupeOf } from '../features/loupe.js';
 import type { navigatorOf } from '../features/navigator.js';
-import type { notesOn } from './noted.js';
+import type { notesOn, notesOver } from './noted.js';
 import type { textAtEnds } from './xyNames.js';
 
 /**
@@ -14,6 +14,7 @@ export const registry: {
   loupe?: typeof loupeOf;
   navigator?: typeof navigatorOf;
   notes?: typeof notesOn;
+  notesOver?: typeof notesOver;
   text?: typeof textAtEnds;
   geometry?: typeof geometries;
   linked?: { linked: typeof linked; relayed: typeof relayed };

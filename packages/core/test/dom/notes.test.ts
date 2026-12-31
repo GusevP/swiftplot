@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { barChart, comboChart, lineChart } from '../../src/charts/index.js';
+import { barChart, comboChart, lineChart, mount } from '../../src/charts/index.js';
 import { bar, dark, notes, plot } from '../../src/index.js';
 import '../../src/notes.js';
 import { contextMock, errors, KeptContext, MockContext } from './errors.js';
@@ -98,6 +98,43 @@ test.each([
     c.update({ notes: [] });
     expect(el.textContent).not.toContain('Low');
     c.destroy();
+    expect(seen).toEqual([]);
+  },
+);
+
+test.each([
+  ['no canvas', () => {}],
+  ['a canvas mock that answers everything', () => standIn()],
+  ['a canvas mock that reads back no colour', () => standIn(MockContext)],
+  ['a canvas mock that keeps the colours it is given', () => standIn(KeptContext)],
+] as const)(
+  'with %s, the notes of mount() are written, changed, refused and taken away, alone and over a notes() in use',
+  (_, given) => {
+    given();
+    const seen = errors();
+    for (const use of [[], [notes([{ x: 5, y: 5, text: 'Own' }])]]) {
+      const el = document.body.appendChild(document.createElement('div'));
+      const c = mount(el, {
+        width: 300,
+        height: 200,
+        animate: false,
+        x: { domain: [0, 10], label: '' },
+        y: { domain: [0, 10], label: '' },
+        marks: [bar({ x1: [2], x2: [8], y: [9], color: '#1e3a8a' })],
+        use,
+        notes: [{ x: 5, y: 5, text: 'Peak' }],
+      });
+      const said = () => ['Own', 'Peak', 'Low'].filter(t => el.textContent!.includes(t));
+      expect(said()).toEqual(['Peak']);
+      c.update({ notes: [{ x: 5, y: 5, text: 'Low', ring: true }] });
+      expect(said()).toEqual(['Low']);
+      expect(() => c.update({ notes: [{ x: 5, y: 5, text: '' }] })).toThrow('mount: notes[0].text takes');
+      expect(said()).toEqual(['Low']);
+      c.update({ notes: undefined });
+      expect(said()).toEqual(use.length ? ['Own'] : []);
+      c.destroy();
+      expect(el.childElementCount).toBe(0);
+    }
     expect(seen).toEqual([]);
   },
 );

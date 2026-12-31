@@ -451,13 +451,49 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
   return Object.assign(feature, { set: (list: readonly NoteOptions[]) => set(read(list)) });
 }
 
+/** These notes, then those of `more` that are not among them. */
+const joined = (list: Note[], more: Note[]) => [
+  ...list,
+  ...new Map(more.filter(m => !list.some(n => n.id === m.id)).map(m => [m.id, m])).values(),
+];
+
+const overs = new WeakMap<Internals, Keyed[] | undefined>();
+const relays = new WeakMap<Internals, () => void>();
+/** Lays a list over the notes() of the chart it is on, for that chart alone, or takes it off with none; put before it in `use`. */
+export function laying() {
+  let list: Keyed[] | undefined;
+  let on: Internals | undefined;
+  const feature: Feature = chart => {
+    overs.set((on = chart), list);
+    return { destroy() {} };
+  };
+  return {
+    feature,
+    set(next: Keyed[] | undefined) {
+      list = next;
+      if (!on) return;
+      overs.set(on, next);
+      relays.get(on)?.();
+    },
+  };
+}
+
 /** The feature of notes(), and what gives it another list, both of notes that are checked. */
 export function noting(list: Keyed[]) {
   let own = follow(list, []);
-  const live = new Set<{ reset(): void; waiting(): Note | undefined }>();
+  /** `known` gives the notes a chart has beside `own`: those laid over it, and the one whose button waits. */
+  const live = new Set<{ renew(): void; known(): Note[] }>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     const shut = unwritten(chart);
+    let given: Note[] | undefined;
+    const known = () => [...(given ?? []), ...[shut.waiting() ?? []].flat()];
+    const take = () => {
+      const next = overs.get(chart);
+      // Without their keys, by which follow() would write to the notes that other charts have too.
+      given = next && follow(next, joined(given ?? own.map(n => ({ ...n, key: undefined })), known()));
+    };
+    take();
     let layer: HTMLElement | undefined;
     // Every letGo() is numbered. The two differ until the microtask of an update() that came after the last letGo() has
     // run, and while they do each update() places the notes: a letGo() that got no update() waits for one.
@@ -494,7 +530,7 @@ export function noting(list: Keyed[]) {
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
       const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
 
-      const drawn = own.flatMap(n => {
+      const drawn = (given ?? own).flatMap(n => {
         const axis = n.y2 === undefined ? 'y' : 'y2';
         if (!laid.axes.some(([k]) => k === axis)) return [];
         const [x, y] = [chart.xPx(n.x), chart.yPx((n.y2 ?? n.y)!, axis)];
@@ -583,11 +619,12 @@ export function noting(list: Keyed[]) {
     };
 
     const write = () => {
-      if (!own.length || !chart.marks().length) {
+      const { length } = given ?? own;
+      if (!length || !chart.marks().length) {
         layer?.remove();
         layer = undefined;
         placed = [];
-        if (shut.put([], [], true) || own.length) remember(new WeakMap());
+        if (shut.put([], [], true) || length) remember(new WeakMap());
         return;
       }
       const laid = chart.laid();
@@ -614,8 +651,12 @@ export function noting(list: Keyed[]) {
       placed = [];
       write();
     };
-    const me = { reset, waiting: shut.waiting };
+    const me = { renew: () => given || reset(), known };
     live.add(me);
+    relays.set(chart, () => {
+      take();
+      reset();
+    });
     return {
       update,
       letGo() {
@@ -625,6 +666,7 @@ export function noting(list: Keyed[]) {
       },
       destroy() {
         live.delete(me);
+        relays.delete(chart);
         layer?.remove();
         shut.destroy();
       },
@@ -634,10 +676,14 @@ export function noting(list: Keyed[]) {
     feature,
     set: (next: Keyed[]) => {
       // One set away and back within a change is still the note its button waits for.
-      const waiting = [...live].flatMap(c => c.waiting() ?? []);
-      const gone = new Map(waiting.filter(w => !own.some(n => n.id === w.id)).map(w => [w.id, w]));
-      own = follow(next, [...own, ...gone.values()]);
-      for (const c of live) c.reset();
+      own = follow(
+        next,
+        joined(
+          own,
+          [...live].flatMap(c => c.known()),
+        ),
+      );
+      for (const c of live) c.renew();
     },
   };
 }

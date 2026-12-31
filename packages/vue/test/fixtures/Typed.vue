@@ -152,6 +152,9 @@ const hosts = [
   <ComboChart :data="rows" x="date" lines="api" text />
   <LineChart :data="rows" x="date" y="api" navigator />
   <Plot :marks="[]" :navigator="{ height: 24 }" />
+  <Plot :marks="[]" :notes="[{ x: 1, y: 1, text: 'a', ring: true }]" />
+  <!-- @vue-expect-error a category has no place in the marks' space -->
+  <Plot :marks="[]" :notes="[{ x: 'a', y: 1, text: 'a' }]" />
   <!-- @vue-expect-error a height is a number -->
   <LineChart :data="rows" x="date" y="api" :navigator="{ height: '24px' }" />
   <!-- @vue-expect-error a pie has no axes -->

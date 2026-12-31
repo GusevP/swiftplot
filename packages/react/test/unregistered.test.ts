@@ -18,6 +18,7 @@ test.each([
   ['navigator', 'lineChart', LineChart, { data: [1, 3, 2] }, true, false],
   ['navigator', 'mount', Plot, { marks }, true, false],
   ['notes', 'lineChart', LineChart, { data: [1, 3, 2] }, [{ x: 1, y: 2, text: 'a' }], null],
+  ['notes', 'mount', Plot, { marks }, [{ x: 1, y: 0.5, text: 'a' }], null],
   ['text', 'lineChart', LineChart, { data: [1, 3, 2] }, true, false],
   ['text', 'areaChart', AreaChart, { data: [1, 3, 2] }, true, false],
 ] as const)(
