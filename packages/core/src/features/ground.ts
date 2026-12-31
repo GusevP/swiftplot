@@ -56,6 +56,12 @@ const curveFills = (chart: Internals, k: Mark, view: Plot, x: number, y: number)
 type Order = { from: Col; to: Col; top: Col; rows?: number[]; runs: number[] };
 const orders = new WeakMap<MarkColumns, Order>();
 
+const picked = (c: NullableCol, rows: number[]) => {
+  const own = new Float64Array(rows.length);
+  for (let i = 0; i < own.length; i++) own[i] = num(c, rows[i]!);
+  return own;
+};
+
 type RowOptions = BarOptions | BoxOptions | CandlestickOptions;
 
 const orderOf = (columns: MarkColumns, o: RowOptions, flat: boolean): Order => {
@@ -82,8 +88,8 @@ const orderOf = (columns: MarkColumns, o: RowOptions, flat: boolean): Order => {
   let most = -Infinity;
   const top = (v: number) => (most = Math.max(most, v));
   order = {
-    from: rows ? Float64Array.from(rows, i => from[i]!) : from,
-    to: rows ? Float64Array.from(rows, i => to[i]!) : to,
+    from: rows ? picked(from, rows) : from,
+    to: rows ? picked(to, rows) : to,
     top: rows ? Float64Array.from(rows, i => top(to[i]!)) : to.map(top),
     rows,
     runs: runsOf(n, o.color, (o as BarOptions).colors).map(r => r[0]),
@@ -104,9 +110,10 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
   const near: number[] = [];
   for (let j = upTo(from, v + slack) - 1; j >= 0 && top[j]! >= v - slack; j--)
     if (to[j]! >= v - slack) near.push(rows ? rows[j]! : j);
-  near.sort((i, j) => i - j);
+  if (rows) near.sort((i, j) => i - j);
+  else near.reverse();
   const few = Object.fromEntries(
-    Object.entries(columns).map(([name, c]) => [name, c && Float64Array.from(near, i => num(c, i))]),
+    Object.entries(columns).map(([name, c]) => [name, c && picked(c, near)]),
   ) as MarkColumns;
   const boxes = k.boxes!(view, few, o)[0] as Float64Array;
   const blended = 'fill' in o && typeof o.fill === 'object';
@@ -126,8 +133,9 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
   // The canvas draws a corner of under a device pixel square, and WebGL every one.
   const radius = (k.type === 'box' && !onGl && (o as BoxOptions).radius) || 0;
   const shapes = new Map<number, Ground>();
-  near.forEach((i, j) => {
-    const [l, t, r, b] = boxes.subarray(j * 4, j * 4 + 4) as unknown as [number, number, number, number];
+  near.forEach((i, at) => {
+    const j = at * 4;
+    const [l, t, r, b] = [boxes[j]!, boxes[j + 1]!, boxes[j + 2]!, boxes[j + 3]!];
     // A box with an end that is not finite is never drawn.
     if (!Number.isFinite(l + t + r + b) || x < l || x >= r || y < t || y >= b) return;
     const corner = Math.min(radius * view.dpr, (r - l) / 2, (b - t) / 2);
