@@ -89,11 +89,11 @@ const placesOf = (n: NoteOptions): Place[] => {
 
 /** What an easy chart's note was given as, by which one whose point the data moved is still the same note. */
 export type Keyed = NoteOptions & { key?: string };
-/** A note, known by its `id` from one list to the next. */
-type Note = Keyed & { id: symbol };
+/** One chart's copy of a note, known by its `id` from one list to the next, and by `as` where it is to keep its side. */
+type Note = Keyed & { id: symbol; as: Keyed };
 /**
- * These notes, each with the id of one before of its text: of that on the same point and axis, else of the next one left.
- * One with the `key` of one before is that note itself, on its new point, and so keeps its side.
+ * Copies of these notes, each with the id of one before of its text: of that on the same point and axis, else of the next
+ * one left. One with the `key` of one before is that note itself, on its new point, and so keeps its side.
  */
 const follow = (list: Keyed[], before: Note[]): Note[] => {
   const left = new Set(before);
@@ -107,9 +107,11 @@ const follow = (list: Keyed[], before: Note[]): Note[] => {
   };
   const own = list.map(n => (n.key === undefined ? undefined : take(n, b => b.key === n.key)));
   const still = list.map((n, i) => own[i] ?? take(n, b => b.x === n.x && b.y === n.y && b.y2 === n.y2));
-  return list.map((n, i) =>
-    own[i] ? Object.assign(own[i], n) : { ...n, id: (still[i] ?? take(n, () => true))?.id ?? Symbol() },
-  );
+  return list.map((n, i) => ({
+    ...n,
+    id: (still[i] ?? take(n, () => true))?.id ?? Symbol(),
+    as: own[i]?.as ?? n,
+  }));
 };
 
 /** An axis as the notes of an easy chart are read on it: `any` tells what it takes where that is more than a number. */
@@ -421,8 +423,8 @@ function unwritten(chart: Internals) {
       else if (open) show(open);
       return !!going;
     },
-    /** The note whose button waits for rest(). */
-    waiting: () => going?.n,
+    /** The notes that have a button, the one that waits for rest() too. */
+    notes: () => [...buttons.values()].map(b => b.n),
     /** Once the chart is at rest: the button that waits goes, and the focus it still has goes to the plot. */
     rest() {
       if (going) {
@@ -451,12 +453,6 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
   return Object.assign(feature, { set: (list: readonly NoteOptions[]) => set(read(list)) });
 }
 
-/** These notes, then those of `more` that are not among them. */
-const joined = (list: Note[], more: Note[]) => [
-  ...list,
-  ...new Map(more.filter(m => !list.some(n => n.id === m.id)).map(m => [m.id, m])).values(),
-];
-
 const overs = new WeakMap<Internals, Keyed[] | undefined>();
 const relays = new WeakMap<Internals, () => void>();
 /** Lays a list over the notes() of the chart it is on, for that chart alone, or takes it off with none; put before it in `use`. */
@@ -480,18 +476,15 @@ export function laying() {
 
 /** The feature of notes(), and what gives it another list, both of notes that are checked. */
 export function noting(list: Keyed[]) {
-  let own = follow(list, []);
-  /** `known` gives the notes a chart has beside `own`: those laid over it, and the one whose button waits. */
-  const live = new Set<{ renew(): void; known(): Note[] }>();
+  const live = new Set<() => void>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     const shut = unwritten(chart);
-    let given: Note[] | undefined;
-    const known = () => [...(given ?? []), ...[shut.waiting() ?? []].flat()];
+    let own: Note[] = [];
     const take = () => {
-      const next = overs.get(chart);
-      // Without their keys, by which follow() would write to the notes that other charts have too.
-      given = next && follow(next, joined(given ?? own.map(n => ({ ...n, key: undefined })), known()));
+      // One set away and back within a change is still the note its button waits for.
+      const others = shut.notes().filter(b => !own.some(n => n.id === b.id));
+      own = follow(overs.get(chart) ?? list, [...own, ...others]);
     };
     take();
     let layer: HTMLElement | undefined;
@@ -501,8 +494,8 @@ export function noting(list: Keyed[]) {
     let handled = 0;
     let placed: unknown[] = [];
     // Where each text beside its point stood when the chart last came to rest: a place found amid a change, by the
-    // layout before it, never gets here. A set() copies its notes, so none of them is in it.
-    let sides = new WeakMap<NoteOptions, Place>();
+    // layout before it, never gets here. Without keys a list set again is new notes, and none of them is in it.
+    let sides = new WeakMap<Keyed, Place>();
     const remember = (next: typeof sides) =>
       queueMicrotask(() => {
         if (handled !== changed) return;
@@ -530,7 +523,7 @@ export function noting(list: Keyed[]) {
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
       const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
 
-      const drawn = (given ?? own).flatMap(n => {
+      const drawn = own.flatMap(n => {
         const axis = n.y2 === undefined ? 'y' : 'y2';
         if (!laid.axes.some(([k]) => k === axis)) return [];
         const [x, y] = [chart.xPx(n.x), chart.yPx((n.y2 ?? n.y)!, axis)];
@@ -558,7 +551,7 @@ export function noting(list: Keyed[]) {
           const [l, t] = [ex + ((place[0] - 1) * w) / 2, ey + ((place[1] - 1) * h) / 2];
           return { l, t, r: l + w, b: t + h };
         };
-        const was = sides.get(n);
+        const was = sides.get(n.as);
         const all = placesOf(n);
         const kept = was ? [was, ...all.filter(([dx, dy]) => dx === was[0] && dy === was[1])] : [];
         const place = [...kept, ...all].find(p => {
@@ -592,7 +585,7 @@ export function noting(list: Keyed[]) {
           else unseen.push(n.text);
           return [];
         }
-        if (pointed(n)) stood.set(n, place);
+        if (pointed(n)) stood.set(n.as, place);
         const [dx] = place;
         const box = boxOf(place);
         const { l, t } = box;
@@ -619,7 +612,7 @@ export function noting(list: Keyed[]) {
     };
 
     const write = () => {
-      const { length } = given ?? own;
+      const { length } = own;
       if (!length || !chart.marks().length) {
         layer?.remove();
         layer = undefined;
@@ -647,16 +640,14 @@ export function noting(list: Keyed[]) {
       }
       write();
     };
-    const reset = () => {
+    const renew = () => {
+      take();
       placed = [];
       write();
     };
-    const me = { renew: () => given || reset(), known };
-    live.add(me);
-    relays.set(chart, () => {
-      take();
-      reset();
-    });
+    const listed = () => overs.get(chart) || renew();
+    live.add(listed);
+    relays.set(chart, renew);
     return {
       update,
       letGo() {
@@ -665,7 +656,7 @@ export function noting(list: Keyed[]) {
         shut.close();
       },
       destroy() {
-        live.delete(me);
+        live.delete(listed);
         relays.delete(chart);
         layer?.remove();
         shut.destroy();
@@ -675,15 +666,8 @@ export function noting(list: Keyed[]) {
   return {
     feature,
     set: (next: Keyed[]) => {
-      // One set away and back within a change is still the note its button waits for.
-      own = follow(
-        next,
-        joined(
-          own,
-          [...live].flatMap(c => c.known()),
-        ),
-      );
-      for (const c of live) c.renew();
+      list = next;
+      for (const renew of live) renew();
     },
   };
 }

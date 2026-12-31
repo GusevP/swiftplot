@@ -922,6 +922,29 @@ test('notes over those of a spec() given alike leave the ones of its other chart
   expect(off(ec, internalsOf(c!), 2, 5)).toEqual([0, 0]);
 });
 
+test('a note of a spec() whose button waits as the prop is given alike stays at its point on both charts', async () => {
+  const data = rows.map(({ x, a }) => ({ d: `2024-01-0${x + 1}`, a }));
+  const note = { x: day, y: 5, text: WIDE, ring: true };
+  const spec = bar.spec({ ...FRAME, data, x: 'd', y: 'a', notes: [note] });
+  const els = [uiHost(), uiHost()];
+  const [a, b] = els.map(el => mount(el, spec as PlotOptions));
+  const [[first], [second]] = els.map(buttonsOf) as [HTMLElement[], HTMLElement[]];
+  const place = second!.style.cssText;
+  first!.focus();
+  a!.update({ notes: [] });
+  a!.update({ notes: [note] });
+  expect(ringsOf(els[0]!)).toHaveLength(0);
+  b!.update({ height: 200 });
+  b!.update({ height: 300 });
+  expect(buttonsOf(els[1]!)[0]).toBe(second);
+  expect(second!.style.cssText).toBe(place);
+  a!.update({ notes: undefined });
+  await nextFrame();
+  expect(buttonsOf(els[0]!)[0]).toBe(first);
+  expect(first!.style.cssText).toBe(place);
+  expect(document.activeElement).toBe(first);
+});
+
 test.each([
   ['alone', () => ({})],
   ['over a notes() in use', () => ({ use: [notesFeature([at('Own')])] })],
@@ -993,6 +1016,62 @@ test('a button keeps its focus as its note goes from a notes() in use to the pro
   n.set([shut]);
   update({ notes: undefined });
   await kept();
+});
+
+test('a button keeps its focus as the prop goes and its note comes back from a notes() that was under an empty list', async () => {
+  const shut = at(WIDE, { ring: true });
+  const { el, update } = mounted({ use: [notesFeature([shut])], notes: [] });
+  update({ notes: [shut] });
+  const [button] = buttonsOf(el);
+  button!.focus();
+  update({ notes: undefined });
+  await nextFrame();
+  expect(buttonsOf(el)).toEqual([button]);
+  expect(document.activeElement).toBe(button);
+});
+
+test('each of two charts with one notes() keeps its own button and its focus over set(), under the prop too', async () => {
+  const shut = at(WIDE, { ring: true });
+  for (const props of [{ notes: [shut] }, {}]) {
+    const n = notesFeature('notes' in props ? [] : [shut]);
+    const both = [mounted({ use: [n], ...props }), mounted({ use: [n], ...props })];
+    for (const { el } of both.toReversed()) {
+      const [button] = buttonsOf(el);
+      button!.focus();
+      n.set([]);
+      n.set([at('Other'), shut]);
+      for (const { update } of both) update({ notes: undefined });
+      await nextFrame();
+      expect(both.map(({ el }) => buttonsOf(el).length)).toEqual([1, 1]);
+      expect(buttonsOf(el)[0]).toBe(button);
+      expect(document.activeElement).toBe(button);
+      for (const { update } of both) update(props);
+    }
+  }
+});
+
+test('a note of a notes() in use keeps its side as the prop comes and goes within one change', async () => {
+  const { el, update } = mounted({ use: [notesFeature([HIGH])], y: { domain: [0, 20], label: '' } });
+  expect(sideOf(el)).toBe('right');
+  await nextFrame();
+  update({ y: { domain: [0, 40], label: '' } });
+  await nextFrame();
+  expect(sideOf(el)).toBe('right');
+  update({ notes: [at('Prop')] });
+  update({ notes: undefined });
+  expect(sideOf(el)).toBe('right');
+});
+
+test('a button keeps its element where its note goes and comes back while the chart has no size', async () => {
+  const { el, update } = mounted({ use: [notesFeature([at(WIDE, { ring: true })])] });
+  const [button] = buttonsOf(el);
+  update({ width: 0 });
+  update({ notes: [at('Prop')] });
+  await nextFrame();
+  update({ notes: undefined });
+  update({ width: 400 });
+  await nextFrame();
+  expect(buttonsOf(el)[0]).toBe(button);
 });
 
 test('an update of mount() that is refused or whose drawing throws leaves the notes as they were', () => {
