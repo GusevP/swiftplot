@@ -153,7 +153,7 @@ const fillsOf = (chart: Internals, k: Mark, view: Plot, onGl: boolean, x: number
 };
 
 /** rgbaOf(), but a translucent colour is read as the canvas writes it, not from a pixel of a canvas made for it. */
-const read = (ctx: CanvasRenderingContext2D, color: string) => {
+export const readColor = (ctx: CanvasRenderingContext2D, color: string) => {
   const css: unknown = readBack(ctx, color);
   if (css === false) return undefined;
   const parts = typeof css === 'string' && /^rgba?\((.+)\)$/.exec(css)?.[1]!.split(',').map(Number);
@@ -197,11 +197,11 @@ export function groundAt(chart: Internals, px: number, py: number): string | und
   const on = layers.get(chart.canvas)?.[0];
   // Backdrops first and the WebGL layer last, as the chart paints them.
   const tier = (k: Mark) => (k.backdrop ? 0 : on?.(k) ? 2 : 1);
-  let back = overWhite(read(ctx, chart.theme().surface) ?? [1, 1, 1, 1]);
+  let back = overWhite(readColor(ctx, chart.theme().surface) ?? [1, 1, 1, 1]);
   let filled = false;
   for (const k of [...chart.marks()].sort((a, b) => tier(a) - tier(b)))
     for (const [color, opacity] of fillsOf(chart, k, viewOf(k), tier(k) === 2, x, y)) {
-      const own = read(ctx, color);
+      const own = readColor(ctx, color);
       // A canvas takes no opacity out of range, and paints at full strength.
       const a = own ? own[3]! * (opacity >= 0 && opacity <= 1 ? opacity : 1) : 0;
       if (!a) continue;

@@ -55,6 +55,7 @@ deepStrictEqual(
     'navigator',
     'nearestOnLine',
     'noHit',
+    'notes',
     'onClick',
     'onHover',
     'onLayout',

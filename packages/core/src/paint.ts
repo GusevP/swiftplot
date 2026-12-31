@@ -170,6 +170,12 @@ const luminance = (rgb: number[]) =>
     return sum + k * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   }, 0);
 
+/** WCAG's contrast of two opaque colours given as red, green and blue from 0 to 1. */
+export const contrast = (a: number[], b: number[]) => {
+  const [p, q] = [luminance(a), luminance(b)];
+  return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05);
+};
+
 /**
  * A CSS colour as red, green, blue and opacity from 0 to 1, as `ctx` paints it; with no canvas, #rgb and #rrggbb
  * alone. Undefined where it reads none: no canvas and another colour, or a stand-in for a canvas that reads back

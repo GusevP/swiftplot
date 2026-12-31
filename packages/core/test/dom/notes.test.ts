@@ -1,0 +1,56 @@
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { bar, dark, notes, plot } from '../../src/index.js';
+import { contextMock, errors, KeptContext, MockContext } from './errors.js';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+});
+
+const standIn = (Context?: typeof MockContext) => {
+  const rest = contextMock();
+  // oxlint-disable-next-line typescript/no-explicit-any -- stands in for a whole 2D context, as vitest-canvas-mock does
+  const mock: any = Context
+    ? new Proxy(new Context(), {
+        get: (target, k, me) => (k in target ? Reflect.get(target, k, me) : rest[k]),
+      })
+    : rest;
+  vi.stubGlobal('CanvasRenderingContext2D', Context ?? MockContext);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mock);
+};
+
+test.each([
+  ['no canvas', () => {}],
+  ['a canvas mock that answers everything', () => standIn()],
+  ['a canvas mock that reads back no colour', () => standIn(MockContext)],
+  ['a canvas mock that keeps the colours it is given', () => standIn(KeptContext)],
+] as const)('with %s, notes are written, set, refused and taken away with their chart', (_, given) => {
+  given();
+  const seen = errors();
+  const el = document.body.appendChild(document.createElement('div'));
+  const n = notes([{ x: 5, y: 5, text: 'Peak\n2008', color: '#0891b2' }]);
+  const chart = plot(el, {
+    width: 300,
+    height: 200,
+    x: { domain: [0, 10], label: '' },
+    y: { domain: [0, 10], label: '' },
+    marks: [bar({ x1: [2], x2: [8], y: [9], color: '#1e3a8a' })],
+    use: [n],
+  });
+  const said = () =>
+    [...el.querySelectorAll('div')].filter(e => !e.children.length && /[a-z]/i.test(e.textContent!));
+  expect(said().map(e => e.textContent)).toEqual(['Peak']);
+  expect(el.textContent).toContain('Peak2008');
+  n.set([{ x: 5, y: 5, text: 'Low' }]);
+  chart.update({ theme: dark });
+  expect(said().map(e => e.textContent)).toEqual(['Low']);
+  expect(() => n.set([{ x: 5, y: 5, text: '' }])).toThrow('notes[0].text takes');
+  expect(said().map(e => e.textContent)).toEqual(['Low']);
+  n.set([]);
+  expect(said()).toEqual([]);
+  chart.destroy();
+  expect(el.childElementCount).toBe(0);
+  expect(seen).toEqual([]);
+});

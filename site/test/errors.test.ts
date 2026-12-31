@@ -8,6 +8,7 @@ import {
   linked,
   loupe,
   navigator,
+  notes,
   onClick,
   onHover,
   plot,
@@ -439,6 +440,8 @@ const written = new Set([
   'text.<name> is not an option. Pass show or format.',
 ]);
 
+const note = { x: 1, y: 1, text: 'Peak' };
+
 // A mark's own error, which no chart's props can reach.
 const marks: Record<string, () => unknown> = {
   'strings, and there are': () =>
@@ -508,6 +511,15 @@ const marks: Record<string, () => unknown> = {
   "fonts: <name> takes 'normal' or 'italic'": () => fonts({ style: 'oblique' as never }),
   'fonts: <name> takes an object of weight, size and style': () => fonts({ tick: 'bold' as never }),
   'fonts: <name> is not an option': () => fonts({ family: 'serif' } as never),
+  'notes takes a list of notes': () => notes({} as never),
+  'notes[0] takes an object of x, y or y2, and text': () => notes(['Peak'] as never),
+  'notes[0].<name> is not an option': () => notes([{ ...note, dx: 4 } as never]),
+  'notes[0].text takes a string that is not empty': () => notes([{ ...note, text: '' }]),
+  'notes[0] takes one of y and y2': () => notes([{ ...note, y2: 1 } as never]),
+  'notes[0].<name> takes a number': () => notes([{ ...note, x: '2008' as never }]),
+  'notes[0].<name> takes true or false': () => notes([{ ...note, ring: 1 as never }]),
+  "notes[0].at takes 'top', 'right', 'bottom' or 'left'": () => notes([{ ...note, at: 'middle' as never }]),
+  'notes[0].color takes a CSS colour': () => notes([{ ...note, color: 0 as never }]),
   'loupe: caption takes a function': () => loupe({ caption: 'x' as never }),
   'loupe: badge takes a function': () => loupe({ badge: 'y' as never }),
   "loupe: needs frame 'axes'": () =>
@@ -533,6 +545,8 @@ const marks: Record<string, () => unknown> = {
     tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
   'fonts: one per chart': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [fonts(), fonts()] }),
+  'notes: one per chart': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [notes(), notes()] }),
   'navigator: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,
@@ -603,6 +617,9 @@ const names: Record<string, string> = {
   "fonts: <name> takes 'normal' or 'italic'": 'style',
   'fonts: <name> takes an object of weight, size and style': 'tick',
   'fonts: <name> is not an option': 'family',
+  'notes[0].<name> is not an option': 'dx',
+  'notes[0].<name> takes a number': 'x',
+  'notes[0].<name> takes true or false': 'ring',
   'arcs: center.font.<name> is not an option': 'variant',
   'no value of "<name>" repeats, so every box would hold one row': 't',
   'there is no field "<name>"': 'lost',

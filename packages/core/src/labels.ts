@@ -30,7 +30,7 @@ export const lead = (
 };
 
 type Corner = [number, number];
-type Rect = { l: number; t: number; r: number; b: number };
+export type Rect = { l: number; t: number; r: number; b: number };
 type Box = Rect & {
   text: string;
   scale: number;
@@ -73,7 +73,8 @@ export const turned = (
     { l: box.l + fx, t: box.t + fy, r: box.r + fx, b: box.b + fy },
   ];
 };
-const meets = (p: Rect, q: Rect, e = 0) => p.l < q.r - e && q.l < p.r - e && p.t < q.b - e && q.t < p.b - e;
+export const meets = (p: Rect, q: Rect, e = 0) =>
+  p.l < q.r - e && q.l < p.r - e && p.t < q.b - e && q.t < p.b - e;
 
 const inside = (shape: Corner[], x: number, y: number) => {
   let within = false;
@@ -107,12 +108,16 @@ const uncovered = (shape: Corner[], k: Rect) => {
   );
 };
 
+/** By chart root, the boxes of the labels written on it, `on` where one is turned; none while none is written. */
+export const written = new WeakMap<Element, readonly (Rect & { on?: Rect })[]>();
+
 /**
  * Writes the labels of a chart's marks as DOM and draws their rules on a canvas. A mark that returns `labels` or `rules` from prepare()
  * returns this with them, as `annotate`; the chart makes one writer of it and hands it those of every shown mark.
  */
 export const annotate: Annotate = (layer, axes, color, circle) => {
   const doc = axes.ownerDocument;
+  const root = axes.parentElement!;
   // The labels, in a layer made when the first one is asked for.
   let notes: HTMLDivElement | undefined;
   let noted = '[]';
@@ -127,6 +132,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
   const writer: ReturnType<Annotate> = {
     write(labels, rules, view, W, H) {
       if (!labels.length && !rules.length) {
+        written.delete(root);
         notes?.remove();
         lines?.remove();
         return;
@@ -262,6 +268,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
           }
           return { ...k, el, lines };
         });
+        written.set(root, boxes);
         notes ??= layer('div', 'inset:0');
         notes.replaceChildren(...boxes.flatMap(k => [...(k.lines ?? []), k.el]));
       }
