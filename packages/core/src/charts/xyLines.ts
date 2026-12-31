@@ -8,7 +8,7 @@ import { line } from '../marks/line.js';
 import { monotoneX } from '../marks/monotoneX.js';
 import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { quiet } from '../marks/noHit.js';
-import { blended, gradient } from '../paint.js';
+import { gradient, shadeOf } from '../paint.js';
 import { stack } from '../transforms.js';
 import type { Col, DotShape, Mark } from '../types.js';
 import { calendar } from '../zone.js';
@@ -274,8 +274,6 @@ const checkCompared: Parts['checkCompared'] = (name, { x, ys }) => {
       `${name}: compare takes one y, not named ${PREVIOUS}, the id of the earlier series. Pass one other field.`,
     );
 };
-
-const shadeOf: Parts['shadeOf'] = fill => (fill === true ? gradient(0.18, 0) : blended(fill || undefined));
 
 export const lineParts: Parts = {
   checkCompare,

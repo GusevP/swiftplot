@@ -16,7 +16,16 @@ import {
   zone,
 } from '../src/index.js';
 import type { Col, Internals, Mark, Options } from '../src/index.js';
-import { barChart, histogramChart } from '../src/charts/index.js';
+import {
+  areaChart,
+  barChart,
+  boxPlotChart,
+  candlestickChart,
+  comboChart,
+  heatmapChart,
+  histogramChart,
+  lineChart,
+} from '../src/charts/index.js';
 import { captures } from '../src/chart.js';
 import { groundAt } from '../src/features/ground.js';
 import { inkOn } from '../src/paint.js';
@@ -42,27 +51,38 @@ const apart = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs
 
 /**
  * Compares groundAt() with the painted pixel over the plot, every `step` pixels, and gives how many were on a fill and off.
- * With `edges`, a pixel beside one of another colour is left out, as a slanted edge is antialiased there.
+ * With `edges`, a pixel within a CSS pixel of one of another colour is left out, as a slanted edge is antialiased
+ * there; with `inside`, one by the plot's sides or past them, where the axes are written, one on a line's own stroke,
+ * and one beside even a little of another colour, as the edge of a fade is faint.
  */
 const compared = (
   el: HTMLElement,
   chart: Internals,
-  { step = 3, edges = false, surface = light.surface } = {},
+  { step = 3, edges = false, inside = false, surface = light.surface } = {},
 ) => {
   const p = picture(el, surface);
   const dpr = devicePixelRatio;
   const wrong: string[] = [];
   const seen = { on: 0, off: 0 };
+  const near = Array.from({ length: Math.ceil(dpr) }, (_, i) => i + 1);
+  const m = chart.margin();
+  const strokes = chart
+    .marks()
+    .flatMap(k =>
+      k.type === 'line' || (k.options as { stroke?: string }).stroke ? [channels(k.color)] : [],
+    );
   for (let y = 1; y < p.height - 1; y += step)
     for (let x = 1; x < p.width - 1; x += step) {
+      const beyond =
+        x < m.left * dpr + 2 ||
+        y < m.top * dpr + 2 ||
+        x > p.width - m.right * dpr - 3 ||
+        y > p.height - m.bottom * dpr - 3;
+      if (inside && beyond) continue;
       const painted = p.at(x, y);
-      const beside = [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ].map(([dx, dy]) => p.at(x + dx!, y + dy!));
-      if (edges && beside.some(q => apart(q, painted) > 6)) continue;
+      const beside = near.flatMap(d => [p.at(x + d, y), p.at(x - d, y), p.at(x, y + d), p.at(x, y - d)]);
+      if (inside && strokes.some(c => apart(c, painted) < 2)) continue;
+      if (edges && beside.some(q => apart(q, painted) > (inside ? 2 : 6))) continue;
       const got = groundAt(chart, (x + 0.5) / dpr, (y + 0.5) / dpr);
       seen[got ? 'on' : 'off']++;
       if (apart(channels(got ?? surface), painted) > 3) wrong.push(`${x},${y}: ${got} not ${painted.join()}`);
@@ -485,6 +505,105 @@ test('hundreds of bars to a pixel give the ground of the row painted there', () 
   compared(el, chart);
 });
 
+test('a bar as wide as the plot before a hundred thousand others has only the rows by the point measured', () => {
+  const n = 100_001;
+  const x1 = Float64Array.from({ length: n }, (_, i) => (i ? (i * 45) / n : 0));
+  const x2 = x1.map((v, i) => (i ? v + 1e-4 : 100));
+  const y = x1.map((_, i) => (i ? 0.9 : 0.5));
+  const colors = Array.from(x1, (_, i) => (i ? BLUE : RED));
+  const turned = (c: Float64Array) => Float64Array.from({ length: n }, (_, i) => c[(i + 7) % n]!);
+  for (const [of, inks] of [
+    [(c: Float64Array) => c, colors],
+    [turned, colors.map((_, i) => colors[(i + 7) % n]!)],
+  ] as const) {
+    const mark = bar({ x1: of(x1), x2: of(x2), y: of(y), color: RED, colors: inks });
+    const measured: number[] = [];
+    const { chart } = drawn(
+      [
+        {
+          ...mark,
+          boxes: (view, columns, o) => {
+            measured.push(columns.value.length);
+            return mark.boxes!(view, columns, o);
+          },
+        },
+      ],
+      { x: { domain: [0, 100], label: '' } },
+    );
+    measured.length = 0;
+    expect(groundAt(chart, 180, 150)).toBe(RED);
+    expect(groundAt(chart, 180, 50)).toBeUndefined();
+    expect(measured).toEqual([1, 1]);
+    expect(groundAt(chart, 40, 50)).toBe(BLUE);
+  }
+});
+
+test('a zone given both pairs of edges is read as the rectangle it paints', () => {
+  for (const [edges, inside, outside] of [
+    [{ x1: 2, x2: 8, y1: 2, y2: 8 }, [100, 100], [100, 20]],
+    [{ x1: 8.03, x2: 3.17, y1: 7.6, y2: 2.2 }, [100, 100], [20, 100]],
+    [{ x1: -5, x2: 4, y1: 6, y2: Infinity }, [20, 20], [20, 180]],
+  ] as const) {
+    const { el, chart } = drawn([zone({ ...edges, color: RED, alpha: 1 })], { y: TEN });
+    expect(groundAt(chart, inside[0], inside[1])).toBe(RED);
+    expect(groundAt(chart, outside[0], outside[1])).toBeUndefined();
+    const { on, off } = compared(el, chart, { step: 1 });
+    expect(Math.min(on, off)).toBeGreaterThan(2000);
+  }
+  const { el, chart } = drawn([zone({ x1: 2, x2: 8, y1: 5, y2: 5, color: RED, alpha: 1 })], { y: TEN });
+  expect(compared(el, chart, { step: 1 }).on).toBe(0);
+});
+
+const rounded = (n: number, more: object) => {
+  const of = (...first: number[]) => Float64Array.from({ length: n }, (_, i) => first[i] ?? NaN);
+  return box({
+    x: of(3, 8),
+    min: of(1, 1),
+    q1: of(2, 4),
+    median: of(5, 5),
+    q3: of(7, 6),
+    max: of(9, 9),
+    color: BLUE,
+    width: 4,
+    ...more,
+  });
+};
+
+test.each([
+  ['faint', { radius: 30 }],
+  ['of a colour', { radius: 30, fill: RED, alpha: 0.8 }],
+  ['of a gradient', { radius: 30, fill: SOFT }],
+  ['rounder than they are high or wide', { radius: 500, fill: RED }],
+  ['of a radius too small to draw', { radius: 0.4, fill: RED }],
+  ['of a radius below 0', { radius: -9, fill: RED }],
+])('boxes with round corners, %s, over a zone are the painted pixel', (_, more) => {
+  for (const dpr of [1, 2])
+    atDensity(dpr, () => {
+      const under = zone({ y1: 0, y2: 10, color: GREEN, alpha: 1 });
+      const { el, chart } = drawn([under, rounded(2, more)], { y: TEN });
+      expect(compared(el, chart, { step: 1, edges: true }).on).toBeGreaterThan(20_000);
+    });
+});
+
+test('a point past the round corner of a box has the ground under it, on the canvas and not on WebGL', () => {
+  const under = zone({ y1: 0, y2: 10, color: GREEN, alpha: 1 });
+  const corners = [25, 95].flatMap(x => [65, 155].map(y => [x, y] as const));
+  for (const [n, want] of [
+    [2, GREEN],
+    [20_000, RED],
+  ] as const) {
+    const mark = rounded(n, { radius: 40, fill: gradient(RED, RED) });
+    const { el, chart } = drawn([under, mark], { y: TEN });
+    expect(el.querySelectorAll('canvas').length > 1).toBe(n > 2);
+    const p = picture(el);
+    for (const [x, y] of corners) {
+      expect(groundAt(chart, x, y), `${n}: ${x}, ${y}`).toBe(want);
+      expect(apart(p.at(x, y), channels(want))).toBeLessThan(3);
+    }
+    expect(groundAt(chart, 40, 110)).toBe(RED);
+  }
+});
+
 const cells = (columns: number, rows: number, of: (i: number) => number) => ({
   values: Float64Array.from({ length: columns * rows }, (_, i) => of(i)),
   columns,
@@ -644,6 +763,69 @@ test('an easy bar chart and a histogram are read as their marks are drawn', () =
       }
     expect(on).toBeGreaterThan(500);
   }
+});
+
+const days = at.map(i => ({
+  x: i,
+  y: 5 + ((i * 5) % 7),
+  z: 3 + ((i * 3) % 5),
+  low: 2 + (i % 3),
+  high: 14 + (i % 3),
+  close: 4 + ((i * 7) % 9),
+}));
+const xy = { data: days, x: 'x', y: 'y' } as const;
+const dated = days.map(d => ({ ...d, x: new Date(2026, 0, 1 + d.x) }));
+
+test.each([
+  ['a line of one series', lineChart, xy],
+  ['a line, fill: true', lineChart, { ...xy, y: ['y', 'z'], fill: true }],
+  ['a line, straight', lineChart, { ...xy, curve: 'linear', dash: [6, 6], points: true }],
+  ['a line in steps', lineChart, { ...xy, curve: 'step' }],
+  ['a line of no width', lineChart, { ...xy, lineWidth: 0, fill: true }],
+  ['a line of plain data', lineChart, { ...xy, fill: { from: 0.8, to: RED, toward: 'up' } }],
+  ['a line of a gradient', lineChart, { ...xy, fill: gradient(GREEN, NAVY, 'right') }],
+  ['a sparkline', lineChart, { ...xy, sparkline: true }],
+  ['a line and the days before', lineChart, { ...xy, data: dated, compare: { days: 12 }, fill: true }],
+  ['an area', areaChart, xy],
+  ['areas over each other', areaChart, { ...xy, y: ['y', 'z'] }],
+  ['stacked areas', areaChart, { ...xy, y: ['y', 'z'], stack: true }],
+  ['a combo', comboChart, { data: days, x: 'x', bars: 'y', lines: 'z', radius: 0 }],
+  ['a box plot', boxPlotChart, { data: days.map(d => ({ c: `c${d.x % 3}`, v: d.y })), x: 'c', y: 'v' }],
+  [
+    'a box plot of a gradient',
+    boxPlotChart,
+    { data: days.map(d => d.y), fill: { from: 0.8, to: 0.1, toward: 'down' } },
+  ],
+  [
+    'a candlestick',
+    candlestickChart,
+    { data: days, x: 'x', open: 'y', high: 'high', low: 'low', close: 'close', up: GREEN, down: RED },
+  ],
+  [
+    'a heatmap',
+    heatmapChart,
+    { data: at.map(i => ({ a: `a${i % 6}`, b: `b${i >> 3}`, v: i })), x: 'a', y: 'b', value: 'v' },
+  ],
+] as [string, (el: HTMLElement, props: never) => unknown, object][])(
+  'the easy chart of %s is read as its marks are drawn',
+  (_, make, props) => {
+    const el = host();
+    make(el, { width: 400, height: 260, animate: false, grid: false, legend: false, ...props } as never);
+    const chart = captures.get(el.firstElementChild!)!() as Internals;
+    expect(compared(el, chart, { step: 1, edges: true, inside: true }).on).toBeGreaterThan(500);
+  },
+);
+
+test('the fill of an easy line follows its updates, and one of false has no ground', () => {
+  const el = host();
+  const made = lineChart(el, { ...xy, width: 300, height: 200, animate: false, grid: false });
+  const chart = captures.get(el.firstElementChild!)!() as Internals;
+  const low = () => groundAt(chart, 150, chart.yPx(chart.view().y[0]) - 40);
+  expect(low()).toBeDefined();
+  made.update({ fill: false });
+  expect(low()).toBeUndefined();
+  made.update({ fill: gradient(RED, RED) });
+  expect(low()).toBe(RED);
 });
 
 const contrast = (a: string, b: string) => {

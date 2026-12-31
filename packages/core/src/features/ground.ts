@@ -7,7 +7,7 @@ import type { CandlestickOptions } from '../marks/candlestick.js';
 import { extent, num, reach, upTo } from '../marks/common.js';
 import type { LineOptions } from '../marks/line.js';
 import type { ZoneOptions } from '../marks/rule.js';
-import { over, overWhite, paintedAt, readBack, rgbaOf } from '../paint.js';
+import { over, overWhite, paintedAt, readBack, rgbaOf, shadeOf } from '../paint.js';
 import type { Col, Internals, Mark, MarkColumns, NullableCol, Span, View } from '../types.js';
 import { straightAt } from './describe.js';
 
@@ -39,7 +39,8 @@ const curveFills = (chart: Internals, k: Mark, view: Plot, x: number, y: number)
   if (s === undefined || (at(x - 0.5) ?? at(x + 0.5)) === undefined) return [];
   const [a, b] = typeof s === 'number' ? [oy - s * ky, floor] : [oy - s.y1 * ky, oy - s.y2 * ky];
   if (!((y - a) * (y - b) < 0)) return [];
-  const fill = o.fill || undefined;
+  // An easy line keeps its fill as its prop gave it, not the paint made of it.
+  const fill = shadeOf(o.fill);
   let box: [number[], number?] = [[]];
   if (typeof fill === 'object') {
     const ys: NullableCol[] = 'y' in o ? [o.y] : [o.y2, o.y1];
@@ -52,15 +53,18 @@ const curveFills = (chart: Internals, k: Mark, view: Plot, x: number, y: number)
   return [[paintedAt(ctx, fill, o.color)(box[0], x, y, box[1]), o.alpha ?? 1]];
 };
 
-const zoneFills = (o: ZoneOptions, { ox, kx, oy, ky }: Plot, x: number, y: number): Fills => {
-  const [at, a, b] = 'x1' in o ? [x, ox + o.x1 * kx, ox + o.x2 * kx] : [y, oy - o.y1 * ky, oy - o.y2 * ky];
-  return at >= Math.round(Math.min(a, b)) && at < Math.round(Math.max(a, b))
+const between = (at: number, a: number, b: number) =>
+  at >= Math.round(Math.min(a, b)) && at < Math.round(Math.max(a, b));
+
+/** A zone given both pairs of edges is painted as the rectangle they hold. */
+const zoneFills = (o: ZoneOptions, { ox, kx, oy, ky }: Plot, x: number, y: number): Fills =>
+  (!('x1' in o) || between(x, ox + o.x1 * kx, ox + o.x2 * kx)) &&
+  (!('y1' in o) || between(y, oy - o.y1 * ky, oy - o.y2 * ky))
     ? [[o.color, o.alpha ?? 0.15]]
     : [];
-};
 
 /** The rows of a mark by where each starts across, `top` the furthest end up to it; `rows` where that is not their order. */
-type Order = { from: Col; top: Col; rows?: number[]; runs: number[] };
+type Order = { from: Col; to: Col; top: Col; rows?: number[]; runs: number[] };
 const orders = new WeakMap<MarkColumns, Order>();
 
 type RowOptions = BarOptions | BoxOptions | CandlestickOptions;
@@ -90,6 +94,7 @@ const orderOf = (columns: MarkColumns, o: RowOptions, flat: boolean): Order => {
   const top = (v: number) => (most = Math.max(most, v));
   order = {
     from: rows ? Float64Array.from(rows, i => from[i]!) : from,
+    to: rows ? Float64Array.from(rows, i => to[i]!) : to,
     top: rows ? Float64Array.from(rows, i => top(to[i]!)) : to.map(top),
     rows,
     runs: runsOf(n, o.color, (o as BarOptions).colors).map(r => r[0]),
@@ -103,12 +108,13 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
   const { columns, valueAxis } = k.inputs!;
   const o = k.options as RowOptions;
   const flat = valueAxis === 'x';
-  const { from, top, rows, runs } = orderOf(columns, o, flat);
+  const { from, to, top, rows, runs } = orderOf(columns, o, flat);
   const [zero, by] = flat ? [view.oy, -view.ky] : [view.ox, view.kx];
   const v = ((flat ? y : x) - zero) / by;
   const slack = Math.abs(2 / by);
   const near: number[] = [];
-  for (let j = upTo(from, v + slack) - 1; j >= 0 && top[j]! >= v - slack; j--) near.push(rows ? rows[j]! : j);
+  for (let j = upTo(from, v + slack) - 1; j >= 0 && top[j]! >= v - slack; j--)
+    if (to[j]! >= v - slack) near.push(rows ? rows[j]! : j);
   near.sort((i, j) => i - j);
   const few = Object.fromEntries(
     Object.entries(columns).map(([name, c]) => [name, c && Float64Array.from(near, i => num(c, i))]),
@@ -128,11 +134,16 @@ const rowFills = (k: Mark, view: Plot, onGl: boolean, x: number, y: number): Fil
     const { up, down } = o as CandlestickOptions;
     return [(falls(i) ? down : up) ?? o.color, alpha];
   };
+  // The canvas draws a corner of under a device pixel square, and WebGL every one.
+  const radius = (k.type === 'box' && !onGl && (o as BoxOptions).radius) || 0;
   const shapes = new Map<number, Ground>();
   near.forEach((i, j) => {
     const [l, t, r, b] = boxes.subarray(j * 4, j * 4 + 4) as unknown as [number, number, number, number];
     // A box with an end that is not finite is never drawn.
     if (!Number.isFinite(l + t + r + b) || x < l || x >= r || y < t || y >= b) return;
+    const corner = Math.min(radius * view.dpr, (r - l) / 2, (b - t) / 2);
+    const [dx, dy] = [Math.max(l + corner - x, x - r + corner), Math.max(t + corner - y, y - b + corner)];
+    if (corner >= 1 && dx > 0 && dy > 0 && Math.hypot(dx, dy) > corner) return;
     const shape = shapeOf(i);
     if (!shapes.has(shape)) shapes.set(shape, inkOf(i, [l, t, r, b]));
   });

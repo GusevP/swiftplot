@@ -228,3 +228,6 @@ export function inkOn(ctx: CanvasRenderingContext2D, surface: string) {
     return known.get(key);
   };
 }
+/** The paint of a line chart's `fill`: a faint fade of the line's colour for `true`. */
+export const shadeOf = (fill: Paint | boolean | undefined) =>
+  fill === true ? gradient(0.18, 0) : blended(fill || undefined);
