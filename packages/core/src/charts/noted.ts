@@ -3,13 +3,13 @@ import { laying, noting, read, type Keyed, type NoteAxes } from '../features/not
 import type { Context } from './controller.js';
 import { asChart } from './defaults.js';
 
-/** A list of notes checked and put on the `axes`, each with a key of what it was given as. */
+/** A list of notes checked and put on the `axes`, each with a key of the chart that read it and what it was given as. */
 const keyedOn = (name: string, given: unknown, axes: NoteAxes) =>
   asChart(name, () => read(given, axes)).map(n => {
     const [k, y] = n.y2 === undefined ? (['y', n.y] as const) : (['y2', n.y2] as const);
     // JSON alone writes a Date as its ISO string, NaN and Infinity alike; String() leaves out a Date's milliseconds.
     const typed = Object.values(n).map((v: unknown) => [typeof v, String(v), Number(v)]);
-    return { ...n, x: axes.x.at(n.x), [k]: axes[k]!.at(y), key: JSON.stringify(typed) } as Keyed;
+    return { ...n, x: axes.x.at(n.x), [k]: axes[k]!.at(y), key: name + JSON.stringify(typed) } as Keyed;
   });
 
 /** Hands a build's list over as it is adopted, unless it is equal to the last. */

@@ -1062,6 +1062,132 @@ test('a note of a notes() in use keeps its side as the prop comes and goes withi
   expect(sideOf(el)).toBe('right');
 });
 
+describe('a note takes the button of the one before it that it still is', () => {
+  const ring = (x: unknown, more: object = {}) => ({ x, y: 5, text: WIDE, ring: true, ...more });
+  const over = (options: object) => {
+    const el = uiHost();
+    const c = mount(el, options as PlotOptions);
+    return { el, update: (props: object) => c.update(props) };
+  };
+  const easy = (notes: object[]) => {
+    const el = uiHost();
+    const c = bar(el, { ...FRAME, data: named, x: 'c', y: 'a', notes });
+    return { el, update: (props: object) => c.update(props) };
+  };
+  const dates = rows.map(({ x, a }) => ({ d: `2024-01-0${x + 1}`, a }));
+  const dated = (...notes: object[]) => bar.spec({ ...FRAME, data: dates, x: 'd', y: 'a', notes });
+  const plain = (...notes: object[]) =>
+    line.spec({ ...FRAME, data: rows, x: 'x', y: 'a', yAxis: { domain: [0, 20] }, notes });
+  const y2 = {
+    y2: { domain: [0, 10], label: '' },
+    marks: [...plotted().marks, lines({ x: [0, 4], y: [1, 2], yAxis: 'y2', color: 'red' })],
+  };
+  // The third day is slot 2 on the bars of a spec(), and far outside the window in the marks' space of the prop.
+  const [byDay, bySlot] = [ring(day), ring(2)];
+  const onY2 = ring(1, { y: undefined, y2: 5 });
+
+  const cases: [
+    name: string,
+    start: () => { el: HTMLElement; update: (props: object) => void },
+    changes: object[],
+    want: (0 | 1 | undefined)[],
+  ][] = [
+    [
+      'by its key before its point, where the data moves it to the point of another',
+      () => easy([ring('r'), ring('s')]),
+      [{ data: named.slice(1), notes: [ring('s'), ring('r')] }],
+      [1, 0],
+    ],
+    [
+      'by its key and point before its order, in the prop',
+      () => mounted({ notes: [ring(1), ring(2)] }),
+      [{ notes: [ring(2), ring(1)] }],
+      [1, 0],
+    ],
+    [
+      'by its point before its order, where it is edited',
+      () => mounted({ notes: [ring(1), ring(2)] }),
+      [{ notes: [ring(3, { color: 'red' }), ring(1, { color: 'red' })] }],
+      [1, 0],
+    ],
+    [
+      'by its axis with its point',
+      () => mounted({ ...y2, notes: [ring(1), onY2] }),
+      [{ notes: [onY2, ring(1)].map(n => ({ ...n, color: 'red' })) }],
+      [1, 0],
+    ],
+    [
+      'by its order where all of them moved',
+      () => mounted({ notes: [ring(1), ring(2)] }),
+      [{ notes: [ring(2.5), ring(1.5)] }],
+      [0, 1],
+    ],
+    [
+      'and by nothing with another text',
+      () => mounted({ notes: [ring(1), ring(2)] }),
+      [{ notes: [ring(1, { text: `${WIDE}!` }), ring(2)] }],
+      [undefined, 1],
+    ],
+    [
+      'by its point from a notes() to the prop',
+      () => mounted({ use: [notesFeature([ring(1), ring(2)] as never)] }),
+      [{ notes: [ring(2), ring(1)] }],
+      [1, 0],
+    ],
+    [
+      'by its point from the prop to a notes()',
+      () => mounted({ use: [notesFeature([ring(1), ring(2)] as never)], notes: [ring(2), ring(1)] }),
+      [{ notes: undefined }],
+      [1, 0],
+    ],
+    [
+      'by its point from a spec() to the prop',
+      () => over(plain(ring(1), ring(2))),
+      [{ notes: [ring(2), ring(1)] }],
+      [1, 0],
+    ],
+    [
+      'by its point from a spec() to the prop, not by the same words',
+      () => over(dated(byDay)),
+      [{ notes: [byDay, bySlot] }],
+      [0],
+    ],
+    ['the same with the words last', () => over(dated(byDay)), [{ notes: [bySlot, byDay] }], [0]],
+    [
+      'the same while its button waits',
+      () => over(dated(byDay)),
+      [{ notes: [] }, { notes: [byDay, bySlot] }],
+      [0],
+    ],
+    [
+      'by its point from the prop to a spec(), not by the same words',
+      () => over({ ...dated(byDay), notes: [byDay, bySlot] }),
+      [{ notes: undefined }],
+      [0],
+    ],
+    [
+      'the same there and back',
+      () => over(dated(byDay)),
+      [{ notes: [byDay, bySlot] }, { notes: undefined }, { notes: [byDay, bySlot] }],
+      [0],
+    ],
+  ];
+  test.each(cases)('%s', async (_, start, changes, want) => {
+    const count = buttonsOf(start().el).length;
+    for (let focused = 0; focused < count; focused++) {
+      const { el, update } = start();
+      const was = buttonsOf(el);
+      was[focused]!.focus();
+      for (const props of changes) update(props);
+      await nextFrame();
+      expect(buttonsOf(el).map(b => (was.includes(b) ? was.indexOf(b) : undefined))).toEqual(want);
+      const kept = want.includes(focused as 0 | 1);
+      expect(was.indexOf(document.activeElement as HTMLElement)).toBe(kept ? focused : -1);
+    }
+    expect(count).toBeGreaterThan(0);
+  });
+});
+
 test('a button keeps its element where its note goes and comes back while the chart has no size', async () => {
   const { el, update } = mounted({ use: [notesFeature([at(WIDE, { ring: true })])] });
   const [button] = buttonsOf(el);

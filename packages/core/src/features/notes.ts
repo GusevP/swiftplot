@@ -87,13 +87,17 @@ const placesOf = (n: NoteOptions): Place[] => {
   return (n.leader ? FAR : NEAR).flatMap(d => ways.map(way => [...way, RADIUS + d] as const));
 };
 
-/** What an easy chart's note was given as, by which one whose point the data moved is still the same note. */
+/**
+ * What an easy chart's note was given as, by which one whose point the data moved is still the same note. The keys of two
+ * readers never match: the same words are another point on other axes.
+ */
 export type Keyed = NoteOptions & { key?: string };
 /** One chart's copy of a note, known by its `id` from one list to the next, and by `as` where it is to keep its side. */
 type Note = Keyed & { id: symbol; as: Keyed };
 /**
- * Copies of these notes, each with the id of one before of its text: of that on the same point and axis, else of the next
- * one left. One with the `key` of one before is that note itself, on its new point, and so keeps its side.
+ * Copies of these notes, each with the id of the one before that it still is, of those with its text: the one of its
+ * `key`, wherever that has moved, whose side it keeps too; else the one on its point and axis; else the next one left.
+ * The whole list is asked each before the next, so that no note loses its own to a looser match.
  */
 const follow = (list: Keyed[], before: Note[]): Note[] => {
   const left = new Set(before);
