@@ -1,6 +1,7 @@
 import { context } from '../blank.js';
 import { meets, written, type Rect } from '../labels.js';
 import { contrast, inkOn, over, overWhite } from '../paint.js';
+import { same } from '../shared.js';
 import { fontInto, widest, type Font } from '../text.js';
 import type { Feature, Laid } from '../types.js';
 import { groundAt, readColor } from './ground.js';
@@ -96,7 +97,8 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     let layer: HTMLElement | undefined;
-    let stale = true;
+    let stale = false;
+    let placed: unknown[] = [];
 
     const place = (laid: Laid, font: Font) => {
       const { width: W, height: H } = chart.size();
@@ -152,31 +154,42 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
         layer?.replaceChildren(...lines);
     };
 
-    const update = () => {
-      if (!stale) return;
+    const write = () => {
       if (!own.length || !chart.marks().length) {
         layer?.remove();
         layer = undefined;
+        placed = [];
         return;
       }
       const laid = chart.laid();
       if (!laid) return;
+      // The axes' pixels too, as in a letGo() for a new density they are still those of the old one.
+      const pixels = laid.axes.flatMap(([, , , at, by]) => [at, by]);
+      const next = [laid.key, ...pixels, chart.theme(), written.get(root), ...chart.marks()];
+      if (same(next, placed)) return;
       const role = chart.font('annotation');
       // Its digits measured too, as the outline and the plot's edge are held to the width.
       place(laid, role.in(role.family));
-      stale = false;
+      placed = next;
     };
-    const letGo = () => {
-      stale = true;
+    const update = () => {
+      if (stale) {
+        placed = [];
+        // Not at once: from another feature's letGo() the app may update the chart before the change itself is drawn.
+        queueMicrotask(() => (stale = false));
+      }
+      write();
     };
     const reset = () => {
-      letGo();
-      update();
+      placed = [];
+      write();
     };
     live.add(reset);
     return {
       update,
-      letGo,
+      letGo() {
+        stale = true;
+      },
       destroy() {
         live.delete(reset);
         layer?.remove();

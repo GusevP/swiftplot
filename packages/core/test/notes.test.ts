@@ -1,8 +1,26 @@
 import { expect, onTestFinished, test, vi } from 'vitest';
 
-import { area, bar, dark, fonts, light, line, log, notes, plot, rule, tooltip, zone } from '../src/index.js';
-import type { Internals, NoteOptions, Options } from '../src/index.js';
 import {
+  area,
+  bar,
+  brush,
+  dark,
+  fonts,
+  heatmap,
+  light,
+  line,
+  log,
+  notes,
+  plot,
+  rule,
+  sequential,
+  tooltip,
+  zone,
+} from '../src/index.js';
+import type { Internals, Mark, NoteOptions, Options } from '../src/index.js';
+import { readOn } from '../src/marks/heatmap.js';
+import {
+  atDensity,
   BLUE,
   grab,
   internalsOf,
@@ -14,7 +32,7 @@ import {
   rgb,
   wideCentre,
 } from './core-support.js';
-import { host } from './helpers.js';
+import { drag, host } from './helpers.js';
 
 /** 30 px a unit across and 20 px down, from 20 px in. */
 const FRAME = {
@@ -399,6 +417,113 @@ test('a chart that draws no marks writes no notes, and writes them with the firs
   none.made.update({ marks: [BASE] });
   expect(none.said()).toEqual(['Peak']);
 });
+
+test.each([
+  ['pointer', { pointer: { x: 3 } }],
+  ['focus', { focused: 'base' }],
+] as const)('a resize first measured by an update of the %s moves the notes with it', (_, partial) => {
+  const el = host();
+  el.style.cssText = 'width:340px;height:240px';
+  const { width: _w, height: _h, ...auto } = FRAME;
+  const chart = plot(el, { ...auto, marks: [BASE], use: [notes([{ x: 5, y: 5, text: 'Peak' }])] });
+  const middle = () => {
+    const [left, top, width] = boxOf(linesOf(el)[0]!);
+    return [left! + width! / 2, top! + HIGH / 2];
+  };
+  closeTo(middle(), [170, 120]);
+  el.style.width = '440px';
+  chart.update(partial);
+  closeTo(middle(), [220, 120]);
+  el.style.height = '340px';
+  chart.update(partial);
+  closeTo(middle(), [220, 170]);
+});
+
+const block = (color: string) => bar({ x1: [0], x2: [10], y: [10], color, label: 'in' });
+/** Cells in the colour of --fill, read when they are prepared, as an easy heatmap's ramp of variables is. */
+const cells = () => {
+  const color = sequential({ stops: ['#000000', '#ffffff'] });
+  readOn.set(color, ctx => {
+    ctx.fillStyle = 'var(--fill)';
+    const fill = ctx.fillStyle;
+    return sequential({ stops: [fill, fill] });
+  });
+  return heatmap({ values: [1], columns: 1, x: [0, 10], y: [0, 10], color });
+};
+const reread = (c: ReturnType<typeof noted>) => {
+  c.made.update({ theme: { ...light } });
+  document.body.style.setProperty('--fill', PALE);
+  c.made.update({ theme: light });
+};
+const CHANGES: [string, (c: ReturnType<typeof noted>) => void, (() => Mark)?][] = [
+  ['a resize', c => c.made.update({ width: 440 })],
+  ['a zoom', c => c.chart.propose({ x: [1, 7] })],
+  ['another fill', c => c.made.update({ marks: [block(PALE)] })],
+  ['another theme', c => c.made.update({ theme: dark, marks: [BASE] })],
+  ['a variable read again with the theme it had', reread],
+  ['a ramp of a variable read again with the theme it had', reread, cells],
+  [
+    'another density',
+    () =>
+      atDensity(devicePixelRatio * 2, () => {
+        for (const f of densities.splice(0)) f();
+      }),
+  ],
+  ['every series hidden', c => c.made.update({ hidden: ['in'] })],
+  ['every series hidden by a legend', c => c.chart.hide(['in'])],
+  ['no marks', c => c.made.update({ marks: [] })],
+];
+let densities: (() => void)[] = [];
+
+test.each(
+  CHANGES.flatMap(([change, run, mark]) =>
+    (['sets the notes', 'updates the pointer'] as const).map(app => [change, app, run, mark] as const),
+  ),
+)(
+  '%s that ends a selection whose listener %s leaves the notes of the new chart',
+  (change, app, run, mark) => {
+    densities = [];
+    document.body.style.setProperty('--fill', NAVY);
+    onTestFinished(() => void document.body.style.removeProperty('--fill'));
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      () =>
+        ({
+          addEventListener: (_type: string, f: () => void) => densities.push(f),
+          removeEventListener() {},
+        }) as unknown as MediaQueryList,
+    );
+    onTestFinished(() => void vi.restoreAllMocks());
+    const list: NoteOptions[] = [{ x: 4, y: 5, text: 'Peak' }];
+    const ended = vi.fn();
+    const c = noted(list, {
+      theme: light,
+      marks: [mark?.() ?? block('var(--fill)')],
+      use: [
+        brush({
+          onSelect(range) {
+            if (range) return;
+            ended();
+            if (app === 'sets the notes') c.n.set(list);
+            else c.made.update({ pointer: { x: 3 } });
+          },
+        }),
+      ],
+    });
+    drag(c.el, [60, 60], [120, 60]);
+    const htmlOf = (el: HTMLElement) => linesOf(el).map(e => e.outerHTML);
+    const was = htmlOf(c.el);
+    expect(was).toHaveLength(1);
+    run(c);
+    expect(ended).toHaveBeenCalledOnce();
+    const now = htmlOf(c.el);
+    expect(now.length).toBe(c.chart.marks().length ? 1 : 0);
+    if (change !== 'another density') expect(now).not.toEqual(was);
+    // What a list set afresh writes on the chart as it now stands.
+    c.n.set([]);
+    c.n.set(list);
+    expect(now).toEqual(htmlOf(c.el));
+  },
+);
 
 test('without notes a chart gets no element and is asked for no layout', () => {
   let chart!: Internals;
