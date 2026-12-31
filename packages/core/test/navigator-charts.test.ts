@@ -12,10 +12,11 @@ import {
   sankeyChart,
   treemapChart,
 } from '../src/charts/index.js';
-import { line, navigator, time } from '../src/index.js';
+import { dark, light, line, navigator, time, toBlob } from '../src/index.js';
 import '../src/navigator.js';
+import '../src/notes.js';
 import type { Layout } from '../src/types.js';
-import { host, nextFrame, rangeOf, stripOf, wheel } from './helpers.js';
+import { decode, host, nextFrame, rangeOf, stripOf, wheel } from './helpers.js';
 
 const ROOMY = { width: 400, height: 300, animate: false };
 const data = Array.from({ length: 101 }, (_, x) => ({ x, v: x % 10 }));
@@ -206,3 +207,33 @@ test('mount() takes navigator, one in use replaces it, and a frame without axes 
   expect(stripOf(own)!.style.height).toBe('50px');
   expect(rangeOf(own)).toHaveLength(3);
 });
+
+test.each(['lineChart', 'mount'] as const)(
+  'the PNG of %s with a navigator has the notes of the chart without one',
+  async kind => {
+    const list = [
+      { x: 50, y: 5, text: 'Peak', ring: true, leader: true },
+      { x: 20, y: 8, text: 'W'.repeat(80), ring: true },
+    ];
+    const marks = [line({ x: [0, 100], y: [0, 9], color: 'red' })];
+    const draw = (theme: typeof light, strip: boolean) => {
+      const el = host();
+      const given = { theme, notes: list, navigator: strip };
+      const chart =
+        kind === 'mount' ? mount(el, { ...ROOMY, marks, ...given }) : lineChart(el, { ...props, ...given });
+      return { el, chart };
+    };
+    for (const theme of [light, dark])
+      for (const scale of [1, 2.5]) {
+        const [on, off] = [draw(theme, true), draw(theme, false)];
+        const before = on.el.innerHTML;
+        const [got, want] = [
+          await decode(await toBlob(on.chart, { scale })),
+          await decode(await toBlob(off.chart, { scale })),
+        ];
+        expect(got.all.length).toBe(want.all.length);
+        expect(got.all.every((v, i) => v === want.all[i])).toBe(true);
+        expect(on.el.innerHTML).toBe(before);
+      }
+  },
+);

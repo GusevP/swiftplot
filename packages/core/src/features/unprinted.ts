@@ -16,6 +16,8 @@ export const replays = new WeakMap<object, (fresh?: boolean) => (() => void) | u
 export const roomless = new WeakMap<Element, () => ((without: boolean) => void) | undefined>();
 /** The chart roots being laid out for toBlob(), as true, or back, as false: a paint meanwhile neither ends nor starts an animation. */
 export const pictured = new WeakMap<Element, boolean>();
+/** By chart root, what puts the notes of a picture in the layout of its own, told as true once that is laid out, and takes them off again. */
+export const picturing = new WeakMap<Element, (without: boolean) => void>();
 
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();

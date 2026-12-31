@@ -10,7 +10,7 @@ import { groundAt, readColor } from './ground.js';
 import { single } from './kinds.js';
 import { rings } from './pointer.js';
 import { BOX, shadowOf } from './tooltip.js';
-import { HEARD, unprinted } from './unprinted.js';
+import { HEARD, pictured, picturing, unprinted } from './unprinted.js';
 
 /** A text at a point of the chart: free text centred on it, or beside it with `ring` or `leader`. */
 export type NoteOptions = {
@@ -500,6 +500,9 @@ export function noting(list: Keyed[]) {
     // Where each text beside its point stood when the chart last came to rest: a place found amid a change, by the
     // layout before it, never gets here. Without keys a list set again is new notes, and none of them is in it.
     let sides = new WeakMap<Keyed, Place>();
+    // Where it stands on the screen now, which a picture goes by, also one taken before the chart is at rest.
+    let shown = sides;
+    let picture: HTMLElement | undefined;
     const remember = (next: typeof sides) =>
       queueMicrotask(() => {
         if (handled !== changed) return;
@@ -507,7 +510,11 @@ export function noting(list: Keyed[]) {
         shut.rest();
       });
 
-    const place = (laid: Laid, font: Font) => {
+    /** Places the notes by this layout, each on the side `sides` has for it where that fits, and writes nothing. */
+    const place = (laid: Laid, sides: WeakMap<Keyed, Place>) => {
+      const role = chart.font('annotation');
+      // Its digits measured too, as the outline and the plot's edge are held to the width.
+      const font = role.in(role.family);
       const { width: W, height: H } = chart.size();
       const m = chart.margin();
       const plot = { l: m.left, t: m.top, r: W - m.right, b: H - m.bottom };
@@ -608,14 +615,12 @@ export function noting(list: Keyed[]) {
           return e;
         });
       });
-      remember(stood);
-      const all = [...edges, ...shapes, ...lines];
-      if (all.length) fontInto((layer ??= chart.layer('div', 'inset:0')).style, font);
-      if (layer) fill(layer, all);
-      shut.put(closed, unseen);
+      return { all: [...edges, ...shapes, ...lines], font, stood, closed, unseen };
     };
 
     const write = () => {
+      // Notes the app sets from its own code in the layout of a picture wait for the one of the screen.
+      if (pictured.has(root)) return;
       const { length } = own;
       if (!length || !chart.marks().length) {
         layer?.remove();
@@ -630,11 +635,30 @@ export function noting(list: Keyed[]) {
       const pixels = laid.axes.flatMap(([, , , at, by]) => [at, by]);
       const next = [laid.key, ...pixels, chart.theme(), written.get(root), ...chart.marks()];
       if (same(next, placed)) return;
-      const role = chart.font('annotation');
-      // Its digits measured too, as the outline and the plot's edge are held to the width.
-      place(laid, role.in(role.family));
+      const { all, font, stood, closed, unseen } = place(laid, sides);
+      remember((shown = stood));
+      if (all.length) fontInto((layer ??= chart.layer('div', 'inset:0')).style, font);
+      if (layer) fill(layer, all);
+      shut.put(closed, unseen);
       placed = next;
     };
+    picturing.set(root, without => {
+      picture?.remove();
+      picture = undefined;
+      if (!without) {
+        if (layer) unprinted.delete(layer);
+        write();
+        return;
+      }
+      if (layer) unprinted.add(layer);
+      const laid = chart.laid();
+      if (!laid || !own.length || !chart.marks().length) return;
+      const { all, font } = place(laid, shown);
+      picture = chart.layer('div', 'inset:0');
+      layer?.before(picture);
+      fontInto(picture.style, font);
+      picture.append(...all);
+    });
     const update = () => {
       if (handled !== changed) {
         placed = [];
@@ -662,6 +686,8 @@ export function noting(list: Keyed[]) {
       destroy() {
         live.delete(listed);
         relays.delete(chart);
+        picturing.delete(root);
+        picture?.remove();
         layer?.remove();
         shut.destroy();
       },

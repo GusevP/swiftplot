@@ -30,7 +30,7 @@ import {
   widest,
   zooming,
 } from './pointer.js';
-import { nextFrame, pictured, roomless, unprinted } from './unprinted.js';
+import { nextFrame, pictured, picturing, roomless, unprinted } from './unprinted.js';
 
 const GAP = 8;
 /** The side of a thinned dot in CSS pixels. */
@@ -639,6 +639,7 @@ export function navigatorOf({ height = 40 }: NavigatorOptions, given?: Written):
         }
       } finally {
         pictured.delete(chart.root);
+        picturing.get(chart.root)?.(without);
       }
     };
     roomless.set(chart.root, () => (fits ? lay : undefined));

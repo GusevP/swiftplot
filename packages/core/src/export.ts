@@ -112,13 +112,13 @@ export async function whenSettled(
 }
 
 /**
- * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules and
- * legend, without the tooltip, the crosshair, a bar's `hoverColor`, the keyboard ring, the data table, a brush's
- * selection, the overlay's nodes or the navigator, whose room the plot takes. A focus on its way in or out is printed
- * as settled, at its final dim and in its final order on top; so is any animation of a chart that shows a navigator,
- * and an entrance or a cross-fade while a bar is in its `hoverColor`, though not a cross-fade from an update that took
- * `hoverColor` away. The picture is taken in the call, so a change made after it does not show; fonts are the app's to
- * wait for.
+ * A PNG of the chart as it shows now: its marks, on the canvas and on WebGL, its axis text, labels, rules, notes and
+ * legend, without the tooltip, the text a note's ring has open, the crosshair, a bar's `hoverColor`, the keyboard ring,
+ * the data table, a brush's selection, the overlay's nodes or the navigator, whose room the plot takes. A focus on its
+ * way in or out is printed as settled, at its final dim and in its final order on top; so is any animation of a chart
+ * that shows a navigator, and an entrance or a cross-fade while a bar is in its `hoverColor`, though not a cross-fade
+ * from an update that took `hoverColor` away. The picture is taken in the call, so a change made after it does not show;
+ * fonts are the app's to wait for.
  * @param target The chart `plot()` or an easy chart returned, or a wrapper's `ChartRef`; `null` rejects.
  */
 export async function toBlob(
@@ -201,8 +201,9 @@ export async function toBlob(
     const box = (e: HTMLElement, s: CSSStyleDeclaration) => {
       const [bw, bh] = [e.offsetWidth, e.offsetHeight];
       const [l, t] = [-bw / 2, -bh / 2];
+      const radius = parseFloat(s.borderTopLeftRadius) || 0;
       ctx.beginPath();
-      ctx.roundRect(l, t, bw, bh, parseFloat(s.borderTopLeftRadius) || 0);
+      ctx.roundRect(l, t, bw, bh, radius);
       ctx.fillStyle = s.backgroundColor;
       ctx.fill();
       const fill = gradient(s.backgroundImage, bw, bh);
@@ -210,7 +211,12 @@ export async function toBlob(
         ctx.fillStyle = fill;
         ctx.fill();
       }
-      for (const [i, side] of SIDES.entries()) {
+      const round =
+        2 * radius >= Math.min(bw, bh) &&
+        SIDES.every(side =>
+          (['Width', 'Style', 'Color'] as const).every(k => s[`border${side}${k}`] === s[`borderTop${k}`]),
+        );
+      for (const [i, side] of SIDES.slice(0, round ? 1 : 4).entries()) {
         const width = parseFloat(s[`border${side}Width`]);
         const style = s[`border${side}Style`];
         if (!width || style === 'none' || style === 'hidden') continue;
@@ -221,8 +227,11 @@ export async function toBlob(
           [l + width / 2, t, l + width / 2, t + bh],
         ][i]!;
         ctx.beginPath();
-        ctx.moveTo(x0!, y0!);
-        ctx.lineTo(x1!, y1!);
+        if (round) ctx.roundRect(l + width / 2, t + width / 2, bw - width, bh - width, radius - width / 2);
+        else {
+          ctx.moveTo(x0!, y0!);
+          ctx.lineTo(x1!, y1!);
+        }
         ctx.lineWidth = width;
         ctx.strokeStyle = s[`border${side}Color`];
         ctx.setLineDash(
@@ -308,7 +317,16 @@ export async function toBlob(
           if (lo && text.charCodeAt(lo) >> 10 === 0x37) lo--;
           ctx.textAlign = 'left';
           ctx.fillText(`${text.slice(0, lo)}…`, -from.width / 2, 0);
-        } else ctx.fillText(text, 0, 0);
+        } else {
+          const outline = parseFloat(s.webkitTextStrokeWidth);
+          if (outline && s.paintOrder.startsWith('stroke')) {
+            ctx.lineWidth = outline;
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = s.webkitTextStrokeColor;
+            ctx.strokeText(text, 0, 0);
+          }
+          ctx.fillText(text, 0, 0);
+        }
         ctx.restore();
       }
       ctx.restore();
