@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- A prop given without the import it needs now throws, and names the line to add: `sync`, `loupe`, `navigator`, `onGeometry` and the `text` of a line or an area chart, on the charts from data and their `spec()`, `mount()`, `<Plot>`, `<BarePlot>` and the element. The chart was drawn without the feature, with one line on the console. So an update can throw too, and leaves the chart as it was; the element fires `swift-plot-error`, and React and Vue call `onError` and `@error`. Two copies of swiftplot on a page, one without the import, throw the same. A prop left out or `null` needs no import, nor does `false` for `loupe`, `navigator` and `text`, nor `onGeometry` on a chart without axes. On `mount()` and `<Plot>`, `loupe` or `navigator` beside a `loupe()` or a `navigator()` in `use` needs the import as well; leave out the prop, as the feature in `use` needs none.
+
+### Added
+
+- `import 'swiftplot/all'` turns on every prop that needs an import: `sync`, `loupe`, `navigator`, `onGeometry` and the `text` of a line or an area chart. A page with `lineChart` and all of them is 106.0 KB gzip.
+
+### Sizes
+
+- `plot-line` is unchanged. Lower with the message that is gone, in bytes gzipped: `area-chart` 79,323 → 79,143, `bar-chart` 81,408 → 81,234, `box-plot-chart` 57,965 → 57,782, `candlestick-chart` 58,556 → 58,362, `combo-chart` 87,667 → 87,446, `funnel-chart` 52,968 → 52,772, `heatmap-chart` 54,240 → 54,044, `histogram-chart` 62,280 → 62,098, `line-chart` 80,533 → 80,346, `pie-chart` 53,941 → 53,741, `radar-chart` 52,496 → 52,312, `radial-bar-chart` 52,109 → 51,908, `sankey-chart` 57,302 → 57,150, `scatter-chart` 75,894 → 75,715, `sunburst-chart` 52,773 → 52,585, `treemap-chart` 52,979 → 52,798, `line-bar-charts` 88,729 → 88,530, `all-charts` 115,551 → 115,362, `cdn/swiftplot.charts.js` 145,160 → 144,943, `cdn/swiftplot.charts.global.js` 145,183 → 144,996.
+
 ## 0.25.1 - 2026-12-30
 
 ### Behaviour that changes

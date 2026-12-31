@@ -4,7 +4,10 @@ summary: Build a chart from marks with plot(), giving each mark its columns, set
 order: 2
 ---
 
+import sizes from '../../../scripts/size/sizes.json';
 import GuideExample from '../../components/GuideExample.astro';
+
+export const allKb = sizes['line-all'].toFixed(1);
 
 ## Easy charts and plot()
 
@@ -77,7 +80,7 @@ two decimals, `0.66`, and take `xAxis.valueFormat` for the tooltip, the caption 
 screen reader, beside `xAxis.format` for the ticks; more in [the loupe](/guides/interaction#a-closer-look-the-loupe).
 
 ```js
-import 'swiftplot/loupe'; // once in the app, or the chart draws no loupe
+import 'swiftplot/loupe'; // once in the app, or loupe throws
 mount(el, { x: { label: 'Months' }, marks, loupe: true }); // the caption reads 0.657084188911704
 mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true }); // 0.7
 ```
@@ -655,7 +658,9 @@ The package imports in Node, where the marks and helpers such as `bin()` and `st
 import, which brings its own code: a chart that does not use it does not load it. The charts from data, as functions,
 the element or components, import them for you and keep their props. Five props need an import of their own, once in the
 app: `sync` takes `import 'swiftplot/sync'`, `loupe` `'swiftplot/loupe'`, `navigator` `'swiftplot/navigator'`,
-`onGeometry` `'swiftplot/geometry'` and the `text` of a line or an area chart `'swiftplot/text'`.
+`onGeometry` `'swiftplot/geometry'` and the `text` of a line or an area chart `'swiftplot/text'`. A prop given without its
+import throws and names the line to add. `import 'swiftplot/all'` turns on all five, for an app that does not count the KB:
+it takes a page with `lineChart` to {allKb} KB gzip.
 `mount()` and `<Plot>` keep their callbacks, and take the marks and axes of `plot()` with the same imports.
 
 - `use: [onHover(cb)]`, and `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` the same way

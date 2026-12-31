@@ -4150,32 +4150,51 @@ test('AreaChart, BarChart and ScatterChart take hit as a prop: false answers no 
   for (const c of [...charts, area]) expect(c.el.querySelector('[hit]')).toBeNull();
 });
 
-test('a slot without swiftplot/geometry gets undefined for it and logs nothing, where @geometry logs once', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => error.mockRestore());
+test('a slot without swiftplot/geometry gets undefined for it, where @geometry goes to @error and leaves the other listeners to the chart', async () => {
   const slot = vi.fn(() => []);
+  const onError = vi.fn();
   const data = rows(() => 0.5);
+  const onClick = vi.fn();
   const own = ref<object>({});
-  slotted(
+  const r = slotted(
     LineChart,
-    () => ({ data, ...own.value }),
+    () => ({ data, onError, ...own.value }),
     () => ({ default: slot }),
   );
   await nextTick();
-  const [scope] = slot.mock.lastCall as unknown as [object];
-  expect(scope).toEqual({
-    layout: expect.objectContaining({ frame: 'axes' }),
-    hover: null,
-    geometry: undefined,
-  });
-  expect(error).not.toHaveBeenCalled();
-  for (let i = 0; i < 2; i++) {
-    own.value = { onGeometry() {} };
+  const scope = { layout: expect.objectContaining({ frame: 'axes' }), hover: null, geometry: undefined };
+  expect(slot.mock.lastCall).toEqual([scope]);
+  expect(onError).not.toHaveBeenCalled();
+  const canvas = r.el.querySelector('canvas');
+  for (const more of [{}, {}, { lineWidth: -1 }]) {
+    own.value = { onClick, onGeometry() {}, ...more };
     await nextTick();
   }
-  expect(error.mock.calls).toEqual([
-    [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+    expect.stringContaining("onGeometry needs import 'swiftplot/geometry'"),
+    expect.stringContaining('lineWidth takes'),
   ]);
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+  click(r.el, 100, 50);
+  expect(onClick).toHaveBeenCalledTimes(1);
+  own.value = { lineWidth: 4 };
+  await nextTick();
+  expect(onError).toHaveBeenCalledTimes(2);
+});
+
+test('a LineChart refused for its @geometry is drawn once that is taken away, with no other prop changed', async () => {
+  const onError = vi.fn();
+  const data = rows(() => 0.5);
+  const own = ref<object>({ onGeometry() {} });
+  const r = mount(LineChart, () => ({ data, onError, ...own.value }));
+  own.value = { onGeometry() {} };
+  await nextTick();
+  expect(onError).toHaveBeenCalledTimes(1);
+  expect(r.el.querySelector('canvas')).toBeNull();
+  own.value = {};
+  await nextTick();
+  expect(r.el.querySelector('canvas')).not.toBeNull();
+  expect(onError).toHaveBeenCalledTimes(1);
 });
 
 test('a null prop reads as left out on a LineChart, first and when set later, a null height taking the fallback', async () => {

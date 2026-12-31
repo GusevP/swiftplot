@@ -85,6 +85,8 @@ const keyOf = (e: unknown, { data, ...rest }: Props): Key => [
   strip(rest, new Map()),
 ];
 const callback = (k: string) => /^on[A-Z]/.test(k);
+/** The one callback a chart refuses, without its import: coming or going, it is a change to try again. */
+const refusable = (k: string, was: Props, now: Props) => k === 'onGeometry' && !was[k] !== !now[k];
 
 const changed = (was: Props, now: Props) =>
   [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(k => !Object.is(was[k], now[k]));
@@ -252,12 +254,15 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       const resized = !equal(inline, b.inline);
       const failed = b.attempted && b.attempted !== b.applied;
       // After a failure only a change to a prop other than a callback is tried again; callbacks reach the last good chart.
-      const held = failed && onError && !changed(b.attempted!, props).some(k => !callback(k));
+      const was = b.attempted!;
+      const held =
+        failed && onError && !changed(was, props).some(k => !callback(k) || refusable(k, was, props));
       b.attempted = props;
       if (held && !b.chart) return;
       const callbacks = () => {
         const diff: Props = {};
-        for (const k of changed(b.applied!, props)) if (callback(k)) diff[k] = props[k];
+        for (const k of changed(b.applied!, props))
+          if (callback(k) && !(props[k] && refusable(k, b.applied!, props))) diff[k] = props[k];
         if (!Object.keys(diff).length) return;
         b.chart!.update(diff as Partial<P>);
         b.applied = { ...b.applied, ...diff };

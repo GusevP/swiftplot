@@ -225,6 +225,7 @@ export function smoke({ dir, source, run }) {
       `import { strictEqual } from 'node:assert/strict';
 for (const [name, file] of [
   ['swiftplot', 'swiftplot/dist/index.js'],
+  ['swiftplot/all', 'swiftplot/dist/all.js'],
   ['swiftplot/charts', 'swiftplot/dist/charts/index.js'],
   ['swiftplot/element', 'swiftplot/dist/element/index.js'],
   ['swiftplot/element/all', 'swiftplot/dist/element/all.js'],

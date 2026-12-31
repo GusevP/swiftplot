@@ -9,10 +9,10 @@ import type { SnapOn } from '../features/pointing.js';
 import type { LayoutReport } from '../features/onLayout.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import { asked, dimOf, featuresOf, fontsFor, hovers, live, loupeLive, loupeSaid, unloaded } from './build.js';
+import { asked, dimOf, featuresOf, fontsFor, hovers, live, loupeLive, loupeSaid } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
-import { registry } from './registry.js';
+import { needs, registry } from './registry.js';
 import type { Axes, Base, Loupe } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
@@ -250,8 +250,7 @@ const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object'
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
 export const mount: Mount<PlotOptions> = (el, options) => {
   const listed = listedIn(options.use);
-  const brought = options.use?.flatMap(kindsOf) ?? [];
-  const animated = brought.includes('animate');
+  const animated = !!options.use?.flatMap(kindsOf).includes('animate');
   let chart: Internals | undefined;
   const reached: Feature = c => {
     chart = c;
@@ -261,7 +260,7 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     for (const k of ['loupe', 'navigator'] as const) {
       if (!asked('mount', k, props[k])) continue;
       if ((props.frame ?? 'axes') !== 'axes') throw new Error(`mount: ${k}: needs frame 'axes'`);
-      if (!brought.includes(k)) unloaded('mount', k, context);
+      needs('mount', k, k);
     }
     const [loupe, keep] = loupeLive(props.loupe, context);
     const on = props.defaults !== false;

@@ -26,14 +26,11 @@ import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js';
 import { zoneFrom } from '../zone.js';
 import {
-  axisless,
   CORE,
   create,
   focusOf,
   refuse,
   syncOf,
-  ungeometric,
-  unlinked,
   without,
   type Build,
   type Context,
@@ -42,7 +39,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { registry, unregistered } from './registry.js';
+import { needs, registry } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
@@ -110,13 +107,13 @@ export const featuresOf = (
   // Even where nothing is dimmed, a tooltip's focus clears the rows `selected` while it shows.
   focus: p.tooltip !== false || dimOf(p) < 1 || p.hoverColor !== undefined,
   crosshair: p.crosshair !== false,
-  loupe: registry.loupe ? on(p.loupe) : false,
+  loupe: on(p.loupe),
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
   zoom: on(p.zoom),
   follow: p.follow === true,
-  navigator: registry.navigator ? on(p.navigator) : false,
+  navigator: on(p.navigator),
   animate: on(p.animate ?? true),
 });
 
@@ -154,7 +151,7 @@ export const hovers = (
     f.tooltip && grouped(box, tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
     f.crosshair && (f.tooltip || tip.mode === 'x') && crossing(tip, f.rows ? box : undefined),
-    f.loupe && registry.loupe?.(f.loupe, box, tip),
+    f.loupe && registry.loupe!(f.loupe, box, tip),
   ].filter(x => !!x);
 
 type Tip = XTooltipProps | NearestTooltipProps;
@@ -211,16 +208,6 @@ export const asked = (name: string, prop: 'loupe' | 'navigator', given: unknown)
       throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
     }
   return true;
-};
-
-/** Tells once a chart that a prop was asked for without its import. */
-export const unloaded = (
-  name: string,
-  prop: 'loupe' | 'navigator' | 'text',
-  context: Pick<Context, 'memo'>,
-) => {
-  if (!registry[prop])
-    context.memo(`${prop}.missing`, [], () => unregistered(name, prop, prop, 'drawn without it'));
 };
 
 /**
@@ -334,7 +321,7 @@ const withTip =
     ).filter(([k, v]) => asked(name, k, v));
     const [loupe, keep] = loupeLive(given, context);
     const b = build(loupe === given ? p : { ...p, loupe }, context);
-    for (const [k] of wanted) unloaded(name, k, context);
+    for (const [k] of wanted) needs(name, k, k);
     const own = b.text;
     if (!own) return b;
     const tipped = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
@@ -397,7 +384,7 @@ export const install = (
     names,
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
-    f.navigator && registry.navigator?.(f.navigator, writeX),
+    f.navigator && registry.navigator!(f.navigator, writeX),
     f.animate && animate(f.animate),
   ].filter(x => !!x);
 };
@@ -689,7 +676,6 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   // Before onLayout, which may read it, and told after it, as on the chart itself.
   const geometry = registry.geometry?.on;
   if (geometry) use.push(geometry(undefined, b));
-  else if (p.onGeometry && !axisless(b)) ungeometric(name);
   if (p.onLayout) use.push(onLayout(p.onLayout));
   if (geometry && p.onGeometry) use.push(geometry(p.onGeometry));
   const byX = () => xText(b.text);
@@ -701,8 +687,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   const { core, set } = focusOf(name, p.focused);
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);
-  if (synced && !registry.linked) unlinked(name);
-  else if (synced)
+  if (synced)
     use.push(
       registry.linked!.linked(synced.key, {
         mode: b.text?.mode ?? 'x',

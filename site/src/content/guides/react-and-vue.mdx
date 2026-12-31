@@ -94,7 +94,7 @@ With no `format`, `Plot` writes a number in its default tooltip in full, up to 1
 `0.657084188911704`, by design, and the loupe's caption, which is that tooltip's title with `tooltip={false}` too,
 reads the same. An axis' `format` writes the ticks, the tooltip and the caption at once; the easy charts' components
 write two decimals and take `xAxis.valueFormat`. The loupe needs `import 'swiftplot/loupe'` once in the app, beside
-the components' import, or the chart draws none:
+the components' import, or the prop throws:
 
 ```tsx
 <Plot x={{ label: 'Months', format: (v: number) => v.toFixed(1) }} marks={marks} loupe /> // the caption reads 0.7
@@ -151,7 +151,7 @@ and theirs categories, where two lines of dates zoom together.
 
 ```tsx
 import { LineChart } from '@swiftplot/react';
-import 'swiftplot/sync'; // once in the app, or the charts are not linked
+import 'swiftplot/sync'; // once in the app, or sync throws
 import errors from './errors.json';
 import visits from './visits.json';
 

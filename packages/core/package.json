@@ -25,12 +25,14 @@
   },
   "type": "module",
   "sideEffects": [
+    "./dist/all.js",
     "./dist/element/all.js",
     "./dist/endText.js",
     "./dist/geometry.js",
     "./dist/loupe.js",
     "./dist/navigator.js",
     "./dist/syncing.js",
+    "./src/all.ts",
     "./src/endText.ts",
     "./src/geometry.ts",
     "./src/loupe.ts",
@@ -43,6 +45,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./all": {
+      "types": "./dist/all.d.ts",
+      "default": "./dist/all.js"
     },
     "./charts": {
       "types": "./dist/charts/index.d.ts",

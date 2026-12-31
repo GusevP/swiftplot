@@ -3087,18 +3087,41 @@ test("a barChart spec with font draws the chart's fonts through Plot and BarePlo
   expect(onError).not.toHaveBeenCalled();
 });
 
-test("children without swiftplot/geometry get undefined for it and log nothing, where the app's onGeometry logs once", () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => error.mockRestore());
+test("children without swiftplot/geometry get undefined for it, where the app's onGeometry goes to onError and leaves the other callbacks to the chart", () => {
   const children = vi.fn(() => null);
+  const onError = vi.fn();
   const data = rows(() => 0.5);
-  const r = mount(h(LineChart<Row[]>, { data, children }));
+  const [first, second] = [vi.fn(), vi.fn()];
+  const node = (own: object) => h(LineChart<Row[]>, { data, children, onError, ...own });
+  const r = mount(node({ onClick: first }));
   expect(children.mock.lastCall).toEqual([expect.objectContaining({ frame: 'axes' }), null, undefined]);
-  expect(error).not.toHaveBeenCalled();
-  for (let i = 0; i < 2; i++) r.rerender(h(LineChart<Row[]>, { data, children, onGeometry() {} }));
-  expect(error.mock.calls).toEqual([
-    [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
+  expect(onError).not.toHaveBeenCalled();
+  const canvas = r.el.querySelector('canvas');
+  for (let i = 0; i < 2; i++) r.rerender(node({ onClick: second, onGeometry() {} }));
+  r.rerender(node({ onClick: second, onGeometry() {}, lineWidth: -1 }));
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+    expect.stringContaining("onGeometry needs import 'swiftplot/geometry'"),
+    expect.stringContaining('lineWidth takes'),
   ]);
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+  act(() => click(r.el, 100, 50));
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledTimes(1);
+  r.rerender(node({ lineWidth: 4 }));
+  expect(onError).toHaveBeenCalledTimes(2);
+});
+
+test('a LineChart refused for its onGeometry is drawn once that is taken away, with no other prop changed', () => {
+  const onError = vi.fn();
+  const data = rows(() => 0.5);
+  const node = (own: object) => h(LineChart<Row[]>, { data, onError, ...own });
+  const r = mount(node({ onGeometry() {} }));
+  r.rerender(node({ onGeometry() {} }));
+  expect(onError).toHaveBeenCalledTimes(1);
+  expect(r.el.querySelector('canvas')).toBeNull();
+  r.rerender(node({}));
+  expect(r.el.querySelector('canvas')).not.toBeNull();
+  expect(onError).toHaveBeenCalledTimes(1);
 });
 
 test('a null prop reads as left out on a LineChart, first and on a rerender, a null height taking the fallback', () => {

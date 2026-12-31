@@ -98,7 +98,8 @@ needs `import 'swiftplot/geometry'` ([Where a mark drew a row](/guides/interacti
 
 The `navigator` and `loupe` props, and `text` on a line or an area chart, work the same way: with `define()` they need
 `import 'swiftplot/navigator'`, `import 'swiftplot/loupe'` and `import 'swiftplot/text'`, which `swiftplot/element/all`
-and those CDN files have.
+and those CDN files have. `import 'swiftplot/all'` brings all five, `sync` and `onGeometry` too. A spec with a prop whose import is
+missing fires the event below.
 
 ## Errors
 

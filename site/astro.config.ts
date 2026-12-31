@@ -84,6 +84,7 @@ export default defineConfig({
     resolve: {
       alias: [
         { find: /^swiftplot$/, replacement: source('core/src/index.ts') },
+        { find: /^swiftplot\/all$/, replacement: source('core/src/all.ts') },
         { find: /^swiftplot\/charts$/, replacement: source('core/src/charts/index.ts') },
         { find: /^swiftplot\/element$/, replacement: source('core/src/element/index.ts') },
         { find: /^swiftplot\/element\/all$/, replacement: source('core/src/element/all.ts') },

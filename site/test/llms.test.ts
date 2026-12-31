@@ -125,9 +125,18 @@ test('the Interaction guide and llms-full.txt place a loupe by the function the 
 test('llms-full.txt has linked charts of 0.23: the sync prop with its import, and linked() without one', () => {
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   const row = props.split('\n').find(line => line.startsWith('| `sync` |'))!;
-  for (const words of ["import 'swiftplot/sync'", 'swiftplot/element/all', 'drawn unlinked'])
+  for (const words of ["import 'swiftplot/sync'", 'swiftplot/element/all', 'throws'])
     expect(row).toContain(words);
   expect(explicit).toContain('needs no import of `swiftplot/sync`');
+});
+
+test('llms-full.txt tells that a prop without its import throws, and of the one import for all of them', () => {
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
+  expect(props).toContain("`import 'swiftplot/all'` turns on all five");
+  const missing = full.split('\n').filter(line => /^\| .* needs import 'swiftplot\/\w+'` \| /.test(line));
+  expect(missing).toHaveLength(5);
+  for (const row of missing) expect(row).toContain("`import 'swiftplot/all'`");
+  expect(full).not.toMatch(/logs `\w+ needs import/);
 });
 
 test('the names at the ends of lines are told with their import, and by the words a reader may search for', () => {
@@ -138,7 +147,7 @@ test('the names at the ends of lines are told with their import, and by the word
   }
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   const row = props.split('\n').find(l => l.startsWith('| `text` |') && l.includes('`areaChart`'))!;
-  for (const words of ["import 'swiftplot/text'", 'swiftplot/element/all', 'CDN files', 'keeps its legend'])
+  for (const words of ["import 'swiftplot/text'", 'swiftplot/element/all', 'CDN files', 'throws'])
     expect(row).toContain(words);
   const texts = Object.values(
     import.meta.glob<string>('../src/content/guides/*.mdx', {

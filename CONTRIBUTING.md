@@ -12,7 +12,7 @@ swiftplot is before 1.0, so its API may still change between minor versions. Eve
 
 ## Develop
 
-From the repository root. `build` and `typecheck` run in every package under `packages/` and in the site (`site/`), `test` there and in `tests/`, whose two private packages run the wrappers' tests on the lowest React and Vue they support, `test:import` in the packages only. GitHub runs these checks, checks that the charts listed in `site/scripts/carries.mjs`, each imported alone, carry only the marks they draw, and that linked charts, which `swiftplot/sync` brings, are absent from the line, area, scatter, bar and combo charts and present in `element-all` (`node site/scripts/carries.mjs`, after `pnpm build`), re-measures the bundle sizes, compares the migration pages' snippets with chart-bench (`node site/scripts/migration-snippets.mjs --check`), then packs the packages and checks the tarballs, on every push to `main` and every pull request (`.github/workflows/ci.yml`, read-only; the core and Playwright tests run in jobs beside the rest):
+From the repository root. `build` and `typecheck` run in every package under `packages/` and in the site (`site/`), `test` there and in `tests/`, whose two private packages run the wrappers' tests on the lowest React and Vue they support, `test:import` in the packages only. GitHub runs these checks, checks that the charts listed in `site/scripts/carries.mjs`, each imported alone, carry only the marks they draw, and that what each import of a feature brings, such as linked charts from `swiftplot/sync`, is absent from the line, area, scatter, bar and combo charts and present in `line-all` and `element-all` (`node site/scripts/carries.mjs`, after `pnpm build`), re-measures the bundle sizes, compares the migration pages' snippets with chart-bench (`node site/scripts/migration-snippets.mjs --check`), then packs the packages and checks the tarballs, on every push to `main` and every pull request (`.github/workflows/ci.yml`, read-only; the core and Playwright tests run in jobs beside the rest):
 
 ```sh
 pnpm install
@@ -43,6 +43,8 @@ The budget is in `site/scripts/size/budget.json`. `pnpm size` fails when an entr
 ## The size of a chart
 
 Each chart of `swiftplot/charts` has a budget in the same file, for a page that imports it alone, as do a line with a bar chart (`line-bar-charts`), every chart together (`all-charts`) and the three files of `dist/cdn/`. They are checked and lowered as `plot-line` is, but a change may raise one without the owner's approval: edit `budget.json` in the same commit and name the raise in the changelog. A new chart comes with its entry, `site/scripts/size/<kind>-chart.js`, its budget and its row in the README.
+
+An optional feature that most charts do not use and that costs more than about 1 KB gzipped gets an import of its own, as `swiftplot/loupe` is; a smaller one is built in. The import sets its entry in `packages/core/src/charts/registry.ts`, and is listed in `packages/core/src/all.ts`, so that `swiftplot/all` and the element's `swiftplot/element/all` have it, and among the `exports` and `sideEffects` of the package. The prop given without its import throws through `needs()`, whatever `use` holds; a feature given in `use` needs no import.
 
 ## A new mark
 

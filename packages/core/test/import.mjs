@@ -1,6 +1,8 @@
 // Runs in Node, which has no DOM, against the built library that ships.
 import { deepStrictEqual, strictEqual } from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { runInThisContext } from 'node:vm';
 import * as charts from '../dist/charts/index.js';
 import * as lib from '../dist/index.js';
@@ -184,39 +186,50 @@ deepStrictEqual(
   'charts exports',
 );
 strictEqual(await import('swiftplot/charts'), charts, 'swiftplot/charts');
-const loggedBy = (props, chart = charts.lineChart) => {
-  const logged = [];
-  const error = console.error;
-  console.error = m => logged.push(m);
+const refusal = (props, chart = charts.lineChart) => {
   try {
     chart.spec({ data: [1, 2], ...props });
-  } finally {
-    console.error = error;
+  } catch (e) {
+    return e.message;
   }
-  return logged;
 };
-strictEqual(loggedBy({ onGeometry() {} }).length, 1, 'onGeometry without swiftplot/geometry');
+const missing = (prop, entry) =>
+  `lineChart: ${prop} needs import '${entry}' in the app (two copies of swiftplot also cause this)`;
+strictEqual(
+  refusal({ onGeometry() {} }),
+  missing('onGeometry', 'swiftplot/geometry'),
+  'onGeometry without swiftplot/geometry',
+);
 for (const [entry, props] of Object.entries({
   'swiftplot/loupe': { loupe: true },
   'swiftplot/navigator': { navigator: true },
   'swiftplot/sync': { sync: 'a' },
   'swiftplot/text': { text: true },
 })) {
-  deepStrictEqual(
-    loggedBy(props).map(m => m.includes(`import '${entry}'`)),
-    [true],
-    `the prop without ${entry}`,
-  );
+  strictEqual(refusal(props), missing(Object.keys(props)[0], entry), `the prop without ${entry}`);
   deepStrictEqual(Object.keys(await import(entry)), [], `${entry} exports`);
-  deepStrictEqual(loggedBy(props), [], `the prop with ${entry}, in the registry the charts read`);
+  strictEqual(refusal(props), undefined, `the prop with ${entry}, in the registry the charts read`);
 }
 const geometry = await import('swiftplot/geometry');
 strictEqual(geometry, await import('../dist/geometry.js'), 'swiftplot/geometry');
 deepStrictEqual(Object.keys(geometry).sort(), ['geometry', 'geometryOf'], 'swiftplot/geometry exports');
-deepStrictEqual(
-  loggedBy({ onGeometry() {} }),
-  [],
+strictEqual(
+  refusal({ onGeometry() {} }),
+  undefined,
   'onGeometry with swiftplot/geometry, in the registry the charts read',
+);
+// In a process of its own, as the imports above have registered every feature here.
+execFileSync(
+  process.execPath,
+  [
+    '--input-type=module',
+    '--eval',
+    `import { lineChart } from 'swiftplot/charts';
+import * as all from 'swiftplot/all';
+if (Object.keys(all).length) throw new Error('swiftplot/all exports something');
+lineChart.spec({ data: [1, 2], loupe: true, navigator: true, sync: 'a', text: true, onGeometry() {} });`,
+  ],
+  { cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'inherit', 'inherit'] },
 );
 const element = await import('../dist/element/index.js');
 deepStrictEqual(Object.keys(element), ['define'], 'element exports');
@@ -319,10 +332,10 @@ deepStrictEqual(
 const small = await import('../dist/cdn/swiftplot.js');
 deepStrictEqual(Object.keys(small).sort(), Object.keys(lib).sort(), 'cdn/swiftplot.js exports');
 const full = await import('../dist/cdn/swiftplot.charts.js');
-deepStrictEqual(
-  loggedBy({ loupe: true, navigator: true, sync: 'a', text: true }, full.lineChart),
-  [],
-  'cdn/swiftplot.charts.js registers the loupe, the navigator, sync and text',
+strictEqual(
+  refusal({ loupe: true, navigator: true, sync: 'a', text: true, onGeometry() {} }, full.lineChart),
+  undefined,
+  'cdn/swiftplot.charts.js registers the loupe, the navigator, sync, text and geometry',
 );
 deepStrictEqual(
   Object.keys(full).sort(),

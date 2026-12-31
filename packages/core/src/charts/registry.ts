@@ -17,8 +17,15 @@ export const registry: {
   linked?: { linked: typeof linked; relayed: typeof relayed };
 } = {};
 
-/** Tells that a prop was given without the import it needs. */
-export const unregistered = (name: string, prop: string, entry: string, then: string) =>
-  console.error(
-    `${name}: ${prop} needs import 'swiftplot/${entry}' in the app (two copies of swiftplot also cause this); ${then}`,
-  );
+/** Refuses a prop given without the import that registers `feature`. */
+export const needs = (
+  name: string,
+  prop: string,
+  feature: keyof typeof registry,
+  entry: string = feature,
+) => {
+  if (!registry[feature])
+    throw new Error(
+      `${name}: ${prop} needs import 'swiftplot/${entry}' in the app (two copies of swiftplot also cause this)`,
+    );
+};

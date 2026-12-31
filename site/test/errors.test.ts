@@ -18,7 +18,7 @@ import {
   tooltip,
 } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
 import { assign, type Family, type FieldProps } from '../../packages/core/src/charts/fields';
 import { registry } from '../../packages/core/src/charts/registry';
@@ -431,16 +431,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
-// Told on the console, not thrown, as the chart still draws.
-const logged = new Set([
-  "sync needs import 'swiftplot/sync'",
-  "loupe needs import 'swiftplot/loupe'",
-  "navigator needs import 'swiftplot/navigator'",
-  "text needs import 'swiftplot/text'",
-  "onGeometry needs import 'swiftplot/geometry'",
-]);
-
-// Thrown on a line or an area only once `import 'swiftplot/text'` is there, which would leave none to be logged as missing.
+// Thrown on a line or an area only once `import 'swiftplot/text'` is there, which would leave none to be missing.
 const written = new Set([
   'text.format takes a function or number-format options',
   "text takes 'name', 'value' or a list of them, each once",
@@ -673,13 +664,6 @@ describe('the errors of each chart', () => {
     const data = ['treemapChart', 'sunburstChart'].includes(chart) ? root : [row];
     const props = { data, ...fine[chart].props, ...faults[message]?.(chart) };
     const { spec } = charts[chart] as unknown as { spec: (p: Given) => unknown };
-    if (logged.has(message)) {
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-      expect(() => spec(props)).not.toThrow();
-      expect(error).toHaveBeenCalledWith(expect.stringContaining(message));
-      error.mockRestore();
-      return;
-    }
     if (written.has(message)) {
       registry.text = textAtEnds;
       onTestFinished(() => void delete registry.text);

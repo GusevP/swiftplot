@@ -1,5 +1,5 @@
 import { barChart } from 'swiftplot/charts';
-import 'swiftplot/geometry'; // once in the app, or onGeometry is never called
+import 'swiftplot/geometry'; // once in the app, or onGeometry throws
 
 const quarters = [
   { quarter: 'Q1', northPhones: 42, northLaptops: 31, southPhones: 36, southLaptops: 22 },
