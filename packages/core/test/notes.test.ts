@@ -1,4 +1,4 @@
-import { expect, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 
 import { area, bar, dark, fonts, light, line, log, notes, plot, rule, tooltip, zone } from '../src/index.js';
 import type { Internals, NoteOptions, Options } from '../src/index.js';
@@ -25,6 +25,8 @@ const FRAME = {
   y: { domain: [0, 10], label: '' },
 } satisfies Partial<Options>;
 const HIGH = 16;
+/** A mark that puts no fill and no label under a note. */
+const BASE = line({ x: [0, 10], y: [0, 0], color: BLUE, label: 'base' });
 
 const linesOf = (el: HTMLElement) =>
   [...el.querySelectorAll<HTMLElement>('div')].filter(e => e.style.paintOrder === 'stroke');
@@ -34,7 +36,7 @@ const inkOf = (e: HTMLElement) => [e.style.color, e.style.webkitTextStrokeColor]
 
 const noted = (list: NoteOptions[], options: Partial<Options> = {}) => {
   const n = notes(list);
-  const made = internalsOf({ ...FRAME, marks: [], ...options, use: [n, ...(options.use ?? [])] });
+  const made = internalsOf({ ...FRAME, marks: [BASE], ...options, use: [n, ...(options.use ?? [])] });
   return { ...made, n, lines: () => linesOf(made.el), said: () => said(made.el) };
 };
 const widthOf = (el: HTMLElement, text: string) => measured(getComputedStyle(el).fontFamily, text);
@@ -104,13 +106,34 @@ test('a web font that loads later places its notes again by its own widths', asy
   const { name, face } = await wideCentre(text);
   const el = host();
   el.style.fontFamily = `${name}, monospace`;
-  plot(el, { ...FRAME, marks: [], use: [notes([{ x: 5, y: 5, text }])] });
+  plot(el, { ...FRAME, marks: [BASE], use: [notes([{ x: 5, y: 5, text }])] });
   const own = () => boxOf(linesOf(el)[0]!);
   const [, , was] = own();
   await face.load();
   await expect.poll(() => own()[2]).toBeGreaterThan(was! + 5);
   const [left, , width] = own();
   expect(left! + width! / 2).toBeCloseTo(170, 2);
+});
+
+test('a web font that widens one line and narrows another places a note by the widest', async () => {
+  const { name, face } = await wideCentre('A');
+  let widths: Record<string, number> = { A: 20, B: 20, 'A\nB': 44 };
+  // oxlint-disable-next-line typescript/unbound-method -- called on the context it is asked of
+  const real = CanvasRenderingContext2D.prototype.measureText;
+  const spy = vi.spyOn(CanvasRenderingContext2D.prototype, 'measureText').mockImplementation(function (
+    this: CanvasRenderingContext2D,
+    s: string,
+  ) {
+    return s in widths ? ({ width: widths[s] } as TextMetrics) : real.call(this, s);
+  });
+  onTestFinished(() => spy.mockRestore());
+  const el = host();
+  el.style.fontFamily = `${name}, monospace`;
+  plot(el, { ...FRAME, marks: [BASE], use: [notes([{ x: 5, y: 5, text: 'A\nB' }])] });
+  expect(boxOf(linesOf(el)[0]!)).toEqual([160, 104, 20]);
+  widths = { A: 30, B: 10, 'A\nB': 44 };
+  await face.load();
+  await expect.poll(() => boxOf(linesOf(el)[0]!)).toEqual([155, 104, 30]);
 });
 
 test('a label whose own web font loads later is kept clear of by its new width', async () => {
@@ -160,7 +183,7 @@ test.each([
 ] as const)('a given color that is %s', (_, color, fill, ink) => {
   document.body.style.setProperty('--note', NAVY);
   const { lines } = noted([{ x: 5, y: 5, text: 'in', color }], {
-    marks: fill ? [zone({ x1: 0, x2: 10, color: fill, alpha: 1 })] : [],
+    marks: fill ? [zone({ x1: 0, x2: 10, color: fill, alpha: 1 })] : [BASE],
   });
   document.body.style.removeProperty('--note');
   expect(inkOf(lines()[0]!)).toEqual([ink, rgb(fill ?? light.surface)]);
@@ -189,7 +212,7 @@ test.each([
         text: () => (turn ? '123456' : '12'),
         textRotate: turn,
       });
-    const { el, made, said, lines } = noted([{ x: 3, y: 6.5, text: 'Peak' }], {
+    const { el, made, said } = noted([{ x: 3, y: 6.5, text: 'Peak' }], {
       marks: [bars('a', 3), bars('b', 8)],
     });
     const labels = () =>
@@ -201,10 +224,9 @@ test.each([
     expect(said()).toEqual(['Peak']);
     made.update({ hidden: ['a', 'b'] });
     expect(labels()).toHaveLength(0);
-    const [e] = lines();
+    expect(said()).toEqual([]);
     made.update({ hidden: ['a'] });
     expect(said()).toEqual(['Peak']);
-    expect(e!.isConnected).toBe(false);
     made.update({ hidden: [] });
     expect(said()).toEqual([]);
   },
@@ -331,13 +353,60 @@ test('what moves nothing leaves the notes as they are, and new data under one is
   expect(inkOf(lines()[0]!)).toEqual([rgb(light.text), rgb(PALE)]);
 });
 
+test('a variable that changes is read again with the theme, after a copy of the theme that changed nothing', () => {
+  const vars = document.body.style;
+  onTestFinished(() => ['--fill', '--note'].forEach(k => vars.removeProperty(k)));
+  vars.setProperty('--fill', NAVY);
+  vars.setProperty('--note', NAVY);
+  const { made, lines } = noted(
+    [
+      { x: 2, y: 5, text: 'in' },
+      { x: 8, y: 5, text: 'off', color: 'var(--note)' },
+    ],
+    { theme: light, marks: [zone({ x1: 0, x2: 5, color: 'var(--fill)', alpha: 1 })] },
+  );
+  const inks = () => lines().map(inkOf);
+  expect(inks()).toEqual([
+    [rgb('#ffffff'), rgb(NAVY)],
+    [rgb(NAVY), rgb(light.surface)],
+  ]);
+  made.update({ theme: { ...light } });
+  vars.setProperty('--fill', PALE);
+  made.update({ theme: light });
+  expect(inks()[0]).toEqual([rgb(light.text), rgb(PALE)]);
+  made.update({ theme: { ...light } });
+  vars.setProperty('--note', RED);
+  made.update({ theme: light });
+  expect(inks()[1]).toEqual([rgb(RED), rgb(light.surface)]);
+});
+
+test('a chart that draws no marks writes no notes, and writes them with the first it shows', () => {
+  const { made, said, n } = noted([{ x: 5, y: 5, text: 'Peak' }]);
+  expect(said()).toEqual(['Peak']);
+  made.update({ hidden: ['base'] });
+  expect(said()).toEqual([]);
+  n.set([{ x: 5, y: 5, text: 'Low' }]);
+  made.update({ pointer: { x: 3 } });
+  expect(said()).toEqual([]);
+  made.update({ hidden: [] });
+  expect(said()).toEqual(['Low']);
+  made.update({ marks: [] });
+  expect(said()).toEqual([]);
+  made.update({ marks: [BASE] });
+  expect(said()).toEqual(['Low']);
+  const none = noted([{ x: 5, y: 5, text: 'Peak' }], { marks: [] });
+  expect(none.said()).toEqual([]);
+  none.made.update({ marks: [BASE] });
+  expect(none.said()).toEqual(['Peak']);
+});
+
 test('without notes a chart gets no element and is asked for no layout', () => {
   let chart!: Internals;
   const asked = vi.fn();
   const n = notes();
   const { el, made } = internalsOf({
     ...FRAME,
-    marks: [],
+    marks: [BASE],
     use: [
       c => {
         const laid = c.laid.bind(c);
@@ -348,7 +417,7 @@ test('without notes a chart gets no element and is asked for no layout', () => {
       grab(c => (chart = c)),
     ],
   });
-  const bare = internalsOf({ ...FRAME, marks: [] }).el.firstElementChild!.childElementCount;
+  const bare = internalsOf({ ...FRAME, marks: [BASE] }).el.firstElementChild!.childElementCount;
   chart.propose({ x: [2, 5] });
   made.update({ width: 300 });
   expect(asked).not.toHaveBeenCalled();
@@ -361,7 +430,7 @@ test('without notes a chart gets no element and is asked for no layout', () => {
 
 test('set() writes on every chart that has the notes, and keeps a list the app changes later as it was', () => {
   const n = notes([{ x: 5, y: 5, text: 'one' }]);
-  const [a, b] = [0, 1].map(() => internalsOf({ ...FRAME, marks: [], use: [n] }));
+  const [a, b] = [0, 1].map(() => internalsOf({ ...FRAME, marks: [BASE], use: [n] }));
   const own: NoteOptions = { x: 5, y: 5, text: 'two' };
   n.set([own]);
   own.text = 'three';
@@ -385,6 +454,35 @@ test('notes set after a tooltip was made stay under it and take no pointer', () 
   expect(tip).toBeDefined();
   expect(getComputedStyle(lines()[0]!.parentElement!).zIndex).toBe('auto');
   expect(getComputedStyle(lines()[0]!).pointerEvents).toBe('none');
+});
+
+test('a note is taken by its values, one read from its class too, and each is read once', () => {
+  class Note {
+    x = 5;
+    y = 5;
+    get text() {
+      return 'Peak';
+    }
+  }
+  const { n, said, made } = noted([new Note()]);
+  expect(said()).toEqual(['Peak']);
+  n.set([{ x: 5, y: 5, text: 'Low' }]);
+  n.set([new Note()]);
+  expect(said()).toEqual(['Peak']);
+  made.update({ width: 400 });
+  expect(said()).toEqual(['Peak']);
+  const text = vi.fn(() => 'once').mockReturnValueOnce('first');
+  n.set([
+    {
+      x: 5,
+      y: 5,
+      get text() {
+        return text();
+      },
+    },
+  ]);
+  expect(said()).toEqual(['first']);
+  expect(text).toHaveBeenCalledOnce();
 });
 
 const fine = { x: 1, y: 1, text: 'a' };

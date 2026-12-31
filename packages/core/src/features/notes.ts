@@ -1,7 +1,6 @@
 import { context } from '../blank.js';
 import { meets, written, type Rect } from '../labels.js';
 import { contrast, inkOn, over, overWhite } from '../paint.js';
-import { same } from '../shared.js';
 import { fontInto, widest, type Font } from '../text.js';
 import type { Feature, Laid } from '../types.js';
 import { groundAt, readColor } from './ground.js';
@@ -46,15 +45,16 @@ const WAYS = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] } as c
 /** How far past the plot a point or a text may be, as one at the end of an axis can come out a rounding error past it. */
 const SLACK = 0.5;
 
-function check(list: readonly NoteOptions[]) {
+/** A copy of the list, each option read once, checked. */
+function read(list: readonly NoteOptions[]) {
   if (!Array.isArray(list)) throw new Error('notes takes a list of notes');
-  for (const [i, note] of (list as unknown[]).entries()) {
+  return Array.from(list as unknown[], (note, i) => {
     const fail = (wrong: boolean, why: string) => {
       if (wrong) throw new Error(`notes[${i}]${why}`);
     };
     fail(!note || typeof note !== 'object', ' takes an object of x, y or y2, and text');
-    const n = note as Record<string, unknown>;
-    for (const k of Object.keys(n)) fail(!KEYS.includes(k), `.${k} is not an option`);
+    for (const k of Object.keys(note as object)) fail(!KEYS.includes(k), `.${k} is not an option`);
+    const n = Object.fromEntries(KEYS.map(k => [k, (note as Record<string, unknown>)[k]]));
     fail(typeof n['text'] !== 'string' || !n['text'].trim(), '.text takes a string that is not empty');
     fail((n['y'] === undefined) === (n['y2'] === undefined), ' takes one of y and y2');
     for (const k of ['x', n['y'] === undefined ? 'y2' : 'y'])
@@ -66,7 +66,8 @@ function check(list: readonly NoteOptions[]) {
       ".at takes 'top', 'right', 'bottom' or 'left'",
     );
     fail(n['color'] !== undefined && typeof n['color'] !== 'string', '.color takes a CSS colour');
-  }
+    return n as NoteOptions;
+  });
 }
 
 /** The lines of a text, broken at `\n` and then at spaces, but not at one that does not break, to at most `most` px. */
@@ -90,13 +91,12 @@ const wrap = (text: string, most: number, width: Font['width']) =>
  * list, is left out, as is one whose point is outside the window. Throws for a note it cannot take. A chart takes one.
  */
 export function notes(list: readonly NoteOptions[] = []): NotesFeature {
-  check(list);
-  let own = list.map(n => ({ ...n }));
+  let own = read(list);
   const live = new Set<() => void>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     let layer: HTMLElement | undefined;
-    let last: unknown[] = [];
+    let stale = true;
 
     const place = (laid: Laid, font: Font) => {
       const { width: W, height: H } = chart.size();
@@ -147,49 +147,45 @@ export function notes(list: readonly NoteOptions[] = []): NotesFeature {
         });
       });
       if (lines.length) fontInto((layer ??= chart.layer('div', 'inset:0')).style, font);
-      layer?.replaceChildren(...lines);
+      const was = layer?.children;
+      if (was?.length !== lines.length || lines.some((e, i) => !e.isEqualNode(was[i]!)))
+        layer?.replaceChildren(...lines);
     };
 
     const update = () => {
-      if (!own.length) {
+      if (!stale) return;
+      if (!own.length || !chart.marks().length) {
         layer?.remove();
         layer = undefined;
-        last = [];
         return;
       }
       const laid = chart.laid();
       if (!laid) return;
       const role = chart.font('annotation');
       // Its digits measured too, as the outline and the plot's edge are held to the width.
-      const font = role.in(role.family);
-      // The widths, as a web font that loads changes them alone.
-      const next = [
-        own,
-        laid.key,
-        laid.density,
-        chart.theme(),
-        written.get(root),
-        font,
-        ...own.map(n => font.width(n.text)),
-        ...chart.marks(),
-      ];
-      if (same(next, last)) return;
-      last = next;
-      place(laid, font);
+      place(laid, role.in(role.family));
+      stale = false;
     };
-    live.add(update);
+    const letGo = () => {
+      stale = true;
+    };
+    const reset = () => {
+      letGo();
+      update();
+    };
+    live.add(reset);
     return {
       update,
+      letGo,
       destroy() {
-        live.delete(update);
+        live.delete(reset);
         layer?.remove();
       },
     };
   });
   return Object.assign(feature, {
     set(list: readonly NoteOptions[]) {
-      check(list);
-      own = list.map(n => ({ ...n }));
+      own = read(list);
       for (const f of live) f();
     },
   });
