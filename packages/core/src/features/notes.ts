@@ -158,6 +158,10 @@ type Button = Shut & { e: HTMLButtonElement };
 /**
  * What stands for the texts that are not written, in a layer the picture leaves out: a button over each of their rings,
  * which shows the text in a box, and the free texts, for screen readers alone.
+ *
+ * The box is open for one button that is still in place: one a mouse came to with nothing held, or that was tapped,
+ * clicked or focused. It stays while that mouse is on the button or the box or drags from the box, while the keys have the
+ * button, or until a finger's next press. Escape, a press elsewhere but on the app's overlay, and a change close it.
  */
 function unwritten(chart: Internals) {
   const { doc, root } = chart;
@@ -213,10 +217,12 @@ function unwritten(chart: Internals) {
     overlaid = false;
     parts!.box.style.display = 'none';
     doc.removeEventListener('pointerdown', away, true);
+    doc.removeEventListener('pointerup', left, true);
     doc.removeEventListener('keydown', key, true);
   };
   const show = (b: Button) => {
-    if (!chart.laid()) return;
+    // The app may take the ring away while an event is on its way to the button.
+    if (buttons.get(b.n.id) !== b || b === going || !chart.laid()) return;
     const { text, surface, border } = chart.theme();
     const bounds = chart.size();
     const { box } = parts!;
@@ -243,10 +249,13 @@ function unwritten(chart: Internals) {
     open = b;
   };
   const left = (e: PointerEvent) => {
-    // A press leaves the focus on the button in some browsers; only one the keys brought keeps the box.
-    if (e.pointerType === 'touch' || !open || open.e.matches(':focus-visible')) return;
+    const to = e.type === 'pointerup' ? e.composedPath()[0] : e.relatedTarget;
     // A box that scrolls lies over its ring, and the pointer goes from one to the other.
-    if (e.relatedTarget !== open.e && e.relatedTarget !== parts!.box) close();
+    if (e.pointerType === 'touch' || !open || to === open.e || to === parts!.box) return;
+    const next = e.buttons ? undefined : [...buttons.values()].find(b => b.e === to);
+    // A press leaves the focus on the button in some browsers; only one the keys brought keeps the box.
+    if (next || !open.e.matches(':focus-visible')) close();
+    if (next) show(next);
   };
   const buttonOf = (ring: Shut): Button => {
     const e = doc.createElement('button');
@@ -255,10 +264,10 @@ function unwritten(chart: Internals) {
     e.style.cssText = `position:absolute;box-sizing:border-box;width:${HIT}px;height:${HIT}px;margin:0;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;pointer-events:auto`;
     rings.add(e);
     // A finger's enter and leave come with its tap; a pointer held down is a drag that passes by.
-    // One that comes from the box had it closed over the ring, as by Escape, or still has it open.
+    // For one that comes from the box, left() has shown the text, or the box closed over the ring, as by Escape.
     e.addEventListener(
       'pointerenter',
-      p => p.pointerType !== 'touch' && !p.buttons && p.relatedTarget !== parts!.box && show(b),
+      p => p.pointerType !== 'touch' && !p.buttons && p.relatedTarget !== parts?.box && show(b),
     );
     e.addEventListener('pointerleave', p => open === b && left(p));
     e.addEventListener('focus', () => show(b));
@@ -313,8 +322,18 @@ function unwritten(chart: Internals) {
     rings.add(made.box);
     // A plain wheel scrolls the box also where it would zoom the chart.
     made.box.addEventListener('wheel', e => !e.ctrlKey && !e.metaKey && e.stopPropagation());
-    // With a button held the pointer drags the scroll bar.
-    made.box.addEventListener('pointerleave', e => !e.buttons && left(e));
+    // Held by the box, a drag of its text or its scroll bar leaves it only once released, wherever that is. Not a press
+    // that opens a menu, whose release may never come, nor what cannot be held: a script's press, a box taken away.
+    made.box.addEventListener('pointerdown', e => {
+      if (e.isTrusted && !e.button && !e.ctrlKey && made.box.isConnected)
+        made.box.setPointerCapture(e.pointerId);
+    });
+    made.box.addEventListener('pointerleave', e => {
+      // Safari sends a leave amid a drag of the scroll bar too, and then the release to what is under the mouse.
+      if (made.box.hasPointerCapture?.(e.pointerId))
+        doc.addEventListener('pointerup', left, { capture: true, once: true });
+      else left(e);
+    });
     return made;
   };
   const destroy = () => {

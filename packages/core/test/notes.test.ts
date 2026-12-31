@@ -1179,6 +1179,28 @@ const fingerTap = async (el: HTMLElement, x: number, y: number) => {
   await send(el, 'Touch', 'touchStart', x, y);
   await send(el, 'Touch', 'touchEnd', x, y);
 };
+/** Counts the listeners the document has from now on; to remove one it does not have changes nothing. */
+const listeners = () => {
+  const has: [type: string, listener: unknown][] = [];
+  const at = (type: string, listener: unknown) => has.findIndex(([t, l]) => t === type && l === listener);
+  const add = document.addEventListener.bind(document);
+  const remove = document.removeEventListener.bind(document);
+  vi.spyOn(document, 'addEventListener').mockImplementation(
+    (...args: Parameters<typeof document.addEventListener>) => {
+      if (at(args[0], args[1]) < 0) has.push([args[0], args[1]]);
+      add(...args);
+    },
+  );
+  vi.spyOn(document, 'removeEventListener').mockImplementation(
+    (...args: Parameters<typeof document.removeEventListener>) => {
+      const i = at(args[0], args[1]);
+      if (i >= 0) has.splice(i, 1);
+      remove(...args);
+    },
+  );
+  onTestFinished(() => void vi.restoreAllMocks());
+  return () => has.length;
+};
 const TIP = tooltip({ mode: 'x', title: x => `x=${x.toFixed(1)}`, value: y => y.toFixed(1) });
 const chartTip = (el: HTMLElement) =>
   [...el.querySelectorAll<HTMLElement>('div')].some(
@@ -1529,6 +1551,188 @@ describe('a text higher than the chart', () => {
     expect(tipOf(el)).toBeUndefined();
   });
 
+  const OTHER: NoteOptions = { ...SHUT, x: 8 };
+  const [RING, BODY, NEXT, OFF] = [
+    [170, 120],
+    [170, 60],
+    [260, 120],
+    [60, 60],
+  ] as const;
+  const pressed = (
+    el: HTMLElement,
+    type: 'mousePressed' | 'mouseReleased',
+    [x, y]: readonly [number, number],
+  ) => send(el, 'Mouse', type, x, y);
+
+  test('stays while a drag from it is held, and is left where that is released', async () => {
+    const clicked = vi.fn();
+    const { el } = noted([TALL, OTHER], { use: [onClick(clicked)] });
+    for (const [end, shown] of [
+      [OFF, undefined],
+      [[-5, 60], undefined],
+      [[170, 200], TALL.text],
+      [NEXT, LONG],
+    ] as const) {
+      await mouse(el, ...OFF);
+      await mouse(el, ...RING);
+      await mouse(el, ...BODY);
+      await pressed(el, 'mousePressed', BODY);
+      for (const [x, y] of [OFF, NEXT, end]) {
+        await mouse(el, x, y, 1);
+        expect(tipOf(el)).toBe(TALL.text);
+      }
+      await pressed(el, 'mouseReleased', end);
+      await expect.poll(() => tipOf(el)).toBe(shown);
+    }
+    expect(clicked).not.toHaveBeenCalled();
+    await mouse(el, ...OFF);
+    expect(tipOf(el)).toBeUndefined();
+  });
+
+  test('left amid a drag of its scroll bar, as Safari has it, waits for the release', async () => {
+    const { el } = noted([TALL, OTHER]);
+    const [button, next] = buttonsOf(el);
+    for (const [where, shown] of [
+      [() => document.body, undefined],
+      [() => tipBox(el)!, TALL.text],
+      [() => next!, LONG],
+    ] as const) {
+      button!.click();
+      const box = tipBox(el)!;
+      const held = vi.spyOn(box, 'hasPointerCapture').mockReturnValue(true);
+      box.dispatchEvent(new PointerEvent('pointerleave', { relatedTarget: rootOf(el) }));
+      expect(tipOf(el)).toBe(TALL.text);
+      held.mockRestore();
+      where().dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true }));
+      expect(tipOf(el)).toBe(shown);
+    }
+    // Closed amid the drag, it leaves the release alone.
+    button!.click();
+    vi.spyOn(tipBox(el)!, 'hasPointerCapture').mockReturnValue(true);
+    tipBox(el)!.dispatchEvent(new PointerEvent('pointerleave', { relatedTarget: rootOf(el) }));
+    await keys('{Escape}');
+    button!.click();
+    document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    expect(tipOf(el)).toBe(TALL.text);
+  });
+
+  test('closes under a drag that began on its ring, which opens no other', async () => {
+    const { el } = noted([TALL, OTHER]);
+    await mouse(el, ...RING);
+    await keys('{Escape}');
+    await twoFrames();
+    // The press gives the button the focus, which opens the box over it.
+    await pressed(el, 'mousePressed', RING);
+    await mouse(el, ...BODY, 1);
+    expect(tipOf(el)).toBe(TALL.text);
+    await mouse(el, ...NEXT, 1);
+    expect(tipOf(el)).toBeUndefined();
+    await pressed(el, 'mouseReleased', NEXT);
+    expect(tipOf(el)).toBeUndefined();
+  });
+
+  test.each(['mouse', 'keys'] as const)(
+    'gives way to the text of another ring the mouse goes straight to, opened by the %s',
+    async by => {
+      const { el } = noted([TALL, OTHER]);
+      if (by === 'keys') {
+        await userEvent.tab();
+        buttonsOf(el)[0]!.focus();
+      } else await mouse(el, ...RING);
+      await mouse(el, ...BODY);
+      expect(tipOf(el)).toBe(TALL.text);
+      await mouse(el, ...NEXT);
+      expect(tipOf(el)).toBe(LONG);
+      await mouse(el, ...OFF);
+      expect(tipOf(el)).toBeUndefined();
+    },
+  );
+
+  test('closed by Escape, shows no ring that was under it', async () => {
+    const { el } = noted([TALL, { ...OTHER, x: 5.3 }]);
+    await mouse(el, 162, 120);
+    await mouse(el, 185, 120);
+    expect(tipOf(el)).toBe(TALL.text);
+    await keys('{Escape}');
+    await twoFrames();
+    await mouse(el, 184, 120);
+    expect(tipOf(el)).toBeUndefined();
+  });
+
+  test('opened by the keys, stays after a drag from it is released elsewhere, until Escape', async () => {
+    const { el } = noted([TALL]);
+    await userEvent.tab();
+    buttonsOf(el)[0]!.focus();
+    await mouseDrag(el, [...BODY], [...OFF]);
+    await twoFrames();
+    expect(tipOf(el)).toBe(TALL.text);
+    await keys('{Escape}');
+    expect(tipOf(el)).toBeUndefined();
+  });
+
+  test('opened by a finger, stays as one lifts off outside it, until the next press', async () => {
+    const { el } = noted([TALL]);
+    await fingerTap(el, ...RING);
+    await expect.poll(() => tipOf(el)).toBe(TALL.text);
+    await devtools('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [pagePoint(el, ...BODY)] });
+    await devtools('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [pagePoint(el, ...OFF)] });
+    await devtools('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await twoFrames();
+    expect(tipOf(el)).toBe(TALL.text);
+    await fingerTap(el, ...OFF);
+    await expect.poll(() => tipOf(el)).toBeUndefined();
+  });
+
+  test.each(['set([])', 'set() of another list', 'Escape', 'destroy()'] as const)(
+    '%s during a drag from it closes it, and leaves no listener and no hold on the mouse',
+    async how => {
+      const listening = listeners();
+      const { el, made, n } = noted([TALL, OTHER], { use: [TIP] });
+      const before = listening();
+      const off = pagePoint(el, ...OFF);
+      await mouse(el, ...RING);
+      await mouse(el, ...BODY);
+      await pressed(el, 'mousePressed', BODY);
+      await mouse(el, ...OFF, 1);
+      expect(tipOf(el)).toBe(TALL.text);
+      if (how === 'set([])') n.set([]);
+      else if (how === 'Escape') await keys('{Escape}');
+      else if (how === 'destroy()') made.destroy();
+      else n.set([OTHER]);
+      expect(tipOf(el)).toBeUndefined();
+      await devtools('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        ...off,
+        button: 'left',
+        clickCount: 1,
+      });
+      if (how === 'destroy()') {
+        expect(listening()).toBe(0);
+        return;
+      }
+      expect(tipOf(el)).toBeUndefined();
+      await mouse(el, 100, 120);
+      expect(chartTip(el)).toBe(true);
+      expect(listening()).toBe(before);
+    },
+  );
+
+  test('taken away by the app while a press is on its way to it, takes no hold of the mouse', async () => {
+    const { el, n } = noted([TALL], { use: [TIP] });
+    const failed = vi.fn((e: Event) => e.preventDefault());
+    window.addEventListener('error', failed);
+    onTestFinished(() => window.removeEventListener('error', failed));
+    await mouse(el, ...RING);
+    await mouse(el, ...BODY);
+    const taken = vi.fn(() => n.set([]));
+    el.addEventListener('pointerdown', taken, { capture: true, once: true });
+    await mouseClick(el, 170, 60);
+    expect(taken).toHaveBeenCalled();
+    expect(failed).not.toHaveBeenCalled();
+    await mouse(el, 100, 120);
+    expect(chartTip(el)).toBe(true);
+  });
+
   test('scrolls to its last line under a finger', async () => {
     const { el } = noted([TALL], { use: [zoom()] });
     await fingerTap(el, 170, 120);
@@ -1596,6 +1800,39 @@ describe('a text higher than the chart', () => {
     expect(chart.view().x[0]).toBeGreaterThan(0);
   });
 });
+
+test.each(['click', 'pointerenter'] as const)(
+  'a %s on its way to a button whose ring the app takes away shows nothing',
+  async type => {
+    const other = { ...SHUT, x: 8, text: `${LONG}2` };
+    for (const [list, focused] of [
+      [[], false],
+      [[other], false],
+      [[], true],
+      [[other], true],
+    ] as const) {
+      const { el, n } = noted([SHUT, other]);
+      const [button] = buttonsOf(el);
+      if (focused) {
+        button!.focus();
+        await keys('{Escape}');
+      }
+      const failed = vi.fn((e: Event) => e.preventDefault());
+      window.addEventListener('error', failed);
+      onTestFinished(() => window.removeEventListener('error', failed));
+      el.addEventListener(type, () => n.set(list), { capture: true, once: true });
+      button!.dispatchEvent(new PointerEvent(type, { bubbles: type === 'click' }));
+      expect(tipOf(el)).toBeUndefined();
+      await Promise.resolve();
+      expect(tipOf(el)).toBeUndefined();
+      expect(failed).not.toHaveBeenCalled();
+      expect(buttonsOf(el)).toHaveLength(list.length);
+      if (!list.length) continue;
+      buttonsOf(el)[0]!.click();
+      expect(tipOf(el)).toBe(other.text);
+    }
+  },
+);
 
 test('a text that has room again after a resize has no button and no open box', async () => {
   const { el, made, said } = noted([SHUT]);
@@ -1828,14 +2065,10 @@ test.each(['mouse', 'keys'] as const)(
 );
 
 test('what stands for the texts is left out of the picture, and goes with its notes and its chart, its listeners too', async () => {
-  const [added, removed] = [
-    vi.spyOn(document, 'addEventListener'),
-    vi.spyOn(document, 'removeEventListener'),
-  ];
-  onTestFinished(() => void vi.restoreAllMocks());
+  const all = listeners();
   const { el, made, n } = noted([SHUT]);
-  const before = added.mock.calls.length - removed.mock.calls.length;
-  const listening = () => added.mock.calls.length - removed.mock.calls.length - before;
+  const before = all();
+  const listening = () => all() - before;
   const layerOf = () => [...rootOf(el).children].find(e => e.contains(buttonsOf(el)[0]!))!;
   expect(unprinted.has(layerOf())).toBe(true);
   const bare = rootOf(el).childElementCount - 2;
