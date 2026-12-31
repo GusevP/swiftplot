@@ -603,6 +603,7 @@ export function create<P extends ControllerProps>(
       chart.destroy();
     };
     const commit = (s: Record<string, unknown>) => {
+      if (props !== next) easy.revision++;
       props = next;
       if (r) {
         read = r;
@@ -680,14 +681,12 @@ export function create<P extends ControllerProps>(
       pending.hover = shown;
   }
 
-  const easy: EasyChart<P> & { readonly props: P } = {
+  const easy: EasyChart<P> & { revision: number } = {
     get chart() {
       return chart;
     },
-    /** For the wrappers, and so not in EasyChart: another object after each commit. */
-    get props() {
-      return props;
-    },
+    /** For the wrappers, and so not in EasyChart: counts the updates taken, and no refresh. */
+    revision: 0,
     get overlay() {
       return (overlay ??= chart.overlay);
     },

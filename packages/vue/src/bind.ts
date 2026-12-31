@@ -34,8 +34,8 @@ export type Mount<P> = (
   destroy(): void;
   refresh(): void;
   readonly overlay: HTMLElement;
-  /** Another object after each update the chart took: one that throws may have been refused, or taken before a listener threw. */
-  readonly props?: unknown;
+  /** Higher after each update the chart took: one that throws may have been refused, or taken before a listener threw. */
+  readonly revision?: number;
 };
 /**
  * Rendered over the chart, in its overlay, from its layout, what the pointer is over and, once
@@ -339,12 +339,12 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
         const update = (diff: Props, next: Props) => {
           // Kept, as a listener may unmount the component.
           const live = bound!;
-          const before = live.props;
+          const before = live.revision;
           try {
             live.update(diff as Partial<P>);
             applied.value = next;
           } catch (e) {
-            if (live.props !== before) applied.value = next;
+            if (live.revision !== before) applied.value = next;
             throw e;
           }
         };

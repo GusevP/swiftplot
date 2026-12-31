@@ -27,8 +27,8 @@ export type Mount<P> = (
   destroy(): void;
   refresh(): void;
   readonly overlay: HTMLElement;
-  /** Another object after each update the chart took: one that throws may have been refused, or taken before a listener threw. */
-  readonly props?: unknown;
+  /** Higher after each update the chart took: one that throws may have been refused, or taken before a listener threw. */
+  readonly revision?: number;
 };
 type Children = (layout: Layout, hover: Hover | null, geometry: Geometry | undefined) => ReactNode;
 export type HostProps = {
@@ -271,12 +271,12 @@ export function bind<P extends Sized>(chart: Mount<P>) {
       const heard: unknown[] = [];
       /** Leaves b.applied what the chart holds, also where it throws. */
       const update = (diff: Props, next: Props) => {
-        const before = b.chart!.props;
+        const before = b.chart!.revision;
         try {
           b.chart!.update(diff as Partial<P>);
           b.applied = next;
         } catch (e) {
-          if (b.chart!.props !== before) b.applied = next;
+          if (b.chart!.revision !== before) b.applied = next;
           throw e;
         }
       };

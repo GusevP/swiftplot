@@ -128,7 +128,7 @@ Gzip size of the minified bundle of each entry in `site/scripts/size/`, built fr
 | line-navigator                 | `lineChart` with `import 'swiftplot/navigator'`                          |  82.8 |
 | line-text                      | `lineChart` with `import 'swiftplot/text'`                               |  82.2 |
 | line-all                       | `lineChart` with `import 'swiftplot/all'`                                | 106.0 |
-| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  80.7 |
+| react-line-chart               | `LineChart` from `@swiftplot/react`, React not counted                   |  80.8 |
 | react-bare-plot                | `BarePlot` from `@swiftplot/react/bare`, React not counted               |  36.6 |
 | react-plot                     | `Plot` from `@swiftplot/react`, React not counted                        |  43.0 |
 | vue-line-chart                 | `LineChart` from `@swiftplot/vue`, Vue not counted                       |  81.5 |
@@ -146,15 +146,15 @@ The charts of `swiftplot/charts`, each on a page that imports nothing else, meas
 | ----------------- | -------------------------- | ----: |
 | line-chart        | `lineChart`                |  78.5 |
 | area-chart        | `areaChart`                |  77.3 |
-| bar-chart         | `barChart`                 |  79.3 |
+| bar-chart         | `barChart`                 |  79.4 |
 | scatter-chart     | `scatterChart`             |  74.0 |
 | pie-chart         | `pieChart`                 |  52.5 |
-| funnel-chart      | `funnelChart`              |  51.5 |
+| funnel-chart      | `funnelChart`              |  51.6 |
 | radial-bar-chart  | `radialBarChart`           |  50.7 |
 | radar-chart       | `radarChart`               |  51.1 |
 | heatmap-chart     | `heatmapChart`             |  52.8 |
 | histogram-chart   | `histogramChart`           |  60.7 |
-| box-plot-chart    | `boxPlotChart`             |  56.4 |
+| box-plot-chart    | `boxPlotChart`             |  56.5 |
 | candlestick-chart | `candlestickChart`         |  57.0 |
 | combo-chart       | `comboChart`               |  85.4 |
 | sankey-chart      | `sankeyChart`              |  55.8 |
