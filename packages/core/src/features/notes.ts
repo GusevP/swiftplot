@@ -179,8 +179,13 @@ const fill = (box: Element, nodes: Element[]) => {
 /** A ring whose text is not written, and its point in px. */
 type Shut = { n: Note; x: number; y: number };
 type Button = Shut & { e: HTMLButtonElement };
-/** What holds the box open: a mouse on the button or the box, a tap or a script's click, or the focus of the button. */
-type Hold = 'hover' | 'tap' | 'focus';
+/**
+ * What holds the box open: the mouse of this pointer id on the button or the box, a tap or a script's click, or the focus
+ * of the button.
+ */
+type Hold = number | 'tap' | 'focus';
+/** The last event of a mouse on a ring or the box, and the ring it came to and has not moved on yet. */
+type Mouse = { e: PointerEvent; coming?: Button | undefined };
 /** The middle of a text that is written, in px, by which its colours go, and the colour its note has. */
 type Said = { x: number; y: number; color: string | undefined };
 
@@ -189,9 +194,10 @@ type Said = { x: number; y: number; color: string | undefined };
  * which shows the text in a box, and the free texts, for screen readers alone.
  *
  * The box is open for one button while something holds it. A mouse holds it that has moved onto the button, or is on the
- * box, until it is on neither; a drag from the box counts as on it. A tap holds it, and the focus until a key or the app
- * takes it on. Escape and a finished tap elsewhere, but on the app's overlay, end all of them. A layout opens no box: it
- * moves the open one with its ring, and closes it where the ring is gone or is no longer under a mouse that alone held it.
+ * box, until it is on neither; a drag from the box counts as on it. A pen is a mouse of its own. A tap holds it, and the
+ * focus until a key or the app takes it on. Escape and a finished tap elsewhere, but on the app's overlay, end all of
+ * them; else a pointer ends no hold but its own. A layout opens no box: it moves the open one with its ring, and closes it
+ * where the ring is gone or is no longer under a mouse that alone held it.
  */
 function unwritten(chart: Internals) {
   const { doc, root } = chart;
@@ -202,19 +208,17 @@ function unwritten(chart: Internals) {
   // The button that has the focus and no ring any more, and whether no note is drawn at all.
   let going: Button | undefined;
   let none = false;
-  // Whether the last press on the chart was a finger's.
-  let finger = false;
+  // The pointer of the last press on the chart.
+  let by: number | undefined;
   // Whether a press since the last click began or ended on a ring, and whether the last click and the one before it
   // came of such a press.
   let ringed = false;
   let stray = false;
   let before = false;
   const holds = new Set<Hold>();
-  // The last event of a mouse that is on a ring or the box, and the ring it came to and has not moved on yet: one that
-  // a layout puts under a mouse at rest shows nothing.
-  let at: PointerEvent | undefined;
-  let coming: Button | undefined;
-  // The press that may still end as a tap elsewhere, and whether one, with no key after it, is what takes the focus.
+  // A ring that a layout puts under a mouse at rest shows nothing, so each waits for its mouse to move.
+  const mice = new Map<number, Mouse>();
+  // The press that may still end as a tap elsewhere, and whether one is what moves the focus now.
   let press: PointerEvent | undefined;
   let pressed = false;
 
@@ -224,8 +228,13 @@ function unwritten(chart: Internals) {
   const under = ({ clientX, clientY }: PointerEvent) =>
     (root.getRootNode() as Partial<DocumentOrShadowRoot>).elementFromPoint?.(clientX, clientY);
   const dragged = (e: PointerEvent) => !!parts!.box.hasPointerCapture?.(e.pointerId);
-  const start = (e: PointerEvent) => {
+  // Browsers move the focus in the task of the mousedown, which for a finger comes after its release.
+  const hit = () => {
     pressed = true;
+    chart.win.setTimeout(() => (pressed = false));
+  };
+  const start = (e: PointerEvent) => {
+    hit();
     press = e.isPrimary && !e.button ? e : undefined;
   };
   const slip = (e: PointerEvent) => {
@@ -245,7 +254,7 @@ function unwritten(chart: Internals) {
     if (to !== undefined && isOn(to)) return;
     if (from && (e.pointerType !== 'touch' || e.timeStamp - from.timeStamp < TAP_MS)) close();
     // Safari sends a leave amid a drag of the scroll bar, and none after its release.
-    else if (to !== undefined && holds.has('hover')) left(e, to);
+    else if (to !== undefined && holds.has(e.pointerId)) left(e, to);
   };
   const HEARS = [
     ['pointerdown', start],
@@ -254,7 +263,6 @@ function unwritten(chart: Internals) {
     ['pointercancel', lift],
   ] as const;
   const key = (e: KeyboardEvent) => {
-    pressed = false;
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
@@ -279,10 +287,10 @@ function unwritten(chart: Internals) {
   const close = () => {
     if (!open) return;
     open = press = undefined;
-    pressed = false;
     holds.clear();
     parts!.box.style.display = 'none';
     for (const [type, f] of HEARS) doc.removeEventListener(type, f, true);
+    doc.removeEventListener('mousedown', hit, true);
     doc.removeEventListener('keydown', key, true);
   };
   const end = (hold: Hold) => {
@@ -315,6 +323,7 @@ function unwritten(chart: Internals) {
     if (buttons.get(b.n.id) !== b || b === going || !chart.laid()) return;
     if (!open) {
       for (const [type, f] of HEARS) doc.addEventListener(type, f, true);
+      doc.addEventListener('mousedown', hit, true);
       doc.addEventListener('keydown', key, true);
     }
     if (open !== b) {
@@ -332,12 +341,16 @@ function unwritten(chart: Internals) {
   const left = (e: PointerEvent, to: EventTarget | null) => {
     // A box that scrolls lies over its ring, and the pointer goes from one to the other.
     if (open && isOn(to)) return;
-    const next = holds.has('hover') && !e.buttons ? [...buttons.values()].find(b => b.e === to) : undefined;
-    at = next && e;
+    const id = e.pointerId;
+    const next = holds.has(id) && !e.buttons ? [...buttons.values()].find(b => b.e === to) : undefined;
     if (next) {
+      mice.set(id, { e });
       close();
-      show(next, 'hover');
-    } else end('hover');
+      show(next, id);
+    } else {
+      mice.delete(id);
+      end(id);
+    }
   };
   const buttonOf = (ring: Shut): Button => {
     const e = doc.createElement('button');
@@ -349,25 +362,24 @@ function unwritten(chart: Internals) {
     // For one that comes from a box that is closed, it closed over the ring, as by Escape.
     e.addEventListener('pointerenter', p => {
       if (p.pointerType === 'touch') return;
-      at = p;
-      coming = !p.buttons && (open || p.relatedTarget !== parts?.box) ? b : undefined;
+      const coming = !p.buttons && (open || p.relatedTarget !== parts?.box) ? b : undefined;
+      mice.set(p.pointerId, { e: p, coming });
     });
     e.addEventListener('pointermove', p => {
       if (p.pointerType === 'touch') return;
-      at = p;
-      if (coming !== b || p.buttons) return;
-      coming = undefined;
-      show(b, 'hover');
+      const id = p.pointerId;
+      const comes = mice.get(id)?.coming === b;
+      mice.set(id, { e: p, coming: comes && p.buttons ? b : undefined });
+      if (comes && !p.buttons) show(b, id);
     });
     e.addEventListener('pointerleave', p => {
       if (p.pointerType === 'touch') return;
-      coming = undefined;
       if (open === b) left(p, p.relatedTarget);
-      else at = undefined;
+      else mice.delete(p.pointerId);
     });
     // A press gives the button the focus in some browsers, which holds nothing of its own.
-    const byPress = () => (at && !finger ? 'hover' : 'tap');
-    e.addEventListener('focus', () => show(b, ringed && !e.matches(':focus-visible') ? byPress() : 'focus'));
+    const byPress = () => (mice.has(by!) ? by! : 'tap');
+    e.addEventListener('focus', () => show(b, ringed && pressed ? byPress() : 'focus'));
     e.addEventListener('blur', () => open === b && !pressed && end('focus'));
     // The keys and a script click with no detail.
     e.addEventListener('click', p => show(b, p.detail ? byPress() : focusIn(root) === e ? 'focus' : 'tap'));
@@ -377,7 +389,8 @@ function unwritten(chart: Internals) {
   // The browser sends the click of a press with one end on a ring to the root, as a click on the plot. Heard on the
   // element the chart is in, so before the root's own listeners in any use order, and inside a shadow tree too.
   const down = (e: Event) => {
-    finger = (e as PointerEvent).pointerType === 'touch';
+    hit();
+    by = (e as PointerEvent).pointerId;
     // The click of the press before went past the chart.
     if (ringed) stray = true;
     ringed = rings.has(e.target!);
@@ -385,15 +398,19 @@ function unwritten(chart: Internals) {
     if (open && e.composedPath().some(on => isOn(on) || on === chart.overlay)) press = undefined;
   };
   const up = (e: Event) => {
+    pressed = false;
     ringed ||= rings.has(e.target!);
   };
   const click = (e: Event) => {
+    // A finger's comes in the task of its mousedown.
+    pressed = false;
     const double = e.type === 'dblclick';
     if (!double) [before, stray, ringed] = [stray, ringed, false];
     if ((stray || (double && before)) && e.target === root) e.stopPropagation();
   };
   const listen = (how: 'addEventListener' | 'removeEventListener') => {
     host[how]('pointerdown', down, true);
+    host[how]('mousedown', hit, true);
     host[how]('pointerup', up, true);
     host[how]('click', click, true);
     host[how]('dblclick', click, true);
@@ -432,8 +449,8 @@ function unwritten(chart: Internals) {
     for (const type of ['pointerenter', 'pointermove'] as const)
       made.box.addEventListener(type, e => {
         if (e.pointerType === 'touch') return;
-        at = e;
-        if (open && !e.buttons) holds.add('hover');
+        mice.set(e.pointerId, { e });
+        if (open && !e.buttons) holds.add(e.pointerId);
       });
     // Safari sends a leave amid a drag of the scroll bar too: the release tells where the mouse is.
     made.box.addEventListener('pointerleave', e => {
@@ -444,7 +461,8 @@ function unwritten(chart: Internals) {
   const destroy = () => {
     close();
     buttons.clear();
-    going = coming = at = undefined;
+    mice.clear();
+    going = undefined;
     if (!parts) return;
     listen('removeEventListener');
     parts.layer.remove();
@@ -510,8 +528,10 @@ function unwritten(chart: Internals) {
         stand(open);
         // Browsers send no leave at once for a ring that moves away from a mouse at rest. A null tells nothing: it is
         // also what happy-dom gives, which lays nothing out.
-        const to = holds.has('hover') && !dragged(at!) && under(at!);
-        if (to && !isOn(to)) end('hover');
+        for (const [id, { e }] of mice) {
+          const to = holds.has(id) && !dragged(e) && under(e);
+          if (to && !isOn(to)) end(id);
+        }
       }
       return !!going;
     },

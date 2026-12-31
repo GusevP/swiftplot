@@ -2277,6 +2277,161 @@ describe('an open box over a new layout', () => {
     },
   );
 
+  test('a pointer ends the hold of no other, and a press that is over tells nothing of the focus', async () => {
+    const NEXT = [260, 120] as const;
+    const BODY = [170, 60] as const;
+    type Case = Awaited<ReturnType<typeof opened>> & { other: HTMLElement; focusOther: () => void };
+    // Sent by hand: Chromium moves its mouse along with a pen, and takes a finger that drags for a scroll.
+    const by = (
+      pointerType: 'pen' | 'touch',
+      el: HTMLElement,
+      on: Element,
+      type: string,
+      [x, y]: readonly [number, number],
+      init = {},
+    ) => {
+      const { left, top } = rootOf(el).getBoundingClientRect();
+      const at = { clientX: left + x, clientY: top + y };
+      const who = { pointerId: 99, pointerType, isPrimary: true, bubbles: !/enter|leave/.test(type) };
+      on.dispatchEvent(new PointerEvent(type, { ...who, ...at, ...init }));
+    };
+    const dragBy =
+      (pointerType: 'pen' | 'touch', to: readonly [number, number]) =>
+      ({ el }: Case) => {
+        by(pointerType, el, rootOf(el), 'pointerdown', OFF, { buttons: 1 });
+        by(pointerType, el, rootOf(el), 'pointermove', to, { buttons: 1 });
+        by(pointerType, el, rootOf(el), 'pointerup', to);
+      };
+    const press = (el: HTMLElement, type: 'mousePressed' | 'mouseReleased', at: readonly [number, number]) =>
+      send(el, 'Mouse', type, ...at);
+    const pinch = async (el: HTMLElement, from: readonly [number, number] = OFF) => {
+      await fingers(el, 'touchStart', from);
+      await fingers(el, 'touchStart', from, [100, 60]);
+      await fingers(el, 'touchEnd');
+    };
+    const penOver = ({ el, button, box }: Case) => {
+      by('pen', el, button, 'pointerenter', RING);
+      by('pen', el, button, 'pointermove', RING);
+      by('pen', el, button, 'pointerleave', RING, { relatedTarget: box });
+      by('pen', el, box, 'pointerenter', RING);
+      by('pen', el, box, 'pointermove', BODY);
+      by('pen', el, box, 'pointerleave', OFF, { relatedTarget: rootOf(el) });
+    };
+    const mouseOver = async ({ el }: Case) => {
+      await mouse(el, ...RING);
+      await mouse(el, ...BODY);
+      await mouse(el, ...OFF);
+    };
+    const stays: [how: (typeof HOW)[number], what: string, act: (c: Case) => unknown][] = [
+      ['mouse', 'pinch elsewhere', c => pinch(c.el)],
+      ['mouse', 'pinch with a finger on another ring', c => pinch(c.el, NEXT)],
+      ['mouse', 'finger drag elsewhere', dragBy('touch', [120, 60])],
+      ['mouse', 'finger drag to another ring', dragBy('touch', NEXT)],
+      [
+        'mouse',
+        'long press',
+        async c => {
+          await fingers(c.el, 'touchStart', OFF);
+          await sleep(600);
+          await fingers(c.el, 'touchEnd');
+        },
+      ],
+      [
+        'mouse',
+        'cancelled finger',
+        async c => {
+          await fingers(c.el, 'touchStart', OFF);
+          await fingers(c.el, 'touchCancel');
+        },
+      ],
+      ['mouse', 'tap on the overlay', c => fingerTap(c.el, 60, 190)],
+      ['mouse', 'pen over the ring', penOver],
+      ['mouse', 'pen drag elsewhere', dragBy('pen', [120, 60])],
+      ['mouse', 'pen drag to another ring', dragBy('pen', NEXT)],
+      ['finger', 'pen over the ring', penOver],
+      ['finger', 'mouse over the ring', mouseOver],
+      ['keys', 'pen over the ring', penOver],
+      ['keys', 'mouse over the ring', mouseOver],
+    ];
+    // Each before the app moves the focus, which alone holds the box.
+    const ends: [what: string, act: (c: Case) => unknown][] = [
+      [
+        'click on the box',
+        async c => {
+          await mouseClick(c.el, ...BODY);
+          await mouse(c.el, ...OFF);
+        },
+      ],
+      ['drag from the box', c => mouseDrag(c.el, [...BODY], [...OFF])],
+      ['pinch', c => pinch(c.el)],
+      [
+        'cancelled finger',
+        async c => {
+          await fingers(c.el, 'touchStart', OFF);
+          await fingers(c.el, 'touchCancel');
+        },
+      ],
+      [
+        'press on a ring that ends outside the chart',
+        async c => {
+          await keys('{Escape}');
+          c.button.blur();
+          await mouse(c.el, ...NEXT);
+          await press(c.el, 'mousePressed', NEXT);
+          await mouse(c.el, 20, 400, 1);
+          await press(c.el, 'mouseReleased', [20, 400]);
+          await expect.poll(() => tipOf(c.el)).toBeUndefined();
+          // Clicked with the mouse, it hands on a focus that is not :focus-visible.
+          c.other.style.cssText = 'position:fixed;left:0;top:380px;width:60px;height:40px';
+          c.other.addEventListener('click', () => c.button.focus());
+          await mouseClick(c.el, 20, 400);
+        },
+      ],
+      [
+        'tap on the box whose click moves it',
+        async c => {
+          c.el.addEventListener('click', c.focusOther);
+          await fingerTap(c.el, ...BODY);
+          await expect.poll(() => document.activeElement).toBe(c.other);
+        },
+      ],
+    ];
+    const run = async (how: (typeof HOW)[number], act: (c: Case) => unknown) => {
+      const c = await opened(how, TALL, { use: [zoom({ drag: 'pan' })] }, [{ ...SHUT, x: 8 }]);
+      const child = c.made.overlay.appendChild(document.createElement('div'));
+      child.style.cssText =
+        'position:absolute;left:40px;top:180px;width:40px;height:20px;pointer-events:auto';
+      const other = document.body.appendChild(document.createElement('button'));
+      let focused: string | undefined;
+      const focusOther = () => {
+        focused ??= tipOf(c.el);
+        other.focus();
+      };
+      await act({ ...c, other, focusOther });
+      const acted = tipOf(c.el);
+      await twoFrames();
+      const rested = tipOf(c.el);
+      if (ends.some(([, end]) => end === act)) focusOther();
+      else if (how === 'mouse') await mouse(c.el, ...OFF);
+      else await keys('{Escape}');
+      const left = tipOf(c.el);
+      c.made.destroy();
+      other.remove();
+      return [...(focused ? [focused] : [acted, rested]), left].map(text => text?.slice(0, 6));
+    };
+    const seen: Record<string, unknown> = {};
+    const wanted: Record<string, unknown> = {};
+    for (const [how, what, act] of stays) {
+      seen[`${how}, ${what}`] = await run(how, act);
+      wanted[`${how}, ${what}`] = ['line 1', 'line 1', undefined];
+    }
+    for (const [what, act] of ends) {
+      seen[`focus, ${what}`] = await run('keys', act);
+      wanted[`focus, ${what}`] = ['line 1', undefined];
+    }
+    expect(seen).toEqual(wanted);
+  });
+
   test('a finger that wobbles taps elsewhere, and one that taps a ring under a mouse at rest holds its box alone', async () => {
     const { el, made } = await opened('mouse');
     await fingerTap(el, ...RING);
@@ -2637,11 +2792,11 @@ test('what stands for the texts is left out of the picture, and goes with its no
     expect(rootOf(el).childElementCount).toBe(list.length ? bare + 2 : bare);
   }
   buttonsOf(el)[0]!.focus();
-  expect(listening()).toBe(5);
+  expect(listening()).toBe(6);
   await keys('{Escape}');
   expect(listening()).toBe(0);
   buttonsOf(el)[0]!.click();
-  expect([tipOf(el), listening()]).toEqual([LONG, 5]);
+  expect([tipOf(el), listening()]).toEqual([LONG, 6]);
   made.destroy();
   await Promise.resolve();
   expect(listening()).toBe(0);
