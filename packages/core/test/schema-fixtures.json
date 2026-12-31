@@ -3209,6 +3209,70 @@
         "chart": "line",
         "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "dx": 4 }] }
       },
+      "a histogram's note at a category": {
+        "chart": "histogram",
+        "props": { "data": [1, 2, 2], "notes": [{ "x": "a", "y": 1, "text": "a" }] }
+      },
+      "a histogram's note with a y that is a string": {
+        "chart": "histogram",
+        "props": { "data": [1, 2, 2], "notes": [{ "x": 1, "y": "1", "text": "a" }] }
+      },
+      "a box plot's note with a y that is a string": {
+        "chart": "boxPlot",
+        "props": {
+          "data": [
+            ["a", 1],
+            ["a", 5],
+            ["b", 9]
+          ],
+          "notes": [{ "x": "a", "y": "b", "text": "a" }]
+        }
+      },
+      "a candle's note with a y that is a string": {
+        "chart": "candlestick",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "open": 3, "high": 9, "low": 1, "close": 6 },
+            { "day": "2026-11-02", "open": 6, "high": 8, "low": 4, "close": 5 }
+          ],
+          "notes": [{ "x": "2026-11-01", "y": "9", "text": "a" }]
+        }
+      },
+      "a histogram's note with y2": {
+        "chart": "histogram",
+        "props": { "data": [1, 2, 2], "notes": [{ "x": 1, "y2": 1, "text": "a" }] }
+      },
+      "a box plot's note with y2": {
+        "chart": "boxPlot",
+        "props": {
+          "data": [
+            ["a", 1],
+            ["a", 5],
+            ["b", 9]
+          ],
+          "notes": [{ "x": "a", "y2": 1, "text": "a" }]
+        }
+      },
+      "a candle's note with y2": {
+        "chart": "candlestick",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "open": 3, "high": 9, "low": 1, "close": 6 },
+            { "day": "2026-11-02", "open": 6, "high": 8, "low": 4, "close": 5 }
+          ],
+          "notes": [{ "x": "2026-11-01", "y2": 9, "text": "a" }]
+        }
+      },
+      "a heatmap's note with y2": {
+        "chart": "heatmap",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "c": "a", "v": 3 },
+            { "day": "2026-11-02", "c": "b", "v": 5 }
+          ],
+          "notes": [{ "x": "2026-11-01", "y2": 1, "text": "a" }]
+        }
+      },
       "notes that are no list": {
         "chart": "line",
         "props": { "data": [1, 2], "notes": { "x": 0, "y": 1, "text": "a" } }

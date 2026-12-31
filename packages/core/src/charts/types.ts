@@ -189,34 +189,34 @@ export type Zone = {
       y?: never;
     }
 );
-/** Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. */
-export type Note = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
+/** A note on a chart whose axes take `X` and `Y`, with no second y axis. */
+type NoteAt<X, Y> = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
   /** Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn. */
-  x: XValue;
-} & (
-    | {
-        /** Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category. */
-        y: XValue;
-        y2?: never;
-      }
-    | {
-        /** Where the point stands on the second y axis, the one of `y2`. */
-        y2: number;
-        y?: never;
-      }
-  );
+  x: X;
+  /** Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category. */
+  y: Y;
+  y2?: never;
+};
+/** Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. */
+export type Note =
+  | NoteAt<XValue, XValue>
+  | (Omit<NoteAt<XValue, never>, 'y' | 'y2'> & {
+      /** Where the point stands on the second y axis, the one of `y2`. */
+      y2: number;
+      y?: never;
+    });
 type Brush = {
   /** The axes a drag marks out a range on. @default 'x' */
   axes?: BrushOptions['axes'];
 };
-export type Noted = {
+export type Noted<N = Note> = {
   /**
-   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y`: centred on its point, or beside it with a
-   * `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill
-   * under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring.
-   * A wrong note throws. Needs `swiftplot/notes` imported once in the app.
+   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on
+   * its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It
+   * is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left
+   * out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.
    */
-  notes?: readonly Note[];
+  notes?: readonly N[];
 };
 export type Overlays = {
   /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
@@ -925,7 +925,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
         ? HeatmapColumnProps<D>
         : LooseHeatmapProps) &
   Gridded &
-  Noted & {
+  Noted<NoteAt<XValue, XValue>> & {
     /** The colours the values run through, over the values drawn. Left out, from near the surface through the first series colour (`--swiftplot-color-1` where set) to a deep step of it: darker on a light surface, lighter on a dark one. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
@@ -939,7 +939,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
   };
 
 type HistogramBase = Omit<Axes, 'xAxis'> &
-  Noted &
+  Noted<NoteAt<number, number>> &
   Uncoloured &
   Loupe & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
@@ -986,7 +986,7 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
     yAxis?: false | YAxisProps;
   };
 
-type BoxPlotBase = Noted &
+type BoxPlotBase = Noted<NoteAt<XValue, number>> &
   Uncoloured &
   Gridded &
   Loupe & {
@@ -1042,7 +1042,7 @@ export type BoxPlotProps<D> = { data?: D | null } & (0 extends 1 & D
 
 type CandlestickBase = Axes &
   Following &
-  Noted &
+  Noted<NoteAt<XValue, number>> &
   Uncoloured &
   Loupe & {
     /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
