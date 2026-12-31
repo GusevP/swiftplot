@@ -5,9 +5,9 @@ import { contrast, inkOn, over, overWhite } from '../paint.js';
 import { above } from '../place.js';
 import { same } from '../shared.js';
 import { fontInto, widest, type Font } from '../text.js';
-import type { Feature, Internals, Laid, Lighting } from '../types.js';
+import type { Feature, Internals, Laid } from '../types.js';
 import { focusIn, focusPlot } from './entries.js';
-import { groundAt, readColor } from './ground.js';
+import { groundAt, PLAIN, readColor } from './ground.js';
 import { single } from './kinds.js';
 import { rings } from './pointer.js';
 import { BOX, shadowOf } from './tooltip.js';
@@ -511,18 +511,16 @@ export function noting(list: Keyed[]) {
     // colours were read.
     let said: Said[] = [];
     let lit: unknown[] = [];
-    let how: Lighting | undefined;
-    /** What tells one lighting of the marks from another: nothing where all are at full strength. */
+    let how = PLAIN;
+    /** What tells one lighting of the marks from another, the order that what is lit is drawn in too. */
     const litBy = () => {
       const picks = chart.marks().flatMap(k => {
         const row = pickedRow(chart.canvas, k.options);
         return row === undefined ? [] : [k, row];
       });
-      if (!how) return picks;
       const [others, dim, only, isLit, picked] = how;
-      if (others === 1 && !only && !picked) return picks;
       const rows = chart.marks().map(k => [isLit(k), ...(picked?.get(k) ?? [])].join());
-      return [others, dim, only?.mark, only?.row, ...rows, ...picks];
+      return [others, only && dim, only?.mark, only?.row, ...rows, ...picks];
     };
     /** Gives what colours a text by the fills under its middle, as they are lit now. */
     const tinting = () => {

@@ -528,6 +528,51 @@ test('the colours of the notes ease with the dim of animate(), and touch no elem
   expect(red()).toBe(full);
 });
 
+test.each([
+  ['the canvas', false],
+  ['WebGL', true],
+])('a fill on %s that a highlight or a selection draws over another colours the text at once', (_, many) => {
+  easeClock();
+  onTestFinished(() => void vi.useRealTimers());
+  const chart = (dim: number) => {
+    const { made, lines } = noted([{ x: 5, y: 5, text: 'On both' }], {
+      marks: [filled('a', 0, 10, NAVY, many), filled('b', 0, 10, PALE, many)],
+      dim,
+      use: [animate({ duration: 600 })],
+    });
+    vi.advanceTimersByTime(700);
+    return { made, ink: () => inkOf(lines()[0]!) };
+  };
+  const [over, under] = [
+    [rgb(light.text), rgb(PALE)],
+    [rgb('#ffffff'), rgb(NAVY)],
+  ];
+
+  const { made, ink } = chart(0.3);
+  expect(ink()).toEqual(over);
+  made.update({ focused: 'a' });
+  expect(ink()).toEqual(under);
+  made.update({ focused: 'b' });
+  expect(ink()).toEqual(over);
+  made.update({ focused: 'a' });
+  made.update({ focused: null });
+  expect(ink()).toEqual(over);
+  made.update({ focused: 'a' });
+  vi.advanceTimersByTime(1000);
+  made.update({ focused: null });
+  expect(ink()).toEqual(under);
+  vi.advanceTimersByTime(1000);
+  expect(ink()).toEqual(over);
+
+  const plain = chart(1);
+  plain.made.update({ focused: 'a' });
+  expect(plain.ink()).toEqual(over);
+  plain.made.update({ selected: [{ id: 'a', rows: [0] }] });
+  expect(plain.ink()).toEqual(under);
+  plain.made.update({ selected: [] });
+  expect(plain.ink()).toEqual(over);
+});
+
 test('a pointer that moves within what it has lit works out no colour again', () => {
   const { el, chart, lines } = noted([{ x: 2.5, y: 5, text: 'On a' }], {
     marks: [filled('a', 0, 5, NAVY), filled('b', 5, 10, RED)],

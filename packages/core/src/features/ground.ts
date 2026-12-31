@@ -13,7 +13,7 @@ import { straightAt } from './describe.js';
 type Plot = Pick<View, 'ctx' | 'ox' | 'kx' | 'oy' | 'ky' | 'dpr' | 'left' | 'top' | 'width' | 'height'>;
 
 /** Every mark at full strength. */
-const PLAIN: Lighting = [1, 1, undefined, () => false, undefined];
+export const PLAIN: Lighting = [1, 1, undefined, () => false, undefined];
 
 /** What a mark paints at a device pixel, in the order it paints it. */
 type Fills = readonly Ground[];
