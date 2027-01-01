@@ -185,6 +185,42 @@ test.each(KINDS)(
   },
 );
 
+test.each(KINDS)(
+  '%s hidden writes no name and has its legend at every size, in the chart and in plot() of its spec()',
+  (_, kind, own) => {
+    const props = { ...base, ...own, hidden: ['n'] };
+    const inPlot = uiHost();
+    const made = drawn(kind, props);
+    const spec = kind.spec(props);
+    expect(spec.hidden).toEqual(['n']);
+    for (const [el, c] of [
+      [made.el, made.c],
+      [inPlot, plot(inPlot, spec)],
+    ] as const) {
+      const named = () => NAMES.filter(n => written(el).includes(n));
+      const look = () => [legendIn(el).length > 0, named()];
+      const unseen = [true, []];
+      expect(look()).toEqual(unseen);
+      c.update({ hidden: [] });
+      expect(look()).toEqual([false, NAMES]);
+      c.update({ hidden: ['n'] });
+      expect(legendIn(el)).toEqual(NAMES);
+      expect(look()).toEqual(unseen);
+      c.update({ width: 130 });
+      expect(look()).toEqual(unseen);
+      c.update({ hidden: [] });
+      expect(legendIn(el)).not.toEqual([]);
+      expect(named()).not.toEqual(NAMES);
+      c.update({ hidden: ['n'] });
+      expect(look()).toEqual(unseen);
+      c.update({ width: 500 });
+      expect(look()).toEqual(unseen);
+      c.update({ hidden: [] });
+      expect(look()).toEqual([false, NAMES]);
+    }
+  },
+);
+
 test("a spec()'s legend stays for marks of the app's own: text of its own words, and a second mark", () => {
   const values = [3, 2];
   const [labels, colors] = [

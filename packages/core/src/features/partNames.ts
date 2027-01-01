@@ -6,7 +6,7 @@ import { keepRoom } from './room.js';
 /** Whether a chart of one mark with these margins writes the name of every part it draws. */
 const allNamed = (chart: Internals, m: Margin) => {
   const [mark, ...others] = chart.listed() as readonly Built[];
-  if (!mark?.named || others.length) return false;
+  if (!mark?.named || others.length || !chart.marks().length) return false;
   const dpr = chart.win.devicePixelRatio;
   const { width: W, height: H } = chart.size();
   const view = {
