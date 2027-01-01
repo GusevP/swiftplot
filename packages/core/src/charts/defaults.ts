@@ -86,7 +86,7 @@ export const namesOf = (
       ? timeTitle(columns, zone, true, locale, 'midnight')
       : String;
 
-/** A number of an x axis as its ticks write it: in full, less the float noise past 15 digits. */
+/** A number of an x axis as its automatic ticks write it: in full, less the float noise past 15 digits. */
 export const exactText = (locale: Base['locale']) =>
   lazy(() => {
     const text = numberText(locale);

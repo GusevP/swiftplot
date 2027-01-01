@@ -65,7 +65,7 @@ function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
   // The domain check calls this with no room, on a stand-in extent whose ticks are never drawn.
   const format = room ? (axis.format ?? number ?? String) : String;
   const of = fixed(axis.domain) ? axis.domain : extent();
-  const lone = axis.domain[1] === tickEnd && of[0] >= Math.max(tickEnd!, of[1]);
+  const lone = axis.domain[1] === tickEnd && of[0] === of[1] && !Number.isFinite(tickEnd);
   const domain = lone ? 'nice' : axis.domain;
   let unit = 1;
   let kept = 0;
@@ -124,7 +124,7 @@ function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
   };
 }
 
-/** A linear axis that ends at `tickEnd`, or with -Infinity at the data's, its low end rounded; 'nice' where the data is one value there. */
+/** A linear axis that ends at `tickEnd`, or with -Infinity at the data's, its low end rounded; with -Infinity 'nice' where the data is one value. */
 export const ending = (axis: Axis, tickEnd: number): Axis =>
   ({ ...axis, domain: ['nice', tickEnd], tickEnd, scale: stepped }) as Axis;
 

@@ -3257,6 +3257,7 @@ test.each<[locale: string | undefined, x: number, title: string, format?: object
   [undefined, 1234567890123456, '1234567890123456'],
   ['ru-RU', 1950.123456, '1_950,123456'],
   ['ru-RU', 0.1 + 0.2, '0,3'],
+  ['en-US', 0.1 + 0.2, '0.3'],
   ['ru-RU', -0, '0'],
   ['en-US', 1e21, '1,000,000,000,000,000,000,000'],
   [undefined, 1950, '1,950.0', { minimumFractionDigits: 1 }],
@@ -3305,7 +3306,9 @@ test.each<[locale: string | undefined, x: number, title: string, format?: object
       });
       const told = vi.fn<(l: Layout) => void>();
       plot(host(), { ...spec, width: 300, height: 100, use: [onLayout(told)] });
-      if (n !== 0.1 + 0.2) expect(told.mock.lastCall![0].x!.ticks.map(t => t.label)).toEqual([title]);
+      // A listed tick keeps the float noise that the title leaves out.
+      const tick = n === 0.1 + 0.2 ? title.replace('3', '30000000000000004') : title;
+      expect(told.mock.lastCall![0].x!.ticks.map(t => t.label)).toEqual([tick]);
     }
   },
 );
@@ -3322,6 +3325,44 @@ test('the ends of an error bar along x are written as x is', () => {
   hover(el, internalsOf(c).xPx(1950), internalsOf(c).yPx(1));
   expect(tipRows(el)).toEqual(['v: 1950 (1949.125 – 1950.3), 1']);
 });
+
+const E = Number.EPSILON;
+test.each<[string, number[], string[], string?]>([
+  ['15 digits merge', [1, 1 + 5 * E, 1 + 9 * E], ['1', '1.000000000000001', '1.000000000000002']],
+  [
+    'one pair of several',
+    [0, 0.1 + 0.2, 0.5, 0.5 + E],
+    ['0', '0.30000000000000004', '0.5', '0.5000000000000002'],
+  ],
+  ['below zero', [-1 - 5 * E, -1, 2], ['-1.000000000000001', '-1', '2']],
+  ['15 digits keep apart', [0, 0.1 + 0.2, 0.3 + 1e-14], ['0', '0.3', '0.30000000000001']],
+  ['a list with two equal edges', [0, 0.1 + 0.2, 0.1 + 0.2, 0.35], ['0', '0.3', '0.35']],
+  ['past 20 decimals', [1e-5, 1e-5 + 1e-20, 2e-5], ['0.00001', '0.000010000000000000011', '0.00002']],
+  [
+    'past 20 decimals in a locale',
+    [1e-5, 1e-5 + 1e-20, 2e-5],
+    ['0,00001', '0,000010000000000000011', '0,00002'],
+    'de-DE',
+  ],
+])(
+  'the edges of a histogram list where %s read apart in the table and the tooltip',
+  (_, bins, edges, locale) => {
+    for (const cumulative of [false, true]) {
+      const el = host();
+      const c = histogramChart(el, { ...A11Y_BOX, locale, data: bins, bins, cumulative, table: true });
+      const last = edges.length - 1;
+      const ranges = edges
+        .slice(1)
+        .map((to, i) => (cumulative ? `${i === last - 1 ? '≤' : '<'} ${to}` : `${edges[i]} – ${to}`));
+      viewData(el).click();
+      expect(dataOf(el)!.body.map(r => r[0])).toEqual(ranges);
+      viewData(el).click();
+      const widest = bins.slice(1).reduce((w, v, i) => (v - bins[i]! > bins[w + 1]! - bins[w]! ? i : w), 0);
+      hover(el, internalsOf(c).xPx((bins[widest]! + bins[widest + 1]!) / 2), internalsOf(c).yPx(0.5));
+      expect(tipRows(el)![0]!.split(' · ')[0]).toBe(ranges[widest]);
+    }
+  },
+);
 
 test('adjacent histogram bins keep edges apart in a locale', () => {
   const el = host();

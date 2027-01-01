@@ -60,7 +60,7 @@ export type XAxisProps = TurnedAxisProps & {
   integer?: boolean;
   /** On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it. */
   maxTicks?: number;
-  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it. */
+  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it. */
   ticks?: readonly XValue[];
   /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
@@ -365,7 +365,7 @@ export type Base = {
    * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the
    * edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass
    * is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in
-   * `bins`, to 15 digits, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip
+   * `bins`, to 15 digits or in full where those merge two edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip
    * title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];

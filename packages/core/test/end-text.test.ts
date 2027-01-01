@@ -312,12 +312,28 @@ test('the end follows new data and counts hidden series, also with fit shown, an
   ] as const)
     expect(laid(line, { data: xs.map(x => ({ x, a: 1, b: 2 })), text: true }).shown()[1]).toBe(end);
   for (const x of [2022, 0, -4]) {
-    const given = { data: [{ x, a: 1, b: 2 }], text: true };
-    const one = laid(line, given);
-    expect(one.shown(), String(x)).toEqual(laid(line, { ...given, xAxis: { domain: 'nice' } }).shown());
-    expect(one.shown()[1], String(x)).toBeGreaterThan(x);
+    const one = laid(line, { data: [{ x, a: 1, b: 2 }], text: true });
+    expect(one.shown()[1]).toBe(x);
+    expect(one.shown()[0], String(x)).toBeLessThan(x);
     expect(named(one.el)).toEqual(['a 1', 'b 2']);
   }
+});
+
+test.each([
+  [[2020], [1000, 2020], [1000, 3500]],
+  [
+    [7, 7],
+    [3.5, 7],
+    [3, 11],
+  ],
+])('with text an x of %j alone ends at it, and rounds both ends without', (xs, named, plain) => {
+  const data = xs.map(x => ({ x, a: 1, b: 2 }));
+  const { c, shown } = laid(line, { data, text: true });
+  expect(shown()).toEqual(named);
+  c.update({ text: false });
+  expect(shown()).toEqual(plain);
+  c.update({ text: true });
+  expect(shown()).toEqual(named);
 });
 
 const combo = comboChart as unknown as Loose;
@@ -436,11 +452,13 @@ test('x ends at new data, and a hide or an update that leaves one x gives the ax
   expect(shown()).toEqual(fresh({ data: lone, hidden: ['b'], ...nice }));
   c.update({ hidden: [] });
   expect(shown()[1]).toBe(33);
-  // With names a hidden series counts, unless the one left stands at the end itself.
+  // With names a hidden series counts.
   c.update({ text: true, hidden: ['b'] });
   expect(shown()[1]).toBe(33);
   const last = [...SPLIT.filter(r => r.k === 'b'), { x: 33, k: 'a', v: 1 }];
   c.update({ data: last });
+  expect(shown()).toEqual([16, 33]);
+  c.update({ text: undefined });
   expect(shown()).toEqual(fresh({ data: last, hidden: ['b'], ...nice }));
 });
 

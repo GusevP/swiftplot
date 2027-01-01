@@ -5,7 +5,7 @@
   "box-plot-chart": 57.3,
   "candlestick-chart": 58,
   "combo-chart": 86.6,
-  "element-all": 144.5,
+  "element-all": 144.6,
   "element-line": 81.4,
   "funnel-chart": 52.3,
   "geometry": 84.9,
@@ -33,7 +33,7 @@
   "vue-bare-plot": 37.2,
   "vue-line-chart": 82.6,
   "vue-plot": 43.8,
-  "cdn/swiftplot.charts.global.js": 151.1,
+  "cdn/swiftplot.charts.global.js": 151.2,
   "cdn/swiftplot.charts.js": 151.1,
   "cdn/swiftplot.js": 104.5
 }

@@ -3,6 +3,7 @@ import type { Grouped } from '../features/tooltip.js';
 import { box } from '../marks/box.js';
 import { blended } from '../paint.js';
 import { band } from '../scales/band.js';
+import { numberText } from '../text.js';
 import { bin, binOf, cumulate, fiveNumbers } from '../transforms.js';
 import type { Col, MarkColumns } from '../types.js';
 import {
@@ -31,7 +32,13 @@ type HistogramInput = Axes &
   Noted &
   Base & { data?: unknown; x?: Field<never> } & Pick<HistogramProps<undefined>, 'bins' | 'cumulative'>;
 type Bins = ReturnType<typeof bin>;
-type Counts = { label: string; bins: Bins; digits: number; counted: { data: Col; edges: Col } };
+type Counts = {
+  label: string;
+  bins: Bins;
+  digits: number;
+  merged: boolean;
+  counted: { data: Col; edges: Col };
+};
 
 const HISTOGRAM = 'histogramChart';
 const MAX_BINS = 1_000_000;
@@ -46,9 +53,9 @@ function edgeDigits({ x1, x2 }: Bins) {
   return Math.max(Math.ceil(-Math.log10(narrowest)) + 1, 2);
 }
 
-/** As a tick past the 20 decimals all engines take, and for a finite edge of a list with no locale. */
-function edgeFormat(digits: number, locale: Base['locale'], listed: boolean) {
-  const exact = exactText(locale);
+/** As a tick past the 20 decimals all engines take, and for a finite edge of a list with no locale; with every digit where 15 merge two edges. */
+function edgeFormat({ digits, merged }: Counts, locale: Base['locale'], listed: boolean) {
+  const exact = merged ? numberText(locale) : exactText(locale);
   if (digits > 20) return exact;
   const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], {
     maximumFractionDigits: digits,
@@ -71,10 +78,15 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
   const x = sole('x', given, check([['x', given]], ['x']));
   const data = numeric(x, 'x').values;
   const bins = bin(data, by);
+  const digits = edgeDigits(bins);
+  const { x1, x2 } = bins;
+  const text = exactText(undefined);
   return {
     label: typeof x === 'string' ? x : '',
     bins,
-    digits: edgeDigits(bins),
+    digits,
+    merged:
+      (digits > 20 || typeof by === 'object') && x1.some((v, i) => v !== x2[i] && text(v) === text(x2[i]!)),
     // Both ends of the bins are views of one list, the edges.
     counted: { data, edges: new Float64Array(bins.x2.buffer) },
   };
@@ -112,7 +124,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     running,
     total,
     share,
-    x: valueText(p.xAxis) ?? (picked && edgeFormat(picked.digits, p.locale, typeof by === 'object')),
+    x: valueText(p.xAxis) ?? (picked && edgeFormat(picked, p.locale, typeof by === 'object')),
     y: valueText(p.yAxis) ?? number,
     number,
     percent: (share && p.yAxis?.valueFormat) || percent,
