@@ -1,6 +1,6 @@
 import type { spacing } from '../transforms.js';
 import type { LineOptions } from '../marks/line.js';
-import type { Col, DotShape, Mark } from '../types.js';
+import type { Col, DotShape, Mark, Span } from '../types.js';
 import type { Base, BarText, LineProps } from './types.js';
 import type { Assigned, Series } from './fields.js';
 
@@ -92,6 +92,9 @@ export type Drawing = {
   answering: (i: number, m: Mark) => Mark;
 };
 
+/** The window from the first to the last slot whose value lies between two, both included. */
+export type Slotted = (from: number, to: number) => Span | undefined;
+
 /** What a kind brings to the shared builder, so that a chart without it carries none of its code. */
 export type Parts = {
   /** Throws on a wrong `text`; gives it back where it is an object of options. */
@@ -101,7 +104,7 @@ export type Parts = {
     zone: string | false,
     long: boolean,
     locale: Base['locale'],
-  ) => { categories: string[]; ys: Series[]; slots: ArrayLike<number> };
+  ) => { categories: string[]; ys: Series[]; slots: ArrayLike<number>; between: Slotted };
   /** Throws on wrong `points`; gives them back where they are drawn. */
   checkPoints?: (name: string, points: LineProps<undefined>['points']) => Points | undefined;
   /** Throws on wrong `days` of a `compare`, or an option it does not go with; gives the days back. */

@@ -1151,7 +1151,8 @@ export function xy(
             : marks,
       },
       ...((lying || ay.categories) && { down }),
-      ...(!lying && !s.length && { openX: true }),
+      ...(!lying && !s.length && { openX: dates }),
+      ...(!lying && ax.kind === 'time' && { between: bars?.between }),
       features,
       texts: [
         p.xAxis?.valueFormat,

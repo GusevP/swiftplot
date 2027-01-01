@@ -375,6 +375,14 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'takes two numbers or two dates, each a Date, in ms or as ISO text': () => ({
+    view: { x: ['soon', '2026-11-02'] },
+  }),
+  'with dates does not apply to': c =>
+    c === 'candlestickChart'
+      ? { x: 't', view: { x: ['2026-11-01', '2026-11-02'] } }
+      : { xAxis: { domain: ['2026-11-01', '2026-11-02'] } },
+  'view.y takes two numbers': () => ({ view: { y: ['2026-11-01', '2026-11-02'] } }),
   'ticks takes a list of finite values': () => ({ yAxis: { ticks: [Number.NaN] } }),
   'ticks does not apply with': () => ({ yAxis: { ticks: [1], step: 1 } }),
   'ticks applies to numbers and dates': c =>

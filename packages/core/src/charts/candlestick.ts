@@ -208,7 +208,7 @@ export const build: Build<Shown<CandlestickInput>> = (
     rowOf: (_, row) => row,
     rowsOf: m => (picked && m.key === 'candlestick' ? { rows: true } : undefined),
     unfocused: unfocused(NAME),
-    openX: !picked,
+    ...(!picked && { openX: dates }),
     adopt,
     use: () => {
       adopt();

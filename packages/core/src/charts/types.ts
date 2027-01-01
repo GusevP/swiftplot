@@ -18,7 +18,7 @@ import type { ColorScale } from '../scales/color.js';
 import type { TimeOptions } from '../scales/time.js';
 import type { Theme } from '../theme.js';
 import type { Link } from '../sync.js';
-import type { Axis, Col, DotShape, Options } from '../types.js';
+import type { Axis, Col, DotShape, Options, Span } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
 type AxisProps = {
@@ -68,8 +68,8 @@ export type XAxisProps = TurnedAxisProps & {
   valueFormat?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
-  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end. */
-  domain?: Axis['domain'];
+  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end. */
+  domain?: Axis['domain'] | readonly [XValue, XValue];
   /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`. @default true */
   utc?: boolean;
   /** An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws. */
@@ -93,9 +93,15 @@ export type Axes = Gridded & {
   zoom?: boolean | ZoomOptions;
   /** A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it. @default false */
   navigator?: boolean | NavigatorOptions;
-  /** The part of each axis shown, in its values; kept by the chart unless given. */
-  view?: Options['view'];
-  /** Called with the window shown once zoom, pan or `follow` has moved it; never for update(). */
+  /**
+   * The part of each axis shown, in its values; kept by the chart unless given. On an x of dates each end of `x` is a
+   * `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone, a day alone as its midnight. The bars of
+   * `barChart` stand in slots, the first at 0: two dates show from the first to the last slot whose date lies between
+   * them, both included, with the slots that stand between those, or the whole axis where there is none, and two numbers
+   * are places in the slots. Text that is no date throws, as do dates on an x of numbers or text, and on bars a date beside a number.
+   */
+  view?: { x?: readonly [XValue, XValue]; y?: Span; y2?: Span };
+  /** Called with the window shown once zoom, pan or `follow` has moved it, in numbers `view` takes back: ms on an x of dates, places in the slots on bars; never for update(). */
   onViewChange?: Options['onViewChange'];
 };
 
@@ -952,7 +958,12 @@ type HistogramBase = Omit<Axes, 'xAxis'> &
   Uncoloured &
   Loupe & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
-    xAxis?: false | Omit<XAxisProps, 'utc' | 'timeZone' | 'unit' | 'every'>;
+    xAxis?:
+      | false
+      | (Omit<XAxisProps, 'utc' | 'timeZone' | 'unit' | 'every' | 'domain'> & {
+          /** 'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other. @default 'nice' */
+          domain?: Axis['domain'];
+        });
   };
 export type HistogramRowProps<R> = HistogramBase & {
   /** Row objects; missing, null or empty draws an empty frame. */

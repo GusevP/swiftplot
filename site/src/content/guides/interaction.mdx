@@ -468,6 +468,18 @@ The window shown is the `view` option, `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, 
 `onViewChange(view)` reports it after a gesture or a move of `follow`, never after `update()`. With `fit: 'window'` on
 the y axis, y fits what the x window shows.
 
+On an easy chart with an x of dates, `view.x` takes dates as the data has them: `Date`s, ms or ISO text, read in the
+chart's zone, a day alone as its midnight. `xAxis.domain` takes them too, except on bars.
+
+```js
+lineChart(el, { data: rows, zoom: true, view: { x: ['2026-10-01', '2026-11-30'] } });
+```
+
+A `barChart` stands its dates in slots, the first at 0. Two dates show from the first to the last slot whose date lies
+between them, both included, with whatever stands between those slots, or the whole axis where there is none. Two numbers
+are places in the slots. `onViewChange` always gives numbers, ms on a date axis and places in the slots on bars, and
+`view` takes them back as they are. `plot()`, `mount()` and `<Plot>` take numbers alone.
+
 `follow()` in `use`, or `follow: true` on a line, area, scatter, candlestick or combo chart, keeps an x window on the
 newest data, as a chat log keeps to its last line: when new data comes while the window's right edge is at the newest
 x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one

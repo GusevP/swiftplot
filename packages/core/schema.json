@@ -462,7 +462,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -501,6 +501,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -3400,7 +3427,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -3439,6 +3466,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -6138,7 +6192,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -6177,6 +6231,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -9046,7 +9127,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -9085,6 +9166,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -15051,53 +15159,6 @@
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
-                "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
-                  "anyOf": [
-                    {
-                      "enum": ["data", "nice"]
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "enum": ["data", "nice"]
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "enum": ["data", "nice"]
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    }
-                  ]
-                },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
@@ -15317,6 +15378,53 @@
                     }
                   },
                   "additionalProperties": false
+                },
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "anyOf": [
+                    {
+                      "enum": ["data", "nice"]
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["data", "nice"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["data", "nice"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    }
+                  ]
                 }
               },
               "additionalProperties": false
@@ -16586,7 +16694,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -16625,6 +16733,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -17790,7 +17925,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -17829,6 +17964,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,

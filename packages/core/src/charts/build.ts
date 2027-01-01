@@ -34,6 +34,7 @@ import {
   syncOf,
   without,
   type Build,
+  type Built as Chart,
   type Context,
   type ControllerProps,
   type EasyChart,
@@ -498,11 +499,12 @@ const withEmpty =
     return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
   };
 
-/** An axis whose `format` and `valueFormat` given as options have been made functions. */
+/** An axis whose `format` and `valueFormat` given as options have been made functions, and the dates of `domain` ms. */
 export type Formatted<A> = A extends object
-  ? Omit<A, 'format' | 'valueFormat'> & {
+  ? Omit<A, 'format' | 'valueFormat' | 'domain'> & {
       format?: (v: number) => string;
       valueFormat?: (v: number) => string;
+      domain?: Axis['domain'];
     }
   : A;
 type Visible<P, K extends string> = P extends { [k in K]?: infer A }
@@ -512,6 +514,42 @@ type Visible<P, K extends string> = P extends { [k in K]?: infer A }
 export type Shown<P> = P extends unknown
   ? Omit<P, 'xAxis' | 'yAxis' | 'y2Axis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'> & Visible<P, 'y2Axis'>
   : never;
+
+/** Whether an end is a date or text, the words in `but` aside. */
+const dated = (ends: unknown, but: readonly unknown[] = []): ends is readonly XValue[] =>
+  Array.isArray(ends) && ends.some(v => v instanceof Date || (typeof v === 'string' && !but.includes(v)));
+/** The two ends of an x in ms, one or both given as dates. */
+const inMs = (who: string, ends: readonly XValue[], zone: string | false, local?: () => void): Span => {
+  const at = ends.map(v => dateIn(v, zone, local));
+  if (at.length !== 2 || !at.every(Number.isFinite))
+    throw new Error(
+      `${who} takes two numbers or two dates, each a Date, in ms or as ISO text such as '2026-10-01'`,
+    );
+  return at as Span;
+};
+const undatable = (who: string, x: Axis) =>
+  new Error(`${who} with dates does not apply to ${'categories' in x ? 'categories' : 'numbers'}`);
+
+/** What turns the dates of `view.x` into the numbers of the x built: ms, or on bars of dates their slots. */
+const viewOf =
+  (name: string, b: Chart, xAxis: XAxisProps | undefined, local?: () => void) =>
+  (view: Axes['view']): Options['view'] => {
+    const axis = b.options.x;
+    const x = view?.x;
+    if (axis)
+      for (const k of ['y', 'y2'] as const)
+        if (dated(view?.[k])) throw new Error(`${name}: view.${k} takes two numbers`);
+    if (!axis || !dated(x)) return view as Options['view'];
+    const who = `${name}: view.x`;
+    const banded = 'categories' in axis;
+    const zone = zoneOfAxis(axis) ?? ((b.openX || b.between) && zoneOfX(name, xAxis, banded));
+    // Beside a date a number on bars is a slot, not ms.
+    const ends = banded ? x.map(v => (typeof v === 'number' ? Number.NaN : v)) : x;
+    const [from, to] = inMs(who, ends, zone ?? 'UTC', local);
+    if (zone === undefined) throw undatable(who, axis);
+    if (!banded) return { ...view, x: [from, to] } as Options['view'];
+    return { ...view, x: b.between?.(from, to) };
+  };
 
 const SHOWN = Object.freeze({});
 /** What an axis the app does not give a sparkline is built from; it is hidden once built. */
@@ -548,7 +586,18 @@ const withAxes =
       const a = shown[k] as Record<string, Intl.NumberFormatOptions>;
       shown[k] = { ...a, [f]: formatter(`${name}: ${k}.${f}`, a[f]!, p.locale, context.memo) };
     }
+    const given = shown.xAxis as XAxisProps | undefined;
+    const ends: unknown = given?.domain;
+    const byDate = dated(ends, ['nice', 'data']);
+    const who = `${name}: xAxis.domain`;
+    const zone = byDate && zoneOfX(name, given);
+    if (byDate) shown.xAxis = { ...given, domain: inMs(who, ends, zone, context.local) };
     const b = build(shown as Shown<P>, context);
+    const { x: across } = b.options;
+    if (byDate && across && zoneOfAxis(across) === undefined) {
+      if (!b.openX || 'categories' in across) throw undatable(who, across);
+      b.options.x = b.openX(shown.xAxis as Formatted<XAxisProps>, across.label, zone);
+    }
     for (const [k, f] of optioned) {
       const a = b.options[k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2'];
       if (a && ('utc' in a || 'categories' in a))
@@ -586,6 +635,7 @@ const withAxes =
     const x = padded(options.x && rotate !== undefined ? { ...options.x, rotate } : options.x, 'xAxis');
     return {
       ...b,
+      viewIn: viewOf(name, b, given, context.local),
       writeX: (shown.xAxis as Formatted<XAxisProps> | undefined)?.valueFormat,
       options: defined({
         ...options,
@@ -738,7 +788,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
           p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),
       } as LinkedOptions),
     );
-  const own = Object.fromEntries(CORE.map(k => [k, p[k]]));
+  const own = { ...Object.fromEntries(CORE.map(k => [k, p[k]])), view: b.viewIn ? b.viewIn(p.view) : p.view };
   return defined({ ...b.options, theme: given, ...own, focused: core, use }) as Options;
 }
 

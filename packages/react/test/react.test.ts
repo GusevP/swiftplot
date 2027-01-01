@@ -285,6 +285,21 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('dates as text in view and xAxis.domain reach a LineChart and a BarChart, at first and on a change', () => {
+  const day = (d: number) => Date.UTC(2026, 9, d);
+  const data = Array.from({ length: 9 }, (_, i) => ({ d: `2026-10-0${i + 1}`, a: i }));
+  const ends = ['2026-10-02', '2026-10-05'] as const;
+  let layout: Layout | undefined;
+  const shown = { data, x: 'd', y: 'a', width: 200, height: 100, animate: false } as const;
+  const onLayout = (l: Layout) => void (layout = l);
+  const r = mount(h(LineChart<typeof data>, { ...shown, onLayout, view: { x: ends } }));
+  expect(layout!.x!.domain).toEqual([day(2), day(5)]);
+  r.rerender(h(LineChart<typeof data>, { ...shown, onLayout, view: {}, xAxis: { domain: ends } }));
+  expect(layout!.x!.domain).toEqual([day(2), day(5)]);
+  r.rerender(h(BarChart<typeof data>, { ...shown, onLayout, view: { x: ends } }));
+  expect(layout!.x!.domain).toEqual([0.5, 4.5]);
+});
+
 test('follow reaches a LineChart: as data arrives a view held at the end moves to the new end', async () => {
   const onViewChange = vi.fn();
   const chart = (last: number) =>

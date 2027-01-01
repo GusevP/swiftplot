@@ -314,12 +314,10 @@ const sample = (over: Partial<EasyExample>): Example =>
 
 test('a type taken from core by index is shown as core writes it, linked to its row there', () => {
   const line = (name: string) => shown.lineChart.find(e => e.name === name)!.lines[0]!;
-  expect(line('view')).toMatchObject({
-    type: '{ x?: Span; y?: Span; y2?: Span }',
-    href: '/reference/plot#view',
-  });
+  expect(line('margin').href).toBe('/reference/plot#margin');
+  expect(line('view').type).toBe('{ x?: readonly [XValue, XValue]; y?: Span; y2?: Span }');
   expect(line('curve')).toEqual({ type: "'linear' | 'step' | 'smooth'", description: expect.any(String) });
-  expect(line('xAxis.domain').href).toBe('/reference/scales#Axis.domain');
+  expect(line('yAxis.domain').href).toBe('/reference/scales#Axis.domain');
   const types = Object.values(shown).flatMap(entries => entries.flatMap(e => e.lines.map(l => l.type)));
   expect(types.filter(t => /^\w+\['\w+'\]$/.test(t))).toEqual([]);
 });

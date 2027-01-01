@@ -1883,6 +1883,10 @@
     }
   ],
   "invalid": {
+    "a yAxis.domain of dates": {
+      "chart": "line",
+      "props": { "data": [1, 2], "yAxis": { "domain": ["2026-11-01", "2026-11-02"] } }
+    },
     "colors of a number": { "chart": "line", "props": { "data": [1, 2], "colors": 1 } },
     "a zone's text with verticalAlign center": {
       "chart": "line",
@@ -2793,6 +2797,17 @@
   },
   "limits": {
     "valid": [
+      {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "v": 1 },
+            { "day": "2026-11-02", "v": 3 },
+            { "day": "2026-11-03", "v": 2 }
+          ],
+          "xAxis": { "domain": ["2026-11-01", "2026-11-02T12:00"] }
+        }
+      },
       { "chart": "line", "props": { "data": [1, 2], "colors": "#e8590c" } },
       { "chart": "pie", "props": { "data": [1, 2], "colors": "var(--brand, #e8590c)" } },
       {
@@ -2941,6 +2956,14 @@
       }
     ],
     "invalid": {
+      "an xAxis.domain of one date": {
+        "chart": "line",
+        "props": { "data": [{ "day": "2026-11-01", "v": 1 }], "xAxis": { "domain": ["2026-11-01"] } }
+      },
+      "a histogram's xAxis.domain of dates": {
+        "chart": "histogram",
+        "props": { "data": [1, 2], "xAxis": { "domain": ["2026-11-01", "2026-11-02"] } }
+      },
       "colors of an empty text": { "chart": "line", "props": { "data": [1, 2], "colors": "" } },
       "colors of an empty text on a chart of one colour": {
         "chart": "histogram",
