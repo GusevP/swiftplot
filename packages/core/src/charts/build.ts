@@ -571,11 +571,10 @@ const viewOf = (name: string, b: Chart, xAxis: XAxisProps | undefined, local?: (
   let span: Span | undefined;
   return (view: Axes['view']): Options['view'] => {
     const axis = b.options.x;
-    const x = view?.x;
-    if (axis)
-      for (const k of ['y', 'y2'] as const)
-        if (holds(view?.[k]) === 'text') throw new Error(`${name}: view.${k} takes two numbers`);
     if (!axis) return view as Options['view'];
+    const x = view?.x;
+    for (const k of ['y', 'y2'] as const)
+      if (holds(view?.[k]) === 'text') throw new Error(`${name}: view.${k} takes two numbers`);
     const key = JSON.stringify(x);
     if (key !== was) {
       const at = inMs(name, 'view.x', axis, b.openX, x, !!b.between, xAxis, local);
@@ -659,9 +658,7 @@ const withAxes =
       if (k !== 'xAxis' && options.y2?.align)
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
       stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
-      const zone =
-        zoneOfAxis(a) ??
-        (k === 'xAxis' && b.openX ? zoneOfX(name, shown.xAxis as XAxisProps | undefined) : undefined);
+      const zone = zoneOfAxis(a) ?? (k === 'xAxis' && b.openX ? zoneOfX(name, given) : undefined);
       const values =
         zone === undefined || !Array.isArray(list)
           ? list
@@ -837,7 +834,8 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
           p.view === undefined ? undefined : (v: { x: Span; y?: Span; y2?: Span }) => p.onViewChange?.(v),
       } as LinkedOptions),
     );
-  const own = { ...Object.fromEntries(CORE.map(k => [k, p[k]])), view: b.viewIn ? b.viewIn(p.view) : p.view };
+  const own = Object.fromEntries(CORE.map(k => [k, p[k]]));
+  if (b.viewIn) own.view = b.viewIn(p.view);
   return defined({ ...b.options, theme: given, ...own, focused: core, use }) as Options;
 }
 

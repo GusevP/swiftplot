@@ -23,7 +23,9 @@ type Read = (i: number) => unknown;
 
 const FIELD_SCAN = 100;
 
-const numeric = (v: unknown): v is Col =>
+type Borrowed = Col & { includes(v: number): boolean; subarray(start: number): Borrowed };
+
+const numeric = (v: unknown): v is Borrowed =>
   ArrayBuffer.isView(v) &&
   !(v instanceof DataView) &&
   !(v instanceof BigInt64Array) &&
@@ -35,7 +37,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const missing = (v: unknown) => v == null || v === '' || (typeof v === 'number' && !Number.isFinite(v));
 
 /** Notes in `wholes` what it reads, which saves isWhole() a pass of its own over every series. */
-function infinite(c: Col): boolean {
+function infinite(c: Borrowed): boolean {
   let whole: boolean | undefined;
   for (let i = 0; i < c.length; i++) {
     const v = c[i]!;
@@ -49,9 +51,7 @@ function infinite(c: Col): boolean {
   }
   wholes.set(c, whole);
   // The engine's own search takes under half the time of a loop here.
-  return (
-    whole === false && ((c as Float64Array).includes(Infinity) || (c as Float64Array).includes(-Infinity))
-  );
+  return whole === false && (c.includes(Infinity) || c.includes(-Infinity));
 }
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
@@ -177,7 +177,7 @@ function columns<R>(data: Record<string, ArrayLike<unknown>>, fresh: boolean): S
     },
     f => {
       const c = Object.hasOwn(data, f) && numeric(data[f]) ? get(f) : undefined;
-      return c as Col | undefined;
+      return c as Borrowed | undefined;
     },
     fresh,
   );
@@ -208,7 +208,7 @@ function make<R>(
   length: number,
   names: string[],
   reader: (field: string | Accessor<R>) => Read,
-  borrow: (field: string) => Col | undefined = () => undefined,
+  borrow: (field: string) => Borrowed | undefined = () => undefined,
   fresh = false,
 ): Source<R> {
   const cache = new Map<string, [zone: string, column: Column]>();
@@ -233,7 +233,7 @@ function make<R>(
       const [zone0, hit] = (typeof field === 'string' && cache.get(field)) || [];
       if (hit && (zone0 === '' || zone0 === clock().zone)) return hit;
       const lent = typeof field === 'string' ? borrow(field) : undefined;
-      const own = fresh ? (lent as Float64Array | undefined)?.subarray(0) : lent;
+      const own = fresh ? lent?.subarray(0) : lent;
       const c: Column =
         own && !infinite(own)
           ? { kind: 'number', values: own }

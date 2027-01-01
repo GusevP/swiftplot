@@ -362,8 +362,7 @@ export const insideNames: Feature = chart => {
     if (!still) places = new Map([...found].map(([id, { l, r }]) => [id, chart.xValue((l + r) / 2)]));
     const was = named.get(root) ?? [];
     const boxes = [...found.values()];
-    if (boxes.length !== was.length || boxes.some((b, i) => !same(Object.values(b), Object.values(was[i]!))))
-      named.set(root, boxes);
+    if (boxes.length !== was.length || boxes.some((b, i) => !same(b, was[i]!))) named.set(root, boxes);
 
     const inked = inkOn(context(chart.canvas) ?? blank, theme.surface);
     fontInto(layer.style, font);
