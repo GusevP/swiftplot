@@ -1382,7 +1382,7 @@ Values an option takes, each imported from `swiftplot` and bringing its own code
 ### A small line chart
 
 For a page where size matters more than options, such as a landing page. This is 23.3 KB gzip, where a page with `lineChart`
-is 79.7 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
+is 79.8 KB; on a page that already has a `lineChart` it saves nothing, so take `lineChart` there.
 
 ```js
 import { a11y, dark, light, line, plot, tooltip } from 'swiftplot';
