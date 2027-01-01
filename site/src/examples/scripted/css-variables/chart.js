@@ -47,7 +47,7 @@ export function mount(el) {
     button.textContent = dark ? 'Light' : 'Dark';
   };
   paint();
-  const chart = barChart(host, { data: teams, x: 'team', y: 'points', colors, theme });
+  const chart = barChart(host, { data: teams, colors, theme });
   button.onclick = () => {
     dark = !dark;
     paint();

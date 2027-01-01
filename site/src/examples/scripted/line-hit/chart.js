@@ -57,7 +57,6 @@ export function mount(el) {
 
   const line = lineChart(lineHost, {
     data: months,
-    x: 'month',
     y: [
       { field: 'treated', label: 'Treated' },
       { field: 'control', label: 'Control' },

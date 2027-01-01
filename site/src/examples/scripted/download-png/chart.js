@@ -31,7 +31,7 @@ export function mount(el) {
   host.style.cssText = 'flex: 1; min-height: 0';
   button.textContent = 'Download PNG';
 
-  const chart = lineChart(host, { data: weeks, x: 'week', y: ['visits', 'signups'] });
+  const chart = lineChart(host, { data: weeks });
   button.onclick = async () => {
     await document.fonts.ready;
     save(await toBlob(chart, { scale: 2 }));

@@ -19,7 +19,7 @@ export function mount(el) {
   row.style.cssText = 'display: flex; gap: 8px; margin: 0 0 8px';
   host.style.cssText = 'flex: 1; min-height: 0';
 
-  const chart = lineChart(host, { data: days, x: 'date', dashes, dashFrom: today });
+  const chart = lineChart(host, { data: days, dashes, dashFrom: today });
   /** @type {string[]} */
   let pinned = [];
   /** @param {string | null} hovered */

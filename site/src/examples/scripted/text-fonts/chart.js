@@ -56,8 +56,6 @@ export function mount(el) {
   const font = {};
   const chart = barChart(section, {
     data: revenue,
-    x: 'quarter',
-    y: ['online', 'retail'],
     text: true,
     rules: [{ y: 60, text: 'Target', dash: true }],
     xAxis: { label: 'Quarter' },

@@ -29,15 +29,7 @@ function toggle(hit: { row?: number; source?: number } | null) {
 </script>
 
 <template>
-  <ScatterChart
-    :data="cafes"
-    x="price"
-    y="rating"
-    :r="6"
-    :height="320"
-    :selected="selected"
-    @click="toggle"
-  />
+  <ScatterChart :data="cafes" y="rating" :r="6" :height="320" :selected="selected" @click="toggle" />
   <p>
     {{
       pinned.length

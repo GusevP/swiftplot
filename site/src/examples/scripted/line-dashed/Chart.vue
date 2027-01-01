@@ -37,5 +37,5 @@ const focused = computed(() => (pinned.value.length ? { ids: pinned.value, pin: 
       {{ name }}
     </button>
   </p>
-  <LineChart :data="days" x="date" :dashes="dashes" :dashFrom="today" :focused="focused" :height="320" />
+  <LineChart :data="days" :dashes="dashes" :dashFrom="today" :focused="focused" :height="320" />
 </template>

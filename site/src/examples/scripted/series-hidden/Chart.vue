@@ -26,5 +26,5 @@ const toggle = (name: string, shown: boolean) =>
       {{ name }}
     </label>
   </p>
-  <LineChart v-model:hidden="hidden" :data="days" x="date" :height="320" />
+  <LineChart v-model:hidden="hidden" :data="days" :height="320" />
 </template>

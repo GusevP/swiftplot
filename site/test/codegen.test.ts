@@ -6,6 +6,7 @@ import { kinds, text } from '../src/codegen/tokens';
 import { example, type EasyExample, type Example } from '../src/examples/define';
 import { byWeek } from '../src/examples/data/hourly';
 import { examples } from '../src/examples/index';
+import { scriptedCode } from '../src/examples/scripted/code';
 import { reference } from '../src/reference/index';
 import { easyCombo, easyData, easyLine, easyLive, easyTree } from './plot-definitions';
 import tokens from '../src/styles/tokens.css?raw';
@@ -68,6 +69,28 @@ test('css-defaults has the same CSS in each framework, none of it for the page o
   expect(sheets).toEqual(Array(3).fill(sheets[0]));
   const selectors = sheets[0]!.match(/^\S.*(?= \{$)/gm)!;
   expect(selectors).toEqual(['.charts', '.charts .brand']);
+});
+
+test('a hand-written example names x and y only where they are not guessed or its own code goes by them, alike in each framework', () => {
+  const named = (source: string) =>
+    [...source.matchAll(/(?<![\w.])([xy])(?:: (?=['[])|=(?=["{]))/g)].map(([, field]) => field);
+  const easy = Object.entries(scriptedCode).filter(([, { js }]) => js.includes("'swiftplot/charts'"));
+  const found = easy.flatMap(([id, files]) => {
+    const each = [files.js, files.react, files.vue].map(named);
+    expect(each, id).toEqual(Array(3).fill(each[0]));
+    return each[0]!.length ? [[id, each[0]]] : [];
+  });
+  expect(Object.fromEntries(found)).toEqual({
+    'bar-drill-down': ['y'],
+    'bar-geometry': ['y'],
+    'card-and-loupe': ['x'],
+    'click-pin': ['y'],
+    'line-hit': ['y'],
+    'linked-crosshairs': ['y', 'y'],
+    'linked-line-bars': ['y', 'y'],
+    'overlay-tooltip': ['x', 'y'],
+    'own-design': ['y', 'y'],
+  });
 });
 
 describe('line-zoom', () => {

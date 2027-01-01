@@ -20,10 +20,9 @@ export function mount(el) {
   top.style.cssText = below.style.cssText = 'flex: 1; min-height: 0';
   below.hidden = true;
 
-  const detail = lineChart(below, { data: days, x: 'date', y: 'orders' });
+  const detail = lineChart(below, { data: days });
   const bars = barChart(top, {
     data: months,
-    x: 'month',
     y: 'orders',
     onClick(hit) {
       const row = hit?.row;

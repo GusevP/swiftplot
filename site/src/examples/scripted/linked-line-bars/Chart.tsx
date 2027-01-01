@@ -10,8 +10,8 @@ const days = Array.from({ length: 14 }, (_, i) => ({
 export function Chart() {
   return (
     <>
-      <LineChart data={days} x="date" y="visits" height={200} zoom sync="week" />
-      <BarChart data={days} x="date" y="signups" height={200} sync="week" />
+      <LineChart data={days} y="visits" height={200} zoom sync="week" />
+      <BarChart data={days} y="signups" height={200} sync="week" />
     </>
   );
 }

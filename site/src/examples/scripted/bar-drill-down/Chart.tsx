@@ -19,13 +19,12 @@ export function Chart() {
     <>
       <BarChart
         data={months}
-        x="month"
         y="orders"
         height={220}
         selected={row === undefined ? null : [{ id: 'orders', rows: [row] }]}
         onClick={hit => setRow(hit?.row)}
       />
-      {month !== undefined && <LineChart data={inMonth} x="date" y="orders" height={220} />}
+      {month !== undefined && <LineChart data={inMonth} height={220} />}
     </>
   );
 }

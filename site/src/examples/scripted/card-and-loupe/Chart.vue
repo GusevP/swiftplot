@@ -45,7 +45,6 @@ const loupe: LoupeOptions = {
   <LineChart
     :data="minutes"
     x="minute"
-    :y="['api', 'web']"
     :x-axis="{ format: clock, step: 240 }"
     :y-axis="{ label: 'Response, ms' }"
     :height="320"

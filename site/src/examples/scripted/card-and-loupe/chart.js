@@ -45,7 +45,6 @@ export function mount(el) {
   const chart = lineChart(el, {
     data: minutes,
     x: 'minute',
-    y: ['api', 'web'],
     xAxis: { format: clock, step: 240 },
     yAxis: { label: 'Response, ms' },
     tooltip: false,

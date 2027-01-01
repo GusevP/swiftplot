@@ -163,20 +163,13 @@ export function Chart() {
       </div>
       <div style={{ display: 'flex', gap: 12 }}>
         <div style={{ flex: '1 1 0', minWidth: 0 }}>
-          <LineChart ref={one} data={months} x="month" y="visits" height={180} {...line} />
+          <LineChart ref={one} data={months} y="visits" height={180} {...line} />
         </div>
         <div style={{ flex: '1 1 0', minWidth: 0 }}>
-          <LineChart
-            ref={three}
-            data={months}
-            x="month"
-            y={['visits', 'signups', 'orders']}
-            height={180}
-            {...line}
-          />
+          <LineChart ref={three} data={months} height={180} {...line} />
         </div>
         <div style={{ flex: '1 1 0', minWidth: 0 }}>
-          <BarChart ref={bars} data={months} x="month" y="orders" height={180} {...bar} />
+          <BarChart ref={bars} data={months} y="orders" height={180} {...bar} />
         </div>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 24px', fontSize: 12 }}>

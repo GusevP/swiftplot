@@ -49,7 +49,7 @@ lineChart(document.getElementById('chart')!, { data: rows, loupe: true });
 
 A navigator, or range slider, draws the whole data small under the chart, with a window to drag and resize: `navigator: true`, once `import 'swiftplot/navigator'` is in the app ([how](https://swiftplot.dev/guides/interaction#navigator)).
 
-Names and last values at the ends of lines, or beside the layers of an area chart, in place of the legend: `text: true`, or `text: { show: 'name', at: 'inside' }` for names inside stacked layers, once `import 'swiftplot/text'` is in the app ([how](https://swiftplot.dev/guides/default-look#names-at-the-ends-of-lines)).
+Names and last values at the ends of lines, or beside the layers of an area chart, in place of the legend: `text: true`, once `import 'swiftplot/text'` is in the app. Names inside the layers of a stacked area chart, where the legend stays: `text: { show: 'name', at: 'inside' }`, with the same import ([how](https://swiftplot.dev/guides/default-look#names-at-the-ends-of-lines)).
 
 Notes, or annotations, write your own words at a point of the chart, with a ring round it and a line to the text: `notes: [{ x, series, text }]`, or `y` in place of `series`, once `import 'swiftplot/notes'` is in the app ([how](https://swiftplot.dev/guides/marks-and-plot#notes-text-at-a-point)).
 

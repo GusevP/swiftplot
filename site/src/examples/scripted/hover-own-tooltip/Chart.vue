@@ -28,7 +28,6 @@ const nightOf = (hover: Hover | null) => nights[hover?.hit?.source ?? -1];
   </p>
   <ComboChart
     :data="nights"
-    x="night"
     bars="booked"
     lines="seats"
     :height="320"

@@ -56,7 +56,6 @@ export function Chart() {
       </p>
       <BarChart
         data={rows}
-        x="quarter"
         y={series}
         stack
         group={regions}

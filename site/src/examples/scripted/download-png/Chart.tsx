@@ -30,7 +30,7 @@ export function Chart() {
   return (
     <>
       <button onClick={download}>Download PNG</button>
-      <LineChart ref={chart} data={weeks} x="week" y={['visits', 'signups']} height={320} />
+      <LineChart ref={chart} data={weeks} height={320} />
     </>
   );
 }

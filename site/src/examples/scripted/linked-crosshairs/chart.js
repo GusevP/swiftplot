@@ -17,14 +17,12 @@ export function mount(el) {
 
   const visits = lineChart(top, {
     data: days,
-    x: 'date',
     y: 'visits',
     zoom: true,
     sync: { key: 'traffic', view: true },
   });
   const errors = lineChart(below, {
     data: days,
-    x: 'date',
     y: 'errors',
     zoom: true,
     sync: { key: 'traffic', view: true },

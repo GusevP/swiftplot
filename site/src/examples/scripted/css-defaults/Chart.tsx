@@ -40,10 +40,10 @@ export function Chart() {
       <button onClick={() => setBrand(!brand)}>{brand ? 'Plain again' : 'Brand the right chart'}</button>
       <div style={{ display: 'flex', gap: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <BarChart data={months} x="month" y={['web', 'app']} height={320} />
+          <BarChart data={months} height={320} />
         </div>
         <section className={brand ? 'brand' : undefined} style={{ flex: 1, minWidth: 0 }}>
-          <BarChart ref={right} data={months} x="month" y={['web', 'app']} stack height={320} />
+          <BarChart ref={right} data={months} stack height={320} />
         </section>
       </div>
     </div>

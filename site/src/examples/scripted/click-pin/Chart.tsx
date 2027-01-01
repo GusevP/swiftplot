@@ -20,7 +20,6 @@ export function Chart() {
     <>
       <ScatterChart
         data={cafes}
-        x="price"
         y="rating"
         r={6}
         height={320}

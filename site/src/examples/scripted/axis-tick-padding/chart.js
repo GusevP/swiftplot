@@ -17,8 +17,6 @@ const colors = { up: '#16a34a', down: '#dc2626', flat: '#64748b' };
 export function mount(el) {
   const chart = barChart(el, {
     data: regions,
-    x: 'region',
-    y: 'sales',
     xAxis: { tickPadding: 26 },
     yAxis: { label: 'Sales (k)' },
   });

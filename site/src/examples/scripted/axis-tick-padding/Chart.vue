@@ -22,8 +22,6 @@ const markAt = ({ height, margin, xPx }: Layout, i: number, trend: string) =>
 <template>
   <BarChart
     :data="regions"
-    x="region"
-    y="sales"
     :x-axis="{ tickPadding: 26 }"
     :y-axis="{ label: 'Sales (k)' }"
     :height="320"

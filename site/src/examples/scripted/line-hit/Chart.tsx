@@ -56,7 +56,6 @@ export function Chart() {
       </label>
       <LineChart
         data={months}
-        x="month"
         y={[
           { field: 'treated', label: 'Treated' },
           { field: 'control', label: 'Control' },
