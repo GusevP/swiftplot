@@ -48,6 +48,7 @@ import { loupe } from '../src/features/loupe.js';
 import '../src/loupe.js';
 import '../src/syncing.js';
 import { formatter } from '../src/charts/defaults.js';
+import { bin } from '../src/transforms.js';
 import { timeTitle } from '../src/timeTitle.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
 import {
@@ -3334,6 +3335,33 @@ test.each<[string, number[], string[], string?]>([
     [0, 0.1 + 0.2, 0.5, 0.5 + E],
     ['0', '0.30000000000000004', '0.5', '0.5000000000000002'],
   ],
+  [
+    'a fraction rounds past a whole number',
+    [1e15, 1e15 + 6.25, 1e15 + 7],
+    ['1000000000000000', '1000000000000006.2', '1000000000000007'],
+  ],
+  [
+    'the same is below zero',
+    [-1e15 - 7, -1e15 - 6.25, -1e15],
+    ['-1000000000000007', '-1000000000000006.2', '-1000000000000000'],
+  ],
+  [
+    'a fraction rounds to another whole number far from the next edge',
+    [1e15, 1e15 + 6.25, 1e15 + 1000],
+    ['1000000000000000', '1000000000000006.2', '1000000000001000'],
+  ],
+  [
+    'a fraction rounds to the whole number beside it',
+    [1e14, 1e14 + 0.5, 1e14 + 1],
+    ['100000000000000', '100000000000000.5', '100000000000001'],
+  ],
+  ['15 digits stretch a bin', [1, 1 + 23 * E, 1 + 68 * E], ['1', '1.000000000000005', '1.000000000000015']],
+  [
+    'a locale rounds a fraction beside whole numbers',
+    [1e15, 1e15 + 6.25, 1e15 + 7],
+    ['1.000.000.000.000.000', '1.000.000.000.000.006,2', '1.000.000.000.000.007'],
+    'de-DE',
+  ],
   ['below zero', [-1 - 5 * E, -1, 2], ['-1.000000000000001', '-1', '2']],
   ['15 digits keep apart', [0, 0.1 + 0.2, 0.3 + 1e-14], ['0', '0.3', '0.30000000000001']],
   ['a list with two equal edges', [0, 0.1 + 0.2, 0.1 + 0.2, 0.35], ['0', '0.3', '0.35']],
@@ -3363,6 +3391,45 @@ test.each<[string, number[], string[], string?]>([
     }
   },
 );
+
+test('histogram edges read back from their text keep their strict order, each within half the narrowest bin', () => {
+  const tiny = Array.from({ length: 14 }, (_, i) => (1 + i) * 1e-25);
+  const lists: [data: number[], bins: number[] | number][] = [[tiny, 7]];
+  for (const from of [0.3, 1, 9, 1e14, 1e15, 4e15, -0.3, -9, -1e14, -1e15])
+    for (const gap of [1, 4, 11, 30]) {
+      const list = [0, 1, 3, 4, 9].map(k => from + k * gap * Math.abs(from) * E);
+      const whole = list.map((v, i) => (i % 2 ? v : Math.round(v))).sort((x, y) => x - y);
+      lists.push([list, list]);
+      if (Math.abs(from) >= 1e14) lists.push([whole, whole]);
+    }
+  for (const [data, bins] of lists)
+    for (const locale of [undefined, 'en-US']) {
+      const el = host();
+      const c = histogramChart(el, { ...A11Y_BOX, locale, data, bins, table: true });
+      const { x1, x2 } = bin(data, bins);
+      const wide = Array.from(x1, (v, i) => [v, x2[i]!] as const).filter(([from, to]) => from < to);
+      const half = Math.min(...wide.map(([from, to]) => to - from)) / 2;
+      viewData(el).click();
+      const read = dataOf(el)!.body.map(r => r[0]!.split(' – ').map(s => +s.replaceAll(',', '')));
+      expect(read).toHaveLength(wide.length);
+      wide.forEach(([from, to], i) => {
+        const [a, b] = read[i]!;
+        const said = `${locale} ${from} ${to}: ${a} ${b}`;
+        expect(a, said).toBeLessThan(b!);
+        expect(Math.max(Math.abs(a! - from), Math.abs(b! - to)), said).toBeLessThan(half);
+      });
+      c.destroy();
+    }
+});
+
+test('a histogram list added up in steps of 0.1 reads without its noise', () => {
+  const bins: number[] = [];
+  for (let v = 0; bins.length < 40; v += 0.1) bins.push(v);
+  const el = host();
+  histogramChart(el, { ...A11Y_BOX, data: bins, bins, table: true });
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r[0])).toEqual(bins.slice(1).map((_, i) => `${i / 10} – ${(i + 1) / 10}`));
+});
 
 test('adjacent histogram bins keep edges apart in a locale', () => {
   const el = host();

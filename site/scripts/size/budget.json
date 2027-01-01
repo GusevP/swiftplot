@@ -7,7 +7,7 @@
   "combo-chart": 88658,
   "funnel-chart": 53593,
   "heatmap-chart": 55124,
-  "histogram-chart": 63726,
+  "histogram-chart": 63725,
   "line-chart": 81463,
   "pie-chart": 54652,
   "radar-chart": 52965,
@@ -17,8 +17,8 @@
   "sunburst-chart": 53288,
   "treemap-chart": 53493,
   "line-bar-charts": 89743,
-  "all-charts": 117911,
+  "all-charts": 117908,
   "cdn/swiftplot.js": 107038,
-  "cdn/swiftplot.charts.js": 154746,
-  "cdn/swiftplot.charts.global.js": 154797
+  "cdn/swiftplot.charts.js": 154741,
+  "cdn/swiftplot.charts.global.js": 154793
 }

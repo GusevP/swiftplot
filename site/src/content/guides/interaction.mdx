@@ -433,7 +433,7 @@ their step, and on a chart from data the tooltip's titles and a bar chart's date
 pass is left alone, and a `format` of `Intl.NumberFormatOptions` is written in the locale. Left out, ticks are written
 as `String` writes them, as are an x of numbers in the tooltip, the live region and the table, `1950`, and the edges
 listed in `bins`, each to 15 digits, though a tick listed in `xAxis.ticks` keeps every digit, and so do the edges where
-15 digits merge two; the other numbers of a chart from data as in `'en-US'`, other bin edges without its
+15 digits are too few for them; the other numbers of a chart from data as in `'en-US'`, other bin edges without its
 commas, and dates as `Nov 2` on ticks, `Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
 the table included. `update({ locale })` writes them again with no new data. See
 [Numbers and dates in a locale](/examples/bar-locale).

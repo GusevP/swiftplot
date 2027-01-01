@@ -36,26 +36,28 @@ type Counts = {
   label: string;
   bins: Bins;
   digits: number;
-  merged: boolean;
+  full: boolean;
   counted: { data: Col; edges: Col };
 };
 
 const HISTOGRAM = 'histogramChart';
 const MAX_BINS = 1_000_000;
 
-/** Two decimals at most, or as many as tell the edges of the narrowest bin apart. */
-function edgeDigits({ x1, x2 }: Bins) {
-  let narrowest = Infinity;
+function narrowest({ x1, x2 }: Bins) {
+  let least = Infinity;
   for (let i = 0; i < x1.length; i++) {
     const w = x2[i]! - x1[i]!;
-    if (w > 0 && w < narrowest) narrowest = w;
+    if (w > 0 && w < least) least = w;
   }
-  return Math.max(Math.ceil(-Math.log10(narrowest)) + 1, 2);
+  return least;
 }
 
-/** As a tick past the 20 decimals all engines take, and for a finite edge of a list with no locale; with every digit where 15 merge two edges. */
-function edgeFormat({ digits, merged }: Counts, locale: Base['locale'], listed: boolean) {
-  const exact = merged ? numberText(locale) : exactText(locale);
+/**
+ * Edges read back from their text stand in the strict order of the edges: each is off by less than half the narrowest
+ * bin. As a tick past the 20 decimals all engines take, and for a finite edge of a list with no locale.
+ */
+function edgeFormat({ digits, full }: Counts, locale: Base['locale'], listed: boolean) {
+  const exact = full ? numberText(locale) : exactText(locale);
   if (digits > 20) return exact;
   const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], {
     maximumFractionDigits: digits,
@@ -78,17 +80,21 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
   const x = sole('x', given, check([['x', given]], ['x']));
   const data = numeric(x, 'x').values;
   const bins = bin(data, by);
-  const digits = edgeDigits(bins);
-  const { x1, x2 } = bins;
+  // Both ends of the bins are views of one list, the edges.
+  const edges = new Float64Array(bins.x2.buffer);
+  const width = narrowest(bins);
+  // Two decimals at most, or as many as tell the edges of the narrowest bin apart.
+  const digits = Math.max(Math.ceil(-Math.log10(width)) + 1, 2);
   const text = exactText(undefined);
   return {
     label: typeof x === 'string' ? x : '',
     bins,
     digits,
-    merged:
-      (digits > 20 || typeof by === 'object') && x1.some((v, i) => v !== x2[i] && text(v) === text(x2[i]!)),
-    // Both ends of the bins are views of one list, the edges.
-    counted: { data, edges: new Float64Array(bins.x2.buffer) },
+    // Whole numbers are never cut, so a fraction may not move to another one either.
+    full:
+      (digits > 20 || typeof by === 'object') &&
+      edges.some(v => Math.abs(+text(v) - v) >= Math.min(width / 4, 0.5)),
+    counted: { data, edges },
   };
 }
 
