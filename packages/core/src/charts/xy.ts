@@ -693,15 +693,7 @@ export function xy(
         const said = (typeof t === 'object' ? t.value : t) || value;
         return ` ${said} `.includes(` ${value} `) ? said : `${said} ${value}`;
       };
-      // Error bars whose rows have no value still stand on the axis.
-      const fed = ys.some(
-        r =>
-          (lying || (r.yAxis ?? 'y') === at) &&
-          (assigned.lying ? [r.y] : [r.y, r.low ?? [], r.high ?? []]).some(c =>
-            [].some.call(c, Number.isFinite),
-          ),
-      );
-      return [{ at, v, fit: own?.fit === 'window', color, says, fed }];
+      return [{ at, v, fit: own?.fit === 'window', color, says }];
     });
     const barText = isBar ? (p.text as BarProps<undefined>['text']) : undefined;
     const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
@@ -894,6 +886,18 @@ export function xy(
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
       return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];
     });
+    const ruled = [...new Set(off.map(({ at }) => at))];
+    // The axes a mark draws a row on, as the core reads them: the base of a bar or an area alone is no row.
+    const fed = memo('fed', [marks, ...ruled], () =>
+      ruled.filter(at =>
+        marks.some(({ points, channels, yAxis = 'y' }) => {
+          const cols = at === 'x' ? channels.x : yAxis === at && channels.y;
+          for (let i = 0; cols && i < points; i++)
+            if (cols.every(c => Number.isFinite(c[i % c.length]))) return true;
+          return false;
+        }),
+      ),
+    );
 
     const ends =
       typeof spark === 'object' && spark.last && !pts
@@ -1027,7 +1031,7 @@ export function xy(
       interval: tip?.interval ? { ...INTERVAL, ...defined(tip.interval) } : INTERVAL,
       gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
-      off,
+      off: off.filter(({ at }) => fed.includes(at)),
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
     const along = { at: xAt, any: anX };
@@ -1181,7 +1185,7 @@ export function xy(
       },
       ...((lying || ay.categories) && { down }),
       // Lining up the zeros would widen the axes again.
-      room: o => o.y2?.align || off.forEach(({ at, v, fed }) => (o[at] = roomed(o[at]!, v, fed))),
+      room: o => o.y2?.align || off.forEach(({ at, v }) => (o[at] = roomed(o[at]!, v, fed.includes(at)))),
       ...(!lying && (!s.length || ax.kind === 'time') && { openX: dates }),
       ...(!lying && ax.kind === 'time' && { between: bars?.between }),
       features,

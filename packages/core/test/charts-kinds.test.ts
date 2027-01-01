@@ -1283,6 +1283,196 @@ test('a rule makes no room and has no text at the edge until its axis has a valu
   expect(internalsOf(two).domain()).toMatchObject({ y: [0, 14], y2: [0, 1] });
 });
 
+const NONE = null as number | null;
+const ERRORS = { low: 'lo', high: 'hi' } as const;
+const RULED = [{ y: 1.5 }, { y: 90 }];
+const XY = { ...BOX, width: 400, height: 240, x: 'x', y: 'v', rules: RULED } as const;
+type FedCase = [name: string, draw: (el: HTMLElement) => { chart: unknown }, fed: boolean];
+const FED: FedCase[] = [
+  ['a line with no rows', el => lineChart(el, { ...XY, data: [] as { x: number; v: number }[] }), false],
+  ['a line of null', el => lineChart(el, { ...XY, data: [{ x: 0, v: NONE }] }), false],
+  ['a line of one zero', el => lineChart(el, { ...XY, data: [{ x: 0, v: 0 }] }), true],
+  ['a line from 0 to 1', el => lineChart(el, { ...XY, data: ROWS_OF(0, 1) }), true],
+  [
+    'a line with one value among null',
+    el =>
+      lineChart(el, {
+        ...XY,
+        data: [
+          { x: 0, v: NONE },
+          { x: 1, v: 1 },
+        ],
+      }),
+    true,
+  ],
+  [
+    'a log line with no value above zero',
+    el => lineChart(el, { ...XY, yAxis: { scale: 'log' }, data: ROWS_OF(0, -1) }),
+    false,
+  ],
+  ['one bar of null', el => barChart(el, { ...XY, data: [{ x: 'a', v: NONE }] }), false],
+  [
+    'bars of null',
+    el =>
+      barChart(el, {
+        ...XY,
+        data: [
+          { x: 'a', v: NONE },
+          { x: 'b', v: NONE },
+        ],
+      }),
+    false,
+  ],
+  ['one bar of zero', el => barChart(el, { ...XY, data: [{ x: 'a', v: 0 }] }), true],
+  [
+    'stacked areas of null, which are stacked as zero',
+    el =>
+      areaChart(el, {
+        ...XY,
+        y: ['v', 'w'],
+        stack: true,
+        data: [
+          { x: 0, v: NONE, w: NONE },
+          { x: 1, v: NONE, w: NONE },
+        ],
+      }),
+    true,
+  ],
+  [
+    'stacked bars of null, which are stacked as zero',
+    el =>
+      barChart(el, {
+        ...XY,
+        y: ['v', 'w'],
+        stack: true,
+        data: [
+          { x: 0, v: NONE, w: NONE },
+          { x: 1, v: NONE, w: NONE },
+        ],
+      }),
+    true,
+  ],
+  [
+    'stacked areas with one value',
+    el =>
+      areaChart(el, {
+        ...XY,
+        y: ['v', 'w'],
+        stack: true,
+        data: [
+          { x: 0, v: NONE, w: NONE },
+          { x: 1, v: NONE, w: 1 },
+        ],
+      }),
+    true,
+  ],
+  [
+    'a combo of null',
+    el =>
+      comboChart(el, {
+        ...BOX,
+        x: 'x',
+        rules: RULED,
+        lines: 'w',
+        bars: 'v',
+        data: [{ x: 'a', v: NONE, w: NONE }],
+      }),
+    false,
+  ],
+  [
+    'error bars with one end',
+    el => lineChart(el, { ...XY, errorBars: ERRORS, data: [{ x: 0, v: NONE, lo: 4, hi: NONE }] }),
+    false,
+  ],
+  [
+    'error bars with one end each',
+    el =>
+      lineChart(el, {
+        ...XY,
+        errorBars: ERRORS,
+        data: [
+          { x: 0, v: NONE, lo: 4, hi: NONE },
+          { x: 1, v: NONE, lo: NONE, hi: 8 },
+        ],
+      }),
+    false,
+  ],
+  [
+    'error bars with both ends',
+    el => lineChart(el, { ...XY, errorBars: ERRORS, data: [{ x: 0, v: NONE, lo: 4, hi: 8 }] }),
+    true,
+  ],
+  [
+    'error bars with one end under a value',
+    el => lineChart(el, { ...XY, errorBars: ERRORS, data: [{ x: 0, v: 3, lo: 4, hi: NONE }] }),
+    true,
+  ],
+  [
+    'error bars with one end on a bar',
+    el => barChart(el, { ...XY, errorBars: ERRORS, data: [{ x: 'a', v: NONE, lo: 4, hi: NONE }] }),
+    false,
+  ],
+  [
+    'error bars along x at no y',
+    el =>
+      scatterChart(el, {
+        ...XY,
+        errorBars: { ...ERRORS, axis: 'x' },
+        data: [{ x: 1, v: NONE, lo: 0, hi: 2 }],
+      }),
+    false,
+  ],
+  [
+    'error bars along x with one end at a y',
+    el =>
+      scatterChart(el, {
+        ...XY,
+        errorBars: { ...ERRORS, axis: 'x' },
+        data: [{ x: 1, v: 3, lo: 0, hi: NONE }],
+      }),
+    true,
+  ],
+];
+test.each(FED)('the rules of %s go by whether a row is drawn on the axis', (_, draw, fed) => {
+  const el = host();
+  draw(el);
+  expect(edgeTexts(el)).toEqual(fed ? ['90 ↑'] : []);
+});
+
+test('lying bars of null give their rules no room and no text, and a value gives both', () => {
+  const el = host();
+  const rules = [{ x: 1.5 }, { x: 90 }];
+  const c = barChart(el, { ...XY, rules, horizontal: true, data: [{ x: 'a', v: NONE }] } as never);
+  expect(edgeTexts(el)).toEqual([]);
+  c.update({ data: [{ x: 'a', v: 1 }] } as never);
+  expect([internalsOf(c).domain().x[1], edgeTexts(el)]).toEqual([2, ['90 →']]);
+});
+
+test('an error bar given its other end gives the rules room, and loses it with that end', () => {
+  const el = host();
+  const data = (hi: number | null) => [{ x: 0, v: NONE, lo: 1, hi }];
+  const c = lineChart(el, { ...XY, errorBars: ERRORS, data: data(null) });
+  const state = () => [internalsOf(c).domain().y, edgeTexts(el)];
+  expect(state()).toEqual([[0, 1], []]);
+  c.update({ data: data(1.4) });
+  expect(edgeTexts(el)).toEqual(['90 ↑']);
+  expect(internalsOf(c).domain().y[1]).toBeGreaterThanOrEqual(1.5);
+  c.update({ data: data(null) });
+  expect(state()).toEqual([[0, 1], []]);
+});
+
+test('whether an axis has data is worked out once, however many rules it has', () => {
+  const reads = (rules: { y: number }[]) => {
+    const isFinite = vi.spyOn(Number, 'isFinite');
+    lineChart.spec({ data: Array.from({ length: 500 }, (_, x) => ({ x, v: NONE })), x: 'x', y: 'v', rules });
+    const { length } = isFinite.mock.calls;
+    isFinite.mockRestore();
+    return length;
+  };
+  const one = reads([{ y: 1 }]);
+  expect(reads(Array.from({ length: 10 }, (_, i) => ({ y: i }))) - one).toBeLessThan(500);
+});
+
 test('a rule goes by error bars alone on the axis they run along', () => {
   const el = host();
   const c = lineChart(el, {

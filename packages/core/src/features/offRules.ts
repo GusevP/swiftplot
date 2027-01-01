@@ -3,12 +3,11 @@ import { fontInto } from '../text.js';
 import type { Feature } from '../types.js';
 import { picturing } from './unprinted.js';
 
-/** A rule that its axis may not reach: `v` in the marks' space, `fit` where the axis is fitted to the x window, `fed` where it has data. */
+/** A rule that its axis may not reach: `v` in the marks' space, `fit` where the axis is fitted to the x window. */
 export type OffRule = {
   at: 'x' | 'y' | 'y2';
   v: number;
   fit: boolean;
-  fed: boolean;
   color: string;
   says: () => string;
 };
@@ -35,9 +34,9 @@ export const offRules =
       const [l, t, r, b] = [m.left + 4, m.top + 2, width - m.right - 4, height - m.bottom - 2];
       const taken: Rect[] = (labels ?? []).map(k => k.on ?? k);
       const found = read()
-        .flatMap(({ at, v, fit, fed, color, says }) => {
+        .flatMap(({ at, v, fit, color, says }) => {
           const [lo, hi] = (fit && !chart.windowed(at) ? chart.view() : chart.domain())[at] ?? [v, v];
-          if (!fed || (v >= lo && v <= hi)) return [];
+          if (v >= lo && v <= hi) return [];
           const flat = at === 'x';
           const px = flat ? chart.xPx(v) : chart.yPx(v, at);
           const past = px > (flat ? l : t);

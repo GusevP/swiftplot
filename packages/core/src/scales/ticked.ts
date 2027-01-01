@@ -6,7 +6,7 @@ import { resolve as bare } from './bare.js';
 import { MONTHS, pad, type TimeAxis } from './time.js';
 
 type Scale = NonNullable<Axis['scale']>;
-type Ticked = Axis & { tickList: string; wrapped: Scale; within?: Scale };
+type Ticked = Axis & { tickList: string; wrapped: Scale };
 type Ticking = { readonly step?: number; readonly integer?: boolean; readonly maxTicks?: number };
 type Stepped = Axis & {
   tickStep?: number;
@@ -220,6 +220,17 @@ export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly nu
   };
 }
 
+/** ticked() with a step, integer or maxTicks. */
+export function tickedBy<A extends Axis>(axis: A, by: Ticking): A {
+  tickable('ticked()', axis);
+  // oxlint-disable-next-line typescript/unbound-method -- compared, not called
+  if (axis.scale && axis.scale !== bare && axis.scale !== stepped)
+    throw new Error(`ticked() with ${keyOf(by)} takes a linear axis`);
+  const { step, integer, maxTicks } = by;
+  checkMost('ticked(): maxTicks', maxTicks);
+  return { ...axis, tickStep: step, tickWhole: integer, tickMost: maxTicks, scale: stepped };
+}
+
 /**
  * The axis given, ticked at exactly these values: every one inside its domain is drawn and none is thinned,
  * and the domain is the axis' own. Labels are its `format`, else the chart's text for a number, else on
@@ -238,15 +249,14 @@ export function tickedAs<A extends Axis>(who: string, axis: A, list: readonly nu
  * @param list Finite values in any order, real values on `log()` (above zero) and ms on `time()`; or `{ step, integer, maxTicks }`, any of them.
  */
 export function ticked<A extends Axis>(axis: A, list: readonly number[] | Ticking): A {
+  // The axis of an easy chart with `rules` keeps its room for them, around the scale that is ticked.
+  const { within, ...rest } = axis as A & { within?: Scale };
+  if (within) {
+    const inner = ticked({ ...rest, scale: within } as unknown as A, list);
+    // oxlint-disable-next-line typescript/unbound-method -- a scale is given its axis as an argument and reads no this
+    return { ...inner, within: inner.scale, scale: axis.scale };
+  }
   if (Array.isArray(list) || !list || typeof list !== 'object' || !KEYS.some(k => k in list))
     return tickedAs('ticked()', axis, list as readonly number[]);
-  const { step, integer, maxTicks } = list as Ticking;
-  tickable('ticked()', axis);
-  // The axis of an easy chart with `rules` keeps its room for them, around the scale that is ticked.
-  const at = 'within' in axis && !('tickList' in axis) ? 'within' : 'scale';
-  const given = (axis as Partial<Ticked>)[at];
-  if (given && given !== bare && given !== stepped)
-    throw new Error(`ticked() with ${keyOf(list as Ticking)} takes a linear axis`);
-  checkMost('ticked(): maxTicks', maxTicks);
-  return { ...axis, tickStep: step, tickWhole: integer, tickMost: maxTicks, [at]: stepped };
+  return tickedBy(axis, list as Ticking);
 }

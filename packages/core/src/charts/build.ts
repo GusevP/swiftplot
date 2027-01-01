@@ -21,7 +21,7 @@ import { DIM } from '../features/unprinted.js';
 import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { closed, fixed } from '../scale.js';
-import { checkMost, stepless, ticked, tickedAs, type counting } from '../scales/ticked.js';
+import { checkMost, stepless, tickedAs, tickedBy, type counting } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { equal } from '../equal.js';
 import { dark, light, type Theme } from '../theme.js';
@@ -721,7 +721,7 @@ export const linear = (
   const { step, integer, maxTicks } = a ?? {};
   return step === undefined && !integer && maxTicks === undefined
     ? axis
-    : ticked(axis, { step, integer, maxTicks });
+    : tickedBy(axis, { step, integer, maxTicks });
 };
 
 /** `a` with whole ticks only where the app asks for them: for values with a fraction that the marks' channels leave out. */
