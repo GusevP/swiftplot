@@ -1067,6 +1067,40 @@ test('bind(pieChart) draws its parts, redraws new data and follows a prop of its
   expect([value.style.color, value.style.fontFamily]).toEqual(['rgb(0, 0, 255)', 'serif']);
 });
 
+test('PieChart, FunnelChart and RadialBarChart take color, and a centre its total, and follow both', () => {
+  const data = [
+    { ink: '#ff0000', page: 'one', visits: 1000 },
+    { ink: '#ff0000', page: 'two', visits: 500 },
+  ];
+  const props = { data, width: 300, height: 300, legend: false, animate: false, colors: '#0000ff' };
+  const reds = (el: HTMLElement) => {
+    const canvas = canvasOf(el);
+    const { data: d } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return d.some((v, i) => i % 4 === 0 && v === 255 && !d[i + 1] && !d[i + 2] && d[i + 3] === 255);
+  };
+  for (const chart of [PieChart, FunnelChart, RadialBarChart] as const) {
+    const r = mount(h(chart as typeof PieChart<typeof data>, { ...props, color: 'ink' }));
+    expect(reds(r.el)).toBe(true);
+    r.rerender(h(chart as typeof PieChart<typeof data>, { ...props, label: 'page' }));
+    expect(reds(r.el)).toBe(false);
+  }
+  const pie = mount(
+    h(PieChart<typeof data>, { ...props, color: 'ink', inner: 0.6, center: { caption: 'visits' } }),
+  );
+  expect(pie.el.textContent).toContain('1,500');
+  pie.rerender(
+    h(PieChart<typeof data>, {
+      ...props,
+      data: data.slice(1),
+      color: 'ink',
+      inner: 0.6,
+      center: { caption: 'visits' },
+    }),
+  );
+  expect(pie.el.textContent).not.toContain('1,500');
+  expect(pie.el.textContent).toContain('500');
+});
+
 test('onClick reaches the chart only while given: the cursor over a point is a pointer with it, not without', () => {
   const props = { data: rows(() => 0.5), width: 100, height: 100, ...look };
   const r = mount(h(ScatterChart<Row[]>, { ...props, onClick: () => {} }));

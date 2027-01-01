@@ -11,14 +11,7 @@ import type { Context } from './controller.js';
 import type { Kind } from './source.js';
 import type { Base, PerSeries } from './types.js';
 
-const numbers = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-export const formatNumber = (v: number | `${number}`) => numbers.format(v);
-/** An easy chart's values: two decimals at most, in the locale's separators. */
-export function numbersIn(locale: Base['locale']) {
-  if (!locale) return formatNumber;
-  const f = new Intl.NumberFormat(locale as string[], { maximumFractionDigits: 2 });
-  return (v: number | `${number}`) => f.format(v);
-}
+export { formatNumber, numbersIn } from '../numbers.js';
 
 type Written = { format?: (v: number) => string; valueFormat?: (v: number) => string };
 /** How an easy chart writes a value of an axis apart from its ticks. */

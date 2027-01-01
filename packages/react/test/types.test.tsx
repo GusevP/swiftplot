@@ -384,6 +384,12 @@ test('types: PieChart checks its field names against the data; TreemapChart take
       inner={0.6}
       center={{ value: '7', caption: 'in all', color: '#f00', font: 'serif' }}
     />,
+    <PieChart data={rows} value="api" inner={0.6} center={{ caption: 'in all' }} color="note" />,
+    <PieChart data={rows} value="api" color={(d, i) => (i ? d.note : null)} />,
+    // @ts-expect-error a field of numbers holds no colours
+    <PieChart data={rows} value="api" color="api" />,
+    // @ts-expect-error numbers have no field to name
+    <PieChart data={[1, 2]} color="value" />,
     <PieChart data={rows} value="api" colors={['none', '#f00']} stroke="#333" strokeWidth={2} />,
     // @ts-expect-error the outline is a CSS colour
     <PieChart data={rows} value="api" stroke={1} />,

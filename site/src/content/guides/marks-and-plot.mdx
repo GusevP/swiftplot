@@ -565,6 +565,7 @@ or `(row, index) => string`; a row without one keeps the series' colour. It goes
 several y, though not several y stacked, and what the legend then shows is in
 [A colour per bar](/guides/themes-and-colours#a-colour-per-bar). `plot()` takes it as `bar({ colors })`, a colour per
 row.
+`pieChart`, `funnelChart` and `radialBarChart` take `color` the same way, a colour per part.
 [A colour per bar](/examples/bar-colours) colours each site by the arm it ran, from a field of colours:
 
 ```js
@@ -723,7 +724,8 @@ plot(el, {
 ```
 
 `center` writes text in the middle: a string, `{ value, caption }` for the value in a larger font over a caption, or
-a function of the total of the values drawn that returns either. The caption is in the theme's `muted` colour. `color`
+a function of the total of the values drawn that returns either. `{ caption: 'visits' }` alone stands under that total,
+written with two decimals at most in the chart's `locale`. The caption is in the theme's `muted` colour. `color`
 in the object colours the value, in the theme's `text` when left out, and `font` is a CSS font family for the value,
 which the value is measured in too: `{ value, caption, color: '#0891b2', font: 'Georgia, serif' }`. A slice's share it would cover is dropped. One line is
 drawn wherever it fits the chart; the two lines are left out together when the hole is under 42 pixels across at

@@ -2089,6 +2089,146 @@ test.each(partCharts)('%s picks label and value: named, guessed or positional', 
   ).toMatchObject({ values: [1, 2], labels: ['a', 'b'] });
 });
 
+test.each(partCharts)(
+  '%s color gives a part its own colour, one without it the colour of colors',
+  (name, chart) => {
+    const rows = [
+      { ink: PURE, part: 'a', n: 2, size: 1 },
+      { ink: null, part: 'b', n: 2, size: 1 },
+      { ink: '', part: 'c', n: 0, size: 1 },
+    ];
+    const props = { data: rows, value: 'n', color: 'ink', colors: [RED, BLUE] } as const;
+    // The colour field stands before the name in the row and is not taken for it.
+    expect(partOf(chart.spec(props))).toMatchObject({ labels: ['a', 'b', 'c'], colors: [PURE, BLUE, RED] });
+    expect(partOf(chart.spec({ ...props, colors: { b: '#00ffff' } })).colors).toEqual([
+      PURE,
+      '#00ffff',
+      palette[2],
+    ]);
+    expect(
+      partOf(chart.spec({ ...props, color: (r, i) => (r.part === 'b' || i === 2 ? BLUE : null) })),
+    ).toEqual(expect.objectContaining({ colors: [RED, BLUE, BLUE] }));
+    expect(
+      partOf(chart.spec({ data: { ink: [PURE, BLUE], part: ['a', 'b'], n: [1, 2] }, color: 'ink' })),
+    ).toMatchObject({ labels: ['a', 'b'], colors: [PURE, BLUE] });
+    const unnamed = partOf(chart.spec({ data: [{ ink: PURE, n: 1 }], color: 'ink' }));
+    expect([unnamed.labels, unnamed.colors]).toEqual([undefined, [PURE]]);
+    expect(partOf(chart.spec({ ...props, color: () => undefined })).colors).toEqual([RED, BLUE, RED]);
+    expect(() => chart.spec({ ...props, color: 'size' } as never)).toThrow(
+      `${name}: color "size" is number, not CSS colours as text`,
+    );
+    expect(() => chart.spec({ ...props, color: 'nope' } as never)).toThrow('there is no field "nope"');
+    expect(() => chart.spec({ data: [], color: 'ink' } as never)).not.toThrow();
+  },
+);
+
+test.each(partCharts)(
+  '%s color reaches the picture, the legend, the tooltip and the PNG, and follows update()',
+  async (_, chart) => {
+    const el = host();
+    el.style.setProperty('--ink', PURE);
+    const data = [
+      { ink: 'var(--ink)', part: 'a', n: 4 },
+      { ink: null, part: 'b', n: 4 },
+    ];
+    const c = chart(el, {
+      data,
+      color: 'ink',
+      colors: [RED, BLUE],
+      table: true,
+      width: 300,
+      height: 300,
+      animate: false,
+    });
+    const { chart: core } = c;
+    const swatches = () => entriesOf(el).map(e => getComputedStyle(e.firstElementChild!).backgroundColor);
+    expect([shows(el, PURE), shows(el, BLUE), shows(el, RED)]).toEqual([true, true, false]);
+    expect(swatches()).toEqual(['rgb(0, 255, 0)', 'rgb(0, 0, 255)']);
+    groupOf(el).focus();
+    await keys('{Home}');
+    expect(tipColors(el)).toEqual(['rgb(0, 255, 0)']);
+    (document.activeElement as HTMLElement).blur();
+    viewData(el).click();
+    expect(dataOf(el)!.head.slice(0, 2)).toEqual(['part', 'n']);
+    const green = [...rgb(PURE), 255].join();
+    const { all } = await decode(await toBlob(core, { scale: 1 }));
+    expect(Array.from({ length: all.length / 4 }, (_, i) => all.slice(i * 4, i * 4 + 4).join())).toContain(
+      green,
+    );
+    expect(() => c.update({ color: 'n' } as never)).toThrow('color "n" is number, not CSS colours as text');
+    c.update({ color: undefined, label: 'part' });
+    expect([shows(el, PURE), shows(el, RED)]).toEqual([false, true]);
+    expect(swatches()).toEqual(['rgb(255, 0, 0)', 'rgb(0, 0, 255)']);
+    c.update({ color: r => (r.part === 'b' ? PURE : null) });
+    expect(swatches()).toEqual(['rgb(255, 0, 0)', 'rgb(0, 255, 0)']);
+    expect(c.chart).toBe(core);
+  },
+);
+
+test('funnelChart draws its fill over color, which its legend keeps', () => {
+  const el = host();
+  const data = [
+    { ink: PURE, part: 'a', n: 4 },
+    { ink: PURE, part: 'b', n: 2 },
+  ];
+  funnelChart(el, {
+    data,
+    color: 'ink',
+    fill: gradient(RED, RED),
+    text: false,
+    width: 300,
+    height: 300,
+    animate: false,
+  });
+  expect([shows(el, RED), shows(el, PURE)]).toEqual([true, false]);
+  expect(entriesOf(el).map(e => getComputedStyle(e.firstElementChild!).backgroundColor)).toEqual([
+    'rgb(0, 255, 0)',
+    'rgb(0, 255, 0)',
+  ]);
+});
+
+test("pieChart's centre with a caption alone writes the total as the tooltip writes a value, and follows the data, the locale and update()", () => {
+  const el = host();
+  const data = [
+    { part: 'a', n: 1234.5 },
+    { part: 'b', n: 0.256 },
+    { part: 'c', n: 0 },
+    { part: 'd', n: -40 },
+  ];
+  const props = {
+    data,
+    inner: 0.6,
+    text: false,
+    legend: false,
+    width: 300,
+    height: 300,
+    animate: false,
+  } as const;
+  const c = pieChart(el, { ...props, hidden: ['b'], center: { caption: 'visits' } });
+  const { chart } = c;
+  const centre = () =>
+    [...el.querySelectorAll('div')]
+      .filter(d => !d.children.length && d.style.lineHeight && d.textContent)
+      .map(d => d.textContent);
+  expect(centre()).toEqual(['1,234.76', 'visits']);
+  c.update({ locale: 'de-DE' });
+  expect(centre()).toEqual(['1.234,76', 'visits']);
+  c.update({ center: total => ({ caption: `of ${Math.round(total)}` }) });
+  expect(centre()).toEqual(['1.234,76', 'of 1235']);
+  c.update({ data: [{ part: 'a', n: 2000 }] });
+  expect(centre()).toEqual(['2.000', 'of 2000']);
+  c.update({ center: { value: '2k', caption: 'visits' } });
+  expect(centre()).toEqual(['2k', 'visits']);
+  c.update({ center: { caption: 'visits' }, locale: undefined });
+  expect(centre()).toEqual(['2,000', 'visits']);
+  const none = 'arcs: center takes a value, a caption or both';
+  for (const center of [{}, () => ({}), { color: RED }]) expect(() => c.update({ center })).toThrow(none);
+  expect(centre()).toEqual(['2,000', 'visits']);
+  expect(c.chart).toBe(chart);
+  expect(() => pieChart.spec({ ...props, center: {} })).toThrow(none);
+  expect(() => pieChart.spec({ data: [], center: {} })).toThrow(none);
+});
+
 test.each(partCharts)('%s with no text field draws parts without names', (_, chart) => {
   for (const data of [
     [{ n: 3 }, { n: 5 }],

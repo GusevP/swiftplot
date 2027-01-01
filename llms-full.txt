@@ -197,9 +197,9 @@ accessor `(row, i) => value`; what is left out is guessed as below.
 
 | Chart | Fields | Guessed when left out | Other props |
 |---|---|---|---|
-| `pieChart` | `label`, `value` | the first text field; the only number field | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true; a share with no room is written outside its slice with a leader line, and `'outside'` writes each slice's name outside too, the circle giving up the room the labels outside take), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` the value's; `font` is the value's family, or `{ family, weight, size, style }` for both lines, `size` the value's and the caption two thirds of it; or a function of the total that returns either) |
-| `funnelChart` | `label`, `value` | as a pie | `text` (default true), `fill` (a `gradient()`) |
-| `radialBarChart` | `label`, `value` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
+| `pieChart` | `label`, `value`, `color` | the first text field that `color` does not name; the only number field; no `color` | `inner` (0 to 1, above 0 a donut), `text` (shares on the slices, default true; a share with no room is written outside its slice with a leader line, and `'outside'` writes each slice's name outside too, the circle giving up the room the labels outside take), `sweep`, `stroke` and `strokeWidth` (an outline round each slice, 1 px by default; a slice coloured `'none'` in `colors` is then an outline alone, in the legend too), `center` (text in the middle, `{ value, caption, color?, font? }` for two lines, the caption in the theme's `muted` and `color` the value's; `font` is the value's family, or `{ family, weight, size, style }` for both lines, `size` the value's and the caption two thirds of it; or a function of the total that returns either; `value` left out, as in `{ caption: 'visits' }`, is the total of the positive values, two decimals at most, in the `locale`) |
+| `funnelChart` | `label`, `value`, `color` | as a pie | `text` (default true), `fill` (a `gradient()`, drawn in place of `colors` and `color`, which the legend keeps) |
+| `radialBarChart` | `label`, `value`, `color` | as a pie | `max`, `sweep`, `inner` (default 0.3) |
 | `radarChart` | `x` (spokes), `y` (one shape per field, or `{ field, label }`) | the first text field; every number field left | `max`, `fill` (opacity, default 0.15) |
 | `heatmapChart` | `x`, `y`, `value` | the first two text or date fields, in order; the only number field left | `color` (a `sequential()` scale; left out, from near the surface through the first series colour to a deep step of it) |
 | `histogramChart` | `x` (the values counted) | the only number field | `bins` (a count, or ascending edges), `cumulative` (`true` for running counts, `'share'` for their share from 0 to 1) |
@@ -736,6 +736,7 @@ the fields with their kinds and says which prop to pass.
 | line | `loupe: parts takes a list of 'line', 'dot', 'grid', 'caption', 'badge' and 'window'`, `loupe: caption takes a function`, `loupe: badge takes a function` | `loupe()` given a `parts` that is not a list or names a part other than those six, or a `caption` or `badge` that is not a function | pass `parts` as a list of those names, `[]` for none, and `caption` and `badge` as functions that return a string or `null`, or leave them out |
 | line | `loupe: place takes 'beside', 'top-left', 'top-right', 'bottom-left', 'bottom-right' or a function` | `loupe()` given a `place` that is neither one of those five names nor a function | pass `place` as `'beside'`, the default, a corner of the plot such as `'top-right'`, or a function that returns `{ left, top }` or `null`, or leave it out |
 | line | `fonts: <name> takes a number from 1 to 1000, 'normal' or 'bold'`, `fonts: <name> takes a positive number of px`, `fonts: <name> takes 'normal' or 'italic'` | `fonts()` or its `set()` given a `weight`, `size` or `style` it does not take, chart-wide or for a role (`<name>` is then `tick.weight`, say) | pass a `weight` from 1 to 1000, `'normal'` or `'bold'`, a `size` in px above 0, and a `style` of `'normal'` or `'italic'`, or leave them out |
+| pie | `arcs: center takes a value, a caption or both` | a `center` object with neither `value` nor `caption`, given to `pieChart` or `arcs()`, or returned by a `center` function | pass `caption`, which stands under the total, `value`, or both; leave `center` out for an empty middle |
 | pie | `arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'`, `arcs: center.font.size takes a positive number of px`, `arcs: center.font.style takes 'normal' or 'italic'` | a `center` whose `font` object has a `weight`, `size` or `style` it does not take, given to `pieChart` or `arcs()`, or returned by a `center` function, which runs when the mark is made: in `arcs()`, before `plot()`, and in `pieChart` at build and in `update()` | pass a `weight` from 1 to 1000, `'normal'` or `'bold'`, a `size` in px above 0, and a `style` of `'normal'` or `'italic'`, or leave them out |
 | pie | `arcs: center.font takes a CSS font-family or { family, weight, size, style }`, `arcs: center.font.<name> is not an option` | a `center` whose `font` is neither a string nor an object, whose `family` is not a string, or which has a key other than those four | pass a family such as `'Georgia, serif'`, or `{ family, weight, size, style }` |
 | line | `fonts: <name> takes an object of weight, size and style`, `fonts: <name> is not an option` | `fonts()` or its `set()` given a role (`tick`, `axisTitle`, `dataLabel`, `legend`, `annotation`) that is not an object, or a key it does not know, such as `family` | pass each role as `{ weight, size, style }`; the family is the page's, set in CSS |
@@ -790,7 +791,7 @@ the fields with their kinds and says which prop to pass.
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `rotate takes -90 to 90` | a `rotate` outside -90 to 90 on `xAxis`, or on `plot()`'s `x` | pass -90 to 90 |
 | line, area, bar, scatter, combo, candlestick, histogram, box plot, heatmap | `grid takes true, false, 'x', 'y' or 'both'` | another string as `grid`, on a chart or on `plot()` | pass one of those |
 | bar | `color does not apply to several y stacked` | `color` with several `y`, or `y` and `y2`, and `stack: true`, where a row would paint its whole stack alike | leave out `color` or `stack`, or pass one `y` |
-| bar | `not CSS colours as text` | a `color` field or accessor of numbers or dates | name a field of CSS colours |
+| bar, pie, funnel, radial bars | `not CSS colours as text` | a `color` field or accessor of numbers or dates | name a field of CSS colours |
 | histogram, box plot, candlestick, heatmap | `colors by id does not apply` | `colors` as an object on a chart of one colour, or on a heatmap, whose colours come from `color` | pass a colour or a list |
 | line, area, bar, scatter, pie, funnel, radial bars, radar, heatmap, histogram, box plot, candlestick, sankey, treemap, sunburst, combo | `colors takes a CSS colour, not an empty string` | `colors` as an empty text or one of spaces, with rows or without, at build or in `update()` | pass a CSS colour, or leave `colors` out |
 | line, area, bar, scatter, pie, funnel, radial bars, radar, heatmap, histogram, box plot, candlestick, sankey, treemap, sunburst, combo | `reach takes 0 or more` | a negative or NaN `reach`, or one that is not a number, at build or in `update()`; on `mount()` and `<Plot>`, as an easy chart's `tooltip.reach`, and given to `tooltip()`, `hoverFocus()`, `onHover()` or `onClick()`, too | pass 0 or more, or `Infinity` |
@@ -942,7 +943,8 @@ if (new Ajv2020().compile(schema)(answer)) charts[`${answer.chart}Chart`](el, an
 ```ts
 lineChart(el, { data: rows, y: [{ field: 'dau', label: 'Daily users' }, 'mau'] }); // hidden, focused and the series' keys use 'dau'; colors go by position
 lineChart(el, { data: rows, colors: { mau: '#16a34a' }, dashes: { mau: [6, 4] } }); // by series id: dau keeps its slot
-pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: String(total), caption: 'visits' }) }); // the caption in the theme's muted
+pieChart(el, { data: parts, inner: 0.6, center: { caption: 'visits' } }); // the total over it, written in the locale; the caption in the theme's muted
+pieChart(el, { data: parts, inner: 0.6, center: total => ({ value: `${Math.round(total / 1000)}k`, caption: 'visits' }) }); // a value of your own
 pieChart(el, { data: parts, inner: 0.6, center: { value: '1,000', caption: 'visits', color: '#0891b2', font: 'Georgia, serif' } }); // the value's colour and font, measured in it
 barChart(el, { data: rows, locale: 'de-DE' }); // 12.480,5 and ticks 10.000; date categories as de-DE writes dates
 barChart(el, { data: rows, locale: 'de-DE', yAxis: { format: { style: 'currency', currency: 'EUR' } } }); // 10.000,00 €
@@ -1032,6 +1034,7 @@ barChart(el, { data: rows, text: (value, source) => (source === undefined ? '' :
 barChart(el, { data: rows, horizontal: true, text: true }); // inside a bar where it fits, else beside it
 barChart(el, { data: rows, text: { format: { maximumFractionDigits: 0 } } }); // options under format: written in the locale, else en-US
 barChart(el, { data: rows, y: 'sales', color: 'colour' }); // a colour per bar: a field of CSS colours, or (row, i) => string
+pieChart(el, { data: parts, color: 'fill' }); // a colour per slice, funnel stage or radial bar, the same way: one without it takes its colour from colors
 barChart(el, { data: rows, x: 'quarter', y: 'sales', series: 'region', color: r => (r.quarter === 'Q4' ? '#d97706' : null), maxBarWidth: 24 }); // Q4 amber in every series; bars at most 24 px across
 lineChart(el, { data: rows, points: true, lineWidth: 3, xAxis: { ticks: [0, 15, 30, 45, 60] } }); // a dot on each row, a 3 px line, a tick at each listed value
 comboChart(el, { data: rows, lines: 'temperature', y2Bars: 'rain', rules: [{ y2: 80, text: '80 mm' }] }); // a rule on the second y axis
@@ -1339,7 +1342,7 @@ errorBars({ x, y1, y2, color })                        // point: the observation
 box({ x, ...fiveNumbers(groups), color })
 candlestick({ x, open, high, low, close, color, up, down, width? })   // up: close >= open
 heatmap({ values, columns })                           // color: sequential({ stops })
-arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it; stroke, strokeWidth; outside: true for names outside on leader lines
+arcs({ values, colors, labels })                       // frame: 'polar'; inner: 0.6 for a donut, center for text in it, { caption } alone for the total over it; stroke, strokeWidth; outside: true for names outside on leader lines
 radar({ axes, series: [{ values, color, label }] })    // returns several marks: spread it
 radialBars({ values, max, colors, labels })            // frame: 'polar'
 funnel({ values, colors, labels })                     // frame: 'blank'

@@ -2106,6 +2106,47 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   expect(red(pixel(bars.el, 75, 90))).toBe(false);
 });
 
+test('PieChart, FunnelChart and RadialBarChart take color, and a centre its total, and follow both', async () => {
+  const data = [
+    { ink: '#ff0000', page: 'one', visits: 1000 },
+    { ink: '#ff0000', page: 'two', visits: 500 },
+  ];
+  const props = {
+    data,
+    label: 'page',
+    width: 300,
+    height: 300,
+    legend: false,
+    animate: false,
+    colors: '#0000ff',
+  } as const;
+  const color = ref<'ink' | undefined>('ink');
+  const reds = (el: HTMLElement) => {
+    const canvas = canvasOf(el);
+    const { data: d } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return d.some((v, i) => i % 4 === 0 && v === 255 && !d[i + 1] && !d[i + 2] && d[i + 3] === 255);
+  };
+  const locale = ref<string>();
+  const made = [
+    mount(PieChart, () => ({
+      ...props,
+      color: color.value,
+      locale: locale.value,
+      inner: 0.6,
+      center: { caption: 'visits' },
+    })),
+    mount(FunnelChart, () => ({ ...props, color: color.value })),
+    mount(RadialBarChart, () => ({ ...props, color: color.value })),
+  ];
+  expect(made.map(m => reds(m.el))).toEqual([true, true, true]);
+  expect(made[0]!.el.textContent).toContain('1,500');
+  color.value = undefined;
+  locale.value = 'de-DE';
+  await nextTick();
+  expect(made.map(m => reds(m.el))).toEqual([false, false, false]);
+  expect(made[0]!.el.textContent).toContain('1.500');
+});
+
 test('@brush gets the range dragged with a bare brush prop, and rules arrive as a prop', async () => {
   const onBrush = vi.fn();
   const r = mount(LineChart, () => ({

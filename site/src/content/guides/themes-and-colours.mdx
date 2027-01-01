@@ -290,6 +290,20 @@ barChart(el, {
 });
 ```
 
+On `pieChart`, `funnelChart` and `radialBarChart` `color` gives each slice, stage or bar its colour in the same way,
+and one without it takes its colour from `colors`. The legend and the tooltip show it, also where a funnel's `fill`
+paints every stage:
+
+```js
+pieChart(el, {
+  data: [
+    { plan: 'Free', users: 620, fill: '#94a3b8' },
+    { plan: 'Pro', users: 240, fill: '#2563eb' },
+  ],
+  color: 'fill',
+});
+```
+
 ## Gradients
 
 `gradient(from, to, toward)` blends two stops in a direction on the screen: `'down'`, `'up'`, `'right'` or `'left'`,

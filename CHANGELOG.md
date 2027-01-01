@@ -9,10 +9,13 @@
 ### Added
 
 - `colors` takes one colour as text on every chart from data, `colors: '#e8590c'`, as it does a list of that colour: every series has it, and on `candlestickChart` the candles that rise. The JSON schema and the types take it too. An empty text throws.
+- `color` on `pieChart`, `funnelChart` and `radialBarChart` gives each slice, stage or bar its own colour, as on `barChart`: the name of a field of CSS colours, `color: 'fill'`, or `(row, index) => string`. A part without one takes its colour from `colors`, the legend and the tooltip follow it, and a funnel's `fill` still paints over it. The field is not taken for the one that names the parts. The element, the JSON schema, React and Vue take it too.
+- `value` of a donut's `center` can be left out, on `pieChart` and `arcs()` and in what a `center` function returns: `center: { caption: 'visits' }` writes the total of the positive values over the caption, with two decimals at most, in the `locale`. A caption alone drew nothing. A `center` object with neither throws.
 
 ### Sizes
 
 - `plot-line` is unchanged. Raised by one colour as text in `colors` and the second colour of a candlestick chart, in bytes gzipped: `area-chart` 79,526 → 79,569, `bar-chart` 81,633 → 81,682, `box-plot-chart` 58,139 → 58,199, `candlestick-chart` 58,677 → 58,760, `combo-chart` 87,883 → 87,929, `funnel-chart` 52,936 → 52,978, `heatmap-chart` 54,598 → 54,650, `histogram-chart` 62,386 → 62,463, `line-chart` 80,750 → 80,802, `pie-chart` 53,919 → 53,973, `radar-chart` 52,460 → 52,502, `radial-bar-chart` 52,053 → 52,103, `sankey-chart` 57,279 → 57,330, `scatter-chart` 76,082 → 76,139, `sunburst-chart` 52,765 → 52,812, `treemap-chart` 52,967 → 53,019, `line-bar-charts` 88,946 → 89,001, `all-charts` 116,295 → 116,391, `cdn/swiftplot.charts.js` 153,183 → 153,247, `cdn/swiftplot.charts.global.js` 153,238 → 153,313.
+- Then raised by `color` on the charts of parts, whose reading `barChart` shares, and the total in a donut's centre, which `arcs()` in `cdn/swiftplot.js` has too, in bytes gzipped: `area-chart` 79,569 → 79,602, `bar-chart` 81,682 → 81,723, `combo-chart` 87,929 → 87,974, `funnel-chart` 52,978 → 53,125, `line-chart` 80,802 → 80,829, `pie-chart` 53,973 → 54,181, `radial-bar-chart` 52,103 → 52,250, `scatter-chart` 76,139 → 76,173, `line-bar-charts` 89,001 → 89,045, `all-charts` 116,391 → 116,552, `cdn/swiftplot.js` 106,321 → 106,474, `cdn/swiftplot.charts.js` 153,247 → 153,416, `cdn/swiftplot.charts.global.js` 153,313 → 153,477.
 
 ## 0.26.0 - 2027-01-01
 

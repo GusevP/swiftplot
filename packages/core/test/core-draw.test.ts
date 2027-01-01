@@ -146,6 +146,7 @@ import {
   pile,
   pixels,
   ringed,
+  sameImage,
   seriesAB,
   stepped,
   textLeaves,
@@ -8207,6 +8208,40 @@ test('a donut centre with a caption draws its value over it in a larger font, an
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['2', 'total']);
   chart.update({ marks: [ring(() => 'All')] });
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['All']);
+});
+
+test('a donut centre with a caption alone is the one with the total of the values drawn over it, in the PNG too', async () => {
+  const draw = (values: number[], center: Centre, locale?: string) => {
+    const el = host();
+    const chart = plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      locale,
+      marks: [arcs({ values, colors: [RED, BLUE], inner: 0.6, center })],
+    });
+    return { chart, texts: labelsOf(el).map(d => d.outerHTML) };
+  };
+  for (const [values, value, locale] of [
+    [[1200, 34.567, -5, NaN], '1,234.57'],
+    [[1200, 34.567], '1.234,57', 'de-DE'],
+    [[0.1, 0.2], '0.3'],
+    [[0, 0], '0'],
+  ] as [number[], string, string?][]) {
+    const want = draw(values, { value, caption: 'users' }, locale);
+    expect(want.texts).toHaveLength(2);
+    const own = draw(values, { caption: 'users' }, locale);
+    expect(own.texts).toEqual(want.texts);
+    expect(draw(values, () => ({ caption: 'users' }), locale).texts).toEqual(want.texts);
+    const [a, b] = await Promise.all(
+      [own, want].map(async k => (await decode(await toBlob(k.chart, { scale: 1 }))).all),
+    );
+    expect(sameImage(a!, b!)).toBe(true);
+  }
+  expect(() => arcs({ values: [1], colors: [RED], center: {} })).toThrow(
+    'arcs: center takes a value, a caption or both',
+  );
+  expect(draw([1], { value: '', caption: 'users' }).texts).toEqual([]);
 });
 
 test('a donut centre whose value is too wide for a narrow chart leaves out its caption too', () => {

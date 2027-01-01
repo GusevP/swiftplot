@@ -19,13 +19,20 @@ import {
 } from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, namesOf, numbersIn } from './defaults.js';
-import { reader, type Field } from './fields.js';
+import { reader, rowColors, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Base, FunnelProps, PieProps, RadialBarProps } from './types.js';
 
-type PartFields<R> = { label?: Field<R>; value?: Field<R> };
+type PartFields<R> = { label?: Field<R>; value?: Field<R>; color?: Field<R> };
 type PartInput = Base & PartFields<never> & { data?: unknown };
-type Picked = { label: string; name: string; values: Col; labels?: string[] };
+type Picked = {
+  label: string;
+  name: string;
+  values: Col;
+  labels?: string[];
+  /** Each part's own colour, where it has one. */
+  tints?: (string | undefined)[];
+};
 type Part = { key: string; label: string; values: Col; labels?: string[]; colors: string[] };
 
 function pick<R>(
@@ -34,7 +41,8 @@ function pick<R>(
   name: string,
   locale: PartInput['locale'],
 ): Picked | undefined {
-  const { kinds, check, sole, read, numeric } = reader(s, name);
+  const reading = reader(s, name);
+  const { kinds, check, sole, read, numeric } = reading;
   if (!s.length) return undefined;
   const given: PartFields<R> =
     s.shape === 'numbers' ? { value: 'value' } : s.shape === 'pairs' ? { label: 'x', value: 'y' } : p;
@@ -42,9 +50,11 @@ function pick<R>(
     [
       ['label', given.label],
       ['value', given.value],
+      ['color', given.color],
     ],
     ['value'],
   );
+  const tint = given.color === undefined ? undefined : rowColors(reading, given.color);
   const label = given.label ?? pool.find(f => kinds.get(f) === 'text');
   const value = sole('value', given.value, pool);
   const { values } = numeric(value, 'value');
@@ -55,6 +65,7 @@ function pick<R>(
     name: typeof label === 'string' ? label : 'name',
     values,
     ...(named && { labels: Array.from(named.values, v => (Number.isFinite(v) ? nameOf!(v) : '')) }),
+    ...(tint && { tints: Array.from(values, (_, i) => tint(i)) }),
   };
 }
 
@@ -72,8 +83,12 @@ function parts<P>(
   const name = `${kind}Chart`;
   return (p, { source: s, theme, palette, memo }) => {
     if (s.length) reject(p, name);
-    const picked = memo('fields', [s, p.label, p.value, String(p.locale)], () => pick(s, p, name, p.locale));
-    const colors = colorsFor(theme, p.colors, picked?.labels ?? picked?.values.length ?? 0, palette);
+    const picked = memo('fields', [s, p.label, p.value, p.color, String(p.locale)], () =>
+      pick(s, p, name, p.locale),
+    );
+    const colors = colorsFor(theme, p.colors, picked?.labels ?? picked?.values.length ?? 0, palette).map(
+      (c, i) => picked?.tints?.[i] ?? c,
+    );
     const features = featuresOf({ ...p, ...AXISLESS }, picked?.labels?.length ?? 0);
     const shown = picked && {
       ...picked,

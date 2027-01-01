@@ -47,7 +47,13 @@ describe('schema.json', () => {
   test('holds the props added in 0.6', () => {
     expect(at('$defs/pie/properties/center/anyOf')).toEqual([
       { type: 'string' },
-      expect.objectContaining({ type: 'object', required: ['value'] }),
+      expect.objectContaining({
+        type: 'object',
+        anyOf: [
+          expect.objectContaining({ required: ['value'] }),
+          expect.objectContaining({ required: ['caption'] }),
+        ],
+      }),
     ]);
     expect(at('$defs/bar/properties/empty')).toMatchObject({ type: 'string' });
     expect(at('$defs/combo/properties/y2Axis/properties/align')).toMatchObject({ const: 'zero' });
@@ -99,16 +105,17 @@ describe('schema.json', () => {
     });
   });
 
-  test('takes a colour per bar as a field name on bar only', () => {
+  test('takes a colour per bar and per part as a field name on bar, pie, funnel and radial bars only', () => {
     const colorOf = (kind: string) =>
       (at(`$defs/${kind}/anyOf`) as { properties: Record<string, unknown> }[]).map(s => s.properties.color);
     // Rows and columns name a field; numbers and pairs have none.
-    expect(colorOf('bar')).toEqual([
-      expect.objectContaining({ type: 'string' }),
-      expect.objectContaining({ type: 'string' }),
-      undefined,
-      undefined,
-    ]);
+    for (const kind of ['bar', 'pie', 'funnel', 'radialBar'])
+      expect(colorOf(kind)).toEqual([
+        expect.objectContaining({ type: 'string' }),
+        expect.objectContaining({ type: 'string' }),
+        undefined,
+        undefined,
+      ]);
     for (const kind of ['line', 'area', 'scatter', 'combo']) {
       expect(at(`$defs/${kind}/properties`)).not.toHaveProperty('color');
       expect(colorOf(kind).filter(Boolean)).toEqual([]);

@@ -773,7 +773,7 @@ export type ScatterProps<D> = {
 export type PartRowProps<R> = Unlinked & {
   /** Row objects, one part each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
-  /** The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out. */
+  /** The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out. */
   label?: Field<R>;
   /** The field of numbers the parts stand for, by name or accessor; the only number field when left out. */
   value?: YField<R>;
@@ -781,7 +781,7 @@ export type PartRowProps<R> = Unlinked & {
 export type PartColumnProps<C> = Unlinked & {
   /** An object of columns, arrays or typed arrays of one length, a part per index; missing, null or empty draws an empty frame. */
   data?: C | null;
-  /** The column that names each part; the first text column when left out. */
+  /** The column that names each part; the first text column that `color` does not name when left out. */
   label?: Name<C>;
   /** The column of numbers the parts stand for; the only number column when left out. */
   value?: NumberColumn<C>;
@@ -799,17 +799,22 @@ export type PartPairProps = Unlinked &
   };
 type LoosePartProps = Unlinked & { data?: null; label?: string; value?: string };
 
-export type PartProps<D> = { data?: D | null } & (0 extends 1 & D
-  ? LoosePartProps
-  : [D] extends [ArrayLike<number | null | undefined>]
-    ? PartNumberProps
-    : [D] extends [readonly (readonly unknown[])[]]
-      ? PartPairProps
-      : [D] extends [readonly (infer R)[]]
-        ? PartRowProps<R>
-        : [D] extends [Record<string, ArrayLike<unknown>>]
-          ? PartColumnProps<D>
-          : LoosePartProps);
+type PartColor<D> = {
+  /** Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it. */
+  color?: ColorField<D>;
+};
+export type PartProps<D> = { data?: D | null } & PartColor<D> &
+  (0 extends 1 & D
+    ? LoosePartProps
+    : [D] extends [ArrayLike<number | null | undefined>]
+      ? PartNumberProps
+      : [D] extends [readonly (readonly unknown[])[]]
+        ? PartPairProps
+        : [D] extends [readonly (infer R)[]]
+          ? PartRowProps<R>
+          : [D] extends [Record<string, ArrayLike<unknown>>]
+            ? PartColumnProps<D>
+            : LoosePartProps);
 
 export type PieProps<D> = PartProps<D> & {
   /** The hole's share of the radius, from 0 to 1; above 0 the pie is a donut. @default 0 */
@@ -820,8 +825,8 @@ export type PieProps<D> = PartProps<D> & {
   sweep?: number;
   /**
    * Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function
-   * of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is
-   * drawn over the slices, though one with a caption needs a hole tall enough for both lines.
+   * of the total of the positive values that returns either; a caption alone stands under that total. A share it
+   * would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.
    */
   center?: string | Center | ((total: number) => string | Center);
   /** Outlines each slice in this CSS colour; a slice coloured `'none'` in `colors` is then an outline alone. */
@@ -832,7 +837,7 @@ export type PieProps<D> = PartProps<D> & {
 export type FunnelProps<D> = PartProps<D> & {
   /** Writes each stage's name and its share of the first stage. @default true */
   text?: boolean;
-  /** One blend over the whole funnel in place of a colour per stage. */
+  /** One blend over the whole funnel in place of a colour per stage, `color` too, which then colours the legend and the tooltip alone. */
   fill?: Gradient;
 };
 export type RadialBarProps<D> = PartProps<D> & {

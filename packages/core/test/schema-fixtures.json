@@ -433,6 +433,29 @@
       "chart": "pie",
       "props": {
         "data": [
+          { "ink": "#c03", "page": "/", "visits": 3 },
+          { "ink": null, "page": "/docs", "visits": 5 }
+        ],
+        "color": "ink",
+        "inner": 0.6,
+        "center": { "caption": "visits" }
+      }
+    },
+    {
+      "chart": "funnel",
+      "props": {
+        "data": { "ink": ["#c03", "#36c"], "stage": ["visit", "buy"], "n": [100, 10] },
+        "color": "ink"
+      }
+    },
+    {
+      "chart": "radialBar",
+      "props": { "data": [{ "ink": "#c03", "team": "A", "n": 5 }], "color": "ink" }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [
           ["a", 1],
           ["b", 2]
         ],
@@ -2291,6 +2314,10 @@
         "color": "ink"
       }
     },
+    "a colour per slice of a list of numbers": {
+      "chart": "pie",
+      "props": { "data": [1, 2], "color": "value" }
+    },
     "a colour per bar that is not a field name": {
       "chart": "bar",
       "props": {
@@ -3186,6 +3213,10 @@
           "inner": 0.6,
           "center": { "value": "3", "caption": "all", "font": { "weight": 1001 } }
         }
+      },
+      "a centre with neither a value nor a caption": {
+        "chart": "pie",
+        "props": { "data": [1, 2], "inner": 0.6, "center": { "color": "#c03" } }
       },
       "a centre font size of 0": {
         "chart": "pie",

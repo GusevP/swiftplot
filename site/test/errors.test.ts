@@ -145,6 +145,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'": () => ({
     center: { value: '1', font: { weight: 0 } },
   }),
+  'arcs: center takes a value, a caption or both': () => ({ center: { color: 'red' } }),
   'arcs: center.font.size takes a positive number of px': () => ({
     center: { value: '1', font: { size: 0 } },
   }),

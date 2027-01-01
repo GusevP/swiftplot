@@ -4,12 +4,14 @@ import { inkOn } from '../paint.js';
 import { checkFace, faceIn, faceOf, percent, weightOf } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
 import type { FontFace } from '../features/fonts.js';
+import { numbersIn } from '../numbers.js';
 import { circleIn, inRing, TURN, turnAt, widthOf, type Built } from './common.js';
 import { Path } from '../blank.js';
 
-/** A donut's centre on two lines: the value, in a larger font, over its caption in the theme's muted colour. */
+/** A donut's centre on two lines: the value, in a larger font, over its caption in the theme's muted colour. One of the two is needed. */
 export type Center = {
-  value: string;
+  /** The total of the positive values when left out, with two decimals at most, in the chart's `locale`. */
+  value?: string;
   caption?: string;
   /** The value's colour; the theme's text colour when left out. */
   color?: string;
@@ -22,7 +24,9 @@ export type Center = {
 };
 
 export const checkCenter = (center: unknown) => {
-  const font = center && typeof center === 'object' ? (center as Center).font : undefined;
+  if (!center || typeof center !== 'object') return;
+  const { value, caption, font } = center as Center;
+  if (value == null && caption == null) throw new Error('arcs: center takes a value, a caption or both');
   if (font === undefined || typeof font === 'string') return;
   if (
     !font ||
@@ -67,8 +71,8 @@ export type ArcsOptions = {
   outside?: true;
   /**
    * Text in the middle, a value over a caption, or a function of the total of the values drawn
-   * that returns either. It is kept over any slice label it would cover, and with `inner` 0 it is
-   * drawn over the slices; one with a caption is left out whole where the hole is too short for both
+   * that returns either; a caption alone stands under that total. It is kept over any slice label it
+   * would cover, and with `inner` 0 it is drawn over the slices; one with a caption is left out whole where the hole is too short for both
    * lines or either line would run past an edge of the chart.
    */
   center?: string | Center | ((total: number) => string | Center);
@@ -244,7 +248,9 @@ export function arcs(o: ArcsOptions): Mark {
         caption,
         color,
         font: own,
-      } = typeof given === 'object' ? given : { value: given };
+      } = typeof given === 'object'
+        ? { ...given, value: given.value ?? numbersIn(locale)(sum) }
+        : { value: given };
       const { family: named, ...asked } = typeof own === 'object' ? own : { family: own };
       // '' names no family, as on 0.17; a string is the value's alone, an object's family both lines'.
       const family = named || undefined;

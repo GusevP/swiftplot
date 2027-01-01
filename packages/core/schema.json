@@ -11870,7 +11870,7 @@
           "type": "number"
         },
         "center": {
-          "description": "Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
+          "description": "Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function of the total of the positive values that returns either; a caption alone stands under that total. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
           "anyOf": [
             {
               "type": "string"
@@ -11879,6 +11879,7 @@
               "type": "object",
               "properties": {
                 "value": {
+                  "description": "The total of the positive values when left out, with two decimals at most, in the chart's `locale`.",
                   "type": "string"
                 },
                 "caption": {
@@ -11928,8 +11929,21 @@
                   ]
                 }
               },
-              "required": ["value"],
-              "additionalProperties": false
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "properties": {
+                    "value": {}
+                  },
+                  "required": ["value"]
+                },
+                {
+                  "properties": {
+                    "caption": {}
+                  },
+                  "required": ["caption"]
+                }
+              ]
             }
           ]
         },
@@ -11953,8 +11967,12 @@
                 "type": "object"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out.",
+              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -11973,8 +11991,12 @@
                 "type": "array"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The column that names each part; the first text column when left out.",
+              "description": "The column that names each part; the first text column that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12397,7 +12419,7 @@
           "type": "boolean"
         },
         "fill": {
-          "description": "One blend over the whole funnel in place of a colour per stage.",
+          "description": "One blend over the whole funnel in place of a colour per stage, `color` too, which then colours the legend and the tooltip alone.",
           "type": "object",
           "properties": {
             "from": {
@@ -12439,8 +12461,12 @@
                 "type": "object"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out.",
+              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12459,8 +12485,12 @@
                 "type": "array"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The column that names each part; the first text column when left out.",
+              "description": "The column that names each part; the first text column that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12902,8 +12932,12 @@
                 "type": "object"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out.",
+              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12922,8 +12956,12 @@
                 "type": "array"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The column that names each part; the first text column when left out.",
+              "description": "The column that names each part; the first text column that `color` does not name when left out.",
               "type": "string"
             },
             "value": {

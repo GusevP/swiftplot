@@ -54,7 +54,7 @@ stack area bar combo
 group bar combo
 cumulative line area bar histogram combo
 horizontal bar
-color bar
+color bar pie funnel radialBar
 shape scatter
 shapes scatter
 r scatter
