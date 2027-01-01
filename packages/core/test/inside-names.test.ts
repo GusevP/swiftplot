@@ -137,8 +137,11 @@ const thickest = (el: HTMLElement, c: Easy, id: string, wide: number) => {
   }
   return { most, over: (l: number, r: number) => over(Math.floor(l - m.left), Math.ceil(r) - Math.floor(l)) };
 };
-/** Every name stands in its own colour, with its room, where its layer is thickest; every other layer has no such place. */
-const checked = (el: HTMLElement, c: Easy) => {
+/**
+ * Every name stands in its own colour, with its room, where its layer is thickest, unless it `kept` its place; every other
+ * layer has no such place.
+ */
+const checked = (el: HTMLElement, c: Easy, kept = false) => {
   const chart = internalsOf(c as never);
   const font = chart.font('legend');
   for (const k of chart.marks()) {
@@ -154,7 +157,7 @@ const checked = (el: HTMLElement, c: Easy) => {
     const [t, b] = over(box.left, box.right);
     expect(box.top - t, k.label).toBeGreaterThan(1);
     expect(b - box.bottom, k.label).toBeGreaterThan(1);
-    expect(b - t, k.label).toBeGreaterThan(most - 5);
+    if (!kept) expect(b - t, k.label).toBeGreaterThan(most - 5);
     expect(e.scrollWidth, k.label).toBeLessThanOrEqual(e.clientWidth + 1);
   }
   return texts(el);
@@ -255,6 +258,108 @@ test('layers thin everywhere, at zero, below zero, alone, and thirty of them', (
   for (const [i, p] of boxes.entries())
     for (const q of boxes.slice(i + 1))
       expect(p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top).toBe(true);
+});
+
+test.each(['linear', 'smooth', 'step'])(
+  'no name stands where a layer above, %s, is drawn across its own from one side of zero to the other',
+  curve => {
+    for (const of of [
+      { Services: [40, 40], Trade: [100, -100] },
+      { Services: [40, 40, 40, 40], Trade: [60, 60, -60, -60] },
+      { Services: [40, 40, 40, 40], Trade: [-60, -60, 0, 0] },
+      { Services: [-40, -40, -40, -40], Trade: [-60, -60, 60, 60] },
+    ])
+      for (const xAxis of [undefined, { domain: [of.Services.length - 1, 0] }]) {
+        const next = { ...layers(of), curve, xAxis };
+        const fresh = made(next);
+        expect(checked(fresh.el, fresh.c)).toContain('Services');
+        const kept = made({ ...next, ...layers({ ...of, Trade: of.Trade.map(() => 60) }) });
+        expect(texts(kept.el)).toEqual(['Services', 'Trade']);
+        kept.c.update(next);
+        expect(checked(kept.el, kept.c, true)).toContain('Services');
+      }
+    const dense = made({
+      ...layers({
+        Services: Array.from({ length: 5000 }, () => 40),
+        Trade: Array.from({ length: 5000 }, (_, i) => (i < 2500 ? 60 : -60)),
+      }),
+      curve,
+    });
+    expect(checked(dense.el, dense.c)).toEqual(['Services', 'Trade']);
+    // Across it from row to row; of steps, each pixel column is drawn on to the next at its last row alone.
+    const noisy = made({
+      ...layers({
+        Services: Array.from({ length: 5000 }, () => 40),
+        Trade: Array.from({ length: 5000 }, (_, i) => (i % 2 ? 60 : -60)),
+      }),
+      curve,
+    });
+    expect(checked(noisy.el, noisy.c)).toEqual(curve === 'step' ? ['Services'] : []);
+  },
+);
+
+test.each(['linear', 'smooth', 'step'])(
+  'a layer, %s, past the largest number or drawn too far off has no name there, at first and by an update',
+  curve => {
+    for (const n of [4, 5000]) {
+      const column = (v: number, last = v) =>
+        Array.from({ length: n }, (_, i) => (i < (n * 3) / 4 ? v : last));
+      const yAxis = { domain: [0, 1e308] };
+      const sound = layers({ a: column(4e307), b: column(4e307) });
+      for (const [of, names] of [
+        [layers({ a: column(1e308), b: column(1e308) }), ['a']],
+        [layers({ a: column(4e307), b: column(4e307, 1.7e308) }), ['a', 'b']],
+        [layers({ a: column(Number.MAX_VALUE), b: column(1) }), ['a']],
+      ] as const) {
+        const fresh = made({ ...of, curve, yAxis });
+        expect(texts(fresh.el)).toEqual(names);
+        if (names.length > 1) checked(fresh.el, fresh.c);
+        const { el, c } = made({ ...sound, curve, yAxis });
+        expect(texts(el)).toEqual(['a', 'b']);
+        c.update(of);
+        expect(texts(el)).toEqual(names);
+        c.update(sound);
+        expect(texts(el)).toEqual(['a', 'b']);
+      }
+      expect(texts(made({ ...layers({ a: column(1e308) }), curve, yAxis: { domain: [0, 1] } }).el)).toEqual(
+        [],
+      );
+    }
+  },
+);
+
+test('a step hardly wider than its name has it wherever it starts, and a thicker one before a thinner', () => {
+  const plain = {
+    width: 300,
+    height: 200,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    legend: false,
+    curve: 'step',
+    yAxis: { domain: [0, 200] },
+  };
+  const font = made({}).chart().font('legend');
+  const wide = font.in(font.family).width('Plateau');
+  const of = (from: number, to: number, rest: number) => ({
+    ...plain,
+    data: [
+      { x: 0, Plateau: from ? rest : 80 },
+      { x: from, Plateau: 80 },
+      { x: to, Plateau: rest },
+      { x: 300, Plateau: rest },
+    ],
+    x: 'x',
+    y: ['Plateau'],
+  });
+  for (const at of [0, 101, 101.5, 102.3, 103, 104.7, 298 - wide])
+    for (const rest of [0, 30]) {
+      const { el } = made(of(at, at + wide + 2, rest));
+      const e = nameOf(el, 'Plateau');
+      expect(e, `${at} over ${rest}`).toBeDefined();
+      const box = boxIn(el, e!);
+      expect(box.left).toBeGreaterThan(at - 0.02);
+      expect(box.right).toBeLessThan(at + wide + 2.02);
+    }
+  expect(texts(made(of(101, 100.5 + wide, 0)).el)).toEqual([]);
 });
 
 test('a name as wide as the plot has its place, one wider none, and a label of nothing is no name', () => {
