@@ -39,7 +39,7 @@ import type {
   Smooth,
 } from '../src/index.js';
 import type { Span, View } from '../src/types.js';
-import { mount } from '../src/charts/index.js';
+import { lineChart, mount } from '../src/charts/index.js';
 import {
   host,
   pixel,
@@ -1883,6 +1883,16 @@ test("ticked() on x goes with y2.align 'zero', and a tick list on y or y2 meets 
   expect(draw(nice, ticked(time({ label: '' }), [0]))).toThrow(
     'y2.align sharedZero needs a linear y2, not log(), time() or band()',
   );
+  for (const data of [
+    [1, 2, 3],
+    [1.5, 2, 3],
+  ])
+    for (const yAxis of [undefined, { integer: false }]) {
+      const y = lineChart.spec({ data, yAxis }).y!;
+      expect(draw(y, y)).not.toThrow();
+      expect(draw(ticked(y, [1, 2]), nice)).toThrow(listed('y'));
+      expect(draw(y, ticked(y, [1, 2]))).toThrow(listed('y2'));
+    }
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
   expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(listed('y'));
   expect(() => chart.update({ y2: { ...ticked(nice, [1]), align: sharedZero } })).toThrow(listed('y2'));

@@ -2528,6 +2528,32 @@ test('whole ticks give way to the usual step in a window with fewer than two of 
   expect(counts.ticks('y').length).toBeGreaterThan(2);
 });
 
+test('the counts of a histogram with no rows are ticked at whole numbers, unless integer, step, ticks or a share is given', () => {
+  for (const cumulative of [undefined, true] as const) {
+    const { c, ticks } = tickedBy(histogramChart, { data: [], cumulative });
+    expect([ticks('y'), ticks('x').includes(0.5)]).toEqual([[0, 1], true]);
+    for (const [yAxis, want] of [
+      [{ integer: false }, true],
+      [{ step: 0.5 }, true],
+      [{ ticks: [0.5] }, true],
+      [{ maxTicks: 7 }, false],
+      [{ integer: true }, false],
+      [undefined, false],
+    ] as const) {
+      c.update({ yAxis });
+      expect(ticks('y').includes(0.5), JSON.stringify(yAxis)).toBe(want);
+    }
+    c.update({ data: [1, 2, 2] });
+    expect(ticks('y')).toEqual([0, 1, 2, ...(cumulative ? [3] : [])]);
+    c.update({ data: [] });
+    expect(ticks('y')).toEqual([0, 1]);
+    c.update({ view: { y: [0.2, 0.8] } });
+    expect(ticks('y').length).toBeGreaterThan(2);
+  }
+  const share = tickedBy(histogramChart, { data: [], cumulative: 'share' });
+  expect(share.ticks('y')).toContain(0.5);
+});
+
 test('whole values whose usual step is 1 or more have the ticks and the ends they had', () => {
   for (const low of [0, -7, 3, 1950])
     for (const span of [10, 11, 47, 175, 999, 12_345, 1e6])

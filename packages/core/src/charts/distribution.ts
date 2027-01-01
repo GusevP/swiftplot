@@ -366,5 +366,10 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   };
 };
 
-export const histogramChart = /* @__PURE__ */ easyChart('histogram', buildHistogram, counting);
+/** With no rows its counts are read as one of zero, so they keep their whole ticks. */
+export const histogramChart = /* @__PURE__ */ easyChart(
+  'histogram',
+  buildHistogram,
+  (axis, at, marks, memo) => counting(axis, at, marks[0] ? marks : [{ channels: { x: [], y: [[0]] } }], memo),
+);
 export const boxPlotChart = /* @__PURE__ */ easyChart('boxPlot', buildBoxPlot, counting);

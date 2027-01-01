@@ -64,7 +64,8 @@ function resolve(
 const stepped: Scale = (axis, extent, room, number) => upward(axis, a => climbed(a, extent, room, number));
 
 function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
-  const { tickStep, tickWhole, tickMost, tickEnd } = axis as Stepped;
+  const { tickStep, tickMost, tickEnd } = axis as Stepped;
+  let { tickWhole } = axis as Stepped;
   const whole = (v: number) => (tickWhole ? Math.max(1, Math.ceil(v)) : v);
   const most = tickMost && Math.min(tickMost, 1000);
   // The domain check calls this with no room, on a stand-in extent whose ticks are never drawn.
@@ -89,8 +90,10 @@ function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
     return { ...all, ticks: all.ticks.filter(Number.isFinite) };
   };
   let s = cut(first);
-  if (tickWhole === 'auto' && s.ticks.length < 2)
-    return climbed({ ...axis, tickWhole: false } as Axis, extent, room, number);
+  if (tickWhole === 'auto' && s.ticks.length < 2) {
+    tickWhole = false;
+    s = cut(first);
+  }
   // scale() stops at 1000 ticks, which says nothing of one more inside the end.
   const over = (n: number) => {
     const next = (Math.ceil(s.lo / kept - 1e-9) + 1000) * kept;
@@ -138,7 +141,7 @@ export const ending = (axis: Axis, tickEnd: number): Axis =>
 /** Whether `cols` hold a finite value and no fraction. */
 export function isWhole(cols: readonly NullableCol[]): boolean {
   let any = false;
-  for (const c of cols)
+  for (const c of new Set(cols))
     for (let i = 0; i < c.length; i++)
       if (Number.isInteger(c[i])) any = true;
       else if (Number.isFinite(c[i])) return false;
@@ -152,15 +155,16 @@ export function isWhole(cols: readonly NullableCol[]): boolean {
 export function counting(
   axis: Stepped,
   at: 'x' | 'y' | 'y2',
-  marks: readonly Mark[],
+  marks: readonly Pick<Mark, 'places' | 'channels' | 'yAxis'>[],
   memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T,
 ): Axis {
-  // oxlint-disable-next-line typescript/unbound-method -- compared, not called
-  if ((axis.scale ?? stepped) !== stepped || (axis.tickStep ?? axis.tickWhole) !== undefined) return axis;
   const cols = marks.flatMap(({ places, channels, yAxis = 'y' }) =>
     at === 'x' ? (places?.[0] ? places : channels.x) : yAxis === at ? channels.y : [],
   );
-  return memo(at, cols, () => isWhole(cols))
+  // oxlint-disable-next-line typescript/unbound-method -- compared, not called
+  return (axis.scale ?? stepped) === stepped &&
+    (axis.tickStep ?? axis.tickWhole) === undefined &&
+    memo(at, cols, () => isWhole(cols))
     ? ({ ...axis, scale: stepped, tickWhole: 'auto' } as Axis)
     : axis;
 }
