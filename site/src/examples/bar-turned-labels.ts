@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { example } from './define';
 import { omit } from './tree';
 
@@ -25,15 +24,12 @@ export default example({
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'response-times.json', rows: months },
+  palette: true,
   props: {
-    x: 'month',
-    y: 'mean',
     errorBars: { low: 'low', high: 'high' },
     text: { format: { style: 'unit', unit: 'millisecond' }, at: 'cap' },
     width: 560,
-    xAxis: { label: '' },
     yAxis: { label: 'Response time' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

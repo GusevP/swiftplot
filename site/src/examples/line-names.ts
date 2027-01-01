@@ -11,8 +11,6 @@ export default example({
   data: { file: 'co2.json', rows: co2 },
   palette: true,
   props: {
-    x: 'year',
-    xAxis: { format: { useGrouping: false } },
     yAxis: { label: 'Tonnes per person', domain: [0, 'nice'], format: { maximumFractionDigits: 1 } },
   },
   switches: [endsSwitch, { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: false }],

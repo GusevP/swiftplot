@@ -19,8 +19,6 @@ export default example({
     x: 'year',
     y: 'month',
     color: call('sequential', [{ domain: [-d, d], stops: ['#2563eb', '#f5f5f4', '#dc2626'] }]),
-    xAxis: { label: '' },
-    yAxis: { label: '' },
   },
   switches: [],
   notes: [],

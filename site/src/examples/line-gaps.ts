@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { sensor } from './data/sensor';
 import { example } from './define';
 import { omit } from './tree';
@@ -10,12 +9,10 @@ export default example({
   tags: ['rows'],
   chart: 'lineChart',
   data: { file: 'sensor.json', rows: sensor },
+  palette: true,
   props: {
-    x: 'minute',
-    y: 'celsius',
     xAxis: { label: 'Minute' },
     yAxis: { label: '°C' },
-    colors: [siteColors[0]!],
   },
   switches: [
     { prop: 'join', label: 'Join across gaps', kind: 'boolean', value: false },

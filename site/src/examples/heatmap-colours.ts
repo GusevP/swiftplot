@@ -12,7 +12,7 @@ export default example({
   palette: true,
   data: { file: 'hourly.json', rows: hourly },
   reorder: { name: 'byWeek', by: byWeek },
-  props: { x: 'hour', y: 'day', locale: 'en-US', xAxis: { label: 'Hour' }, yAxis: { label: '' } },
+  props: { x: 'hour', y: 'day', locale: 'en-US', xAxis: { label: 'Hour' } },
   switches: [
     {
       prop: 'color',

@@ -11,10 +11,8 @@ export default example({
   chart: 'lineChart',
   data: { file: 'year-on-year.json', rows: newestDays(daily, 2 * 365) },
   props: {
-    x: 'date',
     y: { field: 'mean', label: 'The newest 365 days' },
     compare: { days: 365, label: 'The 365 days before' },
-    xAxis: { label: '' },
     yAxis: { label: 'Mean temperature of the day (C)' },
   },
   switches: [],

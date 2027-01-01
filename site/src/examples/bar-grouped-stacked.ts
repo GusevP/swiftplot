@@ -12,7 +12,6 @@ export default example({
   palette: true,
   data: { file: 'units.json', rows: units },
   props: {
-    x: 'quarter',
     y: [
       { field: 'northPhones', label: 'North, phones' },
       { field: 'northLaptops', label: 'North, laptops' },

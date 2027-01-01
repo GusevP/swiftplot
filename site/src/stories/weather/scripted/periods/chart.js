@@ -135,7 +135,6 @@ export function mount(el) {
 
   const yearly = lineChart(top, {
     data: years,
-    x: 'year',
     y: [{ field: 'high', label: 'Mean daily high' }],
     brush: true,
     tooltip: { snap: year },
@@ -143,12 +142,10 @@ export function mount(el) {
       if (range) compare(range);
     },
     zones: zone(period),
-    xAxis: { label: '', format: { useGrouping: false }, valueFormat: { useGrouping: false } },
     yAxis: { label: 'Mean daily high (C)' },
   });
   const spread = lineChart(below, {
     data: rows(period),
-    x: 'degree',
     y: series(period),
     curve: 'step',
     tooltip,

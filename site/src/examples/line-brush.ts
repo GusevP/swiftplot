@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { requests } from './data/requests';
 import { example } from './define';
 import { omit } from './tree';
@@ -10,7 +9,8 @@ export default example({
   tags: ['time', 'zoom'],
   chart: 'lineChart',
   data: { file: 'requests.json', rows: requests },
-  props: { y: 'api', xAxis: { label: '' }, yAxis: { label: 'Requests' }, colors: [siteColors[0]!] },
+  palette: true,
+  props: { y: 'api', yAxis: { label: 'Requests' } },
   switches: [
     {
       id: 'axes',

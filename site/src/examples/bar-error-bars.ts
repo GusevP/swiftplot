@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { doses } from './data/doses';
 import { example } from './define';
 import { omit } from './tree';
@@ -11,13 +10,11 @@ export default example({
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'doses.json', rows: doses },
+  palette: true,
   props: {
-    x: 'dose',
-    y: 'mean',
     errorBars: { low: 'low', high: 'high' },
     xAxis: { label: 'Caffeine' },
     yAxis: { label: 'Reaction time (ms)' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {
@@ -53,7 +50,7 @@ export default example({
   ],
   notes: [
     'errorBars names the columns each bar’s spread runs between, as values on the value axis and not distances from the bar.',
-    'y is named, as the columns of the spread are numbers too and would otherwise become bars.',
+    'The columns of the spread are not taken for bars, so neither x nor y has to be named.',
     'Over bars the error bars are drawn in the text colour, so they show against the fill; color takes any CSS colour, its alpha included.',
     "cap is half the length of the line across each end, 4 px when left out; on bars it also takes a share of the bar's width as drawn, '50%' a cap half as wide as its bar, from '0%' to '100%'. 0 draws none.",
     'The times are made up for this page.',

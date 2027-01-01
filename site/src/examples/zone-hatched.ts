@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { example } from './define';
 
 const days = [
@@ -49,13 +48,11 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'visits.json', rows: days },
+  palette: true,
   props: {
-    x: 'day',
-    y: 'visits',
     zones: hatched,
     xAxis: { label: 'Day' },
     yAxis: { label: 'Visits' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

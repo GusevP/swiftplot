@@ -17,7 +17,7 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'usage.json', rows: usage },
-  props: { x: 'time', loupe: { size: [240, 200] } },
+  props: { loupe: { size: [240, 200] } },
   switches: [
     {
       prop: 'loupe.place',

@@ -10,7 +10,7 @@ export default example({
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'sites.json', rows: sites },
-  props: { x: 'site', y: 'response', color: 'colour', yAxis: { label: 'Response (%)' } },
+  props: { color: 'colour', yAxis: { label: 'Response (%)' } },
   switches: [
     { prop: 'horizontal', label: 'Horizontal', kind: 'boolean', value: false },
     { prop: 'text', label: 'Values', kind: 'boolean', value: true },

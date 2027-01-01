@@ -9,14 +9,21 @@ export default example({
   tags: ['time'],
   chart: 'candlestickChart',
   data: { file: 'prices.json', rows: prices },
-  props: { xAxis: { label: '' }, colors: [siteColors[0]!] },
+  palette: true,
+  props: {},
   switches: [
     {
-      prop: 'down',
+      id: 'down',
       label: 'Colour falls',
       kind: 'boolean',
       value: true,
-      puts: { on: siteColors[2]!, off: siteColors[0]! },
+      sets: {
+        on: [],
+        off: [
+          { prop: 'up', value: siteColors[0]! },
+          { prop: 'down', value: siteColors[0]! },
+        ],
+      },
     },
   ],
   notes: [

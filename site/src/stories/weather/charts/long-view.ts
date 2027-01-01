@@ -25,10 +25,8 @@ export default example({
   chart: 'lineChart',
   data: { file: 'long-view.json', rows },
   props: {
-    x: 'year',
     // No text: core writes it at the right edge, where the recent years run above both means.
     rules: periods.flatMap(({ high, low, color }) => [high, low].map(y => ({ y, color, dash: true }))),
-    xAxis: { label: '', format: { useGrouping: false }, valueFormat: { useGrouping: false } },
     yAxis: { label: 'Mean of the daily values (C)' },
     colors: ['#dc2626', siteColors[0]!],
     tooltip: {

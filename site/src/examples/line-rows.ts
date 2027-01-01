@@ -14,8 +14,6 @@ export default example({
   chart: 'lineChart',
   data: { file: 'stations.json', rows: stations },
   props: {
-    x: 'day',
-    y: ['north', 'south', 'east'],
     xAxis: { label: 'Day' },
     yAxis: { label: 'Rain (mm)' },
     colors: [siteColors[0]!, siteColors[1]!, siteColors[2]!],

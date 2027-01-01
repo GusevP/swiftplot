@@ -11,7 +11,7 @@ export default example({
   chart: 'pieChart',
   palette: true,
   data: { file: 'browsers.json', rows: browsers },
-  props: { legend: false },
+  props: {},
   switches: [
     {
       prop: 'text',
@@ -32,7 +32,7 @@ export default example({
   ],
   notes: [
     'A share with no room on its slice is written outside it, at the end of a leader line, and the circle gives up the room the labels outside take; a pie whose shares all fit is drawn as before.',
-    "text: 'outside' writes each slice's name outside it too, so the legend can go; the share stays on the slice where it fits.",
+    "text: 'outside' writes each slice's name outside it too, and the chart then has no legend while every name fits; the share stays on the slice where it fits. legend: true always shows it.",
     'A name wider than a third of the plot is left out. The leaders show with their labels in the entrance and print with toBlob.',
   ],
 });

@@ -65,7 +65,6 @@ const series = computed(
     ] as const,
 );
 const zones = computed(() => [{ x: period.value, text: name(period.value) }]);
-const xAxis = { label: '', format: { useGrouping: false }, valueFormat: { useGrouping: false } };
 /** The whole degree x falls in, held to the binned ones, as the closing row and a pointer past either end read. */
 const bin = (x: number) => Math.min(Math.max(Math.floor(x), degrees.from), warmest);
 const tooltip = {
@@ -102,19 +101,16 @@ const tooltip = {
   </p>
   <LineChart
     :data="years"
-    x="year"
     :y="[{ field: 'high', label: 'Mean daily high' }]"
     :brush="true"
     :tooltip="{ snap: year }"
     :zones="zones"
-    :xAxis="xAxis"
     :yAxis="{ label: 'Mean daily high (C)' }"
     :height="240"
     @brush="onBrush"
   />
   <LineChart
     :data="rows"
-    x="degree"
     :y="series"
     curve="step"
     :tooltip="tooltip"

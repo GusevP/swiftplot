@@ -12,8 +12,6 @@ export default example({
   chart: 'scatterChart',
   data: { file: 'plants.json', rows: plants },
   props: {
-    x: 'height',
-    y: 'leaf',
     series: 'kind',
     colors: { fern: siteColors[0]!, ivy: siteColors[1]!, palm: siteColors[2]! },
     xAxis: { label: 'Height (cm)' },

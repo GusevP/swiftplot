@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { sensor } from './data/sensor';
 import { example } from './define';
 
@@ -10,12 +9,10 @@ export default example({
   tags: ['rows'],
   chart: 'areaChart',
   data: { file: 'sensor.json', rows: sensor },
+  palette: true,
   props: {
-    x: 'minute',
-    y: 'celsius',
     xAxis: { label: 'Minute' },
     yAxis: { label: '°C' },
-    colors: [siteColors[0]!],
   },
   switches: [
     { prop: 'curve', label: 'Curve', kind: 'choice', values: ['smooth', 'step', 'linear'], value: 'smooth' },

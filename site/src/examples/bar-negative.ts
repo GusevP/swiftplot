@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { profit } from './data/profit';
 import { example } from './define';
 import { omit } from './tree';
@@ -10,7 +9,8 @@ export default example({
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'profit.json', rows: profit },
-  props: { xAxis: { label: '' }, yAxis: { label: 'Profit (k)' }, colors: [siteColors[0]!] },
+  palette: true,
+  props: { yAxis: { label: 'Profit (k)' } },
   switches: [
     {
       prop: 'rules',

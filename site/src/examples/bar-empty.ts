@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { languages } from './data/languages';
 import { example } from './define';
 import { fn, omit, type Rows } from './tree';
@@ -13,7 +12,8 @@ export default example({
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'languages.json', rows: languages },
-  props: { yAxis: { label: 'Developers (%)' }, colors: [siteColors[0]!] },
+  palette: true,
+  props: { yAxis: { label: 'Developers (%)' } },
   live: { every: 2000, step },
   switches: [
     {

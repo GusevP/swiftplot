@@ -355,7 +355,7 @@ As a JSON spec for [`<swift-plot>`](/guides/custom-element), the notes of a char
 ></swift-plot>
 ```
 
-[Notes on stacked areas](/examples/area-notes) writes names inside the layers, and
+[A note on stacked areas](/examples/area-notes) stands at the top of a layer, beside names that `text` writes inside them, and
 [notes on candlesticks](/examples/candlestick-notes) marks the lowest and the highest price. `toBlob()` prints the notes
 ([Export](/guides/export#toblob)).
 
@@ -811,7 +811,8 @@ Some data needs shaping before a mark takes it. These plain functions do it, and
 a `null` there as `NaN`:
 
 - `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`. `bin(values)` picks the bins
-  itself: at most 50, with round edges such as 0, 20 and 40, and at least 1 wide on whole numbers.
+  itself: at most 50, with round edges such as 0, 20 and 40, and at least 1 wide on whole numbers. For `n` finite values
+  `Math.ceil(Math.log2(n || 1)) + 1` is the number of equal parts it made up to 0.26, on `histogramChart` too.
 - `cumulate(values)` gives the running total of a column in its order, `NaN` adding zero; given as its second argument a
   `Float64Array` at least as long as the first, it fills that and returns it.
 - `stack([a, b, c])` gives each series the `y1` and `y2` of its layer. To stack series that a legend can hide, give

@@ -30,7 +30,6 @@ export default example({
       { field: 'rain1961', label: 'Rain, 1961-1990' },
       { field: 'rain1991', label: 'Rain, 1991-2020' },
     ],
-    xAxis: { label: '' },
     yAxis: { label: 'Mean temperature (C)' },
     y2Axis: { label: 'Rain in the month (mm)' },
     colors: ['#f59e0b', '#dc2626', '#93c5fd', siteColors[1]!],

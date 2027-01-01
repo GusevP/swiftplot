@@ -24,7 +24,7 @@ const markAt = ({ height, margin, xPx }: Layout, i: number, trend: string) =>
     :data="regions"
     x="region"
     y="sales"
-    :x-axis="{ label: '', tickPadding: 26 }"
+    :x-axis="{ tickPadding: 26 }"
     :y-axis="{ label: 'Sales (k)' }"
     :height="320"
     v-slot="{ layout }"

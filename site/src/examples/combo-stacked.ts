@@ -13,7 +13,6 @@ export default example({
   props: {
     bars: ['online', 'retail', 'wholesale'],
     lines: 'target',
-    xAxis: { label: '' },
     yAxis: { label: 'Revenue (k)' },
   },
   palette: true,

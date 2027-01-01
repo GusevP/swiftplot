@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { crashes } from './data/crashes';
 import { example } from './define';
 
@@ -10,7 +9,8 @@ export default example({
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'crashes.json', rows: crashes },
-  props: { x: 'day', y: 'crashes', colors: [siteColors[0]!] },
+  palette: true,
+  props: { y: 'crashes' },
   switches: [
     {
       id: 'counts',

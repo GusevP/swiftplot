@@ -8,7 +8,7 @@ const edges = Array.from({ length: 13 }, (_, i) => 100 + i * 100);
 export default example({
   id: 'histogram',
   title: 'Histogram',
-  summary: 'Four hundred made-up page load times, counted into bins of equal width.',
+  summary: 'Four hundred made-up page load times, counted into bins with round edges.',
   tags: ['rows'],
   chart: 'histogramChart',
   data: { file: 'loads.json', rows: loads },
@@ -18,9 +18,10 @@ export default example({
       id: 'bins',
       label: 'Bins',
       kind: 'choice',
-      values: ['10', '20', '40', 'every 100 ms'],
-      value: '20',
+      values: ['automatic', '10', '20', '40', 'every 100 ms'],
+      value: 'automatic',
       sets: {
+        automatic: [],
         '10': [{ prop: 'bins', value: 10 }],
         '20': [{ prop: 'bins', value: 20 }],
         '40': [{ prop: 'bins', value: 40 }],
@@ -40,7 +41,8 @@ export default example({
     },
   ],
   notes: [
-    'The only number column is counted: its range is split into bins of equal width, one bar per bin.',
+    'The only number column is counted, one bar per bin. Left out, bins has the chart pick them: equal widths with edges at round values, as many as the spread of the data asks for.',
+    'A number in bins cuts the range from the least value to the greatest into that many equal parts.',
     'Given edges in place of a count, bins uses them as they are, for bins of uneven width.',
     'Every 100 ms gives bins the edges 100 to 1,300 ms and xAxis.ticks the same list, so a tick stands at each edge. A tick list is drawn exactly, none thinned.',
     "cumulative: true makes each bar the count of every page up to its upper edge, and 'share' that count over all the pages, from 0 to 1; the y axis is titled to match, and the tooltip gives the count and the share.",

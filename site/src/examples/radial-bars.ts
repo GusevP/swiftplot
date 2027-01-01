@@ -10,7 +10,7 @@ export default example({
   chart: 'radialBarChart',
   palette: true,
   data: { file: 'goals.json', rows: goals },
-  props: { max: 100, legend: false },
+  props: { max: 100 },
   switches: [
     {
       prop: 'sweep',
@@ -21,7 +21,7 @@ export default example({
     },
   ],
   notes: [
-    'Each bar has a ring of its own, the first outermost. Three quarters of a turn stand for max, and the last quarter holds the names, so the bars need no legend.',
+    'Each bar has a ring of its own, the first outermost. Three quarters of a turn stand for max, and the last quarter holds the names, so the chart has no legend while every name fits. legend: true always shows it.',
     'Sweep starts each bar at that opacity and brings it to its full colour at its end.',
   ],
 });

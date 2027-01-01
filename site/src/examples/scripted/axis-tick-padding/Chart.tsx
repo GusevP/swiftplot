@@ -26,7 +26,7 @@ export function Chart() {
       data={regions}
       x="region"
       y="sales"
-      xAxis={{ label: '', tickPadding: 26 }}
+      xAxis={{ tickPadding: 26 }}
       yAxis={{ label: 'Sales (k)' }}
       height={320}
     >
