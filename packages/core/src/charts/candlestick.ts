@@ -1,10 +1,10 @@
 import type { Grouped } from '../features/tooltip.js';
 import { candlestick } from '../marks/candlestick.js';
-import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import type { Axis, Col, Span } from '../types.js';
 import {
   anX,
+  closedX,
   dateIn,
   dates,
   defined,
@@ -116,8 +116,7 @@ function xAxis(
   a: Formatted<XAxisProps> | undefined,
   zone: string | false,
 ): Axis {
-  if (categories || kind !== 'number')
-    closed(a?.domain, `${NAME}: xAxis.domain`, categories ? 'categories' : 'dates');
+  if (categories || kind !== 'number') closedX(NAME, a?.domain, !!categories);
   if (categories) return band({ ...titleFrom(a?.label, label), categories });
   const shown = lone && !Array.isArray(a?.domain) ? { ...a, domain: lone } : a;
   return kind === 'number' ? linear(shown, label) : dates(shown, label, zone);
@@ -208,7 +207,7 @@ export const build: Build<Shown<CandlestickInput>> = (
     rowOf: (_, row) => row,
     rowsOf: m => (picked && m.key === 'candlestick' ? { rows: true } : undefined),
     unfocused: unfocused(NAME),
-    ...(!picked && { openX: dates }),
+    ...((!picked || picked.kind === 'time') && { openX: dates }),
     adopt,
     use: () => {
       adopt();

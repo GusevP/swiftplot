@@ -3,18 +3,20 @@ import { expect, test, vi } from 'vitest';
 import {
   areaChart,
   barChart,
+  boxPlotChart,
   candlestickChart,
   comboChart,
+  heatmapChart,
   histogramChart,
   lineChart,
   pieChart,
   scatterChart,
 } from '../src/charts/index.js';
 import { define } from '../src/element/index.js';
-import { plot, sync } from '../src/index.js';
+import { onLayout, plot, sync } from '../src/index.js';
 import '../src/navigator.js';
 import '../src/syncing.js';
-import type { Layout } from '../src/types.js';
+import type { Layout, Options } from '../src/types.js';
 import { host, nextFrame, rangeOf, wheel } from './helpers.js';
 
 const SIZE = { width: 400, height: 300, animate: false } as const;
@@ -221,6 +223,7 @@ test.each([
   ['barChart', barChart, { data: CATEGORIES }, { x: ['c1', 'c4'] }, `view.x ${TAKES}`],
   ['barChart', barChart, { data: NUMBERS }, { x: DATES }, 'view.x with dates does not apply to categories'],
   ['barChart', barChart, {}, { x: ['2026-10-05', 4] }, `view.x ${TAKES}`],
+  ['barChart', barChart, {}, { x: [new Date(day(5)), 4] }, `view.x ${TAKES}`],
   ['barChart', barChart, { horizontal: true }, { x: DATES }, 'view.x with dates does not apply to numbers'],
   [
     'histogramChart',
@@ -253,10 +256,7 @@ test.each([
   ['lineChart', lineChart, { data: [] }, ['2026-10-05', 'nice'], TAKES],
   ['lineChart', lineChart, {}, HOLE, TAKES],
   ['lineChart', lineChart, {}, ['nice', new Date(day(9))], TAKES],
-  ['lineChart', lineChart, { data: NUMBERS }, ['nice', 'data'], TAKES],
-  ['lineChart', lineChart, { data: NUMBERS }, ['data', 'data'], TAKES],
   ['lineChart', lineChart, { data: NUMBERS }, ['nice', '2026-10-09'], TAKES],
-  ['scatterChart', scatterChart, { data: NUMBERS }, ['nice', 'data'], TAKES],
   ['barChart', barChart, {}, [new Date(day(5)), new Date(day(9))], 'with dates does not apply to categories'],
   ['lineChart', lineChart, { data: NUMBERS }, DATES, 'with dates does not apply to numbers'],
   ['lineChart', lineChart, { data: CATEGORIES }, DATES, 'with dates does not apply to categories'],
@@ -323,6 +323,93 @@ test('`Date`s on an x of numbers, text or the values of bars are passed over in 
   expect(c.x()).toEqual([0, 29]);
   c.update({ data: daily });
   expect(c.x()).toEqual([day(5), day(9)]);
+});
+
+const ENDS = [5, day(5), Number.NaN, Infinity, null, undefined, new Date(day(5)), new Date(Number.NaN)];
+const WORDS = ['nice', 'data'];
+const TEXTS = ['2026-10-05', 'soon', ''];
+const paired = (a: readonly unknown[], b = a) => a.flatMap(v => b.map(w => [v, w]));
+const outcome = (run: () => unknown) => {
+  try {
+    return run();
+  } catch (e) {
+    return String(e);
+  }
+};
+// What plot() draws from ends it is handed as they are is what 0.26.0 drew: no easy chart read them then.
+test.each([
+  ['lineChart of numbers', lineChart, { data: NUMBERS }],
+  ['lineChart of numbers, ticked', lineChart, { data: NUMBERS, xAxis: { maxTicks: 5 } }],
+  ['areaChart of one number', areaChart, { data: [{ d: 5, v: 1 }] }],
+  ['scatterChart of numbers', scatterChart, { data: NUMBERS }],
+  ['barChart lying', barChart, { horizontal: true }],
+  ['histogramChart', histogramChart, { x: 'v', y: undefined }],
+  ['lineChart of text', lineChart, { data: CATEGORIES }],
+  ['barChart of text', barChart, { data: CATEGORIES }],
+  ['barChart of numbers', barChart, { data: NUMBERS }],
+  ['barChart of dates', barChart, {}],
+  ['heatmapChart', heatmapChart, { y: 'v', value: 'v' }],
+  ['boxPlotChart', boxPlotChart, {}],
+] as const)('%s takes ends of x with no text as plot() does, and no text', (title, kind, more) => {
+  const props = { ...LINE, xAxis: {}, ...more };
+  const bare = (kind as unknown as { spec(p: object): Options }).spec(props);
+  const banded = 'categories' in bare.x!;
+  const refuses = banded && kind !== heatmapChart && kind !== boxPlotChart;
+  const plotted = (
+    el: HTMLElement,
+    { onLayout: told, ...options }: Options & { onLayout?: (l: Layout) => void },
+  ) => plot(el, { ...options, use: [...(options.use ?? []), onLayout(told!)] });
+  const core = (options: object) => draw(plotted, { ...bare, ...options }).x();
+  const whole = core({});
+  const c = draw(kind, props);
+  const both = (given: object) => {
+    const fresh = outcome(() => draw(kind, { ...props, ...given }).x());
+    const updated = outcome(() => {
+      c.update({ view: {}, xAxis: props.xAxis, ...given });
+      return c.x();
+    });
+    expect(updated, JSON.stringify(given)).toEqual(fresh);
+    return fresh;
+  };
+  const three = [1, 9, new Date(day(5))];
+  for (const domain of [...paired([...ENDS, ...WORDS]), three, [], [5], ...WORDS, null]) {
+    const open = Array.isArray(domain) && !(typeof domain[0] === 'number' && typeof domain[1] === 'number');
+    const drawn = both({ xAxis: { ...props.xAxis, domain } });
+    const said = `${title}: ${String(domain)}`;
+    if (refuses && open) expect(drawn, said).toMatch(/xAxis\.domain (with|takes) /);
+    else
+      expect(drawn, said).toEqual(
+        banded ? whole : core({ x: { ...bare.x, domain: domain ?? bare.x!.domain } }),
+      );
+  }
+  const dated = title === 'barChart of dates';
+  for (const x of [...paired(ENDS), three, [], [5], null])
+    if (!dated || !(x ?? []).some(v => v instanceof Date))
+      expect(both({ view: { x } }), `${title}: view ${String(x)}`).toEqual(core({ view: { x } }));
+  for (const ends of [...paired(TEXTS), ...paired(TEXTS, [...ENDS, ...WORDS]), ...paired(ENDS, TEXTS)]) {
+    expect(both({ xAxis: { ...props.xAxis, domain: ends } }), String(ends)).toMatch(
+      /xAxis\.domain (with|takes) /,
+    );
+    if (!dated) expect(both({ view: { x: ends } }), String(ends)).toMatch(/view\.x (with|takes) /);
+  }
+});
+
+test('with no rows a `Date` beside an end that is none is passed over, and read once rows of dates come', () => {
+  for (const domain of [
+    ['nice', new Date(day(9))],
+    [new Date(Number.NaN), day(9)],
+  ]) {
+    const c = draw(lineChart, { ...LINE, data: [], xAxis: { domain } });
+    c.update({ data: NUMBERS });
+    expect(c.x()[0]).toBe(0);
+    expect(() => c.update({ data: daily })).toThrow(`lineChart: xAxis.domain ${TAKES}`);
+  }
+});
+
+test('on an x of dates two words of a domain are two open ends, and throw as before', () => {
+  for (const kind of [lineChart, barChart])
+    for (const domain of paired(WORDS))
+      expect(() => draw(kind, { ...LINE, xAxis: { domain } })).toThrow('xAxis.domain with one open end');
 });
 
 test('a domain of numbers keeps one open end, by either word', () => {

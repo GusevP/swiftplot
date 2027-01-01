@@ -20,6 +20,7 @@ import { tabled } from '../features/table.js';
 import { DIM } from '../features/unprinted.js';
 import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
+import { closed, fixed } from '../scale.js';
 import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { equal } from '../equal.js';
@@ -515,61 +516,69 @@ export type Shown<P> = P extends unknown
   ? Omit<P, 'xAxis' | 'yAxis' | 'y2Axis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'> & Visible<P, 'y2Axis'>
   : never;
 
-/** What the ends of an x are, where one is text or a `Date`; a word in `but` is no text beside an end that is none. */
-const endsOf = (ends: unknown, but: readonly unknown[] = []): 'text' | 'dates' | undefined => {
+/** The words an end of `xAxis.domain` may be. */
+const WORDS = ['nice', 'data'];
+/** What ends hold that may be dates: text, the words in `but` aside, or else a `Date`. */
+const holds = (ends: unknown, but: readonly unknown[] = []): 'text' | 'dates' | undefined => {
   if (!Array.isArray(ends)) return undefined;
-  if (ends.some((v, i) => typeof v === 'string' && !(but.includes(v) && typeof ends[1 - i] !== 'string')))
-    return 'text';
+  if (ends.some(v => typeof v === 'string' && !but.includes(v))) return 'text';
   return ends.some(v => v instanceof Date) ? 'dates' : undefined;
 };
 
 /**
- * Two dates of `view.x` or `xAxis.domain` in ms, where the x built has dates. On another x text throws, and `Date`s
- * give undefined, but throw in the domain of slots.
+ * Two dates of `view.x` or `xAxis.domain` in ms, on an x that is `open` to them: one of dates, or with no rows yet.
+ * Text it cannot read throws, as does a `Date` on an x of dates or with `must`. All other ends give undefined, and the
+ * chart takes them as they are.
  */
 const inMs = (
   name: string,
   role: 'view.x' | 'xAxis.domain',
-  b: Chart,
-  xAxis: XAxisProps | undefined,
-  ends: readonly XValue[],
-  given: 'text' | 'dates',
+  axis: Axis | { categories: string[] },
+  open: unknown,
+  ends: unknown,
+  must: boolean,
+  xAxis?: XAxisProps,
   local?: () => void,
 ): Span | undefined => {
-  const axis = b.options.x!;
+  const held = holds(ends, role === 'view.x' ? [] : WORDS);
+  if (!held) return undefined;
   const banded = 'categories' in axis;
-  const slotless = banded && role !== 'view.x';
-  const zone =
-    zoneOfAxis(axis) ?? (!slotless && (b.openX || b.between) ? zoneOfX(name, xAxis, banded) : undefined);
-  if (zone === undefined && given === 'dates' && !slotless) return undefined;
+  const zone = open ? zoneOfX(name, xAxis, banded) : 'UTC';
   // Beside a date a number on bars is a slot, not ms.
-  const at = Array.from(ends, v =>
-    banded && typeof v === 'number' ? Number.NaN : dateIn(v, zone ?? 'UTC', local),
+  const at = Array.from(ends as readonly XValue[], v =>
+    banded && typeof v === 'number' ? Number.NaN : dateIn(v, zone, local),
   );
-  if (at.length !== 2 || !at.every(Number.isFinite))
-    throw new Error(
-      `${name}: ${role} takes two numbers or two dates, each a Date, in ms or as ISO text such as '2026-10-01'`,
-    );
-  if (zone === undefined)
-    throw new Error(`${name}: ${role} with dates does not apply to ${banded ? 'categories' : 'numbers'}`);
-  return at as Span;
+  const read = at.length === 2 && at.every(Number.isFinite);
+  if (read && open) return at as Span;
+  if (held === 'dates' && !('utc' in axis) && !must) return undefined;
+  throw new Error(
+    read
+      ? `${name}: ${role} with dates does not apply to ${banded ? 'categories' : 'numbers'}`
+      : `${name}: ${role} takes two numbers or two dates, each a Date, in ms or as ISO text such as '2026-10-01'`,
+  );
+};
+
+/** `closed()` for `xAxis.domain` on slots or dates: a date it finds on slots throws, and on dates is left to `inMs()`. */
+export const closedX = (name: string, domain: Axis['domain'] | undefined, banded: boolean) => {
+  if (!holds(domain, WORDS) || fixed(domain!))
+    closed(domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
+  else if (banded) inMs(name, 'xAxis.domain', { categories: [] }, false, domain, true);
 };
 
 /** What turns the dates of `view.x` into the numbers of the x built: ms, or on bars of dates their slots. */
 const viewOf = (name: string, b: Chart, xAxis: XAxisProps | undefined, local?: () => void) => {
-  let was: string | undefined;
+  let was = '';
   let span: Span | undefined;
   return (view: Axes['view']): Options['view'] => {
     const axis = b.options.x;
     const x = view?.x;
     if (axis)
       for (const k of ['y', 'y2'] as const)
-        if (endsOf(view?.[k]) === 'text') throw new Error(`${name}: view.${k} takes two numbers`);
-    const given = axis && endsOf(x);
-    if (!given) return view as Options['view'];
+        if (holds(view?.[k]) === 'text') throw new Error(`${name}: view.${k} takes two numbers`);
+    if (!axis) return view as Options['view'];
     const key = JSON.stringify(x);
     if (key !== was) {
-      const at = inMs(name, 'view.x', b, xAxis, x!, given, local);
+      const at = inMs(name, 'view.x', axis, b.openX, x, !!b.between, xAxis, local);
       if (!at) return view as Options['view'];
       span = 'categories' in axis ? b.between?.(...at) : at;
       was = key;
@@ -614,20 +623,16 @@ const withAxes =
       shown[k] = { ...a, [f]: formatter(`${name}: ${k}.${f}`, a[f]!, p.locale, context.memo) };
     }
     const given = shown.xAxis as XAxisProps | undefined;
-    const ends: unknown = given?.domain;
-    const dated = endsOf(ends, ['nice', 'data']);
-    // The kind of x is known once built: until then any two numbers hold the place of the dates.
-    if (dated) shown.xAxis = { ...given, domain: [0, 1] };
     const b = build(shown as Shown<P>, context);
     const { x: across } = b.options;
-    if (dated && across) {
-      const at = inMs(name, 'xAxis.domain', b, given, ends as XValue[], dated, context.local);
-      const domain = (at ?? ends) as Span;
-      b.options.x =
-        at && zoneOfAxis(across) === undefined
-          ? b.openX!({ ...given, domain } as Formatted<XAxisProps>, across.label, zoneOfX(name, given))
-          : { ...across, domain };
-    }
+    const domain =
+      across && inMs(name, 'xAxis.domain', across, b.openX, given?.domain, false, given, context.local);
+    if (domain)
+      b.options.x = b.openX!(
+        { ...given, domain } as Formatted<XAxisProps>,
+        across.label ?? '',
+        zoneOfX(name, given),
+      );
     for (const [k, f] of optioned) {
       const a = b.options[k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2'];
       if (a && ('utc' in a || 'categories' in a))

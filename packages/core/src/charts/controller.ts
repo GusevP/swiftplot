@@ -70,8 +70,8 @@ export type Built = {
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
   /**
-   * Given where x is a number axis only as no rows have given it a kind yet: its `xAxis.ticks` and `view` that are not
-   * numbers are dates. It makes the axis of dates a `domain` of dates asks for.
+   * Given where x has dates, or is a number axis only as no rows have given it a kind yet: its `xAxis.ticks` and `view`
+   * that are not numbers are dates. It makes the axis of dates a `domain` of dates asks for.
    */
   openX?: typeof dates;
   /** On bars of dates, the window on the slots whose dates lie from one instant to another; undefined with none. */

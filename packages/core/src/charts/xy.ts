@@ -46,6 +46,7 @@ import {
   dateIn,
   zoneKey,
   zoneOfX,
+  closedX,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
@@ -619,8 +620,7 @@ export function xy(
     const keys = bars && ax.kind !== 'text' && { keys: bars.slots };
     if (banded && p.follow !== undefined) throw new Error(`${name}: follow does not apply to a text x`);
     if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
-    else if (banded || ax.kind === 'time')
-      closed(xa.domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
+    else if (banded || ax.kind === 'time') closedX(name, xa.domain, banded);
     const x: Axis = lying
       ? linear(xa, ay.label, ay.titled)
       : banded
@@ -1151,7 +1151,7 @@ export function xy(
             : marks,
       },
       ...((lying || ay.categories) && { down }),
-      ...(!lying && !s.length && { openX: dates }),
+      ...(!lying && (!s.length || ax.kind === 'time') && { openX: dates }),
       ...(!lying && ax.kind === 'time' && { between: bars?.between }),
       features,
       texts: [
