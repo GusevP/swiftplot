@@ -7,10 +7,14 @@ import { inkOn } from '../paint.js';
 import { same } from '../shared.js';
 import { fontInto } from '../text.js';
 import type { Col, Feature, Internals, Lighting, Mark, NullableCol } from '../types.js';
+import { straightAt } from './describe.js';
 import { picturing } from './unprinted.js';
 
-/** The px kept above and below a name, those more that a name needs where it did not stand before, and the most between two places tried. */
-const [PAD, MORE, STEP] = [2, 4, 4];
+/**
+ * The px kept above and below a name, those more that a name needs where it did not stand before, the most between two
+ * places tried at first, and the least between two at all.
+ */
+const [PAD, MORE, STEP, LEAST] = [2, 4, 4, 1 / 16];
 
 /** The device px from zero past which a canvas, which keeps them as float32, no longer draws a shape as it is. */
 const FAR = 1e30;
@@ -18,34 +22,73 @@ const FAR = 1e30;
 /** A stacked area as it is drawn: one x, and its two edges. */
 type Layer = Mark & { channels: { x: [Col]; y: [Col, Col] } };
 type Edges = { y1: number; y2: number };
+/** What is clear from its lowest to its highest, but for what stands in it, the `walls`. */
+type Span = readonly [low: number, top: number, walls: readonly Wall[]];
+type Wall = readonly [from: number, to: number];
 type Name = { k: Layer; id: string; wide: number; over: Layer[] };
 
-/** By layer, the rows after which it goes from one side of zero to the other, in the order of its rows. */
-const turns = new WeakMap<Layer, number[]>();
-const turnsOf = (chart: Internals, k: Layer) => {
-  let at = turns.get(k);
-  if (!at) {
-    const { y } = chart.origin(k).options as { y: NullableCol };
-    at = [];
-    for (let i = 1; i < y.length; i++) if (y[i - 1]! < 0 !== y[i]! < 0) at.push(i - 1);
-    turns.set(k, at);
+const NONE: readonly Wall[] = [];
+const both = ([a, b, v]: Span, [c, d, w]: Span): Span => [
+  Math.max(a, c),
+  Math.min(b, d),
+  v.length && w.length ? [...v, ...w] : v.length ? v : w,
+];
+/** The widest part from a to b that no wall reaches into. */
+const widest = (a: number, b: number, walls: readonly Wall[]): Wall => {
+  if (!walls.length) return [a, b];
+  let best: Wall = [a, a];
+  for (const [from, to] of [...walls].sort((p, q) => p[0] - q[0]).concat([[b, b]])) {
+    if (Math.min(from, b) - a > best[1] - best[0]) best = [a, Math.min(from, b)];
+    a = Math.max(a, to);
   }
-  return at;
+  return best;
+};
+
+/** By layer, the rows after which it goes from one side of zero to the other, and those where it is not drawn, each in order. */
+const scans = new WeakMap<Layer, { turns: number[]; breaks: number[] }>();
+const scanOf = (chart: Internals, k: Layer) => {
+  let scan = scans.get(k);
+  if (!scan) {
+    const { y } = chart.origin(k).options as { y: NullableCol };
+    const [p, q] = k.channels.y;
+    scan = { turns: [], breaks: [] };
+    for (let i = 0; i < y.length; i++) {
+      if (i && y[i - 1]! < 0 !== y[i]! < 0) scan.turns.push(i - 1);
+      if (!Number.isFinite(p[i]) || !Number.isFinite(q[i])) scan.breaks.push(i);
+    }
+    scans.set(k, scan);
+  }
+  return scan;
+};
+
+/** Reads the edges of layers between two rows as one layout draws them: a run of rows is a curve or straight as a whole. */
+const reading = (chart: Internals) => {
+  const runs = new Map<Layer, boolean[]>();
+  return (k: Layer, v: number, row: number) => {
+    let straight = false;
+    if (typeof (k.options as AreaOptions).curve === 'object') {
+      let known = runs.get(k);
+      if (!known) runs.set(k, (known = []));
+      straight = known[upTo(scanOf(chart, k).breaks, row)] ??= straightAt(chart, k, v);
+    }
+    return k.sampleAtX!(v, straight) as Edges | undefined;
+  };
 };
 
 /**
- * What a layer keeps clear over each of n stretches, `wide` px long, from `from` on: the highest lower edge and the lowest
- * upper one, in the marks' space, of where it is what is painted; of no thickness where it is not drawn. Every way to
- * draw a layer stays between the rows it joins, so its edges are furthest in at a row or at the end of a stretch. A
- * smooth curve is drawn straight where its rows are dense, so both count there. A stretch found less than `least` thick
- * is read no further.
+ * The room for a name over each of n stretches, `wide` px long, from `from` on: the highest lower edge and the lowest
+ * upper one, in the marks' space, of what is painted of the layer under the whole stretch, by the form drawn there; of no
+ * thickness where it is not drawn. Every form stays between the rows it joins, so the edges are furthest in at a row or at
+ * the end of a stretch. A stretch found less than `least` thick is read no further.
  *
- * A layer of its stack painted later, in `over`, is drawn across it only between two rows on either side of zero.
+ * A layer of its stack painted later, in `over`, is drawn across it only between two rows on either side of zero: what it
+ * covers of a stretch there is a wall.
  */
 const clearOver = (
   chart: Internals,
   k: Layer,
   over: readonly Layer[],
+  edgesAt: ReturnType<typeof reading>,
   most: number,
   least: number,
   from: number,
@@ -54,14 +97,13 @@ const clearOver = (
 ) => {
   const [x] = k.channels.x;
   const [p, q] = k.channels.y;
-  const { curve } = k.options as AreaOptions;
-  const bends = typeof curve === 'object' ? [false, true] : [false];
   const low = new Float64Array(n).fill(-Infinity);
   const high = new Float64Array(n).fill(Infinity);
   const take = (i: number, a: number, b: number) => {
     low[i] = Math.max(low[i]!, Math.min(a, b));
     high[i] = Math.min(high[i]!, Math.max(a, b));
   };
+  const walls: Wall[][] = [];
   const roomy = (i: number) => high[i]! - low[i]! >= least;
   const drawn = (j: number) => Math.abs(p[j]!) <= most && Math.abs(q[j]!) <= most;
   const rows = new Int32Array(n + 1);
@@ -74,7 +116,7 @@ const clearOver = (
       ? [undefined]
       : Math.abs(chart.xPx(x[row]!) - chart.xPx(x[row - 1]!)) < 1
         ? [row - 1, row].map(j => ({ y1: p[j]!, y2: q[j]! }))
-        : bends.map(straight => k.sampleAtX!(v, straight) as Edges | undefined);
+        : [edgesAt(k, v, row - 1)];
     for (const e of ends) {
       const [a, b] = e && Number.isFinite(e.y1 - e.y2) ? [e.y1, e.y2] : [NaN, NaN];
       if (i) take(i - 1, a, b);
@@ -84,34 +126,32 @@ const clearOver = (
 
   const turned = chart.xValue(1) < chart.xValue(0);
   for (const o of over) {
-    const at = turnsOf(chart, o);
+    const at = scanOf(chart, o).turns;
     const [y1, y2] = o.channels.y;
+    const isDrawn = (row: number) => Number.isFinite(y1[row]) && Number.isFinite(y2[row]);
     let next = 0;
     for (let c = 0; c < n; c++) {
       const i = turned ? n - 1 - c : c;
       if (!roomy(i)) continue;
-      // A pixel more on each side, as rows that share one are drawn as one.
-      const [s, t] = [chart.xValue(from + i * wide - 1), chart.xValue(from + (i + 1) * wide + 1)];
+      const [s, t] = [chart.xValue(from + i * wide), chart.xValue(from + (i + 1) * wide)];
       const [l, r] = turned ? [t, s] : [s, t];
       if (!(x[at[next]! + 1]! > l)) next = upTo(at, upTo(x, l) - 2);
       for (let j = next; j < at.length && x[at[j]!]! < r && roomy(i); j++) {
+        const e = at[j]!;
+        if (!isDrawn(e) || !isDrawn(e + 1)) continue;
         let [bottom, top] = [Infinity, -Infinity];
-        const reach = (a: number, b: number) => {
-          bottom = Math.min(bottom, a, b);
-          top = Math.max(top, a, b);
-        };
-        for (const e of [at[j]!, at[j]! + 1]) {
-          const v = Math.min(Math.max(x[e]!, l), r);
-          if (v === x[e]) reach(y1[e]!, y2[e]!);
-          else
-            for (const straight of bends) {
-              const e = o.sampleAtX!(v, straight) as Edges | undefined;
-              if (e) reach(e.y1, e.y2);
-            }
+        for (const row of [e, e + 1]) {
+          const v = Math.min(Math.max(x[row]!, l), r);
+          const at = v === x[row] ? { y1: y1[row]!, y2: y2[row]! } : edgesAt(o, v, e);
+          if (!at) continue;
+          bottom = Math.min(bottom, at.y1, at.y2);
+          top = Math.max(top, at.y1, at.y2);
         }
         if (!(top > low[i]! && bottom < high[i]!)) continue;
-        if (bottom - low[i]! > high[i]! - top) high[i] = bottom;
-        else low[i] = top;
+        const among = (walls[i] ??= []);
+        among.push([bottom, top]);
+        const [a, b] = widest(low[i]!, high[i]!, among);
+        if (!(b - a >= least)) high[i] = -Infinity;
       }
     }
   }
@@ -134,7 +174,7 @@ const clearOver = (
     }
     [low[i], high[i]] = [a, b];
   }
-  return [low, high] as const;
+  return Array.from(low, (a, i): Span => [a, high[i]!, walls[i] ?? NONE]);
 };
 
 /**
@@ -178,7 +218,9 @@ export const insideNames: Feature = chart => {
       const over = () =>
         (k.options as AreaOptions).curve === 'step'
           ? []
-          : layers.slice(i + 1).filter(o => chart.yAxis(o) === chart.yAxis(k) && turnsOf(chart, o).length);
+          : layers
+              .slice(i + 1)
+              .filter(o => chart.yAxis(o) === chart.yAxis(k) && scanOf(chart, o).turns.length);
       return wide > 0 ? [{ k, id: idOf(k)!, wide, over: over() }] : [];
     });
     const theme = chart.theme();
@@ -193,6 +235,7 @@ export const insideNames: Feature = chart => {
     if (same(next, placed)) return;
     placed = next;
 
+    const edgesAt = reading(chart);
     const high = (16 * font.size) / 12;
     const { width, height } = chart.size();
     const m = chart.margin();
@@ -206,107 +249,114 @@ export const insideNames: Feature = chart => {
       const from = Math.max(m.left, Math.min(...ends));
       const to = Math.min(width - m.right, Math.max(...ends));
       const on = chart.yAxis(k);
-      const steps = (k.options as AreaOptions).curve === 'step';
       // How far from a row it can be drawn, as the rows on one device pixel are drawn on one x.
-      const beside = (steps ? 0.5 : 1) / laid.density;
+      const beside = ((k.options as AreaOptions).curve === 'step' ? 0.5 : 1) / laid.density;
       const inPlot = (l: number, r: number) => {
         const at = Math.max(from, l);
         return [at, Math.max(0, Math.min(to, r) - at)] as const;
       };
       const scale = Math.abs(laid.axes.find(a => a[0] === on)![4]);
-      const roomIn = (low: number, top: number, more: number) => {
+      const roomIn = ([low, top, walls]: Span, more: number) => {
         if (!(top > low)) return undefined;
-        const edges = [chart.yPx(low, on), chart.yPx(top, on)];
-        const t = Math.max(m.top, Math.min(...edges));
-        const thick = Math.min(height - m.bottom, Math.max(...edges)) - t;
-        return thick >= high + 2 * PAD + more ? { t, thick } : undefined;
+        const inPx = (p: number, q: number): Wall => {
+          const [a, b] = [chart.yPx(p, on), chart.yPx(q, on)];
+          return a < b ? [a, b] : [b, a];
+        };
+        const [a, b] = inPx(low, top);
+        const [t, e] = widest(
+          Math.max(m.top, a),
+          Math.min(height - m.bottom, b),
+          walls.map(([p, q]) => inPx(p, q)),
+        );
+        return e - t >= high + 2 * PAD + more ? { t, thick: e - t } : undefined;
       };
-      const boxAt = (l: number, low: number, top: number, more: number) => {
-        for (const [c, d] of [
-          clear(more, ...inPlot(l - beside, l)),
-          clear(more, ...inPlot(l + wide, l + wide + beside)),
-        ]) {
-          low = Math.max(low, c[0]!);
-          top = Math.min(top, d[0]!);
-        }
-        const room = roomIn(low, top, more);
+      const boxAt = (l: number, span: Span, more: number) => {
+        const room = roomIn(span, more);
         if (!room) return undefined;
         const { t, thick } = room;
-        const box = { l, t: t + (thick - high) / 2, r: l + wide, b: t + (thick + high) / 2, thick };
-        return taken.some(b => meets(b, box)) ? undefined : box;
+        return { l, t: t + (thick - high) / 2, r: l + wide, b: t + (thick + high) / 2, thick };
       };
       const clear = (more: number, l: number, each: number, n = 1) => {
         // A little less, as what is as thick as a name needs must not be lost to rounding.
         const least = (0.999 * laid.density * (high + 2 * PAD + more)) / scale;
-        return clearOver(chart, k, over, Math.min(Number.MAX_VALUE, FAR / scale), least, l, each, n);
+        return clearOver(chart, k, over, edgesAt, Math.min(Number.MAX_VALUE, FAR / scale), least, l, each, n);
       };
-      return { from, to, steps, beside, inPlot, roomIn, boxAt, clear };
+      const part = (more: number, l: number, r: number) => clear(more, ...inPlot(l, r))[0]!;
+      /** What is clear under a name from l on, where `span` is under it, with what is drawn beside it. */
+      const widened = (l: number, span: Span, more: number) =>
+        both(both(span, part(more, l - beside, l)), part(more, l + wide, l + wide + beside));
+      return { from, to, beside, roomIn, boxAt, clear, part, widened };
     };
-    const put = ({ id }: Name, box: Rect | undefined) => {
-      if (!box) return;
+    const free = (box: Rect) => !taken.some(b => meets(b, box));
+    const put = ({ id }: Name, box: Rect) => {
       found.set(id, box);
       taken.push(box);
     };
 
     for (const name of names) {
       const { id, wide } = name;
-      const { from, to, boxAt, clear } = placing(name);
+      const { from, to, boxAt, part, widened } = placing(name);
       const l = chart.xPx(places.get(id) ?? NaN) - wide / 2;
       if (!(l + wide > from && l < to && to - from >= wide)) continue;
       const at = Math.min(Math.max(l, from), to - wide);
-      const [low, top] = clear(0, at, wide);
-      put(name, boxAt(at, low[0]!, top[0]!, 0));
+      const box = boxAt(at, widened(at, part(0, at, at + wide), 0), 0);
+      if (box && free(box)) put(name, box);
     }
     for (const name of names) {
       const { id, wide } = name;
       if (found.has(id)) continue;
-      const { from, to, steps, beside, inPlot, roomIn, boxAt, clear } = placing(name);
+      const { from, to, beside, roomIn, boxAt, clear, part, widened } = placing(name);
+      if (!(to - from >= wide)) continue;
       const n = Math.ceil(wide / STEP);
       const step = wide / n;
-      const all = Math.floor((to - from) / step);
-      if (!(all >= n)) continue;
+      const all = Math.max(n, Math.floor((to - from) / step));
       const start = (from + to - all * step) / 2;
-      const [low, top] = clear(MORE, start, step, all);
+      const parts = clear(MORE, start, step, all);
+      const over = (i: number, end: number) => parts.slice(i, end).reduce(both, [-Infinity, Infinity, NONE]);
       let best: ReturnType<typeof boxAt>;
       let most = -Infinity;
-      const over = (i: number, end: number) => {
-        let [a, b] = [-Infinity, Infinity];
-        for (let j = i; j < end; j++) [a, b] = [Math.max(a, low[j]!), Math.min(b, top[j]!)];
-        return [a, b] as const;
+      // Of places as thick as each other, the one nearest the middle.
+      const worth = (l: number, thick = -Infinity) => thick - 1e-6 * Math.abs(2 * l + wide - from - to);
+      const tried = (l: number, span: Span) => {
+        const box = boxAt(l, span, MORE);
+        if (box && worth(l, box.thick) > most && free(box)) [best, most] = [box, worth(l, box.thick)];
+        return box;
       };
-      const tried = (l: number, [a, b]: readonly [number, number]) => {
-        // Of places as thick as each other, the one nearest the middle.
-        const worth = (thick = -Infinity) => thick - 1e-6 * Math.abs(2 * l + wide - from - to);
-        if (!(worth(roomIn(a, b, MORE)?.thick) > most)) return;
-        const box = boxAt(l, a, b, MORE);
-        if (worth(box?.thick) > most) [best, most] = [box, worth(box!.thick)];
+      const whole = (l: number, span: Span) => {
+        if (worth(l, roomIn(span, MORE)?.thick) > most) tried(l, widened(l, span, MORE));
       };
-      for (let i = 0; i + n <= all; i++) tried(start + i * step, over(i, i + n));
-      // A place hardly wider than the name can lie between two of those tried, and has whole all but one of the stretches
-      // that a name covers. The start is halved in on: to the right while the left end has no room, to the left while the
-      // right has none. Slopes give a little more there always, so only much more is worth it on them.
-      const gains = (edges: readonly [number, number]) =>
-        (roomIn(...edges, MORE)?.thick ?? -Infinity) >
-        (steps ? most + 1 : Math.max(most, high + 2 * PAD + MORE) + MORE);
+      for (let i = 0; i + n <= all; i++) whole(start + i * step, over(i, i + n));
+      for (const l of [from, to - wide]) whole(l, part(MORE, l, l + wide));
+
+      // Between two of those, a name has no more room than what all the starts there cover leaves it, so a range is halved
+      // for as long as that is enough for a name, or for one a pixel thicker than the best.
+      const enough = (span: Span) => (roomIn(span, MORE)?.thick ?? -Infinity) > most + 1;
       for (let i = -1; i + n <= all; i++) {
-        const [a, b] = over(i + 1, i + n);
-        if (!gains([a, b])) continue;
+        const inner = over(i + 1, i + n);
+        if (!enough(inner)) continue;
         const [first, last] = [start + (i + 1) * step, start + (i + n) * step];
-        let [lo, hi] = [Math.max(from, first - step), Math.min(to - wide, first)];
-        for (let tries = 0; tries < 8 && lo <= hi; tries++) {
+        // `atLo` is what the first start of a range has clear but for its left end, `atHi` the last but for its right end.
+        const halve = (lo: number, hi: number, atLo: Span, atHi: Span) => {
+          if (!(hi - lo > LEAST && enough(both(atLo, atHi)))) return;
           const l = (lo + hi) / 2;
-          const [left, right] = [inPlot(l - beside, first), inPlot(last, l + wide + beside)].map(part => {
-            const [c, d] = clear(MORE, ...part);
-            return [Math.max(a, c[0]!), Math.min(b, d[0]!)] as const;
-          }) as [readonly [number, number], readonly [number, number]];
-          const [starts, ends] = [gains(left), gains(right)];
-          if (starts && ends) tried(l, [Math.max(left[0], right[0]), Math.min(left[1], right[1])]);
-          if (starts === ends) break;
-          if (starts) hi = l;
-          else lo = l;
-        }
+          const right = both(atLo, part(MORE, lo + wide, l + wide + beside));
+          const left = both(atHi, part(MORE, l - beside, hi));
+          const box = tried(l, both(left, right));
+          // A label in the way of them all.
+          if (box && !free({ ...box, l: hi, r: lo + wide })) return;
+          halve(lo, l, atLo, left);
+          halve(l, hi, right, atHi);
+        };
+        const [lo, hi] = [Math.max(from, first - step), Math.min(to - wide, first)];
+        if (lo < hi)
+          halve(
+            lo,
+            hi,
+            both(inner, part(MORE, last, lo + wide + beside)),
+            both(inner, part(MORE, hi - beside, first)),
+          );
       }
-      put(name, best);
+      if (best) put(name, best);
     }
 
     if (!still) places = new Map([...found].map(([id, { l, r }]) => [id, chart.xValue((l + r) / 2)]));

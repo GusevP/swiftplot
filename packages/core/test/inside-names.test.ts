@@ -165,7 +165,7 @@ const checked = (el: HTMLElement, c: Easy, kept = false) => {
 
 test.each([
   [780, 340, 'smooth', ['Coal', 'Gas', 'Nuclear', 'Solar', 'Wind']],
-  [375, 300, 'smooth', ['Coal', 'Nuclear', 'Wind']],
+  [375, 300, 'smooth', ['Coal', 'Gas', 'Nuclear', 'Wind']],
   [320, 300, 'smooth', ['Coal', 'Nuclear', 'Wind']],
   [780, 340, 'linear', ['Coal', 'Gas', 'Nuclear', 'Solar', 'Wind']],
   [375, 300, 'step', ['Coal', 'Gas', 'Nuclear', 'Wind']],
@@ -327,6 +327,115 @@ test.each(['linear', 'smooth', 'step'])(
     }
   },
 );
+
+const FRAME = {
+  width: 600,
+  height: 400,
+  margin: { top: 10, right: 10, bottom: 30, left: 40 },
+  legend: false,
+  yAxis: { domain: [-250, 250] },
+};
+
+test.each(['smooth', 'linear', 'step'])(
+  'every layer, %s, with room for its name as it is painted has it, and no other',
+  curve => {
+    // The chord of a smooth curve, which is not drawn, would leave no room in one layer of each.
+    for (const of of [
+      [
+        [55, 31, 50, 43, 40, 79],
+        [58, 22, 53, 22, 28, 65],
+        [39, -29, 64, -78, 39, 52],
+      ],
+      [
+        [-29, 74, 63, 62, 80],
+        [39, 61, 74, 29, 43],
+        [22, -59, 76, -28, 56],
+        [60, -62, 50, -74, 24],
+      ],
+    ]) {
+      const { el, c } = made({ ...FRAME, ...layers(Object.fromEntries(of.entries())), curve });
+      checked(el, c);
+      if (curve === 'smooth') expect(nameOf(el, String(of.length === 3 ? 1 : 3))).toBeDefined();
+    }
+    let seed = 7;
+    const random = () => (seed = (seed * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32;
+    for (let i = 0; i < 25; i++) {
+      const rows = 3 + Math.floor(random() * 6);
+      const value = (signed: boolean) =>
+        Math.round((signed && random() < 0.5 ? -1 : 1) * (20 + 60 * random()));
+      const of = Object.fromEntries(
+        Array.from({ length: 2 + Math.floor(random() * 4) }, (_, k) => {
+          const signed = random() < 0.5;
+          return [`layer${k}`, Array.from({ length: rows }, () => value(signed))];
+        }),
+      );
+      const { el, c } = made({ ...FRAME, ...layers(of), curve });
+      checked(el, c);
+      c.destroy();
+      el.remove();
+    }
+  },
+);
+
+test('a name stands between two layers drawn across its own, where neither side of one alone has the room', () => {
+  const { el, chart } = made({
+    ...FRAME,
+    ...layers({
+      layer0: [94, 23, 29, 97, 51],
+      layer1: [36, -85, -32, -89, 27],
+      layer2: [67, 98, 28, -82, -98],
+      layer3: [25, 45, -43, -99, 34],
+      layer4: [-71, 32, 51, -71, -43],
+    }),
+    curve: 'linear',
+    width: 260,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  });
+  expect(texts(el)).toEqual(['layer0', 'layer1', 'layer2']);
+  const at = snapshot(el);
+  for (const e of namesIn(el)) {
+    const k = chart()
+      .marks()
+      .find(m => m.label === e.textContent)!;
+    const own = rgb(chart().color(k.color)).match(/\d+/g)!.map(Number);
+    const box = boxIn(el, e);
+    for (let x = Math.ceil(box.left); x < Math.floor(box.right); x++)
+      for (let y = Math.ceil(box.top) - 1; y <= Math.floor(box.bottom); y++)
+        expect(
+          own.every((v, i) => Math.abs(v - at(x, y)[i]!) < 3),
+          `${e.textContent} at ${x}, ${y}`,
+        ).toBe(true);
+  }
+});
+
+test('a plateau of straight lines hardly wider than its name has it wherever it starts, by the room a name needs', () => {
+  const font = made({}).chart().font('legend');
+  const wide = font.in(font.family).width('Plateau');
+  const of = (from: number, high: number) => ({
+    data: [
+      [0, 0],
+      [from - 1, 0],
+      [from, high],
+      [from + wide + 2, high],
+      [from + wide + 3, 0],
+      [300, 0],
+    ].map(([x, Plateau]) => ({ x, Plateau })),
+    x: 'x',
+    y: ['Plateau'],
+    width: 300,
+    height: 200,
+    margin: { top: 0, right: 0, bottom: 0, left: 0 },
+    legend: false,
+    yAxis: { domain: [0, 200] },
+  });
+  for (const curve of ['linear', 'smooth'])
+    for (let from = 100; from < 104; from += 0.3) {
+      const e = nameOf(made({ ...of(from, 26), curve }).el, 'Plateau');
+      expect(e, `${curve} at ${from}`).toBeDefined();
+      expect(parseFloat(e!.style.left)).toBeCloseTo(from + 1, 0);
+      expect(texts(made({ ...of(from, 23.9), curve }).el), `${curve} at ${from}`).toEqual([]);
+    }
+});
 
 test('a step hardly wider than its name has it wherever it starts, and a thicker one before a thinner', () => {
   const plain = {
