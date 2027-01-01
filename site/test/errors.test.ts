@@ -221,7 +221,12 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "text takes true, false, 'name', 'value', a list of them or { show, format }": () => ({ text: 1 }),
   "text takes 'name', 'value' or a list of them, each once": () => ({ text: 'share' }),
   "text.show takes false, 'name', 'value' or a list of them, each once": () => ({ text: { show: [] } }),
-  'text.<name> is not an option. Pass show or format.': () => ({ text: { at: 'end' } }),
+  'text.<name> is not an option. Pass show or format.': () => ({ text: { only: 'last' } }),
+  "text.at takes 'inside', on an areaChart with stack": () => ({ text: { at: 'end' } }),
+  "text.at 'inside' writes names alone. Leave out format, and show or pass 'name'.": () => ({
+    stack: true,
+    text: { show: 'value', at: 'inside' },
+  }),
   'text.rotate takes -90 to 90': () => ({ text: { rotate: 91 } }),
   "text.overlap takes 'drop'": () => ({ text: { overlap: 'hide' } }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
@@ -452,6 +457,8 @@ const written = new Set([
   "text takes 'name', 'value' or a list of them, each once",
   "text.show takes false, 'name', 'value' or a list of them, each once",
   'text.<name> is not an option. Pass show or format.',
+  "text.at takes 'inside', on an areaChart with stack",
+  "text.at 'inside' writes names alone. Leave out format, and show or pass 'name'.",
 ]);
 
 const note = { x: 1, y: 1, text: 'Peak' };
@@ -663,7 +670,7 @@ const names: Record<string, string> = {
   'there is no field of text left for <name>': 'target',
   'is named twice in <name>': 'lines',
   'text.<name> is not an option': 'colour',
-  'text.<name> is not an option. Pass show or format.': 'at',
+  'text.<name> is not an option. Pass show or format.': 'only',
 };
 
 const first: readonly ChartName[] = ['lineChart', 'areaChart', 'barChart', 'scatterChart'];

@@ -568,8 +568,16 @@ export type EndText = {
   show?: false | EndPart | readonly EndPart[];
   /** The text of a value, as an axis's `format`: a function of the value alone, or number-format options written in the `locale`, else in en-US; the `format` of the series' own axis when left out. */
   format?: ((value: number) => string) | Intl.NumberFormatOptions;
+  at?: never;
 };
-type TextAtEnds = {
+export type InsideText = {
+  /** What is written inside: the name alone. */
+  show?: false | 'name' | readonly ['name'];
+  /** Writes each name inside its layer, where that is thickest, and leaves out one with no room; the legend stays. Needs `stack`. */
+  at: 'inside';
+  format?: never;
+};
+type TextAtEnds<Inside = never> = {
   /**
    * Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of
    * its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`.
@@ -579,7 +587,7 @@ type TextAtEnds = {
    * ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text`
    * imported once in the app. @default false
    */
-  text?: boolean | EndPart | readonly EndPart[] | EndText;
+  text?: boolean | EndPart | readonly EndPart[] | EndText | Inside;
 };
 type LineWidth = {
   /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 2 */
@@ -670,7 +678,7 @@ export type AreaProps<D> = {
   Curve &
   PointerHit &
   Points &
-  TextAtEnds &
+  TextAtEnds<InsideText> &
   Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges. @default false */
     stack?: boolean;

@@ -152,6 +152,9 @@ export const placing = (
 /** By chart root, the boxes of the labels written on it, `on` where one is turned; none while none is written. */
 export const written = new WeakMap<Element, readonly (Rect & { on?: Rect })[]>();
 
+/** By chart root, the boxes of the names inside its stacked areas, which notes keep clear of as well. */
+export const named = new WeakMap<Element, readonly Rect[]>();
+
 /**
  * Writes the labels of a chart's marks as DOM and draws their rules on a canvas. A mark that returns `labels` or `rules` from prepare()
  * returns this with them, as `annotate`; the chart makes one writer of it and hands it those of every shown mark.

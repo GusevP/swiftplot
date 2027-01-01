@@ -1,5 +1,5 @@
 import { context } from '../blank.js';
-import { lead, meets, written, type Rect } from '../labels.js';
+import { lead, meets, named, written, type Rect } from '../labels.js';
 import { pickedRow } from '../marks/hovered.js';
 import { contrast, inkOn, over, overWhite } from '../paint.js';
 import { above } from '../place.js';
@@ -681,7 +681,7 @@ export function noting(list: Keyed[]) {
       const tint = tinting();
       const high = (16 * font.size) / 12;
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
-      const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
+      const taken: Rect[] = [...(written.get(root) ?? []).map(k => k.on ?? k), ...(named.get(root) ?? [])];
 
       const drawn = own.flatMap(n => {
         const axis = n.y2 === undefined ? 'y' : 'y2';
@@ -771,6 +771,7 @@ export function noting(list: Keyed[]) {
       ...laid.axes.flatMap(([, , , at, by]) => [at, by]),
       chart.theme(),
       written.get(root),
+      named.get(root),
       ...chart.marks(),
     ];
     /** Colours the texts again where the marks are lit otherwise than they were, and moves nothing. */
@@ -782,7 +783,9 @@ export function noting(list: Keyed[]) {
       const { children } = layer!;
       said.forEach((s, i) => tint(children[children.length - said.length + i] as HTMLElement, s));
     };
+    const before = chart.painted;
     chart.painted = (...next) => {
+      before?.(...next);
       how = next;
       const laid = !held && said.length && chart.laid();
       // In the paint of a new layout the texts still stand by the old one: update() places them after it.

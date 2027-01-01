@@ -1761,6 +1761,14 @@
       "props": { "data": [1, 2, 3], "text": { "show": false } }
     },
     {
+      "chart": "area",
+      "props": { "data": [1, 2, 3], "stack": true, "text": { "show": "name", "at": "inside" } }
+    },
+    {
+      "chart": "area",
+      "props": { "data": [1, 2, 3], "stack": true, "text": { "show": ["name"], "at": "inside" } }
+    },
+    {
       "chart": "histogram",
       "props": { "data": [1, 2, 2, 3], "navigator": true }
     },
@@ -1929,6 +1937,18 @@
     },
     "line text in words of its own": { "chart": "line", "props": { "data": [1, 2], "text": "Germany" } },
     "area text with a share": { "chart": "area", "props": { "data": [1, 2], "text": ["name", "share"] } },
+    "line text inside": {
+      "chart": "line",
+      "props": { "data": [1, 2], "text": { "at": "inside" } }
+    },
+    "area text of values inside": {
+      "chart": "area",
+      "props": { "data": [1, 2], "stack": true, "text": { "show": "value", "at": "inside" } }
+    },
+    "area text inside with a format": {
+      "chart": "area",
+      "props": { "data": [1, 2], "stack": true, "text": { "at": "inside", "format": { "style": "percent" } } }
+    },
     "line text at a place it does not have": {
       "chart": "line",
       "props": { "data": [1, 2], "text": { "at": "end" } }

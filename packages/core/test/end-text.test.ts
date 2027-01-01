@@ -938,7 +938,7 @@ test.each<[unknown, string]>([
   [{ show: 'share' }, SHOW],
   [{ show: [] }, SHOW],
   [{ show: ['value', 'value'] }, SHOW],
-  [{ at: 'end' }, 'text.at is not an option. Pass show or format.'],
+  [{ at: 'end' }, "text.at takes 'inside', on an areaChart with stack"],
   [{ style: 'percent' }, 'text.style is not an option. Pass show or format.'],
   [{ show: false, only: 'last' }, 'text.only is not an option. Pass show or format.'],
   [{ format: 'x' }, FORMAT],

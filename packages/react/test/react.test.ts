@@ -575,6 +575,29 @@ test('text writes the names at the ends of a LineChart and an AreaChart, takes a
   }
 });
 
+test('text writes the names inside the layers of a stacked AreaChart, keeps the legend whole, and goes to the right end and away on a rerender', () => {
+  const data = [1950, 1986, 2022].map(x => ({ x, a: 9, b: 9 }));
+  const box = { data, x: 'x', y: ['a', 'b'], stack: true, width: 600, height: 300, animate: false };
+  const node = (props: object) => h(components.AreaChart as FunctionComponent<object>, { ...box, ...props });
+  const r = mount(node({ text: { at: 'inside' } }));
+  const seen = () => [
+    [...r.el.querySelectorAll<HTMLElement>('[aria-hidden=true] > div')]
+      .filter(e => e.style.textAlign === 'center')
+      .map(e => e.textContent)
+      .join(),
+    [...r.el.querySelectorAll('[role=button]')].map(e => e.textContent).join(),
+  ];
+  expect(seen()).toEqual(['a,b', 'a,b']);
+  const canvas = r.el.querySelector('canvas');
+  r.rerender(node({ text: { show: ['name'], at: 'inside' } }));
+  expect(seen()).toEqual(['a,b', 'a,b']);
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+  r.rerender(node({ text: true }));
+  expect(seen()).toEqual(['', 'a 9,b 9']);
+  r.rerender(node({}));
+  expect(seen()).toEqual(['', 'a,b']);
+});
+
 test('loupe reaches the chart as a LineChart and a Plot prop, takes new options on a rerender and is gone once left out', () => {
   const data = rows(x => x / 10);
   const corner = { size: [60, 40], place: 'top-left' } as const;

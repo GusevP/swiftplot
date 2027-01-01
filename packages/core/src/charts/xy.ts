@@ -70,6 +70,7 @@ import {
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
 import { registry } from './registry.js';
 import type {
+  AreaProps,
   Axes,
   Base,
   Following,
@@ -133,7 +134,7 @@ type XyProps = Axes &
     radius?: number;
     hoverColor?: string;
     yAxis?: ScatterProps<undefined>['yAxis'];
-    text?: BarProps<undefined>['text'] | LineProps<undefined>['text'];
+    text?: BarProps<undefined>['text'] | AreaProps<undefined>['text'];
     horizontal?: boolean;
     loupe?: LineProps<undefined>['loupe'];
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -552,7 +553,7 @@ export function xy(
     const shaped = checkText?.(name, p.text);
     const pts = checkPoints?.(name, p.points);
     const written =
-      kind === 'line' || kind === 'area' ? registry.text?.(name, p.text, p.locale, memo) : undefined;
+      kind === 'line' || kind === 'area' ? registry.text?.(name, p.text, p.locale, memo, p.stack) : undefined;
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = isBar ? p.color : undefined;
     const group = (boxed ? p.group : undefined) ?? undefined;
@@ -1180,7 +1181,7 @@ export function xy(
         ...(y2 && { y2 }),
         marks:
           under.length || over.length || ends.length || placing
-            ? [...under, ...marks, ...over, ...ends, ...(placing && ys.length ? [placing.mark] : [])]
+            ? [...under, ...marks, ...over, ...ends, ...(placing?.marks ?? [])]
             : marks,
       },
       ...((lying || ay.categories) && { down }),

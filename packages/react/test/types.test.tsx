@@ -758,13 +758,19 @@ test('types: the charts that zoom along x take navigator, true or its height; th
   expectTypeOf(elements).toBeArray();
 });
 
-test('types: LineChart and AreaChart take text, true, a part, a list of them or { show, format }; a scatter takes none', () => {
+test('types: LineChart and AreaChart take text, true, a part, a list of them or { show, format }, and areas the names alone inside; a scatter takes none', () => {
   const elements = [
     <LineChart data={[] as Row[]} y="api" text />,
     <AreaChart data={[] as Row[]} y="api" text="name" />,
     <LineChart data={[] as Row[]} y="api" text={['name', 'value']} />,
     <AreaChart data={[] as Row[]} y="api" text={{ show: 'value', format: v => v.toFixed(1) }} />,
     <LineChart data={[] as Row[]} y="api" text={{ show: false, format: { style: 'percent' } }} />,
+    <AreaChart data={[] as Row[]} y="api" stack text={{ at: 'inside' }} />,
+    <AreaChart data={[] as Row[]} y="api" stack text={{ show: ['name'], at: 'inside' }} />,
+    // @ts-expect-error -- a line has no inside
+    <LineChart data={[] as Row[]} y="api" text={{ at: 'inside' }} />,
+    // @ts-expect-error -- inside a layer the name stands alone
+    <AreaChart data={[] as Row[]} y="api" stack text={{ show: 'value', at: 'inside' }} />,
     // @ts-expect-error -- words of one's own go in rules and zones
     <LineChart data={[] as Row[]} y="api" text="Germany" />,
     // @ts-expect-error -- the names have one place
@@ -782,11 +788,13 @@ test('types: LineChart and AreaChart take text, true, a part, a list of them or 
     | readonly Part[]
     | {
         show?: false | Part | readonly Part[];
+        at?: never;
         format?: ((value: number) => string) | Intl.NumberFormatOptions;
       }
     | undefined;
+  type Inside = { show?: false | 'name' | readonly ['name']; at: 'inside'; format?: never };
   expectTypeOf<LineChartProps<Row[]>['text']>().toEqualTypeOf<Text>();
-  expectTypeOf<AreaChartProps<Row[]>['text']>().toEqualTypeOf<Text>();
+  expectTypeOf<AreaChartProps<Row[]>['text']>().toEqualTypeOf<Text | Inside>();
 });
 
 test('types: BarChart takes text, true, a function of the value and the source or { format, at, rotate, overlap }; a combo takes none', () => {
