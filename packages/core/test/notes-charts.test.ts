@@ -1746,6 +1746,92 @@ describe('a note on a series', () => {
     expect(said()).toHaveLength(1);
   });
 
+  const longRows = rows.flatMap(({ x, a, b }) => [
+    { x, s: 'a', v: a },
+    { x, s: 'b', v: b },
+  ]);
+  const byS = { data: longRows, x: 'x', y: 'v', series: 's' };
+  const dated = longRows.map(r => ({ ...r, x: `2024-01-0${r.x + 1}` }));
+  test.each<
+    [string, Loose, string, { data: { x: unknown }[]; stack?: boolean; horizontal?: boolean }, 'x' | 'y']
+  >([
+    ['bars', bar, 'barChart', byS, 'x'],
+    ['bars by date', bar, 'barChart', { ...byS, data: dated }, 'x'],
+    ['stacked bars', bar, 'barChart', { ...byS, stack: true }, 'x'],
+    ['lying bars', bar, 'barChart', { ...byS, horizontal: true }, 'y'],
+    ['stacked lying bars', bar, 'barChart', { ...byS, horizontal: true, stack: true }, 'y'],
+    ['an area', area, 'areaChart', byS, 'x'],
+    ['stacked areas', area, 'areaChart', { ...byS, stack: true }, 'x'],
+    ['stacked areas by date', area, 'areaChart', { ...byS, stack: true, data: dated }, 'x'],
+    ['a line', line, 'lineChart', byS, 'x'],
+  ])(
+    'of long data on %s it goes where its own series has two rows, and only then',
+    (_, chart, name, props, k) => {
+      const said = warned();
+      const el = host();
+      const { data } = props;
+      // The second row of each x is that of b.
+      const at = data[5]!.x;
+      const notes = ['a', 'b'].map(series => ({ [k]: at, series, text: series, ring: true }));
+      const c = chart(el, { ...roomy, ...props, notes });
+      expect(ringsOf(el)).toHaveLength(2);
+      const twice = { data: [...data, { ...data[5]!, v: 7 }] };
+      c.update(twice);
+      expect(linesOf(el).map(e => e.textContent)).toEqual(['a']);
+      expect(ringsOf(el)).toHaveLength(1);
+      const message = `${name}: notes[1] is not drawn, as b has more than one row at ${k} ${String(at)}`;
+      expect(said()).toEqual([message]);
+      c.update({ data });
+      expect(ringsOf(el)).toHaveLength(2);
+      c.update({ data: [...data, { ...data[5]!, v: null }] });
+      expect(ringsOf(el)).toHaveLength(1);
+      expect(said()).toEqual([message]);
+    },
+  );
+
+  test('says once that it is not drawn through empty data, another feature and a legend that comes and goes', () => {
+    const said = warned();
+    const c = line(host(), { ...FRAME, ...byS, notes: [{ x: 9, ...b, text: 'a' }] });
+    const message = 'lineChart: notes[0] is not drawn, as b has no row at x 9';
+    expect(said()).toEqual([message]);
+    for (const data of [[], null, longRows.filter(r => r.s === 'b')]) {
+      c.update({ data });
+      c.update({ data: longRows });
+    }
+    for (const more of [{ tooltip: false }, { zoom: true }, { notes: null }]) c.update(more);
+    c.update({ notes: [{ x: 9, ...b, text: 'a' }] });
+    expect(said()).toEqual([message]);
+    c.update({ data: [...longRows, { x: 9, s: 'b', v: 15 }] });
+    c.update({ data: longRows, tooltip: true });
+    expect(said()).toEqual([message]);
+    c.update({
+      notes: [
+        { x: 9, ...b, text: 'a' },
+        { x: 8, ...b, text: 'a' },
+      ],
+    });
+    expect(said()).toEqual([message, 'lineChart: notes[1] is not drawn, as b has no row at x 8']);
+    line(host(), { ...FRAME, ...byS, notes: [{ x: 9, ...b, text: 'a' }] });
+    expect(said()).toHaveLength(3);
+  });
+
+  test('takes any string as the series before there are rows, and nothing else', () => {
+    for (const [name, chart, props, k] of [
+      ['lineChart', line, byS, 'x'],
+      ['areaChart', area, byS, 'x'],
+      ['barChart', bar, byS, 'x'],
+      ['barChart', bar, { ...byS, horizontal: true }, 'y'],
+      ['comboChart', combo, { x: 'x', lines: ['a', 'b'] }, 'x'],
+    ] as const)
+      for (const data of [[], null]) {
+        const given = (series: unknown) => () =>
+          chart.spec({ ...props, data, notes: [{ [k]: 1, series, text: 'a' }] });
+        expect(given('later')).not.toThrow();
+        for (const series of [2, true, ['b']])
+          expect(given(series), name).toThrow(`${name}: notes[0].series takes a string`);
+      }
+  });
+
   test('takes the same note by x upright and by y on lying bars, and each form only there', () => {
     const at = (props: object, note: object) => () =>
       bar.spec({ ...props, notes: [{ ...note, ...b, text: 'a' }] });

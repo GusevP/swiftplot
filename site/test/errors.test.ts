@@ -465,6 +465,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     notes: [{ x: 'a', series: 'b', text: 'Peak' }],
   }),
   'notes[0].series takes one of': () => ({ notes: [{ x: 'a', series: 'lost', text: 'Peak' }] }),
+  'notes[0].series takes a string': () => ({ data: [], notes: [{ x: 'a', series: 2, text: 'Peak' }] }),
   'notes[0].series works on lineChart, areaChart, barChart and comboChart alone': () => ({
     notes: [{ x: 1, series: 'b', text: 'Peak' }],
   }),

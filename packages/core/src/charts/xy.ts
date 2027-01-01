@@ -1043,7 +1043,7 @@ export function xy(
       name,
       p.notes,
       {
-        on: !scatter && { ys, text, bars, compare },
+        on: !scatter && { ys, text, assigned, bars, compare },
         ...(lying
           ? { x: valuesOn(x), y: along }
           : {

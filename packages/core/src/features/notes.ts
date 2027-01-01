@@ -184,7 +184,10 @@ export function read(list: unknown, axes?: NoteAxes) {
       fail(!on, '.series works on lineChart, areaChart, barChart and comboChart alone');
       fail(!!values.length, ` takes ${along} beside series, not ${values[0]}`);
       const { ids } = on!;
-      fail(!!ids.length && !ids.includes(n['series'] as string), `.series takes one of ${ids.join(', ')}`);
+      fail(
+        ids.length ? !ids.includes(n['series'] as string) : typeof n['series'] !== 'string',
+        `.series takes ${ids.length ? `one of ${ids.join(', ')}` : 'a string'}`,
+      );
     } else if (layered) {
       fail(!on!.lone, ` takes ${along === 'x' ? 'one of y and y2' : 'x'}, or series`);
       n['series'] = on!.ids[0];
@@ -655,18 +658,19 @@ export function laying() {
 /** The feature of notes(), and what gives it another list, both of notes that are checked. */
 export function noting(list: Keyed[]) {
   const live = new Set<() => void>();
+  // Outlasts the core chart, which an update can build again, and the ids of the notes, which data without rows drops.
+  const told = new Set<symbol | string | undefined>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     const shut = unwritten(chart);
     let own: Note[] = [];
-    const told = new Set<symbol>();
     const take = () => {
       // One set away and back within a change is still the note its button waits for.
       const others = shut.notes().filter(b => !own.some(n => n.id === b.id));
       own = follow(overs.get(chart) ?? list, [...own, ...others]);
-      for (const { id, lost } of own)
-        if (lost && !told.has(id)) {
-          told.add(id);
+      for (const { id, key, lost } of own)
+        if (lost && !told.has(id) && !told.has(key)) {
+          told.add(id).add(key);
           console.warn(lost);
         }
     };

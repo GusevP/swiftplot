@@ -229,7 +229,7 @@ type SeriesNote = OnSeries & {
 };
 /** The same on lying bars, whose rows stand along y. */
 type LyingNote = OnSeries & {
-  /** The category or the date of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once. */
+  /** The category or the date of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once. It is for bars with `horizontal`, and `x` for upright ones: the chart and the schema refuse the other of the two, the types take both. */
   y: XValue;
   x?: never;
 };

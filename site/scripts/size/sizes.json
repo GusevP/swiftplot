@@ -11,7 +11,7 @@
   "geometry": 86.5,
   "heatmap-chart": 54,
   "histogram-chart": 62.5,
-  "line-all": 119,
+  "line-all": 119.1,
   "line-bar-charts": 89.2,
   "line-chart": 81.1,
   "line-navigator": 85.4,
@@ -34,6 +34,6 @@
   "vue-line-chart": 84.1,
   "vue-plot": 43.9,
   "cdn/swiftplot.charts.global.js": 157.1,
-  "cdn/swiftplot.charts.js": 157,
-  "cdn/swiftplot.js": 105.4
+  "cdn/swiftplot.charts.js": 157.1,
+  "cdn/swiftplot.js": 105.5
 }
