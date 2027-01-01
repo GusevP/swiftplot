@@ -11,8 +11,8 @@ type SeriesRead = {
   ys: readonly Series[];
   /** Whether a series' row has a value of its own that its axis can plot. */
   text: { valued: (id: string, row: number) => boolean };
-  /** The series as read: laid out as long bars or a stack, one has a single row at each x, the last of several. */
-  assigned: { ys: readonly Series[] };
+  /** The series as read, where they are drawn laid out: one row at each x, the last of several. False where they are not. */
+  unlaid: readonly Series[] | false;
   /** What stands in each slot of bars. */
   bars: { slots: ArrayLike<number> } | undefined;
   /** Given on a chart whose earlier series is there only while it has rows. */
@@ -22,19 +22,19 @@ type SeriesRead = {
 export type ChartAxes = Pick<NoteAxes, 'x' | 'y' | 'y2'> & { on?: SeriesRead | false };
 
 /** A note's row in its series, or why it has none. */
-const rowOn = (n: Keyed, axes: ChartAxes, { ys, text, assigned, bars }: SeriesRead, what: string) => {
+const rowOn = (n: Keyed, axes: ChartAxes, { ys, text, unlaid, bars }: SeriesRead, what: string) => {
   const along = alongOf(axes);
   const at = axes[along].at(n[along]);
   const xOf = (list: readonly Series[]) => list.find(r => r.name === n.series)?.x ?? [];
   const x = xOf(ys);
-  const own = xOf(assigned.ys);
+  const own = xOf(unlaid || []);
   const value = bars ? bars.slots[at] : at;
   const row = upTo(x, at) - 1;
-  const { indexOf, lastIndexOf } = Array.prototype;
+  const { indexOf } = Array.prototype;
   const why =
     x[row] !== at
       ? 'no row'
-      : x[row - 1] === at || indexOf.call(own, value) !== lastIndexOf.call(own, value)
+      : x[row - 1] === at || indexOf.call(own, value, indexOf.call(own, value) + 1) > 0
         ? 'more than one row'
         : !text.valued(n.series!, row) && 'no value';
   const lost = why && `${what} is not drawn, as ${n.series} has ${why} at ${along} ${String(n[along])}`;

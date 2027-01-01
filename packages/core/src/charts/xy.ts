@@ -598,11 +598,12 @@ export function xy(
           )
         : undefined;
     if (compare && s.length) checkCompared!(name, assigned);
+    const aligns = stacked && p.series !== undefined;
     const drawnRows: Placed[] =
       bars?.ys ??
       (scatter ? assigned.ys : undefined) ??
       memo('sorted', [assigned, stacked, combo], () =>
-        stacked && p.series !== undefined ? aligned(assigned.ys) : sorted(assigned.ys, combo),
+        aligns ? aligned(assigned.ys) : sorted(assigned.ys, combo),
       );
     const only = drawnRows[0];
     const cmp =
@@ -1043,7 +1044,7 @@ export function xy(
       name,
       p.notes,
       {
-        on: !scatter && { ys, text, assigned, bars, compare },
+        on: !scatter && { ys, text, unlaid: (!!bars || aligns) && assigned.ys, bars, compare },
         ...(lying
           ? { x: valuesOn(x), y: along }
           : {

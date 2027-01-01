@@ -1682,6 +1682,34 @@ describe('a note on a series', () => {
     ['a category lying bars do not have', bar, 'barChart', lie, { y: 'z' }, 'no row', 'y z'],
     ['NaN', line, 'lineChart', two, { x: Number.NaN }, 'no row', 'x NaN'],
     ['two rows', line, 'lineChart', { ...two, data: [...rows, rows[2]] }, { x: 2 }, more, 'x 2'],
+    ['two rows out of order', line, 'lineChart', { ...two, data: [rows[2], ...rows] }, { x: 2 }, more, 'x 2'],
+    [
+      'two rows of a stack',
+      area,
+      'areaChart',
+      { ...two, data: [...rows, rows[2]], stack: true },
+      { x: 2 },
+      more,
+      'x 2',
+    ],
+    [
+      'two rows of a combo',
+      combo,
+      'comboChart',
+      { data: [...rows, rows[2]], x: 'x', bars: 'a', lines: 'b' },
+      { x: 2 },
+      more,
+      'x 2',
+    ],
+    [
+      'two rows of a compare',
+      line,
+      'lineChart',
+      { data: [...daily, daily[3]], x: 'd', y: 'b', compare: { days: 2 } },
+      { x: '2024-01-04' },
+      more,
+      'x 2024-01-04',
+    ],
     ['two bars', bar, 'barChart', { ...cats, data: [...named, named[2]] }, { x: 'r' }, more, 'x r'],
     ['a null', line, 'lineChart', { ...two, data: holed }, { x: 2 }, 'no value', 'x 2'],
     [
@@ -1788,6 +1816,28 @@ describe('a note on a series', () => {
       expect(said()).toEqual([message]);
     },
   );
+
+  test('finds its row without a search through them all where they are in order', () => {
+    const searches = [vi.spyOn(Array.prototype, 'indexOf'), vi.spyOn(Array.prototype, 'lastIndexOf')];
+    onTestFinished(() => searches.forEach(s => s.mockRestore()));
+    const searched = (chart: Loose, props: object, x: unknown) => {
+      for (const s of searches) s.mockClear();
+      chart.spec({ ...props, notes: [{ x, ...b, text: 'a' }] });
+      return searches.some(s => s.mock.contexts.some(c => ArrayBuffer.isView(c)));
+    };
+    for (const [chart, props, x] of [
+      [line, two, 0],
+      [line, { ...two, data: rows.toReversed() }, 0],
+      [line, byS, 0],
+      [line, { data: daily, x: 'd', y: 'b', compare: { days: 2 } }, '2024-01-04'],
+      [area, byS, 0],
+      [area, { ...two, stack: true }, 0],
+      [combo, { data: rows, x: 'x', bars: 'a', lines: 'b' }, 0],
+    ] as const)
+      expect(searched(chart, props, x)).toBe(false);
+    // The rows of a stack of long data are laid out, so there it does search.
+    expect(searched(area, { ...byS, stack: true }, 0)).toBe(true);
+  });
 
   test('says once that it is not drawn through empty data, another feature and a legend that comes and goes', () => {
     const said = warned();
