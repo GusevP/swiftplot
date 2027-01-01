@@ -1,3 +1,4 @@
+import { wholes } from '../scales/ticked.js';
 import { calendar, type Calendar } from '../zone.js';
 import type { Col } from '../types.js';
 
@@ -33,8 +34,25 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 
 const missing = (v: unknown) => v == null || v === '' || (typeof v === 'number' && !Number.isFinite(v));
 
-// The engine's own search takes under half the time of a loop here.
-const infinite = (c: Float64Array) => c.includes(Infinity) || c.includes(-Infinity);
+/** Notes in `wholes` what it reads, which saves isWhole() a pass of its own over every series. */
+function infinite(c: Col): boolean {
+  let whole: boolean | undefined;
+  for (let i = 0; i < c.length; i++) {
+    const v = c[i]!;
+    if (Math.floor(v) === v) {
+      if (Math.abs(v) === Infinity) return true;
+      whole = true;
+    } else if (!Number.isNaN(v)) {
+      whole = false;
+      break;
+    }
+  }
+  wholes.set(c, whole);
+  // The engine's own search takes under half the time of a loop here.
+  return (
+    whole === false && ((c as Float64Array).includes(Infinity) || (c as Float64Array).includes(-Infinity))
+  );
+}
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
@@ -214,11 +232,12 @@ function make<R>(
       const clock = () => (c0 ??= calendar(zone?.timeZone ?? zone?.utc ?? true));
       const [zone0, hit] = (typeof field === 'string' && cache.get(field)) || [];
       if (hit && (zone0 === '' || zone0 === clock().zone)) return hit;
-      const own = typeof field === 'string' ? borrow(field) : undefined;
-      const usable = own && !infinite(own as Float64Array);
-      const c: Column = usable
-        ? { kind: 'number', values: fresh ? (own as Float64Array).subarray(0) : own }
-        : convert(field, reader(field), length, scan, clock);
+      const lent = typeof field === 'string' ? borrow(field) : undefined;
+      const own = fresh ? (lent as Float64Array | undefined)?.subarray(0) : lent;
+      const c: Column =
+        own && !infinite(own)
+          ? { kind: 'number', values: own }
+          : convert(field, reader(field), length, scan, clock);
       // an accessor is often a new inline function on each update, so caching it by identity would leak
       // A column of numbers or text reads the same in every zone, kept under ''; one of dates, for the last zone only.
       if (typeof field === 'string') cache.set(field, [c.kind === 'time' ? clock().zone : '', c]);

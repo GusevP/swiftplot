@@ -138,13 +138,21 @@ function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
 export const ending = (axis: Axis, tickEnd: number): Axis =>
   ({ ...axis, domain: ['nice', tickEnd], tickEnd, scale: stepped }) as Axis;
 
+/** Of each column a chart borrows from its data, as last read: whether it is whole, undefined with no finite value. */
+export const wholes = new WeakMap<NullableCol, boolean | undefined>();
+
 /** Whether `cols` hold a finite value and no fraction. */
 export function isWhole(cols: readonly NullableCol[]): boolean {
   let any = false;
-  for (const c of new Set(cols))
-    for (let i = 0; i < c.length; i++)
-      if (Number.isInteger(c[i])) any = true;
-      else if (Number.isFinite(c[i])) return false;
+  for (const c of new Set(cols)) {
+    const whole = wholes.get(c);
+    if (whole === false) return false;
+    if (whole) any = true;
+    else
+      for (let i = 0; i < c.length; i++)
+        if (Number.isInteger(c[i])) any = true;
+        else if (Number.isFinite(c[i])) return false;
+  }
   return any;
 }
 

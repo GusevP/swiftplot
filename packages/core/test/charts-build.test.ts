@@ -2607,6 +2607,46 @@ test('whole numbers are looked for on each axis apart, with error bars, in stack
   expect(whole(histogramChart, { data: [5, 5], x: undefined, cumulative: 'share' }, 'y')).toBe(false);
 });
 
+test('whole numbers are found in borrowed columns, beside one with no value or an infinity, and again once written in place', () => {
+  const nans = new Float64Array(3).fill(Number.NaN);
+  const parted = (v: ArrayLike<number>, w?: ArrayLike<number>) =>
+    tickedBy(lineChart, {
+      data: { n: Float64Array.of(0, 1, 2), v, ...(w && { w }) },
+      x: 'n',
+      y: w ? ['v', 'w'] : 'v',
+      fill: false,
+    })
+      .ticks('y')
+      .some(t => !Number.isInteger(t));
+  for (const v of [Float64Array.of(0, 1, 2), Float32Array.of(0, NaN, 2), Int32Array.of(0, 1, 2)]) {
+    expect(parted(v)).toBe(false);
+    expect([parted(v, nans), parted(nans, v)]).toEqual([false, false]);
+    expect([parted(v, Float64Array.of(0, 0.5, 2)), parted(Float64Array.of(NaN, 2, 1.5), v)]).toEqual([
+      true,
+      true,
+    ]);
+  }
+  expect(parted(nans)).toBe(true);
+  for (const end of [Infinity, -Infinity]) {
+    expect([parted(Float64Array.of(end, 0, 2)), parted(Float64Array.of(0, 2, end))]).toEqual([false, false]);
+    expect([parted(Float64Array.of(end, 0.5, 2)), parted(Float64Array.of(0.5, 2, end))]).toEqual([
+      true,
+      true,
+    ]);
+  }
+
+  const v = Float64Array.of(0, 1, 2);
+  const data = { n: Float64Array.of(0, 1, 2), v };
+  const { c, ticks } = tickedBy(lineChart, { data, x: 'n', y: 'v', fill: false });
+  expect(ticks('y')).toEqual([0, 1, 2]);
+  v[1] = 0.5;
+  c.update({ data, dataVersion: 1 });
+  expect(ticks('y').every(Number.isInteger)).toBe(false);
+  v[1] = 1;
+  c.update({ data: { ...data } });
+  expect(ticks('y')).toEqual([0, 1, 2]);
+});
+
 test('whole values in percent are ticked at whole numbers too, and hidden series count', () => {
   const data = [0, 1, 1].map((v, i) => ({ c: `c${i}`, v, w: v / 2 }));
   const yAxis = { format: { style: 'percent' } };
