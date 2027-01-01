@@ -775,7 +775,8 @@ this page, and give it to `plot()`.
 Some data needs shaping before a mark takes it. These plain functions do it, and those that take columns of values read
 a `null` there as `NaN`:
 
-- `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`.
+- `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`. `bin(values)` picks the bins
+  itself: at most 50, with round edges such as 0, 20 and 40, and at least 1 wide on whole numbers.
 - `cumulate(values)` gives the running total of a column in its order, `NaN` adding zero; given as its second argument a
   `Float64Array` at least as long as the first, it fills that and returns it.
 - `stack([a, b, c])` gives each series the `y1` and `y2` of its layer. To stack series that a legend can hide, give

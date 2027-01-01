@@ -66,7 +66,7 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Margin, Room, Span, View } from '../src/types.js';
+import type { GlLayer, Margin, NullableCol, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
 import { columns, hull, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
@@ -2793,9 +2793,95 @@ test('bin counts values into equal bins, the largest value included', () => {
     y1: [0, 0],
     y2: [5, 5],
   });
-  expect([...bin([1, 2, 3, 4, 5, 6, 7, 8]).y2]).toEqual([2, 2, 2, 2]);
   expect([...bin([0, 1, 2, 3, 10], 2.4).y2]).toEqual([4, 1]);
   expect([...bin([0, 1, 2, 3, 10], 0).y2]).toEqual([5]);
+});
+
+const edgesOf = ({ x1, x2 }: ReturnType<typeof bin>) => [...x1.subarray(0, 1), ...x2];
+const multiplesOf = (step: number, n: number) => Array.from({ length: n + 1 }, (_, i) => i * step);
+const from = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+
+test('bin with no bins given puts its edges at round values', () => {
+  const tenths = from(1, 7).map(v => v / 10);
+  for (const [values, edges, counts] of [
+    [
+      [1, 2, 2, 3],
+      [1, 2, 3, 4],
+      [1, 2, 1],
+    ],
+    [from(0, 50), [0, 20, 40, 60], [20, 20, 11]],
+    [from(1, 101), [0, 50, 100, 150], [49, 50, 2]],
+    [from(1, 1000), multiplesOf(100, 11), [99, ...Array<number>(9).fill(100), 1]],
+    [tenths, [0, 0.5, 1], [4, 3]],
+    [from(-50, -3).map(v => v / 10), [-6, -4, -2, 0], [10, 20, 18]],
+    [from(1, 100).map(v => (v % 5 ? 0 : v)), [0, 20, 40, 60, 80, 100, 120], [83, 4, 4, 4, 4, 1]],
+    [
+      [1e-20, 2e-20, 3e-20],
+      [0, 2e-20, 4e-20],
+      [1, 2],
+    ],
+    [
+      [1e300, 2e300, 3e300],
+      [0, 2e300, 4e300],
+      [1, 2],
+    ],
+    [[5, 5, 5], [5, 6], [3]],
+    [[-0], [0, 1], [1]],
+    [
+      [1, NaN, 2, null, 2, Infinity, 3],
+      [1, 2, 3, 4],
+      [1, 2, 1],
+    ],
+  ] as [NullableCol, number[], number[]][]) {
+    const bins = bin(values);
+    expect(edgesOf(bins)).toEqual(edges);
+    expect([...bins.y2]).toEqual(counts);
+  }
+  // 0.3 / 0.05 is under 6 in floats, and 0.05 * 7 is over 0.35.
+  const fine = bin(Array.from({ length: 4001 }, (_, i) => 0.3 + (i % 401) / 1000));
+  expect(edgesOf(fine)).toEqual([0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]);
+});
+
+test('bin with no bins given has 50 at most, however far one value is out, and loses none', () => {
+  const far = bin([...from(0, 99), 100_000]);
+  expect(edgesOf(far)).toEqual(multiplesOf(5000, 21));
+  expect([far.y2[0], far.y2[20]]).toEqual([100, 1]);
+  const even = bin(Float64Array.from({ length: 200_000 }, (_, i) => i % 51));
+  expect(edgesOf(even)).toEqual(multiplesOf(2, 26));
+  const filled = bin(Float64Array.from({ length: 200_000 }, (_, i) => i % 50));
+  expect(edgesOf(filled)).toEqual(from(0, 50));
+});
+
+test('bin falls back to equal parts where no round step can be added, and counts every value', () => {
+  for (const values of [
+    [1e16, 1e16 + 2],
+    [0, Number.MAX_VALUE],
+    [-Number.MAX_VALUE, Number.MAX_VALUE],
+    [5e-324, 1e-323],
+    [1, 1 + Number.EPSILON],
+  ]) {
+    const bins = bin(values);
+    expect(bins).toEqual(bin(values, 2));
+    expect(bins.y2[0]! + bins.y2[1]!).toBe(2);
+  }
+  expect(bin([2.5, 2.5])).toEqual(bin([2.5, 2.5], 2));
+  expect(bin([1e16])).toEqual(bin([1e16], 1));
+  for (const none of [[], [NaN, null]])
+    expect(plain(bin(none))).toEqual({ x1: [0], x2: [1], y1: [0], y2: [0] });
+});
+
+test('bin with no bins given reads the same quartiles in any order of the rows', () => {
+  const sorted = Float64Array.from({ length: 20_001 }, (_, i) => Math.tan(((i + 0.5) / 20_001 - 0.5) * 3));
+  const shuffled = sorted.map((_, i) => sorted[(i * 7919) % sorted.length]!);
+  const halves = Float64Array.from({ length: 20_000 }, (_, i) => (i % 2) * 100);
+  const { q1, q3 } = fiveNumbers([sorted]);
+  const width = (2 * (q3[0]! - q1[0]!)) / Math.cbrt(sorted.length);
+  const binned = bin(sorted);
+  const [a, b] = edgesOf(binned) as [number, number];
+  expect(b - a).toBeGreaterThanOrEqual(width);
+  for (const values of [shuffled, sorted.toReversed(), Array.from(shuffled).flatMap(v => [v, null])])
+    expect(bin(values)).toEqual(binned);
+  expect(bin(halves)).toEqual(bin(halves.toSorted()));
 });
 
 test('bin ignores NaN and infinite values, and copes with a constant or a huge extent', () => {

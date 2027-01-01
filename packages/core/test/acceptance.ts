@@ -95,7 +95,7 @@ const COUNTED = [
     { ...shown, data: counts, x: 'x', lines: 'v', y2Lines: 'w' },
     ['xAxis', 'yAxis', 'y2Axis'],
   ],
-  ['histogram', 'histogram', { ...shown, data: [0, 1, 1, 2] }, ['xAxis', 'yAxis']],
+  ['histogram', 'histogram', { ...shown, data: [0, 1, 1, 1] }, ['xAxis', 'yAxis']],
   ['boxPlot', 'boxPlot', { ...counted, x: 'c' }, ['yAxis']],
   [
     'candlestick',
@@ -130,7 +130,9 @@ export const SPECIMENS_14: readonly Specimen[] = [
   ...(['integer', 'maxTicks'] as const).flatMap(option =>
     COUNTED.map(([kind, name, p, axes]): Specimen => {
       const axis = { [option]: option === 'integer' ? true : 3 };
-      return [kind, `${name} ${option}`, { ...p, ...Object.fromEntries(axes.map(a => [a, axis])) }, p];
+      // A histogram's counts are whole unless told otherwise.
+      const without = name === 'histogram' && option === 'integer' ? { ...p, yAxis: { integer: false } } : p;
+      return [kind, `${name} ${option}`, { ...p, ...Object.fromEntries(axes.map(a => [a, axis])) }, without];
     }),
   ),
 ];
@@ -151,7 +153,7 @@ const BASES = {
     series: 's',
   },
   combo: { ...shown, data: rows, x: 'x', lines: 'a', bars: 'b' },
-  histogram: { ...shown, data: [1, 2, 2, 3, 3, 3, 4, 4, 5] },
+  histogram: { ...shown, data: [1, 2, 2, 3, 3, 3, 4, 4, 5], bins: 5 },
   boxPlot: {
     ...shown,
     data: ['p', 'q', 'r'].flatMap(g => [1, 2, 3, 4, 5].map(v => ({ g, v }))),

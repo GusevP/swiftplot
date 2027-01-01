@@ -3941,7 +3941,7 @@ const LINEAR: [string, Loose, readonly (typeof AXES)[number][], (low: number, to
     AXES,
     (...v) => ({ data: upTo(...v), x: 'n', lines: 'v', y2Lines: 'w' }),
   ],
-  ['histogramChart', histogramChart as never, ['x'], (...v) => ({ data: upTo(...v).map(r => r.v) })],
+  ['histogramChart', histogramChart as never, ['x'], (...v) => ({ data: upTo(...v).map(r => r.v), bins: 3 })],
   ['histogramChart', histogramChart as never, ['y'], (low, top) => ({ data: Array(top).fill(low) })],
   ['boxPlotChart', boxPlotChart as never, ['y'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v' })],
   [

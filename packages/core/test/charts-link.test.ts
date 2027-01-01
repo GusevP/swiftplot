@@ -2637,6 +2637,7 @@ test("the loupe by the nearest point writes a scatter's y category, a scatter's 
     const [range, said, text] = read(
       histogramChart.spec({
         data: [1, 3, 5, 5, 5, 7, 9],
+        bins: 4,
         cumulative,
         yAxis: cumulative ? undefined : { valueFormat: v => `${v} pages` },
         ...BOX,

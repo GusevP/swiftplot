@@ -50,7 +50,10 @@ function edgeDigits({ x1, x2 }: Bins) {
 /** In full past the 20 decimals all engines take. */
 function edgeFormat(digits: number, locale: Base['locale']) {
   if (digits > 20) return numberText(locale);
-  const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], { maximumFractionDigits: digits });
+  const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], {
+    maximumFractionDigits: digits,
+    ...(locale === undefined && { useGrouping: false }),
+  });
   return (v: number) => f.format(v);
 }
 
@@ -98,6 +101,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     picked && p.cumulative ? memo('cumulative', [picked], () => cumulate(picked.bins.y2)) : undefined;
   const total = running?.at(-1) || 1;
   const heights = running && share ? memo('share', [running], () => running.map(v => v / total)) : running;
+  const whole = p.yAxis?.integer ?? (!share && !['step', 'ticks'].some(k => given(p.yAxis ?? {}, k)));
   const number = numbersIn(p.locale);
   const shares =
     p.locale && new Intl.NumberFormat(p.locale as string[], { style: 'percent', maximumFractionDigits: 2 });
@@ -153,7 +157,10 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
       ...sizeOf(p),
       theme,
       x: linear(p.xAxis, picked?.label ?? ''),
-      y: linear(p.yAxis, picked ? (running ? `cumulative ${share ? 'share' : 'count'}` : 'count') : ''),
+      y: linear(
+        { ...p.yAxis, integer: whole },
+        picked ? (running ? `cumulative ${share ? 'share' : 'count'}` : 'count') : '',
+      ),
       marks: picked
         ? [
             bar({

@@ -3390,6 +3390,52 @@ test('histogramChart errors name the chart, the fields and the prop to pass', ()
     );
 });
 
+test('histogramChart with no bins given has round edges, whole counts and no comma, and follows new data', () => {
+  const ticks: { y: number[] } = { y: [] };
+  const props = { ...BOX, height: 300, table: true, data: [1000, 1001, 1001, 1002] };
+  const el = host();
+  const c = histogramChart(el, {
+    ...props,
+    onLayout: l => (ticks.y = l.y!.ticks.map(t => t.value)),
+  });
+  const whole = () => ticks.y.every(Number.isInteger);
+  const cells = () => {
+    viewData(el).click();
+    const { body } = dataOf(el)!;
+    viewData(el).click();
+    return body;
+  };
+  expect(whole()).toBe(true);
+  expect(cells()).toEqual([
+    ['1000 – 1001', '1'],
+    ['1001 – 1002', '2'],
+    ['1002 – 1003', '1'],
+  ]);
+  hover(el, 50, 200);
+  expect(tipRows(el)).toEqual(['1001 – 1002 · count: 2']);
+  c.update({ yAxis: { integer: false } });
+  expect(whole()).toBe(false);
+  c.update({ yAxis: { step: 0.5 } });
+  expect(whole()).toBe(false);
+  c.update({ yAxis: { ticks: [0.5, 2] } });
+  expect(ticks.y).toEqual([0.5, 2]);
+  c.update({ yAxis: undefined, cumulative: 'share' });
+  expect(whole()).toBe(false);
+  c.update({ cumulative: true });
+  expect(whole()).toBe(true);
+  expect(cells().map(r => r.slice(0, 2))).toEqual([
+    ['< 1001', '1'],
+    ['< 1002', '3'],
+    ['≤ 1003', '4'],
+  ]);
+  c.update({ cumulative: undefined, data: [0.1, 0.2, 0.6] });
+  expect(cells().map(r => r[0])).toEqual(['0 – 0.5', '0.5 – 1']);
+  c.update({ data: [1000, 1001, 1001, 1002], locale: 'de-DE' });
+  expect(cells()[0]![0]).toBe('1.000 – 1.001');
+  c.update({ bins: 2, locale: undefined });
+  expect(cells().map(r => r[0])).toEqual(['1000 – 1001', '1001 – 1002']);
+});
+
 test('histogramChart sends nothing for an identical update, with edges made inline, and redraws what changed', () => {
   const data = new Float64Array([0.5, 1.5, 1.5]);
   const props = (to = 2) => ({ ...BOX, data, bins: [0, 1, to] });

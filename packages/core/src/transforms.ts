@@ -1,3 +1,4 @@
+import { niceStep } from './scale.js';
 import type { Col, NullableCol, Span } from './types.js';
 
 /**
@@ -18,11 +19,97 @@ export function binOf(edges: Col, v: number) {
   return at < n ? at : -1;
 }
 
+/** A quantile of n values, `at` giving the one at a place in their order. */
+function quantile(n: number, p: number, at: (i: number) => number) {
+  const place = (n - 1) * p;
+  const [a, b, t] = [at(Math.floor(place)), at(Math.ceil(place)), place % 1];
+  // The difference overflows for huge values of opposite sign; the weighted sum does not.
+  return Number.isFinite(b - a) ? a + (b - a) * t : a * (1 - t) + b * t;
+}
+
+/** Puts the value that sorting v from `left` to `right` would put at k there, the smaller ones before it. */
+function select(v: Float64Array, k: number, left: number, right = v.length - 1) {
+  while (left < right) {
+    const n = right - left + 1;
+    if (n > 600) {
+      // Floyd and Rivest: a sample round k, put in order first, makes v[k] a pivot that leaves little over.
+      const part = (k - left + 1) / n;
+      const s = n ** (2 / 3) / 2;
+      const off = Math.sqrt(Math.log(n) * s * (1 - s / n)) * (part < 0.5 ? -0.5 : 0.5);
+      const from = Math.floor(k - part * s + off);
+      const to = Math.floor(k + (1 - part) * s + off);
+      select(v, k, Math.max(left, Math.min(from, k)), Math.min(right, Math.max(to, k)));
+    }
+    const pivot = v[k]!;
+    let i = left;
+    let j = right;
+    while (i <= j) {
+      while (v[i]! < pivot) i++;
+      while (v[j]! > pivot) j--;
+      if (i > j) break;
+      const held = v[i]!;
+      v[i++] = v[j]!;
+      v[j--] = held;
+    }
+    if (j < k) left = i;
+    if (k < i) right = j;
+  }
+}
+
+const sturges = (n: number) => Math.ceil(Math.log2(n || 1)) + 1;
+
+const MOST_BINS = 50;
+
+/** Edges at multiples of a step of 1, 2 or 5, by the rule of Freedman and Diaconis; none where no such step fits. */
+function roundEdges(values: NullableCol, n: number, lo: number, hi: number) {
+  const v = new Float64Array(n);
+  let whole = true;
+  for (let i = 0, k = 0; i < values.length; i++) {
+    const value = values[i]!;
+    if (!Number.isFinite(value)) continue;
+    v[k++] = value;
+    whole &&= Number.isInteger(value);
+  }
+  let placed = 0;
+  const at = (i: number) => {
+    if (i >= placed) {
+      select(v, i, placed);
+      placed = i + 1;
+    }
+    return v[i]!;
+  };
+  const q1 = quantile(n, 0.25, at);
+  const width = (2 * (quantile(n, 0.75, at) - q1)) / Math.cbrt(n) || (hi - lo) / sturges(n);
+  // Less a hair, or a width of 0.2 computed a rounding step too large would take a step of 0.5.
+  let step = niceStep(Math.max(width, (hi - lo) / MOST_BINS, whole ? 1 : 0) * (1 - 1e-9), 1);
+  for (; step > 0 && step < Infinity; step = niceStep(step * 1.5, 1)) {
+    const e = Math.floor(Math.log10(step) + 1e-9);
+    const k = Math.round(step / 10 ** e);
+    // Read as a decimal, as 3 * 0.1 is not 0.3.
+    const edge = (i: number) => +`${i * k}e${e}`;
+    let first = Math.round(lo / step);
+    let last = Math.round(hi / step);
+    if (edge(first) > lo) first--;
+    // The last bin holds its upper edge, which would be a second whole number in it.
+    if (whole ? edge(last) <= hi : edge(last) < hi) last++;
+    if (last - first > MOST_BINS) continue;
+    const edges = Float64Array.from({ length: last - first + 1 }, (_, i) => edge(first + i));
+    const sound =
+      Number.isSafeInteger(first * k) &&
+      Number.isSafeInteger(last * k) &&
+      edges[0]! <= lo &&
+      edges.at(-1)! >= hi &&
+      edges.every((x, i) => Number.isFinite(x) && (!i || x > edges[i - 1]!));
+    return sound ? edges : undefined;
+  }
+  return undefined;
+}
+
 /**
  * Counts values per bin, as the bounds of one bar per bin. A bin holds its lower edge and the last bin
  * also its upper one; NaN, infinite values and values outside the edges are not counted.
  * @param values The values to count.
- * @param by The bin edges in ascending order, or how many equal bins span the finite values, rounded and at least 1; Sturges' rule when left out.
+ * @param by The bin edges in ascending order, or how many equal bins span the finite values, rounded and at least 1. Left out, at most 50 bins with edges at multiples of 1, 2 or 5 times a power of ten, as wide as the spread and the number of values ask for, and at least 1 wide on whole numbers; values no such edges hold get equal bins.
  */
 export function bin(values: NullableCol, by?: number | Col) {
   let edges: Float64Array;
@@ -38,16 +125,22 @@ export function bin(values: NullableCol, by?: number | Col) {
       if (v < lo) lo = v;
       if (v > hi) hi = v;
     }
+    const round =
+      by === undefined && finite && (lo < hi || Number.isInteger(lo))
+        ? roundEdges(values, finite, lo, hi)
+        : undefined;
     if (!finite) [lo, hi] = [0, 1];
     if (lo === hi) {
       const pad = Math.abs(lo) / 2 || 0.5;
       lo = Math.max(lo - pad, -Number.MAX_VALUE);
       hi = Math.min(hi + pad, Number.MAX_VALUE);
     }
-    const wanted = by ?? Math.ceil(Math.log2(finite || 1)) + 1;
+    const wanted = by ?? sturges(finite);
     const count = Number.isFinite(wanted) ? Math.max(1, Math.round(wanted)) : 1;
-    // Weighted, not lo + (hi - lo) * t: that overflows for a huge extent and can miss hi by a rounding step.
-    edges = Float64Array.from({ length: count + 1 }, (_, i) => lo * (1 - i / count) + hi * (i / count));
+    edges =
+      round ??
+      // Weighted, not lo + (hi - lo) * t: that overflows for a huge extent and can miss hi by a rounding step.
+      Float64Array.from({ length: count + 1 }, (_, i) => lo * (1 - i / count) + hi * (i / count));
   }
   const n = Math.max(edges.length - 1, 0);
   const y2 = new Float64Array(n);
@@ -141,16 +234,11 @@ export function fiveNumbers(groups: NullableCol[]) {
       if (Number.isFinite(finite[n])) n++;
     }
     const v = finite.subarray(0, n).sort();
-    const quantile = (p: number) => {
-      const at = (v.length - 1) * p;
-      const [a, b, t] = [v[Math.floor(at)]!, v[Math.ceil(at)]!, at % 1];
-      // The difference overflows for huge values of opposite sign; the weighted sum does not.
-      return Number.isFinite(b - a) ? a + (b - a) * t : a * (1 - t) + b * t;
-    };
+    const at = (i: number) => v[i] ?? NaN;
     min[g] = v[0] ?? NaN;
-    q1[g] = quantile(0.25);
-    median[g] = quantile(0.5);
-    q3[g] = quantile(0.75);
+    q1[g] = quantile(n, 0.25, at);
+    median[g] = quantile(n, 0.5, at);
+    q3[g] = quantile(n, 0.75, at);
     max[g] = v.at(-1) ?? NaN;
   });
   return { min, q1, median, q3, max };

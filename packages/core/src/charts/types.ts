@@ -30,7 +30,7 @@ type AxisProps = {
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it. */
   step?: number;
-  /** No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. @default false */
+  /** No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given. @default false */
   integer?: boolean;
   /** At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it. */
   maxTicks?: number;
@@ -357,7 +357,7 @@ export type Base = {
    * The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip
    * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on
    * ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as
-   * `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the
+   * `String` writes them, other numbers as in 'en-US', bin edges without its commas, and dates with English month names on ticks and in the
    * tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];
@@ -984,7 +984,7 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
         : [D] extends [Record<string, ArrayLike<unknown>>]
           ? HistogramColumnProps<D>
           : LooseHistogramProps) & {
-    /** How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order; Sturges' rule when left out. */
+    /** How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order. Left out, at most 50 bins with round edges, such as multiples of 5 or 0.2, as wide as the spread and the number of values ask for, and at least 1 wide on whole numbers. */
     bins?: number | Col;
     /** Each bar holds every value up to its bin's upper edge: `true` for the count, `'share'` for the share of all values counted, from 0 to 1. @default false */
     cumulative?: boolean | 'share';
