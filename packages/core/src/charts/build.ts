@@ -11,6 +11,7 @@ import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { kindsOf, preset } from '../features/kinds.js';
 import { legendOf } from '../features/legend.js';
 import type { LinkedOptions } from '../features/linked.js';
+import type { NoteAxes } from '../features/notes.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { xText, type SnapOn } from '../features/pointing.js';
@@ -26,14 +27,11 @@ import { dark, light, type Theme } from '../theme.js';
 import type { Axis, Feature, Internals, Mark, Options, Span } from '../types.js';
 import { zoneFrom } from '../zone.js';
 import {
-  axisless,
   CORE,
   create,
   focusOf,
   refuse,
   syncOf,
-  ungeometric,
-  unlinked,
   without,
   type Build,
   type Context,
@@ -42,7 +40,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
-import { registry, unregistered } from './registry.js';
+import { needs, registry } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
   AreaProps,
@@ -63,6 +61,7 @@ import type {
   LoupeProps,
   LineProps,
   NearestTooltipProps,
+  Noted,
   PieProps,
   RadarProps,
   RadialBarProps,
@@ -110,18 +109,33 @@ export const featuresOf = (
   // Even where nothing is dimmed, a tooltip's focus clears the rows `selected` while it shows.
   focus: p.tooltip !== false || dimOf(p) < 1 || p.hoverColor !== undefined,
   crosshair: p.crosshair !== false,
-  loupe: registry.loupe ? on(p.loupe) : false,
+  loupe: on(p.loupe),
   a11y: p.a11y !== false,
   table: p.table === true,
   legend: p.legend !== false && listed >= 2 && (typeof p.legend === 'object' ? p.legend : {}),
   zoom: on(p.zoom),
   follow: p.follow === true,
-  navigator: registry.navigator ? on(p.navigator) : false,
+  navigator: on(p.navigator),
   animate: on(p.animate ?? true),
 });
 
+/** `notes` as `import 'swiftplot/notes'` writes them; undefined without it. */
+export const notesFor = (
+  name: string,
+  given: unknown,
+  axes: NoteAxes,
+  drawn: boolean,
+  memo: Context['memo'],
+) => {
+  if (given != null) needs(name, 'notes', 'notes');
+  return registry.notes?.(name, given, axes, drawn, memo);
+};
+
 /** What featuresOf() is given on a chart that does not zoom, which refuses these props only once it has data. */
 export const UNZOOMED = { zoom: false, navigator: false } as const;
+
+/** The same on a chart without axes. */
+export const AXISLESS = { ...UNZOOMED, loupe: false } as const;
 
 /** The marks with those whose id `order` names moved into its order, the rest in place. */
 const ranked = (marks: readonly Mark[], order: readonly string[] | undefined) => {
@@ -154,7 +168,7 @@ export const hovers = (
     f.tooltip && grouped(box, tip),
     // A nearest one keeps an added preset's line out, as it should only beside the default tooltip.
     f.crosshair && (f.tooltip || tip.mode === 'x') && crossing(tip, f.rows ? box : undefined),
-    f.loupe && registry.loupe?.(f.loupe, box, tip),
+    f.loupe && registry.loupe!(f.loupe, box, tip),
   ].filter(x => !!x);
 
 type Tip = XTooltipProps | NearestTooltipProps;
@@ -211,16 +225,6 @@ export const asked = (name: string, prop: 'loupe' | 'navigator', given: unknown)
       throw new TypeError(`${name}: ${(e as Error).message}`, { cause: e });
     }
   return true;
-};
-
-/** Tells once a chart that a prop was asked for without its import. */
-export const unloaded = (
-  name: string,
-  prop: 'loupe' | 'navigator' | 'text',
-  context: Pick<Context, 'memo'>,
-) => {
-  if (!registry[prop])
-    context.memo(`${prop}.missing`, [], () => unregistered(name, prop, prop, 'drawn without it'));
 };
 
 /**
@@ -334,7 +338,8 @@ const withTip =
     ).filter(([k, v]) => asked(name, k, v));
     const [loupe, keep] = loupeLive(given, context);
     const b = build(loupe === given ? p : { ...p, loupe }, context);
-    for (const [k] of wanted) unloaded(name, k, context);
+    // Before there is data a chart takes a prop that never applies to it, and leaves it out of its features.
+    for (const [k] of wanted) if ((b.features as Pick<Loupe & Axes, typeof k>)[k]) needs(name, k, k);
     const own = b.text;
     if (!own) return b;
     const tipped = tipGiven(name, (p as Pick<Base, 'tooltip'>).tooltip, own.mode);
@@ -386,6 +391,7 @@ export const install = (
   order?: () => readonly string[] | undefined,
   table?: Grouped,
   names?: Feature,
+  noted?: Feature,
 ): Feature[] => {
   const [tip, box, read, writeX] = laidOn.get(own) ?? [own, own];
   const shown = hovers(f, tip, box);
@@ -395,9 +401,10 @@ export const install = (
     f.table && tabled(table ? (read ? laid(table, read) : table) : tip),
     f.legend && listedIn(legendOf(f.legend, f.yields, f.several), order),
     names,
+    noted,
     f.zoom && zoom(f.zoom),
     f.follow && follow(),
-    f.navigator && registry.navigator?.(f.navigator, writeX),
+    f.navigator && registry.navigator!(f.navigator, writeX),
     f.animate && animate(f.animate),
   ].filter(x => !!x);
 };
@@ -644,6 +651,26 @@ export const dateIn = (v: XValue, zone: string | false, local?: () => void): num
   return c.kind === 'text' ? Number.NaN : c.values[0]!;
 };
 
+export const anX = (v: unknown): v is XValue =>
+  typeof v === 'number' || typeof v === 'string' || v instanceof Date;
+
+/** The index of a category or a date on an axis of slots, NaN for one it does not have. */
+export const slotOf = <T>(v: T, slots: ArrayLike<T>) => {
+  const i = Array.prototype.indexOf.call(slots, v);
+  return i < 0 ? Number.NaN : i;
+};
+
+/** An axis of numbers as `notes` are read on it. */
+export const NUMBERS = { at: (v: unknown) => v as number };
+/** An axis of categories of text as `notes` are read on it: a number is a place on it, as in `rules`. */
+export const slotted = (categories: readonly string[]) => ({
+  at: (v: unknown) => (typeof v === 'string' ? slotOf(v, categories) : +(v as number)),
+  any: anX,
+});
+/** An axis of slots as `notes` are read on it, by the `keys` behind its categories where those are dates or numbers. */
+export const keyed = (categories: readonly string[], keys: ArrayLike<number> | undefined) =>
+  keys ? { at: (v: unknown) => slotOf(dateIn(v as XValue, 'UTC'), keys), any: anX } : slotted(categories);
+
 export const dates = (a: Formatted<XAxisProps> | undefined, name: string, zone: string | false): Axis => {
   const t = titleFrom(a?.label, name);
   const axis: TimeAxis = {
@@ -685,11 +712,11 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   const b = build(p, context);
   refuse(name, p, b);
   const given = !theme && b.options.theme === light ? undefined : b.options.theme;
-  const use = b.use();
+  // Left out unless given: the app may list a notes() of its own beside these, and a chart takes one.
+  const use = b.use().filter(f => (p as Noted).notes != null || !kindsOf(f).includes('notes'));
   // Before onLayout, which may read it, and told after it, as on the chart itself.
   const geometry = registry.geometry?.on;
   if (geometry) use.push(geometry(undefined, b));
-  else if (p.onGeometry && !axisless(b)) ungeometric(name);
   if (p.onLayout) use.push(onLayout(p.onLayout));
   if (geometry && p.onGeometry) use.push(geometry(p.onGeometry));
   const byX = () => xText(b.text);
@@ -701,8 +728,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
   const { core, set } = focusOf(name, p.focused);
   if (set) use.push(focusing(set.ids, { pin: set.pin }));
   const synced = syncOf(name, p.sync);
-  if (synced && !registry.linked) unlinked(name);
-  else if (synced)
+  if (synced)
     use.push(
       registry.linked!.linked(synced.key, {
         mode: b.text?.mode ?? 'x',

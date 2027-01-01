@@ -1,6 +1,6 @@
 {
   "name": "swiftplot",
-  "version": "0.25.1",
+  "version": "0.26.0",
   "description": "Small, fast charts on Canvas 2D and WebGL2",
   "keywords": [
     "chart",
@@ -25,16 +25,20 @@
   },
   "type": "module",
   "sideEffects": [
+    "./dist/all.js",
     "./dist/element/all.js",
     "./dist/endText.js",
     "./dist/geometry.js",
     "./dist/loupe.js",
     "./dist/navigator.js",
+    "./dist/notes.js",
     "./dist/syncing.js",
+    "./src/all.ts",
     "./src/endText.ts",
     "./src/geometry.ts",
     "./src/loupe.ts",
     "./src/navigator.ts",
+    "./src/notes.ts",
     "./src/syncing.ts"
   ],
   "jsdelivr": "./dist/cdn/swiftplot.charts.global.js",
@@ -43,6 +47,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./all": {
+      "types": "./dist/all.d.ts",
+      "default": "./dist/all.js"
     },
     "./charts": {
       "types": "./dist/charts/index.d.ts",
@@ -67,6 +75,10 @@
     "./navigator": {
       "types": "./dist/navigator.d.ts",
       "default": "./dist/navigator.js"
+    },
+    "./notes": {
+      "types": "./dist/notes.d.ts",
+      "default": "./dist/notes.js"
     },
     "./sync": {
       "types": "./dist/syncing.d.ts",

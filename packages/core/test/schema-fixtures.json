@@ -1771,6 +1771,92 @@
     {
       "chart": "scatter",
       "props": { "data": [{ "a": 1, "b": 2 }], "x": "a", "y": { "field": "b", "label": "B", "hit": false } }
+    },
+    {
+      "chart": "line",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": "v",
+        "y2": "w",
+        "notes": [
+          {
+            "x": "2026-11-01",
+            "y": 4,
+            "text": "Coal",
+            "ring": true,
+            "leader": true,
+            "at": "top",
+            "color": "#c00"
+          },
+          { "x": "2026-11-02", "y2": 8, "text": "Wind\nand sun", "ring": false }
+        ]
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": "v",
+        "horizontal": true,
+        "notes": [{ "x": 2, "y": "2026-11-01", "text": "Coal" }]
+      }
+    },
+    {
+      "chart": "scatter",
+      "props": {
+        "data": [
+          { "x": 1, "c": "a" },
+          { "x": 2, "c": "b" }
+        ],
+        "x": "x",
+        "y": "c",
+        "notes": [{ "x": 1.5, "y": "b", "text": "Here" }]
+      }
+    },
+    {
+      "chart": "histogram",
+      "props": { "data": [1, 2, 2, 5], "notes": [{ "x": 2, "y": 1.5, "text": "Most", "leader": true }] }
+    },
+    {
+      "chart": "boxPlot",
+      "props": {
+        "data": [
+          ["a", 1],
+          ["a", 5],
+          ["b", 9]
+        ],
+        "notes": [{ "x": "a", "y": 3, "text": "Early" }]
+      }
+    },
+    {
+      "chart": "candlestick",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "open": 3, "high": 9, "low": 1, "close": 6 },
+          { "day": "2026-11-02", "open": 6, "high": 8, "low": 4, "close": 5 }
+        ],
+        "notes": [{ "x": "2026-11-01", "y": 9, "text": "High", "ring": true, "at": "right" }]
+      }
+    },
+    {
+      "chart": "heatmap",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "c": "a", "v": 3 },
+          { "day": "2026-11-02", "c": "b", "v": 5 }
+        ],
+        "x": "day",
+        "y": "c",
+        "notes": [{ "x": "2026-11-02", "y": "b", "text": "Here" }]
+      }
     }
   ],
   "invalid": {
@@ -3093,6 +3179,121 @@
           "inner": 0.6,
           "center": { "value": "3", "caption": "all", "font": { "size": 0 } }
         }
+      },
+      "a note with no text": { "chart": "line", "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1 }] } },
+      "a note with a text of spaces": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": " \n" }] }
+      },
+      "a note with y and y2": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "y2": 1, "text": "a" }] }
+      },
+      "a note with neither y nor y2": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "text": "a" }] }
+      },
+      "a note with a y2 that is a string": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y2": "1", "text": "a" }] }
+      },
+      "a note with a ring that is no boolean": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "ring": 1 }] }
+      },
+      "a note at a side it does not take": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "at": "center" }] }
+      },
+      "a note with a key it does not take": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "text": "a", "dx": 4 }] }
+      },
+      "a line chart's note with a y that is a string": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": "1", "text": "a" }] }
+      },
+      "an area chart's note with a y that is a date": {
+        "chart": "area",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": "2026-11-01", "text": "a" }] }
+      },
+      "a combo chart's note with a y that is a category": {
+        "chart": "combo",
+        "props": {
+          "data": [{ "day": "a", "v": 3, "w": 9 }],
+          "x": "day",
+          "bars": "v",
+          "lines": "w",
+          "notes": [{ "x": "a", "y": "b", "text": "a" }]
+        }
+      },
+      "a histogram's note at a category": {
+        "chart": "histogram",
+        "props": { "data": [1, 2, 2], "notes": [{ "x": "a", "y": 1, "text": "a" }] }
+      },
+      "a histogram's note with a y that is a string": {
+        "chart": "histogram",
+        "props": { "data": [1, 2, 2], "notes": [{ "x": 1, "y": "1", "text": "a" }] }
+      },
+      "a box plot's note with a y that is a string": {
+        "chart": "boxPlot",
+        "props": {
+          "data": [
+            ["a", 1],
+            ["a", 5],
+            ["b", 9]
+          ],
+          "notes": [{ "x": "a", "y": "b", "text": "a" }]
+        }
+      },
+      "a candle's note with a y that is a string": {
+        "chart": "candlestick",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "open": 3, "high": 9, "low": 1, "close": 6 },
+            { "day": "2026-11-02", "open": 6, "high": 8, "low": 4, "close": 5 }
+          ],
+          "notes": [{ "x": "2026-11-01", "y": "9", "text": "a" }]
+        }
+      },
+      "a histogram's note with y2": {
+        "chart": "histogram",
+        "props": { "data": [1, 2, 2], "notes": [{ "x": 1, "y2": 1, "text": "a" }] }
+      },
+      "a box plot's note with y2": {
+        "chart": "boxPlot",
+        "props": {
+          "data": [
+            ["a", 1],
+            ["a", 5],
+            ["b", 9]
+          ],
+          "notes": [{ "x": "a", "y2": 1, "text": "a" }]
+        }
+      },
+      "a candle's note with y2": {
+        "chart": "candlestick",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "open": 3, "high": 9, "low": 1, "close": 6 },
+            { "day": "2026-11-02", "open": 6, "high": 8, "low": 4, "close": 5 }
+          ],
+          "notes": [{ "x": "2026-11-01", "y2": 9, "text": "a" }]
+        }
+      },
+      "a heatmap's note with y2": {
+        "chart": "heatmap",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "c": "a", "v": 3 },
+            { "day": "2026-11-02", "c": "b", "v": 5 }
+          ],
+          "notes": [{ "x": "2026-11-01", "y2": 1, "text": "a" }]
+        }
+      },
+      "notes that are no list": {
+        "chart": "line",
+        "props": { "data": [1, 2], "notes": { "x": 0, "y": 1, "text": "a" } }
       }
     }
   }

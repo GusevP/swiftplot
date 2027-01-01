@@ -22,6 +22,7 @@ import {
 import '../src/endText.js';
 import '../src/loupe.js';
 import '../src/navigator.js';
+import '../src/notes.js';
 import '../src/syncing.js';
 import { PERCENT } from '../src/marks/errorBars.js';
 import { dark, light } from '../src/theme.js';

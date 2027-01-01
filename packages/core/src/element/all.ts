@@ -17,11 +17,7 @@ import {
   treemapChart,
 } from '../charts/index.js';
 import { define } from './index.js';
-import '../endText.js';
-import '../geometry.js';
-import '../loupe.js';
-import '../navigator.js';
-import '../syncing.js';
+import '../all.js';
 
 define({
   line: lineChart,

@@ -12,10 +12,11 @@ import {
   sankeyChart,
   treemapChart,
 } from '../src/charts/index.js';
-import { line, navigator, time } from '../src/index.js';
+import { dark, light, line, navigator, time, toBlob } from '../src/index.js';
 import '../src/navigator.js';
-import type { Layout } from '../src/types.js';
-import { host, nextFrame, rangeOf, stripOf, wheel } from './helpers.js';
+import '../src/notes.js';
+import type { Layout, Mark } from '../src/types.js';
+import { decode, host, nextFrame, rangeOf, stripOf, wheel } from './helpers.js';
 
 const ROOMY = { width: 400, height: 300, animate: false };
 const data = Array.from({ length: 101 }, (_, x) => ({ x, v: x % 10 }));
@@ -205,4 +206,63 @@ test('mount() takes navigator, one in use replaces it, and a frame without axes 
   mount(own, { ...given, navigator: true, use: [navigator({ height: 50 })] });
   expect(stripOf(own)!.style.height).toBe('50px');
   expect(rangeOf(own)).toHaveLength(3);
+});
+
+test.each(['lineChart', 'mount'] as const)(
+  'the PNG of %s with a navigator has the notes of the chart without one',
+  async kind => {
+    const list = [
+      { x: 50, y: 5, text: 'Peak', ring: true, leader: true },
+      { x: 20, y: 8, text: 'W'.repeat(80), ring: true },
+    ];
+    const marks = [line({ x: [0, 100], y: [0, 9], color: 'red' })];
+    const draw = (theme: typeof light, strip: boolean) => {
+      const el = host();
+      const given = { theme, notes: list, navigator: strip };
+      const chart =
+        kind === 'mount' ? mount(el, { ...ROOMY, marks, ...given }) : lineChart(el, { ...props, ...given });
+      return { el, chart };
+    };
+    for (const theme of [light, dark])
+      for (const scale of [1, 2.5]) {
+        const [on, off] = [draw(theme, true), draw(theme, false)];
+        const before = on.el.innerHTML;
+        const [got, want] = [
+          await decode(await toBlob(on.chart, { scale })),
+          await decode(await toBlob(off.chart, { scale })),
+        ];
+        expect(got.all.length).toBe(want.all.length);
+        expect(got.all.every((v, i) => v === want.all[i])).toBe(true);
+        expect(on.el.innerHTML).toBe(before);
+      }
+  },
+);
+
+test.each([1, 2])('the notes prop of mount() updated from paint %i of a PNG is in it', async paint => {
+  const taken = async (first: string, then?: string) => {
+    let at = -Infinity;
+    const el = host();
+    const listed = (text: string) => [{ x: 50, y: 5, text, ring: true }];
+    const under = line({ x: [0, 100], y: [0, 9], color: 'red' });
+    const acting: Mark = {
+      ...under,
+      prepare: (...given) => {
+        const made = under.prepare(...given);
+        return {
+          ...made,
+          paint: (...how) => {
+            if (++at === paint) chart.update({ notes: listed(then!) });
+            made.paint(...how);
+          },
+        };
+      },
+    };
+    const chart = mount(el, { ...ROOMY, marks: [acting], notes: listed(first), navigator: true });
+    if (then) at = 0;
+    return { png: await decode(await toBlob(chart, { scale: 1 })), text: el.textContent };
+  };
+  const [got, want] = [await taken('Before', 'After'), await taken('After')];
+  expect(got.png.all.every((v, i) => v === want.png.all[i])).toBe(true);
+  expect(got.text).toBe(want.text);
+  expect(got.text).toContain('After');
 });

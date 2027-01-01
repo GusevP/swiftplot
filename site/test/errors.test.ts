@@ -8,6 +8,7 @@ import {
   linked,
   loupe,
   navigator,
+  notes,
   onClick,
   onHover,
   plot,
@@ -18,11 +19,12 @@ import {
   tooltip,
 } from 'swiftplot';
 import * as charts from 'swiftplot/charts';
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test } from 'vitest';
 import guide from '../../llms-full.txt?raw';
 import { assign, type Family, type FieldProps } from '../../packages/core/src/charts/fields';
 import { registry } from '../../packages/core/src/charts/registry';
 import { source, type Data } from '../../packages/core/src/charts/source';
+import { notesOn } from '../../packages/core/src/charts/noted';
 import { textAtEnds } from '../../packages/core/src/charts/xyNames';
 import { chartNames, type ChartName } from '../src/examples/define';
 import { byChart, errorsFor, table, xyOnly } from '../src/reference/errors';
@@ -427,26 +429,22 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "loupe needs import 'swiftplot/loupe'": () => ({ loupe: true }),
   "navigator needs import 'swiftplot/navigator'": () => ({ navigator: true }),
   "text needs import 'swiftplot/text'": () => ({ text: true }),
+  "notes needs import 'swiftplot/notes'": () => ({ notes: [note] }),
+  'notes[0].<name> takes a number, a string or a Date': () => ({ notes: [{ ...note, x: null }] }),
+  'notes[0] takes y2 on a chart with a second y axis': () => ({ notes: [{ x: 1, y2: 1, text: 'Peak' }] }),
   "onGeometry needs import 'swiftplot/geometry'": () => ({ onGeometry() {} }),
 };
 
 const drawn = new Set(['rotate takes -90 to 90', "grid takes true, false, 'x', 'y' or 'both'"]);
-// Told on the console, not thrown, as the chart still draws.
-const logged = new Set([
-  "sync needs import 'swiftplot/sync'",
-  "loupe needs import 'swiftplot/loupe'",
-  "navigator needs import 'swiftplot/navigator'",
-  "text needs import 'swiftplot/text'",
-  "onGeometry needs import 'swiftplot/geometry'",
-]);
-
-// Thrown on a line or an area only once `import 'swiftplot/text'` is there, which would leave none to be logged as missing.
+// Thrown on a line or an area only once `import 'swiftplot/text'` is there, which would leave none to be missing.
 const written = new Set([
   'text.format takes a function or number-format options',
   "text takes 'name', 'value' or a list of them, each once",
   "text.show takes false, 'name', 'value' or a list of them, each once",
   'text.<name> is not an option. Pass show or format.',
 ]);
+
+const note = { x: 1, y: 1, text: 'Peak' };
 
 // A mark's own error, which no chart's props can reach.
 const marks: Record<string, () => unknown> = {
@@ -517,6 +515,15 @@ const marks: Record<string, () => unknown> = {
   "fonts: <name> takes 'normal' or 'italic'": () => fonts({ style: 'oblique' as never }),
   'fonts: <name> takes an object of weight, size and style': () => fonts({ tick: 'bold' as never }),
   'fonts: <name> is not an option': () => fonts({ family: 'serif' } as never),
+  'notes takes a list of notes': () => notes({} as never),
+  'notes[0] takes an object of x, y or y2, and text': () => notes(['Peak'] as never),
+  'notes[0].<name> is not an option': () => notes([{ ...note, dx: 4 } as never]),
+  'notes[0].text takes a string that is not empty': () => notes([{ ...note, text: '' }]),
+  'notes[0] takes one of y and y2': () => notes([{ ...note, y2: 1 } as never]),
+  'notes[0].<name> takes a number': () => notes([{ ...note, x: '2008' as never }]),
+  'notes[0].<name> takes true or false': () => notes([{ ...note, ring: 1 as never }]),
+  "notes[0].at takes 'top', 'right', 'bottom' or 'left'": () => notes([{ ...note, at: 'middle' as never }]),
+  'notes[0].color takes a CSS colour': () => notes([{ ...note, color: 0 as never }]),
   'loupe: caption takes a function': () => loupe({ caption: 'x' as never }),
   'loupe: badge takes a function': () => loupe({ badge: 'y' as never }),
   "loupe: needs frame 'axes'": () =>
@@ -542,6 +549,8 @@ const marks: Record<string, () => unknown> = {
     tooltip({ mode: 'x', title: String, value: String, after: 'sum' as never }),
   'fonts: one per chart': () =>
     plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [fonts(), fonts()] }),
+  'notes: one per chart': () =>
+    plot(document.createElement('div'), { width: 100, height: 100, marks: [], use: [notes(), notes()] }),
   'navigator: one per chart': () =>
     plot(document.createElement('div'), {
       width: 100,
@@ -612,6 +621,10 @@ const names: Record<string, string> = {
   "fonts: <name> takes 'normal' or 'italic'": 'style',
   'fonts: <name> takes an object of weight, size and style': 'tick',
   'fonts: <name> is not an option': 'family',
+  'notes[0].<name> is not an option': 'dx',
+  'notes[0].<name> takes a number': 'x',
+  'notes[0].<name> takes a number, a string or a Date': 'x',
+  'notes[0].<name> takes true or false': 'ring',
   'arcs: center.font.<name> is not an option': 'variant',
   'no value of "<name>" repeats, so every box would hold one row': 't',
   'there is no field "<name>"': 'lost',
@@ -673,16 +686,13 @@ describe('the errors of each chart', () => {
     const data = ['treemapChart', 'sunburstChart'].includes(chart) ? root : [row];
     const props = { data, ...fine[chart].props, ...faults[message]?.(chart) };
     const { spec } = charts[chart] as unknown as { spec: (p: Given) => unknown };
-    if (logged.has(message)) {
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-      expect(() => spec(props)).not.toThrow();
-      expect(error).toHaveBeenCalledWith(expect.stringContaining(message));
-      error.mockRestore();
-      return;
-    }
     if (written.has(message)) {
       registry.text = textAtEnds;
       onTestFinished(() => void delete registry.text);
+    }
+    if (message.startsWith('notes[0]')) {
+      registry.notes = notesOn;
+      onTestFinished(() => void delete registry.notes);
     }
     const made =
       marks[message] ??

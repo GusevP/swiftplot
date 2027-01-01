@@ -9,6 +9,7 @@ import {
   hoverFocus,
   line,
   monotoneX,
+  notes,
   sync as coreSync,
   ticked,
   toBlob,
@@ -58,6 +59,7 @@ import { groupOf, keys, said } from '../../core/test/keyboard.js';
 import '../../core/src/endText.js';
 import '../../core/src/loupe.js';
 import '../../core/src/navigator.js';
+import '../../core/src/notes.js';
 import '../../core/src/syncing.js';
 import { BarePlot } from '../src/bare.js';
 import * as components from '../src/index.js';
@@ -4150,32 +4152,51 @@ test('AreaChart, BarChart and ScatterChart take hit as a prop: false answers no 
   for (const c of [...charts, area]) expect(c.el.querySelector('[hit]')).toBeNull();
 });
 
-test('a slot without swiftplot/geometry gets undefined for it and logs nothing, where @geometry logs once', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => error.mockRestore());
+test('a slot without swiftplot/geometry gets undefined for it, where @geometry goes to @error and leaves the other listeners to the chart', async () => {
   const slot = vi.fn(() => []);
+  const onError = vi.fn();
   const data = rows(() => 0.5);
+  const onClick = vi.fn();
   const own = ref<object>({});
-  slotted(
+  const r = slotted(
     LineChart,
-    () => ({ data, ...own.value }),
+    () => ({ data, onError, ...own.value }),
     () => ({ default: slot }),
   );
   await nextTick();
-  const [scope] = slot.mock.lastCall as unknown as [object];
-  expect(scope).toEqual({
-    layout: expect.objectContaining({ frame: 'axes' }),
-    hover: null,
-    geometry: undefined,
-  });
-  expect(error).not.toHaveBeenCalled();
-  for (let i = 0; i < 2; i++) {
-    own.value = { onGeometry() {} };
+  const scope = { layout: expect.objectContaining({ frame: 'axes' }), hover: null, geometry: undefined };
+  expect(slot.mock.lastCall).toEqual([scope]);
+  expect(onError).not.toHaveBeenCalled();
+  const canvas = r.el.querySelector('canvas');
+  for (const more of [{}, {}, { lineWidth: -1 }]) {
+    own.value = { onClick, onGeometry() {}, ...more };
     await nextTick();
   }
-  expect(error.mock.calls).toEqual([
-    [expect.stringContaining("onGeometry needs import 'swiftplot/geometry'")],
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+    expect.stringContaining("onGeometry needs import 'swiftplot/geometry'"),
+    expect.stringContaining('lineWidth takes'),
   ]);
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+  click(r.el, 100, 50);
+  expect(onClick).toHaveBeenCalledTimes(1);
+  own.value = { lineWidth: 4 };
+  await nextTick();
+  expect(onError).toHaveBeenCalledTimes(2);
+});
+
+test('a LineChart refused for its @geometry is drawn once that is taken away, with no other prop changed', async () => {
+  const onError = vi.fn();
+  const data = rows(() => 0.5);
+  const own = ref<object>({ onGeometry() {} });
+  const r = mount(LineChart, () => ({ data, onError, ...own.value }));
+  own.value = { onGeometry() {} };
+  await nextTick();
+  expect(onError).toHaveBeenCalledTimes(1);
+  expect(r.el.querySelector('canvas')).toBeNull();
+  own.value = {};
+  await nextTick();
+  expect(r.el.querySelector('canvas')).not.toBeNull();
+  expect(onError).toHaveBeenCalledTimes(1);
 });
 
 test('a null prop reads as left out on a LineChart, first and when set later, a null height taking the fallback', async () => {
@@ -4194,3 +4215,170 @@ test('a null prop reads as left out on a LineChart, first and when set later, a 
   expect(shot(r.el)).toEqual(shot(left.el));
 });
 const STILL = [1, 3, 2];
+
+/** How far right of its ring the text of the one note stands, in px. */
+const noteOff = (el: HTMLElement) => {
+  const own = [...el.querySelectorAll('div')];
+  const text = own.find(e => e.style.paintOrder === 'stroke')!;
+  const ring = own.find(e => e.style.borderRadius === '50%' && e.style.borderWidth === '1.5px')!;
+  const middle = (e: Element) => (e.getBoundingClientRect().left + e.getBoundingClientRect().right) / 2;
+  return middle(text) - middle(ring);
+};
+/** Live data that rises, with the notes in a list made anew. The point is too high at first for a text above it. */
+const live = (n: number, text = 'High') => ({
+  data: Array.from({ length: n }, (_, x) => ({ x, v: x ? 20 + (n - 5) * 10 : 0 })),
+  x: 'x',
+  y: 'v',
+  yAxis: { domain: 'data' as const },
+  notes: [{ x: 2, y: 19.5, text, ring: true }],
+  width: 400,
+  height: 300,
+  margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  legend: false,
+  animate: false,
+});
+
+test('the notes of a LineChart keep their chart and their side over live data, with a list made anew at each render', async () => {
+  const onError = vi.fn();
+  const own = shallowRef<object>(live(5));
+  const r = render(() => h(LineChart as Component, { onError, ...own.value }));
+  onTestFinished(r.unmount);
+  const next = async (props: object) => {
+    own.value = props;
+    await nextTick();
+  };
+  const canvas = r.el.querySelector('canvas');
+  expect(noteOff(r.el)).toBeGreaterThan(10);
+  for (const n of [6, 7]) {
+    await nextFrame();
+    await next(live(n));
+    expect(noteOff(r.el)).toBeGreaterThan(10);
+  }
+  const fresh = render(() => h(LineChart as Component, live(7)));
+  onTestFinished(fresh.unmount);
+  expect(Math.abs(noteOff(fresh.el))).toBeLessThan(1);
+  await next(live(7, 'Higher'));
+  expect(r.el.textContent).toContain('Higher');
+  await next({ ...live(7), notes: [{ x: 2, y: 1, text: '' }] });
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+    'lineChart: notes[0].text takes a string that is not empty',
+  ]);
+  expect(r.el.textContent).toContain('Higher');
+  await next({ ...live(7), notes: undefined });
+  expect(r.el.textContent).not.toContain('High');
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+});
+
+test('notes reach a HistogramChart, a BoxPlotChart, a CandlestickChart and a HeatmapChart, and go once left out', async () => {
+  for (const [C, own, point] of [
+    [HistogramChart, { data: [1, 2, 2, 5] }, { x: 3, y: 1 }],
+    [BoxPlotChart, { data: [1, 5, 9] }, { x: 0, y: 5 }],
+    [
+      CandlestickChart,
+      { data: [1, 2, 3].map(x => ({ x, open: 3, high: 9, low: 1, close: 6 })), x: 'x' },
+      { x: 2, y: 5 },
+    ],
+    [
+      HeatmapChart,
+      { data: ['a', 'b', 'c'].map(x => ({ x, y: x, v: 1 })), x: 'x', y: 'y' },
+      { x: 'b', y: 'b' },
+    ],
+  ] as const) {
+    const props = { ...own, width: 400, height: 300, animate: false, notes: [{ ...point, text: 'Here' }] };
+    const more = shallowRef<object>({});
+    const r = render(() => h(C as Component, { ...props, ...more.value }));
+    onTestFinished(r.unmount);
+    const canvas = r.el.querySelector('canvas');
+    expect(r.el.textContent).toContain('Here');
+    more.value = { notes: undefined };
+    await nextTick();
+    expect(r.el.textContent).not.toContain('Here');
+    expect(r.el.querySelector('canvas')).toBe(canvas);
+  }
+});
+
+/** The texts of the notes written, in order. */
+const notesIn = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')].filter(e => e.style.paintOrder === 'stroke').map(e => e.textContent);
+/** A Plot's options with its marks and axes made anew, as an inline render makes them. */
+const inline = (up = 20) => ({
+  width: 400,
+  height: 300,
+  margin: { top: 0, right: 0, bottom: 0, left: 0 },
+  x: { domain: [0, 4] as [number, number], label: '' },
+  y: { domain: [0, up] as [number, number], label: '' },
+  marks: [line({ key: 'a', x: [0, 4], y: [1, 1], color: '#2563eb', label: 'a' })],
+});
+
+test('the notes of a Plot stand in place of those of one notes() in use, on that Plot alone, and give them back; a BarePlot has the ones in use and declares none', async () => {
+  const onError = vi.fn();
+  const n = notes([{ x: 2, y: 12, text: 'Own' }]);
+  const use = [n];
+  const own = shallowRef<object>({});
+  const bare = render(() => h(BarePlot as Component, { ...inline(), use, onError }));
+  const r = render(() => h(Plot as Component, { ...inline(), animate: false, use, onError, ...own.value }));
+  onTestFinished(() => [bare, r].forEach(k => k.unmount()));
+  const next = async (props: object) => {
+    own.value = props;
+    await nextTick();
+  };
+  const canvas = r.el.querySelector('canvas');
+  const both = () => [notesIn(r.el), notesIn(bare.el)];
+  expect(both()).toEqual([['Own'], ['Own']]);
+  await next({ notes: [{ x: 2, y: 12, text: 'Prop' }] });
+  expect(both()).toEqual([['Prop'], ['Own']]);
+  n.set([{ x: 2, y: 12, text: 'Later' }]);
+  expect(both()).toEqual([['Prop'], ['Later']]);
+  await next({ notes: [{ x: 'a', y: 12, text: 'Wrong' }] });
+  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual(['mount: notes[0].x takes a number']);
+  expect(both()).toEqual([['Prop'], ['Later']]);
+  await next({});
+  expect(both()).toEqual([['Later'], ['Later']]);
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+  expect(onError).toHaveBeenCalledTimes(1);
+  const declared = (C: unknown) => Object.keys((C as { props: object }).props);
+  expect(declared(Plot)).toContain('notes');
+  expect(declared(BarePlot)).not.toContain('notes');
+});
+
+test('the notes of a Plot made anew at each render keep the side of one, and the open box, the button and the focus of another', async () => {
+  const wide = 'Donaudampfschifffahrtsgesellschaft'.repeat(3);
+  const own = shallowRef({ up: 20 });
+  const r = render(() =>
+    h(Plot as Component, {
+      ...inline(own.value.up),
+      animate: false,
+      notes: [
+        { x: 2, y: 19.5, text: 'High', ring: true },
+        { x: 1, y: 5, text: wide, ring: true },
+      ],
+    }),
+  );
+  onTestFinished(r.unmount);
+  const next = async (up: number) => {
+    own.value = { up };
+    await nextTick();
+  };
+  const canvas = r.el.querySelector('canvas');
+  expect(noteOff(r.el)).toBeGreaterThan(10);
+  const button = r.el.querySelector<HTMLElement>('button[aria-label]')!;
+  await nextFrame();
+  await next(40);
+  expect(noteOff(r.el)).toBeGreaterThan(10);
+  // The first report of the size observer closes an open box.
+  await twoFrames();
+  button.focus();
+  const open = () =>
+    [...r.el.querySelectorAll<HTMLElement>('div[aria-hidden=true]')].some(
+      e => e.style.display !== 'none' && e.textContent === wide && e.style.zIndex === '100',
+    );
+  expect(open()).toBe(true);
+  for (let i = 0; i < 2; i++) {
+    await next(40);
+    await nextFrame();
+    expect(open()).toBe(true);
+    expect(r.el.querySelector('button[aria-label]')).toBe(button);
+    expect(document.activeElement).toBe(button);
+  }
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+});

@@ -16,6 +16,7 @@ import {
   line,
   linked,
   log,
+  notes,
   onClick,
   onHover,
   onLayout,
@@ -30,7 +31,7 @@ import {
   zone,
   zoom,
 } from '../src/index.js';
-import type { Feature, Internals, Mark, Options } from '../src/index.js';
+import type { Feature, Internals, Mark, NoteOptions, Options } from '../src/index.js';
 import { captures } from '../src/chart.js';
 import { lineChart } from '../src/charts/index.js';
 import { geometry } from '../src/features/geometry.js';
@@ -1946,4 +1947,307 @@ test('a chart that fails to paint twice as it is put back after a PNG reports it
   chart.update({ height: 320 });
   expect(c.margin()).toEqual(margin);
   expect(shown()).toBe(true);
+});
+
+/** An axis whose text is wider in the picture's taller plot, which so starts further right too. */
+const widening = {
+  label: '',
+  domain: [0, 1] as [number, number],
+  scale: (_: unknown, _extent: unknown, room?: { length: number }) => ({
+    lo: 0,
+    hi: 1,
+    ticks: [{ value: 0, label: room && room.length > 240 ? 'WWWWW' : '0' }],
+  }),
+};
+const annotated = (list: NoteOptions[], options: Partial<Options> = {}) => {
+  const n = notes(list);
+  const got = made({ y: widening, ...options, use: [n, navigator()] });
+  /** The parts of the notes, which the axis text is made again beside. */
+  const all = () =>
+    [...got.el.querySelectorAll<HTMLElement>('div, button')].filter(
+      e =>
+        e.style.paintOrder === 'stroke' ||
+        e.style.borderRadius === '50%' ||
+        e.style.transform.startsWith('rotate') ||
+        e.style.zIndex === '100',
+    );
+  const drawn = () =>
+    all()
+      .filter(e => e.style.zIndex !== '100')
+      .map(e => e.outerHTML);
+  const html = () => got.el.innerHTML;
+  const said = () =>
+    [...got.el.querySelectorAll('div')].filter(e => e.style.paintOrder === 'stroke').map(e => e.textContent);
+  return { ...got, n, all, drawn, html, said };
+};
+const alone = (list: NoteOptions[], options: Partial<Options> = {}, scale = 1) =>
+  toBlob(made({ y: widening, ...options, use: [notes(list)] }).chart, { scale })
+    .then(decode)
+    .then(png => png.all);
+const shot = async (chart: Parameters<typeof toBlob>[0], scale = 1) =>
+  (await decode(await toBlob(chart, { scale }))).all;
+const HIGH = Array.from({ length: 14 }, (_, i) => `line ${i}`).join('\n');
+
+test('the notes of a PNG stand on their points across and down, and those of the screen stay the elements they are', async () => {
+  const list: NoteOptions[] = [
+    { x: 3, y: 0.6, text: 'Peak', ring: true, leader: true, color: BLUE },
+    { x: 5, y: 0.2, text: 'Free\ntext' },
+    { x: 4, y: 0.4, text: 'W'.repeat(60), ring: true },
+  ];
+  for (const theme of [light, dark]) {
+    const { el, c, chart, all, html } = annotated(list, { ...SHOWN, theme });
+    const button = el.querySelector('button')!;
+    button.focus();
+    const at = () => [c.xPx(3), c.yPx(0.6)];
+    const [was, before, point] = [all(), html(), at()];
+    for (const scale of [1, 2.5]) {
+      const picture = await shot(chart, scale);
+      expect(alike(picture, await alone(list, { ...SHOWN, theme }, scale)), `${scale}`).toBe(true);
+      expect(html()).toBe(before);
+      expect(at()).toEqual(point);
+    }
+    const other = made({ ...SHOWN, theme, y: widening, use: [notes(list)] }).c;
+    expect(other.xPx(3) - point[0]!).toBeGreaterThan(10);
+    expect(other.yPx(0.6) - point[1]!).toBeGreaterThan(10);
+    expect(all().map((e, i) => e === was[i])).toEqual(was.map(() => true));
+    expect(document.activeElement).toBe(button);
+  }
+});
+
+test.each([
+  ['the picture alone', { x: 5, y: 0.5, text: HIGH, ring: true }, true],
+  ['the screen alone', { x: 5, y: 0.5, text: 'W'.repeat(21), leader: true, at: 'top' }, false],
+] as const)(
+  'a note that fits in %s is written there alone, and is on the screen as it was after it',
+  async (_, note, taller) => {
+    const { el, chart, said, all, html } = annotated([note]);
+    expect(said()).toHaveLength(taller ? 0 : 1);
+    const button = el.querySelector('button');
+    expect(!!button).toBe(taller);
+    button?.focus();
+    const [was, before] = [all(), html()];
+    const picture = await shot(chart);
+    expect(alike(picture, await alone([note]))).toBe(true);
+    const other = made({ y: widening, use: [notes([note])] });
+    expect(other.el.querySelectorAll('button')).toHaveLength(taller ? 0 : 1);
+    expect(html()).toBe(before);
+    expect(all().map((e, i) => e === was[i])).toEqual(was.map(() => true));
+    if (button) expect(document.activeElement).toBe(button);
+    await twoFrames();
+    expect(html()).toBe(before);
+  },
+);
+
+test('a note in a PNG keeps the side it has on the screen, and the screen none that only the PNG had', async () => {
+  const low: NoteOptions = { x: 5, y: 0.89, text: 'Peak', ring: true };
+  const right = await alone([{ ...low, at: 'right' }]);
+  expect(alike(right, await alone([low]))).toBe(false);
+  const { chart } = annotated([low]);
+  expect(alike(await shot(chart), right)).toBe(true);
+  await twoFrames();
+  expect(alike(await shot(chart), right)).toBe(true);
+
+  const edge: NoteOptions = { x: 8.5, y: 0.95, text: 'Peak', ring: true };
+  const got = annotated([edge]);
+  await twoFrames();
+  const side = () => {
+    const e = [...got.el.querySelectorAll('div')].find(d => d.style.paintOrder === 'stroke')!;
+    return parseFloat(e.style.left) > got.c.xPx(8.5) ? 'right' : 'left';
+  };
+  expect(side()).toBe('right');
+  expect(alike(await shot(got.chart), await alone([{ ...edge, at: 'left' }]))).toBe(true);
+  await twoFrames();
+  got.chart.update({ width: 340 });
+  expect(side()).toBe('right');
+});
+
+test('a capture that fails leaves the notes, the button of a ring with its focus and its open text as they were', async () => {
+  const { failing, fail } = failingPaint();
+  const list: NoteOptions[] = [
+    { x: 5, y: 0.5, text: HIGH, ring: true },
+    { x: 8, y: 0.2, text: 'Peak', ring: true },
+  ];
+  const { el, chart, all, html } = annotated(list, { marks: [failing, slope()] });
+  const button = el.querySelector('button')!;
+  button.focus();
+  const [was, before] = [all(), html()];
+  const box = [...el.querySelectorAll('div')].find(e => e.style.zIndex === '100')!;
+  expect([box.style.display, box.textContent]).toEqual(['', HIGH]);
+  const same = async () => {
+    for (let i = 0; i < 2; i++) {
+      expect(html()).toBe(before);
+      expect(all().map((e, j) => e === was[j])).toEqual(was.map(() => true));
+      expect(document.activeElement).toBe(button);
+      await twoFrames();
+    }
+  };
+  for (const at of [[1], [2], [3, 1]]) {
+    fail(...at);
+    await expect(toBlob(chart)).rejects.toThrow('paint failed');
+    expect(fail()).toBe(0);
+    await same();
+  }
+  await expect(toBlob(chart, { scale: 1e6 })).rejects.toThrow('the picture would be');
+  await same();
+  fail(3);
+  await toBlob(chart);
+  await same();
+  const encoder = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(done => done(null));
+  onTestFinished(() => encoder.mockRestore());
+  await expect(toBlob(chart)).rejects.toThrow('could not encode');
+  await same();
+});
+
+test('notes set, updated or destroyed once the call has taken its picture are not in it, and stand by the layout of the screen', async () => {
+  const list: NoteOptions[] = [{ x: 5, y: 0.5, text: HIGH, ring: true }];
+  const next: NoteOptions[] = [{ x: 3, y: 0.3, text: 'Next', ring: true }];
+  const want = await alone(list);
+  const of = (blob: Promise<Blob>) => blob.then(decode).then(png => png.all);
+
+  const set = annotated(list);
+  let taken = of(toBlob(set.chart, { scale: 1 }));
+  set.n.set(next);
+  expect(alike(await taken, want)).toBe(true);
+  expect(set.drawn()).toEqual(annotated(next).drawn());
+
+  const updated = annotated(list);
+  updated.el.querySelector('button')!.focus();
+  taken = of(toBlob(updated.chart, { scale: 1 }));
+  updated.chart.update({ height: 360 });
+  expect(alike(await taken, want)).toBe(true);
+  expect(updated.said()).toHaveLength(14);
+  expect(updated.el.querySelector('button')).toBeNull();
+
+  const gone = annotated(list);
+  taken = of(toBlob(gone.chart, { scale: 1 }));
+  gone.chart.destroy();
+  expect(alike(await taken, want)).toBe(true);
+  expect(gone.html()).toBe('');
+});
+
+/** A mark that runs `act` in each paint from arm() on, with the number of the paint: 1 and 2 are the picture's. */
+const acting = () => {
+  let at = 0;
+  let act: ((paint: number) => void) | undefined;
+  const mark: Mark = {
+    ...failingPaint().failing,
+    prepare: () => ({ paint: () => act?.(++at) }),
+  };
+  const arm = (next?: typeof act) => {
+    at = 0;
+    act = next;
+  };
+  return { mark, arm };
+};
+/** The parts of the notes on the screen as they are now, and what they are later, each one that is gone as undefined. */
+const kept = ({ all }: ReturnType<typeof annotated>) => {
+  const parts = all();
+  const now = () => parts.map(e => (e.isConnected ? e.outerHTML : undefined));
+  return { was: now(), now };
+};
+const OPENED: NoteOptions[] = [{ x: 5, y: 0.5, text: HIGH, ring: true }];
+const NEXT: NoteOptions[] = [{ x: 3, y: 0.3, text: 'Next', ring: true }];
+
+test.each([
+  ['the first', [1]],
+  ['the second', [2]],
+  ['every', [1, 2, 3]],
+])(
+  'notes the app sets from %s paint of a PNG are in it, and are on the screen only after it, by its layout',
+  async (_, paints) => {
+    const { mark, arm } = acting();
+    for (const [from, to] of [
+      [OPENED, OPENED],
+      [OPENED, NEXT],
+      [OPENED, []],
+      [[], NEXT],
+      [[], OPENED],
+    ]) {
+      const got = annotated(from!, { marks: [mark, slope()] });
+      const button = got.el.querySelector('button');
+      button?.focus();
+      const before = got.html();
+      expect(before.includes('z-index: 100')).toBe(from === OPENED);
+      const { was, now } = kept(got);
+      const seen: ReturnType<typeof now>[] = [];
+      for (let i = 0; i < 2; i++) {
+        arm(at => {
+          if (paints.includes(at)) got.n.set(to!.map(n => ({ ...n })));
+          if (i) return;
+          seen.push(now());
+          // The picture's own notes come after its second paint.
+          if (at < 3) expect.soft(got.all()).toHaveLength(was.length);
+        });
+        expect(alike(await shot(got.chart), await alone(to!))).toBe(true);
+        arm();
+      }
+      expect(seen).toEqual([was, was, was]);
+      if (from === to) {
+        expect(got.html()).toBe(before);
+        expect(document.activeElement).toBe(button);
+      } else expect(got.drawn()).toEqual(annotated(to!).drawn());
+      got.n.set(NEXT);
+      await twoFrames();
+      expect(got.drawn()).toEqual(annotated(NEXT).drawn());
+    }
+  },
+);
+
+test('notes set from a paint of a PNG that fails, or that is put back twice, are written once, by the layout of the screen', async () => {
+  for (const [bad, error] of [
+    [[1], 'paint failed'],
+    [[2], 'paint failed'],
+    [[3], undefined],
+    [[3, 5], 'paint failed'],
+  ] as const) {
+    const { mark, arm } = acting();
+    const got = annotated(OPENED, { marks: [mark, slope()] });
+    got.el.querySelector('button')!.focus();
+    const { was, now } = kept(got);
+    const seen: ReturnType<typeof now>[] = [];
+    arm(at => {
+      got.n.set(NEXT);
+      seen.push(now());
+      if ((bad as readonly number[]).includes(at)) throw new Error('paint failed');
+    });
+    const taken = toBlob(got.chart);
+    if (error) await expect(taken).rejects.toThrow(error);
+    else await taken;
+    arm();
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen).toEqual(seen.map(() => was));
+    expect(got.drawn()).toEqual(annotated(NEXT).drawn());
+    got.n.set(OPENED);
+    expect(got.drawn()).toEqual(annotated(OPENED).drawn());
+  }
+});
+
+test('a scale that throws as the chart is put back after a PNG leaves the notes on the screen as they were', async () => {
+  let armed = false;
+  const scale: typeof widening.scale = (...given) => {
+    if (armed && given[2] && given[2].length < 240) {
+      armed = false;
+      throw new Error('scale failed');
+    }
+    return widening.scale(...given);
+  };
+  const got = annotated(OPENED, { y: { ...widening, scale } });
+  const button = got.el.querySelector('button')!;
+  button.focus();
+  const before = got.html();
+  armed = true;
+  expect(alike(await shot(got.chart), await alone(OPENED))).toBe(true);
+  expect(armed).toBe(false);
+  expect(got.html()).toBe(before);
+  expect(document.activeElement).toBe(button);
+});
+
+test.each([1, 2])('a chart destroyed from paint %i of a PNG leaves nothing of its notes', async paint => {
+  const { mark, arm } = acting();
+  const got = annotated(OPENED, { marks: [mark, slope()] });
+  got.el.querySelector('button')!.focus();
+  arm(at => at === paint && got.chart.destroy());
+  await toBlob(got.chart).catch((e: Error) => expect(e.message).toContain('is not registered'));
+  got.n.set(NEXT);
+  expect(got.html()).toBe('');
 });

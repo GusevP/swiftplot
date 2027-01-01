@@ -1,4 +1,4 @@
-import { upTo } from '../marks/common.js';
+import { span, upTo } from '../marks/common.js';
 import type { BandAxis } from '../scales/band.js';
 import { spacing } from '../transforms.js';
 import type { Axis, Col, Hit, Internals, Mark, Sample } from '../types.js';
@@ -83,6 +83,23 @@ export const readable = (k: Mark) => !!k.rows || one(k);
 export const xsOf = (k: Mark) => k.rows?.x ?? (one(k) ? (k.channels.x[0] as Col) : []);
 /** What row i of a mark shows, read as a sample is. */
 export const sampleOf = (k: Mark, i: number) => (k.rows ? k.rows.at(i) : (k.channels.y[0]![i] ?? undefined));
+
+/** Whether a smooth curve is drawn straight at v, as line() and area() draw a run of rows where two share a pixel column. */
+export const straightAt = (chart: Internals, k: Mark, v: number) => {
+  const laid = chart.laid();
+  if (!laid || typeof (k.options as { curve?: unknown }).curve !== 'object') return false;
+  const [, , { lo, hi }, ox, kx] = laid.axes[0]!;
+  const x = k.channels.x[0] as Col;
+  // An area from 0 has one 0 as its lower edge, and a run ends where either edge has no value.
+  const ok = (i: number) => k.channels.y.every(y => y.length < 2 || Number.isFinite(y[i]));
+  const past = k.type === 'line' ? 2 * k.overhang! * laid.density : 1;
+  const [from, to] = span(x, ox, kx, ox + lo * kx - past, ox + hi * kx + past, 2);
+  const joins = (i: number) => Math.round(ox + x[i]! * kx) === Math.round(ox + x[i - 1]! * kx);
+  const at = upTo(x, v) - 1;
+  for (let i = at; i > from && ok(i - 1); i--) if (joins(i)) return true;
+  for (let i = at + 1; i < to && ok(i); i++) if (joins(i)) return true;
+  return false;
+};
 
 /** The chart's x axis as it was given, while it has a layout. */
 export const xAxisOf = (chart: Internals) => {

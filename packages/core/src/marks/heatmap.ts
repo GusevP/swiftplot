@@ -73,6 +73,8 @@ export function heatmap(o: HeatmapOptions): Mark {
   // A default ramp of CSS variables is read on the canvas it is drawn on: one spec may be mounted on several charts.
   const scale = (ctx?: CanvasRenderingContext2D | null) =>
     (ctx && ctx !== blank && readOn.get(color)?.(ctx)) || color;
+  /** By context, as a loupe draws the grid on its own: what fillAt() answers there since the last prepare(). */
+  const fills = new WeakMap<CanvasRenderingContext2D, NonNullable<Mark['fillAt']>>();
   const domain = () => (found ??= color.domain ?? extent([values]));
   const cell = (row: number, distance: number) => ({
     x: x0 + (((row % columns) + 0.5) / columns) * (x1 - x0),
@@ -93,6 +95,7 @@ export function heatmap(o: HeatmapOptions): Mark {
     channels: { x: [[x0], [x1]], y: [[y0], [y1]] },
     inputs: { kind: 'cell', valueAxis: null, columns: grid },
     boxes,
+    fillAt: (view, ...at) => fills.get(view.ctx)?.(view, ...at),
     places: [Array.from({ length: Math.min(columns, values.length) }, (_, c) => cell(c, 0).x)],
     ramp(ctx) {
       const [lo, hi] = domain();
@@ -146,7 +149,12 @@ export function heatmap(o: HeatmapOptions): Mark {
           if (shows[t]! < 0 || v > values[shows[t]!]!) shows[t] = i;
         }
       }
+      const shownAt = (x: number, y: number) =>
+        !picture || x < dl || x > dl + dw || y < dt || y > dt + dh
+          ? -1
+          : shows[pixel(y, dt, dh, h) * w + pixel(x, dl, dw, w)]!;
       let picture: OffscreenCanvas | undefined;
+      let ink: ((i: number) => number) | undefined;
       if (some && ctx !== blank) {
         const [lo, hi] = domain();
         picture = new OffscreenCanvas(w, h);
@@ -157,15 +165,43 @@ export function heatmap(o: HeatmapOptions): Mark {
         // the halves would both round to zero.
         const [span, half] = [hi - lo, hi / 2 - lo / 2];
         const { table } = own;
-        shows.forEach((i, p) => {
-          if (i < 0) return;
+        const tint = (ink = i => {
           const v = values[i]!;
           const t = !span ? 0 : Number.isFinite(span) ? (v - lo) / span : (v / 2 - lo / 2) / half;
-          pixels[p] = table[Math.round(Math.max(0, Math.min(1, t)) * 255)]!;
+          return table[Math.round(Math.max(0, Math.min(1, t)) * 255)]!;
+        });
+        shows.forEach((i, p) => {
+          if (i >= 0) pixels[p] = tint(i);
         });
         c.putImageData(image, 0, 0);
       }
       const gap = gapOf(bx, by, dpr);
+      const between = (at: number, a: number, b: number, n: number) => {
+        const [from, to] = endsOf(a, b, n, Math.floor((at - a) / b), gap);
+        return at < from || at >= to;
+      };
+      // The pixel of the picture that holds a cell; undefined where the cell is out of the view.
+      const spotOf = (i = -1) => {
+        const [c, r] = [i % columns, Math.floor(i / columns)];
+        if (c < c0 || c > c1 || r < r0 || r > r1) return undefined;
+        return [
+          dl + (pixel(ax + (c + 0.5) * bx, dl, dw, w) * dw) / w,
+          dt + (pixel(ay + (r + 0.5) * by, dt, dh, h) * dh) / h,
+          dw / w,
+          dh / h,
+        ] as const;
+      };
+      fills.set(ctx, (_, x, y, row, rest = 1) => {
+        const i = shownAt(x, y);
+        if (i < 0 || (gap && (between(x, ax, bx, columns) || between(y, ay, by, rows)))) return undefined;
+        const c = ink!(i);
+        const [l, t, across, down] = spotOf(row) ?? [];
+        const lit = l === undefined || (x >= l && x < l + across! && y >= t! && y < t! + down!);
+        return [
+          `rgba(${c & 255},${(c >> 8) & 255},${(c >> 16) & 255},${(c >>> 24) / 255})`,
+          alpha * (lit ? 1 : rest),
+        ];
+      });
       const strips = (a: number, b: number, n: number, lo: number, hi: number, across: boolean) => {
         const path = new Path();
         for (let i = lo; i <= hi; i++) {
@@ -188,17 +224,11 @@ export function heatmap(o: HeatmapOptions): Mark {
       return {
         paint(k, row, rest = 1) {
           if (!picture) return;
-          const c = (row ?? -1) % columns;
-          const r = Math.floor((row ?? -1) / columns);
-          if (row === undefined || c < c0 || c > c1 || r < r0 || r > r1) return draw(k);
-          // The pixel of the picture that holds the focused cell, at full strength; the rest dimmed.
+          const spot = spotOf(row);
+          if (!spot) return draw(k);
+          // The focused cell's pixel at full strength; the rest dimmed.
           const one = new Path();
-          one.rect(
-            dl + (pixel(ax + (c + 0.5) * bx, dl, dw, w) * dw) / w,
-            dt + (pixel(ay + (r + 0.5) * by, dt, dh, h) * dh) / h,
-            dw / w,
-            dh / h,
-          );
+          one.rect(...spot);
           const around = new Path(one);
           around.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
           for (const [clip, strength] of [
@@ -216,8 +246,7 @@ export function heatmap(o: HeatmapOptions): Mark {
         hit(px, py, reach) {
           const [hx, hy] = [px * dpr, py * dpr];
           if (hx < left || hx > left + width || hy < top || hy > top + height) return null;
-          if (!picture || hx < dl || hx > dl + dw || hy < dt || hy > dt + dh) return null;
-          const row = shows[pixel(hy, dt, dh, h) * w + pixel(hx, dl, dw, w)]!;
+          const row = shownAt(hx, hy);
           return row < 0 ? null : hitAt(row, reach);
         },
         // A cell is drawn where it is the one its pixel of the picture shows.

@@ -84,11 +84,13 @@ export default defineConfig({
     resolve: {
       alias: [
         { find: /^swiftplot$/, replacement: source('core/src/index.ts') },
+        { find: /^swiftplot\/all$/, replacement: source('core/src/all.ts') },
         { find: /^swiftplot\/charts$/, replacement: source('core/src/charts/index.ts') },
         { find: /^swiftplot\/element$/, replacement: source('core/src/element/index.ts') },
         { find: /^swiftplot\/element\/all$/, replacement: source('core/src/element/all.ts') },
         { find: /^swiftplot\/loupe$/, replacement: source('core/src/loupe.ts') },
         { find: /^swiftplot\/navigator$/, replacement: source('core/src/navigator.ts') },
+        { find: /^swiftplot\/notes$/, replacement: source('core/src/notes.ts') },
         { find: /^swiftplot\/sync$/, replacement: source('core/src/syncing.ts') },
         { find: /^swiftplot\/text$/, replacement: source('core/src/endText.ts') },
         { find: /^swiftplot\/schema\.json$/, replacement: source('core/schema.json') },

@@ -1,6 +1,10 @@
 /** Layers toBlob() leaves out of the picture: what follows the pointer or the keys, and controls. */
 export const unprinted = new WeakSet<Element>();
 
+/** The CSS of what is there for screen readers alone. */
+export const HEARD =
+  'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+
 /**
  * Per chart, what puts back the frame an animation shows after toBlob() repaints the chart whole, and gives what
  * paints the live frame again once the picture is taken, where the picture differs from it. With `fresh`, only a
@@ -12,6 +16,11 @@ export const replays = new WeakMap<object, (fresh?: boolean) => (() => void) | u
 export const roomless = new WeakMap<Element, () => ((without: boolean) => void) | undefined>();
 /** The chart roots being laid out for toBlob(), as true, or back, as false: a paint meanwhile neither ends nor starts an animation. */
 export const pictured = new WeakMap<Element, boolean>();
+/**
+ * By chart root, what keeps the notes of a picture with a layout of its own apart from those of the screen, which are not
+ * written from `true` to `false`. Told neither, once the picture's marks are painted, it puts the notes in its layout.
+ */
+export const picturing = new WeakMap<Element, (held?: boolean) => void>();
 
 /** Per chart, the end of the animation it runs: nothing while none runs. */
 export const settles = new WeakMap<object, () => Promise<void> | undefined>();

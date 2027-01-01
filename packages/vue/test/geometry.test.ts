@@ -1,6 +1,6 @@
 import { arcs, bar, type Layout } from 'swiftplot';
 import type { Geometry } from 'swiftplot/geometry';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi, type Mock } from 'vitest';
 import { defineComponent, nextTick, ref, shallowRef, type Component } from 'vue';
 
 import '../../core/src/geometry.js';
@@ -8,7 +8,7 @@ import { CHARTS, expectPlaced, PLACED } from '../../core/test/acceptance.js';
 import * as components from '../src/index.js';
 import { h, host, render } from './helpers.js';
 
-const { BarChart, Plot } = components;
+const { BarChart, LineChart, Plot } = components;
 
 const mounted: (() => void)[] = [];
 const mount = (view: Parameters<typeof render>[0], container?: HTMLElement) => {
@@ -140,6 +140,106 @@ test('@geometry taken away and given back beside a slot hears the geometry at on
   await next({ data: rowsOf(2) }, false);
   await next({ data: rowsOf(2) });
   expect(seen.at(-1)!.geometry!.items()[0]!.value).toBe(2);
+});
+
+test.each([
+  ['together with', [{ lineWidth: -1, heard: true }]],
+  ['after', [{ lineWidth: -1 }, { lineWidth: -1, heard: true }]],
+])(
+  'a @geometry added %s a wrong prop hears the last good chart, at once and at a resize while the prop stays wrong',
+  async (_, steps) => {
+    const onGeometry = vi.fn();
+    const onError = vi.fn();
+    const el = host();
+    el.style.cssText = 'width:300px;height:200px';
+    const given = shallowRef<{ heard?: boolean; lineWidth?: number }>({});
+    mount(() => {
+      const { heard, ...own } = given.value;
+      return show(LineChart, { ...props(), onError, ...own, ...(heard && { onGeometry }) });
+    }, el);
+    const next = async (step: object) => {
+      given.value = { ...step };
+      await nextTick();
+    };
+    for (const step of steps) await next(step);
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    expect((onGeometry.mock.lastCall![0] as Geometry).items()).toHaveLength(3);
+    await next(steps.at(-1)!);
+    expect(onGeometry).toHaveBeenCalledTimes(1);
+    el.style.width = '400px';
+    await expect.poll(() => onGeometry.mock.calls.length).toBe(2);
+    expect((onGeometry.mock.lastCall![0] as Geometry).plot.x2).toBe(390);
+    expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
+      expect.stringContaining('lineWidth takes'),
+    ]);
+  },
+);
+
+type Own = {
+  lineWidth?: number;
+  margin?: Layout['margin'];
+  onLayout?: (layout: Layout) => void;
+  onGeometry?: (geometry: Geometry | undefined) => void;
+};
+const refusal = "lineChart: onGeometry needs import 'swiftplot/geometry' in the app";
+const thrower = (message: string) =>
+  vi.fn(() => {
+    throw new Error(message);
+  });
+
+test.each([
+  ['onGeometry', { onGeometry: thrower(refusal) }],
+  ['onLayout', { onLayout: thrower(refusal) }],
+  ['onLayout and onGeometry', { onLayout: thrower('laid'), onGeometry: thrower(refusal) }],
+] as [string, Own][])(
+  '%s throwing as it is added beside a wrong prop goes to onError with the prop, and is not called once taken away',
+  async (_, added) => {
+    const onError = vi.fn();
+    const el = host();
+    el.style.cssText = 'width:300px;height:200px';
+    const given = shallowRef<Own>({});
+    mount(() => show(LineChart, { ...props(), onError, ...given.value }), el);
+    const next = async (own: Own) => {
+      given.value = own;
+      await nextTick();
+    };
+    await next({ lineWidth: -1, ...added });
+    const listeners = Object.values(added) as Mock[];
+    const thrown = listeners.map(f => (f.mock.results[0]!.value as Error).message);
+    const told = () => onError.mock.calls.map(([e]) => (e as Error).message);
+    expect(told()).toEqual([...thrown, expect.stringContaining('lineWidth takes')]);
+    await next({ lineWidth: -1, ...added });
+    expect(onError).toHaveBeenCalledTimes(thrown.length + 1);
+    const heard = vi.fn();
+    await next({});
+    await next({ onLayout: heard });
+    const laid = heard.mock.calls.length;
+    el.style.width = '400px';
+    await expect.poll(() => heard.mock.calls.length).toBeGreaterThan(laid);
+    for (const f of listeners) expect(f).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledTimes(thrown.length + 1);
+  },
+);
+
+test('an update the chart took before a listener threw is undone by a return to the props before it', async () => {
+  const onError = vi.fn();
+  const same = props();
+  const lefts: number[] = [];
+  const onLayout = ({ margin }: Layout) => {
+    lefts.push(margin.left);
+    if (margin.left === 50) throw new Error('laid');
+  };
+  const el = host();
+  el.style.cssText = 'width:300px;height:200px';
+  const given = shallowRef<Own>({});
+  mount(() => show(LineChart, { ...same, onError, onLayout, ...given.value }), el);
+  given.value = { margin: { top: 10, right: 10, bottom: 20, left: 50 } };
+  await nextTick();
+  expect(onError).toHaveBeenCalledTimes(1);
+  given.value = {};
+  await nextTick();
+  expect(lefts).toEqual([30, 50, 30]);
+  expect(onError).toHaveBeenCalledTimes(1);
 });
 
 test('a Plot turned polar hands its slot no geometry, and its bars again on the way back', async () => {

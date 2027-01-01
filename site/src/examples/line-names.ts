@@ -18,7 +18,7 @@ export default example({
   switches: [endsSwitch, { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: false }],
   see: ['area-names'],
   notes: [
-    "text on a line or an area chart needs import 'swiftplot/text' once in the app; the element's swiftplot/element/all and the CDN files with the charts have it. Without it the chart keeps its legend and logs once what to import. Bars write their values with no import.",
+    "text on a line or an area chart needs import 'swiftplot/text' once in the app; the element's swiftplot/element/all and the CDN files with the charts have it. Without it text throws and names the import. Bars write their values with no import.",
     'Point at a name to light its line, and click it to hide the line: the name stays in its place, dimmed, and a second click brings the line back.',
     'All the names fit, or the chart shows its legend instead, as it does here on a phone. No name is left out or shortened.',
     'The value is written in the format of the y axis; text: { format } gives it one of its own. Zoomed in, it is the last value in view.',

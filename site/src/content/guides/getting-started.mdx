@@ -72,6 +72,20 @@ another name than its field's is given as `{ field, label }`, as in [Series name
 
 <GuideExample id="guide-fields" />
 
+## Props that need an import
+
+Six props are an import of their own, so that a page without them does not load their code: `sync`, `loupe`, `navigator`,
+`notes`, `onGeometry` and the `text` of a line or an area chart. A chart given one without its import throws and names the
+line to add. While you try things out, one line turns on all six:
+
+```ts
+import 'swiftplot/all';
+```
+
+Before you ship a page that counts its KB, put the imports you use in its place, such as `import 'swiftplot/notes'`
+([the list](/guides/marks-and-plot#options-that-are-imports)). An app that draws charts from JSON it did not write, such as a model's answer, keeps
+`import 'swiftplot/all'`, as any of the six can be in it. `swiftplot/element/all` and the CDN files with the charts have them already.
+
 ## Give it a height
 
 <div data-for="js">

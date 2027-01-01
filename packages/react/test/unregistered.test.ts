@@ -1,61 +1,55 @@
 import { createElement as h, type FunctionComponent } from 'react';
 import { line } from 'swiftplot';
-import { expect, onTestFinished, test, vi } from 'vitest';
+import { expect, onTestFinished, test, vi, type Mock } from 'vitest';
 
 import { BarePlot } from '../src/bare.js';
 import { AreaChart, LineChart, Plot } from '../src/index.js';
-import { act, hover, render, shows, stripOf, tipBoxOf } from './helpers.js';
+import { act, hover, render, shows, tipBoxOf } from './helpers.js';
 
-// '../../core/src/navigator.js' and '../../core/src/endText.js' are never imported, and '../../core/src/syncing.js' only inside its test, once the charts
-// are drawn without it.
+// '../../core/src/navigator.js', '../../core/src/notes.js' and '../../core/src/endText.js' are never imported; '../../core/src/syncing.js' and '../../core/src/geometry.js' only
+// inside their tests, once the charts are refused without them.
 
-test('navigator on a LineChart and a Plot without swiftplot/navigator is told once each and draws no strip', () => {
+const refusal = (name: string, prop: string) => `${name}: ${prop} needs import 'swiftplot/${prop}'`;
+const messagesOf = (onError: Mock) => onError.mock.calls.map(([e]) => (e as Error).message);
+const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], label: 'a', color: '#ff0000' })];
+const box = { width: 300, height: 200, animate: false };
+
+test.each([
+  ['navigator', 'lineChart', LineChart, { data: [1, 3, 2] }, true, false],
+  ['navigator', 'mount', Plot, { marks }, true, false],
+  ['notes', 'lineChart', LineChart, { data: [1, 3, 2] }, [{ x: 1, y: 2, text: 'a' }], null],
+  ['notes', 'mount', Plot, { marks }, [{ x: 1, y: 0.5, text: 'a' }], null],
+  ['text', 'lineChart', LineChart, { data: [1, 3, 2] }, true, false],
+  ['text', 'areaChart', AreaChart, { data: [1, 3, 2] }, true, false],
+] as const)(
+  '%s without its import goes to onError from %s, which draws once the prop is gone and keeps that chart when it is back',
+  (prop, name, C, own, given, none) => {
+    const onError = vi.fn();
+    const node = (more: object) =>
+      h(C as unknown as FunctionComponent<{ onError?: unknown }>, { ...box, ...own, onError, ...more });
+    const r = render(node({ [prop]: given }));
+    onTestFinished(r.unmount);
+    expect(messagesOf(onError)).toEqual([expect.stringContaining(refusal(name, prop))]);
+    expect(r.el.childElementCount).toBe(0);
+    r.rerender(node({ [prop]: none }));
+    const canvas = r.el.querySelector('canvas');
+    expect(canvas).not.toBeNull();
+    r.rerender(node({ [prop]: given }));
+    expect(onError).toHaveBeenCalledTimes(2);
+    expect(r.el.querySelector('canvas')).toBe(canvas);
+  },
+);
+
+test('a prop without its import and with no onError throws from the render', () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   onTestFinished(() => error.mockRestore());
-  const box = { width: 300, height: 200, animate: false };
-  const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], color: '#ff0000' })];
-  const nodes = [
-    (own: object) => h(LineChart<number[]>, { ...box, data: [1, 3, 2], ...own }),
-    (own: object) => h(Plot, { ...box, marks, ...own }),
-  ];
-  for (const node of nodes) {
-    const r = render(node({ navigator: true }));
-    onTestFinished(r.unmount);
-    for (const navigator of [false, true]) r.rerender(node({ navigator }));
-    expect(r.el.querySelector('canvas')).not.toBeNull();
-    expect(stripOf(r.el)).toBeUndefined();
-  }
-  expect(error.mock.calls).toEqual(
-    ['lineChart', 'mount'].map(name => [
-      expect.stringContaining(`${name}: navigator needs import 'swiftplot/navigator'`),
-    ]),
+  expect(() => render(h(LineChart<number[]>, { ...box, data: [1, 3, 2], navigator: true }))).toThrow(
+    refusal('lineChart', 'navigator'),
   );
 });
 
-test('text on a LineChart and an AreaChart without swiftplot/text is told once each and leaves the legend', () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => error.mockRestore());
-  const data = [1950, 1986, 2022].map((x, i) => ({ x, a: 1 + i, b: 9 - i }));
-  const box = { data, x: 'x', y: ['a', 'b'], width: 600, height: 300, animate: false };
-  for (const C of [LineChart, AreaChart] as FunctionComponent<object>[]) {
-    const node = (own: object) => h(C, { ...box, ...own });
-    const r = render(node({ text: true }));
-    onTestFinished(r.unmount);
-    for (const text of [false, 'name']) r.rerender(node({ text }));
-    expect([...r.el.querySelectorAll('[role=button]')].map(e => e.textContent)).toEqual(['a', 'b']);
-  }
-  expect(error.mock.calls).toEqual(
-    ['lineChart', 'areaChart'].map(name => [
-      expect.stringContaining(`${name}: text needs import 'swiftplot/text'`),
-    ]),
-  );
-});
-
-test('sync on a Plot and a BarePlot without swiftplot/sync is told once each and links nothing until the import and a rerender; a wrong one goes to onError', async () => {
-  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-  onTestFinished(() => error.mockRestore());
+test('sync on a Plot and a BarePlot goes to onError without swiftplot/sync, and links the two once it is imported and the prop changes', async () => {
   const onError = vi.fn();
-  const marks = [line({ x: [0, 5, 10], y: [0.2, 0.5, 0.8], label: 'a', color: '#ff0000' })];
   const props = {
     width: 200,
     height: 100,
@@ -67,27 +61,43 @@ test('sync on a Plot and a BarePlot without swiftplot/sync is told once each and
   };
   const node = (P: typeof Plot | typeof BarePlot, own: object) => h(P as typeof Plot, { ...props, ...own });
   const [a, b] = ([Plot, BarePlot] as const).map(P => {
-    const r = render(node(P, { sync: 'late' }));
+    const r = render(node(P, { sync: 'early' }));
     onTestFinished(r.unmount);
-    return { ...r, el: r.el, again: (own: object) => r.rerender(node(P, own)) };
+    return { r, again: (own: object) => r.rerender(node(P, own)) };
   });
-  const told = ['mount', 'mountBare'].map(name => [
-    expect.stringContaining(`${name}: sync needs import 'swiftplot/sync'`),
-  ]);
-  expect(error.mock.calls).toEqual(told);
-  const point = () => act(() => void hover(a!.el, 100, 50));
-  point();
-  expect([a!, b!].map(({ el }) => shows(tipBoxOf(el)))).toEqual([true, false]);
-
+  expect(messagesOf(onError)).toEqual(
+    ['mount', 'mountBare'].map(name => expect.stringContaining(refusal(name, 'sync'))),
+  );
   a!.again({ sync: { key: 1 } });
-  expect(onError.mock.calls.map(([e]) => (e as Error).message)).toEqual([
-    'mount: sync takes a string, a link from sync() or { key, view }',
-  ]);
+  expect(messagesOf(onError).at(-1)).toBe('mount: sync takes a string, a link from sync() or { key, view }');
 
   await import('../../core/src/syncing.js');
-  for (const { again } of [a!, b!]) again({ sync: 'late', height: 110 });
-  act(() => void a!.el.firstElementChild!.dispatchEvent(new PointerEvent('pointerleave')));
-  point();
-  expect(shows(tipBoxOf(b!.el))).toBe(true);
-  expect(error.mock.calls).toEqual(told);
+  for (const { again } of [a!, b!]) again({ sync: 'late' });
+  act(() => void hover(a!.r.el, 100, 50));
+  expect(shows(tipBoxOf(b!.r.el))).toBe(true);
+  expect(onError).toHaveBeenCalledTimes(3);
+});
+
+test('an onGeometry refused beside another wrong prop keeps no other callback from the chart, and is given once it is imported', async () => {
+  const onError = vi.fn();
+  const onGeometry = vi.fn();
+  const onLayout = vi.fn();
+  const data = [1, 3, 2];
+  const node = (own: object) => h(LineChart<number[]>, { ...box, data, onError, ...own });
+  const r = render(node({}));
+  onTestFinished(r.unmount);
+  const wrong = { lineWidth: -1, onGeometry, onLayout };
+  r.rerender(node(wrong));
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  expect(messagesOf(onError)).toEqual([expect.stringContaining('lineWidth takes')]);
+  r.rerender(node({ onGeometry, onLayout }));
+  expect(messagesOf(onError).slice(1)).toEqual([
+    expect.stringContaining('lineChart: onGeometry needs import'),
+  ]);
+
+  await import('../../core/src/geometry.js');
+  r.rerender(node(wrong));
+  expect(onGeometry).toHaveBeenCalledTimes(1);
+  expect(onLayout).toHaveBeenCalledTimes(1);
+  expect(onError).toHaveBeenCalledTimes(3);
 });

@@ -21,6 +21,7 @@ import {
 } from 'swiftplot/charts';
 import 'swiftplot/loupe';
 import 'swiftplot/navigator';
+import 'swiftplot/notes';
 import 'swiftplot/sync';
 import 'swiftplot/text';
 import { siteColors } from '../codegen/index';

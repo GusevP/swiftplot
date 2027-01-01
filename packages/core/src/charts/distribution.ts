@@ -13,7 +13,10 @@ import {
   UNZOOMED,
   given,
   install,
+  keyed,
   linear,
+  notesFor,
+  NUMBERS,
   sizeOf,
   titleFrom,
   unfocused,
@@ -23,9 +26,10 @@ import type { Build } from './controller.js';
 import { formatNumber, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
-import type { Axes, Base, BoxPlotProps, HistogramProps } from './types.js';
+import type { Axes, Base, BoxPlotProps, HistogramProps, Noted } from './types.js';
 
 type HistogramInput = Axes &
+  Noted &
   Base & { data?: unknown; x?: Field<never> } & Pick<HistogramProps<undefined>, 'bins' | 'cumulative'>;
 type Bins = ReturnType<typeof bin>;
 type Counts = { label: string; bins: Bins; digits: number; counted: { data: Col; edges: Col } };
@@ -87,7 +91,8 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     [s, p.x, typeof by, ...(typeof by === 'object' ? Array.from(by) : [by])],
     () => count(s, p.x, by),
   );
-  const features = featuresOf(p, 1);
+  const noted = notesFor(HISTOGRAM, p.notes, { x: NUMBERS, y: NUMBERS }, !!s.length, memo);
+  const features = { ...featuresOf(p, 1), notes: !!noted };
   const share = p.cumulative === 'share';
   const running =
     picked && p.cumulative ? memo('cumulative', [picked], () => cumulate(picked.bins.y2)) : undefined;
@@ -109,7 +114,10 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     percent: (share && p.yAxis?.valueFormat) || percent,
   };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  const adopt = () => void (ref.current = text);
+  const adopt = () => {
+    ref.current = text;
+    noted?.adopt();
+  };
   // A bin's range, or for a running total its upper edge, then its count and, running, its share.
   const parts = (label: string, v: number, row: number) => {
     const { picked: shown, running: sums, total: all, share: shared, x, y, number, percent } = ref.current!;
@@ -160,7 +168,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
         : [],
     },
     features,
-    texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat],
+    texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, noted?.list],
     text: said,
     unfocused: unfocused(HISTOGRAM),
     rowsOf: m =>
@@ -170,19 +178,22 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     adopt,
     use: () => {
       adopt();
-      return install(features, said);
+      return install(features, said, undefined, undefined, undefined, noted?.feature);
     },
   };
 };
 
 type BoxFields<R> = { x?: Field<R> | null; y?: Field<R> };
 type BoxInput = Base &
+  Noted &
   BoxFields<never> & { data?: unknown } & Pick<BoxPlotProps<undefined>, 'fill' | 'xAxis' | 'yAxis'>;
 type Boxes = {
   x: string;
   y: string;
   label: string;
   categories: string[];
+  /** The date or the number behind each category; none where they are text. */
+  keys: number[] | undefined;
   at: Float64Array;
   five: ReturnType<typeof fiveNumbers>;
   /** The box of each row, -1 for a row in none. */
@@ -226,6 +237,7 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
   }
   const groups = new Map<number, { at: number; values: number[] }>();
   let categories = [''];
+  let keys: number[] | undefined;
   const by = x == null ? undefined : read(x, 'the accessor x', 'x');
   const data = new Int32Array(s.length).fill(-1);
   for (let i = 0; i < s.length; i++) {
@@ -239,12 +251,14 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
   if (by) {
     const name = namesOf(by.kind, by.categories, [by.values], true, locale);
     categories = Array.from(groups.keys(), name);
+    if (by.kind !== 'text') keys = [...groups.keys()];
   }
   return {
     x: typeof x === 'string' ? x : '',
     y: typeof y === 'string' ? y : '',
     label: typeof y === 'string' ? y : 'y',
     categories,
+    keys,
     at: Float64Array.from(categories, (_, i) => i),
     five: fiveNumbers(by ? Array.from(groups.values(), g => g.values) : [values]),
     counted: { data },
@@ -262,10 +276,20 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   }
   const color = oneColor(BOX_PLOT, theme, p.colors, palette);
   const picked = memo('fields', [s, p.x, p.y, String(p.locale)], () => boxes(s, p, p.locale));
-  const features = featuresOf({ ...p, ...UNZOOMED }, 1);
+  const noted = notesFor(
+    BOX_PLOT,
+    p.notes,
+    { x: keyed(picked?.categories ?? [], picked?.keys), y: NUMBERS },
+    !!s.length,
+    memo,
+  );
+  const features = { ...featuresOf({ ...p, ...UNZOOMED }, 1), notes: !!noted };
   const text = { picked, value: valueText(p.yAxis) ?? numbersIn(p.locale) };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  const adopt = () => void (ref.current = text);
+  const adopt = () => {
+    ref.current = text;
+    noted?.adopt();
+  };
   const said: Grouped = {
     mode: 'nearest',
     text: (label, _x, _y, row) => {
@@ -304,14 +328,14 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
         : [],
     },
     features,
-    texts: p.yAxis?.valueFormat,
+    texts: [p.yAxis?.valueFormat, noted?.list],
     text: said,
     unfocused: unfocused(BOX_PLOT),
     rowsOf: m => (picked && m.key === 'box' ? { columns: picked.counted, group: boxAt } : undefined),
     adopt,
     use: () => {
       adopt();
-      return install(features, said);
+      return install(features, said, undefined, undefined, undefined, noted?.feature);
     },
   };
 };

@@ -13,7 +13,7 @@ import type { RowsOf } from '../features/geometry.js';
 import type { Grouped } from '../features/tooltip.js';
 import { themeOf } from './defaults.js';
 import { reachIn } from '../shared.js';
-import { registry, unregistered } from './registry.js';
+import { needs, registry } from './registry.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { zoneOfAxis } from '../scales/time.js';
@@ -93,7 +93,7 @@ export type EasyChart<P> = {
 /** Where the options stand whose type takes null, by path from the chart's name; the x is boxPlotChart's. */
 const NULLS = /^(box\w+\.x|\w+\.(data|focused|pointer|selected|(tooltip|a11y|table(\.tip)?)\.missing))$/;
 /** The options whose list holds options; any other list is data, which can be a million rows long. */
-const LISTS = /^\w+\.(rules|zones|lines|bars|y2?(Lines|Bars)?)$/;
+const LISTS = /^\w+\.(rules|zones|notes|lines|bars|y2?(Lines|Bars)?)$/;
 /**
  * Plain props with every other null in a data property read as left out, in plain nested options too; the same object
  * where there is none. It runs no getter and hands on an instance of a class as it is. At the top the key stays, as
@@ -160,15 +160,25 @@ export const syncOf = (name: string, s: unknown): { key: string | Link; view: bo
 };
 export const axisless = (b: Built) => b.options.frame === 'polar' || b.options.frame === 'blank';
 /**
- * Checked at every build and update, as `focused`, `reach` and `sync` alone rebuild nothing; without a build, only
- * what the props take, ahead of the build that is checked once made.
+ * Checked at every build and update, as `focused`, `reach`, `sync` and `onGeometry` alone rebuild nothing; without a
+ * build, only what the props take, ahead of the build that is checked once made.
  */
-export const refuse = (name: string, p: Pick<Base, 'focused' | 'reach' | 'sync'>, b?: Built) => {
+export const refuse = (
+  name: string,
+  p: Pick<Base, 'focused' | 'reach' | 'sync' | 'onGeometry'>,
+  b?: Built,
+) => {
   if (b?.unfocused && p.focused != null) throw new Error(b.unfocused);
   focusOf(name, p.focused);
   reachIn(name, p.reach);
-  if (syncOf(name, p.sync) && b && axisless(b))
-    throw new Error(`${name}: sync does not apply, as there is no x axis`);
+  const synced = syncOf(name, p.sync);
+  if (!b) return;
+  if (axisless(b)) {
+    if (synced) throw new Error(`${name}: sync does not apply, as there is no x axis`);
+    return;
+  }
+  if (synced) needs(name, 'sync', 'linked', 'sync');
+  if (p.onGeometry) needs(name, 'onGeometry', 'geometry');
 };
 /** What the core takes of them as it is. */
 export const CORE = [...STATE, 'onHiddenChange', 'onViewChange'] as const;
@@ -178,19 +188,12 @@ export const PASSED = new Set<string>([
   'onClick',
   'onLayout',
   'onGeometry',
-  // The wrappers' own, for an overlay's nodes: told before onLayout, and never missing its import aloud.
+  // The wrappers' own, for an overlay's nodes: told before onLayout, and not refused without the import.
   'onOverlayGeometry',
   'onHover',
   'reach',
   'sync',
 ]);
-
-/** Tells of an `onGeometry` that the import would have called: not on a chart without axes, which never calls it. */
-export const ungeometric = (name: string) =>
-  unregistered(name, 'onGeometry', 'geometry', 'it is never called');
-
-/** Tells of a `sync` that the import would have linked. */
-export const unlinked = (name: string) => unregistered(name, 'sync', 'sync', 'drawn unlinked');
 
 /** As the core keeps a mark: by key, type and options. */
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) =>
@@ -285,10 +288,8 @@ export function create<P extends ControllerProps>(
       lighting = undefined;
     }
   };
-  // One linked() a chart, installed the first time `sync` is given and `swiftplot/sync` is there, which an app may load
-  // after the chart: its link is swapped as `sync` changes.
+  // One linked() a chart, installed the first time `sync` is given: its link is swapped as `sync` changes.
   let relay: ReturnType<typeof relayed> | undefined;
-  let toldUnlinked = false;
   const modeOf = (b: Built) => b.text?.mode ?? 'x';
   /** The build the next linked() is made from, and whether `sync` is given. */
   let wired: Built | undefined;
@@ -318,12 +319,12 @@ export function create<P extends ControllerProps>(
       },
     };
   };
-  const linkUp = (p: P, b: Built, { shown = false, late = true } = {}) => {
+  const linkUp = (p: P, b: Built, shown = false) => {
     const synced = syncOf(name, p.sync);
     wired = b;
     syncing = !!synced;
-    if (synced && late && !relay && registry.linked) {
-      relay = registry.linked.relayed();
+    if (synced && !relay) {
+      relay = registry.linked!.relayed();
       if (applying) relay.hold();
     }
     if (!relay) return;
@@ -332,19 +333,12 @@ export function create<P extends ControllerProps>(
     if (shown && syncing && !linking) internals!.sync();
     install();
   };
-  /** Told once the chart is drawn, as one that is refused throws its own error alone. */
-  const missLink = (p: P) => {
-    if (relay || toldUnlinked || p.sync == null) return;
-    toldUnlinked = true;
-    unlinked(name);
-  };
   let laid: ReturnType<typeof laying>;
   let hover: ReturnType<typeof hovering>;
   let click: ReturnType<typeof clicking>;
   let geometry: ReturnType<NonNullable<typeof registry.geometry>['for']> | undefined;
   // Read at each use, as an app may load the import after the chart.
   const surveyed = () => (geometry ??= registry.geometry?.for(() => props));
-  let missed = false;
   const survey: Feature = c => {
     surveyed()?.open(c);
     // First of the reports also with no import yet, so that once it is loaded an onLayout in `use` reads its own draw.
@@ -432,10 +426,6 @@ export function create<P extends ControllerProps>(
   const report = () => {
     const { layout } = pending;
     delete pending.layout;
-    if (props.onGeometry && !surveyed() && !missed && !axisless(built)) {
-      missed = true;
-      ungeometric(name);
-    }
     surveyed()?.commit(live ? internals : undefined, built.rowsOf, !!layout);
     try {
       if (layout && !destroyed) props.onLayout?.(layout);
@@ -502,7 +492,6 @@ export function create<P extends ControllerProps>(
     themed.dispose();
     throw e;
   }
-  missLink(props);
   if (props.view) remember(props.view);
   let down = built.down;
   let held: readonly string[] = [];
@@ -595,9 +584,9 @@ export function create<P extends ControllerProps>(
       held = hidden;
       try {
         lightUp(was);
-        // A link that came in late with this update goes with it, as it may be what threw: the chart stays unlinked.
+        // A link that came in with this update goes with it, as it may be what threw.
         relay = wasRelay;
-        linkUp(props, built, { late: false });
+        linkUp(props, built);
         chart = plot(el, {
           ...sent,
           ...carried(props, windowed),
@@ -614,6 +603,7 @@ export function create<P extends ControllerProps>(
       chart.destroy();
     };
     const commit = (s: Record<string, unknown>) => {
+      if (props !== next) easy.revision++;
       props = next;
       if (r) {
         read = r;
@@ -633,7 +623,6 @@ export function create<P extends ControllerProps>(
       if (asked) laid.again();
       if (hoverMoved) hover.again();
       if (clickMoved) click.again();
-      missLink(next);
     };
     if (!live) uses ??= b.use();
     if (uses) {
@@ -671,7 +660,7 @@ export function create<P extends ControllerProps>(
     try {
       b.adopt?.();
       lightUp(setOf(next));
-      linkUp(next, b, { shown: true });
+      linkUp(next, b, true);
       if (Object.keys(partial).length) chart.update(partial);
       Object.assign(kept, partial);
       // The focus it has already: one layout that onLayout hears of, and that lets go of nothing the pointer holds.
@@ -692,10 +681,12 @@ export function create<P extends ControllerProps>(
       pending.hover = shown;
   }
 
-  const easy: EasyChart<P> = {
+  const easy: EasyChart<P> & { revision: number } = {
     get chart() {
       return chart;
     },
+    /** For the wrappers, and so not in EasyChart: counts the updates taken, and no refresh. */
+    revision: 0,
     get overlay() {
       return (overlay ??= chart.overlay);
     },

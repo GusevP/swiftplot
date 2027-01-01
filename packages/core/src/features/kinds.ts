@@ -8,6 +8,7 @@ export type Kind =
   | 'hoverFocus'
   | 'loupe'
   | 'navigator'
+  | 'notes'
   | 'tooltip';
 
 const kinds = new WeakMap<Feature, readonly Kind[]>();

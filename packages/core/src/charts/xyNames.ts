@@ -51,7 +51,7 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
           show,
           shaped
             ? `${name}: text.show takes false, ${LISTED}`
-            : `${name}: text takes ${LISTED}. For words of your own, use the text of rules or zones.`,
+            : `${name}: text takes ${LISTED}. For words of your own, use notes, or the text of rules or zones.`,
         );
   const [named, valued] = PARTS.map(k => parts.includes(k)) as [boolean, boolean];
   return {

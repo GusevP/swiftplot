@@ -4,6 +4,8 @@ import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import type { Axis, Col, Span } from '../types.js';
 import {
+  anX,
+  dateIn,
   dates,
   defined,
   easyChart,
@@ -11,7 +13,10 @@ import {
   given,
   install,
   linear,
+  notesFor,
+  NUMBERS,
   sizeOf,
+  slotOf,
   inZone,
   titleFrom,
   unfocused,
@@ -26,7 +31,7 @@ import { namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { spacing } from '../transforms.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
-import type { Axes, Base, CandlestickProps, Following, XAxisProps } from './types.js';
+import type { Axes, Base, CandlestickProps, Following, Noted, XAxisProps, XValue } from './types.js';
 
 const NAME = 'candlestickChart';
 const PRICES = ['open', 'high', 'low', 'close'] as const;
@@ -36,6 +41,7 @@ type Price = (typeof PRICES)[number];
 type CandlestickFields<R> = { x?: Field<R> } & { [K in Price]?: Field<R> };
 type CandlestickInput = Axes &
   Following &
+  Noted &
   Base &
   CandlestickFields<never> &
   Pick<CandlestickProps<undefined>, 'up' | 'down'> & { data?: unknown };
@@ -117,7 +123,10 @@ function xAxis(
   return kind === 'number' ? linear(shown, label) : dates(shown, label, zone);
 }
 
-export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, palette, memo, zoneMoves }) => {
+export const build: Build<Shown<CandlestickInput>> = (
+  p,
+  { source: s, theme, palette, memo, zoneMoves, local },
+) => {
   if (s.length)
     for (const k of ['y', 'series', 'label', 'value'])
       if (given(p, k)) throw new Error(`${NAME}: use x, ${LISTED}, not ${k}`);
@@ -149,7 +158,13 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
         ]
       : [],
   );
-  const features = featuresOf(p, 1);
+  // The first of the candles with one text.
+  const xAt = (v: unknown) =>
+    typeof v === 'string' && picked?.categories
+      ? (picked.x[slotOf(v, picked.categories)] ?? Number.NaN)
+      : dateIn(v as XValue, zone, local);
+  const noted = notesFor(NAME, p.notes, { x: { at: xAt, any: anX }, y: NUMBERS }, !!s.length, memo);
+  const features = { ...featuresOf(p, 1), notes: !!noted };
   const named = !picked?.categories && p.xAxis?.valueFormat;
   const text = {
     picked,
@@ -158,7 +173,10 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
       named && Number.isFinite(picked!.x[row]) ? named(picked!.x[row]!) : picked!.nameAt(row),
   };
   const ref = memo<{ current?: typeof text }>('tooltip', [], () => ({}));
-  const adopt = () => void (ref.current = text);
+  const adopt = () => {
+    ref.current = text;
+    noted?.adopt();
+  };
   const said: Grouped = {
     mode: 'nearest',
     xTitle: (_x, row) => ref.current!.name(row!),
@@ -184,7 +202,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
       marks,
     },
     features,
-    texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat],
+    texts: [p.xAxis?.valueFormat, p.yAxis?.valueFormat, noted?.list],
     text: said,
     rowOf: (_, row) => row,
     rowsOf: m => (picked && m.key === 'candlestick' ? { rows: true } : undefined),
@@ -193,7 +211,7 @@ export const build: Build<Shown<CandlestickInput>> = (p, { source: s, theme, pal
     adopt,
     use: () => {
       adopt();
-      return install(features, said);
+      return install(features, said, undefined, undefined, undefined, noted?.feature);
     },
   };
 };

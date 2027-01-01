@@ -89,6 +89,7 @@ export const chartPages: readonly ChartPage[] = [
       'legend-rows',
       'line-labels',
       'line-names',
+      'line-notes',
       'keyboard-table',
       'line-brush',
       'line-navigator',
@@ -120,7 +121,7 @@ export const chartPages: readonly ChartPage[] = [
       { label: 'Pointer', switches: [tooltip, crosshair, zoom] },
       { label: 'Drawn on top', switches: ['zones'] },
     ],
-    recipes: ['area-names', 'line-band'],
+    recipes: ['area-names', 'area-notes', 'line-band'],
   },
   {
     slug: 'bar',
@@ -320,7 +321,7 @@ export const chartPages: readonly ChartPage[] = [
       { label: 'Labels', switches: [grid] },
       { label: 'Pointer', switches: [tooltip, zoom] },
     ],
-    recipes: ['candlesticks-navigator'],
+    recipes: ['candlesticks-navigator', 'candlestick-notes'],
   },
   {
     slug: 'combo',

@@ -125,9 +125,18 @@ test('the Interaction guide and llms-full.txt place a loupe by the function the 
 test('llms-full.txt has linked charts of 0.23: the sync prop with its import, and linked() without one', () => {
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   const row = props.split('\n').find(line => line.startsWith('| `sync` |'))!;
-  for (const words of ["import 'swiftplot/sync'", 'swiftplot/element/all', 'drawn unlinked'])
+  for (const words of ["import 'swiftplot/sync'", 'swiftplot/element/all', 'throws'])
     expect(row).toContain(words);
   expect(explicit).toContain('needs no import of `swiftplot/sync`');
+});
+
+test('llms-full.txt tells that a prop without its import throws, and of the one import for all of them', () => {
+  const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
+  expect(props).toContain("`import 'swiftplot/all'` turns on all six");
+  const missing = full.split('\n').filter(line => /^\| .* needs import 'swiftplot\/\w+'` \| /.test(line));
+  expect(missing).toHaveLength(6);
+  for (const row of missing) expect(row).toContain("`import 'swiftplot/all'`");
+  expect(full).not.toMatch(/logs `\w+ needs import/);
 });
 
 test('the names at the ends of lines are told with their import, and by the words a reader may search for', () => {
@@ -138,7 +147,7 @@ test('the names at the ends of lines are told with their import, and by the word
   }
   const props = full.split('### Every prop (there are no others)')[1]!.split('\n### ')[0]!;
   const row = props.split('\n').find(l => l.startsWith('| `text` |') && l.includes('`areaChart`'))!;
-  for (const words of ["import 'swiftplot/text'", 'swiftplot/element/all', 'CDN files', 'keeps its legend'])
+  for (const words of ["import 'swiftplot/text'", 'swiftplot/element/all', 'CDN files', 'throws'])
     expect(row).toContain(words);
   const texts = Object.values(
     import.meta.glob<string>('../src/content/guides/*.mdx', {
@@ -151,6 +160,33 @@ test('the names at the ends of lines are told with their import, and by the word
   const named = fences.filter(code => /\b(line|area)Chart\([^;]*\btext: true/.test(code));
   expect(named.length).toBeGreaterThan(1);
   for (const code of named) expect(code).toContain("import 'swiftplot/text';");
+});
+
+test('notes are told with their import, by the words a reader may search for, and never shown without it', () => {
+  const guide = read('../src/content/guides/marks-and-plot.mdx');
+  for (const words of [/annotation/i, /callout/i, /label a point/, /ReferenceDot/]) {
+    expect(guide).toMatch(words);
+    expect(full).toMatch(words);
+  }
+  const texts = Object.values(
+    import.meta.glob<string>('../src/content/guides/*.mdx', {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    }),
+  );
+  const fences = [full, read('../../README.md'), ...texts].flatMap(t =>
+    [...t.matchAll(/^```\w+\n([\s\S]*?)^```$/gm)].map(m => m[1]!),
+  );
+  const noted = fences.filter(code => /\bnotes(: \[|=\{|":\[)/.test(code));
+  expect(noted.length).toBeGreaterThan(4);
+  for (const code of noted) expect(code).toMatch(/import 'swiftplot\/(notes|all|element\/all)'/);
+});
+
+test('an app that draws JSON specs from outside is told to turn on every prop, by the recipe and the guide for assistants', () => {
+  const section = full.split('\n### Props as JSON\n')[1]!.split('\n### ')[0]!;
+  const guides = ['ai-sdk', 'marks-and-plot'].map(name => read(`../src/content/guides/${name}.mdx`));
+  for (const text of [section, ...guides]) expect(text).toMatch(/^import 'swiftplot\/all';/m);
 });
 
 test("the small line chart of llms-full.txt is the example's, with the sizes measured", () => {

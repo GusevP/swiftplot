@@ -150,10 +150,13 @@ export const strayed = ({ overlay }: Internals, e: MouseEvent) => {
 export const owns = (chart: Internals, target: EventTarget | null) =>
   target === chart.root || !!chart.overlay?.contains(target as Node | null);
 
+/** The buttons over the rings of notes() and the box of their texts, which take a press as any control does but leave ctrl and the wheel, over a button a plain wheel too, to the plot under them. */
+export const rings = new WeakSet<EventTarget>();
+
 /** Where a pointer event is in CSS pixels, and whether it is on the plot of a chart with axes itself, and not on the app's DOM over it. */
-export function locate(chart: Internals, e: MouseEvent) {
+export function locate(chart: Internals, e: MouseEvent, target = e.target) {
   const { inside, ...where } = position(chart, e.clientX, e.clientY);
-  return { ...where, over: inside && chart.frame() === 'axes' && e.target === chart.root };
+  return { ...where, over: inside && chart.frame() === 'axes' && target === chart.root };
 }
 
 export const widthOf = (chart: Internals, s: Span) => Math.abs(chart.real('x', s[1]) - chart.real('x', s[0]));

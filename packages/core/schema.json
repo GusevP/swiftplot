@@ -1346,6 +1346,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -1353,10 +1357,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -1419,6 +1419,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -1426,10 +1430,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -1485,6 +1485,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -1492,10 +1496,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -1817,6 +1817,100 @@
                   }
                 },
                 "required": ["y2"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the point stands on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "type": "number"
+                  }
+                },
+                "required": ["text", "x", "y"],
                 "additionalProperties": false
               }
             ]
@@ -2185,281 +2279,6 @@
                 "type": "object"
               }
             },
-            "y2Axis": {
-              "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
-              "type": "object",
-              "properties": {
-                "label": {
-                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
-                  "anyOf": [
-                    {
-                      "const": false
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "tickPadding": {
-                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
-                  "type": "number",
-                  "minimum": 0
-                },
-                "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
-                  "type": "number"
-                },
-                "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
-                  "type": "boolean"
-                },
-                "maxTicks": {
-                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
-                  "type": "number"
-                },
-                "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  }
-                },
-                "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
-                  "type": "object",
-                  "properties": {
-                    "localeMatcher": {
-                      "enum": ["lookup", "best fit"]
-                    },
-                    "style": {
-                      "enum": ["decimal", "percent", "currency", "unit"]
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "currencyDisplay": {
-                      "enum": ["symbol", "code", "name", "narrowSymbol"]
-                    },
-                    "useGrouping": {
-                      "anyOf": [
-                        {
-                          "enum": ["min2", "auto", "always", "true", "false"]
-                        },
-                        {
-                          "type": "boolean"
-                        }
-                      ]
-                    },
-                    "minimumIntegerDigits": {
-                      "type": "number"
-                    },
-                    "minimumFractionDigits": {
-                      "type": "number"
-                    },
-                    "maximumFractionDigits": {
-                      "type": "number"
-                    },
-                    "minimumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "maximumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "numberingSystem": {
-                      "type": "string"
-                    },
-                    "compactDisplay": {
-                      "enum": ["short", "long"]
-                    },
-                    "notation": {
-                      "enum": ["standard", "scientific", "engineering", "compact"]
-                    },
-                    "signDisplay": {
-                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
-                    },
-                    "unit": {
-                      "type": "string"
-                    },
-                    "unitDisplay": {
-                      "enum": ["short", "long", "narrow"]
-                    },
-                    "currencySign": {
-                      "enum": ["standard", "accounting"]
-                    },
-                    "roundingPriority": {
-                      "enum": ["auto", "morePrecision", "lessPrecision"]
-                    },
-                    "roundingIncrement": {
-                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
-                    },
-                    "roundingMode": {
-                      "enum": [
-                        "ceil",
-                        "floor",
-                        "expand",
-                        "trunc",
-                        "halfCeil",
-                        "halfFloor",
-                        "halfExpand",
-                        "halfTrunc",
-                        "halfEven"
-                      ]
-                    },
-                    "trailingZeroDisplay": {
-                      "enum": ["auto", "stripIfInteger"]
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
-                  "type": "object",
-                  "properties": {
-                    "localeMatcher": {
-                      "enum": ["lookup", "best fit"]
-                    },
-                    "style": {
-                      "enum": ["decimal", "percent", "currency", "unit"]
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "currencyDisplay": {
-                      "enum": ["symbol", "code", "name", "narrowSymbol"]
-                    },
-                    "useGrouping": {
-                      "anyOf": [
-                        {
-                          "enum": ["min2", "auto", "always", "true", "false"]
-                        },
-                        {
-                          "type": "boolean"
-                        }
-                      ]
-                    },
-                    "minimumIntegerDigits": {
-                      "type": "number"
-                    },
-                    "minimumFractionDigits": {
-                      "type": "number"
-                    },
-                    "maximumFractionDigits": {
-                      "type": "number"
-                    },
-                    "minimumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "maximumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "numberingSystem": {
-                      "type": "string"
-                    },
-                    "compactDisplay": {
-                      "enum": ["short", "long"]
-                    },
-                    "notation": {
-                      "enum": ["standard", "scientific", "engineering", "compact"]
-                    },
-                    "signDisplay": {
-                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
-                    },
-                    "unit": {
-                      "type": "string"
-                    },
-                    "unitDisplay": {
-                      "enum": ["short", "long", "narrow"]
-                    },
-                    "currencySign": {
-                      "enum": ["standard", "accounting"]
-                    },
-                    "roundingPriority": {
-                      "enum": ["auto", "morePrecision", "lessPrecision"]
-                    },
-                    "roundingIncrement": {
-                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
-                    },
-                    "roundingMode": {
-                      "enum": [
-                        "ceil",
-                        "floor",
-                        "expand",
-                        "trunc",
-                        "halfCeil",
-                        "halfFloor",
-                        "halfExpand",
-                        "halfTrunc",
-                        "halfEven"
-                      ]
-                    },
-                    "trailingZeroDisplay": {
-                      "enum": ["auto", "stripIfInteger"]
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
-                  "enum": ["shown", "all", "window"]
-                },
-                "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
-                  "anyOf": [
-                    {
-                      "enum": ["data", "nice"]
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "enum": ["data", "nice"]
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "enum": ["data", "nice"]
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    }
-                  ]
-                },
-                "align": {
-                  "description": "'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear.",
-                  "const": "zero"
-                },
-                "scale": {
-                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
-                  "enum": ["linear", "log"]
-                }
-              },
-              "additionalProperties": false
-            },
             "x": {
               "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
               "type": "string"
@@ -2564,52 +2383,6 @@
                 }
               ]
             },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
-            },
-            "errorBars": {
-              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
-              "type": "object",
-              "properties": {
-                "low": {
-                  "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
-                  "type": "string"
-                },
-                "high": {
-                  "description": "The field of numbers each error bar ends at, as a value on the y axis.",
-                  "type": "string"
-                },
-                "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
-                  "type": "number",
-                  "minimum": 0
-                },
-                "width": {
-                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
-                  "type": "number",
-                  "exclusiveMinimum": 0
-                },
-                "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
-                  "type": "string"
-                }
-              },
-              "required": ["low", "high"],
-              "additionalProperties": false
-            }
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "data": {
-              "description": "An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame.",
-              "type": ["object", "null"],
-              "additionalProperties": {
-                "type": "array"
-              }
-            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -2885,6 +2658,52 @@
               },
               "additionalProperties": false
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
+            "errorBars": {
+              "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
+              "type": "object",
+              "properties": {
+                "low": {
+                  "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
+                  "type": "string"
+                },
+                "high": {
+                  "description": "The field of numbers each error bar ends at, as a value on the y axis.",
+                  "type": "string"
+                },
+                "cap": {
+                  "description": "Half the length of the line across each end, in CSS pixels; 0 leaves the bare bar. Anything but a finite number from 0 up throws.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "width": {
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
+                }
+              },
+              "required": ["low", "high"],
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "data": {
+              "description": "An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame.",
+              "type": ["object", "null"],
+              "additionalProperties": {
+                "type": "array"
+              }
+            },
             "x": {
               "description": "The x column, by name; guessed when left out.",
               "type": "string"
@@ -2988,6 +2807,281 @@
                   }
                 }
               ]
+            },
+            "y2Axis": {
+              "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
+                  "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
+                    {
+                      "enum": ["data", "nice"]
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["data", "nice"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["data", "nice"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    }
+                  ]
+                },
+                "align": {
+                  "description": "'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear.",
+                  "const": "zero"
+                },
+                "scale": {
+                  "description": "'log' spaces equal ratios equally; a value at or below zero is then a gap, and `step`, `integer` and `maxTicks` do not apply.",
+                  "enum": ["linear", "log"]
+                }
+              },
+              "additionalProperties": false
             },
             "series": {
               "description": "For long data, the column whose distinct values each give a series.",
@@ -4155,6 +4249,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -4162,10 +4260,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -4228,6 +4322,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -4235,10 +4333,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -4294,6 +4388,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -4301,10 +4399,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -4631,6 +4725,100 @@
             ]
           }
         },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the point stands on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "type": "number"
+                  }
+                },
+                "required": ["text", "x", "y"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
         "brush": {
           "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
@@ -4893,277 +5081,6 @@
                 "type": "object"
               }
             },
-            "y2Axis": {
-              "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
-              "type": "object",
-              "properties": {
-                "label": {
-                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
-                  "anyOf": [
-                    {
-                      "const": false
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "tickPadding": {
-                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
-                  "type": "number",
-                  "minimum": 0
-                },
-                "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
-                  "type": "number"
-                },
-                "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
-                  "type": "boolean"
-                },
-                "maxTicks": {
-                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
-                  "type": "number"
-                },
-                "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  }
-                },
-                "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
-                  "type": "object",
-                  "properties": {
-                    "localeMatcher": {
-                      "enum": ["lookup", "best fit"]
-                    },
-                    "style": {
-                      "enum": ["decimal", "percent", "currency", "unit"]
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "currencyDisplay": {
-                      "enum": ["symbol", "code", "name", "narrowSymbol"]
-                    },
-                    "useGrouping": {
-                      "anyOf": [
-                        {
-                          "enum": ["min2", "auto", "always", "true", "false"]
-                        },
-                        {
-                          "type": "boolean"
-                        }
-                      ]
-                    },
-                    "minimumIntegerDigits": {
-                      "type": "number"
-                    },
-                    "minimumFractionDigits": {
-                      "type": "number"
-                    },
-                    "maximumFractionDigits": {
-                      "type": "number"
-                    },
-                    "minimumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "maximumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "numberingSystem": {
-                      "type": "string"
-                    },
-                    "compactDisplay": {
-                      "enum": ["short", "long"]
-                    },
-                    "notation": {
-                      "enum": ["standard", "scientific", "engineering", "compact"]
-                    },
-                    "signDisplay": {
-                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
-                    },
-                    "unit": {
-                      "type": "string"
-                    },
-                    "unitDisplay": {
-                      "enum": ["short", "long", "narrow"]
-                    },
-                    "currencySign": {
-                      "enum": ["standard", "accounting"]
-                    },
-                    "roundingPriority": {
-                      "enum": ["auto", "morePrecision", "lessPrecision"]
-                    },
-                    "roundingIncrement": {
-                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
-                    },
-                    "roundingMode": {
-                      "enum": [
-                        "ceil",
-                        "floor",
-                        "expand",
-                        "trunc",
-                        "halfCeil",
-                        "halfFloor",
-                        "halfExpand",
-                        "halfTrunc",
-                        "halfEven"
-                      ]
-                    },
-                    "trailingZeroDisplay": {
-                      "enum": ["auto", "stripIfInteger"]
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
-                  "type": "object",
-                  "properties": {
-                    "localeMatcher": {
-                      "enum": ["lookup", "best fit"]
-                    },
-                    "style": {
-                      "enum": ["decimal", "percent", "currency", "unit"]
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "currencyDisplay": {
-                      "enum": ["symbol", "code", "name", "narrowSymbol"]
-                    },
-                    "useGrouping": {
-                      "anyOf": [
-                        {
-                          "enum": ["min2", "auto", "always", "true", "false"]
-                        },
-                        {
-                          "type": "boolean"
-                        }
-                      ]
-                    },
-                    "minimumIntegerDigits": {
-                      "type": "number"
-                    },
-                    "minimumFractionDigits": {
-                      "type": "number"
-                    },
-                    "maximumFractionDigits": {
-                      "type": "number"
-                    },
-                    "minimumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "maximumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "numberingSystem": {
-                      "type": "string"
-                    },
-                    "compactDisplay": {
-                      "enum": ["short", "long"]
-                    },
-                    "notation": {
-                      "enum": ["standard", "scientific", "engineering", "compact"]
-                    },
-                    "signDisplay": {
-                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
-                    },
-                    "unit": {
-                      "type": "string"
-                    },
-                    "unitDisplay": {
-                      "enum": ["short", "long", "narrow"]
-                    },
-                    "currencySign": {
-                      "enum": ["standard", "accounting"]
-                    },
-                    "roundingPriority": {
-                      "enum": ["auto", "morePrecision", "lessPrecision"]
-                    },
-                    "roundingIncrement": {
-                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
-                    },
-                    "roundingMode": {
-                      "enum": [
-                        "ceil",
-                        "floor",
-                        "expand",
-                        "trunc",
-                        "halfCeil",
-                        "halfFloor",
-                        "halfExpand",
-                        "halfTrunc",
-                        "halfEven"
-                      ]
-                    },
-                    "trailingZeroDisplay": {
-                      "enum": ["auto", "stripIfInteger"]
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
-                  "enum": ["shown", "all", "window"]
-                },
-                "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
-                  "anyOf": [
-                    {
-                      "enum": ["data", "nice"]
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "enum": ["data", "nice"]
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "enum": ["data", "nice"]
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    }
-                  ]
-                },
-                "align": {
-                  "description": "'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear.",
-                  "const": "zero"
-                }
-              },
-              "additionalProperties": false
-            },
             "x": {
               "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
               "type": "string"
@@ -5268,22 +5185,6 @@
                 }
               ]
             },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "data": {
-              "description": "An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame.",
-              "type": ["object", "null"],
-              "additionalProperties": {
-                "type": "array"
-              }
-            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -5555,6 +5456,22 @@
               },
               "additionalProperties": false
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "data": {
+              "description": "An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame.",
+              "type": ["object", "null"],
+              "additionalProperties": {
+                "type": "array"
+              }
+            },
             "x": {
               "description": "The x column, by name; guessed when left out.",
               "type": "string"
@@ -5658,6 +5575,277 @@
                   }
                 }
               ]
+            },
+            "y2Axis": {
+              "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
+                  "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
+                    {
+                      "enum": ["data", "nice"]
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["data", "nice"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["data", "nice"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    }
+                  ]
+                },
+                "align": {
+                  "description": "'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear.",
+                  "const": "zero"
+                }
+              },
+              "additionalProperties": false
             },
             "series": {
               "description": "For long data, the column whose distinct values each give a series.",
@@ -6874,6 +7062,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -6881,10 +7073,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -6947,6 +7135,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -6954,10 +7146,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -7013,6 +7201,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -7020,10 +7212,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -7350,6 +7538,107 @@
             ]
           }
         },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the point stands on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x", "y"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
         "brush": {
           "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
@@ -7566,277 +7855,6 @@
                 "type": "object"
               }
             },
-            "y2Axis": {
-              "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
-              "type": "object",
-              "properties": {
-                "label": {
-                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
-                  "anyOf": [
-                    {
-                      "const": false
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "tickPadding": {
-                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
-                  "type": "number",
-                  "minimum": 0
-                },
-                "step": {
-                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
-                  "type": "number"
-                },
-                "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
-                  "type": "boolean"
-                },
-                "maxTicks": {
-                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
-                  "type": "number"
-                },
-                "ticks": {
-                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
-                  "type": "array",
-                  "items": {
-                    "type": "number"
-                  }
-                },
-                "format": {
-                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
-                  "type": "object",
-                  "properties": {
-                    "localeMatcher": {
-                      "enum": ["lookup", "best fit"]
-                    },
-                    "style": {
-                      "enum": ["decimal", "percent", "currency", "unit"]
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "currencyDisplay": {
-                      "enum": ["symbol", "code", "name", "narrowSymbol"]
-                    },
-                    "useGrouping": {
-                      "anyOf": [
-                        {
-                          "enum": ["min2", "auto", "always", "true", "false"]
-                        },
-                        {
-                          "type": "boolean"
-                        }
-                      ]
-                    },
-                    "minimumIntegerDigits": {
-                      "type": "number"
-                    },
-                    "minimumFractionDigits": {
-                      "type": "number"
-                    },
-                    "maximumFractionDigits": {
-                      "type": "number"
-                    },
-                    "minimumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "maximumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "numberingSystem": {
-                      "type": "string"
-                    },
-                    "compactDisplay": {
-                      "enum": ["short", "long"]
-                    },
-                    "notation": {
-                      "enum": ["standard", "scientific", "engineering", "compact"]
-                    },
-                    "signDisplay": {
-                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
-                    },
-                    "unit": {
-                      "type": "string"
-                    },
-                    "unitDisplay": {
-                      "enum": ["short", "long", "narrow"]
-                    },
-                    "currencySign": {
-                      "enum": ["standard", "accounting"]
-                    },
-                    "roundingPriority": {
-                      "enum": ["auto", "morePrecision", "lessPrecision"]
-                    },
-                    "roundingIncrement": {
-                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
-                    },
-                    "roundingMode": {
-                      "enum": [
-                        "ceil",
-                        "floor",
-                        "expand",
-                        "trunc",
-                        "halfCeil",
-                        "halfFloor",
-                        "halfExpand",
-                        "halfTrunc",
-                        "halfEven"
-                      ]
-                    },
-                    "trailingZeroDisplay": {
-                      "enum": ["auto", "stripIfInteger"]
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "valueFormat": {
-                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
-                  "type": "object",
-                  "properties": {
-                    "localeMatcher": {
-                      "enum": ["lookup", "best fit"]
-                    },
-                    "style": {
-                      "enum": ["decimal", "percent", "currency", "unit"]
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "currencyDisplay": {
-                      "enum": ["symbol", "code", "name", "narrowSymbol"]
-                    },
-                    "useGrouping": {
-                      "anyOf": [
-                        {
-                          "enum": ["min2", "auto", "always", "true", "false"]
-                        },
-                        {
-                          "type": "boolean"
-                        }
-                      ]
-                    },
-                    "minimumIntegerDigits": {
-                      "type": "number"
-                    },
-                    "minimumFractionDigits": {
-                      "type": "number"
-                    },
-                    "maximumFractionDigits": {
-                      "type": "number"
-                    },
-                    "minimumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "maximumSignificantDigits": {
-                      "type": "number"
-                    },
-                    "numberingSystem": {
-                      "type": "string"
-                    },
-                    "compactDisplay": {
-                      "enum": ["short", "long"]
-                    },
-                    "notation": {
-                      "enum": ["standard", "scientific", "engineering", "compact"]
-                    },
-                    "signDisplay": {
-                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
-                    },
-                    "unit": {
-                      "type": "string"
-                    },
-                    "unitDisplay": {
-                      "enum": ["short", "long", "narrow"]
-                    },
-                    "currencySign": {
-                      "enum": ["standard", "accounting"]
-                    },
-                    "roundingPriority": {
-                      "enum": ["auto", "morePrecision", "lessPrecision"]
-                    },
-                    "roundingIncrement": {
-                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
-                    },
-                    "roundingMode": {
-                      "enum": [
-                        "ceil",
-                        "floor",
-                        "expand",
-                        "trunc",
-                        "halfCeil",
-                        "halfFloor",
-                        "halfExpand",
-                        "halfTrunc",
-                        "halfEven"
-                      ]
-                    },
-                    "trailingZeroDisplay": {
-                      "enum": ["auto", "stripIfInteger"]
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "fit": {
-                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
-                  "enum": ["shown", "all", "window"]
-                },
-                "domain": {
-                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
-                  "anyOf": [
-                    {
-                      "enum": ["data", "nice"]
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "enum": ["data", "nice"]
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "enum": ["data", "nice"]
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    }
-                  ]
-                },
-                "align": {
-                  "description": "'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear.",
-                  "const": "zero"
-                }
-              },
-              "additionalProperties": false
-            },
             "x": {
               "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
               "type": "string"
@@ -7941,79 +7959,6 @@
                 }
               ]
             },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
-            },
-            "group": {
-              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            "errorBars": {
-              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
-              "type": "object",
-              "properties": {
-                "width": {
-                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
-                  "type": "number",
-                  "exclusiveMinimum": 0
-                },
-                "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
-                  "type": "string"
-                },
-                "low": {
-                  "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
-                  "type": "string"
-                },
-                "high": {
-                  "description": "The field of numbers each error bar ends at, as a value on the y axis.",
-                  "type": "string"
-                },
-                "cap": {
-                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws, and what follows the point is checked only then, not by the type.",
-                  "anyOf": [
-                    {
-                      "type": "number",
-                      "minimum": 0
-                    },
-                    {
-                      "type": "string",
-                      "pattern": "^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$"
-                    }
-                  ]
-                }
-              },
-              "required": ["low", "high"],
-              "additionalProperties": false
-            },
-            "color": {
-              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square.",
-              "type": "string"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "properties": {
-            "data": {
-              "description": "An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame.",
-              "type": ["object", "null"],
-              "additionalProperties": {
-                "type": "array"
-              }
-            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -8284,6 +8229,79 @@
                 }
               },
               "additionalProperties": false
+            },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
+            "group": {
+              "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "errorBars": {
+              "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
+              "type": "object",
+              "properties": {
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
+                },
+                "width": {
+                  "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "low": {
+                  "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
+                  "type": "string"
+                },
+                "high": {
+                  "description": "The field of numbers each error bar ends at, as a value on the y axis.",
+                  "type": "string"
+                },
+                "cap": {
+                  "description": "Half the length of the line across each end, in CSS pixels, or the whole line as a share of its bar's width as drawn, from `'0%'` to `'100%'` in digits with an optional point and decimals, as `'50%'` or `'12.5%'`; 0 leaves the bare bar. Anything else throws, and what follows the point is checked only then, not by the type.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?:100(?:\\.0+)?|\\d{1,2}(?:\\.\\d+)?)%$"
+                    }
+                  ]
+                }
+              },
+              "required": ["low", "high"],
+              "additionalProperties": false
+            },
+            "color": {
+              "description": "Each bar's own colour, in place of its series': the name of a field of CSS colours, or `(row, index) => string`; a row without one keeps the series' colour. Goes with `series`, `stack`, `group` and several y, though not several y stacked, and a series' legend swatch is the colour more than half of its bars show, else an empty square.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "data": {
+              "description": "An object of columns, arrays or typed arrays of one length; missing, null or empty draws an empty frame.",
+              "type": ["object", "null"],
+              "additionalProperties": {
+                "type": "array"
+              }
             },
             "x": {
               "description": "The x column, by name; guessed when left out.",
@@ -8389,6 +8407,277 @@
                 }
               ]
             },
+            "y2Axis": {
+              "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
+              "type": "object",
+              "properties": {
+                "label": {
+                  "description": "The axis title, and the axis' name in the description, tooltip and table. Left out, there is no title unless a single y series given as `{ field, label }` titles the axis of its values, and the axis is named by its field. `false` hides the title and keeps that name.",
+                  "anyOf": [
+                    {
+                      "const": false
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "tickPadding": {
+                  "description": "The gap in px between the plot's edge and the tick text, from 0 up; the margin grows with it unless `margin` sets that side. Left out, 8 px scaled with the font size.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "step": {
+                  "description": "Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it.",
+                  "type": "number"
+                },
+                "integer": {
+                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "type": "boolean"
+                },
+                "maxTicks": {
+                  "description": "At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it.",
+                  "type": "number"
+                },
+                "ticks": {
+                  "description": "Ticks at exactly these numbers, real values on a log scale: each inside the domain is drawn and none thinned; not with `step`, `integer` or `maxTicks`, and a text y and horizontal bars' categories throw on it.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "format": {
+                  "description": "The text of each tick, and of the values in the tooltip: a function, or number format options such as `{ style: 'currency', currency: 'EUR' }` in the chart's `locale`, else in en-US. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "valueFormat": {
+                  "description": "The text of the values in the tooltip, the live region, the table and an error bar's ends, apart from the ticks and bar value labels, which keep `format`: a function, or number format options as `format` takes them; it writes a histogram's cumulative share. Left out, `format` writes them, and a cumulative share is a percent. Horizontal bars' categories and a text y ignore a function and throw on options.",
+                  "type": "object",
+                  "properties": {
+                    "localeMatcher": {
+                      "enum": ["lookup", "best fit"]
+                    },
+                    "style": {
+                      "enum": ["decimal", "percent", "currency", "unit"]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "currencyDisplay": {
+                      "enum": ["symbol", "code", "name", "narrowSymbol"]
+                    },
+                    "useGrouping": {
+                      "anyOf": [
+                        {
+                          "enum": ["min2", "auto", "always", "true", "false"]
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    },
+                    "minimumIntegerDigits": {
+                      "type": "number"
+                    },
+                    "minimumFractionDigits": {
+                      "type": "number"
+                    },
+                    "maximumFractionDigits": {
+                      "type": "number"
+                    },
+                    "minimumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "maximumSignificantDigits": {
+                      "type": "number"
+                    },
+                    "numberingSystem": {
+                      "type": "string"
+                    },
+                    "compactDisplay": {
+                      "enum": ["short", "long"]
+                    },
+                    "notation": {
+                      "enum": ["standard", "scientific", "engineering", "compact"]
+                    },
+                    "signDisplay": {
+                      "enum": ["auto", "always", "never", "exceptZero", "negative"]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "unitDisplay": {
+                      "enum": ["short", "long", "narrow"]
+                    },
+                    "currencySign": {
+                      "enum": ["standard", "accounting"]
+                    },
+                    "roundingPriority": {
+                      "enum": ["auto", "morePrecision", "lessPrecision"]
+                    },
+                    "roundingIncrement": {
+                      "enum": [2, 1, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000]
+                    },
+                    "roundingMode": {
+                      "enum": [
+                        "ceil",
+                        "floor",
+                        "expand",
+                        "trunc",
+                        "halfCeil",
+                        "halfFloor",
+                        "halfExpand",
+                        "halfTrunc",
+                        "halfEven"
+                      ]
+                    },
+                    "trailingZeroDisplay": {
+                      "enum": ["auto", "stripIfInteger"]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "fit": {
+                  "description": "Which series the automatic extent covers: those shown, all of them, or those inside the x window; horizontal bars' categories ignore it.",
+                  "enum": ["shown", "all", "window"]
+                },
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other; horizontal bars' categories ignore it, but reject one open end.",
+                  "anyOf": [
+                    {
+                      "enum": ["data", "nice"]
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["data", "nice"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["data", "nice"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    }
+                  ]
+                },
+                "align": {
+                  "description": "'zero' puts zero at the same height on y and y2, widening each to take it in; a number given in `domain` is never moved, and both axes must be linear.",
+                  "const": "zero"
+                }
+              },
+              "additionalProperties": false
+            },
             "series": {
               "description": "For long data, the column whose distinct values each give a series.",
               "type": "string"
@@ -8412,14 +8701,14 @@
               "description": "An upright bar from low to high over each bar, in the text colour, or a lying one with `horizontal`; takes one y, and no stacked series. The tooltip and the keys write a bar's ends after its value, as `7 (5 – 8)` in the value axis' format, and the table gives them low and high columns of their own.",
               "type": "object",
               "properties": {
+                "color": {
+                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
+                  "type": "string"
+                },
                 "width": {
                   "description": "The width of the lines in CSS pixels. Anything but a finite number above 0 throws.",
                   "type": "number",
                   "exclusiveMinimum": 0
-                },
-                "color": {
-                  "description": "A CSS colour for the lines, its alpha multiplied by the series' own; left out, the theme's text colour on bars and the series' colour elsewhere. Anything but a string throws.",
-                  "type": "string"
                 },
                 "low": {
                   "description": "The field of numbers each error bar starts at, as a value on the y axis and not a distance from y; a row without it has no bar.",
@@ -9562,6 +9851,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -9569,10 +9862,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -9635,6 +9924,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -9642,10 +9935,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -9701,6 +9990,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -9708,10 +10001,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -10038,6 +10327,107 @@
             ]
           }
         },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the point stands on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x", "y"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
         "brush": {
           "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
           "anyOf": [
@@ -10209,6 +10599,60 @@
                 "type": "object"
               }
             },
+            "x": {
+              "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
+              "type": "string"
+            },
+            "y2": {
+              "description": "The field or fields of numbers drawn against a right-hand axis, one more series each, by name or accessor, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["field", "label"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["field", "label"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -10483,60 +10927,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "x": {
-              "description": "The x field, by name or as an accessor `(row, index) => value`; guessed when left out.",
-              "type": "string"
-            },
-            "y2": {
-              "description": "The field or fields of numbers drawn against a right-hand axis, one more series each, by name or accessor, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`.",
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "field": {
-                      "type": "string"
-                    },
-                    "label": {
-                      "type": "string"
-                    },
-                    "hit": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": ["field", "label"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "field": {
-                            "type": "string"
-                          },
-                          "label": {
-                            "type": "string"
-                          },
-                          "hit": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": ["field", "label"],
-                        "additionalProperties": false
-                      }
-                    ]
-                  }
-                }
-              ]
             },
             "series": {
               "description": "For long data, the field whose distinct values each give a series.",
@@ -10623,6 +11013,60 @@
                 "type": "array"
               }
             },
+            "x": {
+              "description": "The x column, by name; guessed when left out.",
+              "type": "string"
+            },
+            "y2": {
+              "description": "The column or columns of numbers drawn against a right-hand axis, one more series each, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "hit": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["field", "label"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "hit": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": ["field", "label"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -10897,60 +11341,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "x": {
-              "description": "The x column, by name; guessed when left out.",
-              "type": "string"
-            },
-            "y2": {
-              "description": "The column or columns of numbers drawn against a right-hand axis, one more series each, or as `{ field, label }`; never guessed, and not with `series` or `errorBars`.",
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "field": {
-                      "type": "string"
-                    },
-                    "label": {
-                      "type": "string"
-                    },
-                    "hit": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": ["field", "label"],
-                  "additionalProperties": false
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "field": {
-                            "type": "string"
-                          },
-                          "label": {
-                            "type": "string"
-                          },
-                          "hit": {
-                            "type": "boolean"
-                          }
-                        },
-                        "required": ["field", "label"],
-                        "additionalProperties": false
-                      }
-                    ]
-                  }
-                }
-              ]
             },
             "series": {
               "description": "For long data, the column whose distinct values each give a series.",
@@ -13544,6 +13934,60 @@
             }
           ]
         },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "ring": {
+                "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                "type": "boolean"
+              },
+              "leader": {
+                "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                "type": "boolean"
+              },
+              "at": {
+                "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                "enum": ["top", "right", "bottom", "left"]
+              },
+              "color": {
+                "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                "type": "string"
+              },
+              "x": {
+                "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "y": {
+                "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            },
+            "required": ["text", "x", "y"],
+            "additionalProperties": false
+          }
+        },
         "colors": {
           "description": "Not used: the cells take their colours from `color`.",
           "type": "array",
@@ -14012,6 +14456,46 @@
               "additionalProperties": false
             }
           ]
+        },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "ring": {
+                "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                "type": "boolean"
+              },
+              "leader": {
+                "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                "type": "boolean"
+              },
+              "at": {
+                "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                "enum": ["top", "right", "bottom", "left"]
+              },
+              "color": {
+                "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                "type": "string"
+              },
+              "x": {
+                "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                "type": "number"
+              },
+              "y": {
+                "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                "type": "number"
+              }
+            },
+            "required": ["text", "x", "y"],
+            "additionalProperties": false
+          }
         },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
@@ -14801,6 +15285,53 @@
     "boxPlot": {
       "type": "object",
       "properties": {
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "ring": {
+                "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                "type": "boolean"
+              },
+              "leader": {
+                "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                "type": "boolean"
+              },
+              "at": {
+                "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                "enum": ["top", "right", "bottom", "left"]
+              },
+              "color": {
+                "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                "type": "string"
+              },
+              "x": {
+                "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "y": {
+                "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                "type": "number"
+              }
+            },
+            "required": ["text", "x", "y"],
+            "additionalProperties": false
+          }
+        },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
@@ -16315,6 +16846,53 @@
           "description": "Keeps an x window on the newest data: when new data comes while the window's right edge is at the newest x, the window moves to the new end at the same width and `onViewChange` reports it. A window panned back stays, one panned to the end again follows, and nothing moves while a pointer is pressed on the chart; an x with no window (no `view.x`, not zoomed or panned) grows with the data as without it. An x of text throws.",
           "type": "boolean"
         },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "ring": {
+                "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                "type": "boolean"
+              },
+              "leader": {
+                "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                "type": "boolean"
+              },
+              "at": {
+                "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                "enum": ["top", "right", "bottom", "left"]
+              },
+              "color": {
+                "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                "type": "string"
+              },
+              "x": {
+                "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "y": {
+                "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                "type": "number"
+              }
+            },
+            "required": ["text", "x", "y"],
+            "additionalProperties": false
+          }
+        },
         "tooltip": {
           "description": "The hover tooltip, with each value in the format of its axis, else two decimals at most, or its options.",
           "anyOf": [
@@ -17760,6 +18338,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -17767,10 +18349,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -17833,6 +18411,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -17840,10 +18422,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -17899,6 +18477,10 @@
                       {
                         "type": "object",
                         "properties": {
+                          "color": {
+                            "description": "A CSS colour; the theme's text colour when left out.",
+                            "type": "string"
+                          },
                           "value": {
                             "description": "The text written.",
                             "type": "string"
@@ -17906,10 +18488,6 @@
                           "align": {
                             "description": "Where the text sits along a rule's line, or across a zone: on a y rule from left to right, `'end'` by default; on an x rule from top to bottom, `'start'` by default; across a zone from left to right, `'start'` by default.",
                             "enum": ["start", "center", "end"]
-                          },
-                          "color": {
-                            "description": "A CSS colour; the theme's text colour when left out.",
-                            "type": "string"
                           }
                         },
                         "required": ["value"],
@@ -18231,6 +18809,100 @@
                   }
                 },
                 "required": ["y2"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "notes": {
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "y2": {
+                    "description": "Where the point stands on the second y axis, the one of `y2`.",
+                    "type": "number"
+                  }
+                },
+                "required": ["x", "text", "y2"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "y": {
+                    "description": "Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category.",
+                    "type": "number"
+                  }
+                },
+                "required": ["text", "x", "y"],
                 "additionalProperties": false
               }
             ]

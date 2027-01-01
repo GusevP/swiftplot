@@ -50,6 +50,7 @@ export type {
   GeometryReport,
 } from 'swiftplot/geometry';
 export type {
+  Note,
   Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,
@@ -125,7 +126,7 @@ const oneMark = {
 };
 const base = { ...oneMark, focused: null };
 const axes = { xAxis: null, yAxis: null, grid: choice, zoom: flag, navigator: flag, view: null };
-const overlays = { rules: null, zones: null, brush: flag };
+const overlays = { rules: null, zones: null, notes: null, brush: flag };
 const xy = { ...base, ...axes, ...overlays, x: null, y: null, y2: null, series: null, y2Axis: null };
 
 export const LineChart = /*#__PURE__*/ bind(lineChart as Mount<LineProps<unknown>>, () => ({
@@ -226,6 +227,7 @@ export const RadarChart = /*#__PURE__*/ bind(radarChart as Mount<RadarProps<unkn
 export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProps<unknown>>, () => ({
   loupe: flag,
   ...oneMark,
+  notes: null,
   x: null,
   y: null,
   value: null,
@@ -237,6 +239,7 @@ export const HeatmapChart = /*#__PURE__*/ bind(heatmapChart as Mount<HeatmapProp
 export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<HistogramProps<unknown>>, () => ({
   loupe: flag,
   ...oneMark,
+  notes: null,
   ...axes,
   x: null,
   bins: null,
@@ -245,6 +248,7 @@ export const HistogramChart = /*#__PURE__*/ bind(histogramChart as Mount<Histogr
 export const BoxPlotChart = /*#__PURE__*/ bind(boxPlotChart as Mount<BoxPlotProps<unknown>>, () => ({
   loupe: flag,
   ...oneMark,
+  notes: null,
   x: null,
   y: null,
   fill: null,
@@ -257,6 +261,7 @@ export const CandlestickChart = /*#__PURE__*/ bind(
   () => ({
     loupe: flag,
     ...oneMark,
+    notes: null,
     ...axes,
     follow: bool,
     x: null,
@@ -321,6 +326,7 @@ export const Plot = /*#__PURE__*/ bind(mount, () => ({
   navigator: flag,
   ...plotProps(),
   font: null,
+  notes: null,
   defaults: bool,
   animate: flag,
   crosshair: bool,

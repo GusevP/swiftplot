@@ -31,6 +31,7 @@ y2 line area bar scatter
 series line area bar scatter
 rules line area bar scatter combo
 zones line area bar scatter combo
+notes line area bar scatter heatmap histogram boxPlot candlestick combo
 brush line area bar scatter combo
 crosshair line area combo
 loupe line area bar scatter heatmap histogram boxPlot candlestick combo

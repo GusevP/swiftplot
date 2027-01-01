@@ -30,6 +30,7 @@ export type {
   ScatterProps as ScatterChartProps,
   SunburstProps as SunburstChartProps,
   TreemapProps as TreemapChartProps,
+  Note,
   Rule,
   ScaledY2AxisProps,
   ScaledYAxisProps,

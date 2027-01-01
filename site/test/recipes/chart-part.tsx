@@ -18,6 +18,7 @@ import {
   SunburstChart,
   TreemapChart,
 } from '@swiftplot/react';
+import 'swiftplot/all'; // a spec may use any prop, notes and loupe among them
 import type { showChart } from './show-chart';
 
 const charts = {

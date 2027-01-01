@@ -271,10 +271,10 @@ lineChart(el, { data: rows, x: 'time', loupe: { size: [240, 200] } });
 ```
 
 The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/loupe'` is in the app, so a
-chart without one carries none of its code; without the import a `loupe` given logs that it needs it and the chart
-shows its tooltip alone. `swiftplot/element/all` and the CDN files with the charts have it. `loupe()` from
-`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.6 KB gzip to a
-page with `lineChart` and 6.4 to one with `barChart`, which already has the bars a loupe can draw.
+chart without one carries none of its code; without the import a chart given a `loupe` throws and
+names the line to add. `swiftplot/element/all` and the CDN files with the charts have it. `loupe()` from
+`swiftplot`, in the `use` of `plot()`, `mountBare()` or `<BarePlot>`, needs no import. The import adds 12.7 KB gzip to a
+page with `lineChart` and 6.3 to one with `barChart`, which already has the bars a loupe can draw.
 
 <GuideExample id="line-loupe" />
 
@@ -415,7 +415,7 @@ axis a `format` to shorten them all. The charts from data write two decimals and
 tooltip and the caption, beside `xAxis.format` for the ticks.
 
 ```js
-import 'swiftplot/loupe'; // once in the app, or the chart draws no loupe
+import 'swiftplot/loupe'; // once in the app, or loupe throws
 mount(el, { x: { label: 'Months' }, marks, loupe: true });
 // the caption reads 0.657084188911704
 mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true });
@@ -511,7 +511,7 @@ lineChart(el, { data: rows, navigator: { height: 48 } });
 ```
 
 The charts from data, `mount()` and `<Plot>` take the prop only once `import 'swiftplot/navigator'` is in the app, in
-React and Vue too; without it the chart logs that it needs the import and is drawn without the strip.
+React and Vue too; without it a chart given a `navigator` throws and names the import.
 `swiftplot/element/all` and the CDN files with the charts have it. The import adds {navigatorKb} KB gzip to a page with
 `lineChart`. `navigator()` from `swiftplot` needs no import of its own.
 
@@ -621,16 +621,16 @@ as its tooltip reads without `sync` too.
 
 ```js
 import { barChart, lineChart } from 'swiftplot/charts';
-import 'swiftplot/sync'; // once in the app, or the charts are not linked
+import 'swiftplot/sync'; // once in the app, or sync throws
 
 lineChart(top, { data: days, x: 'date', y: 'visits', sync: 'traffic' });
 barChart(below, { data: days, x: 'date', y: 'signups', sync: 'traffic' });
 ```
 
 The charts from data, `mount()`, `<Plot>`, `<BarePlot>` and the element take `sync` only once `import 'swiftplot/sync'` is
-in the app, so a page with no linked charts carries none of their code. Without it a chart given `sync` logs that it
-needs the import and is drawn unlinked. `swiftplot/element/all` and the CDN files with the charts have it. The import adds
-2.8 KB gzip to a page with `lineChart`. `linked()` from `swiftplot`, in the `use` of `plot()`, needs no import.
+in the app, so a page with no linked charts carries none of their code. Without it a chart given `sync` throws and
+names the import. `swiftplot/element/all` and the CDN files with the charts have it. The import adds
+2.9 KB gzip to a page with `lineChart`. `linked()` from `swiftplot`, in the `use` of `plot()`, needs no import.
 
 A row is matched by its key: its x as the app gives it, the ms of a date or a number, and on bars of categories the value
 behind the category, a date's ms where the categories are dates, else its text. So a line on a time axis above bars of
@@ -848,7 +848,7 @@ A symbol under each stack and a total over it, in plain JavaScript, React and Vu
 `geometryOf` and `geometry` come from `swiftplot/geometry`. The charts from data, `mount()`, `<Plot>` and the element
 need the import once in the app; `swiftplot/element/all` and the CDN files `swiftplot.charts.js` and
 `swiftplot.charts.global.js` have it, the second with both functions on `window.swiftplot`. An `onGeometry` given without
-the import logs that it needs it and is never called; React's third argument and Vue's `geometry` are `undefined` with
+the import throws and names it, except on a chart without axes, which never calls it; React's third argument and Vue's `geometry` are `undefined` with
 no message.
 
 On `plot()` it is a feature, and nothing tells you of an `onGeometry` option written there by mistake. List it before

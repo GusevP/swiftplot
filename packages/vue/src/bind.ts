@@ -29,7 +29,14 @@ import {
 export type Mount<P> = (
   el: HTMLElement,
   props: P,
-) => { update(partial: Partial<P>): void; destroy(): void; refresh(): void; readonly overlay: HTMLElement };
+) => {
+  update(partial: Partial<P>): void;
+  destroy(): void;
+  refresh(): void;
+  readonly overlay: HTMLElement;
+  /** Higher after each update the chart took: one that throws may have been refused, or taken before a listener threw. */
+  readonly revision?: number;
+};
 /**
  * Rendered over the chart, in its overlay, from its layout, what the pointer is over and, once
  * `import 'swiftplot/geometry'` is in the app, where the chart drew each row: undefined without it or without axes.
@@ -90,6 +97,8 @@ const keyOf = (e: unknown, { data, ...rest }: Props): Key => [
   strip(rest, new Map()),
 ];
 const callback = (k: string) => /^on[A-Z]/.test(k);
+/** The one callback a chart refuses, without its import: coming or going, it is a change to try again. */
+const refusable = (k: string, was: Props, now: Props) => k === 'onGeometry' && !was[k] !== !now[k];
 
 const changed = (was: Props, now: Props) =>
   [...new Set([...Object.keys(was), ...Object.keys(now)])].filter(k => !Object.is(was[k], now[k]));
@@ -318,15 +327,42 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
 
         const failed = attempted.value && attempted.value !== applied.value;
         // After a failure only a change to a prop other than a listener is tried again; listeners reach the last good chart.
-        const held = failed && listens('error') && !changed(attempted.value!, now).some(k => !callback(k));
+        const was = attempted.value!;
+        const held =
+          failed && listens('error') && !changed(was, now).some(k => !callback(k) || refusable(k, was, now));
         attempted.value = now;
         if (held && !bound) return;
+        const created = !bound;
+        let thrown: { e: unknown } | undefined;
+        const heard: unknown[] = [];
+        /** Leaves applied.value what the chart holds, also where it throws. */
+        const update = (diff: Props, next: Props) => {
+          // Kept, as a listener may unmount the component.
+          const live = bound!;
+          const before = live.revision;
+          try {
+            live.update(diff as Partial<P>);
+            applied.value = next;
+          } catch (e) {
+            if (live.revision !== before) applied.value = next;
+            throw e;
+          }
+        };
         const callbacks = () => {
-          const diff: Props = {};
-          for (const k of changed(applied.value!, now)) if (callback(k)) diff[k] = now[k];
-          if (!Object.keys(diff).length) return;
-          bound!.update(diff as Partial<P>);
-          applied.value = { ...applied.value, ...diff };
+          const due = changed(applied.value!, now).filter(callback);
+          const asking = due.filter(k => now[k] && refusable(k, applied.value!, now));
+          // Two updates: one that is refused takes none of its keys, and onGeometry can be.
+          for (const keys of [due.filter(k => !asking.includes(k)), asking]) {
+            if (!keys.length) continue;
+            const diff = Object.fromEntries(keys.map(k => [k, now[k]]));
+            const next = { ...applied.value, ...diff };
+            try {
+              update(diff, next);
+            } catch (e) {
+              if (applied.value === next) heard.push(e);
+              else if (keys !== asking) thrown ??= { e };
+            }
+          }
         };
         const report = (e: unknown) => {
           if (!listens('error')) throw e;
@@ -335,8 +371,6 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           reported = key;
           send('error', e);
         };
-        const created = !bound;
-        let thrown: { e: unknown } | undefined;
         let restore = false;
         try {
           if (created) bound = chart(el, now as P);
@@ -344,7 +378,7 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
           else {
             const diff: Props = {};
             for (const k of changed(applied.value!, now)) diff[k] = now[k];
-            if (Object.keys(diff).length) bound!.update(diff as Partial<P>);
+            if (Object.keys(diff).length) update(diff, now);
             else restore = !!failed;
           }
         } catch (e) {
@@ -362,12 +396,16 @@ export function bind<P extends Sized, T extends Declared<P> = Declared<P>>(
             }
           inline = size;
         }
-        if (thrown) report(thrown.e);
-        else if (!held) {
+        if (!thrown && !held) {
           applied.value = now;
-          if (slotted) overlay.value = bound!.overlay;
           reported = undefined;
         }
+        if (bound && slotted && applied.value === now) overlay.value = bound.overlay;
+        for (const e of heard) {
+          if (!listens('error')) throw e;
+          send('error', e);
+        }
+        if (thrown) report(thrown.e);
         if (unmeasured) report(unmeasured.e);
       };
 

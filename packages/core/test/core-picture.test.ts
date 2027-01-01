@@ -14,6 +14,7 @@ import {
   legend,
   light,
   line,
+  notes,
   onLayout as onLayoutOf,
   palette,
   paletteDark,
@@ -36,7 +37,8 @@ import {
 import type { Axis, BarOptions, ChartRef, Internals, Layout, Mark, Options } from '../src/index.js';
 import type { Prepared, Span } from '../src/types.js';
 import { fontFrom, textWidth } from '../src/text.js';
-import { histogramChart, scatterChart } from '../src/charts/index.js';
+import { histogramChart, lineChart, mount, scatterChart } from '../src/charts/index.js';
+import '../src/notes.js';
 import {
   host,
   uiHost,
@@ -69,6 +71,7 @@ import {
   barLabels,
   blank,
   boxIn,
+  channels,
   column,
   fakeClock,
   flat,
@@ -3275,3 +3278,143 @@ test.each([
     }
   },
 );
+
+/** 30 px a unit across and 20 px down, from 20 px in, with the left half in navy. */
+const NOTED = {
+  width: 340,
+  height: 240,
+  margin: { top: 20, right: 20, bottom: 20, left: 20 },
+};
+const LONG = 'Peak2008'.repeat(12);
+const LIST = [
+  { x: 2, y: 2, text: LONG, ring: true, color: RED },
+  { x: 1, y: 8, text: 'Low', leader: true, at: 'right', color: RED },
+  { x: 3, y: 5, text: 'Peak\n2008' },
+  { x: 4.8, y: 2, text: 'Crossing' },
+] as const;
+const axis = { domain: [0, 10] as Span, label: '' };
+const marked = { ...NOTED, x: axis, y: axis, marks: [bar({ x1: [0], x2: [5], y: [10], color: NAVY })] };
+const NOTED_CHARTS = {
+  plot: (el: HTMLElement, theme: typeof light) => plot(el, { ...marked, theme, use: [notes(LIST)] }),
+  mount: (el: HTMLElement, theme: typeof light) =>
+    mount(el, { ...marked, theme, animate: false, notes: LIST }),
+  lineChart: (el: HTMLElement, theme: typeof light) =>
+    lineChart(el, {
+      ...NOTED,
+      data: [
+        { x: 0, v: 10 },
+        { x: 5, v: 10 },
+      ],
+      x: 'x',
+      y: 'v',
+      xAxis: axis,
+      yAxis: axis,
+      colors: [NAVY],
+      fill: gradient(NAVY, NAVY),
+      animate: false,
+      theme,
+      notes: [...LIST],
+    }),
+};
+const like = (p: number[], hex: string, by = 40) => channels(hex).every((v, i) => Math.abs(v - p[i]!) <= by);
+
+test.each(
+  (['plot', 'mount', 'lineChart'] as const).flatMap(kind =>
+    (['light', 'dark'] as const).flatMap(name => [1, 2.5].map(scale => [kind, name, scale] as const)),
+  ),
+)('toBlob prints the notes of %s, %s, at scale %d', async (kind, name, k) => {
+  const theme = { light, dark }[name];
+  const el = host();
+  const png = await decode(await toBlob(NOTED_CHARTS[kind](el, theme), { scale: k }));
+  const at = (x: number, y: number) => png.at(x * k, y * k);
+  const [left, top] = [20 + 30 * 2, 220 - 20 * 2];
+  for (let turn = 0; turn < 24; turn++) {
+    const a = (turn * Math.PI) / 12;
+    const [r, , b] = at(left + 5.5 * Math.cos(a), top + 5.5 * Math.sin(a));
+    expect(r! - b!, `the ring at ${turn * 15}°`).toBeGreaterThan(60);
+  }
+  expect(like(at(left, top), NAVY)).toBe(true);
+  for (const [dx, dy] of [
+    [-6, -6],
+    [5.9, -6],
+    [-6, 5.9],
+    [5.9, 5.9],
+  ])
+    expect(like(at(left + dx!, top + dy!), NAVY), `the corner at ${dx}, ${dy}`).toBe(true);
+
+  for (let x = 52; x < 78; x++) {
+    expect(like(at(x, 60.5), RED), `the leader at ${x}`).toBe(true);
+    for (const y of [59.5, 61.5]) expect(like(at(x, y), theme.surface), `its edge at ${x}`).toBe(true);
+    for (const y of [58.4, 62.6]) expect(like(at(x, y), NAVY)).toBe(true);
+  }
+
+  const count = (hex: string, [l, t, r, b]: readonly [number, number, number, number]) => {
+    let n = 0;
+    for (let y = Math.ceil(t * k); y < b * k; y++)
+      for (let x = Math.ceil(l * k); x < r * k; x++) if (like(png.at(x, y), hex)) n++;
+    return n / k ** 2;
+  };
+  for (const y of [104, 120]) expect(count('#ffffff', [80, y, 140, y + 16])).toBeGreaterThan(10);
+  const crossing = textLeaves(el).find(e => e.textContent === 'Crossing')!;
+  const box = boxIn(el, crossing);
+  expect(box.right).toBeGreaterThan(180);
+  expect(count(NAVY, [171, box.top, box.right + 2, box.bottom])).toBeGreaterThan(30);
+  expect(count(NAVY, [box.right + 3, box.top, box.right + 20, box.bottom])).toBe(0);
+});
+
+test('toBlob prints no text that has no room, neither the one for screen readers nor the box a ring has open', async () => {
+  const el = host();
+  const [x, y] = [170, 120];
+  const list = [
+    { x: 5, y: 5, text: LONG, ring: true },
+    { x: 8, y: 8, text: LONG },
+  ];
+  const chart = plot(el, { ...marked, use: [notes(list)] });
+  el.querySelector('button')!.focus();
+  const open = [...el.querySelectorAll('div')].find(e => e.style.zIndex === '100')!;
+  expect(open.style.display).toBe('');
+  const none = plot(host(), marked);
+  for (const scale of [1, 2.5]) {
+    const [got, want] = [
+      await decode(await toBlob(chart, { scale })),
+      await decode(await toBlob(none, { scale })),
+    ];
+    const off = new Set<string>();
+    got.all.forEach((v, i) => {
+      if (v === want.all[i]) return;
+      const [px, py] = [((i >> 2) % got.width) / scale, Math.floor((i >> 2) / got.width) / scale];
+      off.add(Math.abs(px - x) <= 8 && Math.abs(py - y) <= 8 ? 'ring' : `${px}, ${py}`);
+    });
+    expect([...off]).toEqual(['ring']);
+  }
+  expect(open.style.display).toBe('');
+});
+
+test('toBlob prints the swatch of an empty slice with the straight sides it had, and outlines no text without paint-order', async () => {
+  const el = host();
+  const chart = plot(el, {
+    ...pie,
+    width: 200,
+    marks: [arcs({ values: [1, 1], colors: ['none', BLUE], stroke: RED, labels: ['a', 'b'] })],
+    use: [legend()],
+  });
+  const stroked = vi.spyOn(CanvasRenderingContext2D.prototype, 'strokeText');
+  const own = chart.overlay.parentElement!.insertBefore(document.createElement('div'), chart.overlay);
+  own.style.cssText = `position:absolute;bottom:0;-webkit-text-stroke:4px ${RED}`;
+  own.textContent = 'own';
+  // At scale 1 its lines are blurred in fonts that put the swatch on half a pixel. The clip of its entry, of a whole width
+  // about the centre, can take up to a quarter of a px on the left, so the second column is read there.
+  const png = await decode(await toBlob(chart, { scale: 2 }));
+  expect(stroked).not.toHaveBeenCalled();
+  const swatch = entriesOf(el)[0]!.querySelector('span')!;
+  const box = boxIn(el, swatch);
+  const [l, t] = [2 * box.left, 2 * box.top];
+  expect([l, t].every(Number.isInteger), `${l}, ${t}`).toBe(true);
+  for (const [x, y] of [
+    [l + 1, t],
+    [l + 19, t],
+    [l + 1, t + 19],
+    [l + 19, t + 19],
+  ])
+    expect(like(png.at(x!, y!), RED, 10), `${x}, ${y}`).toBe(true);
+});

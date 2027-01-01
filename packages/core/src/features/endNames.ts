@@ -1,11 +1,11 @@
 import { idOf } from '../chart.js';
 import { lead } from '../labels.js';
-import { middle, span, upTo } from '../marks/common.js';
+import { middle, upTo } from '../marks/common.js';
 import { lastAt } from '../marks/lastDot.js';
 import { spread } from '../spread.js';
 import { faceIn, faceOf, fontInto, widest, type Font } from '../text.js';
-import type { Col, Feature, Internals, Margin, Mark, Reach, Resolved } from '../types.js';
-import { sampleOf } from './describe.js';
+import type { Col, Feature, Margin, Mark, Reach, Resolved } from '../types.js';
+import { sampleOf, straightAt } from './describe.js';
 import { entriesIn } from './entries.js';
 import { keepRoom, type Candidate } from './room.js';
 import { pictured } from './unprinted.js';
@@ -78,21 +78,6 @@ const lastIn = (x: Col, y: Col, lo: number, hi: number) => {
   let i = Math.min(upTo(x, hi) - 1, endOf(y));
   while (x[i]! >= lo && !Number.isFinite(y[i])) i--;
   return x[i]! >= lo ? i : -1;
-};
-
-/** Whether a smooth curve is drawn straight at v, as line() and area() draw a run of rows where two share a pixel column. */
-const straightAt = (chart: Internals, k: Mark, v: number) => {
-  const laid = chart.laid();
-  if (!laid || typeof (k.options as { curve?: unknown }).curve !== 'object') return false;
-  const [, , { lo, hi }, ox, kx] = laid.axes[0]!;
-  const [x, y] = [(k as Curve).channels.x[0]!, k.channels.y.at(-1)!];
-  const past = k.type === 'line' ? 2 * k.overhang! * laid.density : 1;
-  const [from, to] = span(x, ox, kx, ox + lo * kx - past, ox + hi * kx + past, 2);
-  const joins = (i: number) => Math.round(ox + x[i]! * kx) === Math.round(ox + x[i - 1]! * kx);
-  const at = upTo(x, v) - 1;
-  for (let i = at; i > from && Number.isFinite(y[i - 1]); i--) if (joins(i)) return true;
-  for (let i = at + 1; i < to && Number.isFinite(y[i]); i++) if (joins(i)) return true;
-  return false;
 };
 
 /**

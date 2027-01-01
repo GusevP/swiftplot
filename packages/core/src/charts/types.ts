@@ -7,6 +7,7 @@ import type { LayoutReport } from '../features/onLayout.js';
 import type { LegendOptions } from '../features/legend.js';
 import type { LoupeOptions } from '../features/loupe.js';
 import type { NavigatorOptions } from '../features/navigator.js';
+import type { NoteOptions } from '../features/notes.js';
 import type { TooltipSeries, TooltipText } from '../features/tooltip.js';
 import type { ZoomOptions } from '../features/zoom.js';
 import type { Center } from '../marks/arcs.js';
@@ -188,20 +189,49 @@ export type Zone = {
       y?: never;
     }
 );
+/** A note on a chart whose axes take `X` and `Y`, with no second y axis. */
+type NoteAt<X, Y> = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
+  /** Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn. */
+  x: X;
+  /** Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category. */
+  y: Y;
+  y2?: never;
+};
+/**
+ * Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. `Y` is what its `y` can be: any
+ * value on bars and scatters, `number` on lines, areas and combos.
+ */
+export type Note<Y extends XValue = XValue> =
+  | NoteAt<XValue, Y>
+  | (Omit<NoteAt<XValue, never>, 'y' | 'y2'> & {
+      /** Where the point stands on the second y axis, the one of `y2`. */
+      y2: number;
+      y?: never;
+    });
 type Brush = {
   /** The axes a drag marks out a range on. @default 'x' */
   axes?: BrushOptions['axes'];
 };
-export type Overlays = {
+export type Noted<N = Note> = {
+  /**
+   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on
+   * its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It
+   * is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left
+   * out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.
+   */
+  notes?: readonly N[];
+};
+export type Overlays<Y extends XValue = XValue> = {
   /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
-  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
-  brush?: boolean | Brush;
-  /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
-  onBrush?: BrushOptions['onSelect'];
-};
+} & Noted<Note<Y>> & {
+    /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
+    brush?: boolean | Brush;
+    /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
+    onBrush?: BrushOptions['onSelect'];
+  };
 
 export type Y2AxisProps = YAxisProps & Aligned;
 export type SecondAxis = {
@@ -598,7 +628,7 @@ export type LineProps<D> = {
   LineTip &
   Following &
   ScaledAxes &
-  Overlays &
+  Overlays<number> &
   Crosshair &
   Loupe &
   Curve &
@@ -625,7 +655,7 @@ export type AreaProps<D> = {
 } & Omit<Props<D>, 'tooltip'> &
   ByX &
   Following &
-  Overlays &
+  Overlays<number> &
   Crosshair &
   Loupe &
   Curve &
@@ -897,7 +927,8 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
       : [D] extends [Record<string, ArrayLike<unknown>>]
         ? HeatmapColumnProps<D>
         : LooseHeatmapProps) &
-  Gridded & {
+  Gridded &
+  Noted<NoteAt<XValue, XValue>> & {
     /** The colours the values run through, over the values drawn. Left out, from near the surface through the first series colour (`--swiftplot-color-1` where set) to a deep step of it: darker on a light surface, lighter on a dark one. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
@@ -911,6 +942,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
   };
 
 type HistogramBase = Omit<Axes, 'xAxis'> &
+  Noted<NoteAt<number, number>> &
   Uncoloured &
   Loupe & {
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
@@ -957,7 +989,8 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
     yAxis?: false | YAxisProps;
   };
 
-type BoxPlotBase = Uncoloured &
+type BoxPlotBase = Noted<NoteAt<XValue, number>> &
+  Uncoloured &
   Gridded &
   Loupe & {
     /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
@@ -1012,6 +1045,7 @@ export type BoxPlotProps<D> = { data?: D | null } & (0 extends 1 & D
 
 type CandlestickBase = Axes &
   Following &
+  Noted<NoteAt<XValue, number>> &
   Uncoloured &
   Loupe & {
     /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
@@ -1073,7 +1107,7 @@ export type CandlestickProps<D> = { data?: D | null } & (0 extends 1 & D
 type ComboBase = Axes &
   Following &
   ScaledAxes &
-  Overlays &
+  Overlays<number> &
   Omit<Base, 'tooltip'> &
   ByX &
   Crosshair &

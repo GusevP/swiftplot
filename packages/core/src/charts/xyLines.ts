@@ -8,15 +8,16 @@ import { line } from '../marks/line.js';
 import { monotoneX } from '../marks/monotoneX.js';
 import { nearestOnLine } from '../marks/nearestOnLine.js';
 import { quiet } from '../marks/noHit.js';
-import { blended, gradient } from '../paint.js';
+import { gradient, shadeOf } from '../paint.js';
 import { stack } from '../transforms.js';
 import type { Col, DotShape, Mark } from '../types.js';
 import { calendar } from '../zone.js';
-import { defined, easyChart, unloaded } from './build.js';
+import { defined, easyChart } from './build.js';
 import { DAY } from '../timeTitle.js';
 import { asChart } from './defaults.js';
 import { list, type Series } from './fields.js';
 import type { Build } from './controller.js';
+import { needs } from './registry.js';
 import type { EndText, LineProps } from './types.js';
 import { xy } from './xy.js';
 import {
@@ -274,8 +275,6 @@ const checkCompared: Parts['checkCompared'] = (name, { x, ys }) => {
     );
 };
 
-const shadeOf: Parts['shadeOf'] = fill => (fill === true ? gradient(0.18, 0) : blended(fill || undefined));
-
 export const lineParts: Parts = {
   checkCompare,
   checkCompared,
@@ -286,7 +285,7 @@ export const lineParts: Parts = {
 };
 export const areaParts: Parts = { draw: drawArea, ...dotted };
 
-/** Tells once a chart that `text` was given without its import, which writes it and checks all but its type. */
+/** Refuses a `text` given without its import, which writes it and checks all but its type. */
 const withText =
   <P extends { text?: unknown }>(name: string, build: Build<P>): Build<P> =>
   (p, context) => {
@@ -296,7 +295,7 @@ const withText =
         `${name}: text takes true, false, 'name', 'value', a list of them or { show, format }`,
       );
     const b = build(p, context);
-    if (text != null && text !== false && (text as EndText).show !== false) unloaded(name, 'text', context);
+    if (text != null && text !== false && (text as EndText).show !== false) needs(name, 'text', 'text');
     return b;
   };
 

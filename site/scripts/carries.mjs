@@ -41,10 +41,15 @@ const draws = {
   'combo-chart': ['line', 'bar', 'dots'],
 };
 const drawn = [...new Set(Object.values(draws).flat())];
-// Only `swiftplot/sync` brings linked charts, and a page that has it must keep what it registers.
-const linked = 'linked: one per chart';
-// Only `swiftplot/text` brings the names at the ends of lines and areas, whose mark has this type.
-const atEnds = made('endNames');
+// What only the import of a feature brings to a chart, by its file in dist: a page that has the import must keep it.
+const registered = {
+  'endText.js': made('endNames'),
+  'geometry.js': /\bkeysOf\b/,
+  'loupe.js': /loupe: place gave no finite/,
+  'navigator.js': /Start of the range shown/,
+  'notes.js': /notes takes a list of notes/,
+  'syncing.js': /linked: one per chart/,
+};
 for (const [entry, brings] of Object.entries(draws)) {
   const code = (await bundle(entry)).join('\n');
   const carried = drawn.filter(type => begun(type).test(code));
@@ -55,20 +60,23 @@ for (const [entry, brings] of Object.entries(draws)) {
   for (const type of carried)
     if (!brings.includes(type))
       wrong.push(`${entry} carries the mark ${type}: does charts/xy.ts, or its part, import what draws it?`);
-  if (code.includes(linked))
-    wrong.push(`${entry} carries linked charts, which only swiftplot/sync may bring`);
-  if (atEnds.test(code))
-    wrong.push(`${entry} carries the names at the ends, which only swiftplot/text may bring`);
+  for (const [file, brought] of Object.entries(registered))
+    if (brought.test(code)) wrong.push(`${entry} carries what only the import of dist/${file} may bring`);
 }
-const all = (await bundle('element-all')).join('\n');
-if (!all.includes(linked))
-  wrong.push("element-all lost linked charts: is dist/syncing.js among the core's sideEffects?");
-for (const [entry, code] of [
-  ['element-all', all],
-  ['line-text', (await bundle('line-text')).join('\n')],
-])
-  if (!atEnds.test(code))
-    wrong.push(`${entry} lost the names at the ends: is dist/endText.js among the core's sideEffects?`);
+for (const [entry, files] of Object.entries({
+  'element-all': Object.keys(registered),
+  'line-all': Object.keys(registered),
+  'line-navigator': ['navigator.js'],
+  'line-notes': ['notes.js'],
+  'line-text': ['endText.js'],
+})) {
+  const code = (await bundle(entry)).join('\n');
+  for (const file of files)
+    if (!registered[file].test(code))
+      wrong.push(
+        `${entry} lost what dist/${file} registers: is it, or dist/all.js, among the core's sideEffects?`,
+      );
+}
 if (wrong.length) {
   console.error(wrong.join('\n'));
   process.exit(1);

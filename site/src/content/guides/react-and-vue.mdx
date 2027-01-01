@@ -94,7 +94,7 @@ With no `format`, `Plot` writes a number in its default tooltip in full, up to 1
 `0.657084188911704`, by design, and the loupe's caption, which is that tooltip's title with `tooltip={false}` too,
 reads the same. An axis' `format` writes the ticks, the tooltip and the caption at once; the easy charts' components
 write two decimals and take `xAxis.valueFormat`. The loupe needs `import 'swiftplot/loupe'` once in the app, beside
-the components' import, or the chart draws none:
+the components' import, or the prop throws:
 
 ```tsx
 <Plot x={{ label: 'Months', format: (v: number) => v.toFixed(1) }} marks={marks} loupe /> // the caption reads 0.7
@@ -151,7 +151,7 @@ and theirs categories, where two lines of dates zoom together.
 
 ```tsx
 import { LineChart } from '@swiftplot/react';
-import 'swiftplot/sync'; // once in the app, or the charts are not linked
+import 'swiftplot/sync'; // once in the app, or sync throws
 import errors from './errors.json';
 import visits from './visits.json';
 
@@ -379,11 +379,13 @@ A missing field, or an accessor or formatter that throws, goes to `onError` in R
 good chart stays. Without a handler the error is thrown to the nearest error boundary in React, or to Vue's own error
 handling, `onErrorCaptured` and `app.config.errorHandler`.
 
-A failed render is tried again when a chart prop other than a callback changes; a changed callback still reaches the
-last good chart. A failure is reported once, until its message, the data's length (each column's, for an object of
-columns) or another prop that is not a function changes, so inline props, data rebuilt during render and a handler that
-sets state cannot loop, unless the message itself changes on every attempt. Rows are never read for this, so new data of
-the same length that fails with the same message is not reported again.
+A failed render is tried again when a chart prop other than a callback changes, or when `onGeometry` (`@geometry` in
+Vue) is added or removed, as a chart refuses that one without `swiftplot/geometry`. A changed callback still reaches the
+last good chart, except an `onGeometry` added without that import. A failure is reported once, until its message, the
+data's length (each column's, for an object of columns) or another prop that is not a function changes, so inline props,
+data rebuilt during render and a handler that sets state cannot loop, unless the message itself changes on every
+attempt. Rows are never read for this, so new data of the same length that fails with the same message is not reported
+again.
 
 ## Server rendering
 

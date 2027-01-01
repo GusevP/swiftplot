@@ -13,7 +13,7 @@ import {
 } from './describe.js';
 import { kinded } from './kinds.js';
 import { grouping, type Grouped, type TooltipOptions } from './tooltip.js';
-import { unprinted } from './unprinted.js';
+import { HEARD, unprinted } from './unprinted.js';
 
 const KEYS = ['ArrowRight', 'ArrowLeft', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'];
 const JUMPS = 'Page Up and Page Down jump, Home and End go to the ends';
@@ -43,8 +43,7 @@ export function accessible(t: Grouped): Feature {
     help.hidden = true;
     help.id = `swiftplot-${Math.random().toString(36).slice(2)}`;
     help.textContent = HELP[t.mode];
-    live.style.cssText =
-      'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+    live.style.cssText = HEARD;
     live.setAttribute('aria-live', 'polite');
     const ring = doc.createElement('div');
     ring.style.cssText =

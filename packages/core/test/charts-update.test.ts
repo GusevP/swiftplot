@@ -105,6 +105,7 @@ import {
   press,
   rgb,
   ruleOf,
+  schemed,
   switched,
   tall,
   textsOf,
@@ -3912,4 +3913,24 @@ test('dash, dashes, dashFrom and shapes given loose, as from JSON, throw their o
     const one = lineChart(host(), { ...BOX, data: wide, y: 'a', dashes: [[4, 2]] });
     expect(() => one.update({ dashes: [loose] as never }), JSON.stringify(loose)).toThrow(dashed);
   }
+});
+
+test('a chart handle counts the updates it took, not one refused nor a refresh, and a copy of it holds no props', () => {
+  const el = schemed('light');
+  const c = lineChart(el, { ...BOX, data: [{ x: 1, y: 2 }], x: 'x', y: 'y', theme: 'auto' });
+  const own = () =>
+    Object.entries({ ...c }).filter(([k, v]) => k !== 'chart' && k !== 'overlay' && typeof v !== 'function');
+  expect(own()).toEqual([['revision', 0]]);
+  const listener = () => {
+    throw new Error('laid');
+  };
+  expect(() => c.update({ onLayout: listener })).toThrow('laid');
+  expect(own()).toEqual([['revision', 1]]);
+  c.update({ onLayout: undefined });
+  expect(() => c.update({ lineWidth: -1 })).toThrow('lineWidth takes');
+  const redrawn = vi.spyOn(c.chart, 'update');
+  el.style.colorScheme = 'dark';
+  c.refresh();
+  expect(redrawn).toHaveBeenCalledWith(expect.objectContaining({ theme: dark }));
+  expect(own()).toEqual([['revision', 2]]);
 });

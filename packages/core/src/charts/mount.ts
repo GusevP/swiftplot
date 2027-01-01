@@ -7,12 +7,13 @@ import type { ClickReport, HoverReport, PointerReport } from '../features/onHove
 import type { GeometryReport } from '../features/geometry.js';
 import type { SnapOn } from '../features/pointing.js';
 import type { LayoutReport } from '../features/onLayout.js';
+import type { NoteOptions } from '../features/notes.js';
 import type { Feature, Internals, Options } from '../types.js';
 import { recolours } from '../marks/hovered.js';
-import { asked, dimOf, featuresOf, fontsFor, hovers, live, loupeLive, loupeSaid, unloaded } from './build.js';
+import { asked, dimOf, featuresOf, fontsFor, hovers, live, loupeLive, loupeSaid, NUMBERS } from './build.js';
 import { defaultTip } from './defaultTip.js';
 import { create, PASSED, type Built, type Context, type EasyChart } from './controller.js';
-import { registry } from './registry.js';
+import { needs, registry } from './registry.js';
 import type { Axes, Base, Loupe } from './types.js';
 
 export type Mount<P> = (el: HTMLElement, props: P) => EasyChart<P>;
@@ -68,6 +69,12 @@ export type PlotOptions = Omit<BarePlotOptions, 'dim' | 'tooltip' | 'a11y'> &
   Loupe &
   Pick<Axes, 'navigator'> &
   Pick<Base, 'font'> & {
+    /**
+     * Text on the plot, as `use: [notes(list)]` writes it, with x, y and y2 in the marks' space, once
+     * `import 'swiftplot/notes'` is in the app. A new list keeps the chart. It stands in place of the list of a
+     * `notes()` in `use`, on this chart alone, which has its own again once this is left out.
+     */
+    notes?: readonly NoteOptions[];
     /**
      * `false` turns off every default below, so that only what is given is on.
      * @default true
@@ -138,7 +145,7 @@ const current = (read: () => Grouped | undefined): Grouped => {
 
 /** What a door adds to the options it passes on: the texts read and the features reading them. */
 type Added = {
-  options?: Partial<Options>;
+  options?: Partial<Options> & { notes?: undefined };
   tip?: Grouped;
   said?: Grouped;
   /** The text whose mode `sync` reads, whether or not a tooltip shows it. */
@@ -245,13 +252,14 @@ export const mountBare: Mount<BarePlotOptions> = (el, options) => {
   });
 };
 
+/** The axes of the `notes` of mount(), all in the marks' space; one on a y2 that is not there is not drawn, as on plot(). */
+const ON_PLOT = { x: NUMBERS, y: NUMBERS, y2: NUMBERS };
 const textIn = (v: TooltipOptions | false | undefined) => (typeof v === 'object' && v ? v : undefined);
 
 /** `plot()` as an easy chart: it animates, dims on hover, shows a tooltip and takes the keyboard, unless told not to. */
 export const mount: Mount<PlotOptions> = (el, options) => {
   const listed = listedIn(options.use);
-  const brought = options.use?.flatMap(kindsOf) ?? [];
-  const animated = brought.includes('animate');
+  const animated = !!options.use?.flatMap(kindsOf).includes('animate');
   let chart: Internals | undefined;
   const reached: Feature = c => {
     chart = c;
@@ -261,8 +269,10 @@ export const mount: Mount<PlotOptions> = (el, options) => {
     for (const k of ['loupe', 'navigator'] as const) {
       if (!asked('mount', k, props[k])) continue;
       if ((props.frame ?? 'axes') !== 'axes') throw new Error(`mount: ${k}: needs frame 'axes'`);
-      if (!brought.includes(k)) unloaded('mount', k, context);
+      needs('mount', k, k);
     }
+    if (props.notes != null) needs('mount', 'notes', 'notes');
+    const noted = registry.notesOver?.('mount', props.notes, ON_PLOT, context.memo);
     const [loupe, keep] = loupeLive(props.loupe, context);
     const on = props.defaults !== false;
     const wants = (v: unknown) => (v == null ? on : v !== false);
@@ -286,19 +296,25 @@ export const mount: Mount<PlotOptions> = (el, options) => {
       0,
     );
     return {
-      ...((on || props.dim !== undefined) && { options: { dim: dimOf(props) } }),
+      // Kept from the core here, as a line in open() would be in mountBare() too.
+      options: { notes: undefined, ...((on || props.dim !== undefined) && { dim: dimOf(props) }) },
       ...((f.focus || f.tooltip || f.crosshair || f.loupe) && { tip }),
       ...(f.a11y && { said }),
       text: tip,
       rowKey: given ? snapOf(tip) : own.rowKey,
-      features: f,
+      features: { ...f, notes: !!noted },
       mode: own.mode,
-      adopt: keep,
-      first: () => (f.animate && !animated ? [animate(f.animate)] : []),
+      adopt: () => {
+        keep();
+        noted?.adopt();
+      },
+      first: () => [...(noted ? [noted.door] : []), ...(f.animate && !animated ? [animate(f.animate)] : [])],
       install: (shows, says) => {
         const made = [
           ...hovers(f, shows!),
           ...(f.a11y ? [accessible(says!)] : []),
+          // Left out by preset() beside a notes() in `use`.
+          ...(noted ? [noted.own] : []),
           ...(f.navigator ? [registry.navigator!(f.navigator)] : []),
         ];
         return made.length ? [preset(reached, ...made)] : [];

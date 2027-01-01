@@ -37,6 +37,7 @@ const LIMITS: Record<string, Schema> = {
     contains: { type: 'number', exclusiveMinimum: 0 },
   },
   'Rule.width': { type: 'number', exclusiveMinimum: 0 },
+  'NoteOptions.text': { type: 'string', pattern: '\\S' },
   'ZoneOptions.angle': { type: 'number', minimum: -90, maximum: 90 },
   'ZoneOptions.gap': { type: 'number', exclusiveMinimum: 0 },
   'ZoneOptions.width': { type: 'number', exclusiveMinimum: 0 },

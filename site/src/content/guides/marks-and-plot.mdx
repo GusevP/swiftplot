@@ -4,7 +4,12 @@ summary: Build a chart from marks with plot(), giving each mark its columns, set
 order: 2
 ---
 
+import sizes from '../../../scripts/size/sizes.json';
 import GuideExample from '../../components/GuideExample.astro';
+
+export const allKb = sizes['line-all'].toFixed(1);
+export const lineKb = sizes['line-chart'].toFixed(1);
+export const notesKb = sizes['line-notes'].toFixed(1);
 
 ## Easy charts and plot()
 
@@ -77,7 +82,7 @@ two decimals, `0.66`, and take `xAxis.valueFormat` for the tooltip, the caption 
 screen reader, beside `xAxis.format` for the ticks; more in [the loupe](/guides/interaction#a-closer-look-the-loupe).
 
 ```js
-import 'swiftplot/loupe'; // once in the app, or the chart draws no loupe
+import 'swiftplot/loupe'; // once in the app, or loupe throws
 mount(el, { x: { label: 'Months' }, marks, loupe: true }); // the caption reads 0.657084188911704
 mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: true }); // 0.7
 ```
@@ -96,6 +101,7 @@ cannot say, accessors, `format`, `valueFormat` and `text` as functions, the func
 ```js
 import Ajv2020 from 'ajv/dist/2020.js';
 import * as charts from 'swiftplot/charts';
+import 'swiftplot/all'; // the schema has props that need an import
 import schema from 'swiftplot/schema.json' with { type: 'json' };
 
 const valid = new Ajv2020().compile(schema);
@@ -159,8 +165,8 @@ two hatched zones side by side meet line for line, a pan slides the band over st
 screen's pixel ratio, in the loupe and in a picture too. Its `text` is a string, or
 `{ value, align, verticalAlign, color }`: `align` across the band and `verticalAlign`, `'top'`, `'middle'` or
 `'bottom'`, down it, top left when left out. A band too narrow for its text, or too low for its line, has it beside,
-on the side with more room in the plot, and leaves it out where neither side has room. The text of rules and zones is
-the `annotation` role of [the font](/guides/themes-and-colours#the-font).
+on the side with more room in the plot, and leaves it out where neither side has room. The text of rules, zones
+and [notes](#notes-text-at-a-point) is the `annotation` role of [the font](/guides/themes-and-colours#the-font).
 
 An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text` and `color`, a rule `dash`
 and `width`, and a zone `hatch`. [Days without data](/examples/zone-hatched) marks two runs of missing days with
@@ -179,6 +185,145 @@ comboChart(el, {
 ```
 
 <GuideExample id="guide-annotated" />
+
+## Notes: text at a point
+
+A note says something about one point of a chart: what happened that day, or which value is the peak. You may know it as an
+annotation or a callout, as the way to label a point, or as `ReferenceDot` from Recharts. `notes` takes a list, each with
+the `x` and `y` of its point and a `text`:
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import 'swiftplot/notes'; // once in the app
+
+lineChart(el, {
+  data: rows,
+  x: 'date',
+  y: 'price',
+  notes: [
+    { x: '2026-03-02', y: 71.1, text: 'New owner', ring: true, leader: true },
+    { x: '2026-06-01', y: 90, text: 'Summer sale' },
+  ],
+});
+```
+
+The first is a note on a point, with a ring round it and a line to its text. The second has neither, so it is free text,
+centred on its `x` and `y`.
+
+Without the import a chart given `notes` throws and names the line to add. In React and Vue the import is the same.
+`swiftplot/element/all` and the CDN files with the charts have it. The import takes a page with `lineChart` from {lineKb} to
+{notesKb} KB gzip.
+
+<GuideExample id="line-notes" />
+
+### The options of a note
+
+| Option   | What it does                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `x`, `y` | the point, as the chart shows it: a date, a number or a category, as the axis has it                                                        |
+| `y2`     | the point on the second y axis, in place of `y`; a chart with no second axis throws                                                         |
+| `text`   | the words. A `\n` starts a new line, and a long text breaks at a space, to at most 180 px or 40% of the plot's width                        |
+| `ring`   | `true` draws a ring round the point                                                                                                         |
+| `leader` | `true` draws a line from the point to the text, which then stands further off                                                               |
+| `at`     | `'top'`, `'right'`, `'bottom'` or `'left'`: the side of the point the text is on. With `ring` or `leader`, the side tried first             |
+| `color`  | a CSS colour for the text, the ring and the line. Left out, they follow [the theme and the fill](/guides/themes-and-colours#text-on-a-fill) |
+
+Nine charts take `notes`: line, area, bar, scatter, combo, histogram, box plot, candlestick and heatmap. On bars lying down
+`x` is the number and `y` the category, and on a heatmap both can be categories. On stacked areas and
+upright stacked bars `y` is a height in the stack, and on stacked bars lying down `x` is the place along the stack.
+
+A note never widens an axis. One whose point is out of view, as after a zoom, is not drawn, and comes back with its point.
+A category that is not on the axis draws nothing.
+
+### Where the text stands
+
+With a ring or a leader the chart tries `at` first, then above, right, left and below, and with a leader the corners too
+and a place further off. It takes the first where the whole text is inside the plot and clear of the other notes, their
+rings, the values on bars and the text of rules and zones. Lines, dots, bars and candles are not kept clear of, so pick a
+free side with `at`.
+
+So a note can stand on another side on a phone, and it keeps its side while the data and the size change. The rules may get better with a
+new version, so do not count on an exact place. Notes that must have room go first in the list.
+
+Where a text fits nowhere, the point keeps its ring, also with `leader` alone. The ring is then a button:
+
+- Point at it, tap it or reach it with Tab, and a box shows the text.
+- Escape or a tap elsewhere closes the box, and so does leaving the ring with the mouse or with Tab, whichever opened it. A
+  drag or a pinch elsewhere is no tap.
+- New data, a zoom or a new size of the chart leaves the box open, and it goes along with its ring. It closes where the
+  ring goes out of view or from under a mouse at rest, where the text has room again, and where the note is gone or has
+  another text.
+- A screen reader reads the text as the button's name.
+
+Free text is left out where it does not fit, as it has no ring to tap. A screen reader still reads it. Words a reader
+must not miss are safer with `ring: true`.
+
+### Notes in TypeScript
+
+`Note` is a type of `swiftplot/charts`, `@swiftplot/react` and `@swiftplot/vue`. On a line, an area and a combo chart `y` is a
+number, so a list for them is `Note<number>[]`. On a bar and a scatter chart it can be a text or a date too, and theirs is
+`Note[]`. The other four have fixed axes and take less: a histogram two numbers, a box plot and a candlestick a
+number for `y`, and none of the four a `y2`. Neither list fits them, so type the list by the chart:
+
+```ts
+import { histogramChart, type HistogramChartProps } from 'swiftplot/charts';
+import 'swiftplot/notes';
+
+const data = { value: [4, 8, 15, 16, 23, 42] };
+const notes: HistogramChartProps<typeof data>['notes'] = [{ x: 42, y: 1, text: 'The slowest', ring: true }];
+histogramChart(el, { data, notes });
+```
+
+### Notes on plot(), mount() and Plot
+
+There `x`, `y` and `y2` are always numbers, the ones the marks have, as `rule()` takes them: a time in ms, the index of a
+category, the logarithm on a log axis. `mount()` and `<Plot>` take the `notes` prop, with the same import:
+
+```js
+import { line, time } from 'swiftplot';
+import { mount } from 'swiftplot/charts';
+import 'swiftplot/notes';
+
+mount(el, {
+  x: time({ label: 'Day' }),
+  marks: [line({ x: days, y: prices, color: '#2563eb' })],
+  notes: [{ x: Date.UTC(2026, 2, 2), y: 71.1, text: 'New owner', ring: true }],
+});
+```
+
+`plot()`, `mountBare()` and `<BarePlot>` have no such prop. They take `notes()` in `use`, which needs no other import, and
+its `set()` gives it a new list:
+
+```js
+import { line, notes, plot, time } from 'swiftplot';
+
+const shown = notes([{ x: Date.UTC(2026, 2, 2), y: 71.1, text: 'New owner', ring: true }]);
+plot(el, {
+  x: time({ label: 'Day' }),
+  marks: [line({ x: days, y: prices, color: '#2563eb' })],
+  use: [shown],
+});
+shown.set([]); // no notes
+```
+
+A chart's `spec()` on `plot()` brings its notes in `use`, which is read once: `chart.update(lineChart.spec(next))` keeps the
+notes of the first spec. A spec made without `notes` carries none, so you can add your own:
+`plot(el, { ...spec, use: [...spec.use, notes(list)] })`.
+
+As a JSON spec for [`<swift-plot>`](/guides/custom-element), the notes of a chart are data like the rest:
+
+```html
+<script type="module">
+  import 'swiftplot/element/all'; // or define() with import 'swiftplot/notes'
+</script>
+<swift-plot
+  spec='{"chart":"line","props":{"data":[["Mon",3],["Tue",7],["Wed",5]],"notes":[{"x":"Tue","y":7,"text":"Launch","ring":true}]}}'
+></swift-plot>
+```
+
+[Notes on stacked areas](/examples/area-notes) writes names inside the layers, and
+[notes on candlesticks](/examples/candlestick-notes) marks the lowest and the highest price. `toBlob()` prints the notes
+([Export](/guides/export#toblob)).
 
 ## Running totals
 
@@ -247,7 +392,7 @@ line, and needs `import 'swiftplot/text'` ([Names at the ends of lines](/guides/
 and the values of `y` along the bottom; `yAxis: { reverse: true }` puts the first at the bottom, and the dodged series
 inside each category turn over with it, the legend listing them as they then stand from the top ([Categories on y](#categories-on-y)). `xAxis` then styles the values and `yAxis` the categories. Dodged and
 stacked series lie down as they stand; with `text`, a value is written inside its bar where it fits and beside it where
-not, and a stack's total beside it, either one inside where beside would leave the plot. Rules and zones take a number as `x`, and zoom and brush act on y, where category
+not, and a stack's total beside it, either one inside where beside would leave the plot. Rules, zones and notes take a number as `x`, and zoom and brush act on y, where category
 `i` sits at `i` counting from the top, or from the bottom under `reverse`. It does not go with `y2`. In `plot()` the same is `band({ label, categories,
 reverse: true })` as `y`, `bar({ y1, y2, x })` with its bounds from `bands(n)`, and `horizontal: true` on `bar()` for
 stacked or dodged series, with `valueAxis: 'x'` so the grid lines stand at the value ticks and the chart's description
@@ -653,9 +798,11 @@ The package imports in Node, where the marks and helpers such as `bin()` and `st
 
 `plot()` with `line()` is held to a size budget, so an option that most line charts leave out is a value or a feature you
 import, which brings its own code: a chart that does not use it does not load it. The charts from data, as functions,
-the element or components, import them for you and keep their props. Five props need an import of their own, once in the
+the element or components, import them for you and keep their props. Six props need an import of their own, once in the
 app: `sync` takes `import 'swiftplot/sync'`, `loupe` `'swiftplot/loupe'`, `navigator` `'swiftplot/navigator'`,
-`onGeometry` `'swiftplot/geometry'` and the `text` of a line or an area chart `'swiftplot/text'`.
+`notes` `'swiftplot/notes'`, `onGeometry` `'swiftplot/geometry'` and the `text` of a line or an area chart
+`'swiftplot/text'`. A prop given without its import throws and names the line to add. `import 'swiftplot/all'` turns on
+all six, for an app that does not count the KB: it takes a page with `lineChart` to {allKb} KB gzip.
 `mount()` and `<Plot>` keep their callbacks, and take the marks and axes of `plot()` with the same imports.
 
 - `use: [onHover(cb)]`, and `onClick(cb)`, `onPointerChange(cb)` and `onLayout(cb)` the same way
