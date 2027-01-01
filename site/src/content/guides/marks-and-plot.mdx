@@ -738,8 +738,8 @@ line is wider than the chart. `pieChart` takes the same `center`, as in [A total
 
 A share with no room on its slice is written outside it, at the end of a leader line, and the circle gives up the room
 the labels outside take; a pie whose shares all fit is drawn as before. `text: 'outside'` on `pieChart`, and
-`outside: true` on `arcs()`, write each slice's name outside too, its share staying on the slice where it fits, so the
-legend can go; a name wider than a third of the plot is left out. See
+`outside: true` on `arcs()`, write each slice's name outside too, its share staying on the slice where it fits. A name
+wider than a third of the plot is left out; while none is, `pieChart` has no legend, unless `legend` is `true`. See
 [Pie labels outside the slices](/examples/pie-outside-labels).
 
 `sankeyChart`'s `text` takes `'value'` for each node's total, `'share'` for its total over the first column's, the nodes

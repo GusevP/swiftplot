@@ -339,7 +339,8 @@ export type Base = {
   table?: boolean;
   /**
    * The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an
-   * area chart, it gives way to the names that `text` writes; `true` or an object shows both. @default true
+   * area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with
+   * `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both. @default true
    */
   legend?: boolean | LegendOptions;
   /**

@@ -2,7 +2,7 @@ import { annotate } from '../labels.js';
 import { scale } from '../scale.js';
 import { rgba } from '../gl.js';
 import type { Label, Col, Mark } from '../types.js';
-import { circleIn, TURN, turnAt, type Built } from './common.js';
+import { circleIn, TURN, turnAt, type Built, type Placing } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -50,6 +50,28 @@ export function radialBars(o: RadialBarsOptions): Mark {
   // How far round each bar goes, as a share of a whole turn.
   const round = Float64Array.from({ length: n }, (_, i) => (Math.min(worth(values[i]), hi) / hi) * SWEEP);
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
+  const place = ({ dpr, left, top, width, height, fontFor }: Placing) => {
+    const { cx, cy, r: outer } = circleIn(left, top, width, height);
+    const hole = outer * Math.max(0, Math.min(inner, 1));
+    const thick = (outer - hole) / (n || 1);
+    // Rings thinner than a device pixel have no gap between them: see the bands below.
+    const gap = thick < 1 ? 0 : Math.min(2 * dpr, thick / 4);
+    // Ring i between its two radii, from twelve o'clock round to a share of the turn.
+    const reach = (i: number) => [outer - (i + 1) * thick + gap, outer - i * thick] as const;
+    const names = new Map<number, Label>();
+    for (let i = 0; o.text !== false && thick && i < n && i < (o.labels?.length ?? 0); i++) {
+      names.set(i, {
+        x: cx - ((6 * fontFor('tick').size) / 12) * dpr,
+        y: cy - (reach(i)[0] + reach(i)[1]) / 2,
+        text: o.labels![i]!,
+        align: 'end',
+        priority: n - i,
+        role: 'tick',
+      });
+    }
+    const counts = (i: number) => worth(values[i]) > 0 && !!o.labels?.[i];
+    return { cx, cy, outer, thick, reach, names, counts };
+  };
   return {
     type: 'radialBars',
     key: o.key,
@@ -61,14 +83,10 @@ export function radialBars(o: RadialBarsOptions): Mark {
     channels: { x: [], y: [] },
     places: [],
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, theme, fontFor }) {
-      const { cx, cy, r: outer } = circleIn(left, top, width, height);
-      const hole = outer * Math.max(0, Math.min(inner, 1));
-      const thick = (outer - hole) / (n || 1);
-      // Rings thinner than a device pixel have no gap between them: see the bands below.
-      const gap = thick < 1 ? 0 : Math.min(2 * dpr, thick / 4);
-      // Ring i between its two radii, from twelve o'clock round to a share of the turn.
-      const reach = (i: number) => [outer - (i + 1) * thick + gap, outer - i * thick] as const;
+    ...(o.text !== false && { named: place }),
+    prepare(view) {
+      const { ctx, dpr, left, top, width, height, theme } = view;
+      const { cx, cy, outer, thick, reach, names } = place(view);
       const bent = (first: number, last: number, share: number) => {
         const [near, far] = [reach(last)[0], reach(first)[1]];
         const [a, b] = [-TURN / 4, share * TURN - TURN / 4];
@@ -105,19 +123,8 @@ export function radialBars(o: RadialBarsOptions): Mark {
         const far = (reach(i)[0] + reach(i)[1]) / 2;
         return [cx + Math.cos(angle) * far, cy + Math.sin(angle) * far] as const;
       };
-      const labels: Label[] = [];
-      for (let i = 0; o.text !== false && thick && i < n && i < (o.labels?.length ?? 0); i++) {
-        labels.push({
-          x: cx - ((6 * fontFor('tick').size) / 12) * dpr,
-          y: cy - (reach(i)[0] + reach(i)[1]) / 2,
-          text: o.labels![i]!,
-          align: 'end',
-          priority: n - i,
-          role: 'tick',
-        });
-      }
       return {
-        labels,
+        labels: [...names.values()],
         annotate,
         paint(k, row, rest = 1) {
           ctx.globalAlpha = alpha * k * 0.06;

@@ -2,7 +2,7 @@ import { annotate } from '../labels.js';
 import { inkOn, painter, paintedAt, type Gradient } from '../paint.js';
 import { percent } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
-import type { Built } from './common.js';
+import type { Built, Placing } from './common.js';
 import { Path } from '../blank.js';
 
 /**
@@ -50,6 +50,64 @@ export function funnel(o: FunnelOptions): Mark {
   const wide = Float64Array.from({ length: n }, (_, i) => worth(i) / (most || 1));
   const share = firstShares(values);
   const shade = (i: number) => colors[i % colors.length] ?? '#888';
+  const place = ({ dpr, left, top, width, height, locale, fontFor }: Placing) => {
+    const font = fontFor('dataLabel');
+    const k = (font.size / 12) * dpr;
+    const textHalf = 8 * k;
+    const text =
+      o.text === true
+        ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${percent(locale)(s)}`.trim()
+        : o.text;
+    const cx = left + width / 2;
+    const tall = height / (n || 1);
+    // A pixel of space under each stage but the last.
+    const gap = Math.min(dpr, tall / 4);
+    const half = (i: number) => (wide[Math.min(i, n - 1)]! * width) / 2;
+    // The sides are one smooth curve through the stage widths that never bulges past them:
+    // its lean where two stages meet is the harmonic mean of the leans either side, and
+    // upright where the widths turn. A stage runs from the top of its band to the gap under
+    // it. Paint, hit and the room for text all read this.
+    const drop = (i: number) => (i < 0 || i >= n ? 0 : half(i + 1) - half(i));
+    const lean = (i: number): number => {
+      const [a, b] = [drop(i - 1), drop(i)];
+      if (!i) return (3 * b - lean(1)) / 2;
+      return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+    };
+    const span = (i: number) => [top + i * tall, top + (i + 1) * tall - (i < n - 1 ? gap : 0)] as const;
+    const reach = (i: number, y: number) => {
+      const [y0, y1] = span(i);
+      const u = Math.min(1, Math.max(0, (y - y0) / (y1 - y0 || 1)));
+      const [uu, back] = [u * u, 1 - u];
+      return (
+        half(i) * (1 + 2 * u) * back * back +
+        lean(i) * u * back * back +
+        half(i + 1) * uu * (3 - 2 * u) -
+        lean(i + 1) * uu * back
+      );
+    };
+    const names = new Map<number, Label>();
+    for (let i = 0; text && i < n && most; i++) {
+      const [y0, y1] = span(i);
+      const y = (y0 + y1) / 2;
+      if (y1 - y0 < 2 * textHalf) continue;
+      const words = text(i, share(i));
+      if (!words) continue;
+      // The stage's half-width at the top and at the bottom of the text. Inside where even the
+      // narrower leaves room; otherwise to the right of the wider, clear of the slanted side.
+      const [above, below] = [reach(i, y - textHalf), reach(i, y + textHalf)];
+      const within = font.width(words) * dpr <= 2 * Math.min(above, below) * 0.9;
+      names.set(i, {
+        x: within ? cx : cx + Math.max(above, below) + 8 * k,
+        y,
+        text: words,
+        ...(!within && { align: 'start' }),
+        priority: n - i,
+        role: 'dataLabel',
+      });
+    }
+    const counts = (i: number) => worth(i) > 0 && !!o.labels?.[i];
+    return { cx, tall, half, lean, span, reach, names, counts };
+  };
   return {
     type: 'funnel',
     key: o.key,
@@ -62,41 +120,10 @@ export function funnel(o: FunnelOptions): Mark {
     places: [],
     reveal: 'down',
     entries: o.labels?.slice(0, n).map((label, i) => ({ label, color: shade(i) })),
-    prepare({ ctx, dpr, left, top, width, height, locale, fontFor, theme }) {
-      const font = fontFor('dataLabel');
-      const k = (font.size / 12) * dpr;
-      const textHalf = 8 * k;
-      const said =
-        o.text === true
-          ? (i: number, s: number) => `${o.labels?.[i] ?? ''} ${percent(locale)(s)}`.trim()
-          : o.text;
-      const cx = left + width / 2;
-      const tall = height / (n || 1);
-      // A pixel of space under each stage but the last.
-      const gap = Math.min(dpr, tall / 4);
-      const half = (i: number) => (wide[Math.min(i, n - 1)]! * width) / 2;
-      // The sides are one smooth curve through the stage widths that never bulges past them:
-      // its lean where two stages meet is the harmonic mean of the leans either side, and
-      // upright where the widths turn. A stage runs from the top of its band to the gap under
-      // it. Paint, hit and the room for text all read this.
-      const drop = (i: number) => (i < 0 || i >= n ? 0 : half(i + 1) - half(i));
-      const lean = (i: number): number => {
-        const [a, b] = [drop(i - 1), drop(i)];
-        if (!i) return (3 * b - lean(1)) / 2;
-        return a * b > 0 ? (2 * a * b) / (a + b) : 0;
-      };
-      const span = (i: number) => [top + i * tall, top + (i + 1) * tall - (i < n - 1 ? gap : 0)] as const;
-      const reach = (i: number, y: number) => {
-        const [y0, y1] = span(i);
-        const u = Math.min(1, Math.max(0, (y - y0) / (y1 - y0 || 1)));
-        const [uu, back] = [u * u, 1 - u];
-        return (
-          half(i) * (1 + 2 * u) * back * back +
-          lean(i) * u * back * back +
-          half(i + 1) * uu * (3 - 2 * u) -
-          lean(i + 1) * uu * back
-        );
-      };
+    ...(o.text === true && { named: place }),
+    prepare(view) {
+      const { ctx, dpr, left, top, width, height, theme } = view;
+      const { cx, tall, half, lean, span, reach, names } = place(view);
       // Stages less than a device pixel tall are drawn several to a straight-sided band a pixel
       // tall, in its first stage's colour: more shapes than pixels cost time and show nothing.
       const per = tall && tall < 1 ? Math.ceil(1 / tall) : 1;
@@ -124,37 +151,12 @@ export function funnel(o: FunnelOptions): Mark {
       const whole = [left, top, left + width, top + height];
       const ink = o.fill && painter(ctx, o.fill, shade(0))(whole);
       const under = paintedAt(ctx, o.fill, shade(0));
-      const labels: Label[] = [];
       const inked = inkOn(ctx, theme.surface);
-      for (let i = 0; said && i < n && most; i++) {
-        const [y0, y1] = span(i);
-        const y = (y0 + y1) / 2;
-        if (y1 - y0 < 2 * textHalf) continue;
-        const text = said(i, share(i));
-        if (!text) continue;
-        // The stage's half-width at the top and at the bottom of the text. Inside where even the
-        // narrower leaves room; otherwise to the right of the wider, clear of the slanted side.
-        const [above, below] = [reach(i, y - textHalf), reach(i, y + textHalf)];
-        if (font.width(text) * dpr <= 2 * Math.min(above, below) * 0.9) {
-          labels.push({
-            x: cx,
-            y,
-            text,
-            color: inked(o.fill ? under(whole, cx, y) : shade(i), alpha),
-            priority: n - i,
-            role: 'dataLabel',
-          });
-        } else {
-          labels.push({
-            x: cx + Math.max(above, below) + 8 * k,
-            y,
-            text,
-            align: 'start',
-            priority: n - i,
-            role: 'dataLabel',
-          });
-        }
-      }
+      const labels = Array.from(names, ([i, label]) =>
+        label.align
+          ? label
+          : { ...label, color: inked(o.fill ? under(whole, cx, label.y) : shade(i), alpha) },
+      );
       return {
         labels,
         annotate,

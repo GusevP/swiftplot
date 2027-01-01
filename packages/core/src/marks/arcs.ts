@@ -5,7 +5,7 @@ import { checkFace, faceIn, faceOf, percent, weightOf } from '../text.js';
 import type { Col, Label, Mark } from '../types.js';
 import type { FontFace } from '../features/fonts.js';
 import { numbersIn } from '../numbers.js';
-import { circleIn, inRing, TURN, turnAt, widthOf, type Built } from './common.js';
+import { circleIn, inRing, TURN, turnAt, widthOf, type Built, type Placing } from './common.js';
 import { Path } from '../blank.js';
 
 /** A donut's centre on two lines: the value, in a larger font, over its caption in the theme's muted colour. One of the two is needed. */
@@ -120,6 +120,168 @@ export function arcs(o: ArcsOptions): Mark {
   const filled = (i: number) => shade(i) !== 'none';
   const strokeWidth = widthOf('strokeWidth', o.strokeWidth);
   const outlined = o.stroke !== undefined && strokeWidth > 0;
+  const width1 = (i: number) => ends[i]! - (ends[i - 1] ?? 0);
+  const place = ({
+    dpr,
+    left,
+    top,
+    width,
+    height,
+    locale,
+    font: base,
+    fontFor,
+    theme,
+    size,
+    alone,
+  }: Placing) => {
+    const font = fontFor('dataLabel');
+    const said = o.text === true ? (_: number, share: number) => percent(locale)(share) : o.text;
+    // Asked once per slice, so a label is measured and written as one string.
+    const texts: string[] = [];
+    const say = (i: number) => (texts[i] ??= said!(i, width1(i)));
+    const ring = (r: number) => r * Math.max(0, Math.min(inner, 1));
+    const tall = ((16 * font.size) / 12) * dpr;
+    // From the rim to the text of a label outside, its leader stopping a sixth short of the text.
+    const reach = 18 * dpr;
+    // Where a slice's label and its tooltip sit on a circle: half-way round it and half-way out.
+    const angle = (i: number) => (((ends[i - 1] ?? 0) + ends[i]!) / 2) * TURN - TURN / 4;
+    const anchorOn = (i: number, cx: number, cy: number, r: number) => {
+      const far = (ring(r) + r) / 2;
+      return [cx + Math.cos(angle(i)) * far, cy + Math.sin(angle(i)) * far] as const;
+    };
+    // A slice narrower at the rim than one character has no room inside.
+    const fits = (i: number, text: string, cx: number, cy: number, r: number) =>
+      width1(i) * TURN * r >= 7 * dpr &&
+      inRing(
+        [cx, cy, ring(r), r, ends[i - 1] ?? 0, ends[i]!],
+        ...anchorOn(i, cx, cy, r),
+        font.width(text) * dpr,
+        tall,
+      );
+    const right = (i: number) => (ends[i - 1] ?? 0) + ends[i]! < 1;
+    // What is written outside, by slice. The set only grows as the circle shrinks, so the loop ends. Text
+    // wider than a third of the plot is not offered, nor any whose side's room would leave the circle less than
+    // two leaders across, nor a label past what a side can stack.
+    const out = new Map<number, string>();
+    let circle = circleIn(left, top, width, height);
+    for (let grew = !!alone; grew;) {
+      grew = false;
+      const room = [0, 0];
+      const count = [0, 0];
+      for (const [i, text] of out) {
+        count[+right(i)]! += 1;
+        room[+right(i)] = Math.max(room[+right(i)]!, font.width(text) * dpr + reach);
+      }
+      for (let i = 0; i < n; i++) {
+        if (out.has(i) || !(width1(i) > 0)) continue;
+        const text = o.outside ? o.labels?.[i] : said && say(i);
+        const side = +right(i);
+        const w = text ? font.width(text) * dpr : 0;
+        const need = Math.max(room[side]!, w + reach);
+        if (
+          text &&
+          !(!o.outside && fits(i, text, circle.cx, circle.cy, circle.r)) &&
+          w <= width / 3 &&
+          width - need - room[1 - side]! >= 2 * reach &&
+          (count[side]! + 1) * tall <= height
+        ) {
+          out.set(i, text);
+          count[side]! += 1;
+          room[side] = need;
+          grew = true;
+        }
+      }
+      if (grew) circle = circleIn(left + room[0]!, top, width - room[0]! - room[1]!, height);
+    }
+    const { cx, cy, r: outer } = circle;
+    const hole = ring(outer);
+    // Each side's labels in slice order, at the height of their slice's rim, moved apart down and then up.
+    const names = new Map<number, Label>(
+      [1, 0].flatMap(side => {
+        const rows = [...out.keys()]
+          .filter(i => +right(i) === side)
+          .map(i => ({
+            i,
+            y: Math.min(Math.max(cy + Math.sin(angle(i)) * outer, top + tall / 2), top + height - tall / 2),
+          }))
+          .sort((p, q) => p.y - q.y || (side ? p.i - q.i : q.i - p.i));
+        rows.forEach((p, k) => k && (p.y = Math.max(p.y, rows[k - 1]!.y + tall)));
+        for (let k = rows.length - 1; k >= 0; k--)
+          rows[k]!.y = Math.min(rows[k]!.y, (rows[k + 1]?.y ?? top + height + tall / 2) - tall);
+        const sign = side ? 1 : -1;
+        const x = cx + sign * (outer + reach);
+        return rows.map(({ i, y }): [number, Label] => {
+          const [dx, dy] = [Math.cos(angle(i)), Math.sin(angle(i))];
+          const [px, py, ex] = [cx + dx * outer, cy + dy * outer, x - (sign * reach) / 6];
+          // A label packed far from its slice would draw its leader across the circle: it leaves the rim
+          // level first, to past the side of the circle, where nothing can reach back into it.
+          const elbow = (ex - px) * dx + (y - py) * dy < 0 ? [cx + sign * (outer + reach / 2), py] : [];
+          return [
+            i,
+            {
+              x,
+              y,
+              text: out.get(i)!,
+              align: side ? 'start' : 'end',
+              priority: width1(i),
+              leader: [px, py, ...elbow, ex, y],
+              role: 'dataLabel',
+            },
+          ];
+        });
+      }),
+    );
+    const given = outer ? center : '';
+    const { value, caption, color, font: own } = typeof given === 'object' ? given : { value: given ?? '' };
+    const middle = value ?? numbersIn(locale)(sum);
+    const { family: named, ...asked } = typeof own === 'object' ? own : { family: own };
+    // '' names no family, as on 0.17; a string is the value's alone, an object's family both lines'.
+    const family = named || undefined;
+    const sized = fontFor('centerSize');
+    const ownSize = asked.size ?? (sized === base ? undefined : sized.size);
+    const under = faceIn(fontFor('center'));
+    const face = faceOf(weightOf(asked.weight) ?? under.weight, asked.style ?? under.style);
+    const chartWide = faceIn(base);
+    const plain = faceOf(chartWide.weight, chartWide.style);
+    const fontAt = (s: number, f?: string) =>
+      f === undefined && s === base.size && face === plain
+        ? base
+        : base.in(f ?? base.family, s, face, !!face || f !== undefined);
+    const main = fontAt(ownSize ?? base.size, family);
+    const below = fontAt(ownSize ? ownSize / 1.5 : base.size, typeof own === 'object' ? family : undefined);
+    const scale = ownSize || !caption ? 1 : 1.5;
+    // At 12px the value's box is 24 px tall and the caption's 16, 2 px apart, the pair centred on the hole.
+    const [high, low] = [(16 * main.size * scale * dpr) / 12, (16 * below.size * dpr) / 12];
+    const half = (high + low + (2 * below.size * dpr) / 12) / 2;
+    const centre: Owned[] = !middle
+      ? []
+      : !caption
+        ? [{ x: cx, y: cy, text: middle, priority: Infinity, color, [OWN]: main }]
+        : hole < half ||
+            Math.max(main.width(middle) * scale, below.width(caption)) * dpr > 2 * Math.min(cx, size[0] - cx)
+          ? []
+          : [
+              {
+                x: cx,
+                y: cy - half + high / 2,
+                text: middle,
+                scale,
+                priority: Infinity,
+                color,
+                [OWN]: main,
+              },
+              {
+                x: cx,
+                y: cy + half - low / 2,
+                text: caption,
+                color: theme.muted,
+                priority: Infinity,
+                [OWN]: below,
+              },
+            ];
+    const counts = (i: number) => width1(i) > 0 && !!o.labels?.[i];
+    return { cx, cy, outer, hole, say, fits, anchorOn, out, names, rest: centre, counts };
+  };
   return {
     type: 'arcs',
     key: o.key,
@@ -136,69 +298,10 @@ export function arcs(o: ArcsOptions): Mark {
       color: shade(i),
       ...(!filled(i) && outlined && { swatch: { outline: o.stroke! } }),
     })),
-    prepare({ ctx, dpr, left, top, width, height, locale, font: base, fontFor, theme, size, alone }) {
-      const font = fontFor('dataLabel');
-      const width1 = (i: number) => ends[i]! - (ends[i - 1] ?? 0);
-      const said = o.text === true ? (_: number, share: number) => percent(locale)(share) : o.text;
-      // Asked once per slice, so a label is measured and written as one string.
-      const texts: string[] = [];
-      const say = (i: number) => (texts[i] ??= said!(i, width1(i)));
-      const ring = (r: number) => r * Math.max(0, Math.min(inner, 1));
-      const tall = ((16 * font.size) / 12) * dpr;
-      // From the rim to the text of a label outside, its leader stopping a sixth short of the text.
-      const reach = 18 * dpr;
-      // Where a slice's label and its tooltip sit on a circle: half-way round it and half-way out.
-      const angle = (i: number) => (((ends[i - 1] ?? 0) + ends[i]!) / 2) * TURN - TURN / 4;
-      const anchorOn = (i: number, cx: number, cy: number, r: number) => {
-        const far = (ring(r) + r) / 2;
-        return [cx + Math.cos(angle(i)) * far, cy + Math.sin(angle(i)) * far] as const;
-      };
-      // A slice narrower at the rim than one character has no room inside.
-      const fits = (i: number, text: string, cx: number, cy: number, r: number) =>
-        width1(i) * TURN * r >= 7 * dpr &&
-        inRing(
-          [cx, cy, ring(r), r, ends[i - 1] ?? 0, ends[i]!],
-          ...anchorOn(i, cx, cy, r),
-          font.width(text) * dpr,
-          tall,
-        );
-      const right = (i: number) => (ends[i - 1] ?? 0) + ends[i]! < 1;
-      // What is written outside, by slice. The set only grows as the circle shrinks, so the loop ends. Text
-      // wider than a third of the plot is not offered, nor any whose side's room would leave the circle less than
-      // two leaders across, nor a label past what a side can stack.
-      const out = new Map<number, string>();
-      let circle = circleIn(left, top, width, height);
-      for (let grew = !!alone; grew;) {
-        grew = false;
-        const room = [0, 0];
-        const count = [0, 0];
-        for (const [i, text] of out) {
-          count[+right(i)]! += 1;
-          room[+right(i)] = Math.max(room[+right(i)]!, font.width(text) * dpr + reach);
-        }
-        for (let i = 0; i < n; i++) {
-          if (out.has(i) || !(width1(i) > 0)) continue;
-          const text = o.outside ? o.labels?.[i] : said && say(i);
-          const side = +right(i);
-          const w = text ? font.width(text) * dpr : 0;
-          const need = Math.max(room[side]!, w + reach);
-          if (
-            text &&
-            !(!o.outside && fits(i, text, circle.cx, circle.cy, circle.r)) &&
-            w <= width / 3 &&
-            width - need - room[1 - side]! >= 2 * reach &&
-            (count[side]! + 1) * tall <= height
-          ) {
-            out.set(i, text);
-            count[side]! += 1;
-            room[side] = need;
-            grew = true;
-          }
-        }
-        if (grew) circle = circleIn(left + room[0]!, top, width - room[0]! - room[1]!, height);
-      }
-      const { cx, cy, r: outer } = circle;
-      const hole = ring(outer);
+    ...(o.outside && { named: place }),
+    prepare(view) {
+      const { ctx, dpr, left, top, width, height, theme } = view;
+      const { cx, cy, outer, hole, say, fits, anchorOn, out, names, rest } = place(view);
       // A gap of a device pixel between neighbours, which shows whatever is behind the chart.
       // Slices are gathered until they are a device pixel wide at the rim, and drawn as one in
       // the colour of the widest among them: more shapes than pixels cost time and show nothing.
@@ -242,91 +345,10 @@ export function arcs(o: ArcsOptions): Mark {
         return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };
       };
       const anchor = (i: number) => anchorOn(i, cx, cy, outer);
-      const given = outer ? center : '';
-      const { value, caption, color, font: own } = typeof given === 'object' ? given : { value: given ?? '' };
-      const middle = value ?? numbersIn(locale)(sum);
-      const { family: named, ...asked } = typeof own === 'object' ? own : { family: own };
-      // '' names no family, as on 0.17; a string is the value's alone, an object's family both lines'.
-      const family = named || undefined;
-      const sized = fontFor('centerSize');
-      const ownSize = asked.size ?? (sized === base ? undefined : sized.size);
-      const under = faceIn(fontFor('center'));
-      const face = faceOf(weightOf(asked.weight) ?? under.weight, asked.style ?? under.style);
-      const chartWide = faceIn(base);
-      const plain = faceOf(chartWide.weight, chartWide.style);
-      const fontAt = (s: number, f?: string) =>
-        f === undefined && s === base.size && face === plain
-          ? base
-          : base.in(f ?? base.family, s, face, !!face || f !== undefined);
-      const main = fontAt(ownSize ?? base.size, family);
-      const below = fontAt(ownSize ? ownSize / 1.5 : base.size, typeof own === 'object' ? family : undefined);
-      const scale = ownSize || !caption ? 1 : 1.5;
-      // At 12px the value's box is 24 px tall and the caption's 16, 2 px apart, the pair centred on the hole.
-      const [high, low] = [(16 * main.size * scale * dpr) / 12, (16 * below.size * dpr) / 12];
-      const half = (high + low + (2 * below.size * dpr) / 12) / 2;
-      const centre: Owned[] = !middle
-        ? []
-        : !caption
-          ? [{ x: cx, y: cy, text: middle, priority: Infinity, color, [OWN]: main }]
-          : hole < half ||
-              Math.max(main.width(middle) * scale, below.width(caption)) * dpr >
-                2 * Math.min(cx, size[0] - cx)
-            ? []
-            : [
-                {
-                  x: cx,
-                  y: cy - half + high / 2,
-                  text: middle,
-                  scale,
-                  priority: Infinity,
-                  color,
-                  [OWN]: main,
-                },
-                {
-                  x: cx,
-                  y: cy + half - low / 2,
-                  text: caption,
-                  color: theme.muted,
-                  priority: Infinity,
-                  [OWN]: below,
-                },
-              ];
       const inked = inkOn(ctx, theme.surface);
-      // Each side's labels in slice order, at the height of their slice's rim, moved apart down and then up.
-      const outside = () =>
-        [1, 0].flatMap(side => {
-          const rows = [...out.keys()]
-            .filter(i => +right(i) === side)
-            .map(i => ({
-              i,
-              y: Math.min(Math.max(cy + Math.sin(angle(i)) * outer, top + tall / 2), top + height - tall / 2),
-            }))
-            .sort((p, q) => p.y - q.y || (side ? p.i - q.i : q.i - p.i));
-          rows.forEach((p, k) => k && (p.y = Math.max(p.y, rows[k - 1]!.y + tall)));
-          for (let k = rows.length - 1; k >= 0; k--)
-            rows[k]!.y = Math.min(rows[k]!.y, (rows[k + 1]?.y ?? top + height + tall / 2) - tall);
-          const sign = side ? 1 : -1;
-          const x = cx + sign * (outer + reach);
-          return rows.map(({ i, y }): Label => {
-            const [dx, dy] = [Math.cos(angle(i)), Math.sin(angle(i))];
-            const [px, py, ex] = [cx + dx * outer, cy + dy * outer, x - (sign * reach) / 6];
-            // A label packed far from its slice would draw its leader across the circle: it leaves the rim
-            // level first, to past the side of the circle, where nothing can reach back into it.
-            const elbow = (ex - px) * dx + (y - py) * dy < 0 ? [cx + sign * (outer + reach / 2), py] : [];
-            return {
-              x,
-              y,
-              text: out.get(i)!,
-              align: side ? 'start' : 'end',
-              priority: width1(i),
-              leader: [px, py, ...elbow, ex, y],
-              role: 'dataLabel',
-            };
-          });
-        });
       const labels = [
-        ...centre,
-        ...(!said
+        ...rest,
+        ...(!o.text
           ? []
           : Array.from(ends, (_, i) => {
               const text = (!o.outside && out.has(i)) || width1(i) * TURN * outer < 7 * dpr ? '' : say(i);
@@ -341,7 +363,7 @@ export function arcs(o: ArcsOptions): Mark {
                 role: 'dataLabel' as const,
               };
             }).filter(l => l !== undefined)),
-        ...outside(),
+        ...names.values(),
       ];
       return {
         labels,

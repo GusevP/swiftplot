@@ -247,12 +247,12 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['ab66_%34_%', 'b: 2_345,75'],
   ],
   funnelChart: [
-    ['aba 100%b 190%', 'a: 1,234.5'],
-    ['aba 100_%b 190_%', 'a: 1_234,5'],
+    ['a 100%b 190%', 'a: 1,234.5'],
+    ['a 100_%b 190_%', 'a: 1_234,5'],
   ],
   radialBarChart: [
-    ['abab', 'a: 1,234.5'],
-    ['abab', 'a: 1_234,5'],
+    ['ab', 'a: 1,234.5'],
+    ['ab', 'a: 1_234,5'],
   ],
   radarChart: [
     ['abc25001000', 'a · y: 1,234.5'],
@@ -405,7 +405,7 @@ const THEMED: Record<string, [text: string[], grid: boolean]> = {
   scatterChart: [['text'], true],
   comboChart: [['text'], true],
   pieChart: [[WHITE_INK, 'text'], false],
-  funnelChart: [[WHITE_INK, 'text'], false],
+  funnelChart: [[WHITE_INK], false],
   radialBarChart: [['text'], false],
   radarChart: [['muted', 'text'], true],
   heatmapChart: [['text'], true],

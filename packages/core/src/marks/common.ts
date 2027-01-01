@@ -1,5 +1,5 @@
 import { extent as bounds } from '../scale.js';
-import type { Col, DotShape, Edge, Mark, NullableCol, View } from '../types.js';
+import type { Col, DotShape, Edge, Label, Mark, NullableCol, View } from '../types.js';
 
 export type Common = {
   /** Pairs the mark with the one it replaces in update(), to keep or morph its shape; its place in `marks` if left out. */
@@ -19,7 +19,21 @@ export type Common = {
   yAxis?: 'y' | 'y2';
 };
 
-export type Built = Mark & { places: NullableCol[] };
+/** What the text of a mark is placed by: a view with no canvas and no scales. */
+export type Placing = Omit<View, 'ctx' | 'kx' | 'ox' | 'ky' | 'oy'>;
+
+export type Built = Mark & {
+  places: NullableCol[];
+  /**
+   * On a mark that writes the name of each row: the names it would place in a view, by row, its other text that could
+   * take their room, and whether a row is drawn and has a name to write.
+   */
+  named?: (view: Placing) => {
+    names: Map<number, Label>;
+    rest?: Label[];
+    counts: (row: number) => boolean;
+  };
+};
 
 /**
  * The upper hull by u of the edges at us[i] reaching hs[i], of those with hs[i] above 0 and a u that passes keep:

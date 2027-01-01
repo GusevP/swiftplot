@@ -2720,6 +2720,7 @@ test.each(partCharts)(
       data,
       color: 'ink',
       colors: [RED, BLUE],
+      legend: true,
       table: true,
       width: 300,
       height: 300,
@@ -2896,21 +2897,24 @@ test.each(partCharts)(
   },
 );
 
-test.each(partCharts)('%s lists two or more parts in a legend unless it is false', (_, chart) => {
-  const names = (props: object) => {
-    const el = host();
-    chart(el, { data: visits(), value: 'visits', width: 300, height: 300, ...props });
-    return entriesOf(el).map(e => e.textContent);
-  };
-  expect(names({})).toEqual(['search', 'direct']);
-  expect(names({ legend: {} })).toEqual(['search', 'direct']);
-  expect(names({ legend: false })).toEqual([]);
-  expect(names({ data: visits().slice(0, 1) })).toEqual([]);
-});
+test.each(partCharts)(
+  '%s lists two or more parts in a legend unless it is false or they are all named',
+  (name, chart) => {
+    const names = (props: object) => {
+      const el = host();
+      chart(el, { data: visits(), value: 'visits', width: 300, height: 300, ...props });
+      return entriesOf(el).map(e => e.textContent);
+    };
+    expect(names({})).toEqual(name === 'pieChart' ? ['search', 'direct'] : []);
+    expect(names({ legend: {} })).toEqual(['search', 'direct']);
+    expect(names({ legend: false })).toEqual([]);
+    expect(names({ data: visits().slice(0, 1) })).toEqual([]);
+  },
+);
 
 test.each(partCharts)(
   '%s sends nothing for an identical update and redraws after a dataVersion bump',
-  (_, chart) => {
+  (name, chart) => {
     const data = { name: ['a', 'b'], n: new Float64Array([3, 3]) };
     const props = () => ({ data, label: 'name', value: 'n', colors: [RED, BLUE], ...BOX }) as const;
     const el = host();
@@ -2918,8 +2922,10 @@ test.each(partCharts)(
     const spy = vi.spyOn(c.chart, 'update');
     c.update(props());
     expect(spy).not.toHaveBeenCalled();
+    // Only the funnel had no legend, as it has room for every name, and is laid out again.
     c.update({ legend: {} });
-    expect(spy).not.toHaveBeenCalled();
+    expect(keysOf(spy)).toEqual(name === 'funnelChart' ? [['focused']] : []);
+    spy.mockClear();
     const before = drawn(el);
     data.n[1] = 1;
     c.update({ dataVersion: 1 });

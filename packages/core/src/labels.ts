@@ -2,7 +2,7 @@ import { blank, context, Path } from './blank.js';
 import { turnAt } from './marks/common.js';
 import { stroke, type Dash } from './marks/dashed.js';
 import { fontInto, type Font } from './text.js';
-import type { Annotate, Label } from './types.js';
+import type { Annotate, Label, View } from './types.js';
 
 /** A label's font where it is neither its role's nor the chart's, as the donut centre's: off the public `Label`. */
 export const OWN = Symbol('font');
@@ -109,6 +109,46 @@ const uncovered = (shape: Corner[], k: Rect) => {
   );
 };
 
+/** What measures a label in a view, in CSS pixels. */
+export const measuring =
+  ({ dpr, font, fontFor }: Pick<View, 'dpr' | 'font' | 'fontFor'>) =>
+  (label: Label) => {
+    const { text, role, scale: sized } = label;
+    const scale = Number.isFinite(sized) && sized! >= 0 ? sized! : 1;
+    let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
+    if (label.font) f = f.in(label.font);
+    const [x, y, w] = [label.x / dpr, label.y / dpr, f.width(text) * scale];
+    const half = (8 * f.size * scale) / 12;
+    const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
+    const deg = +label.rotate! || 0;
+    return { label, f, scale, x, y, w, half, l, deg, turn: turned(x, y, l, w, half, deg) };
+  };
+
+/** The labels written on a chart of W by H, the highest priority first: those inside it and clear of the ones before; two of `crowd` may meet. */
+export const placing = (
+  labels: Label[],
+  measure: ReturnType<typeof measuring>,
+  W: number,
+  H: number,
+  crowd?: ReadonlySet<Label>,
+) => {
+  const kept: ReturnType<typeof measure>[] = [];
+  for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
+    const m = measure(label);
+    const [on, frame] = m.turn;
+    if (
+      !(on.l < 0 || on.t < 0 || on.r > W || on.b > H) &&
+      !kept.some(
+        k =>
+          !(crowd?.has(label) && crowd.has(k.label)) &&
+          (k.deg === m.deg ? meets(k.turn[1], frame) : meets(k.turn[0], on)),
+      )
+    )
+      kept.push(m);
+  }
+  return kept;
+};
+
 /** By chart root, the boxes of the labels written on it, `on` where one is turned; none while none is written. */
 export const written = new WeakMap<Element, readonly (Rect & { on?: Rect })[]>();
 
@@ -124,7 +164,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
   let noted = '[]';
   let boxes: (Box & { el: HTMLElement; lines?: HTMLElement[] })[] = [];
   // The labels the boxes are of, whose colour a paint() may change; where they sit changes only in prepare().
-  let inks: Label[] = [];
+  let placed: ReturnType<typeof placing> = [];
   // The rules, on a canvas between the marks' canvases and the axis text, made when the first one is asked for.
   let lines: HTMLCanvasElement | undefined;
   let pen: CanvasRenderingContext2D = blank;
@@ -138,18 +178,8 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         lines?.remove();
         return;
       }
-      const { dpr, font, fontFor, theme } = view;
-      const measure = (label: Label) => {
-        const { text, role, scale: sized } = label;
-        const scale = Number.isFinite(sized) && sized! >= 0 ? sized! : 1;
-        let f = (label as Owned)[OWN] ?? (role ? fontFor(role) : font);
-        if (label.font) f = f.in(label.font);
-        const [x, y, w] = [label.x / dpr, label.y / dpr, f.width(text) * scale];
-        const half = (8 * f.size * scale) / 12;
-        const l = label.align === 'start' ? x : label.align === 'end' ? x - w : x - w / 2;
-        const deg = +label.rotate! || 0;
-        return { f, scale, x, y, w, half, l, deg, turn: turned(x, y, l, w, half, deg) };
-      };
+      const { dpr, font, theme } = view;
+      const measure = measuring(view);
       // The bar labels, all level, all turned or none: never one left out for a neighbour among them.
       const set = labels.filter(l => (l as Crowded)[CROWD]);
       const crowd = new Set<Label>();
@@ -212,41 +242,19 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
         labels = [...labels.filter(l => !(l as Crowded)[CROWD]), ...chosen];
         for (const l of chosen) crowd.add(l);
       }
-      const kept: Box[] = [];
-      const frames: Rect[] = [];
-      const faces: Font[] = [];
-      const from: Label[] = [];
-      for (const label of labels.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))) {
-        const { text } = label;
-        const { f, scale, x, y, w, half, l, deg, turn } = measure(label);
-        const [on, frame] = turn;
-        const box = {
-          l,
-          t: y - half,
-          r: l + w,
-          b: y + half,
-          text,
-          scale,
-          color: color(label.color),
-          ...(f !== font && { css: f.css, px: f.size * scale }),
-          ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme.muted) }),
-          ...(deg && { rotate: deg, origin: x - l, on }),
-        };
-        if (on.l < 0 || on.t < 0 || on.r > W || on.b > H) continue;
-        if (
-          kept.some(
-            (k, i) =>
-              !(crowd.has(label) && crowd.has(from[i]!)) &&
-              (k.rotate === box.rotate ? meets(frames[i]!, frame) : meets(k.on ?? k, on)),
-          )
-        )
-          continue;
-        kept.push(box);
-        frames.push(frame);
-        faces.push(f);
-        from.push(label);
-      }
-      inks = from;
+      placed = placing(labels, measure, W, H, crowd);
+      const kept = placed.map(({ label, f, scale, x, y, w, half, l, deg, turn }): Box => ({
+        l,
+        t: y - half,
+        r: l + w,
+        b: y + half,
+        text: label.text,
+        scale,
+        color: color(label.color),
+        ...(f !== font && { css: f.css, px: f.size * scale }),
+        ...(label.leader && { leader: label.leader.map(v => v / dpr), muted: color(theme.muted) }),
+        ...(deg && { rotate: deg, origin: x - l, on: turn[0] }),
+      }));
       const key = JSON.stringify(kept);
       if (key !== noted) {
         noted = key;
@@ -258,7 +266,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
             el.style.transformOrigin = `${k.origin}px`;
             el.style.transform = `rotate(${k.rotate}deg)`;
           }
-          if (k.css) fontInto(el.style, faces[i], k.px);
+          if (k.css) fontInto(el.style, placed[i]!.f, k.px);
           if (k.color) el.style.color = k.color;
           if (!k.leader) return { ...k, el };
           const lines = [];
@@ -328,7 +336,7 @@ export const annotate: Annotate = (layer, axes, color, circle) => {
     },
     ink() {
       boxes.forEach((k, i) => {
-        const c = color(inks[i]!.color);
+        const c = color(placed[i]!.label.color);
         if (c !== k.color) k.el.style.color = (k.color = c) ?? '';
       });
     },

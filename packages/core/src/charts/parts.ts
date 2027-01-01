@@ -3,6 +3,7 @@ import { firstShares, funnel } from '../marks/funnel.js';
 import { widthOf } from '../marks/common.js';
 import { radialBars } from '../marks/radialBars.js';
 import { blended } from '../paint.js';
+import { partNames } from '../features/partNames.js';
 import type { Grouped } from '../features/tooltip.js';
 import { percent } from '../text.js';
 import type { Col, Mark, Options } from '../types.js';
@@ -90,14 +91,15 @@ function parts<P>(
       (c, i) => picked?.tints?.[i] ?? c,
     );
     const features = featuresOf({ ...p, ...AXISLESS }, picked?.labels?.length ?? 0);
+    const yields = p.legend === undefined;
     const shown = picked && {
       ...picked,
       number: numbersIn(p.locale),
       percent: percent(p.locale),
       share: share?.(picked.values),
     };
-    const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-    const adopt = () => void (ref.current = shown);
+    const ref = memo<{ current?: typeof shown; yields?: boolean }>('tooltip', [], () => ({}));
+    const adopt = () => void Object.assign(ref, { current: shown, yields });
     const text: Grouped = {
       mode: 'nearest',
       text: (label, _x, _y, row) => {
@@ -134,13 +136,21 @@ function parts<P>(
           : [],
       },
       features,
+      // A legend given or left out is laid out again and makes no new chart.
+      texts: yields,
       text,
       rowOf: (_, row) => row,
       unfocused: unfocused(name),
       adopt,
       use: () => {
         adopt();
-        return install(features, text);
+        return install(
+          { ...features, yields: true, several: false },
+          text,
+          undefined,
+          undefined,
+          features.legend ? partNames(() => !!ref.yields) : undefined,
+        );
       },
     };
   };
