@@ -140,7 +140,8 @@ export const build: Build<Shown<CandlestickInput>> = (
   if (picked?.categories && p.follow !== undefined)
     throw new Error(`${NAME}: follow does not apply to a text x`);
   const color = oneColor(NAME, theme, p.colors, palette);
-  const marks = memo('marks', [picked, color, p.up, p.down], () =>
+  const down = p.down ?? oneColor(NAME, theme, p.colors, palette, 1);
+  const marks = memo('marks', [picked, color, p.up, down], () =>
     picked
       ? [
           candlestick(
@@ -152,7 +153,7 @@ export const build: Build<Shown<CandlestickInput>> = (
               width: picked.width,
               color,
               up: p.up,
-              down: p.down,
+              down,
             }),
           ),
         ]

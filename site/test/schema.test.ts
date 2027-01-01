@@ -79,9 +79,16 @@ describe('schema.json', () => {
   test('takes colours, dashes and glyphs per series from 0.9', () => {
     const byId = { type: 'object', additionalProperties: { type: 'string' } };
     for (const kind of ['line', 'combo', 'scatter', 'pie', 'radar', 'sankey', 'treemap'])
-      expect(at(`$defs/${kind}/properties/colors/anyOf/1`)).toMatchObject(byId);
+      expect(at(`$defs/${kind}/properties/colors/anyOf`)).toEqual([
+        { type: 'string', pattern: '\\S' },
+        expect.objectContaining({ type: 'array' }),
+        expect.objectContaining(byId),
+      ]);
     for (const kind of ['heatmap', 'histogram', 'boxPlot', 'candlestick'])
-      expect(at(`$defs/${kind}/properties/colors`)).toMatchObject({ type: 'array' });
+      expect(at(`$defs/${kind}/properties/colors/anyOf`)).toEqual([
+        { type: 'string', pattern: '\\S' },
+        expect.objectContaining({ type: 'array' }),
+      ]);
     for (const kind of ['line', 'combo'])
       expect(Object.keys(at(`$defs/${kind}/properties`))).toEqual(
         expect.arrayContaining(['dash', 'dashes', 'dashFrom']),

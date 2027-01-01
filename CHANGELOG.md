@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Behaviour that changes
+
+- On `candlestickChart`, a candle whose close is below its open has the second colour of `colors`, else the second colour of the palette (`--swiftplot-color-2` where set), where it had the colour of the others and a second entry of `colors` was not used. Pass `down` with the colour of the others to have them all in one.
+
+### Added
+
+- `colors` takes one colour as text on every chart from data, `colors: '#e8590c'`, as it does a list of that colour: every series has it, and on `candlestickChart` the candles that rise. The JSON schema and the types take it too. An empty text throws.
+
+### Sizes
+
+- `plot-line` is unchanged. Raised by one colour as text in `colors` and the second colour of a candlestick chart, in bytes gzipped: `area-chart` 79,526 → 79,569, `bar-chart` 81,633 → 81,682, `box-plot-chart` 58,139 → 58,199, `candlestick-chart` 58,677 → 58,760, `combo-chart` 87,883 → 87,929, `funnel-chart` 52,936 → 52,978, `heatmap-chart` 54,598 → 54,650, `histogram-chart` 62,386 → 62,463, `line-chart` 80,750 → 80,802, `pie-chart` 53,919 → 53,973, `radar-chart` 52,460 → 52,502, `radial-bar-chart` 52,053 → 52,103, `sankey-chart` 57,279 → 57,330, `scatter-chart` 76,082 → 76,139, `sunburst-chart` 52,765 → 52,812, `treemap-chart` 52,967 → 53,019, `line-bar-charts` 88,946 → 89,001, `all-charts` 116,295 → 116,391, `cdn/swiftplot.charts.js` 153,183 → 153,247, `cdn/swiftplot.charts.global.js` 153,238 → 153,313.
+
 ## 0.26.0 - 2027-01-01
 
 ### Behaviour that changes

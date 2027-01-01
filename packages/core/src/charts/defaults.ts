@@ -236,14 +236,21 @@ export function perSeries<T>(
 
 const isList = <T>(v: PerSeries<T> | undefined): v is readonly T[] => Array.isArray(v);
 
+/** `colors` with one colour as text made a list of it. */
+function colorList(colors: Base['colors']): PerSeries<string> | undefined {
+  if (typeof colors !== 'string') return colors;
+  if (!colors.trim()) throw new TypeError('colors takes a CSS colour, not an empty string');
+  return [colors];
+}
+
 /** Series colours by id, or for `n` series by place; one left out keeps its slot of the palette. */
 export function colorsFor(
   theme: Theme | undefined,
-  colors: PerSeries<string> | undefined,
+  colors: Base['colors'],
   ids: number | readonly string[],
   slots: readonly string[] = theme === dark ? paletteDark : palette,
 ): string[] {
-  return bySeries(colors, ids, i => slots[i % slots.length]!);
+  return bySeries(colorList(colors), ids, i => slots[i % slots.length]!);
 }
 
 /** Whether a y band runs top-down: a list of categories reads from the top, numbers and dates upward; `reverse` flips a list. */
@@ -253,18 +260,20 @@ export function topDown(name: string, listed: boolean, reverse: boolean | undefi
 }
 
 /** Throws on `colors` by id where the chart has no series to key them by. */
-export function listOnly(name: string, colors: PerSeries<string> | undefined, why: string): void {
-  if (colors && !isList(colors))
-    throw new Error(`${name}: colors by id does not apply, as ${why}; pass a list`);
+export function listOnly(name: string, colors: Base['colors'], why: string): readonly string[] | undefined {
+  const list = colorList(colors);
+  if (list && !isList(list)) throw new Error(`${name}: colors by id does not apply, as ${why}; pass a list`);
+  return list;
 }
 
-/** The colour of a chart of one series. */
+/** The colour of a chart of one series, or the one `at` a later place, where a shorter list is not repeated. */
 export function oneColor(
   name: string,
   theme: Theme | undefined,
-  colors: PerSeries<string> | undefined,
+  colors: Base['colors'],
   slots: readonly string[] | undefined,
+  at = 0,
 ): string {
-  listOnly(name, colors, 'there is one series');
-  return colorsFor(theme, colors, 1, slots)[0]!;
+  const list = listOnly(name, colors, 'there is one series');
+  return list?.[at] ?? colorsFor(theme, undefined, at + 1, slots)[at]!;
 }

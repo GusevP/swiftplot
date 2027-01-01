@@ -312,11 +312,11 @@ export type Base = {
   /** Bump after changing the data in place, so that it is converted again. */
   dataVersion?: number;
   /**
-   * Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
+   * Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
    * where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`.
    * By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
    */
-  colors?: PerSeries<string>;
+  colors?: string | PerSeries<string>;
   /**
    * 'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>`
    * (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light.
@@ -437,7 +437,7 @@ type LineTip = {
 type Unfocused = Omit<Base, 'focused'>;
 /** The props of a chart of a single mark with no x axis, which takes no `sync` either. */
 type Unlinked = Omit<Unfocused, 'sync'>;
-/** The props of a chart that draws one colour, or none, which take `colors` as a list only and no `focused`. */
+/** The props of a chart whose `colors` are not by id, and which takes no `focused`. */
 type Uncoloured = Omit<Unfocused, 'colors'>;
 
 type Name<T> = keyof T & string;
@@ -932,7 +932,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
     /** The colours the values run through, over the values drawn. Left out, from near the surface through the first series colour (`--swiftplot-color-1` where set) to a deep step of it: darker on a light surface, lighter on a dark one. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
-    colors?: readonly string[];
+    colors?: string | readonly string[];
     /** The strip of colours with the lowest and the highest value, or the legend's options. @default true */
     legend?: boolean | LegendOptions;
     /** The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
@@ -983,8 +983,8 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
     bins?: number | Col;
     /** Each bar holds every value up to its bin's upper edge: `true` for the count, `'share'` for the share of all values counted, from 0 to 1. @default false */
     cumulative?: boolean | 'share';
-    /** The bars' colour, as the first of a list. */
-    colors?: readonly string[];
+    /** The bars' colour, as text or as the first of a list. */
+    colors?: string | readonly string[];
     /** The y axis of the counts, named `count`, `cumulative count` or `cumulative share` in the description and table unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | YAxisProps;
   };
@@ -995,8 +995,8 @@ type BoxPlotBase = Noted<NoteAt<XValue, number>> &
   Loupe & {
     /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
     fill?: Paint;
-    /** The boxes' colour, as the first of a list. */
-    colors?: readonly string[];
+    /** The boxes' colour, as text or as the first of a list. */
+    colors?: string | readonly string[];
     /** The x axis, which names every box. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | TurnedAxisProps;
     /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
@@ -1048,12 +1048,12 @@ type CandlestickBase = Axes &
   Noted<NoteAt<XValue, number>> &
   Uncoloured &
   Loupe & {
-    /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
+    /** The colour of a candle whose close is not below its open; the first of `colors`, else the first colour of the palette, when left out. */
     up?: string;
-    /** The colour of a candle whose close is below its open; the first of `colors` when left out. */
+    /** The colour of a candle whose close is below its open; the second of `colors`, else the second colour of the palette, when left out. */
     down?: string;
-    /** The candles' colour where `up` or `down` is left out, as the first of a list. */
-    colors?: readonly string[];
+    /** The colour of the candles that rise, as text, or a list of it and the colour of those that fall, where `up` or `down` is left out. */
+    colors?: string | readonly string[];
     /** The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;
   };
@@ -1120,8 +1120,8 @@ type ComboBase = Axes &
   MaxBarWidth &
   Points &
   Radius & {
-    /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
-    colors?: PerSeries<string>;
+    /** Series colours: one colour as text for every series, a list in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
+    colors?: string | PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */
     stack?: boolean;
     /** Stands stacks of bars side by side, one per group at each x: an object from series id to group name. A series in no group stacks alone. Needs `stack`; not with `y2Bars`. */
@@ -1183,8 +1183,8 @@ export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D
         : LooseComboProps);
 
 type SankeyBase = Unlinked & {
-  /** The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
-  colors?: PerSeries<string>;
+  /** The nodes' colours: one colour as text for every node, a list in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
+  colors?: string | PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
   blend?: boolean;
   /**
@@ -1247,8 +1247,8 @@ export type SankeyProps<D> = { data?: D | null } & (0 extends 1 & D
 type TreeProps = Unlinked & {
   /** A root `{ name, value, children }`, or a list of roots, where only a node without children counts by its value; missing, null or empty draws an empty frame. */
   data?: Nested | readonly Nested[] | null;
-  /** A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */
-  colors?: PerSeries<string>;
+  /** One colour as text for every branch, a list with a colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */
+  colors?: string | PerSeries<string>;
   /** Writes each node's name on it, where there is room. @default true */
   text?: boolean;
   /** Not used: the nodes are named on the chart. */

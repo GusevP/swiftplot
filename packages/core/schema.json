@@ -861,8 +861,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -3791,8 +3795,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -6529,8 +6537,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -9437,8 +9449,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -11491,8 +11507,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -12029,8 +12049,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -12511,8 +12535,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -12970,8 +12998,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -13990,10 +14022,18 @@
         },
         "colors": {
           "description": "Not used: the cells take their colours from `color`.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "xAxis": {
           "description": "The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
@@ -15227,11 +15267,19 @@
           ]
         },
         "colors": {
-          "description": "The bars' colour, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The bars' colour, as text or as the first of a list.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         }
       },
       "anyOf": [
@@ -15801,11 +15849,19 @@
           ]
         },
         "colors": {
-          "description": "The boxes' colour, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The boxes' colour, as text or as the first of a list.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "xAxis": {
           "description": "The x axis, which names every box. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
@@ -17313,19 +17369,27 @@
           ]
         },
         "up": {
-          "description": "The colour of a candle whose close is not below its open; the first of `colors` when left out.",
+          "description": "The colour of a candle whose close is not below its open; the first of `colors`, else the first colour of the palette, when left out.",
           "type": "string"
         },
         "down": {
-          "description": "The colour of a candle whose close is below its open; the first of `colors` when left out.",
+          "description": "The colour of a candle whose close is below its open; the second of `colors`, else the second colour of the palette, when left out.",
           "type": "string"
         },
         "colors": {
-          "description": "The candles' colour where `up` or `down` is left out, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The colour of the candles that rise, as text, or a list of it and the colour of those that fall, where `up` or `down` is left out.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         }
       },
       "anyOf": [
@@ -18927,8 +18991,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too.",
+          "description": "Series colours: one colour as text for every series, a list in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -19998,8 +20066,12 @@
           ]
         },
         "colors": {
-          "description": "The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot.",
+          "description": "The nodes' colours: one colour as text for every node, a list in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -20481,8 +20553,12 @@
           ]
         },
         "colors": {
-          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
+          "description": "One colour as text for every branch, a list with a colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -20909,8 +20985,12 @@
           ]
         },
         "colors": {
-          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
+          "description": "One colour as text for every branch, a list with a colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {

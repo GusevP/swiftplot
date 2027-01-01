@@ -228,12 +228,14 @@ only `dark` itself brings `paletteDark` by default.
 `palette` is eight colours for eight series, to be given out in order. The order keeps neighbours apart for
 colour-blind readers, and each colour has a contrast of 3:1 on white.
 
-`colors` on a chart from data takes a list, given out in order and repeated when there are more series, or an object by
-series id, keyed as `hidden` is: a series, a radar's shape, a pie's slice or a funnel's stage by its name, a sankey's
-node by its name and a treemap's or a sunburst's colour by the name of its top branch. An object keeps each colour on
+`colors` on a chart from data takes one colour as text, `colors: '#e8590c'`, which every series gets, a list, given out
+in order and repeated when there are more series, or an object by series id, keyed as `hidden` is: a series, a radar's
+shape, a pie's slice or a funnel's stage by its name, a sankey's node by its name and a treemap's or a sunburst's colour
+by the name of its top branch. An object keeps each colour on
 its series whatever order the data comes in, and a series it leaves out keeps its slot: `--swiftplot-color-N` where
 that is set, else `palette`, or `paletteDark` on the dark theme. An id that nothing has does nothing. A histogram, a
-box plot and candlesticks take a list only.
+box plot and candlesticks take a colour or a list only. Candles that rise have the first colour and candles that fall the
+second: of the list, or of the palette where the list has one colour or `colors` is left out. `up` and `down` set each.
 
 ```js
 scatterChart(el, { data: plants, series: 'kind', colors: { palm: '#16a34a' } }); // fern and ivy keep slots 1 and 2

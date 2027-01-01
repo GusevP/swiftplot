@@ -693,7 +693,8 @@ export function xy(
     const hits = ys.map((_, i) => (ownHit(prior ? 0 : i) ?? p.hit) !== false);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
-    const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
+    const faded =
+      !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors as object, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
     const perLine = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const lineDash = p.dash === true ? [...DASH] : p.dash;

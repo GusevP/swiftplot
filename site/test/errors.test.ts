@@ -229,6 +229,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),
   'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
+  'colors takes a CSS colour, not an empty string': () => ({ colors: '' }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
   'color does not apply to several y stacked': () => ({
     data: [{ t: 'a', v: 1, open: 1 }],

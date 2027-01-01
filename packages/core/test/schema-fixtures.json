@@ -1860,6 +1860,7 @@
     }
   ],
   "invalid": {
+    "colors of a number": { "chart": "line", "props": { "data": [1, 2], "colors": 1 } },
     "a zone's text with verticalAlign center": {
       "chart": "line",
       "props": {
@@ -2765,6 +2766,20 @@
   },
   "limits": {
     "valid": [
+      { "chart": "line", "props": { "data": [1, 2], "colors": "#e8590c" } },
+      { "chart": "pie", "props": { "data": [1, 2], "colors": "var(--brand, #e8590c)" } },
+      {
+        "chart": "sankey",
+        "props": { "data": [{ "source": "a", "target": "b", "value": 1 }], "colors": "red" }
+      },
+      {
+        "chart": "candlestick",
+        "props": {
+          "data": [{ "t": 1, "open": 1, "high": 3, "low": 0, "close": 2 }],
+          "x": "t",
+          "colors": "red"
+        }
+      },
       {
         "chart": "bar",
         "props": {
@@ -2899,6 +2914,11 @@
       }
     ],
     "invalid": {
+      "colors of an empty text": { "chart": "line", "props": { "data": [1, 2], "colors": "" } },
+      "colors of an empty text on a chart of one colour": {
+        "chart": "histogram",
+        "props": { "data": [1, 2], "colors": " " }
+      },
       "line text with an empty list": { "chart": "line", "props": { "data": [1, 2], "text": [] } },
       "area text with a part named twice": {
         "chart": "area",

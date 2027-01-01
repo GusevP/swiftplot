@@ -3,6 +3,7 @@ import { expect, onTestFinished, test, vi } from 'vitest';
 import {
   barChart,
   boxPlotChart,
+  candlestickChart,
   heatmapChart,
   histogramChart,
   lineChart,
@@ -104,6 +105,30 @@ test.each([
     const c = make(host(), { ...given, navigator: true });
     expect(() => c.update({ navigator: wrong })).toThrow(`${name}: ${message}`);
   }
+});
+
+test('the strip of a candlestick chart has the second colour for falling candles, and follows it', () => {
+  const el = host();
+  const c = candlestickChart(el, {
+    ...ROOMY,
+    data: [0, 1, 2].map(x => ({ x, open: x % 2 ? 9 : 1, high: 10, low: 0, close: x % 2 ? 1 : 9 })),
+    x: 'x',
+    colors: ['#ff0000', '#0000ff'],
+    navigator: true,
+  });
+  const seen = (want: number[]) => {
+    const { width, height } = stripOf(el)!;
+    const ink = stripOf(el)!.getContext('2d')!.getImageData(0, 0, width, height).data;
+    return ink.some((_, i) => i % 4 === 0 && want.every((v, k) => ink[i + k] === v));
+  };
+  const [red, green, blue] = [
+    [255, 0, 0, 255],
+    [0, 255, 0, 255],
+    [0, 0, 255, 255],
+  ] as const;
+  expect([red, green, blue].map(k => seen([...k]))).toEqual([true, false, true]);
+  c.update({ colors: ['#ff0000', '#00ff00'] });
+  expect([red, green, blue].map(k => seen([...k]))).toEqual([true, true, false]);
 });
 
 test('a navigator put on, given another height and taken off keeps the window shown', async () => {

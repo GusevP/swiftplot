@@ -73,6 +73,7 @@ function parts<P>(
   return (p, { source: s, theme, palette, memo }) => {
     if (s.length) reject(p, name);
     const picked = memo('fields', [s, p.label, p.value, String(p.locale)], () => pick(s, p, name, p.locale));
+    const colors = colorsFor(theme, p.colors, picked?.labels ?? picked?.values.length ?? 0, palette);
     const features = featuresOf({ ...p, ...AXISLESS }, picked?.labels?.length ?? 0);
     const shown = picked && {
       ...picked,
@@ -110,7 +111,7 @@ function parts<P>(
                   label: picked.label,
                   values: picked.values,
                   labels: picked.labels,
-                  colors: colorsFor(theme, p.colors, picked.labels ?? picked.values.length, palette),
+                  colors,
                 }),
                 p,
               ),
