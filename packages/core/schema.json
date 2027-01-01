@@ -11929,21 +11929,65 @@
                   ]
                 }
               },
-              "additionalProperties": false,
-              "anyOf": [
-                {
-                  "properties": {
-                    "value": {}
-                  },
-                  "required": ["value"]
+              "required": ["value"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "description": "The total of the positive values when left out, with two decimals at most, in the chart's `locale`.",
+                  "type": "string"
                 },
-                {
-                  "properties": {
-                    "caption": {}
-                  },
-                  "required": ["caption"]
+                "caption": {
+                  "type": "string"
+                },
+                "color": {
+                  "description": "The value's colour; the theme's text colour when left out.",
+                  "type": "string"
+                },
+                "font": {
+                  "description": "A CSS font-family for the value, or that with a weight, size and style for both lines, which they are measured in too. A size is the value's, the caption's two thirds of it; without one the value is half as large again as the chart's font when captioned. What is left out is `--swiftplot-pie-center-font-{weight,size,style}` with `fonts()`, then the chart's.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                          "anyOf": [
+                            {
+                              "enum": ["normal", "bold"]
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 1000
+                            }
+                          ]
+                        },
+                        "size": {
+                          "description": "A size in CSS px.",
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "style": {
+                          "description": "Upright or italic.",
+                          "enum": ["normal", "italic"]
+                        },
+                        "family": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
                 }
-              ]
+              },
+              "required": ["caption"],
+              "additionalProperties": false
             }
           ]
         },

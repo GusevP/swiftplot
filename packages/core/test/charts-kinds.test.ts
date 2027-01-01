@@ -2222,11 +2222,12 @@ test("pieChart's centre with a caption alone writes the total as the tooltip wri
   c.update({ center: { caption: 'visits' }, locale: undefined });
   expect(centre()).toEqual(['2,000', 'visits']);
   const none = 'arcs: center takes a value, a caption or both';
-  for (const center of [{}, () => ({}), { color: RED }]) expect(() => c.update({ center })).toThrow(none);
+  for (const center of [{}, () => ({}), { color: RED }] as never[])
+    expect(() => c.update({ center })).toThrow(none);
   expect(centre()).toEqual(['2,000', 'visits']);
   expect(c.chart).toBe(chart);
-  expect(() => pieChart.spec({ ...props, center: {} })).toThrow(none);
-  expect(() => pieChart.spec({ data: [], center: {} })).toThrow(none);
+  expect(() => pieChart.spec({ ...props, center: {} as never })).toThrow(none);
+  expect(() => pieChart.spec({ data: [], center: {} as never })).toThrow(none);
 });
 
 test.each(partCharts)('%s with no text field draws parts without names', (_, chart) => {

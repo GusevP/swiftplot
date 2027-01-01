@@ -8238,10 +8238,40 @@ test('a donut centre with a caption alone is the one with the total of the value
     );
     expect(sameImage(a!, b!)).toBe(true);
   }
-  expect(() => arcs({ values: [1], colors: [RED], center: {} })).toThrow(
+  expect(() => arcs({ values: [1], colors: [RED], center: {} as never })).toThrow(
     'arcs: center takes a value, a caption or both',
   );
   expect(draw([1], { value: '', caption: 'users' }).texts).toEqual([]);
+});
+
+test('a donut centre that is a class instance keeps what its getters give, and its total where they give no value', () => {
+  class Visits {
+    constructor(readonly value?: string) {}
+    get caption() {
+      return 'visits';
+    }
+    get color() {
+      return RED;
+    }
+    get font() {
+      return { size: 20 };
+    }
+  }
+  const draw = (center: Centre) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [arcs({ values: [1200, 34], colors: [RED, BLUE], inner: 0.6, center })],
+    });
+    return labelsOf(el).map(d => d.outerHTML);
+  };
+  const own = { caption: 'visits', color: RED, font: { size: 20 } };
+  const given = draw({ value: '42', ...own });
+  expect(given).toHaveLength(2);
+  expect(draw(() => new Visits('42'))).toEqual(given);
+  expect(draw(new Visits())).toEqual(draw({ value: '1,234', ...own }));
 });
 
 test('a donut centre whose value is too wide for a narrow chart leaves out its caption too', () => {

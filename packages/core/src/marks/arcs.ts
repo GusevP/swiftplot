@@ -21,7 +21,7 @@ export type Center = {
    * chart's font when captioned. What is left out is `--swiftplot-pie-center-font-{weight,size,style}` with `fonts()`, then the chart's.
    */
   font?: string | (FontFace & { family?: string });
-};
+} & ({ value: string } | { caption: string });
 
 export const checkCenter = (center: unknown) => {
   if (!center || typeof center !== 'object') return;
@@ -243,14 +243,8 @@ export function arcs(o: ArcsOptions): Mark {
       };
       const anchor = (i: number) => anchorOn(i, cx, cy, outer);
       const given = outer ? center : '';
-      const {
-        value: middle,
-        caption,
-        color,
-        font: own,
-      } = typeof given === 'object'
-        ? { ...given, value: given.value ?? numbersIn(locale)(sum) }
-        : { value: given };
+      const { value, caption, color, font: own } = typeof given === 'object' ? given : { value: given ?? '' };
+      const middle = value ?? numbersIn(locale)(sum);
       const { family: named, ...asked } = typeof own === 'object' ? own : { family: own };
       // '' names no family, as on 0.17; a string is the value's alone, an object's family both lines'.
       const family = named || undefined;

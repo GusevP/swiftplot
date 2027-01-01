@@ -47,13 +47,8 @@ describe('schema.json', () => {
   test('holds the props added in 0.6', () => {
     expect(at('$defs/pie/properties/center/anyOf')).toEqual([
       { type: 'string' },
-      expect.objectContaining({
-        type: 'object',
-        anyOf: [
-          expect.objectContaining({ required: ['value'] }),
-          expect.objectContaining({ required: ['caption'] }),
-        ],
-      }),
+      expect.objectContaining({ type: 'object', required: ['value'] }),
+      expect.objectContaining({ type: 'object', required: ['caption'] }),
     ]);
     expect(at('$defs/bar/properties/empty')).toMatchObject({ type: 'string' });
     expect(at('$defs/combo/properties/y2Axis/properties/align')).toMatchObject({ const: 'zero' });

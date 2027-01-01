@@ -54,11 +54,6 @@ const LIMITS: Record<string, Schema> = {
   'ErrorBars.width': { type: 'number', exclusiveMinimum: 0 },
   'BarErrorBars.cap': { type: 'number', minimum: 0 },
   'NavigatorOptions.height': { type: 'number', exclusiveMinimum: 0 },
-  'PieProps.center': {
-    type: 'object',
-    // Ajv in strict mode takes no `required` without the property beside it.
-    anyOf: ['value', 'caption'].map(k => ({ properties: { [k]: {} }, required: [k] })),
-  },
   'FontFace.weight': { type: 'number', minimum: 1, maximum: 1000 },
   'FontFace.size': { type: 'number', exclusiveMinimum: 0 },
 };

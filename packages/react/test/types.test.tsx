@@ -385,6 +385,13 @@ test('types: PieChart checks its field names against the data; TreemapChart take
       center={{ value: '7', caption: 'in all', color: '#f00', font: 'serif' }}
     />,
     <PieChart data={rows} value="api" inner={0.6} center={{ caption: 'in all' }} color="note" />,
+    <PieChart data={rows} value="api" center={total => ({ caption: `of ${total}` })} />,
+    // @ts-expect-error a centre has a value or a caption
+    <PieChart data={rows} value="api" center={{}} />,
+    // @ts-expect-error a centre has a value or a caption
+    <PieChart data={rows} value="api" center={{ color: '#f00' }} />,
+    // @ts-expect-error a centre has a value or a caption, from a function too
+    <PieChart data={rows} value="api" center={() => ({ color: '#f00' })} />,
     <PieChart data={rows} value="api" color={(d, i) => (i ? d.note : null)} />,
     // @ts-expect-error a field of numbers holds no colours
     <PieChart data={rows} value="api" color="api" />,
