@@ -594,10 +594,11 @@ if (el) {
       expect.stringContaining('down="#9333ea"'),
       expect.stringContaining('down="#9333ea"'),
     ]);
-    for (const source of print('candlesticks', { down: false })) {
-      expect(source).toContain('#0891b2');
-      expect(source).not.toContain('down');
-    }
+    expect(print('candlesticks', { down: false })).toEqual([
+      expect.stringContaining("    down: '#0891b2',\n"),
+      expect.stringContaining('down="#0891b2"'),
+      expect.stringContaining('down="#0891b2"'),
+    ]);
 
     expect(print('sankey')).toEqual([
       `import { sankeyChart } from 'swiftplot/charts';

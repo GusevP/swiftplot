@@ -1,7 +1,6 @@
 import { siteColors } from '../codegen/index';
 import { prices } from './data/prices';
 import { example } from './define';
-import { omit } from './tree';
 
 export default example({
   id: 'candlesticks',
@@ -17,7 +16,7 @@ export default example({
       label: 'Colour falls',
       kind: 'boolean',
       value: true,
-      puts: { on: siteColors[2]!, off: omit },
+      puts: { on: siteColors[2]!, off: siteColors[0]! },
     },
   ],
   notes: [
