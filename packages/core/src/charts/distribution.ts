@@ -19,9 +19,11 @@ import {
   NUMBERS,
   sizeOf,
   titleFrom,
+  uncounted,
   unfocused,
   type Shown,
 } from './build.js';
+import { counting, isWhole } from '../scales/ticked.js';
 import type { Build } from './controller.js';
 import { exactText, formatNumber, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { reader, type Field } from './fields.js';
@@ -116,7 +118,6 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     picked && p.cumulative ? memo('cumulative', [picked], () => cumulate(picked.bins.y2)) : undefined;
   const total = running?.at(-1) || 1;
   const heights = running && share ? memo('share', [running], () => running.map(v => v / total)) : running;
-  const whole = p.yAxis?.integer ?? (!share && !['step', 'ticks'].some(k => given(p.yAxis ?? {}, k)));
   const number = numbersIn(p.locale);
   const shares =
     p.locale && new Intl.NumberFormat(p.locale as string[], { style: 'percent', maximumFractionDigits: 2 });
@@ -173,7 +174,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
       theme,
       x: linear(p.xAxis, picked?.label ?? ''),
       y: linear(
-        { ...p.yAxis, integer: whole },
+        share ? uncounted(p.yAxis) : p.yAxis,
         picked ? (running ? `cumulative ${share ? 'share' : 'count'}` : 'count') : '',
       ),
       marks: picked
@@ -218,6 +219,7 @@ type Boxes = {
   keys: number[] | undefined;
   at: Float64Array;
   five: ReturnType<typeof fiveNumbers>;
+  whole: boolean;
   /** The box of each row, -1 for a row in none. */
   counted: { data: Col };
 };
@@ -275,6 +277,7 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
     categories = Array.from(groups.keys(), name);
     if (by.kind !== 'text') keys = [...groups.keys()];
   }
+  const lists = by ? Array.from(groups.values(), g => g.values) : [values];
   return {
     x: typeof x === 'string' ? x : '',
     y: typeof y === 'string' ? y : '',
@@ -282,7 +285,8 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
     categories,
     keys,
     at: Float64Array.from(categories, (_, i) => i),
-    five: fiveNumbers(by ? Array.from(groups.values(), g => g.values) : [values]),
+    five: fiveNumbers(lists),
+    whole: isWhole(lists),
     counted: { data },
   };
 }
@@ -333,7 +337,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
       ...sizeOf(p),
       theme,
       x: band({ ...titleFrom(p.xAxis?.label, picked?.x ?? ''), categories: picked?.categories ?? [] }),
-      y: linear(p.yAxis, picked?.y ?? ''),
+      y: linear(picked?.whole ? p.yAxis : uncounted(p.yAxis), picked?.y ?? ''),
       marks: picked
         ? [
             box(
@@ -362,5 +366,5 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   };
 };
 
-export const histogramChart = /* @__PURE__ */ easyChart('histogram', buildHistogram);
-export const boxPlotChart = /* @__PURE__ */ easyChart('boxPlot', buildBoxPlot);
+export const histogramChart = /* @__PURE__ */ easyChart('histogram', buildHistogram, counting);
+export const boxPlotChart = /* @__PURE__ */ easyChart('boxPlot', buildBoxPlot, counting);

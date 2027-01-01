@@ -21,7 +21,7 @@ import { DIM } from '../features/unprinted.js';
 import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
 import { closed, fixed } from '../scale.js';
-import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
+import { checkMost, stepless, ticked, tickedAs, type counting } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { equal } from '../equal.js';
 import { dark, light, type Theme } from '../theme.js';
@@ -593,7 +593,12 @@ export const FITTED = Object.freeze({ domain: 'data' });
 const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
 const FORMATS = ['format', 'valueFormat'] as const;
 const withAxes =
-  <P extends ControllerProps>(name: string, build: Build<Shown<P>>, sparks: boolean): Build<P> =>
+  <P extends ControllerProps>(
+    name: string,
+    build: Build<Shown<P>>,
+    sparks: boolean,
+    counts: typeof counting | undefined,
+  ): Build<P> =>
   (p, context) => {
     const { xAxis, yAxis, y2Axis, grid, legend, sparkline } = p as Axes & SecondAxis & LineProps<never>;
     const spark = sparks && !!sparkline;
@@ -645,7 +650,11 @@ const withAxes =
       const list = (shown[k] as { ticks?: readonly XValue[] } | undefined)?.ticks;
       const at = k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2';
       const a = options[at];
-      if (list === undefined || !a) continue;
+      if (!a) continue;
+      if (list === undefined) {
+        if (counts) options[at] = counts(a, at, options.marks, context.memo);
+        continue;
+      }
       if ('categories' in a) throw new Error(`${name}: ${k}.ticks applies to numbers and dates`);
       if (k !== 'xAxis' && options.y2?.align)
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
@@ -706,12 +715,16 @@ export const linear = (
     ...titleFrom(a?.label, name, own),
     format: a?.format,
     fit: a?.fit,
+    tickWhole: a?.integer,
   });
   const { step, integer, maxTicks } = a ?? {};
   return step === undefined && !integer && maxTicks === undefined
     ? axis
     : ticked(axis, { step, integer, maxTicks });
 };
+
+/** `a` with whole ticks only where the app asks for them: for values with a fraction that the marks' channels leave out. */
+export const uncounted = (a: Formatted<YAxisProps> | undefined) => ({ ...a, integer: a?.integer ?? false });
 
 /**
  * The zone of an easy chart's dates: a name, or `false` for the system's zone, read at each build; bars' date
@@ -855,11 +868,16 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
     : Later<K>
   : EasyChart<Kinds<D>[K]>;
 
-export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
+/** `counts` is counting(), passed by the kinds with an axis of numbers, so that the others carry none of it. */
+export function easyChart<K extends keyof Kinds<never>>(
+  kind: K,
+  drawn: Build<Shown<Supplied<K>>>,
+  counts?: typeof counting,
+) {
   const name = `${kind}Chart`;
   const build = withFont(
     name,
-    withTip(name, withEmpty(withAxes(name, drawn as never, kind === 'line' || kind === 'area'))),
+    withTip(name, withEmpty(withAxes(name, drawn as never, kind === 'line' || kind === 'area', counts))),
   );
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>

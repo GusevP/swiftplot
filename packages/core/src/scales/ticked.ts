@@ -1,6 +1,6 @@
 import { ended, fixed, niceStep, scale, spaced, upward, widestIn } from '../scale.js';
 import { dateText, type Locale } from '../text.js';
-import type { Axis, Resolved, Room, Span } from '../types.js';
+import type { Axis, Mark, NullableCol, Resolved, Room, Span } from '../types.js';
 import { calendar } from '../zone.js';
 import { resolve as bare } from './bare.js';
 import { MONTHS, pad, type TimeAxis } from './time.js';
@@ -8,7 +8,12 @@ import { MONTHS, pad, type TimeAxis } from './time.js';
 type Scale = NonNullable<Axis['scale']>;
 type Ticked = Axis & { tickList: string; wrapped: Scale };
 type Ticking = { readonly step?: number; readonly integer?: boolean; readonly maxTicks?: number };
-type Stepped = Axis & { tickStep?: number; tickWhole?: boolean; tickMost?: number; tickEnd?: number };
+type Stepped = Axis & {
+  tickStep?: number;
+  tickWhole?: boolean | 'auto';
+  tickMost?: number;
+  tickEnd?: number;
+};
 
 /** A time axis' dates as its ticks write them: with the time where any of values has one, in the axis' zone. */
 export function dates(axis: TimeAxis, values: number[], locale: Locale): (t: number) => string {
@@ -65,7 +70,7 @@ function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
   // The domain check calls this with no room, on a stand-in extent whose ticks are never drawn.
   const format = room ? (axis.format ?? number ?? String) : String;
   const of = fixed(axis.domain) ? axis.domain : extent();
-  const lone = axis.domain[1] === tickEnd && of[0] === of[1] && !Number.isFinite(tickEnd);
+  const lone = tickEnd === -Infinity && axis.domain[1] === tickEnd && of[0] === of[1];
   const domain = lone ? 'nice' : axis.domain;
   let unit = 1;
   let kept = 0;
@@ -84,6 +89,8 @@ function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
     return { ...all, ticks: all.ticks.filter(Number.isFinite) };
   };
   let s = cut(first);
+  if (tickWhole === 'auto' && s.ticks.length < 2)
+    return climbed({ ...axis, tickWhole: false } as Axis, extent, room, number);
   // scale() stops at 1000 ticks, which says nothing of one more inside the end.
   const over = (n: number) => {
     const next = (Math.ceil(s.lo / kept - 1e-9) + 1000) * kept;
@@ -128,6 +135,36 @@ function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: numbe
 export const ending = (axis: Axis, tickEnd: number): Axis =>
   ({ ...axis, domain: ['nice', tickEnd], tickEnd, scale: stepped }) as Axis;
 
+/** Whether `cols` hold a finite value and no fraction. */
+export function isWhole(cols: readonly NullableCol[]): boolean {
+  let any = false;
+  for (const c of cols)
+    for (let i = 0; i < c.length; i++)
+      if (Number.isInteger(c[i])) any = true;
+      else if (Number.isFinite(c[i])) return false;
+  return any;
+}
+
+/**
+ * `axis` ticked at whole numbers, but in a window with fewer than two, where it is linear with its ticks left to the
+ * chart and the values `marks` have on it are whole.
+ */
+export function counting(
+  axis: Stepped,
+  at: 'x' | 'y' | 'y2',
+  marks: readonly Mark[],
+  memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T,
+): Axis {
+  // oxlint-disable-next-line typescript/unbound-method -- compared, not called
+  if ((axis.scale ?? stepped) !== stepped || (axis.tickStep ?? axis.tickWhole) !== undefined) return axis;
+  const cols = marks.flatMap(({ places, channels, yAxis = 'y' }) =>
+    at === 'x' ? (places?.[0] ? places : channels.x) : yAxis === at ? channels.y : [],
+  );
+  return memo(at, cols, () => isWhole(cols))
+    ? ({ ...axis, scale: stepped, tickWhole: 'auto' } as Axis)
+    : axis;
+}
+
 export function stepless(who: string, axis: object | undefined): void {
   for (const k of ['step', 'integer', 'maxTicks', 'unit', 'every']) {
     const v = (axis as Record<string, unknown> | undefined)?.[k];
@@ -137,7 +174,7 @@ export function stepless(who: string, axis: object | undefined): void {
 }
 
 const KEYS = ['step', 'integer', 'maxTicks'] as const;
-const keyOf = (by: Ticking) => KEYS.find(k => by[k]) ?? 'step';
+const keyOf = (by: Partial<Record<keyof Ticking, unknown>>) => KEYS.find(k => by[k]) ?? 'step';
 
 /** Throws, starting with `who`, on a `maxTicks` that is not a whole number of 2 or more. */
 export function checkMost(who: string, most: unknown): void {

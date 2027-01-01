@@ -30,7 +30,7 @@ type AxisProps = {
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it. */
   step?: number;
-  /** No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given. @default false */
+  /** `true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`. */
   integer?: boolean;
   /** At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it. */
   maxTicks?: number;
@@ -56,7 +56,7 @@ type TurnedAxisProps = AxisProps & {
 export type XAxisProps = TurnedAxisProps & {
   /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it. */
   step?: number;
-  /** On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it. @default false */
+  /** On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it. */
   integer?: boolean;
   /** On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it. */
   maxTicks?: number;

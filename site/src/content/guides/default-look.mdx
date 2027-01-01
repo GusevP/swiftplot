@@ -22,6 +22,8 @@ A chart made with its data alone is already styled, so a prop is needed only to 
   "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
 - **The x axis** of a line or an area chart, or of a combo with no bars, ends at its last value, of numbers as of dates;
   `xAxis: { domain: 'nice' }` runs numbers on to a round one. A number x is written as on its ticks: `1950`, with no comma.
+- **The ticks** of an axis whose values are all whole numbers stand at whole numbers: 0, 1, 2 and 3 for a count up to 3.
+  `integer: false` on the axis lets them stand at halves too.
 - **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
   between cells of 8 px or more.
 

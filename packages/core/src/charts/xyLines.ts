@@ -13,6 +13,7 @@ import { stack } from '../transforms.js';
 import type { Col, DotShape, Mark } from '../types.js';
 import { calendar } from '../zone.js';
 import { defined, easyChart } from './build.js';
+import { counting } from '../scales/ticked.js';
 import { DAY } from '../timeTitle.js';
 import { asChart } from './defaults.js';
 import { list, type Series } from './fields.js';
@@ -302,8 +303,10 @@ const withText =
 export const lineChart = /* @__PURE__ */ easyChart(
   'line',
   /* @__PURE__ */ withText('lineChart', /* @__PURE__ */ xy('lineChart', 'line', lineParts)),
+  counting,
 );
 export const areaChart = /* @__PURE__ */ easyChart(
   'area',
   /* @__PURE__ */ withText('areaChart', /* @__PURE__ */ xy('areaChart', 'area', areaParts)),
+  counting,
 );

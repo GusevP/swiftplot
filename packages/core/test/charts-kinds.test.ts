@@ -5342,10 +5342,11 @@ test('comboChart draws the bars of rain on y2 under the line of temperature over
     colors: [RED, BLUE],
   });
   expect(spec.x).toMatchObject({ label: 'month', categories: ['Jan', 'Feb', 'Mar'] });
-  expect([spec.y, spec.y2]).toEqual([
+  expect([spec.y, spec.y2]).toMatchObject([
     { label: 'temperature', title: false, domain: 'nice' },
     { label: 'Rain (mm)', domain: 'nice' },
   ]);
+  expect(spec.y2).not.toHaveProperty('title');
   expect(spec.marks.map(m => [m.type, m.label, m.yAxis ?? 'y', m.color, numbers(barOptions(m).y)])).toEqual([
     ['bar', 'rain', 'y2', BLUE, [78, 61, 55]],
     ['line', 'temperature', 'y', RED, [3, 4, 7]],

@@ -1,4 +1,5 @@
 import { easyChart, given, type Shown } from './build.js';
+import { counting } from '../scales/ticked.js';
 import type { Build } from './controller.js';
 import { keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
@@ -89,4 +90,4 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   );
 };
 
-export const comboChart = /* @__PURE__ */ easyChart('combo', build);
+export const comboChart = /* @__PURE__ */ easyChart('combo', build, counting);

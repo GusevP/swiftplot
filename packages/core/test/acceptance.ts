@@ -130,9 +130,9 @@ export const SPECIMENS_14: readonly Specimen[] = [
   ...(['integer', 'maxTicks'] as const).flatMap(option =>
     COUNTED.map(([kind, name, p, axes]): Specimen => {
       const axis = { [option]: option === 'integer' ? true : 3 };
-      // A histogram's counts are whole unless told otherwise.
-      const without = name === 'histogram' && option === 'integer' ? { ...p, yAxis: { integer: false } } : p;
-      return [kind, `${name} ${option}`, { ...p, ...Object.fromEntries(axes.map(a => [a, axis])) }, without];
+      const on = (set: object) => ({ ...p, ...Object.fromEntries(axes.map(a => [a, set])) });
+      // Whole values are ticked at whole numbers unless told otherwise.
+      return [kind, `${name} ${option}`, on(axis), on({ integer: false })];
     }),
   ),
 ];

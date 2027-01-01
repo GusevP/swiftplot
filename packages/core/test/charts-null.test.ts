@@ -347,7 +347,7 @@ const NESTED: Record<string, unknown> = {
   hatch: true,
   high: 'hi',
   ids: ['v'],
-  integer: true,
+  integer: false,
   key: 'nulls',
   label: 'told',
   'labels.*': 'P',

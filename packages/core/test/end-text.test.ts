@@ -323,7 +323,7 @@ test.each([
   [[2020], [1000, 2020], [1000, 3500]],
   [
     [7, 7],
-    [3.5, 7],
+    [3, 7],
     [3, 11],
   ],
 ])('with text an x of %j alone ends at it, and rounds both ends without', (xs, named, plain) => {

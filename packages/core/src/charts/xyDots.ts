@@ -2,6 +2,7 @@ import { dots } from '../marks/dots.js';
 import { ticks } from '../marks/ticks.js';
 import type { DotShape, Mark } from '../types.js';
 import { defined, easyChart } from './build.js';
+import { counting } from '../scales/ticked.js';
 import { asChart } from './defaults.js';
 import { xy } from './xy.js';
 import type { Drawing, Parts, Placed } from './xyShared.js';
@@ -33,4 +34,5 @@ export const dotParts: Parts = { draw: drawDots };
 export const scatterChart = /* @__PURE__ */ easyChart(
   'scatter',
   /* @__PURE__ */ xy('scatterChart', 'scatter', dotParts),
+  counting,
 );

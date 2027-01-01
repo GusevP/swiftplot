@@ -262,7 +262,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -586,7 +586,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -2439,7 +2439,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -2864,7 +2864,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -3227,7 +3227,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -3551,7 +3551,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -5272,7 +5272,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -5663,7 +5663,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -5992,7 +5992,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -6316,7 +6316,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -8077,7 +8077,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -8525,7 +8525,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -8927,7 +8927,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -9251,7 +9251,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -10802,7 +10802,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -11216,7 +11216,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -14390,7 +14390,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -15184,7 +15184,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -16117,7 +16117,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -16494,7 +16494,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -16818,7 +16818,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -17725,7 +17725,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -18049,7 +18049,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -18379,7 +18379,7 @@
               "type": "number"
             },
             "integer": {
-              "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. Left out, a histogram's counts have it, unless `step` or `ticks` is given.",
+              "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
               "type": "boolean"
             },
             "maxTicks": {

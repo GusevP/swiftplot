@@ -606,7 +606,8 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
 
 On a linear axis `ticked(axis, { step })` on `plot()`, and `step` on an easy chart's axis, put ticks on multiples of a
 value, and `format` writes their labels. `integer: true` in its place, or beside it, keeps the step at 1 or more, for a
-count: data up to 3 gets 0, 1, 2 and 3. `maxTicks: 5` ticks the axis at most five times at every size and ends it on a
+count: data up to 3 gets 0, 1, 2 and 3. An easy chart does so on its own where every value is whole, until a zoom shows
+fewer than two whole numbers, and `integer: false` takes that off. `maxTicks: 5` ticks the axis at most five times at every size and ends it on a
 tick: data from 0 to 175 gets 0, 50, 100, 150 and 200. A number in `domain` stays where it is, and `maxTicks: 2` gives
 three ticks where zero lies between the ends. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
@@ -616,7 +617,7 @@ An axis too short for every label keeps its ends and its grid lines and leaves o
 tick, as `'nice'` puts them, both are labelled: in even steps where a step divides the axis, 0, 60, 120 and 180 on an
 axis to 180, else with a wider gap at the top, 0, 40, 80 and 140. With zero inside the axis, or an end off a tick, as
 under zoom, the labels stand in even steps from zero and an end may have none: −30, 0, 30 and 60 on −40 to 60. With
-`step` alone every k-th multiple is labelled. [Counts](/examples/bar-counts) shows `integer` and `maxTicks` on a small
+`step` alone every k-th multiple is labelled. [Counts](/examples/bar-counts) shows whole ticks and `maxTicks` on a small
 count and a large one.
 
 A tick list puts a tick at each value given and nowhere else: `ticked(axis, list)` on `plot()`, as

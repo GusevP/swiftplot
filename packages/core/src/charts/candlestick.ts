@@ -19,12 +19,14 @@ import {
   slotOf,
   inZone,
   titleFrom,
+  uncounted,
   unfocused,
   zoneKey,
   zoneOfX,
   type Formatted,
   type Shown,
 } from './build.js';
+import { counting, isWhole } from '../scales/ticked.js';
 import type { Build } from './controller.js';
 import { DAY, timeTitle } from '../timeTitle.js';
 import { exactText, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
@@ -54,6 +56,7 @@ type Picked = {
   categories?: string[];
   nameAt: (row: number) => string;
   prices: Record<Price, Col>;
+  whole: boolean;
 };
 
 function pick<R>(
@@ -110,6 +113,7 @@ function pick<R>(
       : spacing(at, kind === 'time' ? DAY : 1)),
     nameAt,
     prices,
+    whole: isWhole(Object.values(prices)),
   };
 }
 
@@ -200,7 +204,7 @@ export const build: Build<Shown<CandlestickInput>> = (
       ...sizeOf(p),
       theme,
       x: picked ? xAxis(picked, p.xAxis, zone) : linear(p.xAxis, ''),
-      y: linear(p.yAxis, ''),
+      y: linear(picked?.whole ? p.yAxis : uncounted(p.yAxis), ''),
       marks,
     },
     features,
@@ -218,4 +222,4 @@ export const build: Build<Shown<CandlestickInput>> = (
   };
 };
 
-export const candlestickChart = /* @__PURE__ */ easyChart('candlestick', build);
+export const candlestickChart = /* @__PURE__ */ easyChart('candlestick', build, counting);

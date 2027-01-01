@@ -4,6 +4,7 @@ import { errorBars, standing } from '../marks/errorBars.js';
 import { bands, type spacing } from '../transforms.js';
 import type { Col, Mark } from '../types.js';
 import { easyChart } from './build.js';
+import { counting } from '../scales/ticked.js';
 import { asChart, checkFormat, madeFromOptions, namesOf, numberOptions } from './defaults.js';
 import type { Assigned, Series } from './fields.js';
 import type { BarText, Base } from './types.js';
@@ -233,4 +234,4 @@ export const build = /* @__PURE__ */ xy('barChart', 'bar', {
   placeErrors,
 });
 
-export const barChart = /* @__PURE__ */ easyChart('bar', build);
+export const barChart = /* @__PURE__ */ easyChart('bar', build, counting);

@@ -1249,7 +1249,8 @@ test('lineChart with xAxis.timeZone reads dates without an offset in it and writ
   );
   const el = host();
   const onLayout = vi.fn<(layout: Layout) => void>();
-  lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, table: true, xAxis: TOKYO, onLayout });
+  const yAxis = { integer: false };
+  lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, table: true, xAxis: TOKYO, yAxis, onLayout });
   const { ticks } = onLayout.mock.lastCall![0].x!;
   expect(ticks.map(t => t.label)).toContain('Nov 3');
   expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
@@ -1277,7 +1278,13 @@ test.each([
   (_, chart, props, titles) => {
     const el = host();
     const onLayout = vi.fn<(layout: Layout) => void>();
-    (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis: TOKYO, onLayout });
+    (chart as unknown as Loose)(el, {
+      ...A11Y_BOX,
+      ...props,
+      xAxis: TOKYO,
+      yAxis: { integer: false },
+      onLayout,
+    });
     const { domain, ticks } = onLayout.mock.lastCall![0].x!;
     expect(domain[0]).toBeLessThanOrEqual(tokyoDay(2));
     expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
