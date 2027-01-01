@@ -326,7 +326,7 @@ export const insideNames: Feature = chart => {
         if (worth(l, roomIn(span, MORE)?.thick) > most) tried(l, widened(l, span, MORE));
       };
       for (let i = 0; i + n <= all; i++) whole(start + i * step, over(i, i + n));
-      for (const l of [from, to - wide]) whole(l, part(MORE, l, l + wide));
+      for (const l of [from, (from + to - wide) / 2, to - wide]) whole(l, part(MORE, l, l + wide));
 
       // Between two of those, a name has no more room than what all the starts there cover leaves it, so a range is halved
       // for as long as that is enough for a name, or for one a pixel thicker than the best.

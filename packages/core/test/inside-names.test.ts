@@ -137,6 +137,12 @@ const thickest = (el: HTMLElement, c: Easy, id: string, wide: number) => {
   }
   return { most, over: (l: number, r: number) => over(Math.floor(l - m.left), Math.ceil(r) - Math.floor(l)) };
 };
+
+const widthOf = (text: string) => {
+  const font = made({}).chart().font('legend');
+  return font.in(font.family).width(text);
+};
+
 /**
  * Every name stands in its own colour, with its room, where its layer is thickest, unless it `kept` its place; every other
  * layer has no such place.
@@ -164,14 +170,15 @@ const checked = (el: HTMLElement, c: Easy, kept = false) => {
 };
 
 test.each([
-  [780, 340, 'smooth', ['Coal', 'Gas', 'Nuclear', 'Solar', 'Wind']],
-  [375, 300, 'smooth', ['Coal', 'Gas', 'Nuclear', 'Wind']],
-  [320, 300, 'smooth', ['Coal', 'Nuclear', 'Wind']],
-  [780, 340, 'linear', ['Coal', 'Gas', 'Nuclear', 'Solar', 'Wind']],
-  [375, 300, 'step', ['Coal', 'Gas', 'Nuclear', 'Wind']],
+  [36, 340, 'smooth', ['Coal', 'Gas', 'Nuclear', 'Solar', 'Wind']],
+  [17.5, 300, 'smooth', ['Coal', 'Gas', 'Nuclear', 'Wind']],
+  [14.5, 300, 'smooth', ['Coal', 'Nuclear', 'Wind']],
+  [36, 340, 'linear', ['Coal', 'Gas', 'Nuclear', 'Solar', 'Wind']],
+  [17.5, 300, 'step', ['Coal', 'Gas', 'Nuclear', 'Wind']],
 ])(
-  'the names of the sources of electricity at %i by %i px, %s, stand where their layers are thickest',
-  (width, height, curve, wanted) => {
+  'the names of the sources of electricity at %s times the width of "Gas" by %i px, %s, stand where their layers are thickest',
+  (times, height, curve, wanted) => {
+    const width = Math.round(times * widthOf('Gas'));
     const { el, c } = made({ ...ELECTRICITY, width, height, curve });
     const names = checked(el, c);
     expect(names).toEqual(wanted);
@@ -198,10 +205,13 @@ test('a layer is named with the room of its text and 2 px above and below, and 4
     [12.1, true],
   ] as const)
     expect(texts(made(of(a)).el), String(a)).toEqual(has ? ['a'] : []);
+  // Of places as thick as each other, the one in the middle, however wide the name.
+  for (const text of ['i', 'a', 'Gas', 'Wind', 'Nuclear', 'Oil and other']) {
+    const { el } = made({ ...of(13), ...layers({ [text]: [13, 13, 13], rest: [1, 1, 1] }) });
+    const box = boxIn(el, nameOf(el, text)!);
+    expect(box.left + box.right, text).toBeCloseTo(300, 0);
+  }
   const { el, c } = made(of(13));
-  const e = nameOf(el, 'a')!;
-  // Of places as thick as each other, the one in the middle.
-  expect(boxIn(el, e).left + boxIn(el, e).right).toBeCloseTo(300, 0);
   for (const [a, has] of [
     [10.1, true],
     [9.9, false],
@@ -388,7 +398,7 @@ test('a name stands between two layers drawn across its own, where neither side 
       layer4: [-71, 32, 51, -71, -43],
     }),
     curve: 'linear',
-    width: 260,
+    width: Math.round(7.75 * widthOf('layer2')),
     margin: { top: 0, right: 0, bottom: 0, left: 0 },
   });
   expect(texts(el)).toEqual(['layer0', 'layer1', 'layer2']);
@@ -409,8 +419,7 @@ test('a name stands between two layers drawn across its own, where neither side 
 });
 
 test('a plateau of straight lines hardly wider than its name has it wherever it starts, by the room a name needs', () => {
-  const font = made({}).chart().font('legend');
-  const wide = font.in(font.family).width('Plateau');
+  const wide = widthOf('Plateau');
   const of = (from: number, high: number) => ({
     data: [
       [0, 0],
@@ -446,8 +455,7 @@ test('a step hardly wider than its name has it wherever it starts, and a thicker
     curve: 'step',
     yAxis: { domain: [0, 200] },
   };
-  const font = made({}).chart().font('legend');
-  const wide = font.in(font.family).width('Plateau');
+  const wide = widthOf('Plateau');
   const of = (from: number, to: number, rest: number) => ({
     ...plain,
     data: [
@@ -727,22 +735,43 @@ test('the names stand by the last layout while new data moves, and at once as th
 test('a PNG prints the names, also by a layout of its own, which moves none on the screen', async () => {
   for (const navigator of [false, true]) {
     const { el, c } = made({
-      ...layers({ a: [9, 9, 9], b: [9, 9, 9] }),
+      ...layers({ Coal: [9, 9, 9], Wind: [9, 9, 9] }),
       colors: ['#111827', '#1e3a8a'],
       navigator,
     });
     const was = el.innerHTML;
-    const white = async (names: boolean) => {
-      c.update({ text: names ? INSIDE : undefined });
-      const { all } = await decode(await toBlob(c as never, { scale: 1, background: '#808080' }));
-      let n = 0;
-      for (let i = 0; i < all.length; i += 4)
-        if (all[i]! > 240 && all[i + 1]! > 240 && all[i + 2]! > 240) n++;
-      return n;
+    const printed = async (text?: object) => {
+      c.update({ text });
+      return decode(await toBlob(c as never, { scale: 1, background: '#808080' }));
     };
-    const printed = await white(true);
+    const named = await printed(INSIDE);
     expect(el.innerHTML).toBe(was);
-    expect(printed).toBeGreaterThan((await white(false)) + 10);
+    const { all } = await printed();
+    const ink: { x: number; y: number; white: boolean }[] = [];
+    for (let i = 0; i < all.length; i += 4) {
+      const rgba = [...named.all.subarray(i, i + 4)];
+      if (rgba.some((v, j) => v !== all[i + j]))
+        ink.push({
+          x: (i / 4) % named.width,
+          y: Math.floor(i / 4 / named.width),
+          white: rgba.every(v => v > 240),
+        });
+    }
+    // The layers are as thick as each other, so the middle of all the ink is between the two names.
+    const middle = (ink[0]!.y + ink.at(-1)!.y) / 2;
+    for (const [name, own] of [
+      ['Wind', ink.filter(p => p.y < middle)],
+      ['Coal', ink.filter(p => p.y > middle)],
+    ] as const) {
+      const xs = own.map(p => p.x);
+      const wide = Math.max(...xs) - Math.min(...xs) + 1;
+      expect(wide, name).toBeGreaterThan(0.8 * widthOf(name));
+      expect(wide, name).toBeLessThan(widthOf(name) + 2);
+      expect(
+        own.some(p => p.white),
+        name,
+      ).toBe(true);
+    }
   }
 });
 
