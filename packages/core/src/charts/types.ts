@@ -355,10 +355,11 @@ export type Base = {
   description?: string;
   /**
    * The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip
-   * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on
-   * ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as
-   * `String` writes them, other numbers as in 'en-US', bin edges without its commas, and dates with English month names on ticks and in the
-   * tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
+   * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the
+   * edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass
+   * is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', bin edges without
+   * its commas and those listed in `bins` in full, and dates with English month names on ticks and in the tooltip
+   * title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];
   /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
@@ -984,7 +985,7 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
         : [D] extends [Record<string, ArrayLike<unknown>>]
           ? HistogramColumnProps<D>
           : LooseHistogramProps) & {
-    /** How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order. Left out, at most 50 bins with round edges, such as multiples of 5 or 0.2, as wide as the spread and the number of values ask for, and at least 1 wide on whole numbers. */
+    /** How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order, written in full in the tooltip, live region and table where no `locale` is given. Left out, at most 50 bins with round edges, such as multiples of 5 or 0.2, as wide as the spread and the number of values ask for, and at least 1 wide on whole numbers. */
     bins?: number | Col;
     /** Each bar holds every value up to its bin's upper edge: `true` for the count, `'share'` for the share of all values counted, from 0 to 1. @default false */
     cumulative?: boolean | 'share';

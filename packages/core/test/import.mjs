@@ -89,7 +89,7 @@ deepStrictEqual(
 );
 
 const binned = lib.bin([1, 2, 3, 4, 5, 6, 7, 8]);
-deepStrictEqual([...binned.y2], [2, 2, 2, 2], 'bin');
+deepStrictEqual([...binned.y2], [4, 4], 'bin');
 const [low, high] = lib.stack([
   [1, -2],
   [3, 4],

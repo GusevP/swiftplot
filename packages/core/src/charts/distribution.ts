@@ -47,14 +47,14 @@ function edgeDigits({ x1, x2 }: Bins) {
   return Math.max(Math.ceil(-Math.log10(narrowest)) + 1, 2);
 }
 
-/** In full past the 20 decimals all engines take. */
-function edgeFormat(digits: number, locale: Base['locale']) {
+/** In full past the 20 decimals all engines take, and for a finite edge of a list with no locale, as its tick is. */
+function edgeFormat(digits: number, locale: Base['locale'], listed: boolean) {
   if (digits > 20) return numberText(locale);
   const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], {
     maximumFractionDigits: digits,
     ...(locale === undefined && { useGrouping: false }),
   });
-  return (v: number) => f.format(v);
+  return (v: number) => (listed && locale === undefined && Number.isFinite(v) ? String(v) : f.format(v));
 }
 
 function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput['bins']): Counts | undefined {
@@ -112,7 +112,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     running,
     total,
     share,
-    x: valueText(p.xAxis) ?? (picked && edgeFormat(picked.digits, p.locale)),
+    x: valueText(p.xAxis) ?? (picked && edgeFormat(picked.digits, p.locale, typeof by === 'object')),
     y: valueText(p.yAxis) ?? number,
     number,
     percent: (share && p.yAxis?.valueFormat) || percent,

@@ -425,14 +425,14 @@ mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: tru
 ## Numbers in a locale
 
 `locale`, a language tag such as `'de-DE'` or a list of them as `Intl.NumberFormat` takes it, writes a chart's numbers
-with that locale's separators, each to the precision it has without one. On a chart from data that is the ticks, the
-tooltip's values, bin edges, shares and the ends of a colour strip; in `plot()` it is the ticks of a linear or `log()`
+with that locale's separators, each to the precision it has without one, except the edges listed in `bins`,
+which are rounded. On a chart from data that is the ticks, the tooltip's values, bin edges, shares and the ends of a colour strip; in `plot()` it is the ticks of a linear or `log()`
 axis, the shares `arcs()` and `funnel()` write, the rings of `radar()` and the ends of a colour strip, while a
 `tooltip()` writes what its own functions return. It writes dates too: the ticks of a time axis by the fields of
 their step, and on a chart from data the tooltip's titles and a bar chart's date categories. A `format` function you
 pass is left alone, and a `format` of `Intl.NumberFormatOptions` is written in the locale. Left out, ticks are written
-as `String` writes them, the other numbers of a chart from data as in `'en-US'`, and dates as `Nov 2` on ticks,
-`Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
+as `String` writes them, the other numbers of a chart from data as in `'en-US'`, bin edges without its
+commas and those listed in `bins` in full, and dates as `Nov 2` on ticks, `Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
 the table included. `update({ locale })` writes them again with no new data. See
 [Numbers and dates in a locale](/examples/bar-locale).
 

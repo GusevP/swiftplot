@@ -79,7 +79,7 @@ function roundEdges(values: NullableCol, n: number, lo: number, hi: number) {
     return v[i]!;
   };
   const q1 = quantile(n, 0.25, at);
-  const width = (2 * (quantile(n, 0.75, at) - q1)) / Math.cbrt(n) || (hi - lo) / sturges(n);
+  const width = (quantile(n, 0.75, at) - q1) * (2 / Math.cbrt(n)) || (hi - lo) / sturges(n);
   // Less a hair, or a width of 0.2 computed a rounding step too large would take a step of 0.5.
   let step = niceStep(Math.max(width, (hi - lo) / MOST_BINS, whole ? 1 : 0) * (1 - 1e-9), 1);
   for (; step > 0 && step < Infinity; step = niceStep(step * 1.5, 1)) {

@@ -3436,6 +3436,34 @@ test('histogramChart with no bins given has round edges, whole counts and no com
   expect(cells().map(r => r[0])).toEqual(['1000 – 1001', '1001 – 1002']);
 });
 
+test('histogramChart writes the edges of a list in full with no locale, and rounds equal parts and a list in a locale', () => {
+  const el = host();
+  const c = histogramChart(el, { ...BOX, table: true, data: [1, 2, 3], bins: [0, 1.125, 5] });
+  const ranges = () => {
+    viewData(el).click();
+    const { body } = dataOf(el)!;
+    viewData(el).click();
+    return body.map(r => r[0]);
+  };
+  expect(ranges()).toEqual(['0 – 1.125', '1.125 – 5']);
+  hover(el, 75, 75);
+  expect(tipRows(el)).toEqual(['1.125 – 5 · count: 2']);
+  c.update({ cumulative: true });
+  expect(ranges()).toEqual(['< 1.125', '≤ 5']);
+  c.update({ cumulative: undefined, locale: 'de-DE' });
+  expect(ranges()).toEqual(['0 – 1,13', '1,13 – 5']);
+  c.update({
+    locale: undefined,
+    data: [-1, 0.1, 3],
+    bins: new Float64Array([-1234.5678, -0, 0.1 + 0.2, 1e21]),
+  });
+  expect(ranges()).toEqual(['-1234.5678 – 0', '0 – 0.30000000000000004', '0.30000000000000004 – 1e+21']);
+  c.update({ bins: [-Infinity, 1.125, Infinity] });
+  expect(ranges()).toEqual(['-∞ – 1.125', '1.125 – ∞']);
+  c.update({ bins: 3, data: [0, 0.5, 1] });
+  expect(ranges()).toEqual(['0 – 0.33', '0.33 – 0.67', '0.67 – 1']);
+});
+
 test('histogramChart sends nothing for an identical update, with edges made inline, and redraws what changed', () => {
   const data = new Float64Array([0.5, 1.5, 1.5]);
   const props = (to = 2) => ({ ...BOX, data, bins: [0, 1, to] });

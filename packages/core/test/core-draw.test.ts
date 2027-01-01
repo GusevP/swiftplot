@@ -2825,6 +2825,12 @@ test('bin with no bins given puts its edges at round values', () => {
       [0, 2e300, 4e300],
       [1, 2],
     ],
+    // Twice the spread between the quartiles is over the largest number.
+    [
+      Array.from({ length: 1000 }, (_, i) => (i % 2) * 1e308),
+      [0, 2e307, 4e307, 6e307, 8e307, 1e308, 1.2e308],
+      [500, 0, 0, 0, 0, 500],
+    ],
     [[5, 5, 5], [5, 6], [3]],
     [[-0], [0, 1], [1]],
     [
