@@ -1447,10 +1447,9 @@ const mouseDrag = async (el: HTMLElement, [x0, y0]: number[], [x1, y1]: number[]
   await send(el, 'Mouse', 'mouseReleased', x1!, y1!);
 };
 const mouseClick = (el: HTMLElement, x: number, y: number) => mouseDrag(el, [x, y], [x, y]);
-const fingerTap = async (el: HTMLElement, x: number, y: number) => {
-  await send(el, 'Touch', 'touchStart', x, y);
-  await send(el, 'Touch', 'touchEnd', x, y);
-};
+// The release does not wait for the answer to the press: on a page that stalls it would come as that of a long press.
+const fingerTap = (el: HTMLElement, x: number, y: number) =>
+  Promise.all([send(el, 'Touch', 'touchStart', x, y), send(el, 'Touch', 'touchEnd', x, y)]);
 const devtools = (method: string, params: object) =>
   (cdp() as unknown as { send(method: string, params: object): Promise<unknown> }).send(method, params);
 const pagePoint = (el: HTMLElement, x: number, y: number) => {
@@ -2567,9 +2566,11 @@ describe('an open box over a new layout', () => {
     shift(made, 60);
     await twoFrames();
     expect(tipOf(el)).toBe(LONG);
-    await fingers(el, 'touchStart', [60, 60]);
-    await fingers(el, 'touchMove', [66, 60]);
-    await fingers(el, 'touchEnd');
+    await Promise.all([
+      fingers(el, 'touchStart', [60, 60]),
+      fingers(el, 'touchMove', [66, 60]),
+      fingers(el, 'touchEnd'),
+    ]);
     await expect.poll(() => tipOf(el)).toBeUndefined();
   });
 
