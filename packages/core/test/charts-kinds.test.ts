@@ -34,6 +34,7 @@ import {
   legend,
   line,
   monotoneX,
+  onLayout,
   plot,
   sequential,
   sharedZero,
@@ -1080,6 +1081,42 @@ test.each<OffCase>([
     { y: [1, 10] },
     ['90 mm ↑'],
   ],
+  [
+    'a text with digits of the value, which is not the value',
+    {
+      rules: [
+        { y: 20, text: 'Limit for 2025' },
+        { y: 25, text: '125' },
+        { y: -9, text: 'Q-9 target' },
+      ],
+    },
+    { y: [1, 10] },
+    ['Limit for 2025 20 ↑', '125 25 ↑', 'Q-9 target -9 ↓'],
+  ],
+  [
+    'a text that has the value as the format writes it',
+    { rules: [{ y: 90, text: 'Up to 90 mm' }], yAxis: { format: (v: number) => `${v} mm` } },
+    { y: [1, 10] },
+    ['Up to 90 mm ↑'],
+  ],
+  [
+    'below one, past two decimals',
+    { data: ROWS_OF(0.0001, 0.0002), rules: [{ y: 0.001 }, { y: 0.002, text: 'Q0' }, { y: -0.0011 }] },
+    { y: [0.0001, 0.0002] },
+    ['0.001 ↑', 'Q0 0.002 ↑', '-0.0011 ↓'],
+  ],
+  [
+    'below one and past a thousand in a locale',
+    { data: ROWS_OF(0.0001, 0.0002), rules: [{ y: 0.001 }, { y: 1234.5678 }], locale: 'de' },
+    { y: [0.0001, 0.0002] },
+    ['0,001 ↑', '1.234,5678 ↑'],
+  ],
+  [
+    'below one on a log axis',
+    { data: ROWS_OF(0.1, 1), yAxis: LOG, rules: [{ y: 0.00001 }] },
+    { y: [-1, 0] },
+    ['0.00001 ↓'],
+  ],
   ['a format', { rules: [{ y: 90 }], yAxis: { format: (v: number) => `${v}%` } }, { y: [1, 10] }, ['90% ↑']],
   ['neither finite nor missing', { rules: [{ y: Infinity }, { y: Number.NaN }] }, { y: [1, 10] }],
   ['exactly twice', { data: ROWS_OF(0, 10), rules: [{ y: 20 }] }, { y: [0, 20] }],
@@ -1167,6 +1204,115 @@ test.each<OffCase>([
   let told!: Span | undefined;
   plot(on, { ...draw.spec(all), use: [...draw.spec(all).use!, grabbing(c => (told = c.domain().y))] });
   expect([told, edgeTexts(on)]).toEqual([shown.y, edge]);
+});
+
+test.each([
+  ['above', 1, [100, 200], ['100 ↑', '200 ↑']],
+  ['below', -1, [100, 200], ['-100 ↓', '-200 ↓']],
+])(
+  'on a plot too short for all the rules %s it, the nearest are written, in order',
+  (_, sign, near, texts) => {
+    const el = host();
+    const rules = [400, 200, 300, 100].map(v => ({ y: sign * v }));
+    const props = {
+      ...BOX,
+      width: 400,
+      data: [1, 9],
+      rules,
+      margin: { top: 10, bottom: 30 },
+    };
+    const c = lineChart(el, { ...props, height: 80 });
+    expect(edgeTexts(el)).toEqual(texts);
+    c.update({ height: 64 });
+    expect(edgeTexts(el)).toEqual(texts.slice(0, 1));
+    c.update({ height: 64, rules: rules.filter(r => !near.slice(0, 1).includes(Math.abs(r.y))) });
+    expect(edgeTexts(el)).toEqual(texts.slice(1));
+  },
+);
+
+test('a spec() with rules given again is no new layout, on a linear and on a log axis', () => {
+  for (const yAxis of [undefined, LOG]) {
+    const spec = () =>
+      lineChart.spec({ ...BOX, data: ROWS_OF(1, 10), x: 'x', y: 'v', yAxis, rules: [{ y: 5 }, { y: 14 }] });
+    const reports = vi.fn();
+    const c = plot(host(), { ...spec(), use: [onLayout(reports)] });
+    for (let i = 0; i < 3; i++) c.update(spec());
+    expect(reports).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('a rule makes no room and has no text at the edge until its axis has a value', () => {
+  const rules = [{ y: 1.5 }, { y: 80, text: 'Target' }];
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    width: 400,
+    height: 240,
+    data: [] as { x: number; v: number | null }[],
+    x: 'x',
+    y: 'v',
+    rules,
+  });
+  const { chart } = c;
+  const state = () => [internalsOf(c).domain().y, edgeTexts(el)];
+  expect(state()).toEqual([[0, 1], []]);
+  c.update({ data: [{ x: 0, v: null }] });
+  expect(state()).toEqual([[0, 1], []]);
+  c.update({ data: ROWS_OF(0, 1) });
+  expect(state()).toEqual([[0, 2], ['Target 80 ↑']]);
+  expect(c.chart).toBe(chart);
+
+  const bars = host();
+  const zero = barChart(bars, { ...BOX, data: [{ x: 0, v: null }], x: 'x', y: 'v', rules });
+  const second = host();
+  const two = lineChart(second, {
+    ...BOX,
+    width: 400,
+    height: 240,
+    data: [
+      { x: 0, v: 1, w: null },
+      { x: 1, v: 9, w: null },
+    ],
+    x: 'x',
+    y: 'v',
+    y2: 'w',
+    rules: [{ y2: 1.5 }, { y2: 80 }, { y: 14 }],
+  });
+  expect([edgeTexts(bars), edgeTexts(second)]).toEqual([[], []]);
+  expect(internalsOf(zero).domain().y).toEqual([-1, 1]);
+  expect(internalsOf(two).domain()).toMatchObject({ y: [0, 14], y2: [0, 1] });
+});
+
+test('a rule goes by error bars alone on the axis they run along', () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    width: 400,
+    height: 240,
+    data: [
+      { x: 0, v: null, lo: 4, hi: 8 },
+      { x: 1, v: null, lo: 5, hi: 9 },
+    ],
+    x: 'x',
+    y: 'v',
+    errorBars: { low: 'lo', high: 'hi' },
+    rules: [{ y: 12 }, { y: 90 }],
+  });
+  expect([internalsOf(c).domain().y, edgeTexts(el)]).toEqual([[4, 12], ['90 ↑']]);
+
+  const across = host();
+  const dotted = scatterChart(across, {
+    ...BOX,
+    data: [
+      { x: 1, v: null, lo: 0, hi: 2 },
+      { x: 2, v: null, lo: 1, hi: 3 },
+    ],
+    x: 'x',
+    y: 'v',
+    errorBars: { low: 'lo', high: 'hi', axis: 'x' },
+    rules: [{ y: 1.5 }, { y: 90 }],
+  });
+  expect([internalsOf(dotted).domain().y, edgeTexts(across)]).toEqual([[0, 1], []]);
 });
 
 test('a rule off the axis follows update() of rules alone, of the domain and of the data', () => {

@@ -681,18 +681,27 @@ export function xy(
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
+    const exact = exactText(p.locale ?? 'en-US');
     const off = over.flatMap(({ options, yAxis = 'y', color }, i): OffRule[] => {
       const at = lying ? 'x' : yAxis;
       const v = (options as Record<string, number>)[lying ? 'x' : 'y']!;
       const own = at === 'y2' ? p.y2Axis : valued;
       if (!Number.isFinite(v) || own?.domain || p.sparkline || (at === 'y' && ay.categories)) return [];
       const says = () => {
-        const value = formatOn(yAxis)((p.rules![i] as unknown as Record<string, number>)[at]!);
+        const value = (own?.format ?? exact)((p.rules![i] as unknown as Record<string, number>)[at]!);
         const t = (options as RuleOptions).text;
         const said = (typeof t === 'object' ? t.value : t) || value;
-        return said.includes(value) ? said : `${said} ${value}`;
+        return ` ${said} `.includes(` ${value} `) ? said : `${said} ${value}`;
       };
-      return [{ at, v, fit: own?.fit === 'window', color, says }];
+      // Error bars whose rows have no value still stand on the axis.
+      const fed = ys.some(
+        r =>
+          (lying || (r.yAxis ?? 'y') === at) &&
+          (assigned.lying ? [r.y] : [r.y, r.low ?? [], r.high ?? []]).some(c =>
+            [].some.call(c, Number.isFinite),
+          ),
+      );
+      return [{ at, v, fit: own?.fit === 'window', color, says, fed }];
     });
     const barText = isBar ? (p.text as BarProps<undefined>['text']) : undefined;
     const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
@@ -1172,7 +1181,7 @@ export function xy(
       },
       ...((lying || ay.categories) && { down }),
       // Lining up the zeros would widen the axes again.
-      room: o => o.y2?.align || off.forEach(({ at, v }) => (o[at] = roomed(o[at]!, v))),
+      room: o => o.y2?.align || off.forEach(({ at, v, fed }) => (o[at] = roomed(o[at]!, v, fed))),
       ...(!lying && (!s.length || ax.kind === 'time') && { openX: dates }),
       ...(!lying && ax.kind === 'time' && { between: bars?.between }),
       features,

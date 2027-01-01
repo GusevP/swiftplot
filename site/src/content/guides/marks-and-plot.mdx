@@ -172,7 +172,8 @@ An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, w
 and `width`, and a zone `hatch`. [Days without data](/examples/zone-hatched) marks two runs of missing days with
 hatched bands at opposite angles.
 There a value axis with no `domain` widens for a rule off the data, the nearest first, to at most twice its span. A rule
-further off is written at that edge, its text and value with an arrow. Zones and notes widen nothing.
+further off is written at that edge, its text and value with an arrow, once the axis has a value. Zones and notes widen
+nothing.
 `{ y2: 80 }` is a rule at 80 on the second y axis and `{ y2: [10, 20] }` a zone on it, through its log scale where it
 has one; on a chart with no second axis it throws. Wet line in [Two y axes](/examples/two-y-axes) puts a rule on the
 rain's axis:

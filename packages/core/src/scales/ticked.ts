@@ -6,7 +6,7 @@ import { resolve as bare } from './bare.js';
 import { MONTHS, pad, type TimeAxis } from './time.js';
 
 type Scale = NonNullable<Axis['scale']>;
-type Ticked = Axis & { tickList: string; wrapped: Scale };
+type Ticked = Axis & { tickList: string; wrapped: Scale; within?: Scale };
 type Ticking = { readonly step?: number; readonly integer?: boolean; readonly maxTicks?: number };
 type Stepped = Axis & {
   tickStep?: number;
@@ -242,9 +242,11 @@ export function ticked<A extends Axis>(axis: A, list: readonly number[] | Tickin
     return tickedAs('ticked()', axis, list as readonly number[]);
   const { step, integer, maxTicks } = list as Ticking;
   tickable('ticked()', axis);
-  // oxlint-disable-next-line typescript/unbound-method -- compared, not called
-  if (axis.scale && axis.scale !== bare && axis.scale !== stepped)
+  // The axis of an easy chart with `rules` keeps its room for them, around the scale that is ticked.
+  const at = 'within' in axis && !('tickList' in axis) ? 'within' : 'scale';
+  const given = (axis as Partial<Ticked>)[at];
+  if (given && given !== bare && given !== stepped)
     throw new Error(`ticked() with ${keyOf(list as Ticking)} takes a linear axis`);
   checkMost('ticked(): maxTicks', maxTicks);
-  return { ...axis, tickStep: step, tickWhole: integer, tickMost: maxTicks, scale: stepped };
+  return { ...axis, tickStep: step, tickWhole: integer, tickMost: maxTicks, [at]: stepped };
 }

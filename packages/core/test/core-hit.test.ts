@@ -1951,6 +1951,24 @@ test('ticked() with a step takes a linear axis alone, steps again in place of it
   expect(tickedAt(ticked(bare([0, 10]), { step: 5 }), [0, 10]).map(t => t.label)).toEqual(['0', '5', '10']);
 });
 
+test('ticked() with a step ticks the axis of a spec() with rules, which keeps its room for them', () => {
+  const spec = (extra: object = {}) => lineChart.spec({ data: [1, 2, 3], rules: [{ y: 5 }], ...extra });
+  const y = ticked(spec().y!, { step: 2 });
+  const { layout } = laidOut({ ...spec(), height: 300, y });
+  expect([layout().y!.domain, layout().y!.ticks.map(t => t.value)]).toEqual([
+    [0, 6],
+    [0, 2, 4, 6],
+  ]);
+  expect(tickedAt(ticked(y, { step: 3 }), [1, 3]).map(t => t.value)).toEqual([0, 3, 6]);
+  const linearOnly = 'ticked() with step takes a linear axis';
+  for (const a of [
+    spec({ yAxis: { scale: 'log' } }).y!,
+    spec({ yAxis: { ticks: [1, 2] } }).y!,
+    ticked(spec().y!, [1, 2]),
+  ])
+    expect(() => ticked(a, { step: 2 })).toThrow(linearOnly);
+});
+
 test('ticked() with a step: a half-open domain rounds its open end to the step on x, y and y2, and a window on y2 shows the multiples inside it', () => {
   const marks = [line({ x: [1, 23], y: [1, 23], color: RED }), second([1, 23], { x: [1, 23] })];
   const { layout } = laidOut({
