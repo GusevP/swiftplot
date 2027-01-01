@@ -229,7 +229,7 @@ export type Noted<N = Note> = {
   notes?: readonly N[];
 };
 export type Overlays<Y extends XValue = XValue> = {
-  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
+  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge. */
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];

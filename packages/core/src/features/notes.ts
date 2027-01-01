@@ -812,7 +812,9 @@ export function noting(list: Keyed[]) {
       shut.put(closed, unseen);
       placed = next;
     };
+    const first = picturing.get(root);
     picturing.set(root, hold => {
+      first?.(hold);
       if (hold !== undefined) {
         held = hold;
         picture?.remove();

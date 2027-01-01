@@ -61,7 +61,8 @@ function resolve(
   return { lo, hi, ticks: ticks.sort((p, q) => (lo <= hi ? p.value - q.value : q.value - p.value)) };
 }
 
-const stepped: Scale = (axis, extent, room, number) => upward(axis, a => climbed(a, extent, room, number));
+export const stepped: Scale = (axis, extent, room, number) =>
+  upward(axis, a => climbed(a, extent, room, number));
 
 function climbed(axis: Axis, extent: () => Span, room?: Room, number?: (v: number) => string): Resolved {
   const { tickStep, tickMost, tickEnd } = axis as Stepped;

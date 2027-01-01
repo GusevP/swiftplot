@@ -609,6 +609,21 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       y2: { ...ticked({ domain: 'nice', label: '' }, [1]), align: sharedZero },
     }),
+  'y2.align sharedZero does not apply with room for rules on y': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y: charts.lineChart.spec({ data: [1, 2], rules: [{ y: 3 }] }).y!,
+      y2: { domain: 'nice', label: '', align: sharedZero },
+    }),
+  'y2.align sharedZero does not apply with room for rules on y2': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y2: { ...charts.lineChart.spec({ data: [1, 2], rules: [{ y: 3 }] }).y!, align: sharedZero },
+    }),
   'bar: textRotate takes -90 to 90': () => bar({ x: [0], y: [1], color: 'red', textRotate: -91 }),
   "bar: textOverlap takes 'drop'": () => bar({ x: [0], y: [1], color: 'red', textOverlap: 'hide' as never }),
   'bar: textFormat takes a function': () => bar({ x: [0], y: [1], color: 'red', textFormat: 'en' as never }),

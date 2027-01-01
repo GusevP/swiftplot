@@ -581,6 +581,23 @@ test('a scatter with text on y takes a category there, before its first rows too
   );
 });
 
+test('a note keeps clear of the text of a rule off the axis', () => {
+  const at = (rules?: object[]) => {
+    const el = host();
+    lineChart(el, {
+      ...FRAME,
+      data: rows,
+      x: 'x',
+      y: 'a',
+      rules,
+      notes: [{ x: 3.6, y: 13.8, text: 'Near' }],
+    } as never);
+    return said(el);
+  };
+  expect(at()).toEqual(['Near']);
+  expect(at([{ y: 900, text: 'A limit far off' }])).toEqual([]);
+});
+
 test('y2 is read on the second axis, on a log scale as its rules, and needs the axis', () => {
   for (const [chart, props] of [
     [line, { data: rows, x: 'x', y: 'a', y2: 'b' }],

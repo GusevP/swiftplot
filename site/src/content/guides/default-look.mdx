@@ -24,6 +24,8 @@ A chart made with its data alone is already styled, so a prop is needed only to 
   `xAxis: { domain: 'nice' }` runs numbers on to a round one. A number x is written as on its ticks: `1950`, with no comma.
 - **The ticks** of an axis whose values are all whole numbers stand at whole numbers: 0, 1, 2 and 3 for a count up to 3.
   `integer: false` on the axis lets them stand at halves too.
+- **A rule** off the data, such as a target, widens the axis of values to at most twice its span; one further off is
+  written at the edge of the plot, `Target 1,000 ↑`. A `domain` on the axis keeps its ends.
 - **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
   between cells of 8 px or more.
 

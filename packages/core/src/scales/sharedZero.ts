@@ -58,11 +58,13 @@ export const sharedZero: Align = Object.freeze({
     for (const k of ['y', 'y2'] as const) {
       const a = o[k];
       // oxlint-disable-next-line typescript/unbound-method -- compared, not called
-      if (a?.scale && a.scale !== bare && ('tickList' in a || !('tickWhole' in a)))
+      if (a?.scale && a.scale !== bare && ('tickList' in a || 'room' in a || !('tickWhole' in a)))
         throw new Error(
-          'tickWhole' in a || (a as { wrapped?: unknown }).wrapped === bare
-            ? `y2.align sharedZero does not apply with a tick list on ${k}`
-            : `y2.align sharedZero needs a linear ${k}, not log(), time() or band()`,
+          'room' in a
+            ? `y2.align sharedZero does not apply with room for rules on ${k}`
+            : 'tickWhole' in a || (a as { wrapped?: unknown }).wrapped === bare
+              ? `y2.align sharedZero does not apply with a tick list on ${k}`
+              : `y2.align sharedZero needs a linear ${k}, not log(), time() or band()`,
         );
     }
   },

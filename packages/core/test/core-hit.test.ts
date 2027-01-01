@@ -1892,6 +1892,8 @@ test("ticked() on x goes with y2.align 'zero', and a tick list on y or y2 meets 
       expect(draw(y, y)).not.toThrow();
       expect(draw(ticked(y, [1, 2]), nice)).toThrow(listed('y'));
       expect(draw(y, ticked(y, [1, 2]))).toThrow(listed('y2'));
+      const roomed = lineChart.spec({ data, yAxis, rules: [{ y: 5 }] }).y!;
+      expect(draw(nice, roomed)).toThrow('y2.align sharedZero does not apply with room for rules on y2');
     }
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
   expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(listed('y'));

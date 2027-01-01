@@ -78,6 +78,8 @@ export type Built = {
   between?(from: number, to: number): Span | undefined;
   /** `view` as the core takes it, the dates in its x turned into numbers; wrong ends throw. */
   viewIn?(view: Axes['view']): Options['view'];
+  /** Makes room on the axes, whose ticks are set by then, for the `rules`. */
+  room?(options: Pick<Options, 'x' | 'y' | 'y2'>): void;
   /** Whether the y band runs top-down, on an easy chart whose y is a band: a window carried as it turns is put in its new order. */
   down?: boolean;
   /** Points `text` and the features use() made at this build's values: use() calls it, an update that keeps the chart, and a failed update for the build it keeps. */

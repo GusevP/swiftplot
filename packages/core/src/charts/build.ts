@@ -668,6 +668,7 @@ const withAxes =
           : list.map(v => (typeof v === 'number' ? v : dateIn(v, zone, context.local)));
       options[at] = tickedAs(`${name}: ${k}.ticks`, a, values as number[]);
     }
+    b.room?.(options);
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
     const padded = (a: Axis | undefined, k: (typeof ROLES)[number]) => {
       const tickPadding = (shown[k] as YAxisProps | undefined)?.tickPadding;

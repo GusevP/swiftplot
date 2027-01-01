@@ -21,6 +21,7 @@ import { radarChart } from '../src/charts/radar.js';
 import { channels } from '../src/scales/color.js';
 import { loupe } from '../src/features/loupe.js';
 import '../src/loupe.js';
+import '../src/navigator.js';
 import '../src/syncing.js';
 import { source, type Source } from '../src/charts/source.js';
 import { copied, sameData } from '../src/equal.js';
@@ -45,7 +46,7 @@ import {
 } from '../src/index.js';
 import type { BandAxis } from '../src/scales/band.js';
 import type { ColorScale } from '../src/scales/color.js';
-import type { Axis, Col, Feature, Hover, Layout, Mark, Options, Span } from '../src/types.js';
+import type { Axis, Col, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../src/types.js';
 import { palette, paletteDark, type Gradient } from '../src/paint.js';
 import { dark, light, type Theme } from '../src/theme.js';
 import {
@@ -1040,6 +1041,254 @@ test('a { y2 } rule and zone stand on the second axis, keep text, dash and color
   // At x = 2 both lines run near their lowest value, far below the band.
   expect(pixel(el, 2, Math.round(l.yPx!(25, 'y2')))[3]).toBeGreaterThan(0);
   expect(pixel(el, 2, Math.round(l.yPx!(19, 'y2')))[3]).toBe(0);
+});
+
+/** The texts at the edges of the plot for rules off the axis, from the top down. */
+const offEdge = (el: HTMLElement) =>
+  [...el.querySelectorAll('div')]
+    .filter(d => !d.children.length && /[→←↓↑]$/.test(d.textContent!))
+    .sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top));
+const edgeTexts = (el: HTMLElement) => offEdge(el).map(d => d.textContent);
+
+const grabbing =
+  (f: (c: Internals) => void): Feature =>
+  c => ({ update: () => f(c), destroy() {} });
+
+type OffCase = [name: string, props: object, domain: object, edge?: string[], chart?: unknown];
+const OFF_ROWS = [1, 4, 9.3].map((v, x) => ({ x, v, w: v * 10 }));
+const ROWS_OF = (...vs: number[]) => vs.map((v, x) => ({ x, v }));
+test.each<OffCase>([
+  ['none', {}, { y: [1, 10] }],
+  ['one inside', { rules: [{ y: 9.8 }] }, { y: [1, 10] }],
+  ['above', { rules: [{ y: 14 }] }, { y: [0, 14] }],
+  ['below', { rules: [{ y: -5 }] }, { y: [-6, 10] }],
+  [
+    'both, of which the nearest alone fits',
+    { rules: [{ y: -5 }, { y: 14, text: 'a' }] },
+    { y: [0, 14] },
+    ['-5 ↓'],
+  ],
+  [
+    'far off on both sides, each side nearest first',
+    { rules: [1100, -2000, 1000, -900].map(y => ({ y, text: 'at' })) },
+    { y: [1, 10] },
+    ['at 1,000 ↑', 'at 1,100 ↑', 'at -900 ↓', 'at -2,000 ↓'],
+  ],
+  [
+    'a text that has the value',
+    { rules: [{ y: 90, text: { value: '90 mm' } }] },
+    { y: [1, 10] },
+    ['90 mm ↑'],
+  ],
+  ['a format', { rules: [{ y: 90 }], yAxis: { format: (v: number) => `${v}%` } }, { y: [1, 10] }, ['90% ↑']],
+  ['neither finite nor missing', { rules: [{ y: Infinity }, { y: Number.NaN }] }, { y: [1, 10] }],
+  ['exactly twice', { data: ROWS_OF(0, 10), rules: [{ y: 20 }] }, { y: [0, 20] }],
+  ['past twice', { data: ROWS_OF(0, 10), rules: [{ y: 20.1 }] }, { y: [0, 10] }, ['20.1 ↑']],
+  ['twice, in fractions', { data: ROWS_OF(0.2, 0.5), rules: [{ y: 0.8 }] }, { y: [0.2, 0.8] }],
+  ['flat data', { data: ROWS_OF(10, 10), rules: [{ y: 18 }] }, { y: [4, 18] }],
+  ['all zeros', { data: ROWS_OF(0, 0), rules: [{ y: 2 }, { y: 80 }] }, { y: [-1, 2] }, ['80 ↑']],
+  ['a fraction over whole data', { data: ROWS_OF(0, 3), rules: [{ y: 3.5 }] }, { y: [0, 4] }],
+  ['y2 alone', { y2: 'w', rules: [{ y2: 150 }] }, { y: [1, 10], y2: [0, 160] }],
+  ['y2 far off', { y2: 'w', rules: [{ y2: 900 }] }, { y: [1, 10], y2: [10, 100] }, ['900 ↑']],
+  ['a given end', { rules: [{ y: 14 }, { y: -5 }], yAxis: { domain: [0, 'nice'] } }, { y: [0, 10] }],
+  ["'nice'", { rules: [{ y: 14 }], yAxis: { domain: 'nice' } }, { y: [1, 10] }],
+  ["'data'", { rules: [{ y: 14 }], yAxis: { domain: 'data' } }, { y: [1, 9.3] }],
+  ['a fixed domain', { rules: [{ y: 14 }], yAxis: { domain: [0, 12] } }, { y: [0, 12] }],
+  ['a step', { rules: [{ y: 14 }], yAxis: { step: 3 } }, { y: [0, 15] }],
+  ['listed ticks', { rules: [{ y: 14 }], yAxis: { ticks: [0, 5, 12] } }, { y: [0, 14] }],
+  ['a hidden axis', { rules: [{ y: 14 }], yAxis: false }, { y: [0, 14] }],
+  ['a sparkline', { rules: [{ y: 14 }], sparkline: true }, { y: [1, 9.3] }],
+  ['a sparkline with its axis', { rules: [{ y: 90 }], sparkline: true, yAxis: {} }, { y: [1, 10] }],
+  ['x', { rules: [{ x: 50 }] }, { x: [0, 2], y: [1, 10] }],
+  [
+    'a log axis, in log space',
+    { data: ROWS_OF(1, 10), yAxis: LOG, rules: [{ y: 50 }, { y: 5000 }, { y: 0 }, { y: -1 }] },
+    { y: [0, 2] },
+    ['5,000 ↑'],
+  ],
+  [
+    'lying bars',
+    { data: ROWS_OF(30, 55), horizontal: true, rules: [{ x: 80 }, { x: 950 }, { x: 900 }, { x: -700 }] },
+    { x: [0, 80] },
+    ['-700 ←', '900 →', '950 →'],
+    barChart,
+  ],
+  ['bars', { data: ROWS_OF(30, 55), rules: [{ y: 80, text: 'Target' }] }, { y: [0, 80] }, [], barChart],
+  ['dots', { rules: [{ y: 14 }, { x: 50 }] }, { x: [0, 2], y: [0, 14] }, [], scatterChart],
+  [
+    'dots at a text y, whose numbers are slots',
+    {
+      data: [
+        { x: 1, v: 'a' },
+        { x: 2, v: 'b' },
+      ],
+      rules: [{ y: 9 }],
+    },
+    { x: [1, 2] },
+    [],
+    scatterChart,
+  ],
+  [
+    "align: 'zero', on fractions",
+    {
+      x: 'x',
+      y: undefined,
+      lines: 'v',
+      y2Bars: 'w',
+      y2Axis: { align: 'zero' },
+      rules: [{ y: 14 }, { y2: 150 }],
+    },
+    { y: [0, 10], y2: [0, 100] },
+    ['14 ↑', '150 ↑'],
+    comboChart,
+  ],
+  [
+    "align: 'zero', on whole values",
+    {
+      data: [
+        { x: 0, v: -2, w: -20 },
+        { x: 1, v: 5, w: 50 },
+      ],
+      y2: 'w',
+      y2Axis: { align: 'zero' },
+      rules: [{ y: 9 }, { y2: -90 }],
+    },
+    { y: [-2, 5], y2: [-20, 50] },
+    ['9 ↑', '-90 ↓'],
+  ],
+])('rules make room on an axis left to the chart: %s', (_, props, domain, edge = [], chart = lineChart) => {
+  const el = host();
+  const draw = chart as typeof lineChart;
+  const all = { ...BOX, width: 400, height: 240, data: OFF_ROWS, x: 'x', y: 'v', ...props } as never;
+  const shown = internalsOf(draw(el, all)).domain();
+  expect(shown).toMatchObject(domain);
+  expect(edgeTexts(el)).toEqual(edge);
+  const on = host();
+  let told!: Span | undefined;
+  plot(on, { ...draw.spec(all), use: [...draw.spec(all).use!, grabbing(c => (told = c.domain().y))] });
+  expect([told, edgeTexts(on)]).toEqual([shown.y, edge]);
+});
+
+test('a rule off the axis follows update() of rules alone, of the domain and of the data', () => {
+  const el = host();
+  const c = lineChart(el, { ...BOX, width: 400, height: 240, data: ROWS_OF(1, 9), x: 'x', y: 'v' });
+  const state = () => [internalsOf(c).domain().y, rulesOf(el).length, edgeTexts(el)];
+  const plain = state();
+  expect(plain).toEqual([[1, 9], 0, []]);
+  c.update({ rules: [{ y: 14 }] });
+  expect(state()).toEqual([[0, 14], 1, []]);
+  const { chart } = c;
+  c.update({ rules: [{ y: 15, text: 'max' }] });
+  expect(state()).toEqual([[0, 16], 1, []]);
+  c.update({ rules: [{ y: 90, text: 'max', color: PURE }] });
+  expect(state()).toEqual([[1, 9], 0, ['max 90 ↑']]);
+  expect(offEdge(el)[0]!.style.color).toBe('rgb(0, 255, 0)');
+  expect(offEdge(el)[0]!.closest('[aria-hidden]')).toBeNull();
+  c.update({ yAxis: { format: v => `${v} m` } });
+  expect(edgeTexts(el)).toEqual(['max 90 m ↑']);
+  c.update({ data: ROWS_OF(1, 80) });
+  expect(state()).toEqual([[0, 90], 1, []]);
+  expect(c.chart).toBe(chart);
+  c.update({ yAxis: { domain: 'nice' } });
+  expect(state()).toEqual([[0, 80], 0, []]);
+  c.update({ data: ROWS_OF(1, 9), yAxis: undefined, rules: undefined });
+  expect(state()).toEqual(plain);
+});
+
+test('rules go by the series shown of a stack', () => {
+  const el = host();
+  const data = [
+    { x: 0, a: 4, b: 50 },
+    { x: 1, a: 9, b: 40 },
+  ];
+  const props = { ...BOX, width: 400, height: 240, data, x: 'x', y: ['a', 'b'], stack: true } as const;
+  const c = areaChart(el, { ...props, rules: [{ y: 18 }, { y: 70 }] });
+  const top = () => internalsOf(c).domain().y[1];
+  expect([top(), rulesOf(el).length, edgeTexts(el)]).toEqual([70, 2, []]);
+  c.update({ hidden: ['b'] });
+  expect([top(), rulesOf(el).length, edgeTexts(el)]).toEqual([18, 1, ['70 ↑']]);
+});
+
+test('a rule holds the room it has as the rows leave', () => {
+  const c = lineChart(host(), {
+    ...BOX,
+    data: [
+      { x: 5, a: 1 },
+      { x: 9, a: 9 },
+    ],
+    rules: [{ y: 14 }],
+  });
+  c.update({ data: [] });
+  expect(internalsOf(c).domain().y).toEqual([0, 14]);
+});
+
+test("a zoom moves a rule out of view with no mark at the edge, but on an axis with fit: 'window'", () => {
+  const data = Array.from({ length: 50 }, (_, i) => ({ x: i, v: i }));
+  const draw = (yAxis: object, view: object) => {
+    const el = host();
+    const c = lineChart(el, {
+      ...BOX,
+      width: 400,
+      height: 240,
+      data,
+      x: 'x',
+      y: 'v',
+      yAxis,
+      view,
+      rules: [{ y: 40 }],
+    });
+    return { el, c, y: () => internalsOf(c).view().y };
+  };
+  const held = draw({}, { y: [0, 20] });
+  expect([held.y(), edgeTexts(held.el)]).toEqual([[0, 20], []]);
+  const fit = draw({ fit: 'window' }, { x: [0, 10] });
+  expect([fit.y(), edgeTexts(fit.el)]).toEqual([[0, 10], ['40 ↑']]);
+  fit.c.update({ view: { x: [0, 20] } });
+  expect([fit.y(), edgeTexts(fit.el)]).toEqual([[0, 40], []]);
+  fit.c.update({ view: { x: [0, 10], y: [0, 5] } });
+  expect([fit.y(), edgeTexts(fit.el)]).toEqual([[0, 5], []]);
+});
+
+test('a text at the edge keeps clear of the text of another rule, and is left out where the plot is too narrow', () => {
+  const el = host();
+  const props = { ...BOX, height: 240, data: ROWS_OF(30, 55), x: 'x', y: 'v' } as const;
+  const rules = [
+    { y: 80, text: 'Target' },
+    { y: 900, text: 'Most of all' },
+  ];
+  const c = barChart(el, { ...props, width: 400, rules });
+  const target = [...el.querySelectorAll('div')].findLast(d => d.textContent === 'Target');
+  const [a, b] = [target!, offEdge(el)[0]!].map(d => d.getBoundingClientRect());
+  expect(b!.top).toBeGreaterThanOrEqual(a!.bottom - 1);
+  c.update({ width: 90 });
+  expect(edgeTexts(el)).toEqual([]);
+});
+
+test('a text at the lower edge is in the PNG at the edge of its taller plot, without the navigator', async () => {
+  const el = host();
+  const c = lineChart(el, {
+    ...BOX,
+    width: 400,
+    height: 300,
+    margin: { bottom: 30 },
+    data: ROWS_OF(1, 9),
+    x: 'x',
+    y: 'v',
+    navigator: true,
+    rules: [{ y: -900, text: 'MMMM', color: PURE }],
+  });
+  const top = () => offEdge(el)[0]!.style.top;
+  const before = top();
+  expect(parseFloat(before)).toBeLessThan(240);
+  const { all, width, height } = await decode(await toBlob(c, { scale: 1 }));
+  const green = Array.from({ length: height }, (_, y) => y).filter(y =>
+    Array.from({ length: width }, (_, x) => 4 * (y * width + x)).some(
+      i => all[i]! < 100 && all[i + 1]! > 200 && all[i + 2]! < 100,
+    ),
+  );
+  expect(green[0]).toBeGreaterThan(250);
+  expect(green.at(-1)).toBeLessThan(270);
+  expect(top()).toBe(before);
 });
 
 test("a { y2 } rule and zone go through a log y2 and stand where y2Axis.align 'zero' puts the axis", () => {

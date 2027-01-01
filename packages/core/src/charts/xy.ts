@@ -11,6 +11,7 @@ import {
   type Words,
 } from '../features/describe.js';
 import type { NoteAxes } from '../features/notes.js';
+import { offRules, type OffRule } from '../features/offRules.js';
 import type { SnapOn } from '../features/pointing.js';
 import type { Grouped } from '../features/tooltip.js';
 import { middle, nearest, upTo, widthOf } from '../marks/common.js';
@@ -18,10 +19,11 @@ import { errorBars, PERCENT, strokes } from '../marks/errorBars.js';
 import { hoverColorOf } from '../marks/hovered.js';
 import { DASH } from '../marks/dashed.js';
 import { noHit } from '../marks/noHit.js';
-import { rule, zone } from '../marks/rule.js';
+import { rule, zone, type RuleOptions } from '../marks/rule.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
+import { roomed } from '../scales/roomed.js';
 import { sharedZero } from '../scales/sharedZero.js';
 import { ending } from '../scales/ticked.js';
 import { cumulate, spacing } from '../transforms.js';
@@ -177,6 +179,8 @@ type Text = {
   /** The series as the legend lists them, where that is not in their order: lying bars turned over stand bottom-up. */
   order?: string[];
   onBrush: Overlays['onBrush'];
+  /** The rules on an axis of values whose ends the app leaves to the chart. */
+  off: readonly OffRule[];
 };
 
 const ascending = (x: Col) => {
@@ -677,6 +681,19 @@ export function xy(
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
+    const off = over.flatMap(({ options, yAxis = 'y', color }, i): OffRule[] => {
+      const at = lying ? 'x' : yAxis;
+      const v = (options as Record<string, number>)[lying ? 'x' : 'y']!;
+      const own = at === 'y2' ? p.y2Axis : valued;
+      if (!Number.isFinite(v) || own?.domain || p.sparkline || (at === 'y' && ay.categories)) return [];
+      const says = () => {
+        const value = formatOn(yAxis)((p.rules![i] as unknown as Record<string, number>)[at]!);
+        const t = (options as RuleOptions).text;
+        const said = (typeof t === 'object' ? t.value : t) || value;
+        return said.includes(value) ? said : `${said} ${value}`;
+      };
+      return [{ at, v, fit: own?.fit === 'window', color, says }];
+    });
     const barText = isBar ? (p.text as BarProps<undefined>['text']) : undefined;
     const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
     const labels: Drawing['labels'] = shaped
@@ -1001,6 +1018,7 @@ export function xy(
       interval: tip?.interval ? { ...INTERVAL, ...defined(tip.interval) } : INTERVAL,
       gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
+      off,
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
     const along = { at: xAt, any: anX };
@@ -1031,6 +1049,7 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
       notes: !!noted,
+      off: !!off.length,
     };
     const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
     const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
@@ -1152,6 +1171,8 @@ export function xy(
             : marks,
       },
       ...((lying || ay.categories) && { down }),
+      // Lining up the zeros would widen the axes again.
+      room: o => o.y2?.align || off.forEach(({ at, v }) => (o[at] = roomed(o[at]!, v))),
       ...(!lying && (!s.length || ax.kind === 'time') && { openX: dates }),
       ...(!lying && ax.kind === 'time' && { between: bars?.between }),
       features,
@@ -1187,6 +1208,8 @@ export function xy(
           placing?.feature,
           noted?.feature,
         );
+        // First, so that the notes keep clear of what it writes.
+        if (off.length) drawn.unshift(offRules(() => ref.current!.off));
         if (features.brush)
           drawn.push(
             brush({

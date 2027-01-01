@@ -53,7 +53,7 @@ import type {
   RuleOptions,
   ZoneOptions,
 } from '../src/index.js';
-import type { Annotate, Prepared } from '../src/types.js';
+import type { Annotate, Prepared, Span } from '../src/types.js';
 import { scale } from '../src/scale.js';
 import { calendar } from '../src/zone.js';
 import {
@@ -3746,6 +3746,21 @@ test('a rule is a line across the plot at each of its values, in its colour, wid
   const edge = host();
   plot(edge, { ...RULED, marks: [rule({ y: 0, color: BLUE })] });
   expect(rulesOf(edge)[0]!.top).toBe(89);
+});
+
+test('a rule at either end of an axis is drawn whatever its ends and the size of the plot', () => {
+  for (const height of [60, 97, 200])
+    for (const domain of [
+      [0, 1.2],
+      [-20, 16],
+      [0.1, 0.7],
+      [5, 35],
+    ] as Span[]) {
+      const el = host();
+      const y = { domain, label: '' };
+      plot(el, { ...RULED, height, y, marks: [rule({ y: domain, color: BLUE })] });
+      expect(rulesOf(el), `${height} ${domain.join()}`).toHaveLength(2);
+    }
 });
 
 test('a rule does not widen a fitted domain, nor take it over when every series is hidden', () => {
