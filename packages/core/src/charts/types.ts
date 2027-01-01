@@ -203,6 +203,7 @@ type NoteAt<X, Y> = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
   /** Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category. */
   y: Y;
   y2?: never;
+  series?: never;
 };
 /**
  * Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. `Y` is what its `y` can be: any
@@ -215,30 +216,48 @@ export type Note<Y extends XValue = XValue> =
       y2: number;
       y?: never;
     });
+type OnSeries = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
+  /** The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series. */
+  series?: string;
+  y2?: never;
+};
+/** A note at a row of a series, in place of a height. */
+type SeriesNote = OnSeries & {
+  /** The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once. */
+  x: XValue;
+  y?: never;
+};
+/** The same on lying bars, whose rows stand along y. */
+type LyingNote = OnSeries & {
+  /** The category or the date of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once. */
+  y: XValue;
+  x?: never;
+};
 type Brush = {
   /** The axes a drag marks out a range on. @default 'x' */
   axes?: BrushOptions['axes'];
 };
 export type Noted<N = Note> = {
   /**
-   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on
+   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with
+   * `series` on a line, area, bar or combo chart, at the value drawn there: centred on
    * its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It
    * is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left
    * out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.
    */
   notes?: readonly N[];
 };
-export type Overlays<Y extends XValue = XValue> = {
+export type Layers = {
   /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge. */
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
-} & Noted<Note<Y>> & {
-    /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
-    brush?: boolean | Brush;
-    /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
-    onBrush?: BrushOptions['onSelect'];
-  };
+  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
+  brush?: boolean | Brush;
+  /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
+  onBrush?: BrushOptions['onSelect'];
+};
+export type Overlays<N = Note> = Layers & Noted<N>;
 
 export type Y2AxisProps = YAxisProps & Aligned;
 export type SecondAxis = {
@@ -645,7 +664,7 @@ export type LineProps<D> = {
   LineTip &
   Following &
   ScaledAxes &
-  Overlays<number> &
+  Overlays<Note<number> | SeriesNote> &
   Crosshair &
   Loupe &
   Curve &
@@ -672,7 +691,7 @@ export type AreaProps<D> = {
 } & Omit<Props<D>, 'tooltip'> &
   ByX &
   Following &
-  Overlays<number> &
+  Overlays<Note<number> | SeriesNote> &
   Crosshair &
   Loupe &
   Curve &
@@ -714,7 +733,7 @@ type Untipped<D> = { data?: D | null } & (0 extends 1 & D
           : Omit<LooseProps, 'tooltip'>);
 export type BarProps<D> = Untipped<D> &
   BarTip &
-  Overlays &
+  Overlays<Note | SeriesNote | LyingNote> &
   Loupe &
   HoverColor &
   PointerHit &
@@ -1136,7 +1155,7 @@ export type CandlestickProps<D> = { data?: D | null } & (0 extends 1 & D
 type ComboBase = Axes &
   Following &
   ScaledAxes &
-  Overlays<number> &
+  Overlays<Note<number> | SeriesNote> &
   Omit<Base, 'tooltip'> &
   ByX &
   Crosshair &

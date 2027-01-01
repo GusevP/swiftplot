@@ -10,7 +10,6 @@ import {
   type Interval,
   type Words,
 } from '../features/describe.js';
-import type { NoteAxes } from '../features/notes.js';
 import { offRules, type OffRule } from '../features/offRules.js';
 import type { SnapOn } from '../features/pointing.js';
 import type { Grouped } from '../features/tooltip.js';
@@ -68,6 +67,7 @@ import {
   valueText,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
+import type { ChartAxes } from './noted.js';
 import { registry } from './registry.js';
 import type {
   AreaProps,
@@ -75,7 +75,8 @@ import type {
   Base,
   Following,
   LineProps,
-  Overlays,
+  Layers,
+  Noted,
   ScaledAxes,
   BarProps,
   BarText,
@@ -105,7 +106,8 @@ type XyProps = Axes &
   Following &
   SecondAxis &
   ScaledAxes &
-  Overlays &
+  Layers &
+  Noted<unknown> &
   Omit<Base, 'tooltip'> &
   Omit<FieldProps<never>, 'group'> & {
     tooltip?: boolean | ((XTooltipProps | NearestTooltipProps) & { interval?: TooltipInterval });
@@ -179,7 +181,7 @@ type Text = {
   gap: string;
   /** The series as the legend lists them, where that is not in their order: lying bars turned over stand bottom-up. */
   order?: string[];
-  onBrush: Overlays['onBrush'];
+  onBrush: Layers['onBrush'];
   /** The rules on an axis of values whose ends the app leaves to the chart. */
   off: readonly OffRule[];
 };
@@ -223,7 +225,7 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
 const yOn = (v: number, a: Axis) => (a.to ? a.to(v, a) : v);
 
 function overlays(
-  p: Overlays,
+  p: Layers,
   name: string,
   theme: Theme,
   axis: Axis,
@@ -1040,14 +1042,17 @@ export function xy(
     const noted = notesFor(
       name,
       p.notes,
-      (lying
-        ? { x: valuesOn(x), y: along }
-        : {
-            x: along,
-            // With no rows yet a scatter does not know whether its y is text.
-            y: ay.categories || (scatter && !s.length) ? slotted(ay.categories ?? []) : valuesOn(y),
-            y2: y2 && valuesOn(y2),
-          }) as NoteAxes,
+      {
+        on: !scatter && { ys, text, bars, compare },
+        ...(lying
+          ? { x: valuesOn(x), y: along }
+          : {
+              x: along,
+              // With no rows yet a scatter does not know whether its y is text.
+              y: ay.categories || (scatter && !s.length) ? slotted(ay.categories ?? []) : valuesOn(y),
+              y2: y2 && valuesOn(y2),
+            }),
+      } as ChartAxes,
       !!s.length,
       memo,
     );

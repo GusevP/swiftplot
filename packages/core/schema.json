@@ -1853,8 +1853,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -1943,27 +1961,52 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "crosshair": {
           "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
@@ -2414,6 +2457,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -2688,10 +2735,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             },
             "errorBars": {
               "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
@@ -2839,6 +2882,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -3113,10 +3160,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             },
             "errorBars": {
               "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
@@ -4787,8 +4830,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -4877,27 +4938,52 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "crosshair": {
           "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
@@ -5276,6 +5362,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -5546,10 +5636,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             }
           }
         },
@@ -5667,6 +5753,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -5937,10 +6027,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             }
           }
         },
@@ -7660,8 +7746,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -7732,6 +7836,49 @@
                     "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
                     "type": "string"
                   },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
                   "x": {
                     "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
                     "anyOf": [
@@ -7757,27 +7904,52 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "y": {
+                    "description": "The category or the date of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "y"],
+                "additionalProperties": false
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "loupe": {
           "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
@@ -7966,6 +8138,42 @@
           "type": "boolean"
         }
       },
+      "if": {
+        "properties": {
+          "horizontal": {
+            "const": true
+          }
+        },
+        "required": ["horizontal"]
+      },
+      "then": {
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "y": {}
+              },
+              "required": ["y"]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {}
+              },
+              "required": ["x"]
+            }
+          }
+        }
+      },
       "anyOf": [
         {
           "type": "object",
@@ -8080,6 +8288,10 @@
                   }
                 }
               ]
+            },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
             },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
@@ -8351,10 +8563,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             },
             "group": {
               "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
@@ -8529,6 +8737,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -8799,10 +9011,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             },
             "group": {
               "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
@@ -10480,8 +10688,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -10580,24 +10806,6 @@
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "loupe": {
           "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
@@ -10806,6 +11014,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -11080,10 +11292,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
@@ -11220,6 +11428,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -11494,10 +11706,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
@@ -14186,7 +14394,7 @@
           ]
         },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -14717,7 +14925,7 @@
           ]
         },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -15553,7 +15761,7 @@
       "type": "object",
       "properties": {
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -17149,7 +17357,7 @@
           "type": "boolean"
         },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -19151,8 +19359,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -19241,27 +19467,52 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "colors": {
           "description": "Series colours: one colour as text for every series, a list in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too.",

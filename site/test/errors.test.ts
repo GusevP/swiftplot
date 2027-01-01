@@ -446,6 +446,28 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "text needs import 'swiftplot/text'": () => ({ text: true }),
   "notes needs import 'swiftplot/notes'": () => ({ notes: [note] }),
   'notes[0].<name> takes a number, a string or a Date': () => ({ notes: [{ ...note, x: null }] }),
+  'notes[0] takes one of y and y2, or series': chart => ({
+    ...two,
+    ...(chart === 'comboChart' ? { lines: ['a', 'b'] } : { y: ['a', 'b'] }),
+    notes: [{ x: 1, text: 'Peak' }],
+  }),
+  'notes[0] takes x, or series': () => ({
+    ...two,
+    y: ['a', 'b'],
+    horizontal: true,
+    notes: [{ y: 1, text: 'Peak' }],
+  }),
+  'notes[0] takes x beside series, not <name>': () => ({
+    notes: [{ x: 'a', series: 'b', y: 1, text: 'Peak' }],
+  }),
+  'notes[0] takes y beside series, not <name>': () => ({
+    horizontal: true,
+    notes: [{ x: 'a', series: 'b', text: 'Peak' }],
+  }),
+  'notes[0].series takes one of': () => ({ notes: [{ x: 'a', series: 'lost', text: 'Peak' }] }),
+  'notes[0].series works on lineChart, areaChart, barChart and comboChart alone': () => ({
+    notes: [{ x: 1, series: 'b', text: 'Peak' }],
+  }),
   'notes[0] takes y2 on a chart with a second y axis': () => ({ notes: [{ x: 1, y2: 1, text: 'Peak' }] }),
   "onGeometry needs import 'swiftplot/geometry'": () => ({ onGeometry() {} }),
 };
@@ -462,6 +484,7 @@ const written = new Set([
 ]);
 
 const note = { x: 1, y: 1, text: 'Peak' };
+const two = { data: [{ x: 1, a: 1, b: 2 }], x: 'x', series: undefined };
 
 // A mark's own error, which no chart's props can reach.
 const marks: Record<string, () => unknown> = {
@@ -657,6 +680,8 @@ const names: Record<string, string> = {
   'notes[0].<name> takes a number': 'x',
   'notes[0].<name> takes a number, a string or a Date': 'x',
   'notes[0].<name> takes true or false': 'ring',
+  'notes[0] takes x beside series, not <name>': 'y',
+  'notes[0] takes y beside series, not <name>': 'x',
   'arcs: center.font.<name> is not an option': 'variant',
   'no value of "<name>" repeats, so every box would hold one row': 't',
   'there is no field "<name>"': 'lost',

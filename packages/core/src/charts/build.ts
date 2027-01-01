@@ -11,7 +11,6 @@ import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { kindsOf, preset } from '../features/kinds.js';
 import { legendOf } from '../features/legend.js';
 import type { LinkedOptions } from '../features/linked.js';
-import type { NoteAxes } from '../features/notes.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { xText, type SnapOn } from '../features/pointing.js';
@@ -42,6 +41,7 @@ import {
 } from './controller.js';
 import type { Built } from '../marks/common.js';
 import { formatter, numberOptions } from './defaults.js';
+import type { ChartAxes } from './noted.js';
 import { needs, registry } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
@@ -125,7 +125,7 @@ export const featuresOf = (
 export const notesFor = (
   name: string,
   given: unknown,
-  axes: NoteAxes,
+  axes: ChartAxes,
   drawn: boolean,
   memo: Context['memo'],
 ) => {

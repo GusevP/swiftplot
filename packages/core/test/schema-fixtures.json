@@ -1841,6 +1841,35 @@
       }
     },
     {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": ["v", "w"],
+        "horizontal": true,
+        "notes": [{ "y": "2026-11-01", "series": "w", "text": "Most", "ring": true }]
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": ["v", "w"],
+        "notes": [{ "x": "2026-11-01", "series": "w", "text": "Most", "leader": true }]
+      }
+    },
+    {
+      "chart": "line",
+      "props": { "data": [1, 2, 4], "notes": [{ "x": 2, "text": "Last" }] }
+    },
+    {
       "chart": "scatter",
       "props": {
         "data": [
@@ -3283,9 +3312,46 @@
         "chart": "line",
         "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "y2": 1, "text": "a" }] }
       },
-      "a note with neither y nor y2": {
-        "chart": "line",
+      "a histogram's note with no y": {
+        "chart": "histogram",
         "props": { "data": [1, 2], "notes": [{ "x": 0, "text": "a" }] }
+      },
+      "a note with neither x nor y": {
+        "chart": "bar",
+        "props": { "data": [1, 2], "notes": [{ "series": "value", "text": "a" }] }
+      },
+      "a note on a series with a y2 beside it": {
+        "chart": "line",
+        "props": {
+          "data": [{ "day": "2026-11-01", "v": 3, "w": 9 }],
+          "y": "v",
+          "y2": "w",
+          "notes": [{ "x": "2026-11-01", "series": "v", "y2": 3, "text": "a" }]
+        }
+      },
+      "a scatter chart's note on a series": {
+        "chart": "scatter",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "series": "value", "text": "a" }] }
+      },
+      "standing bars' note on a series by y": {
+        "chart": "bar",
+        "props": { "data": [1, 2], "notes": [{ "y": 0, "series": "value", "text": "a" }] }
+      },
+      "lying bars' note on a series by x": {
+        "chart": "bar",
+        "props": { "data": [1, 2], "horizontal": true, "notes": [{ "x": 0, "series": "value", "text": "a" }] }
+      },
+      "lying bars' note on a series with an x beside it": {
+        "chart": "bar",
+        "props": {
+          "data": [1, 2],
+          "horizontal": true,
+          "notes": [{ "x": 1, "y": 0, "series": "value", "text": "a" }]
+        }
+      },
+      "a note on a series with a y beside it": {
+        "chart": "area",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "series": "value", "text": "a" }] }
       },
       "a note with a y2 that is a string": {
         "chart": "line",

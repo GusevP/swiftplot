@@ -466,8 +466,8 @@ const UNSEEN = [
   /^text\.overlap$/,
   /^bars(\[\])?\.hit$/,
 ];
-// Refused with their values by the kinds they do not apply to, before a null comes.
-const REFUSED = /^(yAxis\.(reverse|scale)|tooltip\.mode|notes\[\]\.y2)$/;
+// Refused with their values by the kinds they do not apply to, or beside the height of the note, before a null comes.
+const REFUSED = /^(yAxis\.(reverse|scale)|tooltip\.mode|notes\[\]\.(y2|series))$/;
 
 test.each(kinds)('%s: update() with a null inside an option clears it as leaving it out does', kind => {
   const el = host();
