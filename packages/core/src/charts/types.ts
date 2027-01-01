@@ -68,7 +68,7 @@ export type XAxisProps = TurnedAxisProps & {
   valueFormat?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
-  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Dates on an x of numbers, text or bars throw, as does text that is no date; text and upright bars ignore the rest, but reject one open end. */
+  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end. */
   domain?: Axis['domain'] | readonly [XValue, XValue];
   /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`. @default true */
   utc?: boolean;
@@ -98,7 +98,8 @@ export type Axes = Gridded & {
    * `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone, a day alone as its midnight. The bars of
    * `barChart` stand in slots, the first at 0: two dates show from the first to the last slot whose date lies between
    * them, both included, with the slots that stand between those, or the whole axis where there is none, and two numbers
-   * are places in the slots. Text that is no date throws, as do dates on an x of numbers or text, and on bars a date beside a number.
+   * are places in the slots. Text that is no date throws, as do dates as text on an x of numbers or text, and on bars of
+   * dates a date beside a number; a window of `Date`s on an x of numbers or text is passed over, and the whole axis shown.
    */
   view?: { x?: readonly [XValue, XValue]; y?: Span; y2?: Span };
   /** Called with the window shown once zoom, pan or `follow` has moved it, in numbers `view` takes back: ms on an x of dates, places in the slots on bars; never for update(). */
@@ -953,10 +954,12 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
     yAxis?: false | (AxisProps & Reversed);
   };
 
-type HistogramBase = Omit<Axes, 'xAxis'> &
+type HistogramBase = Omit<Axes, 'xAxis' | 'view'> &
   Noted<NoteAt<number, number>> &
   Uncoloured &
   Loupe & {
+    /** The part of each axis shown, in its values; kept by the chart unless given. */
+    view?: Options['view'];
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?:
       | false

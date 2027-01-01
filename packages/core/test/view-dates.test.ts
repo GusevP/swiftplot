@@ -197,12 +197,16 @@ const TAKES = "takes two numbers or two dates, each a Date, in ms or as ISO text
 const CATEGORIES = daily.map(({ v }, i) => ({ d: `c${i}`, v }));
 const NUMBERS = daily.map(({ v }, d) => ({ d, v }));
 const DATES = ['2026-10-05', '2026-10-09'];
+const HOLE = Object.assign([] as string[], { 1: '2026-10-09' });
 test.each([
   ['lineChart', lineChart, {}, { x: ['soon', '2026-10-09'] }, `view.x ${TAKES}`],
   ['lineChart', lineChart, {}, { x: ['2026-02-30', '2026-10-09'] }, `view.x ${TAKES}`],
   ['lineChart', lineChart, {}, { x: ['', '2026-10-09'] }, `view.x ${TAKES}`],
   ['lineChart', lineChart, {}, { x: ['2026-10-05'] }, `view.x ${TAKES}`],
   ['lineChart', lineChart, {}, { x: ['2026-10-05', undefined] }, `view.x ${TAKES}`],
+  ['lineChart', lineChart, {}, { x: HOLE }, `view.x ${TAKES}`],
+  ['barChart', barChart, {}, { x: HOLE }, `view.x ${TAKES}`],
+  ['lineChart', lineChart, { data: NUMBERS }, { x: ['2026-10-05', new Date(day(9))] }, 'view.x with dates'],
   ['lineChart', lineChart, {}, { x: [new Date(Number.NaN), day(9)] }, `view.x ${TAKES}`],
   ['lineChart', lineChart, {}, { y: DATES }, 'view.y takes two numbers'],
   ['lineChart', lineChart, {}, { y2: DATES }, 'view.y2 takes two numbers'],
@@ -247,6 +251,13 @@ test.each([
   ['lineChart', lineChart, {}, ['nice', 'later'], TAKES],
   ['lineChart', lineChart, {}, ['2026-10-05', 'nice'], TAKES],
   ['lineChart', lineChart, { data: [] }, ['2026-10-05', 'nice'], TAKES],
+  ['lineChart', lineChart, {}, HOLE, TAKES],
+  ['lineChart', lineChart, {}, ['nice', new Date(day(9))], TAKES],
+  ['lineChart', lineChart, { data: NUMBERS }, ['nice', 'data'], TAKES],
+  ['lineChart', lineChart, { data: NUMBERS }, ['data', 'data'], TAKES],
+  ['lineChart', lineChart, { data: NUMBERS }, ['nice', '2026-10-09'], TAKES],
+  ['scatterChart', scatterChart, { data: NUMBERS }, ['nice', 'data'], TAKES],
+  ['barChart', barChart, {}, [new Date(day(5)), new Date(day(9))], 'with dates does not apply to categories'],
   ['lineChart', lineChart, { data: NUMBERS }, DATES, 'with dates does not apply to numbers'],
   ['lineChart', lineChart, { data: CATEGORIES }, DATES, 'with dates does not apply to categories'],
   ['barChart', barChart, {}, DATES, 'with dates does not apply to categories'],
@@ -266,6 +277,83 @@ test.each([
     expect(c.x()).toEqual(was);
   },
 );
+
+test('`Date`s on an x of numbers, text or the values of bars are passed over in view and domain, as in 0.26', () => {
+  const [a, b] = [new Date(day(5)), new Date(day(9))];
+  const ms = daily.map(({ v }, i) => ({ d: day(i + 1), v }));
+  const histogram = { x: 'd', y: undefined };
+  for (const [kind, more] of [
+    [lineChart, { data: ms }],
+    [lineChart, { data: NUMBERS }],
+    [lineChart, { data: ms, xAxis: { maxTicks: 5 } }],
+    [lineChart, { data: CATEGORIES }],
+    [scatterChart, { data: ms }],
+    [barChart, { data: CATEGORIES }],
+    [barChart, { horizontal: true }],
+    [histogramChart, { data: ms, ...histogram }],
+  ] as const)
+    for (const x of [
+      [a, b],
+      [b, a],
+      [a, new Date(Number.NaN)],
+    ]) {
+      const props = { ...LINE, ...more };
+      const c = draw(kind, props);
+      const whole = c.x();
+      expect(draw(kind, { ...props, view: { x, y: [a, b] } }).x()).toEqual(whole);
+      c.update({ view: { x } });
+      expect(c.x()).toEqual(whole);
+    }
+  for (const [kind, data, more] of [
+    [lineChart, ms, {}],
+    [lineChart, NUMBERS, {}],
+    [lineChart, ms, { maxTicks: 5, format: { maximumFractionDigits: 0 } }],
+    [scatterChart, ms, {}],
+  ] as const) {
+    const at = (domain: unknown) => draw(kind, { ...LINE, data, xAxis: { ...more, domain } }).x();
+    const [first, last] = [data[0]!.d, data.at(-1)!.d];
+    expect(at([a, b])).toEqual([first, last]);
+    expect(at([new Date(Number.NaN), b])).toEqual([first, last]);
+    expect(at([first + 1, b])).toEqual([first + 1, last]);
+    expect(at(['nice', b])).toEqual([at('nice')[0], last]);
+  }
+  const c = draw(lineChart, { ...LINE, data: [], view: { x: [a, b] }, xAxis: { domain: [a, b] } });
+  expect(c.x()).toEqual([day(5), day(9)]);
+  c.update({ data: NUMBERS });
+  expect(c.x()).toEqual([0, 29]);
+  c.update({ data: daily });
+  expect(c.x()).toEqual([day(5), day(9)]);
+});
+
+test('a domain of numbers keeps one open end, by either word', () => {
+  const at = (domain: unknown) => draw(lineChart, { ...LINE, data: NUMBERS, xAxis: { domain } }).x();
+  expect(at([-7, 'nice'])).toEqual([-7, 30]);
+  expect(at([-7, 'data'])).toEqual([-7, 29]);
+  expect(at(['nice', 37])).toEqual([0, 37]);
+  expect(at(['data', 37])).toEqual([0, 37]);
+});
+
+test('a view written in place is read again, and one that threw throws again', () => {
+  for (const [kind, first, second] of [
+    [lineChart, [day(5), day(9)], [day(6), day(9)]],
+    [barChart, [3.5, 8.5], [4.5, 8.5]],
+  ] as const) {
+    const from = new Date(day(5));
+    const x: unknown[] = [from, '2026-10-09'];
+    const c = draw(kind, { ...LINE, view: { x } });
+    c.update({ onHover: () => {} });
+    expect(c.x()).toEqual(first);
+    from.setTime(day(6));
+    c.update({ view: { x } });
+    expect(c.x()).toEqual(second);
+    x[1] = 'soon';
+    for (let i = 0; i < 2; i++) expect(() => c.update({ view: { x } })).toThrow(TAKES);
+    expect(c.x()).toEqual(second);
+    x[1] = '2026-10-09';
+    c.update({ view: { x, y: [1, 2] } });
+    expect(c.x()).toEqual(second);
+  }
+});
 
 test('numbers, ends from high to low and a chart without axes take a view as before', () => {
   expect(draw(lineChart, { ...LINE, view: { x: [day(5), day(9)] } }).x()).toEqual([day(5), day(9)]);
@@ -288,6 +376,9 @@ test('the types take dates in view.x and xAxis.domain alone', () => {
   lineChart.spec({ data: daily, yAxis: { domain: [a, b] } });
   // @ts-expect-error a histogram counts numbers
   expect(() => histogramChart.spec({ data: [1, 2], xAxis: { domain: [a, b] } })).toThrow('with dates');
+  // @ts-expect-error nor does its window
+  expect(() => histogramChart.spec({ data: [1, 2], view: { x: ['2026-10-05', a] } })).toThrow('with dates');
+  histogramChart.spec({ data: [1, 2], view: { x: [1, 2], y: [0, 1] } });
 });
 
 test('the navigator and a linked chart take a window given as dates, and give numbers', async () => {
