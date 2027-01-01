@@ -90,10 +90,7 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
     label: typeof x === 'string' ? x : '',
     bins,
     digits,
-    // Whole numbers are never cut, so a fraction may not move to another one either.
-    full:
-      (digits > 20 || typeof by === 'object') &&
-      edges.some(v => Math.abs(+text(v) - v) >= Math.min(width / 4, 0.5)),
+    full: (digits > 20 || typeof by === 'object') && edges.some(v => Math.abs(+text(v) - v) >= width / 4),
     counted: { data, edges },
   };
 }

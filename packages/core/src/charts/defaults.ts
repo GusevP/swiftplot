@@ -86,11 +86,14 @@ export const namesOf = (
       ? timeTitle(columns, zone, true, locale, 'midnight')
       : String;
 
-/** A number of an x axis as its automatic ticks write it: in full, less the float noise past 15 digits. */
+/**
+ * A number of an x axis as its automatic ticks write it: in full, less the float noise past 15 digits. From 1e15, where
+ * 15 digits would cut whole numbers too, every digit stays, so no two numbers read in the wrong order.
+ */
 export const exactText = (locale: Base['locale']) =>
   lazy(() => {
     const text = numberText(locale);
-    return (v: number) => text(v % 1 ? +v.toPrecision(15) : v + 0);
+    return (v: number) => text(v * v < 1e30 ? +v.toPrecision(15) : v);
   });
 
 export const bandTitle = (categories: readonly string[], x: number) => categoryAt(categories, x)[1];

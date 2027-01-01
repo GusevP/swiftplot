@@ -35,6 +35,7 @@ import {
   radialBarChart,
 } from '../src/charts/parts.js';
 import { build as candlestickBuild, candlestickChart } from '../src/charts/candlestick.js';
+import { exactText } from '../src/charts/defaults.js';
 import { boxPlotChart, buildBoxPlot, buildHistogram, histogramChart } from '../src/charts/distribution.js';
 import { build as heatmapBuild, heatmapChart } from '../src/charts/heatmap.js';
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
@@ -3256,6 +3257,9 @@ test.each<[locale: string | undefined, x: number, title: string, format?: object
   [undefined, -1950.5, '-1950.5'],
   [undefined, 1e21, '1e+21'],
   [undefined, 1234567890123456, '1234567890123456'],
+  [undefined, 1e15 + 6.25, '1000000000000006.2'],
+  [undefined, -1e15 - 6.25, '-1000000000000006.2'],
+  ['ru-RU', 1e15 + 6.25, '1_000_000_000_000_006,2'],
   ['ru-RU', 1950.123456, '1_950,123456'],
   ['ru-RU', 0.1 + 0.2, '0,3'],
   ['en-US', 0.1 + 0.2, '0.3'],
@@ -3327,6 +3331,105 @@ test('the ends of an error bar along x are written as x is', () => {
   expect(tipRows(el)).toEqual(['v: 1950 (1949.125 – 1950.3), 1']);
 });
 
+test.each<[name: string, lo: number, n: number, hi: number, said: string[], more?: object]>([
+  [
+    'from 1e15',
+    1e15 + 6.25,
+    1e15 + 6.5,
+    1e15 + 7,
+    ['1000000000000006.2', '1000000000000006.5', '1000000000000007'],
+  ],
+  [
+    'from 1e15 below zero',
+    -1e15 - 7,
+    -1e15 - 6.5,
+    -1e15 - 6.25,
+    ['-1000000000000007', '-1000000000000006.5', '-1000000000000006.2'],
+  ],
+  [
+    'across 1e15',
+    1e15 - 1,
+    1e15 - 0.125,
+    1e15 + 0.125,
+    ['999999999999999', '1000000000000000', '1000000000000000.1'],
+  ],
+  [
+    'from 1e15 in a locale',
+    1e15 + 6.25,
+    1e15 + 6.5,
+    1e15 + 7,
+    ['1.000.000.000.000.006,2', '1.000.000.000.000.006,5', '1.000.000.000.000.007'],
+    { locale: 'de-DE' },
+  ],
+  [
+    'from 1e15 with a valueFormat',
+    1e15 + 6.25,
+    1e15 + 6.5,
+    1e15 + 7,
+    ['6.25 past', '6.5 past', '7 past'],
+    { xAxis: { valueFormat: (v: number) => `${v - 1e15} past` } },
+  ],
+])(
+  'the ends of an error bar along x and its point %s read in their order in the tooltip, the table and the live region',
+  async (_, lo, n, hi, [low, at, high], more) => {
+    const el = host();
+    const c = scatterChart(el, {
+      ...BOX,
+      data: [{ n, v: 1, lo, hi }],
+      x: 'n',
+      y: 'v',
+      table: true,
+      errorBars: { low: 'lo', high: 'hi', axis: 'x' } as never,
+      ...more,
+    });
+    hover(el, internalsOf(c).xPx(n), internalsOf(c).yPx(1));
+    expect(tipRows(el)).toEqual([`v: ${at} (${low} – ${high}), 1`]);
+    viewData(el).click();
+    const [row] = dataOf(el)!.body;
+    expect(row).toEqual(expect.arrayContaining([low, at, high]));
+    viewData(el).click();
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el).join(' ')).toContain(`${at} (${low} – ${high})`);
+  },
+);
+
+test.each([undefined, 'en-US'])(
+  'locale %s: numbers of an x side by side read in their order at every size, and only noise is cut',
+  locale => {
+    const text = exactText(locale);
+    const ulp = (v: number) => 2 ** Math.max(Math.floor(Math.log2(v)) - 52, -1074);
+    for (let k = -7; k <= 17; k++)
+      for (const m of [1, 1.234567890123456, 2.5, 7.3, 9.00719925474099, 9.99]) {
+        const from = m * 10 ** k;
+        const near = new Set<number>();
+        for (let i = -40; i <= 40; i++)
+          for (const v of [
+            from + i * ulp(from),
+            from + i / 8,
+            Math.round(from) + i,
+            from * (1 + i * 1e-15),
+            from * (1 + i * 1e-14),
+          ])
+            near.add(v).add(-v);
+        let [before, read] = [-Infinity, -Infinity];
+        for (const v of [...near].sort((a, b) => a - b)) {
+          const now = +text(v).replaceAll(',', '');
+          const told = `${before} reads ${read}, ${v} reads ${now}`;
+          if (now < read) expect.fail(told);
+          if (Math.abs(now - v) > Math.abs(v) * 5.1e-15) expect.fail(told);
+          if ((Number.isInteger(v) || Math.abs(v) >= 1e15) && now !== v) expect.fail(told);
+          [before, read] = [v, now];
+        }
+      }
+    expect([0.1 + 0.2, 1950.1 + 0.2, -0.1 - 0.2, -0, 1e15 - 0.125].map(text)).toEqual(
+      locale
+        ? ['0.3', '1,950.3', '-0.3', '0', '1,000,000,000,000,000']
+        : ['0.3', '1950.3', '-0.3', '0', '1000000000000000'],
+    );
+  },
+);
+
 const E = Number.EPSILON;
 test.each<[string, number[], string[], string?]>([
   ['15 digits merge', [1, 1 + 5 * E, 1 + 9 * E], ['1', '1.000000000000001', '1.000000000000002']],
@@ -3354,6 +3457,11 @@ test.each<[string, number[], string[], string?]>([
     'a fraction rounds to the whole number beside it',
     [1e14, 1e14 + 0.5, 1e14 + 1],
     ['100000000000000', '100000000000000.5', '100000000000001'],
+  ],
+  [
+    'below 1e15 a fraction far from the other edges is cut',
+    [1e14, 1e14 + 10.5, 1e14 + 20],
+    ['100000000000000', '100000000000011', '100000000000020'],
   ],
   ['15 digits stretch a bin', [1, 1 + 23 * E, 1 + 68 * E], ['1', '1.000000000000005', '1.000000000000015']],
   [

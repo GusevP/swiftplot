@@ -365,7 +365,7 @@ export type Base = {
    * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the
    * edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass
    * is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in
-   * `bins`, to 15 digits or in full where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip
+   * `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip
    * title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];
