@@ -3457,7 +3457,7 @@ test('histogramChart writes the edges of a list in full with no locale, and roun
     data: [-1, 0.1, 3],
     bins: new Float64Array([-1234.5678, -0, 0.1 + 0.2, 1e21]),
   });
-  expect(ranges()).toEqual(['-1234.5678 – 0', '0 – 0.30000000000000004', '0.30000000000000004 – 1e+21']);
+  expect(ranges()).toEqual(['-1234.5678 – 0', '0 – 0.3', '0.3 – 1e+21']);
   c.update({ bins: [-Infinity, 1.125, Infinity] });
   expect(ranges()).toEqual(['-∞ – 1.125', '1.125 – ∞']);
   c.update({ bins: 3, data: [0, 0.5, 1] });
@@ -5463,7 +5463,7 @@ test('comboChart bars on a number or time x take 0.6 of the smallest gap togethe
     comboChart.spec({ data: { n: [4], v: [1] }, x: 'n', bars: 'v', xAxis: { domain: [0, 9] } }).x,
   ).toMatchObject({ domain: [0, 9] });
   expect(comboChart.spec({ data: { n: [4], v: [1] }, x: 'n', lines: 'v' }).x).toMatchObject({
-    domain: 'nice',
+    domain: ['nice', -Infinity],
   });
 
   const el = host();

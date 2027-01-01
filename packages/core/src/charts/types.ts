@@ -68,7 +68,7 @@ export type XAxisProps = TurnedAxisProps & {
   valueFormat?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
-  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end. */
+  /** On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end. */
   domain?: Axis['domain'] | readonly [XValue, XValue];
   /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`. @default true */
   utc?: boolean;
@@ -364,8 +364,8 @@ export type Base = {
    * The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip
    * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the
    * edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass
-   * is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', bin edges without
-   * its commas and those listed in `bins` in full, and dates with English month names on ticks and in the tooltip
+   * is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in
+   * `bins`, to 15 digits, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip
    * title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];

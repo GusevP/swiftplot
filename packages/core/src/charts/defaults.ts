@@ -3,7 +3,7 @@ import { equal } from '../equal.js';
 import { categoryAt } from '../features/describe.js';
 import { nextFrame } from '../features/unprinted.js';
 import { palette, paletteDark } from '../paint.js';
-import { styleOf } from '../text.js';
+import { numberText, styleOf } from '../text.js';
 import { dark, light, type Theme } from '../theme.js';
 import { timeTitle } from '../timeTitle.js';
 import type { Col } from '../types.js';
@@ -85,6 +85,13 @@ export const namesOf = (
     : kind === 'time'
       ? timeTitle(columns, zone, true, locale, 'midnight')
       : String;
+
+/** A number of an x axis as its ticks write it: in full, less the float noise past 15 digits. */
+export const exactText = (locale: Base['locale']) =>
+  lazy(() => {
+    const text = numberText(locale);
+    return (v: number) => text(v % 1 ? +v.toPrecision(15) : v + 0);
+  });
 
 export const bandTitle = (categories: readonly string[], x: number) => categoryAt(categories, x)[1];
 

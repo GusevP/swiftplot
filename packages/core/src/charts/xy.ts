@@ -23,6 +23,7 @@ import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
 import { sharedZero } from '../scales/sharedZero.js';
+import { ending } from '../scales/ticked.js';
 import { cumulate, spacing } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
@@ -56,6 +57,7 @@ import {
   bandTitle,
   bySeries,
   colorsFor,
+  exactText,
   numbersIn,
   perSeries,
   lazy,
@@ -627,10 +629,9 @@ export function xy(
         ? band({ ...named, categories, ...keys })
         : ax.kind === 'time'
           ? dates(xa, ax.label, zone)
-          : linear(
-              written && xa.domain === undefined ? { ...xa, domain: written.domain(placed) } : xa,
-              ax.label,
-            );
+          : xa.domain === undefined && !scatter && !room
+            ? ending(linear(xa, ax.label), written?.last(placed) ?? -Infinity)
+            : linear(xa, ax.label);
     const numeric = valueAxis(name, kind, p, 'yAxis', ay, !!ay.categories);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const down =
@@ -892,9 +893,9 @@ export function xy(
       memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
         lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, locale, p.xAxis?.unit)),
       );
-    const listed = !bars && ax.kind === 'time' ? timed('timeTitle', p.locale) : number;
-    const titled =
-      rowed && listed !== number && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
+    const dated = !bars && ax.kind === 'time';
+    const listed = dated ? timed('timeTitle', p.locale) : exactText(p.locale);
+    const titled = rowed && dated && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
     const titleOf = (time: (x: number) => string) =>
       banded || lying ? (v: number) => bandTitle(categories, v) : (xa.valueFormat ?? time);
     const text: Text = {

@@ -27,7 +27,7 @@ import {
 } from './build.js';
 import type { Build } from './controller.js';
 import { DAY, timeTitle } from '../timeTitle.js';
-import { namesOf, numbersIn, oneColor, valueText } from './defaults.js';
+import { exactText, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { spacing } from '../transforms.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
@@ -95,7 +95,9 @@ function pick<R>(
   const name =
     kind === 'time'
       ? timeTitle([values], zone, true, locale, unit)
-      : namesOf(kind, categories, [values], zone, locale);
+      : kind === 'number'
+        ? exactText(locale)
+        : namesOf(kind, categories, [values], zone, locale);
   const at =
     kind === 'text' ? Float64Array.from(values, (v, i) => (Number.isFinite(v) ? i : Number.NaN)) : values;
   const nameAt = (row: number) => (Number.isFinite(values[row]) ? name(values[row]!) : '');

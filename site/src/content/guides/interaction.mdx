@@ -407,11 +407,11 @@ on the plot.
 
 The loupe's caption is the tooltip's title: on `mount()` and `<Plot>` the default one, which they build with
 `tooltip: false` too, and on `plot()` with `loupe()` and no tooltip the x axis' own text. Either writes the x in the
-x axis' `format`; with none, a number is written in full, `0.657084188911704` where a chart from data writes `0.66`.
+x axis' `format`; with none, a number is written in full, `0.657084188911704`, as a chart from data writes an x of numbers.
 The default tooltip of `mount()` and `<Plot>` writes its title and values so, up to 15 significant digits, dropping only
 a rounding error such as that of `0.1 + 0.2`; the x axis' own text of `plot()` is the locale's number, `String` with
 no locale, that error and all. Give the
-axis a `format` to shorten them all. The charts from data write two decimals and take `xAxis.valueFormat` for the
+axis a `format` to shorten them all. The charts from data write a value with two decimals, and take `xAxis.valueFormat` for the
 tooltip and the caption, beside `xAxis.format` for the ticks.
 
 ```js
@@ -431,8 +431,9 @@ axis, the shares `arcs()` and `funnel()` write, the rings of `radar()` and the e
 `tooltip()` writes what its own functions return. It writes dates too: the ticks of a time axis by the fields of
 their step, and on a chart from data the tooltip's titles and a bar chart's date categories. A `format` function you
 pass is left alone, and a `format` of `Intl.NumberFormatOptions` is written in the locale. Left out, ticks are written
-as `String` writes them, the other numbers of a chart from data as in `'en-US'`, bin edges without its
-commas and those listed in `bins` in full, and dates as `Nov 2` on ticks, `Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
+as `String` writes them, as are an x of numbers in the tooltip, the live region and the table, `1950`, and the edges
+listed in `bins`, each to 15 digits; the other numbers of a chart from data as in `'en-US'`, other bin edges without its
+commas, and dates as `Nov 2` on ticks, `Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
 the table included. `update({ locale })` writes them again with no new data. See
 [Numbers and dates in a locale](/examples/bar-locale).
 

@@ -56,11 +56,8 @@ export function textAtEnds(name: string, text: unknown, locale: Base['locale'], 
   const [named, valued] = PARTS.map(k => parts.includes(k)) as [boolean, boolean];
   return {
     format,
-    /** The domain of an x axis of numbers: rounded at its left end, and at the last x of all series at its right. */
-    domain(ys: readonly Placed[]): Axis['domain'] | undefined {
-      const last = Math.max(...ys.map(r => r.x[r.x.length - 1] ?? -Infinity));
-      return last > -Infinity ? ['nice', last] : undefined;
-    },
+    /** The last x of all series, hidden ones too, where an x axis of numbers ends. */
+    last: (ys: readonly Placed[]) => Math.max(...ys.map(r => r.x[r.x.length - 1] ?? -Infinity)),
     /** The mark and the feature that write them, kept across builds, and what points the two at this build's series. */
     place({ margin = {}, rotate, y2, radius, legend, ys, totals, formatOn }: Naming): {
       mark: Mark;

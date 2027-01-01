@@ -3,7 +3,6 @@ import type { Grouped } from '../features/tooltip.js';
 import { box } from '../marks/box.js';
 import { blended } from '../paint.js';
 import { band } from '../scales/band.js';
-import { numberText } from '../text.js';
 import { bin, binOf, cumulate, fiveNumbers } from '../transforms.js';
 import type { Col, MarkColumns } from '../types.js';
 import {
@@ -23,7 +22,7 @@ import {
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
-import { formatNumber, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
+import { exactText, formatNumber, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Axes, Base, BoxPlotProps, HistogramProps, Noted } from './types.js';
@@ -47,14 +46,15 @@ function edgeDigits({ x1, x2 }: Bins) {
   return Math.max(Math.ceil(-Math.log10(narrowest)) + 1, 2);
 }
 
-/** In full past the 20 decimals all engines take, and for a finite edge of a list with no locale, as its tick is. */
+/** As a tick past the 20 decimals all engines take, and for a finite edge of a list with no locale. */
 function edgeFormat(digits: number, locale: Base['locale'], listed: boolean) {
-  if (digits > 20) return numberText(locale);
+  const exact = exactText(locale);
+  if (digits > 20) return exact;
   const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], {
     maximumFractionDigits: digits,
     ...(locale === undefined && { useGrouping: false }),
   });
-  return (v: number) => (listed && locale === undefined && Number.isFinite(v) ? String(v) : f.format(v));
+  return (v: number) => (listed && locale === undefined && Number.isFinite(v) ? exact(v) : f.format(v));
 }
 
 function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput['bins']): Counts | undefined {

@@ -20,6 +20,8 @@ A chart made with its data alone is already styled, so a prop is needed only to 
 - **The tooltip** of a line, area or combo chart reads the row nearest the pointer, or with `curve: 'step'` the row
   whose step is under it, unless a combo has bars. A dot marks each line there, and a date title is written as
   "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
+- **The x axis** of a line or an area chart, or of a combo with no bars, ends at its last value, of numbers as of dates;
+  `xAxis: { domain: 'nice' }` runs numbers on to a round one. A number x is written as on its ticks: `1950`, with no comma.
 - **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
   between cells of 8 px or more.
 
@@ -84,8 +86,8 @@ other charts need no import. See it on [five lines](/examples/line-names) and on
 - **A series that ends early** has its name on the right with the others, and a dashed line to its real end.
 - **Words of your own** at a point, such as an event or a peak, are [notes](/guides/marks-and-plot#notes-text-at-a-point).
 - **Zoomed in**, the value is the last one in view, or a dash where the series has none there.
-- **The end of the x axis.** With `text` an axis of numbers ends at the last x of the data, not at the next round number,
-  so the lines reach their names. A `domain` in `xAxis` wins. An axis of dates ends at its data anyway.
+- **The end of the x axis.** An axis of numbers ends at the last value shown, with or without `text`; with it, at the last
+  x of hidden series too, so the names hold still. A `domain` in `xAxis` wins.
 - **Two charts, one above the other.** Each gives its names the room they need, so their plots can differ in width. To
   line them up give both the same `xAxis.domain` and the same `margin`, such as `margin: { left: 48, right: 140 }`. The
   names then have to fit in that `right`, or the legend shows; on a chart with a second y axis a `right` of your own

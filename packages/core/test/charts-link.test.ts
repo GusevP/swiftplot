@@ -1254,7 +1254,7 @@ test('acceptance: sync of one key links each pair of a time, a linear and a band
   const iso = (n: number) => `2024-01-0${n}`;
   const X_KINDS = {
     time: [lineChart, iso, 'Jan 2, 2024 | v: 2'],
-    linear: [scatterChart, (n: number) => day(n), 'v: 1,704,153,600,000, 2'],
+    linear: [scatterChart, (n: number) => day(n), 'v: 1704153600000, 2'],
     band: [barChart, iso, '2024-01-02 | v: 2'],
   } as const;
   const drawn = (chart: Loose, x: (n: number) => unknown, days: number[], more: object) => {

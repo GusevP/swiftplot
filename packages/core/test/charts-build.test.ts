@@ -1867,12 +1867,13 @@ test('lineChart x kinds: text is a band axis with a clamped nearest-category tit
   expect(titleAt(99.5)).toBe('c');
 
   const numeric = lineChart.spec({ data: [0, 5, 9].map(t => ({ t, v: t * 2 })) }).x!;
-  expect(numeric).toMatchObject({ label: 't', domain: 'nice' });
+  expect(numeric).toMatchObject({ label: 't', domain: ['nice', -Infinity] });
   expect(numeric).not.toHaveProperty('categories');
   expect(numeric).not.toHaveProperty('utc');
   const index = lineChart.spec({ data: [1, 2, 3] }).x!;
-  expect(index).toMatchObject({ label: '', domain: 'nice' });
-  expect(index).not.toHaveProperty('scale');
+  expect(index).toMatchObject({ label: '', domain: ['nice', -Infinity] });
+  expect(index).not.toHaveProperty('categories');
+  for (const x of [numeric, index]) expect(x.scale!(x, () => [0, 11])).toMatchObject({ lo: 0, hi: 11 });
 });
 
 test('lineChart over categories reads its values between columns as before its title took the column, on a log y too', () => {
