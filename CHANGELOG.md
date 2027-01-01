@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.26.0 - 2027-01-01
+
 ### Behaviour that changes
 
 - A prop given without the import it needs now throws, and names the line to add: `sync`, `loupe`, `navigator`, `onGeometry` and the `text` of a line or an area chart, on the charts from data and their `spec()`, `mount()`, `<Plot>`, `<BarePlot>` and the element. The chart was drawn without the feature, with one line on the console. So an update can throw too, and leaves the chart as it was; the element fires `swift-plot-error`, and React and Vue call `onError` and `@error`. Two copies of swiftplot on a page, one without the import, throw the same. A prop left out or `null` needs no import, nor does `false` for `loupe`, `navigator` and `text`, nor `onGeometry` on a chart without axes. On `mount()` and `<Plot>`, `loupe` or `navigator` beside a `loupe()` or a `navigator()` in `use` needs the import as well; leave out the prop, as the feature in `use` needs none.
