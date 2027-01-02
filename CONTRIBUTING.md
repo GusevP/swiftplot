@@ -42,7 +42,7 @@ The budget is in `site/scripts/size/budget.json`. `pnpm size` fails when an entr
 
 ## The size of a chart
 
-Each chart of `swiftplot/charts` has a budget in the same file, for a page that imports it alone, as do a line with a bar chart (`line-bar-charts`), every chart together (`all-charts`) and the three files of `dist/cdn/`. They are checked and lowered as `plot-line` is, but a change may raise one without the owner's approval: edit `budget.json` in the same commit and name the raise in the changelog. A new chart comes with its entry, `site/scripts/size/<kind>-chart.js`, its budget and its row in the README.
+Each chart of `swiftplot/charts` has a budget in the same file, for a page that imports it alone, as do a line with a bar chart (`line-bar-charts`), every chart together (`all-charts`) and the three files of `dist/cdn/`. They are checked and lowered as `plot-line` is, but a change may raise one without the owner's approval: edit `budget.json` in the same commit and update its row in the size table of the changelog. A new chart comes with its entry, `site/scripts/size/<kind>-chart.js`, its budget and its row in the README.
 
 An optional feature that most charts do not use and that costs more than about 1 KB gzipped gets an import of its own, as `swiftplot/loupe` is; a smaller one is built in. The import sets its entry in `packages/core/src/charts/registry.ts`, and is listed in `packages/core/src/all.ts`, so that `swiftplot/all` and the element's `swiftplot/element/all` have it, and among the `exports` and `sideEffects` of the package. The prop given without its import throws through `needs()`, whatever `use` holds; a feature given in `use` needs no import.
 
@@ -50,9 +50,20 @@ An optional feature that most charts do not use and that costs more than about 1
 
 A new mark that draws its rows on the axes says where to `swiftplot/geometry`, or its rows are no items there: `Mark.inputs` names the kind, the axis of the value and the columns (`value`, each row's own, and every one a box is made from), and `Mark.boxes` gives each row's box in device pixels, with the function the mark paints and answers the pointer by, so that the sums are in one place. `boxes` reads its arguments alone, as a geometry outlives its chart; a mark of kind `'dot'` needs none. One that WebGL draws lists in `gl.source` what its buffers are filled from, by which `geometry.transition` knows whether it changed. Add the mark to the test "acceptance: plot() of each mark with axes gives what each of its rows drew" in `packages/core/test/geometry.test.ts`, and a new kind to `GeometryKind`, the Interaction guide's table and `llms-full.txt`.
 
+## The changelog
+
+`CHANGELOG.md` is read by people who upgrade, and becomes the notes of the release. Add to the one text under `## Unreleased`, and rewrite what is there when your change touches it. The 0.27.0 entry is the model.
+
+- Open with two or three sentences on what the release is about.
+- `### Behaviour that changes`, `### Added` and `### Fixed` have one bullet per change a user can see: a bold lead that says what changed, then one to three short sentences, with a line of code where it helps.
+- The ways back to the last release go in one table under "Behaviour that changes", one row each, not in the bullets.
+- Leave out how it works inside and the rare cases: those belong in the guide and the JSDoc. An exception stays only if many users will meet it.
+- A fix to something that is itself unreleased gets no entry: correct the bullet of that change.
+- `### Sizes` has one table, the last release against now, one row per bundle whose budget changed. A later change updates the numbers in its row and adds no second list.
+
 ## Releasing
 
-Every package has the same version, and one release is one tag `vX.Y.Z`, one GitHub Release with the three tarballs and `SHA256SUMS`, and the three packages on npm with provenance. The changelog is `CHANGELOG.md`: work adds its entries under `## Unreleased`, written by hand. Two commands run on your machine, with your own `git` and `gh` logins; the build and the publish run in GitHub Actions (`.github/workflows/release.yml`):
+Every package has the same version, and one release is one tag `vX.Y.Z`, one GitHub Release with the three tarballs and `SHA256SUMS`, and the three packages on npm with provenance. The changelog is `CHANGELOG.md`: work adds its entries under `## Unreleased`, written by hand as [The changelog](#the-changelog) says. Two commands run on your machine, with your own `git` and `gh` logins; the build and the publish run in GitHub Actions (`.github/workflows/release.yml`):
 
 ```sh
 pnpm release:prepare <version | patch | minor | major>   # one local commit: versions and changelog
