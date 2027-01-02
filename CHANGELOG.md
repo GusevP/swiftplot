@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.27.0 - 2027-01-02
+
 ### Behaviour that changes
 
 - On `candlestickChart`, a candle whose close is below its open is orange-red, `#d9480f`, and the others cyan, `#0891b2`, on the light and the dark theme, where all had the first colour of the palette. Two CSS variables set them, `--swiftplot-color-up` and `--swiftplot-color-down`; `--swiftplot-color-1` no longer does. `colors` still gives the candles that rise its first colour, and now those that fall its second, which was not used. To have the colours of 0.26 back, give `down: '#0891b2'`, or the first of your `colors`; with an `up` of your own the same, not the colour of `up`. Where you set `--swiftplot-color-1`, set `--swiftplot-color-up` and `--swiftplot-color-down` to `var(--swiftplot-color-1)` in the same rule.
