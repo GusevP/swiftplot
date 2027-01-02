@@ -2846,6 +2846,8 @@
   },
   "limits": {
     "valid": [
+      { "chart": "area", "props": { "data": [1, 2], "text": { "show": "name" } } },
+      { "chart": "area", "props": { "data": [1, 2], "stack": false, "text": "name" } },
       {
         "chart": "line",
         "props": {
@@ -3302,6 +3304,14 @@
           "inner": 0.6,
           "center": { "value": "3", "caption": "all", "font": { "size": 0 } }
         }
+      },
+      "area text inside with no stack": {
+        "chart": "area",
+        "props": { "data": [1, 2], "text": { "at": "inside" } }
+      },
+      "area text inside with stack false": {
+        "chart": "area",
+        "props": { "data": [1, 2], "stack": false, "text": { "show": false, "at": "inside" } }
       },
       "a note with no text": { "chart": "line", "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1 }] } },
       "a note with a text of spaces": {

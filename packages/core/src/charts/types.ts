@@ -358,7 +358,7 @@ export type Base = {
   table?: boolean;
   /**
    * The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an
-   * area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with
+   * area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with
    * `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both. @default true
    */
   legend?: boolean | LegendOptions;
@@ -592,7 +592,7 @@ export type EndText = {
 export type InsideText = {
   /** What is written inside: the name alone. */
   show?: false | 'name' | readonly ['name'];
-  /** Writes each name inside its layer, where that is thickest, and leaves out one with no room; the legend stays. Needs `stack`. */
+  /** Writes each name inside its layer, where that is thickest, at least 6 px from the left and right edge of the plot, and leaves out one with no room; the legend stays. Needs `stack`. */
   at: 'inside';
   format?: never;
 };
@@ -603,8 +603,9 @@ type TextAtEnds<Inside = never> = {
    * Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an
    * object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others
    * has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then
-   * ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text`
-   * imported once in the app. @default false
+   * ends at the last x of all series, hidden ones too, whatever its `fit`. `{ show: 'name', at: 'inside' }`, only on an
+   * area chart with `stack`, writes each name inside its layer instead, and the legend and the x axis stay as without
+   * `text`. Anything else throws. Needs `swiftplot/text` imported once in the app. @default false
    */
   text?: boolean | EndPart | readonly EndPart[] | EndText | Inside;
 };

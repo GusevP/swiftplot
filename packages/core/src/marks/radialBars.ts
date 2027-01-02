@@ -123,6 +123,10 @@ export function radialBars(o: RadialBarsOptions): Mark {
         const far = (reach(i)[0] + reach(i)[1]) / 2;
         return [cx + Math.cos(angle) * far, cy + Math.sin(angle) * far] as const;
       };
+      const at = (row: number, distance: number) => {
+        const [x, y] = anchor(row);
+        return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row, color: shade(row) };
+      };
       return {
         labels: [...names.values()],
         annotate,
@@ -142,20 +146,12 @@ export function radialBars(o: RadialBarsOptions): Mark {
           const row = Math.floor((outer - Math.hypot(dx, dy)) / (thick || 1));
           if (!(row >= 0 && row < n) || !round[row] || !thick) return null;
           if (Math.hypot(dx, dy) < reach(row)[0] || turnAt(dx, dy) >= round[row]!) return null;
-          const [x, y] = anchor(row);
-          return { x: (x - left) / width, y: 1 - (y - top) / height, distance: max, row };
+          return at(row, max);
         },
         row(i) {
           if (!(i >= 0 && i < n) || !round[i] || !thick) return null;
           const [x, y] = anchor(i);
-          return {
-            x: (x - left) / width,
-            y: 1 - (y - top) / height,
-            distance: 0,
-            row: i,
-            px: x / dpr,
-            py: y / dpr,
-          };
+          return { ...at(i, 0), px: x / dpr, py: y / dpr };
         },
       };
     },

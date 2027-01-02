@@ -105,7 +105,10 @@ const made = (props: object) => {
   return { el, c, chart: () => internalsOf(c as never) };
 };
 
-/** How thick each layer is over any `wide` px of the plot, read from the pixels, and the thickest of them. */
+/** The px a name keeps to the left and the right edge of the plot. */
+const GAP = 6;
+
+/** How thick each layer is over any `wide` px where a name can stand, read from the pixels, and the thickest of them. */
 const thickest = (el: HTMLElement, c: Easy, id: string, wide: number) => {
   const chart = internalsOf(c as never);
   const k = chart.marks().find(m => m.label === id && m.type === 'area')!;
@@ -114,7 +117,8 @@ const thickest = (el: HTMLElement, c: Easy, id: string, wide: number) => {
   const m = chart.margin();
   const { width, height } = chart.size();
   const runs: [number, number][] = [];
-  for (let x = Math.ceil(m.left); x < Math.floor(width - m.right); x++) {
+  const first = m.left + GAP;
+  for (let x = Math.ceil(first); x < Math.floor(width - m.right - GAP); x++) {
     let [from, to, best] = [Math.ceil(m.top), 0, [0, 0] as [number, number]];
     for (let y = Math.ceil(m.top); y <= height - m.bottom; y++) {
       const on = y < height - m.bottom && own.every((v, i) => Math.abs(v - at(x, y)[i]!) < 3);
@@ -135,7 +139,7 @@ const thickest = (el: HTMLElement, c: Easy, id: string, wide: number) => {
     const [t, b] = over(i, wide);
     most = Math.max(most, b - t);
   }
-  return { most, over: (l: number, r: number) => over(Math.floor(l - m.left), Math.ceil(r) - Math.floor(l)) };
+  return { most, over: (l: number, r: number) => over(Math.floor(l - first), Math.ceil(r) - Math.floor(l)) };
 };
 
 const widthOf = (text: string) => {
@@ -189,6 +193,14 @@ test.each([
   },
 );
 
+test.each([780, 375, 320])(
+  'at %i px wide each source of electricity has its name where its layer has the room, and no other',
+  width => {
+    const { el, c } = made({ ...ELECTRICITY, width, height: 340 });
+    expect(checked(el, c)).not.toEqual([]);
+  },
+);
+
 test('a layer is named with the room of its text and 2 px above and below, and 4 px more where it was not named before', () => {
   // The plot is 200 px high for a y of 0 to 100.
   const margin = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -220,6 +232,58 @@ test('a layer is named with the room of its text and 2 px above and below, and 4
   ] as const) {
     c.update(of(a));
     expect(texts(el), String(a)).toEqual(has ? ['a'] : []);
+  }
+});
+
+const BARE = { top: 0, right: 0, bottom: 0, left: 0 };
+test('a name keeps 6 px to the left and the right edge of the plot, as a new one and in a zoom', () => {
+  const ends = layers({ first: [60, 30, 2, 2, 2], last: [2, 2, 2, 30, 60] });
+  const beside = (el: HTMLElement, id: string) => {
+    const box = boxIn(el, nameOf(el, id)!);
+    return [box.left, box.right] as const;
+  };
+  for (const curve of ['smooth', 'linear', 'step'])
+    for (const margin of [BARE, { ...BARE, left: 40, right: 20 }])
+      for (const turned of [false, true]) {
+        const { el, c, chart } = made({
+          ...ends,
+          curve,
+          margin,
+          legend: false,
+          xAxis: turned ? { domain: [4, 0] } : undefined,
+        });
+        const [l, r] = turned ? ['last', 'first'] : ['first', 'last'];
+        const said = `${curve} ${turned}`;
+        if (curve !== 'step') {
+          expect(beside(el, l!)[0], said).toBeCloseTo(margin.left + GAP, 0);
+          expect(beside(el, r!)[1], said).toBeCloseTo(600 - margin.right - GAP, 0);
+        }
+        checked(el, c);
+        if (turned) continue;
+        for (const from of [0.1, 0.2, 0.3]) {
+          c.update({ view: { x: [from, 4 - from] } });
+          for (const e of namesIn(el)) {
+            const box = boxIn(el, e);
+            expect(box.left, said).toBeGreaterThan(chart().margin().left + GAP - 0.1);
+            expect(box.right, said).toBeLessThan(600 - margin.right - GAP + 0.1);
+          }
+          expect(texts(el), said).toEqual(['first', 'last']);
+        }
+      }
+});
+
+test('a name in an even layer that starts or ends inside the plot is in the middle of that layer', () => {
+  for (const [domain, from, to] of [
+    [[-2, 2], 300, 600],
+    [[0, 4], 0, 300],
+    [[-0.02, 2], 6, 600],
+  ] as const) {
+    const even = layers({ a: [9, 9, 9], b: [9, 9, 9] });
+    const { el } = made({ ...even, legend: false, margin: BARE, xAxis: { domain } });
+    for (const id of ['a', 'b']) {
+      const box = boxIn(el, nameOf(el, id)!);
+      expect((box.left + box.right) / 2, String(domain)).toBeCloseTo((from + to) / 2, 0);
+    }
   }
 });
 
@@ -467,7 +531,7 @@ test('a step hardly wider than its name has it wherever it starts, and a thicker
     x: 'x',
     y: ['Plateau'],
   });
-  for (const at of [0, 101, 101.5, 102.3, 103, 104.7, 298 - wide])
+  for (const at of [GAP, 101, 101.5, 102.3, 103, 104.7, 298 - GAP - wide])
     for (const rest of [0, 30]) {
       const { el } = made(of(at, at + wide + 2, rest));
       const e = nameOf(el, 'Plateau');
@@ -479,7 +543,7 @@ test('a step hardly wider than its name has it wherever it starts, and a thicker
   expect(texts(made(of(101, 100.5 + wide, 0)).el)).toEqual([]);
 });
 
-test('a name as wide as the plot has its place, one wider none, and a label of nothing is no name', () => {
+test('a name as wide as the plot less its 6 px at each side has its place, one wider none, and a label of nothing is no name', () => {
   const at = (label: string, width: number) =>
     texts(
       made({
@@ -492,8 +556,8 @@ test('a name as wide as the plot has its place, one wider none, and a label of n
   const { chart } = made({});
   const font = chart().font('legend');
   const wide = font.in(font.family).width('Renewables');
-  expect(at('Renewables', Math.ceil(wide) + 1)).toEqual(['Renewables']);
-  expect(at('Renewables', Math.floor(wide) - 1)).toEqual([]);
+  expect(at('Renewables', Math.ceil(wide) + 2 * GAP + 1)).toEqual(['Renewables']);
+  expect(at('Renewables', Math.floor(wide) + 2 * GAP - 1)).toEqual([]);
 });
 
 test('rows closer than a pixel, a value that is missing and an axis turned round are read as they are drawn', () => {
@@ -539,7 +603,7 @@ test.each([
       const before = chart().xPx(was.get(id) ?? NaN);
       const now = (box.left + box.right) / 2;
       const half = (box.right - box.left) / 2;
-      if (before - half > left && before + half < width - chart().margin().right)
+      if (before - half > left + GAP && before + half < width - chart().margin().right - GAP)
         expect(now, `${id} at ${i}`).toBeCloseTo(before, 0);
       was.set(id, chart().xValue(now));
     }

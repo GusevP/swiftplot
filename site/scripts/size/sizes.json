@@ -5,7 +5,7 @@
   "box-plot-chart": 57.7,
   "candlestick-chart": 58.3,
   "combo-chart": 88.2,
-  "element-all": 150.4,
+  "element-all": 150.5,
   "element-line": 82.9,
   "funnel-chart": 52.9,
   "geometry": 86.5,
@@ -16,7 +16,7 @@
   "line-chart": 81.1,
   "line-navigator": 85.4,
   "line-notes": 89.8,
-  "line-text": 87.8,
+  "line-text": 87.9,
   "pie-chart": 54,
   "plot-line-features": 26.4,
   "plot-line": 14.4,
@@ -33,7 +33,7 @@
   "vue-bare-plot": 37.2,
   "vue-line-chart": 84.2,
   "vue-plot": 43.9,
-  "cdn/swiftplot.charts.global.js": 157.1,
+  "cdn/swiftplot.charts.global.js": 157.2,
   "cdn/swiftplot.charts.js": 157.1,
   "cdn/swiftplot.js": 105.5
 }

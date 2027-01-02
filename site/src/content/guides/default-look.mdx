@@ -96,8 +96,8 @@ other charts need no import. See it on [five lines](/examples/line-names) and on
   names stay as long as they fit; once they have given way, they stay away until the size, the series or an option
   changes.
 - **Inside stacked areas.** `text: { show: 'name', at: 'inside' }` on an `areaChart` with `stack: true` writes each name
-  inside its layer, where that is thickest. A layer with no room has no name, so the legend stays, unless `legend` is
-  `false`. [Names and a note on stacked areas](/examples/area-notes) has them.
+  inside its layer, where that is thickest, at least 6 px from the left and right edge of the plot. A layer with no room
+  has no name, so the legend stays, unless `legend` is `false`. [Names and a note on stacked areas](/examples/area-notes) has them.
 - **A series that ends early** has its name on the right with the others, and a dashed line to its real end.
 - **Words of your own** at a point, such as an event or a peak, are [notes](/guides/marks-and-plot#notes-text-at-a-point).
 - **Zoomed in**, the value is the last one in view, or a dash where the series has none there.

@@ -16,6 +16,9 @@ import { picturing } from './unprinted.js';
  */
 const [PAD, MORE, STEP, LEAST] = [2, 4, 4, 1 / 16];
 
+/** The least px from a name to the left and the right edge of the plot. */
+const GAP = 6;
+
 /** The device px from zero past which a canvas, which keeps them as float32, no longer draws a shape as it is. */
 const FAR = 1e30;
 
@@ -180,7 +183,7 @@ const clearOver = (
 /**
  * Writes the name of each stacked area inside its layer, where that is thickest over the whole width of the name, by the
  * layout alone and never by a frame of an animation. A name keeps its place on x while it fits there, moved along only to
- * stay in the plot; one that fits nowhere, clear of the labels, is left out.
+ * stay in the plot and clear of its edges; one that fits nowhere, clear of the labels, is left out.
  */
 export const insideNames: Feature = chart => {
   const { doc, root } = chart;
@@ -246,14 +249,18 @@ export const insideNames: Feature = chart => {
     const placing = ({ k, wide, over }: Name) => {
       const [x] = k.channels.x;
       const ends = [chart.xPx(x[0]!), chart.xPx(x[x.length - 1]!)];
-      const from = Math.max(m.left, Math.min(...ends));
-      const to = Math.min(width - m.right, Math.max(...ends));
+      const left = Math.max(m.left, Math.min(...ends));
+      const right = Math.min(width - m.right, Math.max(...ends));
+      const from = Math.max(left, m.left + GAP);
+      const to = Math.min(right, width - m.right - GAP);
+      // The middle of what is in view of the layer, as near as a name can stand to it.
+      const middle = Math.min(Math.max((left + right - wide) / 2, from), to - wide);
       const on = chart.yAxis(k);
       // How far from a row it can be drawn, as the rows on one device pixel are drawn on one x.
       const beside = ((k.options as AreaOptions).curve === 'step' ? 0.5 : 1) / laid.density;
       const inPlot = (l: number, r: number) => {
-        const at = Math.max(from, l);
-        return [at, Math.max(0, Math.min(to, r) - at)] as const;
+        const at = Math.max(left, l);
+        return [at, Math.max(0, Math.min(right, r) - at)] as const;
       };
       const scale = Math.abs(laid.axes.find(a => a[0] === on)![4]);
       const roomIn = ([low, top, walls]: Span, more: number) => {
@@ -285,7 +292,7 @@ export const insideNames: Feature = chart => {
       /** What is clear under a name from l on, where `span` is under it, with what is drawn beside it. */
       const widened = (l: number, span: Span, more: number) =>
         both(both(span, part(more, l - beside, l)), part(more, l + wide, l + wide + beside));
-      return { from, to, beside, roomIn, boxAt, clear, part, widened };
+      return { from, to, middle, beside, roomIn, boxAt, clear, part, widened };
     };
     const free = (box: Rect) => !taken.some(b => meets(b, box));
     const put = ({ id }: Name, box: Rect) => {
@@ -305,7 +312,7 @@ export const insideNames: Feature = chart => {
     for (const name of names) {
       const { id, wide } = name;
       if (found.has(id)) continue;
-      const { from, to, beside, roomIn, boxAt, clear, part, widened } = placing(name);
+      const { from, to, middle, beside, roomIn, boxAt, clear, part, widened } = placing(name);
       if (!(to - from >= wide)) continue;
       const n = Math.ceil(wide / STEP);
       const step = wide / n;
@@ -316,7 +323,7 @@ export const insideNames: Feature = chart => {
       let best: ReturnType<typeof boxAt>;
       let most = -Infinity;
       // Of places as thick as each other, the one nearest the middle.
-      const worth = (l: number, thick = -Infinity) => thick - 1e-6 * Math.abs(2 * l + wide - from - to);
+      const worth = (l: number, thick = -Infinity) => thick - 2e-6 * Math.abs(l - middle);
       const tried = (l: number, span: Span) => {
         const box = boxAt(l, span, MORE);
         if (box && worth(l, box.thick) > most && free(box)) [best, most] = [box, worth(l, box.thick)];
@@ -326,7 +333,7 @@ export const insideNames: Feature = chart => {
         if (worth(l, roomIn(span, MORE)?.thick) > most) tried(l, widened(l, span, MORE));
       };
       for (let i = 0; i + n <= all; i++) whole(start + i * step, over(i, i + n));
-      for (const l of [from, (from + to - wide) / 2, to - wide]) whole(l, part(MORE, l, l + wide));
+      for (const l of [from, middle, to - wide]) whole(l, part(MORE, l, l + wide));
 
       // Between two of those, a name has no more room than what all the starts there cover leaves it, so a range is halved
       // for as long as that is enough for a name, or for one a pixel thicker than the best.

@@ -342,7 +342,7 @@ export function arcs(o: ArcsOptions): Mark {
         }
       const at = (row: number, distance: number) => {
         const [x, y] = anchor(row);
-        return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row };
+        return { x: (x - left) / width, y: 1 - (y - top) / height, distance, row, color: shade(row) };
       };
       const anchor = (i: number) => anchorOn(i, cx, cy, outer);
       const inked = inkOn(ctx, theme.surface);

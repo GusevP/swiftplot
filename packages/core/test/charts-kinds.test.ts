@@ -1241,6 +1241,16 @@ test('a spec() with rules given again is no new layout, on a linear and on a log
   }
 });
 
+test("a rule past the last x of an axis of numbers is not drawn, and is with xAxis.domain 'nice'", () => {
+  const el = host();
+  const data = [0, 20, 51].map(x => ({ x, v: x }));
+  const c = lineChart(el, { ...BOX, width: 400, data, x: 'x', y: 'v', rules: [{ x: 55 }] });
+  expect([internalsOf(c).domain().x[1], rulesOf(el), edgeTexts(el)]).toEqual([51, [], []]);
+  c.update({ xAxis: { domain: 'nice' } });
+  expect(internalsOf(c).domain().x[1]).toBeGreaterThan(55);
+  expect(rulesOf(el)).toHaveLength(1);
+});
+
 test('a rule makes no room and has no text at the edge until its axis has a value', () => {
   const rules = [{ y: 1.5 }, { y: 80, text: 'Target' }];
   const el = host();
@@ -2748,6 +2758,35 @@ test.each(partCharts)(
     c.update({ color: r => (r.part === 'b' ? PURE : null) });
     expect(swatches()).toEqual(['rgb(255, 0, 0)', 'rgb(0, 255, 0)']);
     expect(c.chart).toBe(core);
+  },
+);
+
+test.each(partCharts)(
+  'the tooltip of %s with no names has the colour of the part, by the pointer and by the keys',
+  async (_, chart) => {
+    for (const props of [
+      {
+        data: [
+          { n: 4, ink: RED },
+          { n: 3, ink: BLUE },
+        ],
+        color: 'ink',
+      },
+      { data: [4, 3], colors: [RED, BLUE] },
+    ]) {
+      const el = host();
+      const c = chart(el, { ...props, width: 300, height: 300, animate: false } as never);
+      const inner = internalsOf(c);
+      const { px, py } = inner.row(inner.marks()[0]!, 1)!;
+      hover(el, px, py);
+      expect(tipColors(el)).toEqual(['rgb(0, 0, 255)']);
+      groupOf(el).focus();
+      await keys('{Home}');
+      expect(tipColors(el)).toEqual(['rgb(255, 0, 0)']);
+      await keys('{End}');
+      expect(tipColors(el)).toEqual(['rgb(0, 0, 255)']);
+      (document.activeElement as HTMLElement).blur();
+    }
   },
 );
 

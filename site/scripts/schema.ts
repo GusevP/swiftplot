@@ -70,6 +70,14 @@ const BETWEEN: Record<string, Schema> = {
     then: notesWith('y'),
     else: notesWith('x'),
   },
+  area: {
+    if: {
+      properties: { text: { type: 'object', properties: { at: {} }, required: ['at'] } },
+      required: ['text'],
+    },
+    // oxlint-disable-next-line unicorn/no-thenable -- a keyword of JSON Schema
+    then: { properties: { stack: { const: true } }, required: ['stack'] },
+  },
 };
 
 const src = fileURLToPath(new URL('../../packages/core/src/', import.meta.url));

@@ -948,7 +948,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -2141,7 +2141,7 @@
           ]
         },
         "text": {
-          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
+          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. `{ show: 'name', at: 'inside' }`, only on an area chart with `stack`, writes each name inside its layer instead, and the legend and the x axis stay as without `text`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
           "anyOf": [
             {
               "enum": ["name", "value"]
@@ -3952,7 +3952,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -5065,7 +5065,7 @@
           ]
         },
         "text": {
-          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
+          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. `{ show: 'name', at: 'inside' }`, only on an area chart with `stack`, writes each name inside its layer instead, and the legend and the x axis stay as without `text`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
           "anyOf": [
             {
               "enum": ["name", "value"]
@@ -5212,7 +5212,7 @@
                   ]
                 },
                 "at": {
-                  "description": "Writes each name inside its layer, where that is thickest, and leaves out one with no room; the legend stays. Needs `stack`.",
+                  "description": "Writes each name inside its layer, where that is thickest, at least 6 px from the left and right edge of the plot, and leaves out one with no room; the legend stays. Needs `stack`.",
                   "const": "inside"
                 }
               },
@@ -5246,6 +5246,26 @@
           "description": "Draws each series as its running total in x order, a missing value adding zero, before stack lays them on each other; the tooltip gives the total and then the row's own value.",
           "type": "boolean"
         }
+      },
+      "if": {
+        "properties": {
+          "text": {
+            "type": "object",
+            "properties": {
+              "at": {}
+            },
+            "required": ["at"]
+          }
+        },
+        "required": ["text"]
+      },
+      "then": {
+        "properties": {
+          "stack": {
+            "const": true
+          }
+        },
+        "required": ["stack"]
       },
       "anyOf": [
         {
@@ -6793,7 +6813,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -9854,7 +9874,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -11912,7 +11932,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -12520,7 +12540,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -13014,7 +13034,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -13485,7 +13505,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -15036,7 +15056,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -15879,7 +15899,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -17475,7 +17495,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -19575,7 +19595,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"

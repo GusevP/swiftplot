@@ -2798,6 +2798,19 @@ test('bin counts values into equal bins, the largest value included', () => {
 });
 
 const edgesOf = ({ x1, x2 }: ReturnType<typeof bin>) => [...x1.subarray(0, 1), ...x2];
+
+test('bin with the number of bins it had up to 0.26 has equal parts from the least value to the greatest', () => {
+  const old = (values: number[]) => {
+    const n = values.filter(Number.isFinite).length;
+    return bin(values, Math.ceil(Math.log2(n || 1)) + 1);
+  };
+  const bins = old([1, 2, 2, 3, NaN, 9, 5, Infinity]);
+  expect(edgesOf(bins)).toEqual([1, 3, 5, 7, 9]);
+  expect([...bins.y2]).toEqual([3, 1, 1, 1]);
+  expect(edgesOf(old([4, 4.5]))).toEqual([4, 4.25, 4.5]);
+  expect(edgesOf(old([3]))).toEqual([1.5, 4.5]);
+  expect(edgesOf(old([]))).toEqual([0, 1]);
+});
 const multiplesOf = (step: number, n: number) => Array.from({ length: n + 1 }, (_, i) => i * step);
 const from = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
 
