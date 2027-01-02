@@ -23,7 +23,7 @@ const weeks = [
   { week: 8, visits: 640, signups: 58 },
 ];
 
-const spec: Spec = { chart: 'line', props: { data: weeks, x: 'week', y: ['visits', 'signups'] } };
+const spec: Spec = { chart: 'line', props: { data: weeks } };
 
 export function Chart() {
   return <swift-plot spec={spec} style={{ display: 'block', height: 320 }} />;

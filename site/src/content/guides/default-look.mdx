@@ -20,6 +20,20 @@ A chart made with its data alone is already styled, so a prop is needed only to 
 - **The tooltip** of a line, area or combo chart reads the row nearest the pointer, or with `curve: 'step'` the row
   whose step is under it, unless a combo has bars. A dot marks each line there, and a date title is written as
   "Nov 6, 2026". Every tooltip's box has round corners, a hairline and a soft shadow.
+- **The x axis** of a line or an area chart, or of a combo with no bars, ends at its last value, of numbers as of dates;
+  `xAxis: { domain: 'nice' }` runs numbers on to a round one. A number x is written as on its ticks, `1950` with no comma,
+  in the tooltip and the table too; `xAxis.valueFormat` writes it otherwise.
+- **The ticks** of an axis whose values are all whole numbers stand at whole numbers: 0, 1, 2 and 3 for a count up to 3.
+  `integer: false` on the axis lets them stand at halves too.
+- **A rule** off the data, such as a target, widens the axis of values to at most twice its span; one further off is
+  written at the edge of the plot, `Target 1,000 ↑`. A `domain` on the axis keeps its ends.
+- **The legend** comes with two or more series or parts. A funnel, radial bars and a pie with `text: 'outside'` have none
+  while every part's name fits on the chart; `legend: true` keeps it.
+- **A histogram** with no `bins` picks them by the spread of the values, at most 50, with edges at round values such as 0,
+  20 and 40. `bins` takes another number of equal parts, or a list of edges.
+- **Candles** that close below their open are orange-red, `#d9480f`, and the others cyan, `#0891b2`, on both themes and
+  whatever the series colours are; a line drawn over them in amber or pink is hard to tell from the orange. `up` and
+  `down` set each, and `down` in the colour of `up` makes them all alike.
 - **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
   between cells of 8 px or more.
 
@@ -37,12 +51,14 @@ Each part is a prop of the charts that have it, or a CSS variable read at the ch
 | The tint under a line              | `fill`: `true`, `false` or a `gradient()`                             | on for one series                          |
 | Dots on the rows                   | `points`                                                              | none                                       |
 | Names at the ends of lines         | `text`, with an import ([below](#names-at-the-ends-of-lines))         | the legend names the series                |
+| The legend                         | `legend`: `true`, `false` or its options                              | on, unless names take its place            |
 | The line and dots read             | `crosshair: false` takes both away                                    | shown                                      |
 | Bar corners                        | `radius`, px                                                          | 4                                          |
 | Bar width                          | `maxBarWidth`, px                                                     | no cap                                     |
 | Grid lines                         | `grid`: `true`, `false`, `'x'`, `'y'`, `'both'`                       | the value axis' lines                      |
 | Axes                               | `xAxis: false`, `yAxis: false`                                        | shown                                      |
 | Series colours                     | `colors`, `--swiftplot-color-1` to `-8`                               | `palette`, `paletteDark` on the dark theme |
+| Candles                            | `up`, `down`, `--swiftplot-color-up`, `--swiftplot-color-down`        | `#0891b2` and `#d9480f`                    |
 | Text, grid and the box             | `theme`, `--swiftplot-text`, `-muted`, `-grid`, `-surface`, `-border` | `'auto'`, light or dark                    |
 | Fonts                              | `font`, `--swiftplot-font-*` and a variable per kind of text          | 12 px at 400 in the page's family          |
 | The others while one is pointed at | `dim`                                                                 | 0.3                                        |
@@ -81,11 +97,14 @@ other charts need no import. See it on [five lines](/examples/line-names) and on
   phone. No name is left out or shortened. A value too long for the room is cut, but the name beside it never is. The
   names stay as long as they fit; once they have given way, they stay away until the size, the series or an option
   changes.
+- **Inside stacked areas.** `text: { show: 'name', at: 'inside' }` on an `areaChart` with `stack: true` writes each name
+  inside its layer, where that is thickest, at least 6 px from the left and right edge of the plot. A layer with no room
+  has no name, so the legend stays, unless `legend` is `false`. [Names and a note on stacked areas](/examples/area-notes) has them.
 - **A series that ends early** has its name on the right with the others, and a dashed line to its real end.
 - **Words of your own** at a point, such as an event or a peak, are [notes](/guides/marks-and-plot#notes-text-at-a-point).
 - **Zoomed in**, the value is the last one in view, or a dash where the series has none there.
-- **The end of the x axis.** With `text` an axis of numbers ends at the last x of the data, not at the next round number,
-  so the lines reach their names. A `domain` in `xAxis` wins. An axis of dates ends at its data anyway.
+- **The end of the x axis.** An axis of numbers ends at the last value shown, with or without `text`; with it, at the last
+  x of hidden series too, so the names hold still. A `domain` in `xAxis` wins.
 - **Two charts, one above the other.** Each gives its names the room they need, so their plots can differ in width. To
   line them up give both the same `xAxis.domain` and the same `margin`, such as `margin: { left: 48, right: 140 }`. The
   names then have to fit in that `right`, or the legend shows; on a chart with a second y axis a `right` of your own

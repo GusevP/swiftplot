@@ -6,6 +6,7 @@ import { kinds, text } from '../src/codegen/tokens';
 import { example, type EasyExample, type Example } from '../src/examples/define';
 import { byWeek } from '../src/examples/data/hourly';
 import { examples } from '../src/examples/index';
+import { scriptedCode } from '../src/examples/scripted/code';
 import { reference } from '../src/reference/index';
 import { easyCombo, easyData, easyLine, easyLive, easyTree } from './plot-definitions';
 import tokens from '../src/styles/tokens.css?raw';
@@ -68,6 +69,28 @@ test('css-defaults has the same CSS in each framework, none of it for the page o
   expect(sheets).toEqual(Array(3).fill(sheets[0]));
   const selectors = sheets[0]!.match(/^\S.*(?= \{$)/gm)!;
   expect(selectors).toEqual(['.charts', '.charts .brand']);
+});
+
+test('a hand-written example names x and y only where they are not guessed or its own code goes by them, alike in each framework', () => {
+  const named = (source: string) =>
+    [...source.matchAll(/(?<![\w.])([xy])(?:: (?=['[])|=(?=["{]))/g)].map(([, field]) => field);
+  const easy = Object.entries(scriptedCode).filter(([, { js }]) => js.includes("'swiftplot/charts'"));
+  const found = easy.flatMap(([id, files]) => {
+    const each = [files.js, files.react, files.vue].map(named);
+    expect(each, id).toEqual(Array(3).fill(each[0]));
+    return each[0]!.length ? [[id, each[0]]] : [];
+  });
+  expect(Object.fromEntries(found)).toEqual({
+    'bar-drill-down': ['y'],
+    'bar-geometry': ['y'],
+    'card-and-loupe': ['x'],
+    'click-pin': ['y'],
+    'line-hit': ['y'],
+    'linked-crosshairs': ['y', 'y'],
+    'linked-line-bars': ['y', 'y'],
+    'overlay-tooltip': ['x', 'y'],
+    'own-design': ['y', 'y'],
+  });
 });
 
 describe('line-zoom', () => {
@@ -423,21 +446,17 @@ import rows from './traffic.json';
       expect.stringContaining('<PieChart data={rows} inner={0.6} text={false} />'),
       expect.stringContaining('<PieChart :data="rows" :inner="0.6" :text="false" />'),
     ]);
-    expect(print('funnel')[1]).toContain('<FunnelChart data={rows} legend={false} />');
+    expect(print('funnel')[1]).toContain('<FunnelChart data={rows} />');
     expect(print('funnel', { fill: true })).toEqual([
       expect.stringContaining("    fill: gradient('#0891b2', '#9333ea'),\n"),
-      expect.stringContaining(
-        "<FunnelChart data={rows} legend={false} fill={gradient('#0891b2', '#9333ea')} />",
-      ),
-      expect.stringContaining(
-        `<FunnelChart :data="rows" :legend="false" :fill="gradient('#0891b2', '#9333ea')" />`,
-      ),
+      expect.stringContaining("<FunnelChart data={rows} fill={gradient('#0891b2', '#9333ea')} />"),
+      expect.stringContaining(`<FunnelChart :data="rows" :fill="gradient('#0891b2', '#9333ea')" />`),
     ]);
-    expect(print('radial-bars')[1]).toContain('<RadialBarChart data={rows} max={100} legend={false} />');
+    expect(print('radial-bars')[1]).toContain('<RadialBarChart data={rows} max={100} />');
     expect(print('radial-bars', { sweep: true })).toEqual([
-      expect.stringContaining('    max: 100,\n    legend: false,\n    sweep: 0.35,\n'),
-      expect.stringContaining('<RadialBarChart data={rows} max={100} legend={false} sweep={0.35} />'),
-      expect.stringContaining('<RadialBarChart :data="rows" :max="100" :legend="false" :sweep="0.35" />'),
+      expect.stringContaining('    max: 100,\n    sweep: 0.35,\n'),
+      expect.stringContaining('<RadialBarChart data={rows} max={100} sweep={0.35} />'),
+      expect.stringContaining('<RadialBarChart :data="rows" :max="100" :sweep="0.35" />'),
     ]);
   });
 
@@ -491,7 +510,6 @@ if (el) {
     x: 'hour',
     y: 'day',
     xAxis: { label: 'Hour' },
-    yAxis: { label: '' },
     locale: locale,
   });
 }
@@ -505,10 +523,10 @@ const byWeek: (data: typeof rows, locale: string) => typeof rows = ${byWeek.sour
     expect(print('heatmap', { locale: 'ar-EG' })).toEqual([
       expect.stringContaining(`const locale = 'ar-EG';`),
       expect.stringContaining(
-        `<HeatmapChart data={byWeek(rows, locale)} x="hour" y="day" xAxis={{ label: 'Hour' }} yAxis={{ label: '' }} locale={locale} />`,
+        `<HeatmapChart data={byWeek(rows, locale)} x="hour" y="day" xAxis={{ label: 'Hour' }} locale={locale} />`,
       ),
       expect.stringContaining(
-        `<HeatmapChart :data="byWeek(rows, locale)" x="hour" y="day" :xAxis="{ label: 'Hour' }" :yAxis="{ label: '' }" :locale="locale" />`,
+        `<HeatmapChart :data="byWeek(rows, locale)" x="hour" y="day" :xAxis="{ label: 'Hour' }" :locale="locale" />`,
       ),
     ]);
     expect(print('heatmap-colours')[0]).toContain("const locale = 'en-US';");
@@ -534,12 +552,11 @@ if (el) {
     data: rows,
     xAxis: { label: 'Load time (ms)' },
     colors: ['#2563eb'],
-    bins: 20,
   });
 }
 `,
-      expect.stringContaining('bins={20}'),
-      expect.stringContaining(':bins="20"'),
+      expect.not.stringContaining('bins'),
+      expect.not.stringContaining('bins'),
     ]);
     expect(print('histogram', { bins: '40' })[0]).toContain('    bins: 40,\n');
     expect(print('histogram', { bins: 'every 100 ms' })[0]).toMatch(/ticks: [^]*bins: /);
@@ -554,8 +571,6 @@ const el = document.getElementById('chart');
 if (el) {
   boxPlotChart(el, {
     data: rows,
-    xAxis: { label: '' },
-    yAxis: { label: '' },
     colors: ['#2563eb'],
   });
 }
@@ -585,19 +600,17 @@ const el = document.getElementById('chart');
 if (el) {
   candlestickChart(el, {
     data: rows,
-    xAxis: { label: '' },
-    colors: ['#0891b2'],
-    down: '#9333ea',
   });
 }
 `,
-      expect.stringContaining('down="#9333ea"'),
-      expect.stringContaining('down="#9333ea"'),
+      expect.stringContaining('<CandlestickChart data={rows} />'),
+      expect.stringContaining('<CandlestickChart :data="rows" />'),
     ]);
-    for (const source of print('candlesticks', { down: false })) {
-      expect(source).toContain('#0891b2');
-      expect(source).not.toContain('down');
-    }
+    expect(print('candlesticks', { down: false })).toEqual([
+      expect.stringContaining("    up: '#0891b2',\n    down: '#0891b2',\n"),
+      expect.stringContaining('down="#0891b2"'),
+      expect.stringContaining('down="#0891b2"'),
+    ]);
 
     expect(print('sankey')).toEqual([
       `import { sankeyChart } from 'swiftplot/charts';
@@ -664,8 +677,6 @@ if (el) {
     x: 'dose',
     errorBars: { low: 'low', high: 'high' },
     xAxis: { label: 'Caffeine' },
-    yAxis: { label: '' },
-    colors: ['#0891b2'],
   });
 }
 `,
@@ -687,7 +698,6 @@ if (el) {
     alpha: 0.7,
     xAxis: { label: 'Seats' },
     yAxis: { label: 'Cups a day' },
-    colors: ['#0891b2'],
   });
 }
 `,
@@ -701,7 +711,7 @@ if (el) {
     ]);
   });
 
-  test('grouped bars infer their fields from the wide rows, and Colour by category switches to long rows with x, y and series', () => {
+  test('grouped bars infer their fields from the wide rows, and Colour by category switches to long rows with series', () => {
     const e = examples.get('bar-grouped') as EasyExample;
     const print = (state = {}) =>
       (['js', 'react', 'vue'] as const).map(fw => text(code(fw, e, state, defaults(reference.barChart))));
@@ -740,20 +750,14 @@ if (el) {
       { quarter: 'Q4', region: 'South', sales: 32 },
       { quarter: 'Q4', region: 'West', sales: 40 },
     ],
-    x: 'quarter',
-    y: 'sales',
     series: 'region',
     color: r => (r.quarter === 'Q4' ? '#d97706' : null),
     colors: ['#0891b2', '#2563eb', '#9333ea'],
   });
 }
 `);
-    expect(react).toContain(
-      `  ]} x="quarter" y="sales" series="region" color={r => (r.quarter === 'Q4' ? '#d97706' : null)} `,
-    );
-    expect(vue).toContain(
-      `  ]" x="quarter" y="sales" series="region" :color="r => (r.quarter === 'Q4' ? '#d97706' : null)" `,
-    );
+    expect(react).toContain(`  ]} series="region" color={r => (r.quarter === 'Q4' ? '#d97706' : null)} `);
+    expect(vue).toContain(`  ]" series="region" :color="r => (r.quarter === 'Q4' ? '#d97706' : null)" `);
     for (const source of [react, vue]) expect(source).not.toContain('sales.json');
   });
 
@@ -774,7 +778,6 @@ if (el) {
     data: rows,
     lines: 'temperature',
     y2Bars: 'rain',
-    xAxis: { label: '' },
     yAxis: { label: 'Temperature (°C)' },
     y2Axis: { label: 'Rain (mm)', align: 'zero' },
     colors: ['#0891b2', '#2563eb'],
@@ -786,7 +789,6 @@ if (el) {
     ]);
     const lying = print('bar-from-rows', { horizontal: true });
     expect(lying[0]).toContain(`    data: rows,
-    colors: ['#0891b2'],
     horizontal: true,
     xAxis: { label: 'Developers (%)' },
 `);
@@ -800,9 +802,8 @@ const el = document.getElementById('chart');
 if (el) {
   lineChart(el, {
     data: rows,
-    xAxis: { label: 'Week', domain: [0, 51] },
+    xAxis: { label: 'Week' },
     yAxis: { label: 'Weekly users', scale: 'log', format: v => v.toLocaleString('en') },
-    colors: ['#0891b2'],
   });
 }
 `,
@@ -827,9 +828,8 @@ if (el) {
     zones: [
       { x: [9, 17], color: '#2563eb', text: 'Working hours' },
     ],
-    xAxis: { label: 'Hour of the day', domain: [0, 23.5] },
+    xAxis: { label: 'Hour of the day' },
     yAxis: { label: 'CPU load (%)', domain: [0, 100] },
-    colors: ['#0891b2'],
     fill: gradient(0.4, 0),
   });
 }
@@ -849,9 +849,7 @@ if (el) {
   lineChart(el, {
     data: rows,
     y: 'api',
-    xAxis: { label: '' },
     yAxis: { label: 'Requests' },
-    colors: ['#0891b2'],
     brush: true,
     zoom: true,
   });
@@ -883,7 +881,6 @@ if (el) {
     data,
     xAxis: { label: 'Seconds', domain: 'data' },
     yAxis: { label: 'Reading', domain: [0, 100] },
-    colors: ['#0891b2'],
     zoom: true,
     follow: true,
   });`);
@@ -896,13 +893,10 @@ const el = document.getElementById('chart');
 if (el) {
   scatterChart(el, {
     data: rows,
-    x: 'minutes',
     y: 'courier',
     shape: 'tick',
     alpha: 0.6,
     xAxis: { label: 'Minutes' },
-    yAxis: { label: '' },
-    colors: ['#0891b2'],
     r: 10,
   });
 }

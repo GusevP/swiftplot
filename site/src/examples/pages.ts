@@ -45,6 +45,7 @@ const crosshair: Switch = { prop: 'crosshair', label: 'Crosshair', kind: 'boolea
 const zoom: Switch = { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: false };
 
 const oneLegend = { legend: 'Needs several series' };
+const named = { legend: 'Shows by itself where the chart does not write every name' };
 const oneSeries = { ...oneLegend, stack: 'Needs several series' };
 
 /** The main page of each chart type. The browser loads this module, so it imports no example and no data. */
@@ -245,8 +246,8 @@ export const chartPages: readonly ChartPage[] = [
     members: [
       { id: 'pie-donut', tab: 'Several slices' },
       { id: 'pie-sweep', under: 'pie-donut' },
-      { id: 'pie-binary', tab: 'Two slices' },
-      { id: 'pie-outside-labels', tab: 'Labels outside' },
+      { id: 'pie-binary', tab: 'Two slices', unavailable: named },
+      { id: 'pie-outside-labels', tab: 'Labels outside', unavailable: named },
     ],
     groups: [
       {
@@ -387,7 +388,6 @@ export const chartPages: readonly ChartPage[] = [
           },
         ],
       },
-      { label: 'Labels', switches: [legend] },
       { label: 'Pointer', switches: [tooltip] },
     ],
     recipes: [],

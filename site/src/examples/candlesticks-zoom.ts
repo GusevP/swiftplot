@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { prices } from './data/prices';
 import { example } from './define';
 
@@ -11,10 +10,7 @@ export default example({
   chart: 'candlestickChart',
   data: { file: 'prices.json', rows: prices },
   props: {
-    xAxis: { label: '' },
     yAxis: { label: 'Price', fit: 'window' },
-    up: siteColors[0]!,
-    down: siteColors[2]!,
   },
   palette: true,
   switches: [
@@ -27,7 +23,7 @@ export default example({
     },
   ],
   notes: [
-    'up colours a candle whose close is not below its open, and down one whose close is.',
+    'A candle whose close is below its open is orange-red, and the others cyan; up and down set each.',
     "With zoom, hold Ctrl or Cmd and scroll over the plot, or pinch; drag to pan. yAxis takes fit: 'window', so the y axis follows the candles in view.",
     'zoom takes min, the narrowest span it zooms in to, here three days, and max, the widest it zooms back out to, here two weeks, both in milliseconds. Zoom inside two weeks, then zoom out until it stops; Reset still shows the whole month.',
     'The prices are made up for this page.',

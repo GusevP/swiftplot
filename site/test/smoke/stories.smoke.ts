@@ -351,16 +351,18 @@ test('the long view and the upper chart of the two periods read each year withou
     const tooltip = tooltipOf(chart);
     const [a, b] = (await tickPlaces(chart, 'x')).map(t => ({ value: Number(t.text), at: t.at }));
     const across = (v: number) => a!.at + ((v - a!.value) * (b!.at - a!.at)) / (b!.value - a!.value);
-    // Past either end by most of a year, where only a held snap still names a row.
+    // Most of a year before the first, where only a held snap still names a row; the axis ends at the last.
     for (const [v, k] of [
       [rows[0]!.year - 0.8, 0],
       [rows[40]!.year + 0.3, 40],
-      [rows.at(-1)!.year + 0.8, rows.length - 1],
+      [rows.at(-1)!.year - 0.3, rows.length - 1],
     ] as const) {
       await page.mouse.move(across(v), box.y + box.height / 2);
       await expect(tooltip).toContainText(`${years[k]}${high}${rows[k]!.high}`);
       await expect(tooltip).toHaveText(new RegExp(`^${years[k]}[a-zA-Z]`));
     }
+    await page.mouse.move(across(rows.at(-1)!.year + 0.8), box.y + box.height / 2);
+    await expect(tooltip).toBeHidden();
     const { group, said } = keyed(chart);
     await group.focus();
     await page.keyboard.press('Home');

@@ -83,6 +83,7 @@ import {
   GROWN,
   HOVER,
   LIT,
+  LOCALE_KINDS,
   type Loose,
   PURE,
   RED,
@@ -314,6 +315,40 @@ test('candlestick, histogram, box plot and heatmap take colors as a list only', 
     expect(() => chart.spec({ data: [], colors } as never)).toThrow('colors by id does not apply');
   expect(() => histogramChart.spec({ data: [1, 2], colors: [RED] })).not.toThrow();
   expect(() => heatmapChart.spec({ data: [day], x: 't', y: 's', value: 'v', colors: [RED] })).not.toThrow();
+});
+
+test.each(LOCALE_KINDS.filter(([name]) => name !== 'mount') as unknown as [string, Loose, object][])(
+  '%s takes one colour as text as a list of it, at build and in update(), and throws on an empty one',
+  (name, chart, given) => {
+    const made = (colors?: unknown) => {
+      const el = host();
+      return { el, c: chart(el, { ...TEXT_BOX, ...given, ...(colors !== undefined && { colors }) }) };
+    };
+    const listed = drawn(made([RED]).el);
+    const plain = made();
+    const own = drawn(plain.el);
+    expect(listed === own).toBe(name === 'heatmapChart');
+    expect(drawn(made(RED).el) === listed).toBe(true);
+    plain.c.update({ colors: RED });
+    expect(drawn(plain.el) === listed).toBe(true);
+    for (const colors of ['', ' ']) {
+      const message = 'colors takes a CSS colour, not an empty string';
+      expect(() => made(colors)).toThrow(message);
+      expect(() => chart(host(), { ...TEXT_BOX, data: null, colors })).toThrow(message);
+      expect(() => plain.c.update({ colors })).toThrow(message);
+    }
+    plain.c.update({ colors: undefined });
+    expect(drawn(plain.el) === own).toBe(true);
+  },
+);
+
+test('one colour as text goes to every series, and to the earlier one of a compare', () => {
+  const two = barChart.spec({ data: pair(3), x: 'x', y: ['a', 'b'], colors: RED });
+  expect(two.marks.map(m => m.color)).toEqual([RED, RED]);
+  const compared = (colors: string | string[]) =>
+    linesOf(lineChart.spec({ data: GROWN, ...COMPARED, colors })).map(m => m.color);
+  expect(compared(RED)).toEqual(compared([RED]));
+  expect(compared(RED)).toHaveLength(2);
 });
 
 test('a sankey takes colors by node name whatever order the links name the nodes in, the rest on their slots', () => {
@@ -3893,10 +3928,12 @@ test('acceptance: each specimen of 0.14 on an easy chart shows what its option d
 
 const upTo = (low: number, top: number) =>
   [low, (low + top) / 2, top].map((v, i) => ({ n: v, v, w: v, c: `c${i}` }));
+/** A line's, an area's and a combo's x ends at its last value without it. */
+const NICE = { xAxis: { domain: 'nice' } };
 /** Each easy kind with the linear axes it ends on its data, and its props for values from low to top. */
 const LINEAR: [string, Loose, readonly (typeof AXES)[number][], (low: number, top: number) => object][] = [
-  ['lineChart', lineChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
-  ['areaChart', areaChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
+  ['lineChart', lineChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w', ...NICE })],
+  ['areaChart', areaChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w', ...NICE })],
   ['barChart', barChart as never, ['y', 'y2'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v', y2: 'w' })],
   ['barChart', barChart as never, ['x'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v', horizontal: true })],
   ['scatterChart', scatterChart as never, AXES, (...v) => ({ data: upTo(...v), x: 'n', y: 'v', y2: 'w' })],
@@ -3904,9 +3941,9 @@ const LINEAR: [string, Loose, readonly (typeof AXES)[number][], (low: number, to
     'comboChart',
     comboChart as never,
     AXES,
-    (...v) => ({ data: upTo(...v), x: 'n', lines: 'v', y2Lines: 'w' }),
+    (...v) => ({ data: upTo(...v), x: 'n', lines: 'v', y2Lines: 'w', ...NICE }),
   ],
-  ['histogramChart', histogramChart as never, ['x'], (...v) => ({ data: upTo(...v).map(r => r.v) })],
+  ['histogramChart', histogramChart as never, ['x'], (...v) => ({ data: upTo(...v).map(r => r.v), bins: 3 })],
   ['histogramChart', histogramChart as never, ['y'], (low, top) => ({ data: Array(top).fill(low) })],
   ['boxPlotChart', boxPlotChart as never, ['y'], (...v) => ({ data: upTo(...v), x: 'c', y: 'v' })],
   [
@@ -4287,7 +4324,7 @@ test("a snap given to an easy line's tooltip reads the box there and is the row 
     tooltip: { snap: () => 3000 },
   });
   hover(el, internalsOf(c).xPx(1000), 50);
-  expect(tipRows(el)).toEqual(['3,000', 'a: 3']);
+  expect(tipRows(el)).toEqual(['3000', 'a: 3']);
   expect(got).toEqual([{ x: 1000, key: 3000 }]);
 });
 

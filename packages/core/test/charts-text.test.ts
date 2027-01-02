@@ -35,6 +35,7 @@ import {
   radialBarChart,
 } from '../src/charts/parts.js';
 import { build as candlestickBuild, candlestickChart } from '../src/charts/candlestick.js';
+import { exactText } from '../src/charts/defaults.js';
 import { boxPlotChart, buildBoxPlot, buildHistogram, histogramChart } from '../src/charts/distribution.js';
 import { build as heatmapBuild, heatmapChart } from '../src/charts/heatmap.js';
 import { build as comboBuild, comboChart } from '../src/charts/combo.js';
@@ -48,6 +49,7 @@ import { loupe } from '../src/features/loupe.js';
 import '../src/loupe.js';
 import '../src/syncing.js';
 import { formatter } from '../src/charts/defaults.js';
+import { bin } from '../src/transforms.js';
 import { timeTitle } from '../src/timeTitle.js';
 import { source, type Data, type Source } from '../src/charts/source.js';
 import {
@@ -61,6 +63,7 @@ import {
   monotoneX,
   onClick as onClickOf,
   onHover as onHoverOf,
+  onLayout,
   plot,
   sync,
   table as tableOf,
@@ -220,23 +223,23 @@ test.each(EMPTY_KINDS)(
 // The chart's text, then the tooltip's: recorded before locale existed, without the axis titles 0.9 dropped, and in ru-RU.
 const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
   lineChart: [
-    ['10001400180022001200160020002400ab', '1,000.25 / a: 1,234.5 / b: 2,345.75'],
-    ['1_0001_4001_8002_2001_2001_6002_0002_400ab', '1_000,25 / a: 1_234,5 / b: 2_345,75'],
+    ['1200160020001200160020002400ab', '1000.25 / a: 1,234.5 / b: 2,345.75'],
+    ['1_2001_6002_0001_2001_6002_0002_400ab', '1_000,25 / a: 1_234,5 / b: 2_345,75'],
   ],
   areaChart: [
-    ['100014001800220005001000150020002500ab', '1,000.25 / a: 1,234.5 / b: 2,345.75'],
-    ['1_0001_4001_8002_20005001_0001_5002_0002_500ab', '1_000,25 / a: 1_234,5 / b: 2_345,75'],
+    ['12001600200005001000150020002500ab', '1000.25 / a: 1,234.5 / b: 2,345.75'],
+    ['1_2001_6002_00005001_0001_5002_0002_500ab', '1_000,25 / a: 1_234,5 / b: 2_345,75'],
   ],
   barChart: [
     ['1000.252000.505001000150020002500ab', '1000.25 / a: 1,234.5 / b: 2,345.75'],
     ['1000.252000.505001_0001_5002_0002_500ab', '1000.25 / a: 1_234,5 / b: 2_345,75'],
   ],
   scatterChart: [
-    ['10001400180022001200140016001800200022002400', 'a: 2,000.5, 2,345.75'],
+    ['10001400180022001200140016001800200022002400', 'a: 2000.5, 2,345.75'],
     ['1_0001_4001_8002_2001_2001_4001_6001_8002_0002_2002_400', 'a: 2_000,5, 2_345,75'],
   ],
   comboChart: [
-    ['60012001800240005001000150020002500', '1,000.25 / a: 1,234.5'],
+    ['60012001800240005001000150020002500', '1000.25 / a: 1,234.5'],
     ['6001_2001_8002_40005001_0001_5002_0002_500', '1_000,25 / a: 1_234,5'],
   ],
   pieChart: [
@@ -244,12 +247,12 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['ab66_%34_%', 'b: 2_345,75'],
   ],
   funnelChart: [
-    ['aba 100%b 190%', 'a: 1,234.5'],
-    ['aba 100_%b 190_%', 'a: 1_234,5'],
+    ['a 100%b 190%', 'a: 1,234.5'],
+    ['a 100_%b 190_%', 'a: 1_234,5'],
   ],
   radialBarChart: [
-    ['abab', 'a: 1,234.5'],
-    ['abab', 'a: 1_234,5'],
+    ['ab', 'a: 1,234.5'],
+    ['ab', 'a: 1_234,5'],
   ],
   radarChart: [
     ['abc25001000', 'a · y: 1,234.5'],
@@ -260,8 +263,8 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['abbv 1_234,51_234,8', 'a · b · v: 1_234,5'],
   ],
   histogramChart: [
-    ['1000.21000.51000.81001.300.20.40.60.81', '1,000.25 – 1,000.58 · count: 1'],
-    ['1_000,21_000,61_001,300,20,40,60,81', '1_000,25 – 1_000,58 · count: 1'],
+    ['1000.21000.51000.81001.301', '1000.25 – 1000.58 · count: 1'],
+    ['1_000,21_000,61_001,301', '1_000,25 – 1_000,58 · count: 1'],
   ],
   boxPlotChart: [
     ['1000140018002400', 'value: min 1,000.25, q1 1,117.38, median 1,234.5, q3 1,790.13, max 2,345.75'],
@@ -271,7 +274,7 @@ const LOCALE_TEXT: Record<string, [none: string[], ru: string[]]> = {
     ['10001000.510011000140018002400', '1000.5 · open 1,234.5, high 2,345.75, low 1,000.25, close 1,500.5'],
     [
       '1_0001_000,51_0011_0001_4001_8002_400',
-      '1000.5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5',
+      '1_000,5 · open 1_234,5, high 2_345,75, low 1_000,25, close 1_500,5',
     ],
   ],
   sankeyChart: [
@@ -402,7 +405,7 @@ const THEMED: Record<string, [text: string[], grid: boolean]> = {
   scatterChart: [['text'], true],
   comboChart: [['text'], true],
   pieChart: [[WHITE_INK, 'text'], false],
-  funnelChart: [[WHITE_INK, 'text'], false],
+  funnelChart: [[WHITE_INK], false],
   radialBarChart: [['text'], false],
   radarChart: [['muted', 'text'], true],
   heatmapChart: [['text'], true],
@@ -1246,7 +1249,8 @@ test('lineChart with xAxis.timeZone reads dates without an offset in it and writ
   );
   const el = host();
   const onLayout = vi.fn<(layout: Layout) => void>();
-  lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, table: true, xAxis: TOKYO, onLayout });
+  const yAxis = { integer: false };
+  lineChart(el, { ...A11Y_BOX, data: TOKYO_ROWS, table: true, xAxis: TOKYO, yAxis, onLayout });
   const { ticks } = onLayout.mock.lastCall![0].x!;
   expect(ticks.map(t => t.label)).toContain('Nov 3');
   expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
@@ -1274,7 +1278,13 @@ test.each([
   (_, chart, props, titles) => {
     const el = host();
     const onLayout = vi.fn<(layout: Layout) => void>();
-    (chart as unknown as Loose)(el, { ...A11Y_BOX, ...props, xAxis: TOKYO, onLayout });
+    (chart as unknown as Loose)(el, {
+      ...A11Y_BOX,
+      ...props,
+      xAxis: TOKYO,
+      yAxis: { integer: false },
+      onLayout,
+    });
     const { domain, ticks } = onLayout.mock.lastCall![0].x!;
     expect(domain[0]).toBeLessThanOrEqual(tokyoDay(2));
     expect(ticks.every(t => calendar('Asia/Tokyo').fields(t.value)[3] === 0)).toBe(true);
@@ -1981,9 +1991,9 @@ test('tooltip options on lineChart replace the text they give and keep the rest,
     hover(el, internalsOf(c).xPx(x), 50);
     return tipRows(el);
   };
-  expect(tipAt({})).toEqual(['1,000', 'a: 1', 'b: 4']);
-  expect(tipAt({ mode: 'x', title: { prefix: 'N: ' } })).toEqual(['N: 1,000', 'a: 1', 'b: 4']);
-  expect(tipAt({ title: { prefix: '' } })).toEqual(['1,000', 'a: 1', 'b: 4']);
+  expect(tipAt({})).toEqual(['1000', 'a: 1', 'b: 4']);
+  expect(tipAt({ mode: 'x', title: { prefix: 'N: ' } })).toEqual(['N: 1000', 'a: 1', 'b: 4']);
+  expect(tipAt({ title: { prefix: '' } })).toEqual(['1000', 'a: 1', 'b: 4']);
   expect(tipAt({ title: (x: number, category?: string) => `x=${x} ${category}` })).toEqual([
     'x=1000 undefined',
     'a: 1',
@@ -1991,17 +2001,17 @@ test('tooltip options on lineChart replace the text they give and keep the rest,
   ]);
   expect(
     tipAt({ value: (y: number, axis: string, label: string) => (label === 'b' ? null : `${y} ${axis}`) }),
-  ).toEqual(['1,000', 'a: 1 y']);
-  expect(tipAt({}, 2000)).toEqual(['2,000', 'a: 2', 'b: –']);
-  expect(tipAt({ missing: 'none' }, 2000)).toEqual(['2,000', 'a: 2', 'b: none']);
-  expect(tipAt({ missing: '' }, 2000)).toEqual(['2,000', 'a: 2', 'b: ']);
-  expect(tipAt({ missing: null }, 2000)).toEqual(['2,000', 'a: 2']);
+  ).toEqual(['1000', 'a: 1 y']);
+  expect(tipAt({}, 2000)).toEqual(['2000', 'a: 2', 'b: –']);
+  expect(tipAt({ missing: 'none' }, 2000)).toEqual(['2000', 'a: 2', 'b: none']);
+  expect(tipAt({ missing: '' }, 2000)).toEqual(['2000', 'a: 2', 'b: ']);
+  expect(tipAt({ missing: null }, 2000)).toEqual(['2000', 'a: 2']);
   const sum = (_: number, series: TooltipSeries[]) => [
     { label: 'sum', value: String(series.reduce((s, r) => s + (r.y ?? 0), 0)) },
   ];
-  expect(tipAt({ after: sum }, 2000)).toEqual(['2,000', 'a: 2', 'b: –', 'sum: 2']);
-  expect(tipAt({ after: () => 'not a list' })).toEqual(['1,000', 'a: 1', 'b: 4']);
-  expect(tipAt({ snap: () => 3000 })).toEqual(['3,000', 'a: 3', 'b: 6']);
+  expect(tipAt({ after: sum }, 2000)).toEqual(['2000', 'a: 2', 'b: –', 'sum: 2']);
+  expect(tipAt({ after: () => 'not a list' })).toEqual(['1000', 'a: 1', 'b: 4']);
+  expect(tipAt({ snap: () => 3000 })).toEqual(['3000', 'a: 3', 'b: 6']);
   expect(tipAt({ snap: () => 3000, reach: 0 })).toEqual([]);
 });
 
@@ -2185,7 +2195,7 @@ test('each kind takes the tooltip modes of its text and throws on the others, at
   expect(() => c.update({ tooltip: { reach: -1 } })).toThrow('lineChart: tooltip: reach takes 0 or more');
   expect(c.chart).toBe(chart);
   hover(el, internalsOf(c).xPx(1000), 50);
-  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+  expect(tipRows(el)).toEqual(['1000', 'a: 1']);
 });
 
 test('a wrong tooltip option throws with the chart and the option named', () => {
@@ -2214,17 +2224,17 @@ test('tooltip: {} reads as true, and update() lays options on and takes them off
   const el = host();
   const c = lineChart(el, { ...BOX, data: THOUSANDS, x: 'n', y: 'a', tooltip: {} });
   hover(el, internalsOf(c).xPx(1000), 50);
-  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+  expect(tipRows(el)).toEqual(['1000', 'a: 1']);
   const { chart } = c;
   const spy = vi.spyOn(chart, 'update');
   c.update({ tooltip: { title: { prefix: 'N: ' }, value: y => `${y} u` } });
-  expect(tipRows(el)).toEqual(['N: 1,000', 'a: 1 u']);
+  expect(tipRows(el)).toEqual(['N: 1000', 'a: 1 u']);
   c.update({ tooltip: true });
-  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+  expect(tipRows(el)).toEqual(['1000', 'a: 1']);
   c.update({ tooltip: { missing: null, snap: () => 2000 } });
-  expect(tipRows(el)).toEqual(['2,000', 'a: 2']);
+  expect(tipRows(el)).toEqual(['2000', 'a: 2']);
   c.update({ tooltip: undefined });
-  expect(tipRows(el)).toEqual(['1,000', 'a: 1']);
+  expect(tipRows(el)).toEqual(['1000', 'a: 1']);
   expect(c.chart).toBe(chart);
   expect(spy).not.toHaveBeenCalled();
 });
@@ -3243,6 +3253,299 @@ test('an error message writes its numbers as in en-US whatever the locale', () =
   );
 });
 
+test.each<[locale: string | undefined, x: number, title: string, format?: object]>([
+  [undefined, 1950, '1950'],
+  [undefined, 1950.25, '1950.25'],
+  [undefined, 1950.123456, '1950.123456'],
+  [undefined, 0.1 + 0.2, '0.3'],
+  [undefined, 0.075, '0.075'],
+  [undefined, 1e-7, '1e-7'],
+  [undefined, -0, '0'],
+  [undefined, -1950.5, '-1950.5'],
+  [undefined, 1e21, '1e+21'],
+  [undefined, 1234567890123456, '1234567890123456'],
+  [undefined, 1e15 + 6.25, '1000000000000006.2'],
+  [undefined, -1e15 - 6.25, '-1000000000000006.2'],
+  ['ru-RU', 1e15 + 6.25, '1_000_000_000_000_006,2'],
+  ['ru-RU', 1950.123456, '1_950,123456'],
+  ['ru-RU', 0.1 + 0.2, '0,3'],
+  ['en-US', 0.1 + 0.2, '0.3'],
+  ['ru-RU', -0, '0'],
+  ['en-US', 1e21, '1,000,000,000,000,000,000,000'],
+  [undefined, 1950, '1,950.0', { minimumFractionDigits: 1 }],
+])(
+  'locale %s: a number x of %d is titled %s in the tooltip, the table and the live region, on each chart with such an axis, and its tick reads the same',
+  async (locale, n, wanted, valueFormat) => {
+    const title = nb(wanted);
+    const other = n + Math.max(1, Math.abs(n));
+    const data = [n, other].map((n, i) => ({ n, v: i + 1, lo: i + 0.5, hi: i + 1.5 }));
+    const prices = { open: 'v', high: 'hi', low: 'lo', close: 'v' };
+    for (const [chart, more, dot] of [
+      [lineChart, { y: 'v' }],
+      [areaChart, { y: 'v' }],
+      [comboChart, { lines: 'v' }],
+      [comboChart, { bars: 'v' }],
+      [candlestickChart, { ...prices, xAxis: { valueFormat, domain: [n - 2 * (other - n), 2 * other - n] } }],
+      [scatterChart, { y: 'v' }, true],
+    ] as const) {
+      const el = host();
+      const c = (chart as unknown as Loose)(el, {
+        ...BOX,
+        data,
+        x: 'n',
+        table: true,
+        locale,
+        xAxis: { valueFormat },
+        yAxis: { domain: [0, 3] },
+        ...more,
+      });
+      hover(el, internalsOf(c as never).xPx(n), internalsOf(c as never).yPx(1));
+      const [first] = tipRows(el)!;
+      expect(first!.replace(/^v: /, '').split(dot ? ', ' : ' · ')[0]).toBe(title);
+      viewData(el).click();
+      expect(dataOf(el)!.body.map(r => r[0])).toContain(title);
+      viewData(el).click();
+      groupOf(el).focus();
+      await keys('{ArrowRight}');
+      expect(said(el).join(' ')).toContain(title);
+      if (valueFormat) continue;
+      const spec = (chart as unknown as { spec(p: object): Options }).spec({
+        data,
+        x: 'n',
+        ...more,
+        locale,
+        xAxis: { ticks: [n] },
+      });
+      const told = vi.fn<(l: Layout) => void>();
+      plot(host(), { ...spec, width: 300, height: 100, use: [onLayout(told)] });
+      // A listed tick keeps the float noise that the title leaves out.
+      const tick = n === 0.1 + 0.2 ? title.replace('3', '30000000000000004') : title;
+      expect(told.mock.lastCall![0].x!.ticks.map(t => t.label)).toEqual([tick]);
+    }
+  },
+);
+
+test('the ends of an error bar along x are written as x is', () => {
+  const el = host();
+  const c = scatterChart(el, {
+    ...BOX,
+    data: [{ n: 1950, v: 1, lo: 1949.125, hi: 1950.1 + 0.2 }],
+    x: 'n',
+    y: 'v',
+    errorBars: { low: 'lo', high: 'hi', axis: 'x' } as never,
+  });
+  hover(el, internalsOf(c).xPx(1950), internalsOf(c).yPx(1));
+  expect(tipRows(el)).toEqual(['v: 1950 (1949.125 – 1950.3), 1']);
+});
+
+test.each<[name: string, lo: number, n: number, hi: number, said: string[], more?: object]>([
+  [
+    'from 1e15',
+    1e15 + 6.25,
+    1e15 + 6.5,
+    1e15 + 7,
+    ['1000000000000006.2', '1000000000000006.5', '1000000000000007'],
+  ],
+  [
+    'from 1e15 below zero',
+    -1e15 - 7,
+    -1e15 - 6.5,
+    -1e15 - 6.25,
+    ['-1000000000000007', '-1000000000000006.5', '-1000000000000006.2'],
+  ],
+  [
+    'across 1e15',
+    1e15 - 1,
+    1e15 - 0.125,
+    1e15 + 0.125,
+    ['999999999999999', '1000000000000000', '1000000000000000.1'],
+  ],
+  [
+    'from 1e15 in a locale',
+    1e15 + 6.25,
+    1e15 + 6.5,
+    1e15 + 7,
+    ['1.000.000.000.000.006,2', '1.000.000.000.000.006,5', '1.000.000.000.000.007'],
+    { locale: 'de-DE' },
+  ],
+  [
+    'from 1e15 with a valueFormat',
+    1e15 + 6.25,
+    1e15 + 6.5,
+    1e15 + 7,
+    ['6.25 past', '6.5 past', '7 past'],
+    { xAxis: { valueFormat: (v: number) => `${v - 1e15} past` } },
+  ],
+])(
+  'the ends of an error bar along x and its point %s read in their order in the tooltip, the table and the live region',
+  async (_, lo, n, hi, [low, at, high], more) => {
+    const el = host();
+    const c = scatterChart(el, {
+      ...BOX,
+      data: [{ n, v: 1, lo, hi }],
+      x: 'n',
+      y: 'v',
+      table: true,
+      errorBars: { low: 'lo', high: 'hi', axis: 'x' } as never,
+      ...more,
+    });
+    hover(el, internalsOf(c).xPx(n), internalsOf(c).yPx(1));
+    expect(tipRows(el)).toEqual([`v: ${at} (${low} – ${high}), 1`]);
+    viewData(el).click();
+    const [row] = dataOf(el)!.body;
+    expect(row).toEqual(expect.arrayContaining([low, at, high]));
+    viewData(el).click();
+    groupOf(el).focus();
+    await keys('{ArrowRight}');
+    expect(said(el).join(' ')).toContain(`${at} (${low} – ${high})`);
+  },
+);
+
+test.each([undefined, 'en-US'])(
+  'locale %s: numbers of an x side by side read in their order at every size, and only noise is cut',
+  locale => {
+    const text = exactText(locale);
+    const ulp = (v: number) => 2 ** Math.max(Math.floor(Math.log2(v)) - 52, -1074);
+    for (let k = -7; k <= 17; k++)
+      for (const m of [1, 1.234567890123456, 2.5, 7.3, 9.00719925474099, 9.99]) {
+        const from = m * 10 ** k;
+        const near = new Set<number>();
+        for (let i = -40; i <= 40; i++)
+          for (const v of [
+            from + i * ulp(from),
+            from + i / 8,
+            Math.round(from) + i,
+            from * (1 + i * 1e-15),
+            from * (1 + i * 1e-14),
+          ])
+            near.add(v).add(-v);
+        let [before, read] = [-Infinity, -Infinity];
+        for (const v of [...near].sort((a, b) => a - b)) {
+          const now = +text(v).replaceAll(',', '');
+          const told = `${before} reads ${read}, ${v} reads ${now}`;
+          if (now < read) expect.fail(told);
+          if (Math.abs(now - v) > Math.abs(v) * 5.1e-15) expect.fail(told);
+          if ((Number.isInteger(v) || Math.abs(v) >= 1e15) && now !== v) expect.fail(told);
+          [before, read] = [v, now];
+        }
+      }
+    expect([0.1 + 0.2, 1950.1 + 0.2, -0.1 - 0.2, -0, 1e15 - 0.125].map(text)).toEqual(
+      locale
+        ? ['0.3', '1,950.3', '-0.3', '0', '1,000,000,000,000,000']
+        : ['0.3', '1950.3', '-0.3', '0', '1000000000000000'],
+    );
+  },
+);
+
+const E = Number.EPSILON;
+test.each<[string, number[], string[], string?]>([
+  ['15 digits merge', [1, 1 + 5 * E, 1 + 9 * E], ['1', '1.000000000000001', '1.000000000000002']],
+  [
+    'one pair of several',
+    [0, 0.1 + 0.2, 0.5, 0.5 + E],
+    ['0', '0.30000000000000004', '0.5', '0.5000000000000002'],
+  ],
+  [
+    'a fraction rounds past a whole number',
+    [1e15, 1e15 + 6.25, 1e15 + 7],
+    ['1000000000000000', '1000000000000006.2', '1000000000000007'],
+  ],
+  [
+    'the same is below zero',
+    [-1e15 - 7, -1e15 - 6.25, -1e15],
+    ['-1000000000000007', '-1000000000000006.2', '-1000000000000000'],
+  ],
+  [
+    'a fraction rounds to another whole number far from the next edge',
+    [1e15, 1e15 + 6.25, 1e15 + 1000],
+    ['1000000000000000', '1000000000000006.2', '1000000000001000'],
+  ],
+  [
+    'a fraction rounds to the whole number beside it',
+    [1e14, 1e14 + 0.5, 1e14 + 1],
+    ['100000000000000', '100000000000000.5', '100000000000001'],
+  ],
+  [
+    'below 1e15 a fraction far from the other edges is cut',
+    [1e14, 1e14 + 10.5, 1e14 + 20],
+    ['100000000000000', '100000000000011', '100000000000020'],
+  ],
+  ['15 digits stretch a bin', [1, 1 + 23 * E, 1 + 68 * E], ['1', '1.000000000000005', '1.000000000000015']],
+  [
+    'a locale rounds a fraction beside whole numbers',
+    [1e15, 1e15 + 6.25, 1e15 + 7],
+    ['1.000.000.000.000.000', '1.000.000.000.000.006,2', '1.000.000.000.000.007'],
+    'de-DE',
+  ],
+  ['below zero', [-1 - 5 * E, -1, 2], ['-1.000000000000001', '-1', '2']],
+  ['15 digits keep apart', [0, 0.1 + 0.2, 0.3 + 1e-14], ['0', '0.3', '0.30000000000001']],
+  ['a list with two equal edges', [0, 0.1 + 0.2, 0.1 + 0.2, 0.35], ['0', '0.3', '0.35']],
+  ['past 20 decimals', [1e-5, 1e-5 + 1e-20, 2e-5], ['0.00001', '0.000010000000000000011', '0.00002']],
+  [
+    'past 20 decimals in a locale',
+    [1e-5, 1e-5 + 1e-20, 2e-5],
+    ['0,00001', '0,000010000000000000011', '0,00002'],
+    'de-DE',
+  ],
+])(
+  'the edges of a histogram list where %s read apart in the table and the tooltip',
+  (_, bins, edges, locale) => {
+    for (const cumulative of [false, true]) {
+      const el = host();
+      const c = histogramChart(el, { ...A11Y_BOX, locale, data: bins, bins, cumulative, table: true });
+      const last = edges.length - 1;
+      const ranges = edges
+        .slice(1)
+        .map((to, i) => (cumulative ? `${i === last - 1 ? '≤' : '<'} ${to}` : `${edges[i]} – ${to}`));
+      viewData(el).click();
+      expect(dataOf(el)!.body.map(r => r[0])).toEqual(ranges);
+      viewData(el).click();
+      const widest = bins.slice(1).reduce((w, v, i) => (v - bins[i]! > bins[w + 1]! - bins[w]! ? i : w), 0);
+      hover(el, internalsOf(c).xPx((bins[widest]! + bins[widest + 1]!) / 2), internalsOf(c).yPx(0.5));
+      expect(tipRows(el)![0]!.split(' · ')[0]).toBe(ranges[widest]);
+    }
+  },
+);
+
+test('histogram edges read back from their text keep their strict order, each within half the narrowest bin', () => {
+  const tiny = Array.from({ length: 14 }, (_, i) => (1 + i) * 1e-25);
+  const lists: [data: number[], bins: number[] | number][] = [[tiny, 7]];
+  for (const from of [0.3, 1, 9, 1e14, 1e15, 4e15, -0.3, -9, -1e14, -1e15])
+    for (const gap of [1, 4, 11, 30]) {
+      const list = [0, 1, 3, 4, 9].map(k => from + k * gap * Math.abs(from) * E);
+      const whole = list.map((v, i) => (i % 2 ? v : Math.round(v))).sort((x, y) => x - y);
+      lists.push([list, list]);
+      if (Math.abs(from) >= 1e14) lists.push([whole, whole]);
+    }
+  for (const [data, bins] of lists)
+    for (const locale of [undefined, 'en-US']) {
+      const el = host();
+      const c = histogramChart(el, { ...A11Y_BOX, locale, data, bins, table: true });
+      const { x1, x2 } = bin(data, bins);
+      const wide = Array.from(x1, (v, i) => [v, x2[i]!] as const).filter(([from, to]) => from < to);
+      const half = Math.min(...wide.map(([from, to]) => to - from)) / 2;
+      viewData(el).click();
+      const read = dataOf(el)!.body.map(r => r[0]!.split(' – ').map(s => +s.replaceAll(',', '')));
+      expect(read).toHaveLength(wide.length);
+      wide.forEach(([from, to], i) => {
+        const [a, b] = read[i]!;
+        const said = `${locale} ${from} ${to}: ${a} ${b}`;
+        expect(a, said).toBeLessThan(b!);
+        expect(Math.max(Math.abs(a! - from), Math.abs(b! - to)), said).toBeLessThan(half);
+      });
+      c.destroy();
+    }
+});
+
+test('a histogram list added up in steps of 0.1 reads without its noise', () => {
+  const bins: number[] = [];
+  for (let v = 0; bins.length < 40; v += 0.1) bins.push(v);
+  const el = host();
+  histogramChart(el, { ...A11Y_BOX, data: bins, bins, table: true });
+  viewData(el).click();
+  expect(dataOf(el)!.body.map(r => r[0])).toEqual(bins.slice(1).map((_, i) => `${i / 10} – ${(i + 1) / 10}`));
+});
+
 test('adjacent histogram bins keep edges apart in a locale', () => {
   const el = host();
   histogramChart(el, {
@@ -3838,9 +4141,9 @@ test('a combo chart steps along x and reads its lines and its bars', async () =>
   comboChart(el, { ...A11Y_BOX, data: ROWS, bars: 'a', lines: 'b' });
   groupOf(el).focus();
   await keys('{ArrowRight}');
-  expect(said(el)).toEqual(['1,000.25', 'a: 1,234.5', 'b: 2,345.75']);
+  expect(said(el)).toEqual(['1000.25', 'a: 1,234.5', 'b: 2,345.75']);
   await keys('{ArrowRight}');
-  expect(said(el)).toEqual(['2,000.5', 'a: 2,345.75', 'b: 1,234.5']);
+  expect(said(el)).toEqual(['2000.5', 'a: 2,345.75', 'b: 1,234.5']);
 });
 
 test('a combo chart of an unsorted x with gaps reads, rings and reports the same bar on each key', async () => {
@@ -3933,7 +4236,7 @@ test('with tooltip: false a time chart announces a date and a combo reads the sn
   comboChart(combo, { ...A11Y_BOX, data: ROWS, bars: 'a', lines: 'b', tooltip: false });
   groupOf(combo).focus();
   await keys('{ArrowRight}', '{ArrowRight}');
-  expect(said(combo)).toEqual(['2,000.5', 'a: 2,345.75', 'b: 1,234.5']);
+  expect(said(combo)).toEqual(['2000.5', 'a: 2,345.75', 'b: 1,234.5']);
 });
 
 test('the label a screen reader gets is on the group alone, and update({ a11y }) turns it off and on', () => {

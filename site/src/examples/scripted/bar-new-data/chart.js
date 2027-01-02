@@ -21,7 +21,7 @@ export function mount(el) {
   host.style.cssText = 'flex: 1; min-height: 0';
 
   let rows = teams;
-  const chart = barChart(host, { data: rows, x: 'team', y: 'points' });
+  const chart = barChart(host, { data: rows });
   /** @param {string} label @param {() => typeof teams} next */
   const button = (label, next) => {
     const b = row.appendChild(document.createElement('button'));

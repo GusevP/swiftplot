@@ -78,7 +78,7 @@ With no `format`, `mount()` and `<Plot>` write a number in the default tooltip i
 `loupe()` and no tooltip it is the x axis' own text, a number in the locale's digits, `String` with no locale, where
 `0.1 + 0.2` reads `0.30000000000000004`.
 An axis' `format` writes its ticks, the tooltip's title or values and the caption at once. The charts from data write
-two decimals, `0.66`, and take `xAxis.valueFormat` for the tooltip, the caption and what a navigator tells a
+a value with two decimals, `0.66`, and a number x in full, and take `xAxis.valueFormat` for the tooltip, the caption and what a navigator tells a
 screen reader, beside `xAxis.format` for the ticks; more in [the loupe](/guides/interaction#a-closer-look-the-loupe).
 
 ```js
@@ -171,6 +171,9 @@ and [notes](#notes-text-at-a-point) is the `annotation` role of [the font](/guid
 An easy chart takes them as `rules` and `zones`: `{ x }`, `{ y }` or `{ y2 }`, with `text` and `color`, a rule `dash`
 and `width`, and a zone `hatch`. [Days without data](/examples/zone-hatched) marks two runs of missing days with
 hatched bands at opposite angles.
+There a value axis with no `domain` widens for a rule off the data, the nearest first, to at most twice its span. A rule
+further off is written at that edge, its text and value with an arrow, once the axis has a value. Zones and notes widen
+nothing.
 `{ y2: 80 }` is a rule at 80 on the second y axis and `{ y2: [10, 20] }` a zone on it, through its log scale where it
 has one; on a chart with no second axis it throws. Wet line in [Two y axes](/examples/two-y-axes) puts a rule on the
 rain's axis:
@@ -222,6 +225,7 @@ Without the import a chart given `notes` throws and names the line to add. In Re
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `x`, `y` | the point, as the chart shows it: a date, a number or a category, as the axis has it                                                        |
 | `y2`     | the point on the second y axis, in place of `y`; a chart with no second axis throws                                                         |
+| `series` | the id of a series, in place of `y`: the point is at the value drawn there ([On a series](#on-a-series))                                    |
 | `text`   | the words. A `\n` starts a new line, and a long text breaks at a space, to at most 180 px or 40% of the plot's width                        |
 | `ring`   | `true` draws a ring round the point                                                                                                         |
 | `leader` | `true` draws a line from the point to the text, which then stands further off                                                               |
@@ -234,6 +238,35 @@ upright stacked bars `y` is a height in the stack, and on stacked bars lying dow
 
 A note never widens an axis. One whose point is out of view, as after a zoom, is not drawn, and comes back with its point.
 A category that is not on the axis draws nothing.
+
+### On a series
+
+On a line, an area, a bar and a combo chart a note can name a series in place of a height, and stands at the value drawn
+there:
+
+```js
+import { lineChart } from 'swiftplot/charts';
+import 'swiftplot/notes';
+
+lineChart(el, {
+  data: rows,
+  x: 'date',
+  y: 'price',
+  notes: [{ x: '2026-03-02', series: 'price', text: 'New owner', ring: true }],
+});
+```
+
+`series` is the id the legend and `hidden` use, the name of the field or the value of the `series` field, and `previous` is
+the earlier period of `compare`. A chart of one series needs no `series`: `{ x, text }`. On bars lying down the category is
+`y`, so the note is `{ y, series, text }`.
+
+The note follows new data, a stack, a running total and the second axis, and goes while its series is hidden. In a stack
+it stands at the end of its layer, and free text on stacked areas in the middle of it. Of bars side by side it stands on
+its own bar.
+
+Where the series has no row at that `x`, more than one, or no value, the note is not drawn, and the console says so once
+for that note, in production too. A `y` or `y2` beside `series` throws, or on bars lying down an `x` or `y2`, and so does
+an id the chart does not have.
 
 ### Where the text stands
 
@@ -273,6 +306,8 @@ const data = { value: [4, 8, 15, 16, 23, 42] };
 const notes: HistogramChartProps<typeof data>['notes'] = [{ x: 42, y: 1, text: 'The slowest', ring: true }];
 histogramChart(el, { data, notes });
 ```
+
+A list with notes on a series is typed by the chart too, as `LineChartProps<typeof data>['notes']`.
 
 ### Notes on plot(), mount() and Plot
 
@@ -321,7 +356,7 @@ As a JSON spec for [`<swift-plot>`](/guides/custom-element), the notes of a char
 ></swift-plot>
 ```
 
-[Notes on stacked areas](/examples/area-notes) writes names inside the layers, and
+[A note on stacked areas](/examples/area-notes) stands at the top of a layer, beside names that `text` writes inside them, and
 [notes on candlesticks](/examples/candlestick-notes) marks the lowest and the highest price. `toBlob()` prints the notes
 ([Export](/guides/export#toblob)).
 
@@ -565,6 +600,7 @@ or `(row, index) => string`; a row without one keeps the series' colour. It goes
 several y, though not several y stacked, and what the legend then shows is in
 [A colour per bar](/guides/themes-and-colours#a-colour-per-bar). `plot()` takes it as `bar({ colors })`, a colour per
 row.
+`pieChart`, `funnelChart` and `radialBarChart` take `color` the same way, a colour per part.
 [A colour per bar](/examples/bar-colours) colours each site by the arm it ran, from a field of colours:
 
 ```js
@@ -605,7 +641,8 @@ plot(el, { marks: [area({ x: date, y1: low, y2: high, color, alpha: 0.2, stroke:
 
 On a linear axis `ticked(axis, { step })` on `plot()`, and `step` on an easy chart's axis, put ticks on multiples of a
 value, and `format` writes their labels. `integer: true` in its place, or beside it, keeps the step at 1 or more, for a
-count: data up to 3 gets 0, 1, 2 and 3. `maxTicks: 5` ticks the axis at most five times at every size and ends it on a
+count: data up to 3 gets 0, 1, 2 and 3. An easy chart does so on its own where every value is whole, until a zoom shows
+fewer than two whole numbers, and `integer: false` takes that off. `maxTicks: 5` ticks the axis at most five times at every size and ends it on a
 tick: data from 0 to 175 gets 0, 50, 100, 150 and 200. A number in `domain` stays where it is, and `maxTicks: 2` gives
 three ticks where zero lies between the ends. `time()` takes `every`,
 `unit` and `format` instead, `log()` takes `format`, and `band()` and `bare()` take neither. The
@@ -615,7 +652,7 @@ An axis too short for every label keeps its ends and its grid lines and leaves o
 tick, as `'nice'` puts them, both are labelled: in even steps where a step divides the axis, 0, 60, 120 and 180 on an
 axis to 180, else with a wider gap at the top, 0, 40, 80 and 140. With zero inside the axis, or an end off a tick, as
 under zoom, the labels stand in even steps from zero and an end may have none: −30, 0, 30 and 60 on −40 to 60. With
-`step` alone every k-th multiple is labelled. [Counts](/examples/bar-counts) shows `integer` and `maxTicks` on a small
+`step` alone every k-th multiple is labelled. [Counts](/examples/bar-counts) shows whole ticks and `maxTicks` on a small
 count and a large one.
 
 A tick list puts a tick at each value given and nowhere else: `ticked(axis, list)` on `plot()`, as
@@ -723,7 +760,8 @@ plot(el, {
 ```
 
 `center` writes text in the middle: a string, `{ value, caption }` for the value in a larger font over a caption, or
-a function of the total of the values drawn that returns either. The caption is in the theme's `muted` colour. `color`
+a function of the total of the values drawn that returns either. `{ caption: 'visits' }` alone stands under that total,
+written with two decimals at most in the chart's `locale`. The caption is in the theme's `muted` colour. `color`
 in the object colours the value, in the theme's `text` when left out, and `font` is a CSS font family for the value,
 which the value is measured in too: `{ value, caption, color: '#0891b2', font: 'Georgia, serif' }`. A slice's share it would cover is dropped. One line is
 drawn wherever it fits the chart; the two lines are left out together when the hole is under 42 pixels across at
@@ -732,8 +770,8 @@ line is wider than the chart. `pieChart` takes the same `center`, as in [A total
 
 A share with no room on its slice is written outside it, at the end of a leader line, and the circle gives up the room
 the labels outside take; a pie whose shares all fit is drawn as before. `text: 'outside'` on `pieChart`, and
-`outside: true` on `arcs()`, write each slice's name outside too, its share staying on the slice where it fits, so the
-legend can go; a name wider than a third of the plot is left out. See
+`outside: true` on `arcs()`, write each slice's name outside too, its share staying on the slice where it fits. A name
+wider than a third of the plot is left out; while none is, `pieChart` has no legend, unless `legend` is `true`. See
 [Pie labels outside the slices](/examples/pie-outside-labels).
 
 `sankeyChart`'s `text` takes `'value'` for each node's total, `'share'` for its total over the first column's, the nodes
@@ -773,7 +811,9 @@ this page, and give it to `plot()`.
 Some data needs shaping before a mark takes it. These plain functions do it, and those that take columns of values read
 a `null` there as `NaN`:
 
-- `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`.
+- `bin(values, 20)` counts values into 20 bins, as `bar({ ...bin(values, 20), color })`. `bin(values)` picks the bins
+  itself: at most 50, with round edges such as 0, 20 and 40, and at least 1 wide on whole numbers. For `n` finite values
+  `Math.ceil(Math.log2(n || 1)) + 1` is the number of equal parts it made up to 0.26, on `histogramChart` too.
 - `cumulate(values)` gives the running total of a column in its order, `NaN` adding zero; given as its second argument a
   `Float64Array` at least as long as the first, it fills that and returns it.
 - `stack([a, b, c])` gives each series the `y1` and `y2` of its layer. To stack series that a legend can hide, give

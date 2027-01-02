@@ -1,10 +1,10 @@
 import type { Grouped } from '../features/tooltip.js';
 import { candlestick } from '../marks/candlestick.js';
-import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import type { Axis, Col, Span } from '../types.js';
 import {
   anX,
+  closedX,
   dateIn,
   dates,
   defined,
@@ -19,15 +19,17 @@ import {
   slotOf,
   inZone,
   titleFrom,
+  uncounted,
   unfocused,
   zoneKey,
   zoneOfX,
   type Formatted,
   type Shown,
 } from './build.js';
+import { counting, isWhole } from '../scales/ticked.js';
 import type { Build } from './controller.js';
 import { DAY, timeTitle } from '../timeTitle.js';
-import { namesOf, numbersIn, oneColor, valueText } from './defaults.js';
+import { exactText, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { spacing } from '../transforms.js';
 import { reader, type Field } from './fields.js';
 import type { Kind, Source } from './source.js';
@@ -54,6 +56,7 @@ type Picked = {
   categories?: string[];
   nameAt: (row: number) => string;
   prices: Record<Price, Col>;
+  whole: boolean;
 };
 
 function pick<R>(
@@ -95,7 +98,9 @@ function pick<R>(
   const name =
     kind === 'time'
       ? timeTitle([values], zone, true, locale, unit)
-      : namesOf(kind, categories, [values], zone, locale);
+      : kind === 'number'
+        ? exactText(locale)
+        : namesOf(kind, categories, [values], zone, locale);
   const at =
     kind === 'text' ? Float64Array.from(values, (v, i) => (Number.isFinite(v) ? i : Number.NaN)) : values;
   const nameAt = (row: number) => (Number.isFinite(values[row]) ? name(values[row]!) : '');
@@ -108,6 +113,7 @@ function pick<R>(
       : spacing(at, kind === 'time' ? DAY : 1)),
     nameAt,
     prices,
+    whole: isWhole(Object.values(prices)),
   };
 }
 
@@ -116,8 +122,7 @@ function xAxis(
   a: Formatted<XAxisProps> | undefined,
   zone: string | false,
 ): Axis {
-  if (categories || kind !== 'number')
-    closed(a?.domain, `${NAME}: xAxis.domain`, categories ? 'categories' : 'dates');
+  if (categories || kind !== 'number') closedX(NAME, a?.domain, !!categories);
   if (categories) return band({ ...titleFrom(a?.label, label), categories });
   const shown = lone && !Array.isArray(a?.domain) ? { ...a, domain: lone } : a;
   return kind === 'number' ? linear(shown, label) : dates(shown, label, zone);
@@ -139,8 +144,10 @@ export const build: Build<Shown<CandlestickInput>> = (
   );
   if (picked?.categories && p.follow !== undefined)
     throw new Error(`${NAME}: follow does not apply to a text x`);
-  const color = oneColor(NAME, theme, p.colors, palette);
-  const marks = memo('marks', [picked, color, p.up, p.down], () =>
+  const inks = [palette?.up ?? '#0891b2', palette?.down ?? '#d9480f'];
+  const color = oneColor(NAME, theme, p.colors, inks);
+  const down = p.down ?? oneColor(NAME, theme, p.colors, inks, 1);
+  const marks = memo('marks', [picked, color, p.up, down], () =>
     picked
       ? [
           candlestick(
@@ -152,7 +159,7 @@ export const build: Build<Shown<CandlestickInput>> = (
               width: picked.width,
               color,
               up: p.up,
-              down: p.down,
+              down,
             }),
           ),
         ]
@@ -198,7 +205,7 @@ export const build: Build<Shown<CandlestickInput>> = (
       ...sizeOf(p),
       theme,
       x: picked ? xAxis(picked, p.xAxis, zone) : linear(p.xAxis, ''),
-      y: linear(p.yAxis, ''),
+      y: linear(picked?.whole ? p.yAxis : uncounted(p.yAxis), ''),
       marks,
     },
     features,
@@ -207,7 +214,7 @@ export const build: Build<Shown<CandlestickInput>> = (
     rowOf: (_, row) => row,
     rowsOf: m => (picked && m.key === 'candlestick' ? { rows: true } : undefined),
     unfocused: unfocused(NAME),
-    openX: !picked,
+    ...((!picked || picked.kind === 'time') && { openX: dates }),
     adopt,
     use: () => {
       adopt();
@@ -216,4 +223,4 @@ export const build: Build<Shown<CandlestickInput>> = (
   };
 };
 
-export const candlestickChart = /* @__PURE__ */ easyChart('candlestick', build);
+export const candlestickChart = /* @__PURE__ */ easyChart('candlestick', build, counting, ['up', 'down']);

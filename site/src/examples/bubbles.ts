@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { cafes } from './data/cafes';
 import { example } from './define';
 import { omit } from './tree';
@@ -10,12 +9,12 @@ export default example({
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'cafes.json', rows: cafes },
+  palette: true,
   props: {
     r: 'r',
     alpha: 0.7,
     xAxis: { label: 'Seats' },
     yAxis: { label: 'Cups a day' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

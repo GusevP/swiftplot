@@ -10,12 +10,24 @@ import {
 } from '../src/charts/index.js';
 import { geometryOf } from '../src/geometry.js';
 import { captures } from '../src/chart.js';
-import { plot, toBlob } from '../src/index.js';
+import { onLayout, plot, toBlob } from '../src/index.js';
 import '../src/endText.js';
 import '../src/navigator.js';
 import '../src/syncing.js';
 import type { Internals, Layout, Options } from '../src/types.js';
-import { click, entriesOf, hover, middleOf, nextFrame, shows, tipBoxOf, uiHost, wheel } from './helpers.js';
+import {
+  click,
+  entriesOf,
+  host,
+  hover,
+  middleOf,
+  nextFrame,
+  rangeOf,
+  shows,
+  tipBoxOf,
+  uiHost,
+  wheel,
+} from './helpers.js';
 
 type Loose = {
   (el: HTMLElement, props: object): { update(props: object): void; readonly chart: unknown };
@@ -258,7 +270,7 @@ test('compare names its earlier series as the legend does, also where both have 
 });
 
 test('an x axis of numbers ends at the last x where text is written, with ticks at tidy years, whether names or the legend stand', () => {
-  const plain = laid(line, {}).shown();
+  const plain = laid(line, { xAxis: { domain: 'nice' } }).shown();
   expect(plain[1]).toBeGreaterThan(2022);
   const { shown, ticks } = laid(line, { text: true });
   expect(shown()).toEqual([plain[0], 2022]);
@@ -266,7 +278,7 @@ test('an x axis of numbers ends at the last x where text is written, with ticks 
   for (const t of ticks()) expect(t % 5).toBe(0);
   expect(laid(line, { text: true, width: 120 }).shown()).toEqual([plain[0], 2022]);
   expect(laid(line, { text: 'value' }).shown()).toEqual([plain[0], 2022]);
-  expect(laid(line, { text: { show: false } }).shown()).toEqual(plain);
+  expect(laid(line, { text: { show: false } }).shown()).toEqual([plain[0], 2022]);
   expect(laid(area, { text: true, xAxis: { step: 20 } }).shown()[1]).toBe(2022);
 });
 
@@ -307,6 +319,163 @@ test('the end follows new data and counts hidden series, also with fit shown, an
   }
 });
 
+test.each([
+  [[2020], [1000, 2020], [1000, 3500]],
+  [
+    [7, 7],
+    [3, 7],
+    [3, 11],
+  ],
+])('with text an x of %j alone ends at it, and rounds both ends without', (xs, named, plain) => {
+  const data = xs.map(x => ({ x, a: 1, b: 2 }));
+  const { c, shown } = laid(line, { data, text: true });
+  expect(shown()).toEqual(named);
+  c.update({ text: false });
+  expect(shown()).toEqual(plain);
+  c.update({ text: true });
+  expect(shown()).toEqual(named);
+});
+
+const combo = comboChart as unknown as Loose;
+const scatter = scatterChart as unknown as Loose;
+const ENDING = [
+  ['lineChart', line, { y: ['a', 'b'] }],
+  ['areaChart', area, { y: ['a', 'b'] }],
+  ['areaChart stacked', area, { y: ['a', 'b'], stack: true }],
+  ['comboChart with no bars', combo, { y: undefined, lines: 'a', y2Lines: 'b' }],
+] as const;
+const nice = { xAxis: { domain: 'nice' } };
+
+test.each(ENDING)('with no text %s ends a number x at its last value, its low end rounded', (_, chart, y) => {
+  const at = (xs: readonly number[], props: object = {}) =>
+    laid(chart, { ...y, data: xs.map(x => ({ x, a: 1, b: 2 })), ...props }).shown();
+  for (const xs of [
+    [1953, 2022, 1986],
+    [-30, -20, -7],
+    [-9, 0],
+    [0.1, 0.25, 0.37],
+    [3, 3, 8],
+    [0, 1e308],
+    [1e-9, 2.3e-9],
+  ])
+    expect(at(xs), String(xs)).toEqual([at(xs, nice)[0], Math.max(...xs)]);
+  for (const xs of [[2020], [0], [-4], [7, 7], [1e300], []]) expect(at(xs), String(xs)).toEqual(at(xs, nice));
+  const xs = [1953, 1986, 2022];
+  for (const domain of ['nice', 'data', [1940, 'nice'], ['data', 'nice'], [1900, 2100]])
+    expect(at(xs, { xAxis: { domain } }), String(domain)).toEqual(
+      laid(scatter, { y: 'a', data: xs.map(x => ({ x, a: 1 })), xAxis: { domain } }).shown(),
+    );
+  for (const xAxis of [{ step: 20 }, { maxTicks: 4 }, { integer: true }, { ticks: [1960, 2000, 2030] }, {}])
+    expect(at(xs, { xAxis })[1], JSON.stringify(xAxis)).toBe(2022);
+  expect(at(xs, { xAxis: false })[1]).toBe(2022);
+});
+
+test('ticks, a step and maxTicks stay tidy on an x that ends at its last value, and a tick past it is not drawn', () => {
+  const ticks = (xAxis: object) => laid(line, { xAxis }).ticks();
+  expect(ticks({ ticks: [1960, 2000, 2030] })).toEqual([1960, 2000]);
+  expect(ticks({ step: 20 })).toEqual([1940, 1960, 1980, 2000, 2020]);
+  expect(ticks({ maxTicks: 4 })).toEqual([1950, 2000]);
+});
+
+test('bars, dots and an x of dates end where they did', () => {
+  for (const [chart, props] of [
+    [combo, { y: undefined, lines: 'a', bars: 'b' }],
+    [combo, { y: undefined, y2Bars: 'b' }],
+    [scatter, { y: 'a' }],
+  ] as const)
+    expect(laid(chart, props).shown()).toEqual(laid(chart, { ...props, ...nice }).shown());
+  expect(laid(line, { sparkline: true }).shown()).toEqual([1950, 2022]);
+});
+
+const SPLIT = [
+  { x: 3, k: 'a', v: 1 },
+  { x: 33, k: 'b', v: 2 },
+  { x: 17, k: 'a', v: 2 },
+  { x: 7, k: 'b', v: 1 },
+];
+test('with the longest series hidden x ends at the last value shown, and again at its own once shown, the navigator and follow with it', async () => {
+  for (const more of [{}, { stack: true }, { yAxis: { scale: 'log' } }]) {
+    const chart = 'stack' in more ? area : line;
+    const onViewChange = vi.fn();
+    const props = {
+      data: SPLIT,
+      y: 'v',
+      series: 'k',
+      navigator: true,
+      follow: true,
+      zoom: true,
+      onViewChange,
+    };
+    const { el, c, shown } = laid(chart, { ...props, ...more });
+    const ends = () => [shown()[1], rangeOf(el)[2]];
+    // A stack lays every series over the x of all, hidden ones too.
+    const alone = 'stack' in more ? 33 : 17;
+    expect(ends()).toEqual([33, '33']);
+    c.update({ hidden: ['b'] });
+    expect(ends()).toEqual([alone, String(alone)]);
+    c.update({ xAxis: { fit: 'all' } });
+    expect(ends()).toEqual([33, '33']);
+    c.update({ xAxis: undefined, hidden: [] });
+    expect(ends()).toEqual([33, '33']);
+    clickOn(entriesOf(el)[1]!);
+    expect(ends()).toEqual([alone, String(alone)]);
+    clickOn(entriesOf(el)[1]!);
+    expect(ends()).toEqual([33, '33']);
+    c.update({ view: { x: [20, 50] } });
+    expect(shown()).toEqual([3, 33]);
+    c.update({ view: { x: [23, 33] } });
+    expect(shown()).toEqual([23, 33]);
+    c.update({ data: [...SPLIT, { x: 41, k: 'b', v: 1 }] });
+    await nextFrame();
+    await nextFrame();
+    expect(onViewChange.mock.lastCall![0].x).toEqual([31, 41]);
+  }
+});
+
+test('x ends at new data, and a hide or an update that leaves one x gives the axis of a lone row', () => {
+  const { c, shown } = laid(line, { data: SPLIT, y: 'v', series: 'k' });
+  const fresh = (props: object) => laid(line, { data: SPLIT, y: 'v', series: 'k', ...props }).shown();
+  c.update({ data: [...SPLIT, { x: 41, k: 'a', v: 1 }] });
+  expect(shown()[1]).toBe(41);
+  c.update({ data: SPLIT.slice(0, 1) });
+  expect(shown()).toEqual(fresh({ data: SPLIT.slice(0, 1), ...nice }));
+  c.update({ data: [] });
+  expect(shown()).toEqual([0, 1]);
+  c.update({ data: SPLIT });
+  expect(shown()[1]).toBe(33);
+  c.update(nice);
+  expect(shown()).toEqual(fresh(nice));
+  c.update({ xAxis: undefined });
+  expect(shown()[1]).toBe(33);
+  const lone = [...SPLIT.filter(r => r.k === 'b'), { x: 20, k: 'a', v: 1 }];
+  c.update({ data: lone, hidden: ['b'] });
+  expect(shown()).toEqual(fresh({ data: lone, hidden: ['b'], ...nice }));
+  c.update({ hidden: [] });
+  expect(shown()[1]).toBe(33);
+  // With names a hidden series counts.
+  c.update({ text: true, hidden: ['b'] });
+  expect(shown()[1]).toBe(33);
+  const last = [...SPLIT.filter(r => r.k === 'b'), { x: 33, k: 'a', v: 1 }];
+  c.update({ data: last });
+  expect(shown()).toEqual([16, 33]);
+  c.update({ text: undefined });
+  expect(shown()).toEqual(fresh({ data: last, hidden: ['b'], ...nice }));
+});
+
+test('a spec() ends x on plot() and mount() as the chart does, and a domain put in it wins', () => {
+  const spec = line.spec(base);
+  for (const draw of [plot, mount] as const) {
+    const at = (x: object) => {
+      const told = vi.fn<(l: Layout) => void>();
+      draw(host(), { ...spec, x: { ...spec.x, ...x }, onLayout: undefined, use: [onLayout(told)] } as never);
+      return told.mock.lastCall![0].x!.domain;
+    };
+    expect(at({})[1]).toBe(2022);
+    expect(at({ domain: 'nice' })).toEqual(laid(line, nice).shown());
+    expect(at({ domain: [1900, 2100] })).toEqual([1900, 2100]);
+  }
+});
+
 test('dates and text on x keep the axis they had', () => {
   const dates = rows.map(({ x, ...r }) => ({ ...r, x: `${x}-03-05` }));
   const words = rows.map(({ x, ...r }) => ({ ...r, x: `y${x}` }));
@@ -327,12 +496,12 @@ test('text on and off keeps a zoom inside the data, and clamps one that reached 
     expect(inside.shown()[0]).toBeCloseTo(was[0], 6);
     expect(inside.shown()[1]).toBeCloseTo(was[1], 6);
   }
-  const past = laid(line, { zoom: true });
+  const past = laid(line, { zoom: true, xAxis: { domain: 'nice' } });
   wheel(past.el, 600 - past.last().margin.right - 1, 150, -300, { ctrlKey: true });
   await nextFrame();
   expect(past.shown()[0]).toBeGreaterThan(1950);
   expect(past.shown()[1]).toBeGreaterThan(2022);
-  past.c.update({ text: true });
+  past.c.update({ text: true, xAxis: undefined });
   expect(past.shown()[1]).toBeCloseTo(2022, 6);
 });
 
@@ -769,7 +938,7 @@ test.each<[unknown, string]>([
   [{ show: 'share' }, SHOW],
   [{ show: [] }, SHOW],
   [{ show: ['value', 'value'] }, SHOW],
-  [{ at: 'end' }, 'text.at is not an option. Pass show or format.'],
+  [{ at: 'end' }, "text.at takes 'inside', on an areaChart with stack"],
   [{ style: 'percent' }, 'text.style is not an option. Pass show or format.'],
   [{ show: false, only: 'last' }, 'text.only is not an option. Pass show or format.'],
   [{ format: 'x' }, FORMAT],

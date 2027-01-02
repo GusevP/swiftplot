@@ -13,7 +13,6 @@ export default example({
   props: {
     lines: 'temperature',
     y2Bars: 'rain',
-    xAxis: { label: '' },
     yAxis: { label: 'Temperature (°C)' },
     y2Axis: { label: 'Rain (mm)' },
     colors: [siteColors[0]!, siteColors[1]!],

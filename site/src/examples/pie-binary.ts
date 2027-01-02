@@ -10,7 +10,7 @@ export default example({
   tags: ['share'],
   chart: 'pieChart',
   data: { file: 'responders.json', rows: responders },
-  props: { legend: false },
+  props: {},
   switches: [
     {
       prop: 'text',
@@ -22,6 +22,6 @@ export default example({
     },
   ],
   notes: [
-    "text: 'outside' names both slices outside the pie on leader lines and keeps each share on its slice, so a yes/no split needs no legend.",
+    "text: 'outside' names both slices outside the pie on leader lines and keeps each share on its slice, so a yes/no split needs no legend, and the chart has none while both names fit. With shares it comes back, as they write no names; legend: true always shows it.",
   ],
 });

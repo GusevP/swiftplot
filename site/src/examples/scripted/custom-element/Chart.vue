@@ -15,7 +15,7 @@ const weeks = [
   { week: 8, visits: 640, signups: 58 },
 ];
 
-const spec: Spec = { chart: 'line', props: { data: weeks, x: 'week', y: ['visits', 'signups'] } };
+const spec: Spec = { chart: 'line', props: { data: weeks } };
 </script>
 
 <template>

@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { doses } from './data/doses';
 import { example } from './define';
 import { omit } from './tree';
@@ -11,12 +10,11 @@ export default example({
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'doses.json', rows: doses },
+  palette: true,
   props: {
     x: 'dose',
     errorBars: { low: 'low', high: 'high' },
     xAxis: { label: 'Caffeine' },
-    yAxis: { label: '' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {
@@ -30,7 +28,7 @@ export default example({
         'lying down': [
           { prop: 'x', value: 'mean' },
           { prop: 'y', value: 'dose' },
-          { prop: 'xAxis.label', value: '' },
+          { prop: 'xAxis', value: omit },
           { prop: 'yAxis.label', value: 'Caffeine' },
         ],
       },

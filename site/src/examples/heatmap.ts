@@ -11,7 +11,7 @@ export default example({
   palette: true,
   data: { file: 'hourly.json', rows: hourly },
   reorder: { name: 'byWeek', by: byWeek },
-  props: { x: 'hour', y: 'day', xAxis: { label: 'Hour' }, yAxis: { label: '' } },
+  props: { x: 'hour', y: 'day', xAxis: { label: 'Hour' } },
   switches: [
     { prop: 'locale', label: 'Locale', kind: 'choice', values: ['en-US', 'en-GB', 'ar-EG'], value: 'en-US' },
     { prop: 'legend', label: 'Legend', kind: 'boolean', value: true },

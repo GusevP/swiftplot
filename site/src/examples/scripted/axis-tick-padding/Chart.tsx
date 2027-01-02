@@ -22,14 +22,7 @@ const mark: CSSProperties = {
 
 export function Chart() {
   return (
-    <BarChart
-      data={regions}
-      x="region"
-      y="sales"
-      xAxis={{ label: '', tickPadding: 26 }}
-      yAxis={{ label: 'Sales (k)' }}
-      height={320}
-    >
+    <BarChart data={regions} xAxis={{ tickPadding: 26 }} yAxis={{ label: 'Sales (k)' }} height={320}>
       {({ height, margin, xPx }) =>
         xPx &&
         trends.map((trend, i) => (

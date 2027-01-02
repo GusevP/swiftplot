@@ -42,10 +42,10 @@ watch(brand, () => right.value?.refresh(), { flush: 'post' });
     <button @click="brand = !brand">{{ brand ? 'Plain again' : 'Brand the right chart' }}</button>
     <div style="display: flex; gap: 12px">
       <div style="flex: 1; min-width: 0">
-        <BarChart :data="months" x="month" :y="['web', 'app']" :height="320" />
+        <BarChart :data="months" :height="320" />
       </div>
       <section :class="{ brand }" style="flex: 1; min-width: 0">
-        <BarChart ref="right" :data="months" x="month" :y="['web', 'app']" stack :height="320" />
+        <BarChart ref="right" :data="months" stack :height="320" />
       </section>
     </div>
   </div>

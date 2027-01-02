@@ -347,7 +347,7 @@ const NESTED: Record<string, unknown> = {
   hatch: true,
   high: 'hi',
   ids: ['v'],
-  integer: true,
+  integer: false,
   key: 'nulls',
   label: 'told',
   'labels.*': 'P',
@@ -429,8 +429,9 @@ const NESTED: Record<string, unknown> = {
   'zones.x': [0, 1],
   zoom: 4,
 };
-const valueAt = (path: string) => {
+const valueAt = (kind: Kind, path: string) => {
   const p = path.replaceAll('[]', '');
+  if (kind === 'area' && p === 'text.at') return 'inside';
   const own = p.endsWith('ormat.style') ? 'percent' : p.endsWith('ormat.unit') ? 'meter' : undefined;
   return NESTED[p] ?? own ?? NESTED[p.split('.').at(-1)!];
 };
@@ -465,8 +466,8 @@ const UNSEEN = [
   /^text\.overlap$/,
   /^bars(\[\])?\.hit$/,
 ];
-// Refused with their values by the kinds they do not apply to, before a null comes.
-const REFUSED = /^(yAxis\.(reverse|scale)|tooltip\.mode|notes\[\]\.y2)$/;
+// Refused with their values by the kinds they do not apply to, or beside the height of the note, before a null comes.
+const REFUSED = /^(yAxis\.(reverse|scale)|tooltip\.mode|notes\[\]\.(y2|series))$/;
 
 test.each(kinds)('%s: update() with a null inside an option clears it as leaving it out does', kind => {
   const el = host();
@@ -477,7 +478,7 @@ test.each(kinds)('%s: update() with a null inside an option clears it as leaving
     const top = path.split(/[.[]/)[0]!;
     const props = besides(kind, path);
     const having = (set: Setting) => ({ [top]: (placing(props, path, set) as Record<string, unknown>)[top] });
-    const prior = having(holding(valueAt(path)));
+    const prior = having(holding(valueAt(kind, path)));
     const after = (next: object) => {
       const c = easy(el, props);
       try {

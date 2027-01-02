@@ -11,7 +11,6 @@ import { columnFocus, hoverFocus } from '../features/hoverFocus.js';
 import { kindsOf, preset } from '../features/kinds.js';
 import { legendOf } from '../features/legend.js';
 import type { LinkedOptions } from '../features/linked.js';
-import type { NoteAxes } from '../features/notes.js';
 import { clicks, hovers as reports, onPointerChange } from '../features/onHover.js';
 import { onLayout } from '../features/onLayout.js';
 import { xText, type SnapOn } from '../features/pointing.js';
@@ -20,7 +19,8 @@ import { tabled } from '../features/table.js';
 import { DIM } from '../features/unprinted.js';
 import { grouped, reachOfTip, type Grouped, type TooltipSeries } from '../features/tooltip.js';
 import { zoom } from '../features/zoom.js';
-import { checkMost, stepless, ticked, tickedAs } from '../scales/ticked.js';
+import { closed, fixed } from '../scale.js';
+import { checkMost, stepless, tickedAs, tickedBy, type counting } from '../scales/ticked.js';
 import { time, zoneOfAxis, type TimeAxis, type TimeOptions } from '../scales/time.js';
 import { equal } from '../equal.js';
 import { dark, light, type Theme } from '../theme.js';
@@ -34,12 +34,14 @@ import {
   syncOf,
   without,
   type Build,
+  type Built as Chart,
   type Context,
   type ControllerProps,
   type EasyChart,
 } from './controller.js';
 import type { Built } from '../marks/common.js';
-import { formatter, numberOptions } from './defaults.js';
+import { formatter, numberOptions, type Own } from './defaults.js';
+import type { ChartAxes } from './noted.js';
 import { needs, registry } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
 import type {
@@ -123,7 +125,7 @@ export const featuresOf = (
 export const notesFor = (
   name: string,
   given: unknown,
-  axes: NoteAxes,
+  axes: ChartAxes,
   drawn: boolean,
   memo: Context['memo'],
 ) => {
@@ -498,11 +500,12 @@ const withEmpty =
     return { ...b, options: { ...b.options, marks: [...marks, blank(p.empty, marks.length > 0)] } };
   };
 
-/** An axis whose `format` and `valueFormat` given as options have been made functions. */
+/** An axis whose `format` and `valueFormat` given as options have been made functions, and the dates of `domain` ms. */
 export type Formatted<A> = A extends object
-  ? Omit<A, 'format' | 'valueFormat'> & {
+  ? Omit<A, 'format' | 'valueFormat' | 'domain'> & {
       format?: (v: number) => string;
       valueFormat?: (v: number) => string;
+      domain?: Axis['domain'];
     }
   : A;
 type Visible<P, K extends string> = P extends { [k in K]?: infer A }
@@ -513,13 +516,88 @@ export type Shown<P> = P extends unknown
   ? Omit<P, 'xAxis' | 'yAxis' | 'y2Axis'> & Visible<P, 'xAxis'> & Visible<P, 'yAxis'> & Visible<P, 'y2Axis'>
   : never;
 
+/** The words an end of `xAxis.domain` may be. */
+const WORDS = ['nice', 'data'];
+/** What ends hold that may be dates: text, the words in `but` aside, or else a `Date`. */
+const holds = (ends: unknown, but: readonly unknown[] = []): 'text' | 'dates' | undefined => {
+  if (!Array.isArray(ends)) return undefined;
+  if (ends.some(v => typeof v === 'string' && !but.includes(v))) return 'text';
+  return ends.some(v => v instanceof Date) ? 'dates' : undefined;
+};
+
+/**
+ * Two dates of `view.x` or `xAxis.domain` in ms, on an x that is `open` to them: one of dates, or with no rows yet.
+ * Text it cannot read throws, as does a `Date` on an x of dates or with `must`. All other ends give undefined, and the
+ * chart takes them as they are.
+ */
+const inMs = (
+  name: string,
+  role: 'view.x' | 'xAxis.domain',
+  axis: Axis | { categories: string[] },
+  open: unknown,
+  ends: unknown,
+  must: boolean,
+  xAxis?: XAxisProps,
+  local?: () => void,
+): Span | undefined => {
+  const held = holds(ends, role === 'view.x' ? [] : WORDS);
+  if (!held) return undefined;
+  const banded = 'categories' in axis;
+  const zone = open ? zoneOfX(name, xAxis, banded) : 'UTC';
+  // Beside a date a number on bars is a slot, not ms.
+  const at = Array.from(ends as readonly XValue[], v =>
+    banded && typeof v === 'number' ? Number.NaN : dateIn(v, zone, local),
+  );
+  const read = at.length === 2 && at.every(Number.isFinite);
+  if (read && open) return at as Span;
+  if (held === 'dates' && !('utc' in axis) && !must) return undefined;
+  throw new Error(
+    read
+      ? `${name}: ${role} with dates does not apply to ${banded ? 'categories' : 'numbers'}`
+      : `${name}: ${role} takes two numbers or two dates, each a Date, in ms or as ISO text such as '2026-10-01'`,
+  );
+};
+
+/** `closed()` for `xAxis.domain` on slots or dates: a date it finds on slots throws, and on dates is left to `inMs()`. */
+export const closedX = (name: string, domain: Axis['domain'] | undefined, banded: boolean) => {
+  if (!holds(domain, WORDS) || fixed(domain!))
+    closed(domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
+  else if (banded) inMs(name, 'xAxis.domain', { categories: [] }, false, domain, true);
+};
+
+/** What turns the dates of `view.x` into the numbers of the x built: ms, or on bars of dates their slots. */
+const viewOf = (name: string, b: Chart, xAxis: XAxisProps | undefined, local?: () => void) => {
+  let was = '';
+  let span: Span | undefined;
+  return (view: Axes['view']): Options['view'] => {
+    const axis = b.options.x;
+    if (!axis) return view as Options['view'];
+    const x = view?.x;
+    for (const k of ['y', 'y2'] as const)
+      if (holds(view?.[k]) === 'text') throw new Error(`${name}: view.${k} takes two numbers`);
+    const key = JSON.stringify(x);
+    if (key !== was) {
+      const at = inMs(name, 'view.x', axis, b.openX, x, !!b.between, xAxis, local);
+      if (!at) return view as Options['view'];
+      span = 'categories' in axis ? b.between?.(...at) : at;
+      was = key;
+    }
+    return { ...view, x: span } as Options['view'];
+  };
+};
+
 const SHOWN = Object.freeze({});
 /** What an axis the app does not give a sparkline is built from; it is hidden once built. */
 export const FITTED = Object.freeze({ domain: 'data' });
 const ROLES = ['xAxis', 'yAxis', 'y2Axis'] as const;
 const FORMATS = ['format', 'valueFormat'] as const;
 const withAxes =
-  <P extends ControllerProps>(name: string, build: Build<Shown<P>>, sparks: boolean): Build<P> =>
+  <P extends ControllerProps>(
+    name: string,
+    build: Build<Shown<P>>,
+    sparks: boolean,
+    counts: typeof counting | undefined,
+  ): Build<P> =>
   (p, context) => {
     const { xAxis, yAxis, y2Axis, grid, legend, sparkline } = p as Axes & SecondAxis & LineProps<never>;
     const spark = sparks && !!sparkline;
@@ -548,7 +626,17 @@ const withAxes =
       const a = shown[k] as Record<string, Intl.NumberFormatOptions>;
       shown[k] = { ...a, [f]: formatter(`${name}: ${k}.${f}`, a[f]!, p.locale, context.memo) };
     }
+    const given = shown.xAxis as XAxisProps | undefined;
     const b = build(shown as Shown<P>, context);
+    const { x: across } = b.options;
+    const domain =
+      across && inMs(name, 'xAxis.domain', across, b.openX, given?.domain, false, given, context.local);
+    if (domain)
+      b.options.x = b.openX!(
+        { ...given, domain } as Formatted<XAxisProps>,
+        across.label ?? '',
+        zoneOfX(name, given),
+      );
     for (const [k, f] of optioned) {
       const a = b.options[k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2'];
       if (a && ('utc' in a || 'categories' in a))
@@ -561,20 +649,23 @@ const withAxes =
       const list = (shown[k] as { ticks?: readonly XValue[] } | undefined)?.ticks;
       const at = k === 'xAxis' ? 'x' : k === 'yAxis' ? 'y' : 'y2';
       const a = options[at];
-      if (list === undefined || !a) continue;
+      if (!a) continue;
+      if (list === undefined) {
+        if (counts) options[at] = counts(a, at, options.marks, context.memo);
+        continue;
+      }
       if ('categories' in a) throw new Error(`${name}: ${k}.ticks applies to numbers and dates`);
       if (k !== 'xAxis' && options.y2?.align)
         throw new Error(`${name}: y2Axis.align 'zero' does not apply with ticks`);
       stepless(`${name}: ${k}.ticks`, shown[k] as object | undefined);
-      const zone =
-        zoneOfAxis(a) ??
-        (k === 'xAxis' && b.openX ? zoneOfX(name, shown.xAxis as XAxisProps | undefined) : undefined);
+      const zone = zoneOfAxis(a) ?? (k === 'xAxis' && b.openX ? zoneOfX(name, given) : undefined);
       const values =
         zone === undefined || !Array.isArray(list)
           ? list
           : list.map(v => (typeof v === 'number' ? v : dateIn(v, zone, context.local)));
       options[at] = tickedAs(`${name}: ${k}.ticks`, a, values as number[]);
     }
+    b.room?.(options);
     const hide = (a: Axis | undefined, off: boolean) => (off && a ? { ...a, hidden: true } : a);
     const padded = (a: Axis | undefined, k: (typeof ROLES)[number]) => {
       const tickPadding = (shown[k] as YAxisProps | undefined)?.tickPadding;
@@ -586,6 +677,7 @@ const withAxes =
     const x = padded(options.x && rotate !== undefined ? { ...options.x, rotate } : options.x, 'xAxis');
     return {
       ...b,
+      viewIn: viewOf(name, b, given, context.local),
       writeX: (shown.xAxis as Formatted<XAxisProps> | undefined)?.valueFormat,
       options: defined({
         ...options,
@@ -621,12 +713,16 @@ export const linear = (
     ...titleFrom(a?.label, name, own),
     format: a?.format,
     fit: a?.fit,
+    tickWhole: a?.integer,
   });
   const { step, integer, maxTicks } = a ?? {};
   return step === undefined && !integer && maxTicks === undefined
     ? axis
-    : ticked(axis, { step, integer, maxTicks });
+    : tickedBy(axis, { step, integer, maxTicks });
 };
+
+/** `a` with whole ticks only where the app asks for them: for values with a fraction that the marks' channels leave out. */
+export const uncounted = (a: Formatted<YAxisProps> | undefined) => ({ ...a, integer: a?.integer ?? false });
 
 /**
  * The zone of an easy chart's dates: a name, or `false` for the system's zone, read at each build; bars' date
@@ -739,6 +835,7 @@ function specOf<P extends ControllerProps>(name: string, build: Build<P>, props:
       } as LinkedOptions),
     );
   const own = Object.fromEntries(CORE.map(k => [k, p[k]]));
+  if (b.viewIn) own.view = b.viewIn(p.view);
   return defined({ ...b.options, theme: given, ...own, focused: core, use }) as Options;
 }
 
@@ -770,15 +867,21 @@ type ChartOf<K extends keyof Kinds<never>, D> = [D] extends [undefined | readonl
     : Later<K>
   : EasyChart<Kinds<D>[K]>;
 
-export function easyChart<K extends keyof Kinds<never>>(kind: K, drawn: Build<Shown<Supplied<K>>>) {
+/** `counts` is counting(), passed by the kinds with an axis of numbers, so that the others carry none of it. */
+export function easyChart<K extends keyof Kinds<never>>(
+  kind: K,
+  drawn: Build<Shown<Supplied<K>>>,
+  counts?: typeof counting,
+  own?: readonly Own[],
+) {
   const name = `${kind}Chart`;
   const build = withFont(
     name,
-    withTip(name, withEmpty(withAxes(name, drawn as never, kind === 'line' || kind === 'area'))),
+    withTip(name, withEmpty(withAxes(name, drawn as never, kind === 'line' || kind === 'area', counts))),
   );
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
-      create(el, props as never, build as Build<never>, name) as unknown as ChartOf<K, D>,
+      create(el, props as never, build as Build<never>, name, own) as unknown as ChartOf<K, D>,
     {
       spec: <D extends Input | undefined = undefined>(props: Kinds<D>[K]) =>
         specOf(name, build as Build<never>, props as never),

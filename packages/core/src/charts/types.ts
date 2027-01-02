@@ -18,7 +18,7 @@ import type { ColorScale } from '../scales/color.js';
 import type { TimeOptions } from '../scales/time.js';
 import type { Theme } from '../theme.js';
 import type { Link } from '../sync.js';
-import type { Axis, Col, DotShape, Options } from '../types.js';
+import type { Axis, Col, DotShape, Options, Span } from '../types.js';
 import type { Accessor, Data } from './source.js';
 
 type AxisProps = {
@@ -30,7 +30,7 @@ type AxisProps = {
 export type YAxisProps = AxisProps & {
   /** Ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; horizontal bars' categories ignore it. */
   step?: number;
-  /** No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`. @default false */
+  /** `true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`. */
   integer?: boolean;
   /** At most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Horizontal bars' categories ignore it, and a log scale throws on it. */
   maxTicks?: number;
@@ -56,11 +56,11 @@ type TurnedAxisProps = AxisProps & {
 export type XAxisProps = TurnedAxisProps & {
   /** On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it. */
   step?: number;
-  /** On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it. @default false */
+  /** On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it. */
   integer?: boolean;
   /** On numbers, at most this many ticks, 2 or more, at any chart size: the ends move to the finest step of 1, 2 or 5 times a power of ten that gives no more, and those in `domain` stay; one more tick where it is 2 and zero lies between the ends. Dates, text and upright bars ignore it. */
   maxTicks?: number;
-  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it. */
+  /** Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it. */
   ticks?: readonly XValue[];
   /** On numbers and dates, the text of each tick and of x in a scatter's or histogram's tooltip; text and upright bars ignore it. On numbers it may be number format options as on `yAxis`, which dates, text and upright bars throw on. */
   format?: ((v: number) => string) | Intl.NumberFormatOptions;
@@ -68,8 +68,8 @@ export type XAxisProps = TurnedAxisProps & {
   valueFormat?: ((v: number) => string) | Intl.NumberFormatOptions;
   /** On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it. @default 'shown' */
   fit?: Axis['fit'];
-  /** On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end. */
-  domain?: Axis['domain'];
+  /** On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end. */
+  domain?: Axis['domain'] | readonly [XValue, XValue];
   /** Reads dates without a zone, and labels the axis, in UTC; `false` uses local time, except on bars, which are UTC unless given `timeZone`. @default true */
   utc?: boolean;
   /** An IANA zone, such as `'Europe/Paris'`, in place of `utc`: dates without an offset are read in it, and the axis, tooltip and table are written in it, bars' date categories too. With `utc`, or a name the browser does not know, it throws. */
@@ -93,9 +93,16 @@ export type Axes = Gridded & {
   zoom?: boolean | ZoomOptions;
   /** A strip under the x axis that draws the whole data, small, with a window on the part shown, which drags and resizes by mouse, touch and keyboard, or its options. It takes its height from the chart's. Needs `swiftplot/navigator` imported once in the app. Horizontal bars throw on it. @default false */
   navigator?: boolean | NavigatorOptions;
-  /** The part of each axis shown, in its values; kept by the chart unless given. */
-  view?: Options['view'];
-  /** Called with the window shown once zoom, pan or `follow` has moved it; never for update(). */
+  /**
+   * The part of each axis shown, in its values; kept by the chart unless given. On an x of dates each end of `x` is a
+   * `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone, a day alone as its midnight. The bars of
+   * `barChart` stand in slots, the first at 0: two dates show from the first to the last slot whose date lies between
+   * them, both included, with the slots that stand between those, or the whole axis where there is none, and two numbers
+   * are places in the slots. Text that is no date throws, as do dates as text on an x of numbers or text, and on bars of
+   * dates a date beside a number; a window of `Date`s on an x of numbers or text is passed over, and the whole axis shown.
+   */
+  view?: { x?: readonly [XValue, XValue]; y?: Span; y2?: Span };
+  /** Called with the window shown once zoom, pan or `follow` has moved it, in numbers `view` takes back: ms on an x of dates, places in the slots on bars; never for update(). */
   onViewChange?: Options['onViewChange'];
 };
 
@@ -196,6 +203,7 @@ type NoteAt<X, Y> = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
   /** Where the point stands on the y axis: a number; on lying bars a category or a date, as on a heatmap, and on a scatter with text on y a category. */
   y: Y;
   y2?: never;
+  series?: never;
 };
 /**
  * Text at a point of the chart: centred on it, or beside it with `ring` or `leader`. `Y` is what its `y` can be: any
@@ -208,30 +216,48 @@ export type Note<Y extends XValue = XValue> =
       y2: number;
       y?: never;
     });
+type OnSeries = Omit<NoteOptions, 'x' | 'y' | 'y2'> & {
+  /** The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series. */
+  series?: string;
+  y2?: never;
+};
+/** A note at a row of a series, in place of a height. */
+type SeriesNote = OnSeries & {
+  /** The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once. */
+  x: XValue;
+  y?: never;
+};
+/** The same on lying bars, whose rows stand along y. */
+type LyingNote = OnSeries & {
+  /** The category or the date of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once. It is for bars with `horizontal`, and `x` for upright ones: the chart and the schema refuse the other of the two, the types take both. */
+  y: XValue;
+  x?: never;
+};
 type Brush = {
   /** The axes a drag marks out a range on. @default 'x' */
   axes?: BrushOptions['axes'];
 };
 export type Noted<N = Note> = {
   /**
-   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on
+   * Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with
+   * `series` on a line, area, bar or combo chart, at the value drawn there: centred on
    * its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It
    * is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left
    * out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.
    */
   notes?: readonly N[];
 };
-export type Overlays<Y extends XValue = XValue> = {
-  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. */
+export type Layers = {
+  /** Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge. */
   rules?: readonly Rule[];
   /** Shaded bands under the data, each `{ x: [from, to] }`, `{ y: [from, to] }` or `{ y2: [from, to] }` with an optional `text`, `hatch` and `color`. */
   zones?: readonly Zone[];
-} & Noted<Note<Y>> & {
-    /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
-    brush?: boolean | Brush;
-    /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
-    onBrush?: BrushOptions['onSelect'];
-  };
+  /** A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page. @default false */
+  brush?: boolean | Brush;
+  /** Called with the range brushed, in axis values, on release, and with null once a range left standing is cleared. */
+  onBrush?: BrushOptions['onSelect'];
+};
+export type Overlays<N = Note> = Layers & Noted<N>;
 
 export type Y2AxisProps = YAxisProps & Aligned;
 export type SecondAxis = {
@@ -312,11 +338,11 @@ export type Base = {
   /** Bump after changing the data in place, so that it is converted again. */
   dataVersion?: number;
   /**
-   * Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
+   * Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name,
    * where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`.
    * By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.
    */
-  colors?: PerSeries<string>;
+  colors?: string | PerSeries<string>;
   /**
    * 'auto' follows the CSS `color-scheme` of the chart's element, then a `dark` or `light` marker on `<body>` or `<html>`
    * (a class, `data-theme` and the like), then the system when that `color-scheme` allows both light and dark, else light.
@@ -332,7 +358,8 @@ export type Base = {
   table?: boolean;
   /**
    * The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an
-   * area chart, it gives way to the names that `text` writes; `true` or an object shows both. @default true
+   * area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with
+   * `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both. @default true
    */
   legend?: boolean | LegendOptions;
   /**
@@ -355,10 +382,11 @@ export type Base = {
   description?: string;
   /**
    * The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip
-   * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on
-   * ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as
-   * `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the
-   * tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
+   * values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the
+   * edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass
+   * is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in
+   * `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip
+   * title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.
    */
   locale?: string | readonly string[];
   /** Text written in the middle of the frame while there is no data to draw, such as 'No data'. */
@@ -437,7 +465,7 @@ type LineTip = {
 type Unfocused = Omit<Base, 'focused'>;
 /** The props of a chart of a single mark with no x axis, which takes no `sync` either. */
 type Unlinked = Omit<Unfocused, 'sync'>;
-/** The props of a chart that draws one colour, or none, which take `colors` as a list only and no `focused`. */
+/** The props of a chart whose `colors` are not by id, and which takes no `focused`. */
 type Uncoloured = Omit<Unfocused, 'colors'>;
 
 type Name<T> = keyof T & string;
@@ -559,18 +587,27 @@ export type EndText = {
   show?: false | EndPart | readonly EndPart[];
   /** The text of a value, as an axis's `format`: a function of the value alone, or number-format options written in the `locale`, else in en-US; the `format` of the series' own axis when left out. */
   format?: ((value: number) => string) | Intl.NumberFormatOptions;
+  at?: never;
 };
-type TextAtEnds = {
+export type InsideText = {
+  /** What is written inside: the name alone. */
+  show?: false | 'name' | readonly ['name'];
+  /** Writes each name inside its layer, where that is thickest, at least 6 px from the left and right edge of the plot, and leaves out one with no room; the legend stays. Needs `stack`. */
+  at: 'inside';
+  format?: never;
+};
+type TextAtEnds<Inside = never> = {
   /**
    * Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of
    * its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`.
    * Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an
    * object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others
    * has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then
-   * ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text`
-   * imported once in the app. @default false
+   * ends at the last x of all series, hidden ones too, whatever its `fit`. `{ show: 'name', at: 'inside' }`, only on an
+   * area chart with `stack`, writes each name inside its layer instead, and the legend and the x axis stay as without
+   * `text`. Anything else throws. Needs `swiftplot/text` imported once in the app. @default false
    */
-  text?: boolean | EndPart | readonly EndPart[] | EndText;
+  text?: boolean | EndPart | readonly EndPart[] | EndText | Inside;
 };
 type LineWidth = {
   /** The width of each line in CSS pixels; 0 draws none, and keeps its `fill`, `points`, tooltip and `hit`. A dash's round caps reach half the width into each gap. A width that is negative, infinite or not a number throws. @default 2 */
@@ -628,7 +665,7 @@ export type LineProps<D> = {
   LineTip &
   Following &
   ScaledAxes &
-  Overlays<number> &
+  Overlays<Note<number> | SeriesNote> &
   Crosshair &
   Loupe &
   Curve &
@@ -655,13 +692,13 @@ export type AreaProps<D> = {
 } & Omit<Props<D>, 'tooltip'> &
   ByX &
   Following &
-  Overlays<number> &
+  Overlays<Note<number> | SeriesNote> &
   Crosshair &
   Loupe &
   Curve &
   PointerHit &
   Points &
-  TextAtEnds &
+  TextAtEnds<InsideText> &
   Sparkline & {
     /** Stacks the series of each y axis, a missing value counting as zero; unstacked areas overlap, see-through under their edges. @default false */
     stack?: boolean;
@@ -697,7 +734,7 @@ type Untipped<D> = { data?: D | null } & (0 extends 1 & D
           : Omit<LooseProps, 'tooltip'>);
 export type BarProps<D> = Untipped<D> &
   BarTip &
-  Overlays &
+  Overlays<Note | SeriesNote | LyingNote> &
   Loupe &
   HoverColor &
   PointerHit &
@@ -773,7 +810,7 @@ export type ScatterProps<D> = {
 export type PartRowProps<R> = Unlinked & {
   /** Row objects, one part each; missing, null or empty draws an empty frame. */
   data?: readonly R[] | null;
-  /** The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out. */
+  /** The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out. */
   label?: Field<R>;
   /** The field of numbers the parts stand for, by name or accessor; the only number field when left out. */
   value?: YField<R>;
@@ -781,7 +818,7 @@ export type PartRowProps<R> = Unlinked & {
 export type PartColumnProps<C> = Unlinked & {
   /** An object of columns, arrays or typed arrays of one length, a part per index; missing, null or empty draws an empty frame. */
   data?: C | null;
-  /** The column that names each part; the first text column when left out. */
+  /** The column that names each part; the first text column that `color` does not name when left out. */
   label?: Name<C>;
   /** The column of numbers the parts stand for; the only number column when left out. */
   value?: NumberColumn<C>;
@@ -799,17 +836,22 @@ export type PartPairProps = Unlinked &
   };
 type LoosePartProps = Unlinked & { data?: null; label?: string; value?: string };
 
-export type PartProps<D> = { data?: D | null } & (0 extends 1 & D
-  ? LoosePartProps
-  : [D] extends [ArrayLike<number | null | undefined>]
-    ? PartNumberProps
-    : [D] extends [readonly (readonly unknown[])[]]
-      ? PartPairProps
-      : [D] extends [readonly (infer R)[]]
-        ? PartRowProps<R>
-        : [D] extends [Record<string, ArrayLike<unknown>>]
-          ? PartColumnProps<D>
-          : LoosePartProps);
+type PartColor<D> = {
+  /** Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it. */
+  color?: ColorField<D>;
+};
+export type PartProps<D> = { data?: D | null } & PartColor<D> &
+  (0 extends 1 & D
+    ? LoosePartProps
+    : [D] extends [ArrayLike<number | null | undefined>]
+      ? PartNumberProps
+      : [D] extends [readonly (readonly unknown[])[]]
+        ? PartPairProps
+        : [D] extends [readonly (infer R)[]]
+          ? PartRowProps<R>
+          : [D] extends [Record<string, ArrayLike<unknown>>]
+            ? PartColumnProps<D>
+            : LoosePartProps);
 
 export type PieProps<D> = PartProps<D> & {
   /** The hole's share of the radius, from 0 to 1; above 0 the pie is a donut. @default 0 */
@@ -820,8 +862,8 @@ export type PieProps<D> = PartProps<D> & {
   sweep?: number;
   /**
    * Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function
-   * of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is
-   * drawn over the slices, though one with a caption needs a hole tall enough for both lines.
+   * of the total of the positive values that returns either; a caption alone stands under that total. A share it
+   * would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.
    */
   center?: string | Center | ((total: number) => string | Center);
   /** Outlines each slice in this CSS colour; a slice coloured `'none'` in `colors` is then an outline alone. */
@@ -832,7 +874,7 @@ export type PieProps<D> = PartProps<D> & {
 export type FunnelProps<D> = PartProps<D> & {
   /** Writes each stage's name and its share of the first stage. @default true */
   text?: boolean;
-  /** One blend over the whole funnel in place of a colour per stage. */
+  /** One blend over the whole funnel in place of a colour per stage, `color` too, which then colours the legend and the tooltip alone. */
   fill?: Gradient;
 };
 export type RadialBarProps<D> = PartProps<D> & {
@@ -932,7 +974,7 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
     /** The colours the values run through, over the values drawn. Left out, from near the surface through the first series colour (`--swiftplot-color-1` where set) to a deep step of it: darker on a light surface, lighter on a dark one. */
     color?: ColorScale;
     /** Not used: the cells take their colours from `color`. */
-    colors?: readonly string[];
+    colors?: string | readonly string[];
     /** The strip of colours with the lowest and the highest value, or the legend's options. @default true */
     legend?: boolean | LegendOptions;
     /** The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
@@ -941,12 +983,19 @@ export type HeatmapProps<D> = { data?: D | null } & (0 extends 1 & D
     yAxis?: false | (AxisProps & Reversed);
   };
 
-type HistogramBase = Omit<Axes, 'xAxis'> &
+type HistogramBase = Omit<Axes, 'xAxis' | 'view'> &
   Noted<NoteAt<number, number>> &
   Uncoloured &
   Loupe & {
+    /** The part of each axis shown, in its values; kept by the chart unless given. */
+    view?: Options['view'];
     /** Settings for the x axis of the values counted. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
-    xAxis?: false | Omit<XAxisProps, 'utc' | 'timeZone' | 'unit' | 'every'>;
+    xAxis?:
+      | false
+      | (Omit<XAxisProps, 'utc' | 'timeZone' | 'unit' | 'every' | 'domain'> & {
+          /** 'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other. @default 'nice' */
+          domain?: Axis['domain'];
+        });
   };
 export type HistogramRowProps<R> = HistogramBase & {
   /** Row objects; missing, null or empty draws an empty frame. */
@@ -979,12 +1028,12 @@ export type HistogramProps<D> = { data?: D | null } & (0 extends 1 & D
         : [D] extends [Record<string, ArrayLike<unknown>>]
           ? HistogramColumnProps<D>
           : LooseHistogramProps) & {
-    /** How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order; Sturges' rule when left out. */
+    /** How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order, written in full in the tooltip, live region and table where no `locale` is given. Left out, at most 50 bins with round edges, such as multiples of 5 or 0.2, as wide as the spread and the number of values ask for, and at least 1 wide on whole numbers. */
     bins?: number | Col;
     /** Each bar holds every value up to its bin's upper edge: `true` for the count, `'share'` for the share of all values counted, from 0 to 1. @default false */
     cumulative?: boolean | 'share';
-    /** The bars' colour, as the first of a list. */
-    colors?: readonly string[];
+    /** The bars' colour, as text or as the first of a list. */
+    colors?: string | readonly string[];
     /** The y axis of the counts, named `count`, `cumulative count` or `cumulative share` in the description and table unless given a label. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
     yAxis?: false | YAxisProps;
   };
@@ -995,8 +1044,8 @@ type BoxPlotBase = Noted<NoteAt<XValue, number>> &
   Loupe & {
     /** What the boxes are filled with: a colour, drawn faint, or a blend down each box; faint in the boxes' colour when left out. */
     fill?: Paint;
-    /** The boxes' colour, as the first of a list. */
-    colors?: readonly string[];
+    /** The boxes' colour, as text or as the first of a list. */
+    colors?: string | readonly string[];
     /** The x axis, which names every box. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | TurnedAxisProps;
     /** Settings for the y axis. `false` hides it: no tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, unless `margin` sets that side. */
@@ -1048,12 +1097,12 @@ type CandlestickBase = Axes &
   Noted<NoteAt<XValue, number>> &
   Uncoloured &
   Loupe & {
-    /** The colour of a candle whose close is not below its open; the first of `colors` when left out. */
+    /** The colour of a candle whose close is not below its open. Left out, the first of `colors`, else `--swiftplot-color-up` where set, else `#0891b2`, on the dark theme too. */
     up?: string;
-    /** The colour of a candle whose close is below its open; the first of `colors` when left out. */
+    /** The colour of a candle whose close is below its open. Left out, the second of `colors`, else `--swiftplot-color-down` where set, else `#d9480f`, on the dark theme too. */
     down?: string;
-    /** The candles' colour where `up` or `down` is left out, as the first of a list. */
-    colors?: readonly string[];
+    /** The colour of the candles that rise, as text, or a list of it and the colour of those that fall, where `up` or `down` is left out. Candles take no colour of the palette. */
+    colors?: string | readonly string[];
     /** The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;
   };
@@ -1107,7 +1156,7 @@ export type CandlestickProps<D> = { data?: D | null } & (0 extends 1 & D
 type ComboBase = Axes &
   Following &
   ScaledAxes &
-  Overlays<number> &
+  Overlays<Note<number> | SeriesNote> &
   Omit<Base, 'tooltip'> &
   ByX &
   Crosshair &
@@ -1120,8 +1169,8 @@ type ComboBase = Axes &
   MaxBarWidth &
   Points &
   Radius & {
-    /** Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
-    colors?: PerSeries<string>;
+    /** Series colours: one colour as text for every series, a list in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too. */
+    colors?: string | PerSeries<string>;
     /** Stacks the bars, not with both `bars` and `y2Bars`; unstacked bars stand side by side. @default false */
     stack?: boolean;
     /** Stands stacks of bars side by side, one per group at each x: an object from series id to group name. A series in no group stacks alone. Needs `stack`; not with `y2Bars`. */
@@ -1183,8 +1232,8 @@ export type ComboProps<D> = { data?: D | null } & (0 extends 1 & D
         : LooseComboProps);
 
 type SankeyBase = Unlinked & {
-  /** The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
-  colors?: PerSeries<string>;
+  /** The nodes' colours: one colour as text for every node, a list in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot. */
+  colors?: string | PerSeries<string>;
   /** Each ribbon runs from the colour of the node it leaves into the colour of the one it reaches. @default false */
   blend?: boolean;
   /**
@@ -1247,8 +1296,8 @@ export type SankeyProps<D> = { data?: D | null } & (0 extends 1 & D
 type TreeProps = Unlinked & {
   /** A root `{ name, value, children }`, or a list of roots, where only a node without children counts by its value; missing, null or empty draws an empty frame. */
   data?: Nested | readonly Nested[] | null;
-  /** A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */
-  colors?: PerSeries<string>;
+  /** One colour as text for every branch, a list with a colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot. */
+  colors?: string | PerSeries<string>;
   /** Writes each node's name on it, where there is room. @default true */
   text?: boolean;
   /** Not used: the nodes are named on the chart. */

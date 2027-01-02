@@ -145,6 +145,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "arcs: center.font.weight takes a number from 1 to 1000, 'normal' or 'bold'": () => ({
     center: { value: '1', font: { weight: 0 } },
   }),
+  'arcs: center takes a value, a caption or both': () => ({ center: { color: 'red' } }),
   'arcs: center.font.size takes a positive number of px': () => ({
     center: { value: '1', font: { size: 0 } },
   }),
@@ -220,7 +221,12 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "text takes true, false, 'name', 'value', a list of them or { show, format }": () => ({ text: 1 }),
   "text takes 'name', 'value' or a list of them, each once": () => ({ text: 'share' }),
   "text.show takes false, 'name', 'value' or a list of them, each once": () => ({ text: { show: [] } }),
-  'text.<name> is not an option. Pass show or format.': () => ({ text: { at: 'end' } }),
+  'text.<name> is not an option. Pass show or format.': () => ({ text: { only: 'last' } }),
+  "text.at takes 'inside', on an areaChart with stack": () => ({ text: { at: 'end' } }),
+  "text.at 'inside' writes names alone. Leave out format, and show or pass 'name'.": () => ({
+    stack: true,
+    text: { show: 'value', at: 'inside' },
+  }),
   'text.rotate takes -90 to 90': () => ({ text: { rotate: 91 } }),
   "text.overlap takes 'drop'": () => ({ text: { overlap: 'hide' } }),
   'points.r takes 0 or more': () => ({ points: { r: -1 } }),
@@ -229,6 +235,7 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   }),
   'points takes true, false or { r, shape }': () => ({ points: 'false' }),
   'takes a list, or an object by series id': c => (c === 'scatterChart' ? { shapes: 'star' } : { dashes: 4 }),
+  'colors takes a CSS colour, not an empty string': () => ({ colors: '' }),
   'colors by id does not apply': () => ({ colors: { a: '#f00' } }),
   'color does not apply to several y stacked': () => ({
     data: [{ t: 'a', v: 1, open: 1 }],
@@ -373,6 +380,14 @@ const faults: Record<string, (chart: ChartName) => Given> = {
     c === 'scatterChart'
       ? { yAxis: { scale: 'log', domain: [1, 'nice'] } }
       : { xAxis: { domain: [0, 'nice'] } },
+  'takes two numbers or two dates, each a Date, in ms or as ISO text': () => ({
+    view: { x: ['soon', '2026-11-02'] },
+  }),
+  'with dates does not apply to': c =>
+    c === 'candlestickChart'
+      ? { x: 't', view: { x: ['2026-11-01', '2026-11-02'] } }
+      : { xAxis: { domain: ['2026-11-01', '2026-11-02'] } },
+  'view.y takes two numbers': () => ({ view: { y: ['2026-11-01', '2026-11-02'] } }),
   'ticks takes a list of finite values': () => ({ yAxis: { ticks: [Number.NaN] } }),
   'ticks does not apply with': () => ({ yAxis: { ticks: [1], step: 1 } }),
   'ticks applies to numbers and dates': c =>
@@ -431,6 +446,29 @@ const faults: Record<string, (chart: ChartName) => Given> = {
   "text needs import 'swiftplot/text'": () => ({ text: true }),
   "notes needs import 'swiftplot/notes'": () => ({ notes: [note] }),
   'notes[0].<name> takes a number, a string or a Date': () => ({ notes: [{ ...note, x: null }] }),
+  'notes[0] takes one of y and y2, or series': chart => ({
+    ...two,
+    ...(chart === 'comboChart' ? { lines: ['a', 'b'] } : { y: ['a', 'b'] }),
+    notes: [{ x: 1, text: 'Peak' }],
+  }),
+  'notes[0] takes x, or series': () => ({
+    ...two,
+    y: ['a', 'b'],
+    horizontal: true,
+    notes: [{ y: 1, text: 'Peak' }],
+  }),
+  'notes[0] takes x beside series, not <name>': () => ({
+    notes: [{ x: 'a', series: 'b', y: 1, text: 'Peak' }],
+  }),
+  'notes[0] takes y beside series, not <name>': () => ({
+    horizontal: true,
+    notes: [{ x: 'a', series: 'b', text: 'Peak' }],
+  }),
+  'notes[0].series takes one of': () => ({ notes: [{ x: 'a', series: 'lost', text: 'Peak' }] }),
+  'notes[0].series takes a string': () => ({ data: [], notes: [{ x: 'a', series: 2, text: 'Peak' }] }),
+  'notes[0].series works on lineChart, areaChart, barChart and comboChart alone': () => ({
+    notes: [{ x: 1, series: 'b', text: 'Peak' }],
+  }),
   'notes[0] takes y2 on a chart with a second y axis': () => ({ notes: [{ x: 1, y2: 1, text: 'Peak' }] }),
   "onGeometry needs import 'swiftplot/geometry'": () => ({ onGeometry() {} }),
 };
@@ -442,9 +480,12 @@ const written = new Set([
   "text takes 'name', 'value' or a list of them, each once",
   "text.show takes false, 'name', 'value' or a list of them, each once",
   'text.<name> is not an option. Pass show or format.',
+  "text.at takes 'inside', on an areaChart with stack",
+  "text.at 'inside' writes names alone. Leave out format, and show or pass 'name'.",
 ]);
 
 const note = { x: 1, y: 1, text: 'Peak' };
+const two = { data: [{ x: 1, a: 1, b: 2 }], x: 'x', series: undefined };
 
 // A mark's own error, which no chart's props can reach.
 const marks: Record<string, () => unknown> = {
@@ -599,6 +640,21 @@ const marks: Record<string, () => unknown> = {
       marks: [],
       y2: { ...ticked({ domain: 'nice', label: '' }, [1]), align: sharedZero },
     }),
+  'y2.align sharedZero does not apply with room for rules on y': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y: charts.lineChart.spec({ data: [1, 2], rules: [{ y: 3 }] }).y!,
+      y2: { domain: 'nice', label: '', align: sharedZero },
+    }),
+  'y2.align sharedZero does not apply with room for rules on y2': () =>
+    plot(document.createElement('div'), {
+      width: 100,
+      height: 100,
+      marks: [],
+      y2: { ...charts.lineChart.spec({ data: [1, 2], rules: [{ y: 3 }] }).y!, align: sharedZero },
+    }),
   'bar: textRotate takes -90 to 90': () => bar({ x: [0], y: [1], color: 'red', textRotate: -91 }),
   "bar: textOverlap takes 'drop'": () => bar({ x: [0], y: [1], color: 'red', textOverlap: 'hide' as never }),
   'bar: textFormat takes a function': () => bar({ x: [0], y: [1], color: 'red', textFormat: 'en' as never }),
@@ -625,6 +681,8 @@ const names: Record<string, string> = {
   'notes[0].<name> takes a number': 'x',
   'notes[0].<name> takes a number, a string or a Date': 'x',
   'notes[0].<name> takes true or false': 'ring',
+  'notes[0] takes x beside series, not <name>': 'y',
+  'notes[0] takes y beside series, not <name>': 'x',
   'arcs: center.font.<name> is not an option': 'variant',
   'no value of "<name>" repeats, so every box would hold one row': 't',
   'there is no field "<name>"': 'lost',
@@ -638,7 +696,7 @@ const names: Record<string, string> = {
   'there is no field of text left for <name>': 'target',
   'is named twice in <name>': 'lines',
   'text.<name> is not an option': 'colour',
-  'text.<name> is not an option. Pass show or format.': 'at',
+  'text.<name> is not an option. Pass show or format.': 'only',
 };
 
 const first: readonly ChartName[] = ['lineChart', 'areaChart', 'barChart', 'scatterChart'];

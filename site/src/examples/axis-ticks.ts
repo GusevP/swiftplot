@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { errors } from './data/errors';
 import { example } from './define';
 import { fn, omit } from './tree';
@@ -11,10 +10,10 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'errors.json', rows: errors },
+  palette: true,
   props: {
-    xAxis: { label: '', unit: 'day', every: 7 },
+    xAxis: { unit: 'day', every: 7 },
     yAxis: { label: 'Failed', domain: [0, 0.5] },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

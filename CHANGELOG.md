@@ -2,6 +2,79 @@
 
 ## Unreleased
 
+## 0.27.0 - 2027-01-02
+
+Simpler charts: better defaults, and less to spell out. Names can stand inside stacked areas, a note can sit on a series, and a target line is no longer lost off the chart. Some charts look different after the upgrade; the table below shows how to keep the old look.
+
+### Behaviour that changes
+
+- **Candles have two colours.** Falling candles are orange-red and the others cyan; before, all had the first colour of the palette. The CSS variables `--swiftplot-color-up` and `--swiftplot-color-down` set them, and `--swiftplot-color-1` no longer does. In `colors`, the first colour is for rising candles and the second for falling ones.
+- **Histograms have round bin edges.** `histogramChart` and `bin()` without `bins` cut at values such as 10, 20, 30, and choose the width from the data, with at most 50 bins. The number of bins can differ from 0.26.
+- **Whole numbers get whole ticks.** An axis whose values are all whole no longer shows 0.5 or 1.5.
+- **A number x ends at the last value** on `lineChart`, `areaChart` and a `comboChart` without bars, as dates already did, instead of running on to a round number. A rule, a note or a tick past the last value is not drawn.
+- **A number x is written as on its ticks** in the tooltip, the table and for screen readers: `1950`, not `1,950`. The same goes for the bin edges of a histogram. With a `locale` it has that locale's separators.
+- **Rules off the data are shown.** On line, area, bar, scatter and combo charts the value axis widens to take in a rule, to at most twice its span. A rule still too far away is written at the edge with an arrow: `Target 1,000 ↑`.
+- **No legend where the chart names every part.** This is `funnelChart`, `radialBarChart` and `pieChart` with `text: 'outside'`. The legend comes back when a name does not fit.
+- **Text in `view` is no longer ignored.** On an x of dates it is read as a date; any other text throws. Dates as text in the `domain` of a number x throw too.
+
+To keep what 0.26 did:
+
+| Change                                      | Way back                                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Candle colours                              | `down: '#0891b2'`, or the first of your `colors`                                                           |
+| Candles that followed `--swiftplot-color-1` | set `--swiftplot-color-up` and `--swiftplot-color-down` to `var(--swiftplot-color-1)` in the same CSS rule |
+| Histogram bins                              | `bins: Math.ceil(Math.log2(n \|\| 1)) + 1`, with `n` the count of finite values                            |
+| Whole ticks                                 | `integer: false` on the axis                                                                               |
+| End of a number x                           | `xAxis: { domain: 'nice' }`                                                                                |
+| How a number x is written                   | `xAxis.valueFormat` with a format of your own                                                              |
+| Axis that widens for a rule                 | `yAxis: { domain: 'nice' }`                                                                                |
+| Legend of named parts                       | `legend: true`                                                                                             |
+
+### Added
+
+- **Names inside stacked areas.** `text: { show: 'name', at: 'inside' }` on `areaChart` with `stack` writes each name in its layer, where the layer is thickest. A name with no room is left out, and the legend stays. Needs `import 'swiftplot/text'`.
+- **Notes on a series.** Give `series` in place of a height, and the note follows the data: `notes: [{ x: '2026-03-02', series: 'price', text: 'New owner' }]`. It works on line, area, bar and combo charts, and the note hides with its series. With one series, `series` can be left out.
+- **A colour for each part.** `color` on `pieChart`, `funnelChart` and `radialBarChart` takes the name of a field of CSS colours, or `(row, index) => string`, as on `barChart`.
+- **Dates in `view.x` and `xAxis.domain`.** Write them as in your data: `view: { x: ['2026-10-01', '2026-11-30'] }`. `barChart` takes them in `view.x` only; `plot()`, `mount()` and `<Plot>` still take numbers.
+- **The total in a donut.** `center: { caption: 'visits' }` writes the total above the caption; `value` is needed only for another number.
+- **One colour as text.** `colors: '#e8590c'` works on every chart from data.
+
+### Fixed
+
+- A rule at the very end of an axis is drawn at every chart size. At some sizes a rounding error left it out.
+- The tooltip of a pie, a funnel or radial bars without names shows the colour of the part under the pointer, not of the first part. `onHover` and `onClick` get it as `color`.
+
+### Sizes
+
+`plot-line` is unchanged. In the line, area, bar, scatter and combo charts most of the growth is the room for rules, dates in `view` and whole ticks. `lineChart` with `swiftplot/text` goes from 82.6 to 87.9 KB.
+
+| Bytes, gzipped      |  0.26.0 |  0.27.0 |
+| ------------------- | ------: | ------: |
+| `area-chart`        |  79,526 |  81,864 |
+| `bar-chart`         |  81,633 |  84,060 |
+| `box-plot-chart`    |  58,139 |  59,083 |
+| `candlestick-chart` |  58,677 |  59,738 |
+| `combo-chart`       |  87,883 |  90,320 |
+| `funnel-chart`      |  52,936 |  54,208 |
+| `heatmap-chart`     |  54,598 |  55,247 |
+| `histogram-chart`   |  62,386 |  63,990 |
+| `line-chart`        |  80,750 |  83,065 |
+| `pie-chart`         |  53,919 |  55,279 |
+| `radar-chart`       |  52,460 |  53,110 |
+| `radial-bar-chart`  |  52,053 |  53,335 |
+| `sankey-chart`      |  57,279 |  57,917 |
+| `scatter-chart`     |  76,082 |  78,432 |
+| `sunburst-chart`    |  52,765 |  53,405 |
+| `treemap-chart`     |  52,967 |  53,593 |
+| `line-bar-charts`   |  88,946 |  91,375 |
+| `all-charts`        | 116,295 | 120,339 |
+
+The files for a page without a bundler, in bytes gzipped:
+
+- `cdn/swiftplot.js`: 106,321 → 107,994
+- `cdn/swiftplot.charts.js`: 153,183 → 160,973
+- `cdn/swiftplot.charts.global.js`: 153,238 → 161,033
+
 ## 0.26.0 - 2027-01-01
 
 ### Behaviour that changes

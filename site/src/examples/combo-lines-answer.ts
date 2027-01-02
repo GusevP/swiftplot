@@ -14,7 +14,6 @@ export default example({
   props: {
     lines: { field: 'temperature', label: 'Temperature' },
     y2Bars: { field: 'rain', label: 'Rain', hit: false },
-    xAxis: { label: '' },
     yAxis: { label: 'Temperature (°C)' },
     y2Axis: { label: 'Rain (mm)', align: 'zero' },
     colors: [siteColors[0]!, siteColors[1]!],

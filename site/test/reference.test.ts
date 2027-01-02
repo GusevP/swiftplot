@@ -314,12 +314,10 @@ const sample = (over: Partial<EasyExample>): Example =>
 
 test('a type taken from core by index is shown as core writes it, linked to its row there', () => {
   const line = (name: string) => shown.lineChart.find(e => e.name === name)!.lines[0]!;
-  expect(line('view')).toMatchObject({
-    type: '{ x?: Span; y?: Span; y2?: Span }',
-    href: '/reference/plot#view',
-  });
+  expect(line('margin').href).toBe('/reference/plot#margin');
+  expect(line('view').type).toBe('{ x?: readonly [XValue, XValue]; y?: Span; y2?: Span }');
   expect(line('curve')).toEqual({ type: "'linear' | 'step' | 'smooth'", description: expect.any(String) });
-  expect(line('xAxis.domain').href).toBe('/reference/scales#Axis.domain');
+  expect(line('yAxis.domain').href).toBe('/reference/scales#Axis.domain');
   const types = Object.values(shown).flatMap(entries => entries.flatMap(e => e.lines.map(l => l.type)));
   expect(types.filter(t => /^\w+\['\w+'\]$/.test(t))).toEqual([]);
 });
@@ -420,33 +418,25 @@ describe('join()', () => {
         'pieChart',
         ['inner', 'text', 'stroke', 'colors', 'center', 'sweep', 'legend', 'tooltip'],
       ],
-      ['funnel', 'funnelChart', ['legend', 'fill', 'text', 'tooltip']],
-      ['radial-bars', 'radialBarChart', ['max', 'legend', 'sweep', 'inner', 'tooltip']],
+      ['funnel', 'funnelChart', ['fill', 'text', 'tooltip']],
+      ['radial-bars', 'radialBarChart', ['max', 'sweep', 'inner', 'tooltip']],
       ['radar', 'radarChart', ['max', 'legend', 'fill', 'tooltip']],
-      [
-        'heatmap',
-        'heatmapChart',
-        ['x', 'y', 'xAxis.label', 'yAxis.label', 'locale', 'legend', 'yAxis.reverse', 'tooltip'],
-      ],
+      ['heatmap', 'heatmapChart', ['x', 'y', 'xAxis.label', 'locale', 'legend', 'yAxis.reverse', 'tooltip']],
       [
         'histogram',
         'histogramChart',
         ['xAxis.label', 'colors', 'bins', 'xAxis.ticks', 'cumulative', 'grid', 'tooltip', 'zoom'],
       ],
-      [
-        'box-plot',
-        'boxPlotChart',
-        ['xAxis.label', 'yAxis.label', 'colors', 'fill', 'grid', 'xAxis.rotate', 'tooltip'],
-      ],
-      ['candlesticks', 'candlestickChart', ['xAxis.label', 'colors', 'down', 'grid', 'tooltip', 'zoom']],
+      ['box-plot', 'boxPlotChart', ['colors', 'fill', 'grid', 'xAxis.rotate', 'tooltip']],
+      ['candlesticks', 'candlestickChart', ['up', 'down', 'grid', 'tooltip', 'zoom']],
       ['sankey', 'sankeyChart', ['text', 'blend', 'colors', 'tooltip']],
       ['treemap', 'treemapChart', ['shade', 'colors', 'text', 'tooltip']],
       ['sunburst', 'sunburstChart', ['shade', 'colors', 'text', 'tooltip']],
-      ['error-bars', 'scatterChart', ['x', 'errorBars', 'xAxis.label', 'yAxis.label', 'colors', 'y']],
+      ['error-bars', 'scatterChart', ['x', 'errorBars', 'xAxis.label', 'y', 'xAxis', 'yAxis.label']],
       [
         'bubbles',
         'scatterChart',
-        ['r', 'alpha', 'xAxis.label', 'yAxis.label', 'colors', 'ring', 'grid', 'tooltip', 'zoom'],
+        ['r', 'alpha', 'xAxis.label', 'yAxis.label', 'ring', 'grid', 'tooltip', 'zoom'],
       ],
       [
         'two-y-axes',
@@ -454,7 +444,6 @@ describe('join()', () => {
         [
           'lines',
           'y2Bars',
-          'xAxis.label',
           'yAxis.label',
           'y2Axis.label',
           'colors',
@@ -474,11 +463,9 @@ describe('join()', () => {
         'lineChart',
         [
           'xAxis.label',
-          'xAxis.domain',
           'yAxis.label',
           'yAxis.scale',
           'yAxis.format',
-          'colors',
           'fill',
           'curve',
           'lineWidth',
@@ -496,10 +483,8 @@ describe('join()', () => {
           'rules',
           'zones',
           'xAxis.label',
-          'xAxis.domain',
           'yAxis.label',
           'yAxis.domain',
-          'colors',
           'fill',
           'curve',
           'lineWidth',
@@ -510,21 +495,13 @@ describe('join()', () => {
           'zoom',
         ],
       ],
-      [
-        'line-brush',
-        'lineChart',
-        ['y', 'xAxis.label', 'yAxis.label', 'colors', 'brush', 'zoom', 'yAxis.domain'],
-      ],
+      ['line-brush', 'lineChart', ['y', 'yAxis.label', 'brush', 'zoom', 'yAxis.domain']],
       [
         'line-live',
         'lineChart',
-        ['xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'colors', 'zoom', 'animate', 'follow'],
+        ['xAxis.label', 'xAxis.domain', 'yAxis.label', 'yAxis.domain', 'zoom', 'animate', 'follow'],
       ],
-      [
-        'strip-plot',
-        'scatterChart',
-        ['x', 'y', 'shape', 'alpha', 'xAxis.label', 'yAxis.label', 'colors', 'r'],
-      ],
+      ['strip-plot', 'scatterChart', ['y', 'shape', 'alpha', 'xAxis.label', 'r']],
     ] as const)
       expect(options.get(id)!.map(u => `${u.page}.${u.entry.name}`)).toEqual(names.map(n => `${page}.${n}`));
     for (const [id, page, names] of [

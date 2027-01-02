@@ -11,9 +11,10 @@ import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
 import type { RowsOf } from '../features/geometry.js';
 import type { Grouped } from '../features/tooltip.js';
-import { themeOf } from './defaults.js';
+import { themeOf, type Own, type Palette } from './defaults.js';
 import { reachIn } from '../shared.js';
 import { needs, registry } from './registry.js';
+import type { dates } from './build.js';
 import { source, type Data, type Source } from './source.js';
 import type { Axes, Base } from './types.js';
 import { zoneOfAxis } from '../scales/time.js';
@@ -26,7 +27,7 @@ export type Context = {
   source: Source<never>;
   theme: Theme;
   /** The series colours when the props give none; the built-in palette of the theme when left out. */
-  palette?: readonly string[];
+  palette?: Palette;
   /** make() runs again only when deps differ, element by element, from the last call under this name. */
   memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T;
   /** How many times the system's zone has moved under a chart showing local time: what `zoneKey` gives it. */
@@ -68,8 +69,17 @@ export type Built = {
   rowsOf?: RowsOf;
   /** What a `focused` id throws, on a chart whose ids are the parts of one mark. */
   unfocused?: string;
-  /** Whether x, a number axis only as no rows have given it a kind yet, reads `xAxis.ticks` that are not numbers as dates. */
-  openX?: boolean;
+  /**
+   * Given where x has dates, or is a number axis only as no rows have given it a kind yet: its `xAxis.ticks` and `view`
+   * that are not numbers are dates. It makes the axis of dates a `domain` of dates asks for.
+   */
+  openX?: typeof dates;
+  /** On bars of dates, the window on the slots whose dates lie from one instant to another; undefined with none. */
+  between?(from: number, to: number): Span | undefined;
+  /** `view` as the core takes it, the dates in its x turned into numbers; wrong ends throw. */
+  viewIn?(view: Axes['view']): Options['view'];
+  /** Makes room on the axes, whose ticks are set by then, for the `rules`. */
+  room?(options: Pick<Options, 'x' | 'y' | 'y2'>): void;
   /** Whether the y band runs top-down, on an easy chart whose y is a band: a window carried as it turns is put in its new order. */
   down?: boolean;
   /** Points `text` and the features use() made at this build's values: use() calls it, an update that keeps the chart, and a failed update for the build it keeps. */
@@ -214,6 +224,7 @@ export function create<P extends ControllerProps>(
   initial: P,
   build: Build<P>,
   name = 'chart',
+  own?: readonly Own[],
 ): EasyChart<P> {
   let props = without(initial, name);
   let read: Read | undefined;
@@ -454,12 +465,13 @@ export function create<P extends ControllerProps>(
     };
     for (const k of STATE)
       if (p[k] !== undefined) w[k] = k === 'focused' ? focusOf(name, p.focused).core : p[k];
+    if (p.view && b.viewIn) w.view = b.viewIn(p.view);
     return w;
   };
 
   let theme: Theme;
-  let palette: readonly string[];
-  const onTheme = (t: Theme, p: readonly string[]) => {
+  let palette: Palette;
+  const onTheme = (t: Theme, p: Palette) => {
     if (destroyed) return;
     const fresh = t !== theme;
     if (fresh || p !== palette) {
@@ -473,7 +485,7 @@ export function create<P extends ControllerProps>(
     // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.
     if (live) guarded(() => chart.update({ theme: { ...((sent.theme as Theme | undefined) ?? light) } }));
   };
-  let themed = themeOf(el, props.theme, onTheme);
+  let themed = themeOf(el, props.theme, onTheme, own);
   ({ theme, palette } = themed);
   let built: Built;
   let sent: Record<string, unknown>;
@@ -492,7 +504,7 @@ export function create<P extends ControllerProps>(
     themed.dispose();
     throw e;
   }
-  if (props.view) remember(props.view);
+  if (props.view) remember(sent.view as typeof windowed);
   let down = built.down;
   let held: readonly string[] = [];
 
@@ -546,19 +558,22 @@ export function create<P extends ControllerProps>(
     let th = theme;
     let pa = palette;
     let uses: Feature[] | undefined;
-    if (r) {
-      if (next.theme !== props.theme) ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme));
-      try {
+    let want: Record<string, unknown>;
+    if (r && next.theme !== props.theme)
+      ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme, own));
+    try {
+      if (r) {
         b = build(next, context({ source: r.source, theme: th, palette: pa }));
         refuse(name, next, b);
-        // linked() reads its mode once, when it is installed.
-        if (!equal(b.features, built.features) || (linking && modeOf(b) !== modeOf(built))) uses = b.use();
-      } catch (e) {
-        if (t !== themed) t.dispose();
-        throw e;
       }
+      want = wanted(next, b);
+      // linked() reads its mode once, when it is installed.
+      if (r && (!equal(b.features, built.features) || (linking && modeOf(b) !== modeOf(built))))
+        uses = b.use();
+    } catch (e) {
+      if (t !== themed) t.dispose();
+      throw e;
     }
-    const want = wanted(next, b);
     const hidden = live ? internals!.hidden() : held;
     // A window kept as bars lie down or stand up is in values the swapped axes do not have.
     const stale =
@@ -636,7 +651,7 @@ export function create<P extends ControllerProps>(
         fail(e);
       }
       commit(want);
-      if (next.view) remember(next.view);
+      if (next.view) remember(want.view as typeof windowed);
       return;
     }
     // view and hidden come back from the live chart through carried(); selected and pointer only from sent.

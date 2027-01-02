@@ -407,11 +407,11 @@ on the plot.
 
 The loupe's caption is the tooltip's title: on `mount()` and `<Plot>` the default one, which they build with
 `tooltip: false` too, and on `plot()` with `loupe()` and no tooltip the x axis' own text. Either writes the x in the
-x axis' `format`; with none, a number is written in full, `0.657084188911704` where a chart from data writes `0.66`.
+x axis' `format`; with none, a number is written in full, `0.657084188911704`, as a chart from data writes an x of numbers.
 The default tooltip of `mount()` and `<Plot>` writes its title and values so, up to 15 significant digits, dropping only
 a rounding error such as that of `0.1 + 0.2`; the x axis' own text of `plot()` is the locale's number, `String` with
 no locale, that error and all. Give the
-axis a `format` to shorten them all. The charts from data write two decimals and take `xAxis.valueFormat` for the
+axis a `format` to shorten them all. The charts from data write a value with two decimals, and take `xAxis.valueFormat` for the
 tooltip and the caption, beside `xAxis.format` for the ticks.
 
 ```js
@@ -425,14 +425,16 @@ mount(el, { x: { label: 'Months', format: v => v.toFixed(1) }, marks, loupe: tru
 ## Numbers in a locale
 
 `locale`, a language tag such as `'de-DE'` or a list of them as `Intl.NumberFormat` takes it, writes a chart's numbers
-with that locale's separators, each to the precision it has without one. On a chart from data that is the ticks, the
-tooltip's values, bin edges, shares and the ends of a colour strip; in `plot()` it is the ticks of a linear or `log()`
+with that locale's separators, each to the precision it has without one, except the edges listed in `bins`,
+which are rounded. On a chart from data that is the ticks, the tooltip's values, bin edges, shares and the ends of a colour strip; in `plot()` it is the ticks of a linear or `log()`
 axis, the shares `arcs()` and `funnel()` write, the rings of `radar()` and the ends of a colour strip, while a
 `tooltip()` writes what its own functions return. It writes dates too: the ticks of a time axis by the fields of
 their step, and on a chart from data the tooltip's titles and a bar chart's date categories. A `format` function you
 pass is left alone, and a `format` of `Intl.NumberFormatOptions` is written in the locale. Left out, ticks are written
-as `String` writes them, the other numbers of a chart from data as in `'en-US'`, and dates as `Nov 2` on ticks,
-`Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
+as `String` writes them, as are an x of numbers in the tooltip, the live region and the table, `1950`, and the edges
+listed in `bins`, each to 15 digits, though a number from 1e15 and a tick listed in `xAxis.ticks` keep every digit, and
+so do the edges where 15 digits are too few for them; the other numbers of a chart from data as in `'en-US'`, other bin edges without its
+commas, and dates as `Nov 2` on ticks, `Nov 2, 2026` in the tooltip title, live region and loupe of a line, area or combo chart, and `2026-11-02` elsewhere,
 the table included. `update({ locale })` writes them again with no new data. See
 [Numbers and dates in a locale](/examples/bar-locale).
 
@@ -467,6 +469,18 @@ the chart takes `touch-action: pan-x pan-y`, so one finger still scrolls the pag
 The window shown is the `view` option, `{ x?: [lo, hi], y?: [lo, hi], y2?: [lo, hi] }` in axis values.
 `onViewChange(view)` reports it after a gesture or a move of `follow`, never after `update()`. With `fit: 'window'` on
 the y axis, y fits what the x window shows.
+
+On an easy chart with an x of dates, `view.x` takes dates as the data has them: `Date`s, ms or ISO text, read in the
+chart's zone, a day alone as its midnight. `xAxis.domain` takes them too, except on bars.
+
+```js
+lineChart(el, { data: rows, zoom: true, view: { x: ['2026-10-01', '2026-11-30'] } });
+```
+
+A `barChart` stands its dates in slots, the first at 0. Two dates show from the first to the last slot whose date lies
+between them, both included, with whatever stands between those slots, or the whole axis where there is none. Two numbers
+are places in the slots. `onViewChange` always gives numbers, ms on a date axis and places in the slots on bars, and
+`view` takes them back as they are. `plot()`, `mount()` and `<Plot>` take numbers alone.
 
 `follow()` in `use`, or `follow: true` on a line, area, scatter, candlestick or combo chart, keeps an x window on the
 newest data, as a chat log keeps to its last line: when new data comes while the window's right edge is at the newest

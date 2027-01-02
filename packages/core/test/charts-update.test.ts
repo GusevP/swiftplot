@@ -1303,7 +1303,7 @@ test("update() keeps a single series' own label as the y title from no rows to r
   c.update({
     data: [
       { x: 0, a: 1 },
-      { x: 1, a: 2 },
+      { x: 1, a: 2.5 },
     ],
   });
   expect(now()).toEqual(empty);
@@ -1316,7 +1316,7 @@ test("update() keeps a single series' own label as the y title from no rows to r
   c.update({
     data: [
       { x: 0, a: 1 },
-      { x: 1, a: 2 },
+      { x: 1, a: 2.5 },
     ],
   });
   expect(now()).toEqual(off);

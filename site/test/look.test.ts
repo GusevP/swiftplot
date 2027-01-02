@@ -112,6 +112,8 @@ describe('"Changing the look" in llms-full.txt', () => {
     const read = new Set([
       ...Object.keys(light).map(k => `--swiftplot-${k}`),
       ...Array.from({ length: 8 }, (_, i) => `--swiftplot-color-${i + 1}`),
+      '--swiftplot-color-up',
+      '--swiftplot-color-down',
       ...prefixes.flatMap(p => ['weight', 'size', 'style'].map(s => `--swiftplot-${p}font-${s}`)),
       ...Object.values(coreFiles).flatMap(t =>
         [...t.matchAll(/var\((--swiftplot-[a-z-]+)/g)].map(m => m[1]!),

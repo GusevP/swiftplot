@@ -24,7 +24,7 @@ export function Chart() {
         </button>
         <button onClick={() => setRows([...rows].sort((a, b) => b.points - a.points))}>Sort</button>
       </p>
-      <BarChart data={rows} x="team" y="points" height={320} />
+      <BarChart data={rows} height={320} />
     </>
   );
 }

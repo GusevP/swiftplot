@@ -18,8 +18,6 @@ const steps = walk(1_000_000);
 <template>
   <LineChart
     :data="steps"
-    x="x"
-    y="y"
     :xAxis="{ label: 'Step' }"
     :yAxis="{ label: 'Value' }"
     :zoom="true"

@@ -394,6 +394,28 @@ test('text writes the names at the ends of a LineChart and an AreaChart, bare, a
   ]);
 });
 
+test('text writes the names inside the layers of a stacked AreaChart, keeps the legend whole, and goes to the right end and away', async () => {
+  const data = [1950, 1986, 2022].map(x => ({ x, a: 9, b: 9 }));
+  const box = { data, x: 'x', y: ['a', 'b'], stack: true, width: 600, height: 300, animate: false };
+  const text = ref<unknown>({ at: 'inside' });
+  const { el } = mount(AreaChart as Component, () => ({ ...box, text: text.value }));
+  const seen = async (next: unknown) => {
+    text.value = next;
+    await nextTick();
+    return [
+      [...el.querySelectorAll<HTMLElement>('[aria-hidden=true] > div')]
+        .filter(e => e.style.textAlign === 'center')
+        .map(e => e.textContent)
+        .join(),
+      [...el.querySelectorAll('[role=button]')].map(e => e.textContent).join(),
+    ];
+  };
+  expect(await seen({ show: 'name', at: 'inside' })).toEqual(['a,b', 'a,b']);
+  expect(await seen(true)).toEqual(['', 'a 9,b 9']);
+  expect(await seen({ at: 'inside' })).toEqual(['a,b', 'a,b']);
+  expect(await seen(undefined)).toEqual(['', 'a,b']);
+});
+
 test('loupe reaches LineChart and Plot, bare or as options, takes new options and is gone once left out', async () => {
   const data = rows(x => x / 10);
   const given = ref<Record<string, unknown>>({ loupe: '' });
@@ -1054,6 +1076,23 @@ test('a LineChart with a view of its own shows the window another zooms to throu
     [0, 100],
     [0, 100],
   ]);
+});
+
+test('dates as text in view and xAxis.domain reach a LineChart and a BarChart, at first and on a change', async () => {
+  const day = (d: number) => Date.UTC(2026, 9, d);
+  const data = Array.from({ length: 9 }, (_, i) => ({ d: `2026-10-0${i + 1}`, a: i }));
+  const ends = ['2026-10-02', '2026-10-05'] as const;
+  let layout: Layout | undefined;
+  const shown = { data, x: 'd', y: 'a', width: 200, height: 100, animate: false } as const;
+  const onLayout = (l: Layout) => void (layout = l);
+  const props = ref<object>({ view: { x: ends } });
+  mount(LineChart, () => ({ ...shown, onLayout, ...props.value }));
+  expect(layout!.x!.domain).toEqual([day(2), day(5)]);
+  props.value = { view: {}, xAxis: { domain: ends } };
+  await nextTick();
+  expect(layout!.x!.domain).toEqual([day(2), day(5)]);
+  mount(BarChart, () => ({ ...shown, onLayout, view: { x: ends } }));
+  expect(layout!.x!.domain).toEqual([0.5, 4.5]);
 });
 
 test('Vue re-exports sync', () => {
@@ -2104,6 +2143,47 @@ test('bind(pieChart) and bind(histogramChart) draw, redraw new data and follow a
   await nextTick();
   expect(red(pixel(bars.el, 25, 90))).toBe(true);
   expect(red(pixel(bars.el, 75, 90))).toBe(false);
+});
+
+test('PieChart, FunnelChart and RadialBarChart take color, and a centre its total, and follow both', async () => {
+  const data = [
+    { ink: '#ff0000', page: 'one', visits: 1000 },
+    { ink: '#ff0000', page: 'two', visits: 500 },
+  ];
+  const props = {
+    data,
+    label: 'page',
+    width: 300,
+    height: 300,
+    legend: false,
+    animate: false,
+    colors: '#0000ff',
+  } as const;
+  const color = ref<'ink' | undefined>('ink');
+  const reds = (el: HTMLElement) => {
+    const canvas = canvasOf(el);
+    const { data: d } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return d.some((v, i) => i % 4 === 0 && v === 255 && !d[i + 1] && !d[i + 2] && d[i + 3] === 255);
+  };
+  const locale = ref<string>();
+  const made = [
+    mount(PieChart, () => ({
+      ...props,
+      color: color.value,
+      locale: locale.value,
+      inner: 0.6,
+      center: { caption: 'visits' },
+    })),
+    mount(FunnelChart, () => ({ ...props, color: color.value })),
+    mount(RadialBarChart, () => ({ ...props, color: color.value })),
+  ];
+  expect(made.map(m => reds(m.el))).toEqual([true, true, true]);
+  expect(made[0]!.el.textContent).toContain('1,500');
+  color.value = undefined;
+  locale.value = 'de-DE';
+  await nextTick();
+  expect(made.map(m => reds(m.el))).toEqual([false, false, false]);
+  expect(made[0]!.el.textContent).toContain('1.500');
 });
 
 test('@brush gets the range dragged with a bare brush prop, and rules arrive as a prop', async () => {

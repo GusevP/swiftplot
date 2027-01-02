@@ -13,8 +13,6 @@ export default example({
   chart: 'scatterChart',
   data: { file: 'trial.json', rows: trial },
   props: {
-    x: 'baseline',
-    y: 'change',
     series: 'group',
     r: 5,
     shapes: {

@@ -61,7 +61,7 @@ const zoom = { min: 0.25 };
 const tooltip = { snap: atHour };
 const loupe = { size: [240, 200] } as const;
 const zones = [{ x: [from, to] as const, text: 'The hottest week' }];
-const xAxis = { label: '', domain: 'data', format: tick, valueFormat: hour } as const;
+const xAxis = { domain: 'data', format: tick, valueFormat: hour } as const;
 const yAxis = { label: 'Temperature (C)', format: { maximumFractionDigits: 1 }, fit: 'window' as const };
 
 const data = shallowRef<Hours>();
@@ -90,7 +90,6 @@ onMounted(show);
     </p>
     <LineChart
       :data="data"
-      x="time"
       :y="y"
       :zoom="zoom"
       :tooltip="tooltip"

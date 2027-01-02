@@ -27,7 +27,6 @@ export function mount(el) {
   let rows = quarters;
   const chart = barChart(host, {
     data: rows,
-    x: 'quarter',
     y: [
       { field: 'northPhones', label: 'North, phones' },
       { field: 'northLaptops', label: 'North, laptops' },

@@ -5,6 +5,7 @@ import {
   areaChart,
   barChart,
   boxPlotChart,
+  candlestickChart,
   comboChart,
   fallback,
   funnelChart,
@@ -41,6 +42,7 @@ import {
   wheel,
 } from './helpers.js';
 import { ALL_SPECIMENS, CHARTS, answered, answers, spies } from './acceptance.js';
+import { shows as paints } from './charts-support.js';
 import { groupOf, keys, said } from './keyboard.js';
 import fixtures from './schema-fixtures.json';
 
@@ -1004,6 +1006,22 @@ test('<swift-plot> takes the CSS variables set on an ancestor, through its shado
   expect((captures.get(inner(plain).firstElementChild!)!() as Internals).theme()).toBe(light);
 });
 
+test('<swift-plot> draws candles in --swiftplot-color-up and -down of an ancestor', () => {
+  define({ candlestick: candlestickChart });
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.cssText = '--swiftplot-color-up: #00ff00; --swiftplot-color-down: #ff0000';
+  onTestFinished(() => outer.remove());
+  const el = element(false);
+  outer.append(el);
+  const day = { high: 9, low: 1 };
+  const data = [
+    { ...day, date: '2026-11-03', open: 2, close: 8 },
+    { ...day, date: '2026-11-04', open: 8, close: 2 },
+  ];
+  el.spec = { chart: 'candlestick', props: { data, animate: false } };
+  expect(['#00ff00', '#ff0000'].map(c => paints(inner(el), c))).toEqual([true, true]);
+});
+
 test("<swift-plot>'s refresh() reads an ancestor's variables again, and does nothing before a spec or once removed", () => {
   const outer = document.body.appendChild(document.createElement('div'));
   onTestFinished(() => outer.remove());
@@ -1139,6 +1157,39 @@ test("text in a sankey spec writes each node's share, as sankeyChart does", () =
   el.spec = { chart: 'sankey', props: { data, animate: false, width: 300, height: 200, text: 'share' } };
   expect(inner(el).textContent).toContain('100%');
   expect(inner(el).textContent).toContain('96%');
+});
+
+test('a pie spec with color and a caption alone in center draws both, and a spec that replaces it on the same chart changes or drops them', () => {
+  define({ pie: pieChart });
+  const [fill, plain] = ['#00ff00', '#0000ff'];
+  const data = [
+    { ink: fill, page: 'one', visits: 1000 },
+    { ink: null, page: 'two', visits: 234.5 },
+  ];
+  const props = { data, colors: plain, inner: 0.6, text: false, legend: false, animate: false };
+  const el = element();
+  const errors = errorsOf(el);
+  const show = (more: Record<string, unknown>) => {
+    el.spec = { chart: 'pie', props: { ...props, ...more } };
+    const centre = [...inner(el).querySelectorAll('div')]
+      .filter(d => !d.children.length && d.style.lineHeight && d.textContent)
+      .map(d => d.textContent);
+    return { green: paints(inner(el), fill), blue: paints(inner(el), plain), centre };
+  };
+  expect(show({ color: 'ink', center: { caption: 'visits' } })).toEqual({
+    green: true,
+    blue: true,
+    centre: ['1,234.5', 'visits'],
+  });
+  const canvas = canvasOf(el);
+  expect(show({ color: 'ink', center: { caption: 'Besuche' }, locale: 'de-DE' }).centre).toEqual([
+    '1.234,5',
+    'Besuche',
+  ]);
+  expect(show({ label: 'page' })).toEqual({ green: false, blue: true, centre: [] });
+  expect(show({ color: 'ink' })).toEqual({ green: true, blue: true, centre: [] });
+  expect(canvasOf(el)).toBe(canvas);
+  expect(errors).toEqual([]);
 });
 
 test("text 'outside' in a pie spec writes the names outside with their leaders, as pieChart does", () => {

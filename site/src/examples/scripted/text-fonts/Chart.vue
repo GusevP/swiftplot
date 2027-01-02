@@ -37,8 +37,6 @@ watch(fromCss, () => chart.value?.refresh(), { flush: 'post' });
     <BarChart
       ref="chart"
       :data="revenue"
-      x="quarter"
-      :y="['online', 'retail']"
       text
       :rules="[{ y: 60, text: 'Target', dash: true }]"
       :x-axis="{ label: 'Quarter' }"

@@ -19,11 +19,13 @@ import {
   NUMBERS,
   sizeOf,
   titleFrom,
+  uncounted,
   unfocused,
   type Shown,
 } from './build.js';
+import { counting, isWhole } from '../scales/ticked.js';
 import type { Build } from './controller.js';
-import { formatNumber, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
+import { exactText, formatNumber, namesOf, numbersIn, oneColor, valueText } from './defaults.js';
 import { reader, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Axes, Base, BoxPlotProps, HistogramProps, Noted } from './types.js';
@@ -32,26 +34,38 @@ type HistogramInput = Axes &
   Noted &
   Base & { data?: unknown; x?: Field<never> } & Pick<HistogramProps<undefined>, 'bins' | 'cumulative'>;
 type Bins = ReturnType<typeof bin>;
-type Counts = { label: string; bins: Bins; digits: number; counted: { data: Col; edges: Col } };
+type Counts = {
+  label: string;
+  bins: Bins;
+  digits: number;
+  full: boolean;
+  counted: { data: Col; edges: Col };
+};
 
 const HISTOGRAM = 'histogramChart';
 const MAX_BINS = 1_000_000;
 
-/** Two decimals at most, or as many as tell the edges of the narrowest bin apart. */
-function edgeDigits({ x1, x2 }: Bins) {
-  let narrowest = Infinity;
+function narrowest({ x1, x2 }: Bins) {
+  let least = Infinity;
   for (let i = 0; i < x1.length; i++) {
     const w = x2[i]! - x1[i]!;
-    if (w > 0 && w < narrowest) narrowest = w;
+    if (w > 0 && w < least) least = w;
   }
-  return Math.max(Math.ceil(-Math.log10(narrowest)) + 1, 2);
+  return least;
 }
 
-/** In full past the 20 decimals all engines take. */
-function edgeFormat(digits: number, locale: Base['locale']) {
-  if (digits > 20) return numberText(locale);
-  const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], { maximumFractionDigits: digits });
-  return (v: number) => f.format(v);
+/**
+ * Edges read back from their text stand in the strict order of the edges: each is off by less than half the narrowest
+ * bin. As a tick past the 20 decimals all engines take, and for a finite edge of a list with no locale.
+ */
+function edgeFormat({ digits, full }: Counts, locale: Base['locale'], listed: boolean) {
+  const exact = full ? numberText(locale) : exactText(locale);
+  if (digits > 20) return exact;
+  const f = new Intl.NumberFormat((locale ?? 'en-US') as string[], {
+    maximumFractionDigits: digits,
+    ...(locale === undefined && { useGrouping: false }),
+  });
+  return (v: number) => (listed && locale === undefined && Number.isFinite(v) ? exact(v) : f.format(v));
 }
 
 function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput['bins']): Counts | undefined {
@@ -68,12 +82,18 @@ function count<R>(s: Source<R>, named: Field<R> | undefined, by: HistogramInput[
   const x = sole('x', given, check([['x', given]], ['x']));
   const data = numeric(x, 'x').values;
   const bins = bin(data, by);
+  // Both ends of the bins are views of one list, the edges.
+  const edges = new Float64Array(bins.x2.buffer);
+  const width = narrowest(bins);
+  // Two decimals at most, or as many as tell the edges of the narrowest bin apart.
+  const digits = Math.max(Math.ceil(-Math.log10(width)) + 1, 2);
+  const text = exactText(undefined);
   return {
     label: typeof x === 'string' ? x : '',
     bins,
-    digits: edgeDigits(bins),
-    // Both ends of the bins are views of one list, the edges.
-    counted: { data, edges: new Float64Array(bins.x2.buffer) },
+    digits,
+    full: (digits > 20 || typeof by === 'object') && edges.some(v => Math.abs(+text(v) - v) >= width / 4),
+    counted: { data, edges },
   };
 }
 
@@ -108,7 +128,7 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
     running,
     total,
     share,
-    x: valueText(p.xAxis) ?? (picked && edgeFormat(picked.digits, p.locale)),
+    x: valueText(p.xAxis) ?? (picked && edgeFormat(picked, p.locale, typeof by === 'object')),
     y: valueText(p.yAxis) ?? number,
     number,
     percent: (share && p.yAxis?.valueFormat) || percent,
@@ -153,7 +173,10 @@ export const buildHistogram: Build<Shown<HistogramInput>> = (p, { source: s, the
       ...sizeOf(p),
       theme,
       x: linear(p.xAxis, picked?.label ?? ''),
-      y: linear(p.yAxis, picked ? (running ? `cumulative ${share ? 'share' : 'count'}` : 'count') : ''),
+      y: linear(
+        share ? uncounted(p.yAxis) : p.yAxis,
+        picked ? (running ? `cumulative ${share ? 'share' : 'count'}` : 'count') : '',
+      ),
       marks: picked
         ? [
             bar({
@@ -196,6 +219,7 @@ type Boxes = {
   keys: number[] | undefined;
   at: Float64Array;
   five: ReturnType<typeof fiveNumbers>;
+  whole: boolean;
   /** The box of each row, -1 for a row in none. */
   counted: { data: Col };
 };
@@ -253,6 +277,7 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
     categories = Array.from(groups.keys(), name);
     if (by.kind !== 'text') keys = [...groups.keys()];
   }
+  const lists = by ? Array.from(groups.values(), g => g.values) : [values];
   return {
     x: typeof x === 'string' ? x : '',
     y: typeof y === 'string' ? y : '',
@@ -260,7 +285,8 @@ function boxes<R>(s: Source<R>, props: BoxFields<R>, locale: Base['locale']): Bo
     categories,
     keys,
     at: Float64Array.from(categories, (_, i) => i),
-    five: fiveNumbers(by ? Array.from(groups.values(), g => g.values) : [values]),
+    five: fiveNumbers(lists),
+    whole: isWhole(lists),
     counted: { data },
   };
 }
@@ -311,7 +337,7 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
       ...sizeOf(p),
       theme,
       x: band({ ...titleFrom(p.xAxis?.label, picked?.x ?? ''), categories: picked?.categories ?? [] }),
-      y: linear(p.yAxis, picked?.y ?? ''),
+      y: linear(picked?.whole ? p.yAxis : uncounted(p.yAxis), picked?.y ?? ''),
       marks: picked
         ? [
             box(
@@ -340,5 +366,10 @@ export const buildBoxPlot: Build<Shown<BoxInput>> = (p, { source: s, theme, pale
   };
 };
 
-export const histogramChart = /* @__PURE__ */ easyChart('histogram', buildHistogram);
-export const boxPlotChart = /* @__PURE__ */ easyChart('boxPlot', buildBoxPlot);
+/** With no rows its counts are read as one of zero, so they keep their whole ticks. */
+export const histogramChart = /* @__PURE__ */ easyChart(
+  'histogram',
+  buildHistogram,
+  (axis, at, marks, memo) => counting(axis, at, marks[0] ? marks : [{ channels: { x: [], y: [[0]] } }], memo),
+);
+export const boxPlotChart = /* @__PURE__ */ easyChart('boxPlot', buildBoxPlot, counting);

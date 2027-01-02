@@ -9,7 +9,7 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'meter.json', rows: meter },
-  props: { x: 'time', y: { field: 'kw', label: 'Power, kW' } },
+  props: { y: { field: 'kw', label: 'Power, kW' } },
   switches: [
     {
       prop: 'xAxis.timeZone',

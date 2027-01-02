@@ -1,11 +1,14 @@
 import { context } from '../blank.js';
-import { lead, meets, written, type Rect } from '../labels.js';
+import { lead, meets, named, written, type Rect } from '../labels.js';
+import { middle, num } from '../marks/common.js';
 import { pickedRow } from '../marks/hovered.js';
+import { slid, type Slot } from '../marks/rects.js';
 import { contrast, inkOn, over, overWhite } from '../paint.js';
 import { above } from '../place.js';
 import { same } from '../shared.js';
 import { fontInto, widest, type Font } from '../text.js';
 import type { Feature, Internals, Laid } from '../types.js';
+import { sampleOf } from './describe.js';
 import { focusIn, focusPlot } from './entries.js';
 import { groundAt, PLAIN, readColor } from './ground.js';
 import { single } from './kinds.js';
@@ -59,7 +62,7 @@ export type NotesFeature = Feature & {
   set(list: readonly NoteOptions[]): void;
 };
 
-const KEYS = ['x', 'y', 'y2', 'text', 'ring', 'leader', 'at', 'color'];
+const KEYS = ['x', 'y', 'y2', 'text', 'ring', 'leader', 'at', 'color', 'series'];
 /** The sides of a point, in the order they are tried. */
 const WAYS = { top: [0, -1], right: [1, 0], left: [-1, 0], bottom: [0, 1] } as const;
 const CORNERS = [
@@ -92,7 +95,12 @@ const placesOf = (n: NoteOptions): Place[] => {
  * What an easy chart's note was given as, by which one whose point the data moved is still the same note. The keys of two
  * readers never match: the same words are another point on other axes.
  */
-export type Keyed = NoteOptions & { key?: string };
+export type Keyed = NoteOptions & { key?: string } & OnSeries;
+/**
+ * The series whose drawn value is the point's height, and the note's row in it in x order; without one the note is not
+ * drawn, and `lost` says why.
+ */
+type OnSeries = { series?: string; row?: number | undefined; lost?: string | undefined };
 /** One chart's copy of a note, known by its `id` from one list to the next, and by `as` where it is to keep its side. */
 type Note = Keyed & { id: symbol; as: Keyed };
 /**
@@ -111,7 +119,9 @@ const follow = (list: Keyed[], before: Note[]): Note[] => {
     return undefined;
   };
   const own = list.map(n => (n.key === undefined ? undefined : take(n, b => b.key === n.key)));
-  const still = list.map((n, i) => own[i] ?? take(n, b => b.x === n.x && b.y === n.y && b.y2 === n.y2));
+  const still = list.map(
+    (n, i) => own[i] ?? take(n, b => b.x === n.x && b.y === n.y && b.y2 === n.y2 && b.series === n.series),
+  );
   return list.map((n, i) => ({
     ...n,
     id: (still[i] ?? take(n, () => true))?.id ?? Symbol(),
@@ -121,7 +131,39 @@ const follow = (list: Keyed[], before: Note[]): Note[] => {
 
 /** An axis as the notes of an easy chart are read on it: `any` tells what it takes where that is more than a number. */
 type NoteAxis = { at(v: unknown): number; any?: ((v: unknown) => boolean) | undefined };
-export type NoteAxes = { x: NoteAxis; y: NoteAxis; y2?: NoteAxis | undefined };
+export type NoteAxes = {
+  x: NoteAxis;
+  y: NoteAxis;
+  y2?: NoteAxis | undefined;
+  /** The ids a note's `series` can be, none before there are rows, and whether it may be left out; on a chart that takes one. */
+  series?: { ids: readonly string[]; lone: boolean } | undefined;
+};
+/** The axis the rows stand along, which takes more than numbers: y under lying bars. */
+export const alongOf = ({ x }: Pick<NoteAxes, 'x'>) => (x.any ? 'x' : 'y');
+
+/**
+ * The point of a note on row `i` of its series in px, as the series is drawn now: a bar's value end, in its middle
+ * across, the value of a line, and of an area the top, or for a free text in a stack the middle of the layer. None while
+ * the series is hidden.
+ */
+const spotOn = (chart: Internals, n: Keyed, i: number) => {
+  const k = chart.marks().find(m => m.key === `series:${n.series}`);
+  if (!k) return undefined;
+  const { x, y } = k.channels;
+  const yPx = (v: number) => chart.yPx(v, chart.yAxis(k));
+  if (k.type !== 'bar') {
+    const s = sampleOf(k, i);
+    const v = typeof s !== 'object' ? s : s.band && !pointed(n) ? middle(s.y1, s.y2) : s.y2;
+    return [chart.xPx(num(x[0]!, i)), yPx(v ?? NaN)];
+  }
+  const row = k.rows?.row?.(i) ?? i;
+  const { maxWidth, slot } = k.options as { maxWidth?: number; slot: Slot };
+  const across = ([a, b]: typeof x, px: (v: number) => number) =>
+    px(middle(num(a!, row), num(b!, row)) + slid(maxWidth, px(1) - px(0), 1, slot));
+  return k.inputs!.valueAxis === 'x'
+    ? [chart.xPx(num(x[0]!, row)), across(y, yPx)]
+    : [across(x, v => chart.xPx(v)), yPx(num(y[0]!, row))];
+};
 
 /** A copy of the list, each option read once, checked; an easy chart's by its `axes`. */
 export function read(list: unknown, axes?: NoteAxes) {
@@ -134,8 +176,23 @@ export function read(list: unknown, axes?: NoteAxes) {
     for (const k of Object.keys(note as object)) fail(!KEYS.includes(k), `.${k} is not an option`);
     const n = Object.fromEntries(KEYS.map(k => [k, (note as Record<string, unknown>)[k]]));
     fail(typeof n['text'] !== 'string' || !n['text'].trim(), '.text takes a string that is not empty');
-    fail((n['y'] === undefined) === (n['y2'] === undefined), ' takes one of y and y2');
-    for (const k of ['x', n['y'] === undefined ? 'y2' : 'y'] as const) {
+    const on = axes?.series;
+    const along = on ? alongOf(axes) : 'x';
+    const values = (['x', 'y', 'y2'] as const).filter(k => k !== along && n[k] !== undefined);
+    const layered = n['series'] !== undefined || (!!on && !values.length);
+    if (n['series'] !== undefined) {
+      fail(!on, '.series works on lineChart, areaChart, barChart and comboChart alone');
+      fail(!!values.length, ` takes ${along} beside series, not ${values[0]}`);
+      const { ids } = on!;
+      fail(
+        ids.length ? !ids.includes(n['series'] as string) : typeof n['series'] !== 'string',
+        `.series takes ${ids.length ? `one of ${ids.join(', ')}` : 'a string'}`,
+      );
+    } else if (layered) {
+      fail(!on!.lone, ` takes ${along === 'x' ? 'one of y and y2' : 'x'}, or series`);
+      n['series'] = on!.ids[0];
+    } else fail((n['y'] === undefined) === (n['y2'] === undefined), ' takes one of y and y2');
+    for (const k of layered ? ([along] as const) : (['x', n['y'] === undefined ? 'y2' : 'y'] as const)) {
       const any = axes?.[k]?.any;
       fail(!!axes && !axes[k], ' takes y2 on a chart with a second y axis');
       fail(
@@ -601,6 +658,8 @@ export function laying() {
 /** The feature of notes(), and what gives it another list, both of notes that are checked. */
 export function noting(list: Keyed[]) {
   const live = new Set<() => void>();
+  // Outlasts the core chart, which an update can build again, and the ids of the notes, which data without rows drops.
+  const told = new Set<symbol | string | undefined>();
   const feature = single('notes', chart => {
     const { doc, root } = chart;
     const shut = unwritten(chart);
@@ -609,6 +668,11 @@ export function noting(list: Keyed[]) {
       // One set away and back within a change is still the note its button waits for.
       const others = shut.notes().filter(b => !own.some(n => n.id === b.id));
       own = follow(overs.get(chart) ?? list, [...own, ...others]);
+      for (const { id, key, lost } of own)
+        if (lost && !told.has(id) && !told.has(key)) {
+          told.add(id).add(key);
+          console.warn(lost);
+        }
     };
     take();
     let layer: HTMLElement | undefined;
@@ -681,12 +745,17 @@ export function noting(list: Keyed[]) {
       const tint = tinting();
       const high = (16 * font.size) / 12;
       const most = Math.min(180, 0.4 * (plot.r - plot.l));
-      const taken: Rect[] = (written.get(root) ?? []).map(k => k.on ?? k);
+      const taken: Rect[] = [...(written.get(root) ?? []).map(k => k.on ?? k), ...(named.get(root) ?? [])];
 
       const drawn = own.flatMap(n => {
         const axis = n.y2 === undefined ? 'y' : 'y2';
-        if (!laid.axes.some(([k]) => k === axis)) return [];
-        const [x, y] = [chart.xPx(n.x), chart.yPx((n.y2 ?? n.y)!, axis)];
+        if (n.series === undefined && !laid.axes.some(([k]) => k === axis)) return [];
+        const spot =
+          n.series === undefined
+            ? [chart.xPx(n.x), chart.yPx((n.y2 ?? n.y)!, axis)]
+            : n.row !== undefined && spotOn(chart, n, n.row);
+        if (!spot) return [];
+        const [x, y] = spot as [number, number];
         return inside({ l: x, t: y, r: x, b: y }) ? [{ n, x, y }] : [];
       });
       // A leader's point too, as a ring is to mark it where its text has no room.
@@ -771,6 +840,7 @@ export function noting(list: Keyed[]) {
       ...laid.axes.flatMap(([, , , at, by]) => [at, by]),
       chart.theme(),
       written.get(root),
+      named.get(root),
       ...chart.marks(),
     ];
     /** Colours the texts again where the marks are lit otherwise than they were, and moves nothing. */
@@ -782,7 +852,9 @@ export function noting(list: Keyed[]) {
       const { children } = layer!;
       said.forEach((s, i) => tint(children[children.length - said.length + i] as HTMLElement, s));
     };
+    const before = chart.painted;
     chart.painted = (...next) => {
+      before?.(...next);
       how = next;
       const laid = !held && said.length && chart.laid();
       // In the paint of a new layout the texts still stand by the old one: update() places them after it.
@@ -812,7 +884,9 @@ export function noting(list: Keyed[]) {
       shut.put(closed, unseen);
       placed = next;
     };
+    const first = picturing.get(root);
     picturing.set(root, hold => {
+      first?.(hold);
       if (hold !== undefined) {
         held = hold;
         picture?.remove();

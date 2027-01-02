@@ -9,7 +9,7 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'revenue-days.json', rows: revenueDays },
-  props: { x: 'date', y: { field: 'revenue', label: 'Revenue' } },
+  props: { y: { field: 'revenue', label: 'Revenue' } },
   switches: [
     {
       prop: 'compare',

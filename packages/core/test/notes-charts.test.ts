@@ -556,7 +556,7 @@ test('lying bars take a number as x and a category or a date as y', () => {
     expect(off(el, internalsOf(c), 6, at)).toEqual([0, 0]);
   }
   const own = { data: named, x: 'c', y: 'a', horizontal: true };
-  for (const x of ['r', new Date(day), null])
+  for (const x of ['r', new Date(day)])
     expect(() => bar.spec({ ...own, notes: [{ x, y: 'r', text: 'a' }] })).toThrow(
       /^barChart: notes\[0\]\.x takes a number$/,
     );
@@ -579,6 +579,23 @@ test('a scatter with text on y takes a category there, before its first rows too
   expect(() => scatter.spec({ data: rows, x: 'x', y: 'a', notes: [{ x: 2, y: 'r', text: 'a' }] })).toThrow(
     'scatterChart: notes[0].y takes a number',
   );
+});
+
+test('a note keeps clear of the text of a rule off the axis', () => {
+  const at = (rules?: object[]) => {
+    const el = host();
+    lineChart(el, {
+      ...FRAME,
+      data: rows,
+      x: 'x',
+      y: 'a',
+      rules,
+      notes: [{ x: 3.6, y: 13.8, text: 'Near' }],
+    } as never);
+    return said(el);
+  };
+  expect(at()).toEqual(['Near']);
+  expect(at([{ y: 900, text: 'A limit far off' }])).toEqual([]);
 });
 
 test('y2 is read on the second axis, on a log scale as its rules, and needs the axis', () => {
@@ -1435,4 +1452,542 @@ test('types: a chart whose axes are fixed takes in `notes` only what they show',
   expectTypeOf<Second[]>().not.toExtend<Box>();
   expectTypeOf<Second[]>().not.toExtend<Candles>();
   expectTypeOf<Second[]>().not.toExtend<Heat>();
+});
+
+const ringAt = (el: ParentNode) => {
+  const { left, top, width } = ringsOf(el)[0]!.style;
+  return [left, top].map(v => parseFloat(v) + parseFloat(width) / 2);
+};
+const warned = () => {
+  const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  onTestFinished(() => spy.mockRestore());
+  return () => spy.mock.calls.map(([message]) => message as string);
+};
+
+describe('a note on a series', () => {
+  const daily = rows.map(({ x, a, b }) => ({ d: `2024-01-0${x + 1}`, a, b }));
+  const two = { data: rows, x: 'x', y: ['a', 'b'] };
+  const cats = { data: named, x: 'c', y: ['a', 'b'] };
+  const lie = { ...cats, horizontal: true };
+  const long = named.flatMap(({ c, a, b }) => [
+    { c, s: 'a', g: 'one', v: a },
+    { c, s: 'b', g: 'two', v: b },
+  ]);
+  const b = { series: 'b' };
+  /** A value axis with room for text about its lowest and highest value. */
+  const ROOM = { domain: [-10, 50] };
+  /** A chart, a note on it, and where the series is drawn in the marks' space; `ring` where that differs beside a ring. */
+  const DRAWN: [
+    name: string,
+    chart: Loose,
+    props: object,
+    note: object,
+    at: readonly [x: number, y: number, axis?: 'y' | 'y2'],
+    ring?: readonly [x: number, y: number],
+  ][] = [
+    ['numbers', line, two, { x: 2, ...b }, [2, 18]],
+    ['a series left out on a chart of one', line, { ...two, y: 'a' }, { x: 2 }, [2, 12]],
+    ['date text', line, { ...two, data: daily, x: 'd' }, { x: '2024-01-03', ...b }, [day, 18]],
+    ['a Date', area, { ...two, data: daily, x: 'd' }, { x: new Date(day), ...b }, [day, 18]],
+    ['a category', line, cats, { x: 'r', ...b }, [2, 18]],
+    ['rows out of order', line, { ...two, data: rows.toReversed() }, { x: 1, ...b }, [1, 19]],
+    ['a labelled field, by its id', line, { ...two, y: [{ field: 'a', label: 'b' }] }, { x: 1 }, [1, 11]],
+    ['the second axis', line, { ...two, y: 'a', y2: 'b' }, { x: 2, ...b }, [2, 18, 'y2']],
+    ['a log axis', line, { ...two, yAxis: { scale: 'log' } }, { x: 2, ...b }, [2, Math.log10(18)]],
+    ['a running total', line, { ...two, cumulative: true }, { x: 2, ...b }, [2, 57]],
+    ['areas that overlap', area, two, { x: 2, ...b }, [2, 18]],
+    ['stacked areas', area, { ...two, stack: true }, { x: 2, ...b }, [2, 21], [2, 30]],
+    ['the lowest layer', area, { ...two, stack: true }, { x: 2, series: 'a' }, [2, 6], [2, 12]],
+    [
+      'stacked areas of long data',
+      area,
+      { data: long, x: 'c', y: 'v', series: 's', stack: true },
+      { x: 'r', ...b },
+      [2, 21],
+      [2, 30],
+    ],
+    ['bars', bar, { ...cats, y: 'a' }, { x: 'r' }, [2, 12]],
+    ['bars by date', bar, { ...cats, data: daily, x: 'd' }, { x: '2024-01-03', ...b }, [2.2, 18]],
+    ['bars by number', bar, { ...cats, data: rows, x: 'x' }, { x: 2, series: 'a' }, [1.8, 12]],
+    ['dodged bars', bar, cats, { x: 'r', ...b }, [2.2, 18]],
+    ['bars that answer no pointer', bar, { ...cats, hit: false }, { x: 'r', ...b }, [2.2, 18]],
+    ['stacked bars', bar, { ...cats, stack: true, yAxis: ROOM }, { x: 'r', ...b }, [2, 30]],
+    [
+      'grouped stacks',
+      bar,
+      { data: long, x: 'c', y: 'v', series: 's', stack: true, group: 'g' },
+      { x: 'r', ...b },
+      [2.2, 18],
+    ],
+    ['lying bars', bar, { ...lie, y: 'a' }, { y: 'r' }, [12, 2]],
+    ['lying bars by date', bar, { ...lie, data: daily, x: 'd' }, { y: new Date(day), ...b }, [18, 2.2]],
+    ['lying dodged bars', bar, lie, { y: 'r', ...b }, [18, 2.2]],
+    ['lying stacked bars', bar, { ...lie, stack: true, xAxis: ROOM }, { y: 'r', ...b }, [30, 2]],
+    ['lying bars turned over', bar, { ...lie, yAxis: { reverse: true } }, { y: 'r', series: 'a' }, [12, 1.8]],
+    ['a line of a combo', combo, { data: named, x: 'c', bars: 'a', lines: 'b' }, { x: 'r', ...b }, [2, 18]],
+    [
+      'a bar of a combo',
+      combo,
+      { data: named, x: 'c', bars: 'a', lines: 'b' },
+      { x: 'r', series: 'a' },
+      [2, 12],
+    ],
+    [
+      'a combo on its second axis',
+      combo,
+      { data: named, x: 'c', bars: 'a', y2Lines: 'b' },
+      { x: 'r', ...b },
+      [2, 18, 'y2'],
+    ],
+    [
+      'a bar of a combo whose rows are out of order, one with no x',
+      combo,
+      { data: [{ x: null, a: 1, b: 1 }, ...rows.toReversed()], x: 'x', bars: 'a', lines: 'b' },
+      { x: 1, series: 'a' },
+      [1, 11],
+    ],
+    [
+      'a negative bar',
+      bar,
+      {
+        data: [
+          { c: 'p', v: -4 },
+          { c: 'q', v: 3 },
+        ],
+        x: 'c',
+        y: 'v',
+        yAxis: ROOM,
+      },
+      { x: 'p' },
+      [0, -4],
+    ],
+    [
+      'a bar of zero',
+      bar,
+      {
+        data: [
+          { c: 'p', v: 0 },
+          { c: 'q', v: 3 },
+        ],
+        x: 'c',
+        y: 'v',
+        yAxis: ROOM,
+      },
+      { x: 'p' },
+      [0, 0],
+    ],
+  ];
+  const roomy = { ...FRAME, margin: { top: 30, right: 30, bottom: 30, left: 30 } };
+  test.each(DRAWN)(
+    'stands at the value as drawn: %s',
+    (_, chart, props, note, [x, y, axis], ring = [x, y]) => {
+      const said = warned();
+      const el = host();
+      const own = { ...roomy, ...props };
+      const c = chart(el, { ...own, notes: [{ ...note, text: 'a' }] });
+      expect(off(el, internalsOf(c), x, y, axis)).toEqual([0, 0]);
+      const ringed = { notes: [{ ...note, text: 'a', ring: true }] };
+      c.update(ringed);
+      const plotted = host();
+      plot(plotted, chart.spec({ ...own, ...ringed }));
+      const on = internalsOf(c);
+      for (const at of [ringAt(el), ringAt(plotted)]) {
+        expect(at[0]).toBeCloseTo(on.xPx(ring[0]), 2);
+        expect(at[1]).toBeCloseTo(on.yPx(ring[1], axis), 2);
+      }
+      expect(said()).toEqual([]);
+    },
+  );
+
+  test('stands in the middle of a dodged bar that maxBarWidth moves towards its category', () => {
+    for (const horizontal of [false, true]) {
+      const el = host();
+      const note = { [horizontal ? 'y' : 'x']: 'r', ...b, text: 'a', ring: true };
+      const c = bar(el, { ...roomy, ...cats, horizontal, maxBarWidth: 10, notes: [note] });
+      const on = internalsOf(c);
+      const across = horizontal ? ringAt(el)[1]! - on.yPx(2) : ringAt(el)[0]! - on.xPx(2);
+      expect(Math.abs(across)).toBeCloseTo(5, 2);
+    }
+  });
+
+  test('stands on either period of a compare chart, and waits for the earlier one where it has no rows', () => {
+    const said = warned();
+    const el = host();
+    const days = (from: number) => [1, 2, 3, 4].slice(from).map(d => ({ d: `2024-01-0${d}`, v: d * 10 }));
+    const c = line(el, {
+      ...roomy,
+      data: days(0),
+      compare: { days: 2 },
+      notes: [
+        { x: '2024-01-03', text: 'now' },
+        { x: '2024-01-03', series: 'previous', text: 'then' },
+      ],
+      xAxis: { domain: ['2024-01-02', '2024-01-05'] },
+      yAxis: ROOM,
+    });
+    const on = internalsOf(c);
+    expect(linesOf(el).map(e => Math.round(middleOf(e)[1]))).toEqual(
+      [30, 10].map(v => Math.round(on.yPx(v))),
+    );
+    c.update({ data: days(2) });
+    expect(linesOf(el).map(e => e.textContent)).toEqual(['now']);
+    expect(said()).toEqual(['lineChart: notes[1] is not drawn, as previous has no row at x 2024-01-03']);
+  });
+
+  test('on the second axis it stays where the first has no series left, or none', () => {
+    const el = host();
+    const notes = [{ x: 2, ...b, text: 'a', ring: true }];
+    const c = line(el, { ...roomy, ...two, y: 'a', y2: 'b', hidden: ['a'], notes });
+    const at = (of: { chart: object }) => expect(ringAt(el)[1]).toBeCloseTo(internalsOf(of).yPx(18, 'y2'), 2);
+    at(c);
+    c.destroy();
+    at(combo(el, { ...roomy, data: rows, x: 'x', y2Lines: 'b', notes }));
+  });
+
+  test('follows new data, the layers under it and the stack, and goes while its series is hidden', () => {
+    const said = warned();
+    const el = host();
+    const notes = [{ x: 2, ...b, text: 'a', ring: true }];
+    const c = area(el, { ...roomy, ...two, stack: true, yAxis: { domain: [0, 60] }, notes });
+    const at = (v: number) => expect(ringAt(el)[1]).toBeCloseTo(internalsOf(c).yPx(v), 2);
+    at(30);
+    c.update({ data: rows.map(r => ({ ...r, b: r.b * 2 })) });
+    at(48);
+    // A row more in front of it, so the note's is another one.
+    c.update({ data: [{ x: -1, a: 1, b: 1 }, ...rows] });
+    at(30);
+    c.update({ hidden: ['a'] });
+    at(18);
+    c.update({ hidden: ['b'] });
+    expect(ringsOf(el)).toEqual([]);
+    c.update({ hidden: [] });
+    at(30);
+    c.update({ stack: false });
+    at(18);
+    c.update({ cumulative: true });
+    at(58);
+    c.update({ cumulative: false, notes: [{ x: 2, y: 5, text: 'a', ring: true }] });
+    at(5);
+    c.update({ notes });
+    at(18);
+    expect(said()).toEqual([]);
+  });
+
+  const holed = rows.map(r => ({ ...r, b: r.x === 2 ? null : r.b }));
+  const more = 'more than one row';
+  test.each<[string, Loose, string, object, object, string, string]>([
+    ['an x no row has', line, 'lineChart', two, { x: 2.5 }, 'no row', 'x 2.5'],
+    ['an x past the end', area, 'areaChart', two, { x: 9 }, 'no row', 'x 9'],
+    ['a category the axis does not have', bar, 'barChart', cats, { x: 'z' }, 'no row', 'x z'],
+    ['a category lying bars do not have', bar, 'barChart', lie, { y: 'z' }, 'no row', 'y z'],
+    ['NaN', line, 'lineChart', two, { x: Number.NaN }, 'no row', 'x NaN'],
+    ['two rows', line, 'lineChart', { ...two, data: [...rows, rows[2]] }, { x: 2 }, more, 'x 2'],
+    ['two rows out of order', line, 'lineChart', { ...two, data: [rows[2], ...rows] }, { x: 2 }, more, 'x 2'],
+    [
+      'two rows of a stack',
+      area,
+      'areaChart',
+      { ...two, data: [...rows, rows[2]], stack: true },
+      { x: 2 },
+      more,
+      'x 2',
+    ],
+    [
+      'two rows of a combo',
+      combo,
+      'comboChart',
+      { data: [...rows, rows[2]], x: 'x', bars: 'a', lines: 'b' },
+      { x: 2 },
+      more,
+      'x 2',
+    ],
+    [
+      'two rows of a compare',
+      line,
+      'lineChart',
+      { data: [...daily, daily[3]], x: 'd', y: 'b', compare: { days: 2 } },
+      { x: '2024-01-04' },
+      more,
+      'x 2024-01-04',
+    ],
+    ['two bars', bar, 'barChart', { ...cats, data: [...named, named[2]] }, { x: 'r' }, more, 'x r'],
+    ['a null', line, 'lineChart', { ...two, data: holed }, { x: 2 }, 'no value', 'x 2'],
+    [
+      'a null joined over',
+      line,
+      'lineChart',
+      { ...two, data: holed, join: true },
+      { x: 2 },
+      'no value',
+      'x 2',
+    ],
+    [
+      'a null in a stack',
+      area,
+      'areaChart',
+      { ...two, data: holed, stack: true },
+      { x: 2 },
+      'no value',
+      'x 2',
+    ],
+    [
+      'a null in a total',
+      line,
+      'lineChart',
+      { ...two, data: holed, cumulative: true },
+      { x: 2 },
+      'no value',
+      'x 2',
+    ],
+    [
+      'zero on a log axis',
+      line,
+      'lineChart',
+      { ...two, data: rows.map(r => ({ ...r, b: r.b - 18 })), yAxis: { scale: 'log' } },
+      { x: 2 },
+      'no value',
+      'x 2',
+    ],
+  ])('is not drawn at %s, and the console says so once', (_, chart, name, props, note, why, where) => {
+    const said = warned();
+    const el = host();
+    const gone = { ...note, ...b, text: 'a', ring: true };
+    const c = chart(el, { ...roomy, ...props, notes: [gone] });
+    expect([ringsOf(el), linesOf(el)]).toEqual([[], []]);
+    const message = `${name}: notes[0] is not drawn, as b has ${why} at ${where}`;
+    expect(said()).toEqual([message]);
+    const { data } = props as { data: object[] };
+    for (let i = 0; i < 3; i++) c.update({ data: data.map(r => ({ ...r, a: i })) });
+    c.update({ hidden: ['b'] });
+    expect(said()).toEqual([message]);
+  });
+
+  test('is drawn once its row comes, and without rows says nothing', () => {
+    const said = warned();
+    const el = host();
+    const c = line(el, { ...roomy, ...two, data: [], notes: [{ x: 3, ...b, text: 'a' }] });
+    expect(said()).toEqual([]);
+    c.update({ data: rows.slice(0, 3) });
+    expect(said()).toHaveLength(1);
+    c.update({ data: rows });
+    expect(off(el, internalsOf(c), 3, 17)).toEqual([0, 0]);
+    expect(said()).toHaveLength(1);
+  });
+
+  const longRows = rows.flatMap(({ x, a, b }) => [
+    { x, s: 'a', v: a },
+    { x, s: 'b', v: b },
+  ]);
+  const byS = { data: longRows, x: 'x', y: 'v', series: 's' };
+  const dated = longRows.map(r => ({ ...r, x: `2024-01-0${r.x + 1}` }));
+  test.each<
+    [string, Loose, string, { data: { x: unknown }[]; stack?: boolean; horizontal?: boolean }, 'x' | 'y']
+  >([
+    ['bars', bar, 'barChart', byS, 'x'],
+    ['bars by date', bar, 'barChart', { ...byS, data: dated }, 'x'],
+    ['stacked bars', bar, 'barChart', { ...byS, stack: true }, 'x'],
+    ['lying bars', bar, 'barChart', { ...byS, horizontal: true }, 'y'],
+    ['stacked lying bars', bar, 'barChart', { ...byS, horizontal: true, stack: true }, 'y'],
+    ['an area', area, 'areaChart', byS, 'x'],
+    ['stacked areas', area, 'areaChart', { ...byS, stack: true }, 'x'],
+    ['stacked areas by date', area, 'areaChart', { ...byS, stack: true, data: dated }, 'x'],
+    ['a line', line, 'lineChart', byS, 'x'],
+  ])(
+    'of long data on %s it goes where its own series has two rows, and only then',
+    (_, chart, name, props, k) => {
+      const said = warned();
+      const el = host();
+      const { data } = props;
+      // The second row of each x is that of b.
+      const at = data[5]!.x;
+      const notes = ['a', 'b'].map(series => ({ [k]: at, series, text: series, ring: true }));
+      const c = chart(el, { ...roomy, ...props, notes });
+      expect(ringsOf(el)).toHaveLength(2);
+      const twice = { data: [...data, { ...data[5]!, v: 7 }] };
+      c.update(twice);
+      expect(linesOf(el).map(e => e.textContent)).toEqual(['a']);
+      expect(ringsOf(el)).toHaveLength(1);
+      const message = `${name}: notes[1] is not drawn, as b has more than one row at ${k} ${String(at)}`;
+      expect(said()).toEqual([message]);
+      c.update({ data });
+      expect(ringsOf(el)).toHaveLength(2);
+      c.update({ data: [...data, { ...data[5]!, v: null }] });
+      expect(ringsOf(el)).toHaveLength(1);
+      expect(said()).toEqual([message]);
+    },
+  );
+
+  test('finds its row without a search through them all where they are in order', () => {
+    const searches = [vi.spyOn(Array.prototype, 'indexOf'), vi.spyOn(Array.prototype, 'lastIndexOf')];
+    onTestFinished(() => searches.forEach(s => s.mockRestore()));
+    const searched = (chart: Loose, props: object, x: unknown) => {
+      for (const s of searches) s.mockClear();
+      chart.spec({ ...props, notes: [{ x, ...b, text: 'a' }] });
+      return searches.some(s => s.mock.contexts.some(c => ArrayBuffer.isView(c)));
+    };
+    for (const [chart, props, x] of [
+      [line, two, 0],
+      [line, { ...two, data: rows.toReversed() }, 0],
+      [line, byS, 0],
+      [line, { data: daily, x: 'd', y: 'b', compare: { days: 2 } }, '2024-01-04'],
+      [area, byS, 0],
+      [area, { ...two, stack: true }, 0],
+      [combo, { data: rows, x: 'x', bars: 'a', lines: 'b' }, 0],
+    ] as const)
+      expect(searched(chart, props, x)).toBe(false);
+    // The rows of a stack of long data are laid out, so there it does search.
+    expect(searched(area, { ...byS, stack: true }, 0)).toBe(true);
+  });
+
+  test('says once that it is not drawn through empty data, another feature and a legend that comes and goes', () => {
+    const said = warned();
+    const c = line(host(), { ...FRAME, ...byS, notes: [{ x: 9, ...b, text: 'a' }] });
+    const message = 'lineChart: notes[0] is not drawn, as b has no row at x 9';
+    expect(said()).toEqual([message]);
+    for (const data of [[], null, longRows.filter(r => r.s === 'b')]) {
+      c.update({ data });
+      c.update({ data: longRows });
+    }
+    for (const more of [{ tooltip: false }, { zoom: true }, { notes: null }]) c.update(more);
+    c.update({ notes: [{ x: 9, ...b, text: 'a' }] });
+    expect(said()).toEqual([message]);
+    c.update({ data: [...longRows, { x: 9, s: 'b', v: 15 }] });
+    c.update({ data: longRows, tooltip: true });
+    expect(said()).toEqual([message]);
+    c.update({
+      notes: [
+        { x: 9, ...b, text: 'a' },
+        { x: 8, ...b, text: 'a' },
+      ],
+    });
+    expect(said()).toEqual([message, 'lineChart: notes[1] is not drawn, as b has no row at x 8']);
+    line(host(), { ...FRAME, ...byS, notes: [{ x: 9, ...b, text: 'a' }] });
+    expect(said()).toHaveLength(3);
+  });
+
+  test('takes any string as the series before there are rows, and nothing else', () => {
+    for (const [name, chart, props, k] of [
+      ['lineChart', line, byS, 'x'],
+      ['areaChart', area, byS, 'x'],
+      ['barChart', bar, byS, 'x'],
+      ['barChart', bar, { ...byS, horizontal: true }, 'y'],
+      ['comboChart', combo, { x: 'x', lines: ['a', 'b'] }, 'x'],
+    ] as const)
+      for (const data of [[], null]) {
+        const given = (series: unknown) => () =>
+          chart.spec({ ...props, data, notes: [{ [k]: 1, series, text: 'a' }] });
+        expect(given('later')).not.toThrow();
+        for (const series of [2, true, ['b']])
+          expect(given(series), name).toThrow(`${name}: notes[0].series takes a string`);
+      }
+  });
+
+  test('takes the same note by x upright and by y on lying bars, and each form only there', () => {
+    const at = (props: object, note: object) => () =>
+      bar.spec({ ...props, notes: [{ ...note, ...b, text: 'a' }] });
+    expect(at(cats, { x: 'r' })).not.toThrow();
+    expect(at(lie, { y: 'r' })).not.toThrow();
+    for (const [props, note, message] of [
+      [lie, { x: 'r' }, 'takes y beside series, not x'],
+      [lie, { x: 1, y: 'r' }, 'takes y beside series, not x'],
+      [lie, { y: 'r', y2: 1 }, 'takes y beside series, not y2'],
+      [cats, { y: 'r' }, 'takes x beside series, not y'],
+      [cats, { x: 'r', y: 1 }, 'takes x beside series, not y'],
+      [cats, { x: 'r', y2: 1 }, 'takes x beside series, not y2'],
+    ] as const)
+      expect(at(props, note), JSON.stringify(note)).toThrow(`barChart: notes[0] ${message}`);
+    expect(at(lie, {})).toThrow('barChart: notes[0].y takes a number, a string or a Date');
+    expect(at(cats, {})).toThrow('barChart: notes[0].x takes a number, a string or a Date');
+  });
+
+  test('names the series there are where the one given is none, and asks for one where there are several', () => {
+    const c = line(host(), { ...FRAME, ...two });
+    for (const series of ['c', '', 2])
+      expect(() => c.update({ notes: [{ x: 2, series, text: 'a' }] })).toThrow(
+        'lineChart: notes[0].series takes one of a, b',
+      );
+    expect(() => c.update({ notes: [{ x: 2, text: 'a' }] })).toThrow(
+      'lineChart: notes[0] takes one of y and y2, or series',
+    );
+    expect(() => bar.spec({ ...lie, notes: [{ y: 'r', text: 'a' }] })).toThrow(
+      'barChart: notes[0] takes x, or series',
+    );
+    // A null is an option left out.
+    const el = host();
+    const one = bar(el, { ...FRAME, ...lie, y: 'a', notes: [{ x: null, y: 'r', series: null, text: 'a' }] });
+    expect(off(el, internalsOf(one), 12, 2)).toEqual([0, 0]);
+  });
+
+  const where = 'notes[0].series works on lineChart, areaChart, barChart and comboChart alone';
+  test.each(KINDS.filter(([name]) => !/line|area|bar|combo/.test(name)))(
+    '%s refuses one',
+    (name, chart, props, { x }) => {
+      for (const more of [{}, { y: 1 }])
+        expect(() => chart.spec({ ...props, notes: [{ x, series: 'a', text: 'a', ...more }] })).toThrow(
+          `${name}: ${where}`,
+        );
+    },
+  );
+
+  test('notes() and mount() refuse one', () => {
+    const note = { x: 1, series: 'a', text: 'a' } as never;
+    expect(() => notesFeature([note])).toThrow(where);
+    expect(() => notesFeature().set([note])).toThrow(where);
+    expect(() => mount(host(), { ...FRAME, marks: [], notes: [note] })).toThrow(where);
+  });
+
+  test('keeps its open box as its ring moves with live data to another row and height', async () => {
+    const el = uiHost();
+    const window = (from: number) =>
+      [0, 1, 2, 3, 4, 5].map(i => ({ x: from + i, a: 5 + i, b: 5 + ((from + i) % 2) + from / 4 }));
+    const c = line(el, {
+      ...roomy,
+      width: 220,
+      height: 140,
+      data: window(0),
+      x: 'x',
+      y: ['a', 'b'],
+      yAxis: { domain: [0, 20] },
+      notes: [{ x: 4, ...b, text: WIDE, ring: true }],
+    });
+    const button = () => [...el.querySelectorAll('button')].find(e => e.style.width === '24px')!;
+    const first = button();
+    first.focus();
+    await nextFrame();
+    const open = () => opened(el) === WIDE;
+    expect(open()).toBe(true);
+    const before = ringAt(el);
+    for (const from of [1, 2, 3]) {
+      c.update({ data: window(from) });
+      await nextFrame();
+      expect(open()).toBe(true);
+      expect(button()).toBe(first);
+      expect(document.activeElement).toBe(first);
+    }
+    expect(ringAt(el)).not.toEqual(before);
+  });
+
+  test('types: a note on a series gives x alone, or on bars y alone, and only the charts of series take it', () => {
+    type Data = typeof rows;
+    type On = { x: string; series: string; text: string }[];
+    type Lone = { x: Date; text: string; ring: true }[];
+    type Lying = { y: string; series: string; text: string }[];
+    type Both = { x: number; y: number; series: string; text: string }[];
+    type Second = { x: number; y2: number; series: string; text: string }[];
+    type Charts = [LineChartProps<Data>, AreaChartProps<Data>, ComboChartProps<Data>, BarChartProps<Data>];
+    expectTypeOf<On>().toExtend<Charts[0]['notes']>();
+    expectTypeOf<Lone>().toExtend<Charts[0]['notes']>();
+    expectTypeOf<Charts[1]['notes']>().toEqualTypeOf<Charts[0]['notes']>();
+    expectTypeOf<Charts[2]['notes']>().toEqualTypeOf<Charts[0]['notes']>();
+    expectTypeOf<On>().toExtend<Charts[3]['notes']>();
+    expectTypeOf<Lying>().toExtend<Charts[3]['notes']>();
+    expectTypeOf<Lying>().not.toExtend<Charts[0]['notes']>();
+    expectTypeOf<Both>().not.toExtend<Charts[number]['notes']>();
+    expectTypeOf<Second>().not.toExtend<Charts[number]['notes']>();
+    expectTypeOf<On>().not.toExtend<ScatterChartProps<Data>['notes']>();
+    expectTypeOf<Lying>().not.toExtend<ScatterChartProps<Data>['notes']>();
+    expectTypeOf<On>().not.toExtend<HeatmapChartProps<typeof cells>['notes']>();
+    expectTypeOf<On>().not.toExtend<CandlestickChartProps<typeof candles>['notes']>();
+    expectTypeOf<On>().not.toExtend<NonNullable<PlotOptions['notes']>>();
+  });
 });

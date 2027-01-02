@@ -32,5 +32,5 @@ async function download() {
 
 <template>
   <button @click="download">Download PNG</button>
-  <LineChart ref="chart" :data="weeks" x="week" :y="['visits', 'signups']" :height="320" />
+  <LineChart ref="chart" :data="weeks" :height="320" />
 </template>

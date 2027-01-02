@@ -11,9 +11,8 @@ export default example({
   chart: 'lineChart',
   data: { file: 'daily-visits.json', rows: dailyVisits },
   props: {
-    xAxis: { label: '' },
     yAxis: { label: 'Visits' },
-    view: { x: [Date.UTC(2026, 8, 1), Date.UTC(2026, 10, 30)] },
+    view: { x: ['2026-09-01', '2026-11-30'] },
   },
   switches: [
     { prop: 'navigator', label: 'Navigator', kind: 'boolean', value: true, puts: { on: true, off: omit } },
@@ -21,7 +20,7 @@ export default example({
   ],
   notes: [
     'Drag the window to move it, drag an end to resize it, or press beside it to bring it there. With the keyboard, Tab reaches the window and its two ends, and the arrows, Page Up and Down, Home and End move them.',
-    'view is the part shown at first, in milliseconds on a time axis; without it the window spans the whole data.',
+    'view is the part shown at first, its dates written as in the rows; without it the window spans the whole data.',
     'The navigator needs no zoom. With it, the wheel, a pinch and a drag on the plot move the same window.',
     "The easy charts take navigator once import 'swiftplot/navigator' is in the app; the element's swiftplot/element/all and the CDN files with the charts have it.",
     'The visits are made up for this page.',

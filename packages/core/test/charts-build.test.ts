@@ -15,6 +15,7 @@ import {
 } from '../src/charts/index.js';
 import { candlestickChart } from '../src/charts/candlestick.js';
 import { comboChart } from '../src/charts/combo.js';
+import { boxPlotChart, histogramChart } from '../src/charts/distribution.js';
 import { kindsOf } from '../src/features/kinds.js';
 import '../src/loupe.js';
 import '../src/syncing.js';
@@ -1867,12 +1868,13 @@ test('lineChart x kinds: text is a band axis with a clamped nearest-category tit
   expect(titleAt(99.5)).toBe('c');
 
   const numeric = lineChart.spec({ data: [0, 5, 9].map(t => ({ t, v: t * 2 })) }).x!;
-  expect(numeric).toMatchObject({ label: 't', domain: 'nice' });
+  expect(numeric).toMatchObject({ label: 't', domain: ['nice', -Infinity] });
   expect(numeric).not.toHaveProperty('categories');
   expect(numeric).not.toHaveProperty('utc');
   const index = lineChart.spec({ data: [1, 2, 3] }).x!;
-  expect(index).toMatchObject({ label: '', domain: 'nice' });
-  expect(index).not.toHaveProperty('scale');
+  expect(index).toMatchObject({ label: '', domain: ['nice', -Infinity] });
+  expect(index).not.toHaveProperty('categories');
+  for (const x of [numeric, index]) expect(x.scale!(x, () => [0, 11])).toMatchObject({ lo: 0, hi: 11 });
 });
 
 test('lineChart over categories reads its values between columns as before its title took the column, on a log y too', () => {
@@ -2446,9 +2448,214 @@ test('integer and maxTicks throw with ticks and on a log scale, and are ignored 
   }
   for (const yAxis of [{ ticks: [1], integer: false }, { scale: 'log', integer: false } as const])
     expect(() => lineChart.spec({ data, x: 'n', y: 'v', yAxis })).not.toThrow();
-  expect(lineChart.spec({ data, x: 'n', y: 'v', yAxis: { integer: false } }).y).toEqual(
-    lineChart.spec({ data, x: 'n', y: 'v' }).y,
+  const plain = (yAxis?: object) => lineChart.spec({ data: [0.5, 2], yAxis }).y;
+  expect(plain({ integer: false })).toMatchObject(plain()!);
+  expect(plain({ integer: false })).not.toHaveProperty('scale');
+});
+
+type Axes3 = 'x' | 'y' | 'y2';
+/** A chart 600 px each way with the values of its ticks and the ends of its axes, as last laid out. */
+const tickedBy = (chart: unknown, props: object) => {
+  const onLayout = vi.fn<(layout: Layout) => void>();
+  const c = (chart as (el: HTMLElement, p: object) => PublicChart<object>)(host(), {
+    ...BOX,
+    width: 600,
+    height: 600,
+    legend: false,
+    ...props,
+    onLayout,
+  });
+  const on = (k: Axes3) => onLayout.mock.lastCall![0][k]!;
+  return { c, ticks: (k: Axes3) => on(k).ticks.map(t => t.value), ends: (k: Axes3) => on(k).domain };
+};
+const HALVES = [0, 0.5, 1, 1.5, 2, 2.5, 3];
+const named3 = (vs: readonly (number | null)[]) => vs.map((v, i) => ({ c: `c${i}`, v }));
+
+test('whole values are ticked at whole numbers, unless integer, step or ticks is given, and update() reads them again', () => {
+  const { c, ticks, ends } = tickedBy(barChart, { data: named3([1, 3, 2]), x: 'c', y: 'v' });
+  expect(ticks('y')).toEqual([0, 1, 2, 3]);
+  for (const [yAxis, want] of [
+    [{ integer: false }, HALVES],
+    [{ step: 0.5 }, HALVES],
+    [{ ticks: [0.5, 2.5] }, [0.5, 2.5]],
+    [{ maxTicks: 7 }, [0, 1, 2, 3]],
+    [{ maxTicks: 7, integer: false }, HALVES],
+    [{ domain: [0, 2.5] }, [0, 1, 2]],
+    [undefined, [0, 1, 2, 3]],
+  ] as const) {
+    c.update({ yAxis });
+    expect(ticks('y'), JSON.stringify(yAxis)).toEqual(want);
+  }
+  c.update({ data: named3([1, 2, 3.5]) });
+  expect(ticks('y')).toContain(0.5);
+  c.update({ data: named3([1, 2, 3]) });
+  expect(ticks('y')).toEqual([0, 1, 2, 3]);
+  c.update({ data: named3([0, 0, 0]) });
+  expect([ticks('y'), ends('y')]).toEqual([
+    [-1, 0, 1],
+    [-1, 1],
+  ]);
+  c.update({ data: named3([...Array<number>(50).fill(1), 0.5]) });
+  expect(ticks('y')).toContain(0.5);
+  c.update({ data: named3([null, 2, null]) });
+  expect(ticks('y')).toEqual([0, 1, 2]);
+  c.update({ data: [] });
+  expect(ticks('y')).toContain(0.5);
+  const empty = tickedBy(lineChart, { data: [0, 1].map(n => ({ n, v: null })), x: 'n', y: 'v', fill: false });
+  expect(empty.ticks('y')).toContain(0.5);
+});
+
+test('whole ticks give way to the usual step in a window with fewer than two of them, and a given integer does not', () => {
+  const data = [2019, 2020, 2021, 2023].map((year, i) => ({ year, v: i }));
+  const { c, ticks } = tickedBy(lineChart, { data, x: 'year', y: 'v' });
+  const years = [2019, 2020, 2021, 2022, 2023];
+  expect([ticks('x'), ticks('y')]).toEqual([years, [0, 1, 2, 3]]);
+  c.update({ view: { x: [2020.2, 2020.8], y: [1.5, 2.4] } });
+  expect(ticks('x').length).toBeGreaterThan(2);
+  expect(ticks('y').length).toBeGreaterThan(2);
+  c.update({ view: { x: [2020.8, 2022.2], y: [0.9, 2.1] } });
+  expect([ticks('x'), ticks('y')]).toEqual([
+    [2021, 2022],
+    [1, 2],
+  ]);
+  c.update({ view: { x: [2020.2, 2020.8] }, xAxis: { integer: true } });
+  expect(ticks('x')).toEqual([]);
+  c.update({ view: {}, xAxis: undefined });
+  expect([ticks('x'), ticks('y')]).toEqual([years, [0, 1, 2, 3]]);
+  const counts = tickedBy(histogramChart, { data: [1, 2, 2, 3, 3, 3] });
+  expect(counts.ticks('y')).toEqual([0, 1, 2, 3, 4, 5]);
+  counts.c.update({ view: { y: [1.2, 1.8] } });
+  expect(counts.ticks('y').length).toBeGreaterThan(2);
+});
+
+test('the counts of a histogram with no rows are ticked at whole numbers, unless integer, step, ticks or a share is given', () => {
+  for (const cumulative of [undefined, true] as const) {
+    const { c, ticks } = tickedBy(histogramChart, { data: [], cumulative });
+    expect([ticks('y'), ticks('x').includes(0.5)]).toEqual([[0, 1], true]);
+    for (const [yAxis, want] of [
+      [{ integer: false }, true],
+      [{ step: 0.5 }, true],
+      [{ ticks: [0.5] }, true],
+      [{ maxTicks: 7 }, false],
+      [{ integer: true }, false],
+      [undefined, false],
+    ] as const) {
+      c.update({ yAxis });
+      expect(ticks('y').includes(0.5), JSON.stringify(yAxis)).toBe(want);
+    }
+    c.update({ data: [1, 2, 2] });
+    expect(ticks('y')).toEqual([0, 1, 2, ...(cumulative ? [3] : [])]);
+    c.update({ data: [] });
+    expect(ticks('y')).toEqual([0, 1]);
+    c.update({ view: { y: [0.2, 0.8] } });
+    expect(ticks('y').length).toBeGreaterThan(2);
+  }
+  const share = tickedBy(histogramChart, { data: [], cumulative: 'share' });
+  expect(share.ticks('y')).toContain(0.5);
+});
+
+test('whole values whose usual step is 1 or more have the ticks and the ends they had', () => {
+  for (const low of [0, -7, 3, 1950])
+    for (const span of [10, 11, 47, 175, 999, 12_345, 1e6])
+      for (const chart of [lineChart, scatterChart]) {
+        const props = { data: [low, low + 1, low + span].map(v => ({ n: v, v })), x: 'n', y: 'v' };
+        const [auto, off] = [undefined, { integer: false }].map(a =>
+          tickedBy(chart, { ...props, xAxis: a, yAxis: a }),
+        );
+        for (const k of ['x', 'y'] as const)
+          expect([auto!.ticks(k), auto!.ends(k)], `${low} + ${span}`).toEqual([off!.ticks(k), off!.ends(k)]);
+      }
+});
+
+test('whole numbers are looked for on each axis apart, with error bars, in stacks, running totals, candles and boxes', () => {
+  const rows = [0, 1, 2].map(i => ({ n: i, c: `c${i}`, v: i + 1, w: i / 4, lo: i, hi: i + 2, mid: i + 1.5 }));
+  const whole = (chart: unknown, props: object, k: Axes3) =>
+    tickedBy(chart, { data: rows, x: 'c', ...props })
+      .ticks(k)
+      .every(Number.isInteger);
+  const line = { x: 'n', y: 'v', y2: 'w' };
+  expect((['x', 'y', 'y2'] as const).map(k => whole(lineChart, line, k))).toEqual([true, true, false]);
+  expect((['y', 'y2'] as const).map(k => whole(lineChart, { y: 'w', y2: 'v' }, k))).toEqual([false, true]);
+  const aligned = tickedBy(lineChart, { data: rows, ...line, y: 'w', y2: 'v', y2Axis: { align: 'zero' } });
+  expect(aligned.ticks('y2')).toEqual([0, 1, 2, 3]);
+  const upright = (high: string) => ({ y: 'v', errorBars: { low: 'lo', high } });
+  for (const chart of [lineChart, barChart])
+    expect([whole(chart, upright('hi'), 'y'), whole(chart, upright('mid'), 'y')]).toEqual([true, false]);
+  const along = (high: string) => ({ x: 'n', y: 'v', errorBars: { low: 'lo', high, axis: 'x' } });
+  expect([whole(scatterChart, along('hi'), 'x'), whole(scatterChart, along('mid'), 'x')]).toEqual([
+    true,
+    false,
+  ]);
+  expect(whole(scatterChart, along('mid'), 'y')).toBe(true);
+  const both = { y: ['v', 'lo'], stack: true };
+  expect([whole(areaChart, both, 'y'), whole(barChart, both, 'y')]).toEqual([true, true]);
+  expect(whole(areaChart, { ...both, y: ['v', 'w'] }, 'y')).toBe(false);
+  expect(whole(lineChart, { y: 'v', cumulative: true }, 'y')).toBe(true);
+  expect(whole(barChart, { y: 'v', horizontal: true }, 'x')).toBe(true);
+  expect(whole(barChart, { y: 'mid', horizontal: true }, 'x')).toBe(false);
+  expect(whole(comboChart, { x: 'n', lines: 'v', bars: 'hi' }, 'x')).toBe(true);
+  const prices = { open: 'v', high: 'hi', low: 'lo', close: 'v' };
+  expect([whole(candlestickChart, prices, 'y'), whole(candlestickChart, { ...prices, x: 'n' }, 'x')]).toEqual(
+    [true, true],
   );
+  expect(whole(candlestickChart, { ...prices, close: 'mid' }, 'y')).toBe(false);
+  const box = (data: number[]) => whole(boxPlotChart, { data, x: undefined }, 'y');
+  expect([box([1, 2, 3, 4]), box([1, 1.5, 4])]).toEqual([true, false]);
+  const histogram = (data: number[], props = {}) =>
+    whole(histogramChart, { data, x: undefined, ...props }, 'x');
+  expect([histogram([1, 2, 2, 3]), histogram([1, 2, 2, 3], { bins: 4 })]).toEqual([true, false]);
+  expect(whole(histogramChart, { data: [5, 5], x: undefined, cumulative: 'share' }, 'y')).toBe(false);
+});
+
+test('whole numbers are found in borrowed columns, beside one with no value or an infinity, and again once written in place', () => {
+  const nans = new Float64Array(3).fill(Number.NaN);
+  const parted = (v: ArrayLike<number>, w?: ArrayLike<number>) =>
+    tickedBy(lineChart, {
+      data: { n: Float64Array.of(0, 1, 2), v, ...(w && { w }) },
+      x: 'n',
+      y: w ? ['v', 'w'] : 'v',
+      fill: false,
+    })
+      .ticks('y')
+      .some(t => !Number.isInteger(t));
+  for (const v of [Float64Array.of(0, 1, 2), Float32Array.of(0, NaN, 2), Int32Array.of(0, 1, 2)]) {
+    expect(parted(v)).toBe(false);
+    expect([parted(v, nans), parted(nans, v)]).toEqual([false, false]);
+    expect([parted(v, Float64Array.of(0, 0.5, 2)), parted(Float64Array.of(NaN, 2, 1.5), v)]).toEqual([
+      true,
+      true,
+    ]);
+  }
+  expect(parted(nans)).toBe(true);
+  for (const end of [Infinity, -Infinity]) {
+    expect([parted(Float64Array.of(end, 0, 2)), parted(Float64Array.of(0, 2, end))]).toEqual([false, false]);
+    expect([parted(Float64Array.of(end, 0.5, 2)), parted(Float64Array.of(0.5, 2, end))]).toEqual([
+      true,
+      true,
+    ]);
+  }
+
+  const v = Float64Array.of(0, 1, 2);
+  const data = { n: Float64Array.of(0, 1, 2), v };
+  const { c, ticks } = tickedBy(lineChart, { data, x: 'n', y: 'v', fill: false });
+  expect(ticks('y')).toEqual([0, 1, 2]);
+  v[1] = 0.5;
+  c.update({ data, dataVersion: 1 });
+  expect(ticks('y').every(Number.isInteger)).toBe(false);
+  v[1] = 1;
+  c.update({ data: { ...data } });
+  expect(ticks('y')).toEqual([0, 1, 2]);
+});
+
+test('whole values in percent are ticked at whole numbers too, and hidden series count', () => {
+  const data = [0, 1, 1].map((v, i) => ({ c: `c${i}`, v, w: v / 2 }));
+  const yAxis = { format: { style: 'percent' } };
+  const { c, ticks } = tickedBy(barChart, { data, x: 'c', y: ['v'], yAxis });
+  expect(ticks('y')).toEqual([0, 1]);
+  c.update({ y: ['v', 'w'] });
+  expect(ticks('y')).toContain(0.5);
+  c.update({ hidden: ['w'] });
+  expect(ticks('y')).toContain(0.5);
 });
 
 test("lineChart and areaChart take curve: 'smooth' and draw it with monotoneX, stacked areas too", () => {
@@ -3188,7 +3395,14 @@ test('errorBars on dodged bars stand on their own bar and move with it as a seri
 
 test('errorBars and alpha and ring: an equal copy sends nothing and a change redraws', () => {
   const props = () =>
-    ({ data: spans, x: 'dose', errorBars: { ...SPREAD, cap: 4 }, alpha: 0.5, ring: 2 }) as const;
+    ({
+      data: spans,
+      x: 'dose',
+      errorBars: { ...SPREAD, cap: 4 },
+      alpha: 0.5,
+      ring: 2,
+      yAxis: { integer: false },
+    }) as const;
   const el = host();
   const c = scatterChart(el, { ...BOX, ...props() });
   const update = vi.spyOn(c.chart, 'update');

@@ -36,7 +36,6 @@ export function mount(el) {
 
   const chart = comboChart(host, {
     data: nights,
-    x: 'night',
     bars: 'booked',
     lines: 'seats',
     hoverColor: '#f59e0b',

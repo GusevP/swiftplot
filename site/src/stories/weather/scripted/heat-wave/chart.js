@@ -95,7 +95,6 @@ export function mount(el) {
         label();
         const drawn = lineChart(host, {
           data: { time, temperature },
-          x: 'time',
           y: [{ field: 'temperature', label: 'Temperature' }],
           zoom: { min: 0.25 },
           tooltip: { snap: atHour },
@@ -107,7 +106,7 @@ export function mount(el) {
             label();
           },
           zones: [{ x: [from, to], text: 'The hottest week' }],
-          xAxis: { label: '', domain: 'data', format: tick, valueFormat: hour },
+          xAxis: { domain: 'data', format: tick, valueFormat: hour },
           yAxis: { label: 'Temperature (C)', format: { maximumFractionDigits: 1 }, fit: 'window' },
         });
         chart = drawn;

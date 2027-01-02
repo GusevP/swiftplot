@@ -44,8 +44,8 @@ export function mount(el) {
   plain.style.cssText = section.style.cssText = 'flex: 1; min-width: 0';
   button.textContent = 'Brand the right chart';
 
-  const left = barChart(plain, { data: months, x: 'month', y: ['web', 'app'] });
-  const right = barChart(section, { data: months, x: 'month', y: ['web', 'app'], stack: true });
+  const left = barChart(plain, { data: months });
+  const right = barChart(section, { data: months, stack: true });
   button.onclick = () => {
     const on = section.classList.toggle('brand');
     button.textContent = on ? 'Plain again' : 'Brand the right chart';

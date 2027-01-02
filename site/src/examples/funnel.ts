@@ -11,7 +11,7 @@ export default example({
   chart: 'funnelChart',
   palette: true,
   data: { file: 'signups.json', rows: signups },
-  props: { legend: false },
+  props: {},
   switches: [
     {
       prop: 'fill',
@@ -23,7 +23,7 @@ export default example({
   ],
   notes: [
     'Every stage is as tall as the others and as wide as its value against the largest.',
-    'Each stage shows its name and its share of the first stage, unless text is false, so the legend is off.',
+    'Each stage shows its name and its share of the first stage, so the chart has no legend. It has one where a name does not fit, or with text: false; legend: true always shows it.',
     'A fill gradient runs one blend down the whole funnel in place of a colour per stage.',
   ],
 });

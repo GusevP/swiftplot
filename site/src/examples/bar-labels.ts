@@ -10,7 +10,7 @@ export default example({
   tags: ['compare', 'stack'],
   chart: 'barChart',
   data: { file: 'revenue.json', rows: revenue },
-  props: { y: ['online', 'retail', 'wholesale'], text: true, xAxis: { label: '' } },
+  props: { y: ['online', 'retail', 'wholesale'], text: true },
   switches: [
     { prop: 'stack', label: 'Stack', kind: 'boolean', value: false },
     {

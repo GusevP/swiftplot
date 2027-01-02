@@ -314,7 +314,7 @@ export function endNames(read: () => EndNames, toggle = true): { mark: Mark; fea
       if (!laid) return '';
       const axes = laid.axes.map(([k, a]) =>
         k === 'x'
-          ? { ...a, domain: 0, categories: 'categories' in a, keys: 0, tickList: 'tickList' in a }
+          ? { ...a, domain: 0, tickEnd: 0, categories: 'categories' in a, keys: 0, tickList: 'tickList' in a }
           : a,
       );
       return JSON.stringify([fixed, axes]);

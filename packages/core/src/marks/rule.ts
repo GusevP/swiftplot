@@ -114,7 +114,7 @@ export function rule(o: RuleOptions): Mark {
       for (const v of typeof at === 'number' ? [at] : Array.from(at)) {
         if ('x' in o) {
           const x = ox + v * kx;
-          if (!(x >= left && x <= left + w)) continue;
+          if (!(x >= left - 0.01 && x <= left + w + 0.01)) continue;
           rules.push({ x, color, width: width * dpr, dash });
           const y = along(top, h, half + 2 * k, align ?? 'start');
           if (value)
@@ -124,7 +124,8 @@ export function rule(o: RuleOptions): Mark {
             );
         } else {
           const y = oy - v * ky;
-          if (!(y >= top && y <= top + h)) continue;
+          // The end of an axis can come out a rounding error outside it.
+          if (!(y >= top - 0.01 && y <= top + h + 0.01)) continue;
           rules.push({ y, color, width: width * dpr, dash });
           const a = align ?? 'end';
           const x = along(left, w, 4 * k, a);

@@ -60,7 +60,6 @@ export function Chart() {
       </p>
       <ComboChart
         data={nights}
-        x="night"
         bars="booked"
         lines="seats"
         height={320}

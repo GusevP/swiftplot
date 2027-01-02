@@ -4,11 +4,12 @@ import { errorBars, standing } from '../marks/errorBars.js';
 import { bands, type spacing } from '../transforms.js';
 import type { Col, Mark } from '../types.js';
 import { easyChart } from './build.js';
+import { counting } from '../scales/ticked.js';
 import { asChart, checkFormat, madeFromOptions, namesOf, numberOptions } from './defaults.js';
 import type { Assigned, Series } from './fields.js';
 import type { BarText, Base } from './types.js';
 import { xy } from './xy.js';
-import { laid, whole, type Drawing, type Placed, type Spread } from './xyShared.js';
+import { laid, whole, type Drawing, type Parts, type Placed, type Slotted, type Spread } from './xyShared.js';
 
 const BAR_TEXT = ['format', 'at', 'rotate', 'overlap'];
 const NUMBER_KEY =
@@ -35,13 +36,21 @@ function checkText(name: string, text: unknown): BarText | undefined {
   return shaped;
 }
 
+const slotted =
+  (slots: ArrayLike<number>): Slotted =>
+  (from, to) => {
+    const inside = Array.from(slots, v => v >= from && v <= to);
+    const first = inside.indexOf(true);
+    return first < 0 ? undefined : [first - 0.5, inside.lastIndexOf(true) + 0.5];
+  };
+
 /** Wide data is one category per row; long data one per distinct x in order of first appearance, the last row winning. */
 export function categorical(
   { x: ax, ys, order: seen }: Assigned,
   zone: string | false,
   long: boolean,
   locale: Base['locale'],
-): { categories: string[]; ys: Series[]; slots: ArrayLike<number> } {
+): ReturnType<NonNullable<Parts['categorical']>> {
   const name = namesOf(
     ax.kind,
     ax.categories,
@@ -52,11 +61,17 @@ export function categorical(
   if (!long) {
     const xs = ys[0]?.x ?? [];
     const index = Float64Array.from(xs, (_, i) => i);
-    return { categories: Array.from(xs, name), ys: ys.map(s => ({ ...s, x: index })), slots: xs };
+    return {
+      categories: Array.from(xs, name),
+      ys: ys.map(s => ({ ...s, x: index })),
+      slots: xs,
+      between: slotted(xs),
+    };
   }
   const order = seen ?? [];
   return {
     slots: order,
+    between: slotted(order),
     categories: order.map(name),
     ys: laid(
       ys,
@@ -219,4 +234,4 @@ export const build = /* @__PURE__ */ xy('barChart', 'bar', {
   placeErrors,
 });
 
-export const barChart = /* @__PURE__ */ easyChart('bar', build);
+export const barChart = /* @__PURE__ */ easyChart('bar', build, counting);

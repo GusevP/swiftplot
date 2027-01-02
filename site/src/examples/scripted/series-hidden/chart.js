@@ -33,7 +33,7 @@ export function mount(el) {
     label.append(` ${name}`);
     return { name, input };
   });
-  const chart = lineChart(host, { data: days, x: 'date', hidden, onHiddenChange: show });
+  const chart = lineChart(host, { data: days, hidden, onHiddenChange: show });
   return {
     destroy() {
       chart.destroy();

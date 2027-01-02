@@ -11,8 +11,8 @@ const sync = { key: 'traffic', view: true };
 export function Chart() {
   return (
     <>
-      <LineChart data={days} x="date" y="visits" height={200} zoom sync={sync} />
-      <LineChart data={days} x="date" y="errors" height={200} zoom sync={sync} />
+      <LineChart data={days} y="visits" height={200} zoom sync={sync} />
+      <LineChart data={days} y="errors" height={200} zoom sync={sync} />
     </>
   );
 }

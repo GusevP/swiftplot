@@ -160,9 +160,9 @@ export function mount(el) {
     return div;
   };
   const charts = /** @type {const} */ ([
-    [lineChart(host('one'), { data: months, x: 'month', y: 'visits' }), keys.line],
-    [lineChart(host('three'), { data: months, x: 'month', y: ['visits', 'signups', 'orders'] }), keys.line],
-    [barChart(host('bars'), { data: months, x: 'month', y: 'orders' }), keys.bar],
+    [lineChart(host('one'), { data: months, y: 'visits' }), keys.line],
+    [lineChart(host('three'), { data: months }), keys.line],
+    [barChart(host('bars'), { data: months, y: 'orders' }), keys.bar],
   ]);
   const code = (/** @type {string} */ title, /** @type {string} */ name) => {
     const at = shown.appendChild(document.createElement('figure'));

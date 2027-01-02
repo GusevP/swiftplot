@@ -285,6 +285,21 @@ test('locale reaches the chart, as a LineChart prop and a Plot option, and a cha
   expect(p.el.textContent).toContain(nb('50_%'));
 });
 
+test('dates as text in view and xAxis.domain reach a LineChart and a BarChart, at first and on a change', () => {
+  const day = (d: number) => Date.UTC(2026, 9, d);
+  const data = Array.from({ length: 9 }, (_, i) => ({ d: `2026-10-0${i + 1}`, a: i }));
+  const ends = ['2026-10-02', '2026-10-05'] as const;
+  let layout: Layout | undefined;
+  const shown = { data, x: 'd', y: 'a', width: 200, height: 100, animate: false } as const;
+  const onLayout = (l: Layout) => void (layout = l);
+  const r = mount(h(LineChart<typeof data>, { ...shown, onLayout, view: { x: ends } }));
+  expect(layout!.x!.domain).toEqual([day(2), day(5)]);
+  r.rerender(h(LineChart<typeof data>, { ...shown, onLayout, view: {}, xAxis: { domain: ends } }));
+  expect(layout!.x!.domain).toEqual([day(2), day(5)]);
+  r.rerender(h(BarChart<typeof data>, { ...shown, onLayout, view: { x: ends } }));
+  expect(layout!.x!.domain).toEqual([0.5, 4.5]);
+});
+
 test('follow reaches a LineChart: as data arrives a view held at the end moves to the new end', async () => {
   const onViewChange = vi.fn();
   const chart = (last: number) =>
@@ -558,6 +573,29 @@ test('text writes the names at the ends of a LineChart and an AreaChart, takes a
     r.rerender(node({}));
     expect(names()).toEqual(['a', 'b']);
   }
+});
+
+test('text writes the names inside the layers of a stacked AreaChart, keeps the legend whole, and goes to the right end and away on a rerender', () => {
+  const data = [1950, 1986, 2022].map(x => ({ x, a: 9, b: 9 }));
+  const box = { data, x: 'x', y: ['a', 'b'], stack: true, width: 600, height: 300, animate: false };
+  const node = (props: object) => h(components.AreaChart as FunctionComponent<object>, { ...box, ...props });
+  const r = mount(node({ text: { at: 'inside' } }));
+  const seen = () => [
+    [...r.el.querySelectorAll<HTMLElement>('[aria-hidden=true] > div')]
+      .filter(e => e.style.textAlign === 'center')
+      .map(e => e.textContent)
+      .join(),
+    [...r.el.querySelectorAll('[role=button]')].map(e => e.textContent).join(),
+  ];
+  expect(seen()).toEqual(['a,b', 'a,b']);
+  const canvas = r.el.querySelector('canvas');
+  r.rerender(node({ text: { show: ['name'], at: 'inside' } }));
+  expect(seen()).toEqual(['a,b', 'a,b']);
+  expect(r.el.querySelector('canvas')).toBe(canvas);
+  r.rerender(node({ text: true }));
+  expect(seen()).toEqual(['', 'a 9,b 9']);
+  r.rerender(node({}));
+  expect(seen()).toEqual(['', 'a,b']);
 });
 
 test('loupe reaches the chart as a LineChart and a Plot prop, takes new options on a rerender and is gone once left out', () => {
@@ -1065,6 +1103,40 @@ test('bind(pieChart) draws its parts, redraws new data and follows a prop of its
   );
   const value = [...r.el.querySelectorAll('div')].find(d => d.textContent === '4')!;
   expect([value.style.color, value.style.fontFamily]).toEqual(['rgb(0, 0, 255)', 'serif']);
+});
+
+test('PieChart, FunnelChart and RadialBarChart take color, and a centre its total, and follow both', () => {
+  const data = [
+    { ink: '#ff0000', page: 'one', visits: 1000 },
+    { ink: '#ff0000', page: 'two', visits: 500 },
+  ];
+  const props = { data, width: 300, height: 300, legend: false, animate: false, colors: '#0000ff' };
+  const reds = (el: HTMLElement) => {
+    const canvas = canvasOf(el);
+    const { data: d } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return d.some((v, i) => i % 4 === 0 && v === 255 && !d[i + 1] && !d[i + 2] && d[i + 3] === 255);
+  };
+  for (const chart of [PieChart, FunnelChart, RadialBarChart] as const) {
+    const r = mount(h(chart as typeof PieChart<typeof data>, { ...props, color: 'ink' }));
+    expect(reds(r.el)).toBe(true);
+    r.rerender(h(chart as typeof PieChart<typeof data>, { ...props, label: 'page' }));
+    expect(reds(r.el)).toBe(false);
+  }
+  const pie = mount(
+    h(PieChart<typeof data>, { ...props, color: 'ink', inner: 0.6, center: { caption: 'visits' } }),
+  );
+  expect(pie.el.textContent).toContain('1,500');
+  pie.rerender(
+    h(PieChart<typeof data>, {
+      ...props,
+      data: data.slice(1),
+      color: 'ink',
+      inner: 0.6,
+      center: { caption: 'visits' },
+    }),
+  );
+  expect(pie.el.textContent).not.toContain('1,500');
+  expect(pie.el.textContent).toContain('500');
 });
 
 test('onClick reaches the chart only while given: the cursor over a point is a pointer with it, not without', () => {

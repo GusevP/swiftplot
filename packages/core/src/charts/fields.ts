@@ -191,6 +191,17 @@ export function reader<R>(s: Source<R>, name: string) {
   return { kinds, fail, check, noNumbers, sole, read, numeric, unlabel };
 }
 
+/** Each row's own CSS colour, from the field or accessor given as `color`; undefined for a row without one. */
+export function rowColors<R>({ read, fail }: ReturnType<typeof reader<R>>, f: Field<R>) {
+  const { kind, values, categories } = read(f, 'the accessor color', 'color');
+  if (kind !== 'text' && Array.from(values).some(v => Number.isFinite(v)))
+    fail(
+      `${typeof f === 'string' ? `color ${quote(f)}` : 'the accessor color'} is ${kind}, not CSS colours as text`,
+      'color as a field of CSS colours',
+    );
+  return (row: number) => categories?.[values[row]!];
+}
+
 export function assign<R>(
   s: Source<R>,
   props: FieldProps<R>,
@@ -204,7 +215,8 @@ export function assign<R>(
       : s.shape === 'pairs'
         ? { xAxis: props.xAxis, x: 'x', y: 'y' }
         : props;
-  const { kinds, fail, check, noNumbers, read, numeric, unlabel } = reader(s, name);
+  const reading = reader(s, name);
+  const { kinds, fail, check, noNumbers, read, numeric, unlabel } = reading;
   const role = (i: number, otherwise: string) => p.roles?.[i] ?? otherwise;
   const { fields: named, labels } = unlabel(list(p.y), i => role(i, 'y'));
   const { fields: named2, labels: labels2 } = unlabel(list(p.y2), i => role(named.length + i, 'y2'));
@@ -301,20 +313,19 @@ export function assign<R>(
     low: numeric(p.errorBars.low, 'errorBars.low').values,
     high: numeric(p.errorBars.high, 'errorBars.high').values,
   };
-  const paint = p.color === undefined ? undefined : read(p.color, 'the accessor color', 'color');
-  if (paint && paint.kind !== 'text' && Array.from(paint.values).some(v => Number.isFinite(v)))
-    fail(
-      `${typeof p.color === 'string' ? `color ${quote(p.color)}` : 'the accessor color'} is ${paint.kind}, not CSS colours as text`,
-      'color as a field of CSS colours',
-    );
+  const paint = p.color === undefined ? undefined : rowColors(reading, p.color);
   const xColumn = x === undefined ? undefined : read(xField!, 'the accessor x', 'x', p.xAxis || undefined);
   if (along === 'x' && xColumn?.kind !== 'number')
     fail('errorBars along x need an x of numbers', 'x as a field of numbers, or leave out errorBars');
   const xs = xColumn?.values ?? Float64Array.from({ length: s.length }, (_, i) => i);
 
   const kept: number[] = [];
+  // Room for every row at once: growing by push() adds 2 ms to the first draw of a million rows.
+  kept.length = Math.min(3e7, Math.trunc(s.length));
+  let count = 0;
   for (let i = 0; i < s.length; i++)
-    if (Number.isFinite(xs[i]) && (!rColumn || Number.isFinite(rColumn[i]))) kept.push(i);
+    if (Number.isFinite(xs[i]) && (!rColumn || Number.isFinite(rColumn[i]))) kept[count++] = i;
+  kept.length = count;
   const at = (c: Col, rows: number[]) => {
     if (rows.length === s.length) return c;
     const out = new Float64Array(rows.length);
@@ -329,7 +340,7 @@ export function assign<R>(
     y: at(y, rows),
     ...(rColumn && { r: at(rColumn, rows) }),
     ...(bounds && { low: at(bounds.low, rows), high: at(bounds.high, rows) }),
-    ...(paint && { colors: rows.map(i => paint.categories?.[paint.values[i]!]) }),
+    ...(paint && { colors: rows.map(i => paint(i)) }),
   });
 
   let out: Series[];

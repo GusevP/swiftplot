@@ -1,3 +1,4 @@
+import { wholes } from '../scales/ticked.js';
 import { calendar, type Calendar } from '../zone.js';
 import type { Col } from '../types.js';
 
@@ -22,7 +23,9 @@ type Read = (i: number) => unknown;
 
 const FIELD_SCAN = 100;
 
-const numeric = (v: unknown): v is Col =>
+type Borrowed = Col & { includes(v: number): boolean; subarray(start: number): Borrowed };
+
+const numeric = (v: unknown): v is Borrowed =>
   ArrayBuffer.isView(v) &&
   !(v instanceof DataView) &&
   !(v instanceof BigInt64Array) &&
@@ -33,10 +36,23 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 
 const missing = (v: unknown) => v == null || v === '' || (typeof v === 'number' && !Number.isFinite(v));
 
-const infinite = (c: Col) => {
-  for (let i = 0; i < c.length; i++) if (c[i] === Infinity || c[i] === -Infinity) return true;
-  return false;
-};
+/** Notes in `wholes` what it reads, which saves isWhole() a pass of its own over every series. */
+function infinite(c: Borrowed): boolean {
+  let whole: boolean | undefined;
+  for (let i = 0; i < c.length; i++) {
+    const v = c[i]!;
+    if (Math.floor(v) === v) {
+      if (Math.abs(v) === Infinity) return true;
+      whole = true;
+    } else if (!Number.isNaN(v)) {
+      whole = false;
+      break;
+    }
+  }
+  wholes.set(c, whole);
+  // The engine's own search takes under half the time of a loop here.
+  return whole === false && (c.includes(Infinity) || c.includes(-Infinity));
+}
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
 
@@ -161,7 +177,7 @@ function columns<R>(data: Record<string, ArrayLike<unknown>>, fresh: boolean): S
     },
     f => {
       const c = Object.hasOwn(data, f) && numeric(data[f]) ? get(f) : undefined;
-      return c as Col | undefined;
+      return c as Borrowed | undefined;
     },
     fresh,
   );
@@ -192,7 +208,7 @@ function make<R>(
   length: number,
   names: string[],
   reader: (field: string | Accessor<R>) => Read,
-  borrow: (field: string) => Col | undefined = () => undefined,
+  borrow: (field: string) => Borrowed | undefined = () => undefined,
   fresh = false,
 ): Source<R> {
   const cache = new Map<string, [zone: string, column: Column]>();
@@ -216,11 +232,12 @@ function make<R>(
       const clock = () => (c0 ??= calendar(zone?.timeZone ?? zone?.utc ?? true));
       const [zone0, hit] = (typeof field === 'string' && cache.get(field)) || [];
       if (hit && (zone0 === '' || zone0 === clock().zone)) return hit;
-      const own = typeof field === 'string' ? borrow(field) : undefined;
-      const usable = own && !infinite(own);
-      const c: Column = usable
-        ? { kind: 'number', values: fresh ? (own as Float64Array).subarray(0) : own }
-        : convert(field, reader(field), length, scan, clock);
+      const lent = typeof field === 'string' ? borrow(field) : undefined;
+      const own = fresh ? lent?.subarray(0) : lent;
+      const c: Column =
+        own && !infinite(own)
+          ? { kind: 'number', values: own }
+          : convert(field, reader(field), length, scan, clock);
       // an accessor is often a new inline function on each update, so caching it by identity would leak
       // A column of numbers or text reads the same in every zone, kept under ''; one of dates, for the last zone only.
       if (typeof field === 'string') cache.set(field, [c.kind === 'time' ? clock().zone : '', c]);

@@ -109,7 +109,6 @@ export function Chart() {
       </p>
       <LineChart
         data={years}
-        x="year"
         y={[{ field: 'high', label: 'Mean daily high' }]}
         brush
         tooltip={{ snap: year }}
@@ -117,13 +116,11 @@ export function Chart() {
           if (range) compare(range);
         }}
         zones={[{ x: period, text: name(period) }]}
-        xAxis={{ label: '', format: { useGrouping: false }, valueFormat: { useGrouping: false } }}
         yAxis={{ label: 'Mean daily high (C)' }}
         height={240}
       />
       <LineChart
         data={rows}
-        x="degree"
         y={[
           { field: 'before', label: name(base) },
           { field: 'after', label: name(period) },

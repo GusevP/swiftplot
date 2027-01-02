@@ -39,7 +39,7 @@ import type {
   Smooth,
 } from '../src/index.js';
 import type { Span, View } from '../src/types.js';
-import { mount } from '../src/charts/index.js';
+import { lineChart, mount } from '../src/charts/index.js';
 import {
   host,
   pixel,
@@ -1883,6 +1883,18 @@ test("ticked() on x goes with y2.align 'zero', and a tick list on y or y2 meets 
   expect(draw(nice, ticked(time({ label: '' }), [0]))).toThrow(
     'y2.align sharedZero needs a linear y2, not log(), time() or band()',
   );
+  for (const data of [
+    [1, 2, 3],
+    [1.5, 2, 3],
+  ])
+    for (const yAxis of [undefined, { integer: false }]) {
+      const y = lineChart.spec({ data, yAxis }).y!;
+      expect(draw(y, y)).not.toThrow();
+      expect(draw(ticked(y, [1, 2]), nice)).toThrow(listed('y'));
+      expect(draw(y, ticked(y, [1, 2]))).toThrow(listed('y2'));
+      const roomed = lineChart.spec({ data, yAxis, rules: [{ y: 5 }] }).y!;
+      expect(draw(nice, roomed)).toThrow('y2.align sharedZero does not apply with room for rules on y2');
+    }
   const chart = plot(host(), { ...frame, y: nice, y2: aligned, marks });
   expect(() => chart.update({ y: ticked(nice, [1]) })).toThrow(listed('y'));
   expect(() => chart.update({ y2: { ...ticked(nice, [1]), align: sharedZero } })).toThrow(listed('y2'));
@@ -1937,6 +1949,68 @@ test('ticked() with a step takes a linear axis alone, steps again in place of it
   const again = ticked(ticked(axis, { step: 2 }), { step: 5 });
   expect(tickedAt(again, [0, 10]).map(t => t.value)).toEqual([0, 5, 10]);
   expect(tickedAt(ticked(bare([0, 10]), { step: 5 }), [0, 10]).map(t => t.label)).toEqual(['0', '5', '10']);
+});
+
+test('ticked() with a step ticks the axis of a spec() with rules, which keeps its room for them', () => {
+  const spec = (extra: object = {}) => lineChart.spec({ data: [1, 2, 3], rules: [{ y: 5 }], ...extra });
+  const y = ticked(spec().y!, { step: 2 });
+  const { layout } = laidOut({ ...spec(), height: 300, y });
+  expect([layout().y!.domain, layout().y!.ticks.map(t => t.value)]).toEqual([
+    [0, 6],
+    [0, 2, 4, 6],
+  ]);
+  expect(tickedAt(ticked(y, { step: 3 }), [1, 3]).map(t => t.value)).toEqual([0, 3, 6]);
+  const linearOnly = 'ticked() with step takes a linear axis';
+  for (const a of [
+    spec({ yAxis: { scale: 'log' } }).y!,
+    spec({ yAxis: { ticks: [1, 2] } }).y!,
+    ticked(spec().y!, [1, 2]),
+  ])
+    expect(() => ticked(a, { step: 2 })).toThrow(linearOnly);
+});
+
+const OVER_RULES: [
+  name: string,
+  yAxis: object | undefined,
+  passes: Parameters<typeof ticked>[1][],
+  ticks: number[],
+][] = [
+  ['a list', undefined, [[1, 5]], [1, 5]],
+  [
+    'a list over a list',
+    undefined,
+    [
+      [1, 2],
+      [3, 5],
+    ],
+    [3, 5],
+  ],
+  ["a list over the chart's own ticks", { ticks: [1, 2] }, [[3, 5]], [3, 5]],
+  ["two lists over the chart's own ticks", { ticks: [1, 2] }, [[2], [1, 5]], [1, 5]],
+  ["a list of none over the chart's own ticks", { ticks: [1, 2] }, [[]], []],
+  ['a list on a log axis', { scale: 'log' }, [[1, 5]], [1, 5]],
+  ["a list over the chart's own ticks on a log axis", { scale: 'log', ticks: [1, 2] }, [[1, 5]], [1, 5]],
+  ['a step', undefined, [{ step: 2 }], [0, 2, 4, 6]],
+  ['a step over a step', undefined, [{ step: 2 }, { step: 3 }], [0, 3, 6]],
+  ["a step over the chart's own", { step: 2 }, [{ step: 3 }], [0, 3, 6]],
+  ['integer over a step', undefined, [{ step: 2 }, { integer: true }], [1, 2, 3, 4, 5]],
+  ['maxTicks over integer', undefined, [{ integer: true }, { maxTicks: 3 }], [0, 2, 4]],
+  ["maxTicks over the chart's own step", { step: 1 }, [{ maxTicks: 3 }], [0, 2, 4]],
+];
+test.each(OVER_RULES)('ticked() with %s on the axis of a spec() with rules', (_, yAxis, passes, ticks) => {
+  const spec = lineChart.spec({ data: [1, 2, 3], rules: [{ y: 5 }, { y: 4 }], yAxis });
+  const y = passes.reduce<Axis>((a, by) => ticked(a, by), spec.y!);
+  const { layout } = laidOut({ ...spec, height: 300, y });
+  expect(layout().y!.ticks.map(t => +t.value.toFixed(9))).toEqual(ticks);
+});
+
+test('ticked() on the axis of a spec() with rules refuses a list with a step in either order', () => {
+  const on = (yAxis?: object) => lineChart.spec({ data: [1, 2, 3], rules: [{ y: 5 }], yAxis }).y!;
+  for (const by of [{ step: 2 }, { integer: true }, { maxTicks: 3 }]) {
+    expect(() => ticked(ticked(on(), by), [1, 2])).toThrow('ticked() does not apply with');
+    expect(() => ticked(ticked(on(), [1, 2]), by)).toThrow('takes a linear axis');
+    expect(() => ticked(on({ ticks: [1, 2] }), by)).toThrow('takes a linear axis');
+  }
 });
 
 test('ticked() with a step: a half-open domain rounds its open end to the step on x, y and y2, and a window on y2 shows the multiples inside it', () => {

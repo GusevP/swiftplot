@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { growth } from './data/growth';
 import { example } from './define';
 import { fn, omit } from './tree';
@@ -11,14 +10,14 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'growth.json', rows: growth },
+  palette: true,
   props: {
-    xAxis: { label: 'Week', domain: [0, 51] },
+    xAxis: { label: 'Week' },
     yAxis: {
       label: 'Weekly users',
       scale: 'log',
       format: fn("v => v.toLocaleString('en')", (v: number) => v.toLocaleString('en')),
     },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

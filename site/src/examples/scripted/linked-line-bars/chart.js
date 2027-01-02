@@ -15,8 +15,8 @@ export function mount(el) {
   box.style.cssText = 'display: flex; flex-direction: column; height: 100%';
   top.style.cssText = below.style.cssText = 'flex: 1; min-height: 0';
 
-  const visits = lineChart(top, { data: days, x: 'date', y: 'visits', zoom: true, sync: 'week' });
-  const signups = barChart(below, { data: days, x: 'date', y: 'signups', sync: 'week' });
+  const visits = lineChart(top, { data: days, y: 'visits', zoom: true, sync: 'week' });
+  const signups = barChart(below, { data: days, y: 'signups', sync: 'week' });
   return {
     destroy() {
       visits.destroy();

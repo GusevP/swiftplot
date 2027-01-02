@@ -1,8 +1,9 @@
 import { easyChart, given, type Shown } from './build.js';
+import { counting } from '../scales/ticked.js';
 import type { Build } from './controller.js';
 import { keysOf, list, reader, type Field } from './fields.js';
 import type { Source } from './source.js';
-import type { Axes, Base, ComboProps, Entry, Overlays, ScaledAxes, XTooltipProps } from './types.js';
+import type { Axes, Base, ComboProps, Entry, Layers, Noted, ScaledAxes, XTooltipProps } from './types.js';
 import { xy } from './xy.js';
 import { categorical, drawBars } from './xyBars.js';
 import { checkPoints, drawLine, drawPoints } from './xyLines.js';
@@ -17,7 +18,8 @@ type ComboFields<R> = { x?: Field<R> } & {
 };
 type ComboInput = Axes &
   ScaledAxes &
-  Overlays &
+  Layers &
+  Noted<unknown> &
   Omit<Base, 'tooltip'> & { tooltip?: boolean | XTooltipProps } & ComboFields<never> &
   Pick<
     ComboProps<undefined>,
@@ -89,4 +91,4 @@ export const build: Build<Shown<ComboInput>> = (p, context) => {
   );
 };
 
-export const comboChart = /* @__PURE__ */ easyChart('combo', build);
+export const comboChart = /* @__PURE__ */ easyChart('combo', build, counting);

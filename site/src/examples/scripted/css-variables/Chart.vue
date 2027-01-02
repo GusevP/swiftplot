@@ -40,13 +40,6 @@ const dark = ref(false);
 <template>
   <div :style="[dark ? night : day, { padding: '12px', background: 'var(--chart-surface)' }]">
     <button @click="dark = !dark">{{ dark ? 'Light' : 'Dark' }}</button>
-    <BarChart
-      :data="teams"
-      x="team"
-      y="points"
-      :height="320"
-      :colors="colors"
-      :theme="dark ? themes.night : themes.day"
-    />
+    <BarChart :data="teams" :height="320" :colors="colors" :theme="dark ? themes.night : themes.day" />
   </div>
 </template>

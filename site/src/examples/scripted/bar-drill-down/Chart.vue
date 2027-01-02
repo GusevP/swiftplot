@@ -19,13 +19,6 @@ const selected = computed(() => (row.value === undefined ? null : [{ id: 'orders
 </script>
 
 <template>
-  <BarChart
-    :data="months"
-    x="month"
-    y="orders"
-    :height="220"
-    :selected="selected"
-    @click="hit => (row = hit?.row)"
-  />
-  <LineChart v-if="month !== undefined" :data="inMonth" x="date" y="orders" :height="220" />
+  <BarChart :data="months" y="orders" :height="220" :selected="selected" @click="hit => (row = hit?.row)" />
+  <LineChart v-if="month !== undefined" :data="inMonth" :height="220" />
 </template>

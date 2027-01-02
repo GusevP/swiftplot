@@ -11,9 +11,6 @@ export default example({
   chart: 'boxPlotChart',
   data: { file: 'decades.json', rows: decadeHighs(daily) },
   props: {
-    x: 'decade',
-    y: 'high',
-    xAxis: { label: '' },
     yAxis: { label: 'Daily high in July and August (C)' },
     colors: [siteColors[1]!],
   },

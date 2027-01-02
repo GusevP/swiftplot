@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { departments } from './data/departments';
 import { example } from './define';
 
@@ -10,7 +9,8 @@ export default example({
   tags: ['compare'],
   chart: 'barChart',
   data: { file: 'departments.json', rows: departments },
-  props: { xAxis: { label: '' }, yAxis: { label: 'Staff' }, colors: [siteColors[0]!] },
+  palette: true,
+  props: { yAxis: { label: 'Staff' } },
   switches: [
     {
       prop: 'xAxis.rotate',

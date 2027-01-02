@@ -18,7 +18,7 @@ const weeks = [
 export function mount(el) {
   const plot = el.appendChild(document.createElement('swift-plot'));
   plot.style.cssText = 'display: block; height: 100%';
-  plot.spec = { chart: 'line', props: { data: weeks, x: 'week', y: ['visits', 'signups'] } };
+  plot.spec = { chart: 'line', props: { data: weeks } };
   return { destroy: () => plot.remove() };
 }
 

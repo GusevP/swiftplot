@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { orders } from './data/orders';
 import { example } from './define';
 import { omit } from './tree';
@@ -10,10 +9,9 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'orders.json', rows: orders },
+  palette: true,
   props: {
-    xAxis: { label: '' },
     yAxis: { label: 'Orders' },
-    colors: [siteColors[0]!],
   },
   switches: [
     { prop: 'cumulative', label: 'Cumulative', kind: 'boolean', value: true, puts: { on: true, off: omit } },

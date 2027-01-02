@@ -10,7 +10,7 @@ import {
   type Interval,
   type Words,
 } from '../features/describe.js';
-import type { NoteAxes } from '../features/notes.js';
+import { offRules, type OffRule } from '../features/offRules.js';
 import type { SnapOn } from '../features/pointing.js';
 import type { Grouped } from '../features/tooltip.js';
 import { middle, nearest, upTo, widthOf } from '../marks/common.js';
@@ -18,11 +18,13 @@ import { errorBars, PERCENT, strokes } from '../marks/errorBars.js';
 import { hoverColorOf } from '../marks/hovered.js';
 import { DASH } from '../marks/dashed.js';
 import { noHit } from '../marks/noHit.js';
-import { rule, zone } from '../marks/rule.js';
+import { rule, zone, type RuleOptions } from '../marks/rule.js';
 import { closed } from '../scale.js';
 import { band } from '../scales/band.js';
 import { log, type LogAxis } from '../scales/log.js';
+import { roomed } from '../scales/roomed.js';
 import { sharedZero } from '../scales/sharedZero.js';
+import { ending } from '../scales/ticked.js';
 import { cumulate, spacing } from '../transforms.js';
 import { percent } from '../text.js';
 import type { Theme } from '../theme.js';
@@ -46,6 +48,7 @@ import {
   dateIn,
   zoneKey,
   zoneOfX,
+  closedX,
   type Shown,
 } from './build.js';
 import type { Build } from './controller.js';
@@ -55,6 +58,7 @@ import {
   bandTitle,
   bySeries,
   colorsFor,
+  exactText,
   numbersIn,
   perSeries,
   lazy,
@@ -63,13 +67,16 @@ import {
   valueText,
 } from './defaults.js';
 import { assign, keysOf, list, type Assigned, type Field, type FieldProps, type Series } from './fields.js';
+import type { ChartAxes } from './noted.js';
 import { registry } from './registry.js';
 import type {
+  AreaProps,
   Axes,
   Base,
   Following,
   LineProps,
-  Overlays,
+  Layers,
+  Noted,
   ScaledAxes,
   BarProps,
   BarText,
@@ -99,7 +106,8 @@ type XyProps = Axes &
   Following &
   SecondAxis &
   ScaledAxes &
-  Overlays &
+  Layers &
+  Noted<unknown> &
   Omit<Base, 'tooltip'> &
   Omit<FieldProps<never>, 'group'> & {
     tooltip?: boolean | ((XTooltipProps | NearestTooltipProps) & { interval?: TooltipInterval });
@@ -128,7 +136,7 @@ type XyProps = Axes &
     radius?: number;
     hoverColor?: string;
     yAxis?: ScatterProps<undefined>['yAxis'];
-    text?: BarProps<undefined>['text'] | LineProps<undefined>['text'];
+    text?: BarProps<undefined>['text'] | AreaProps<undefined>['text'];
     horizontal?: boolean;
     loupe?: LineProps<undefined>['loupe'];
     /** On a combo, which fields of y and then of y2 are bars. */
@@ -173,7 +181,9 @@ type Text = {
   gap: string;
   /** The series as the legend lists them, where that is not in their order: lying bars turned over stand bottom-up. */
   order?: string[];
-  onBrush: Overlays['onBrush'];
+  onBrush: Layers['onBrush'];
+  /** The rules on an axis of values whose ends the app leaves to the chart. */
+  off: readonly OffRule[];
 };
 
 const ascending = (x: Col) => {
@@ -215,7 +225,7 @@ function sorted(ys: Series[], keep: boolean): Placed[] {
 const yOn = (v: number, a: Axis) => (a.to ? a.to(v, a) : v);
 
 function overlays(
-  p: Overlays,
+  p: Layers,
   name: string,
   theme: Theme,
   axis: Axis,
@@ -545,7 +555,7 @@ export function xy(
     const shaped = checkText?.(name, p.text);
     const pts = checkPoints?.(name, p.points);
     const written =
-      kind === 'line' || kind === 'area' ? registry.text?.(name, p.text, p.locale, memo) : undefined;
+      kind === 'line' || kind === 'area' ? registry.text?.(name, p.text, p.locale, memo, p.stack) : undefined;
     const spread = kind === 'area' ? undefined : p.errorBars;
     const color = isBar ? p.color : undefined;
     const group = (boxed ? p.group : undefined) ?? undefined;
@@ -588,11 +598,12 @@ export function xy(
           )
         : undefined;
     if (compare && s.length) checkCompared!(name, assigned);
+    const aligns = stacked && p.series !== undefined;
     const drawnRows: Placed[] =
       bars?.ys ??
       (scatter ? assigned.ys : undefined) ??
       memo('sorted', [assigned, stacked, combo], () =>
-        stacked && p.series !== undefined ? aligned(assigned.ys) : sorted(assigned.ys, combo),
+        aligns ? aligned(assigned.ys) : sorted(assigned.ys, combo),
       );
     const only = drawnRows[0];
     const cmp =
@@ -619,18 +630,16 @@ export function xy(
     const keys = bars && ax.kind !== 'text' && { keys: bars.slots };
     if (banded && p.follow !== undefined) throw new Error(`${name}: follow does not apply to a text x`);
     if (lying) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
-    else if (banded || ax.kind === 'time')
-      closed(xa.domain, `${name}: xAxis.domain`, banded ? 'categories' : 'dates');
+    else if (banded || ax.kind === 'time') closedX(name, xa.domain, banded);
     const x: Axis = lying
       ? linear(xa, ay.label, ay.titled)
       : banded
         ? band({ ...named, categories, ...keys })
         : ax.kind === 'time'
           ? dates(xa, ax.label, zone)
-          : linear(
-              written && xa.domain === undefined ? { ...xa, domain: written.domain(placed) } : xa,
-              ax.label,
-            );
+          : xa.domain === undefined && !scatter && !room
+            ? ending(linear(xa, ax.label), written?.last(placed) ?? -Infinity)
+            : linear(xa, ax.label);
     const numeric = valueAxis(name, kind, p, 'yAxis', ay, !!ay.categories);
     if (ay.categories) closed(ya.domain, `${name}: yAxis.domain`, 'categories');
     const down =
@@ -676,6 +685,20 @@ export function xy(
     const number = numbersIn(p.locale);
     const formatOn = (axis: 'y' | 'y2' | undefined) => (axis === 'y2' ? p.y2Axis : valued)?.format ?? number;
     const writeOn = (axis: 'y' | 'y2' | undefined) => valueText(axis === 'y2' ? p.y2Axis : valued) ?? number;
+    const exact = exactText(p.locale ?? 'en-US');
+    const off = over.flatMap(({ options, yAxis = 'y', color }, i): OffRule[] => {
+      const at = lying ? 'x' : yAxis;
+      const v = (options as Record<string, number>)[lying ? 'x' : 'y']!;
+      const own = at === 'y2' ? p.y2Axis : valued;
+      if (!Number.isFinite(v) || own?.domain || p.sparkline || (at === 'y' && ay.categories)) return [];
+      const says = () => {
+        const value = (own?.format ?? exact)((p.rules![i] as unknown as Record<string, number>)[at]!);
+        const t = (options as RuleOptions).text;
+        const said = (typeof t === 'object' ? t.value : t) || value;
+        return ` ${said} `.includes(` ${value} `) ? said : `${said} ${value}`;
+      };
+      return [{ at, v, fit: own?.fit === 'window', color, says }];
+    });
     const barText = isBar ? (p.text as BarProps<undefined>['text']) : undefined;
     const { format, at: textAt = 'end', rotate, overlap } = shaped ?? {};
     const labels: Drawing['labels'] = shaped
@@ -693,7 +716,8 @@ export function xy(
     const hits = ys.map((_, i) => (ownHit(prior ? 0 : i) ?? p.hit) !== false);
     const tinted = colorsFor(theme, p.colors, ids, palette);
     // The earlier series is the primary's colour, faded, unless colors names it by id.
-    const faded = !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors, PREVIOUS));
+    const faded =
+      !!prior && !(p.colors && !Array.isArray(p.colors) && Object.hasOwn(p.colors as object, PREVIOUS));
     const colors = faded ? [tinted[0]!, tinted[0]!] : tinted;
     const perLine = lined ? perSeries(name, 'dashes', p.dashes) : undefined;
     const lineDash = p.dash === true ? [...DASH] : p.dash;
@@ -866,6 +890,18 @@ export function xy(
       if (combo) drawn.sort((a, b) => +(b.type === 'bar') - +(a.type === 'bar'));
       return bars ? [...drawn, ...dotted, ...errors] : [...errors, ...drawn, ...dotted];
     });
+    const ruled = [...new Set(off.map(({ at }) => at))];
+    // The axes a mark draws a row on, as the core reads them: the base of a bar or an area alone is no row.
+    const fed = memo('fed', [marks, ...ruled], () =>
+      ruled.filter(at =>
+        marks.some(({ points, channels, yAxis = 'y' }) => {
+          const cols = at === 'x' ? channels.x : yAxis === at && channels.y;
+          for (let i = 0; cols && i < points; i++)
+            if (cols.every(c => Number.isFinite(c[i % c.length]))) return true;
+          return false;
+        }),
+      ),
+    );
 
     const ends =
       typeof spark === 'object' && spark.last && !pts
@@ -891,9 +927,9 @@ export function xy(
       memo(key, [ys, keyed, String(locale), p.xAxis?.unit], () =>
         lazy(() => timeTitle([...new Set(ys.map(r => r.x))], zone, true, locale, p.xAxis?.unit)),
       );
-    const listed = !bars && ax.kind === 'time' ? timed('timeTitle', p.locale) : number;
-    const titled =
-      rowed && listed !== number && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
+    const dated = !bars && ax.kind === 'time';
+    const listed = dated ? timed('timeTitle', p.locale) : exactText(p.locale);
+    const titled = rowed && dated && p.locale === undefined ? timed('timeTitle.words', 'en-US') : listed;
     const titleOf = (time: (x: number) => string) =>
       banded || lying ? (v: number) => bandTitle(categories, v) : (xa.valueFormat ?? time);
     const text: Text = {
@@ -999,6 +1035,7 @@ export function xy(
       interval: tip?.interval ? { ...INTERVAL, ...defined(tip.interval) } : INTERVAL,
       gap: gapOf(tip?.missing) ?? '',
       onBrush: p.onBrush,
+      off: off.filter(({ at }) => fed.includes(at)),
     };
     const ref = memo<{ current?: Text }>('tooltip', [], () => ({}));
     const along = { at: xAt, any: anX };
@@ -1006,14 +1043,17 @@ export function xy(
     const noted = notesFor(
       name,
       p.notes,
-      (lying
-        ? { x: valuesOn(x), y: along }
-        : {
-            x: along,
-            // With no rows yet a scatter does not know whether its y is text.
-            y: ay.categories || (scatter && !s.length) ? slotted(ay.categories ?? []) : valuesOn(y),
-            y2: y2 && valuesOn(y2),
-          }) as NoteAxes,
+      {
+        on: !scatter && { ys, text, unlaid: (!!bars || aligns) && assigned.ys, bars, compare },
+        ...(lying
+          ? { x: valuesOn(x), y: along }
+          : {
+              x: along,
+              // With no rows yet a scatter does not know whether its y is text.
+              y: ay.categories || (scatter && !s.length) ? slotted(ay.categories ?? []) : valuesOn(y),
+              y2: y2 && valuesOn(y2),
+            }),
+      } as ChartAxes,
       !!s.length,
       memo,
     );
@@ -1029,6 +1069,7 @@ export function xy(
       zoom: axesOf(shown.zoom, lying ? 'y' : scatter ? 'xy' : undefined),
       brush: axesOf(on(p.brush), lying ? 'y' : undefined),
       notes: !!noted,
+      off: !!off.length,
     };
     const seriesAt = (m: Mark) => ys.findIndex(r => m.key === `series:${r.name}`);
     const errorsAt = (m: Mark) => ys.findIndex(r => m.key === `errorBars:${r.name}`);
@@ -1146,11 +1187,14 @@ export function xy(
         ...(y2 && { y2 }),
         marks:
           under.length || over.length || ends.length || placing
-            ? [...under, ...marks, ...over, ...ends, ...(placing && ys.length ? [placing.mark] : [])]
+            ? [...under, ...marks, ...over, ...ends, ...(placing?.marks ?? [])]
             : marks,
       },
       ...((lying || ay.categories) && { down }),
-      ...(!lying && !s.length && { openX: true }),
+      // Lining up the zeros would widen the axes again.
+      room: o => o.y2?.align || off.forEach(({ at, v }) => (o[at] = roomed(o[at]!, v, fed.includes(at)))),
+      ...(!lying && (!s.length || ax.kind === 'time') && { openX: dates }),
+      ...(!lying && ax.kind === 'time' && { between: bars?.between }),
       features,
       texts: [
         p.xAxis?.valueFormat,
@@ -1184,6 +1228,8 @@ export function xy(
           placing?.feature,
           noted?.feature,
         );
+        // First, so that the notes keep clear of what it writes.
+        if (off.length) drawn.unshift(offRules(() => ref.current!.off));
         if (features.brush)
           drawn.push(
             brush({

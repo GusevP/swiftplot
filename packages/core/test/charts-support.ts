@@ -464,7 +464,7 @@ export const LOCALE_KINDS = [
       value: 'v',
     },
   ],
-  ['histogramChart', histogramChart, { data: [1000.25, 1000.75, 1001.25] }],
+  ['histogramChart', histogramChart, { data: [1000.25, 1000.75, 1001.25], bins: 3 }],
   ['boxPlotChart', boxPlotChart, { data: [BIG, 2345.75, 1000.25] }],
   [
     'candlestickChart',

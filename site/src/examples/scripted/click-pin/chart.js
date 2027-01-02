@@ -27,7 +27,6 @@ export function mount(el) {
   let pinned = [];
   const chart = scatterChart(host, {
     data: cafes,
-    x: 'price',
     y: 'rating',
     r: 6,
     onClick(hit) {

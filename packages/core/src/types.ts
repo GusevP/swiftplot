@@ -53,7 +53,7 @@ export type Hit = {
    * undefined where what was hit stands for no single row, such as a histogram bin or a stack's total.
    */
   source?: number;
-  /** The colour of what was hit, where the rows of a mark differ in colour and are not its entries. */
+  /** The colour of what was hit, where the rows of a mark differ in colour. */
   color?: string;
 };
 

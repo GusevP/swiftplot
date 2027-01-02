@@ -9,7 +9,7 @@ export default example({
   tags: ['time'],
   chart: 'lineChart',
   data: { file: 'orders.json', rows: orders },
-  props: { x: 'date', y: 'orders' },
+  props: {},
   switches: [
     {
       prop: 'sparkline',

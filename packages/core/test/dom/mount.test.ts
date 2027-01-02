@@ -2083,6 +2083,35 @@ test('a candlestick table in local mean time tells apart seconds in the system z
   }
 });
 
+test('a view and a domain of dates as text in local time are read again once the system zone has changed', () => {
+  const was = process.env.TZ;
+  try {
+    const x = ['2026-01-02', '2026-01-04'] as const;
+    const data = [1, 2, 3, 4, 5].map(d => ({ x: new Date(Date.UTC(2026, 0, d)), y: d }));
+    for (const props of [{ view: { x } }, { xAxis: { utc: false, domain: x } }] as const)
+      for (const first of [data, []]) {
+        process.env.TZ = 'UTC';
+        const onLayout = vi.fn<(layout: { x?: { domain: readonly number[] } }) => void>();
+        const given = { ...SIZE, x: 'x', y: 'y', xAxis: { utc: false }, ...props, onLayout } as const;
+        const c = lineChart(host(), { ...given, data: first });
+        process.env.TZ = 'America/New_York';
+        c.update({ data });
+        const five = 5 * 36e5;
+        expect(onLayout.mock.lastCall![0].x!.domain).toEqual([
+          Date.UTC(2026, 0, 2) + five,
+          Date.UTC(2026, 0, 4) + five,
+        ]);
+        process.env.TZ = 'UTC';
+        c.update({});
+        expect(onLayout.mock.lastCall![0].x!.domain).toEqual([Date.UTC(2026, 0, 2), Date.UTC(2026, 0, 4)]);
+        c.destroy();
+      }
+  } finally {
+    if (was === undefined) delete process.env.TZ;
+    else process.env.TZ = was;
+  }
+});
+
 test('a mounted line chart in local time follows a change of the system zone on update()', () => {
   const was = process.env.TZ;
   try {

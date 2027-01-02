@@ -40,8 +40,13 @@ test.describe('without JavaScript', () => {
       ],
       ['bar-horizontal', ['Horizontal', 'Values'], ['Stack'], 'horizontal: true'],
       ['bar-grouped-stacked', ['Stack'], ['Horizontal'], 'stack: true'],
-      ['line-gaps', ['Fill', 'Grid', 'Crosshair'], ['Points', 'Zoom', 'Legend'], "x: 'minute'"],
-      ['pie-binary', ['Tooltip'], ['Legend'], 'legend: false'],
+      [
+        'line-gaps',
+        ['Fill', 'Grid', 'Crosshair'],
+        ['Points', 'Zoom', 'Legend'],
+        "xAxis: { label: 'Minute' }",
+      ],
+      ['pie-binary', ['Tooltip'], ['Legend'], "text: 'outside'"],
       ['heatmap-colours', ['Legend'], ['Reversed'], "locale = 'en-US'"],
     ] as const) {
       await page.goto(`/examples/${id}`);

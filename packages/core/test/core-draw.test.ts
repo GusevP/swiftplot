@@ -66,7 +66,7 @@ import type {
   Mark,
   Options,
 } from '../src/index.js';
-import type { GlLayer, Margin, Room, Span, View } from '../src/types.js';
+import type { GlLayer, Margin, NullableCol, Room, Span, View } from '../src/types.js';
 import { captures } from '../src/chart.js';
 import { columns, hull, turnAt, type Curve } from '../src/marks/common.js';
 import { glLayer } from '../src/gl.js';
@@ -146,6 +146,7 @@ import {
   pile,
   pixels,
   ringed,
+  sameImage,
   seriesAB,
   stepped,
   textLeaves,
@@ -2792,9 +2793,114 @@ test('bin counts values into equal bins, the largest value included', () => {
     y1: [0, 0],
     y2: [5, 5],
   });
-  expect([...bin([1, 2, 3, 4, 5, 6, 7, 8]).y2]).toEqual([2, 2, 2, 2]);
   expect([...bin([0, 1, 2, 3, 10], 2.4).y2]).toEqual([4, 1]);
   expect([...bin([0, 1, 2, 3, 10], 0).y2]).toEqual([5]);
+});
+
+const edgesOf = ({ x1, x2 }: ReturnType<typeof bin>) => [...x1.subarray(0, 1), ...x2];
+
+test('bin with the number of bins it had up to 0.26 has equal parts from the least value to the greatest', () => {
+  const old = (values: number[]) => {
+    const n = values.filter(Number.isFinite).length;
+    return bin(values, Math.ceil(Math.log2(n || 1)) + 1);
+  };
+  const bins = old([1, 2, 2, 3, NaN, 9, 5, Infinity]);
+  expect(edgesOf(bins)).toEqual([1, 3, 5, 7, 9]);
+  expect([...bins.y2]).toEqual([3, 1, 1, 1]);
+  expect(edgesOf(old([4, 4.5]))).toEqual([4, 4.25, 4.5]);
+  expect(edgesOf(old([3]))).toEqual([1.5, 4.5]);
+  expect(edgesOf(old([]))).toEqual([0, 1]);
+});
+const multiplesOf = (step: number, n: number) => Array.from({ length: n + 1 }, (_, i) => i * step);
+const from = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+
+test('bin with no bins given puts its edges at round values', () => {
+  const tenths = from(1, 7).map(v => v / 10);
+  for (const [values, edges, counts] of [
+    [
+      [1, 2, 2, 3],
+      [1, 2, 3, 4],
+      [1, 2, 1],
+    ],
+    [from(0, 50), [0, 20, 40, 60], [20, 20, 11]],
+    [from(1, 101), [0, 50, 100, 150], [49, 50, 2]],
+    [from(1, 1000), multiplesOf(100, 11), [99, ...Array<number>(9).fill(100), 1]],
+    [tenths, [0, 0.5, 1], [4, 3]],
+    [from(-50, -3).map(v => v / 10), [-6, -4, -2, 0], [10, 20, 18]],
+    [from(1, 100).map(v => (v % 5 ? 0 : v)), [0, 20, 40, 60, 80, 100, 120], [83, 4, 4, 4, 4, 1]],
+    [
+      [1e-20, 2e-20, 3e-20],
+      [0, 2e-20, 4e-20],
+      [1, 2],
+    ],
+    [
+      [1e300, 2e300, 3e300],
+      [0, 2e300, 4e300],
+      [1, 2],
+    ],
+    // Twice the spread between the quartiles is over the largest number.
+    [
+      Array.from({ length: 1000 }, (_, i) => (i % 2) * 1e308),
+      [0, 2e307, 4e307, 6e307, 8e307, 1e308, 1.2e308],
+      [500, 0, 0, 0, 0, 500],
+    ],
+    [[5, 5, 5], [5, 6], [3]],
+    [[-0], [0, 1], [1]],
+    [
+      [1, NaN, 2, null, 2, Infinity, 3],
+      [1, 2, 3, 4],
+      [1, 2, 1],
+    ],
+  ] as [NullableCol, number[], number[]][]) {
+    const bins = bin(values);
+    expect(edgesOf(bins)).toEqual(edges);
+    expect([...bins.y2]).toEqual(counts);
+  }
+  // 0.3 / 0.05 is under 6 in floats, and 0.05 * 7 is over 0.35.
+  const fine = bin(Array.from({ length: 4001 }, (_, i) => 0.3 + (i % 401) / 1000));
+  expect(edgesOf(fine)).toEqual([0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]);
+});
+
+test('bin with no bins given has 50 at most, however far one value is out, and loses none', () => {
+  const far = bin([...from(0, 99), 100_000]);
+  expect(edgesOf(far)).toEqual(multiplesOf(5000, 21));
+  expect([far.y2[0], far.y2[20]]).toEqual([100, 1]);
+  const even = bin(Float64Array.from({ length: 200_000 }, (_, i) => i % 51));
+  expect(edgesOf(even)).toEqual(multiplesOf(2, 26));
+  const filled = bin(Float64Array.from({ length: 200_000 }, (_, i) => i % 50));
+  expect(edgesOf(filled)).toEqual(from(0, 50));
+});
+
+test('bin falls back to equal parts where no round step can be added, and counts every value', () => {
+  for (const values of [
+    [1e16, 1e16 + 2],
+    [0, Number.MAX_VALUE],
+    [-Number.MAX_VALUE, Number.MAX_VALUE],
+    [5e-324, 1e-323],
+    [1, 1 + Number.EPSILON],
+  ]) {
+    const bins = bin(values);
+    expect(bins).toEqual(bin(values, 2));
+    expect(bins.y2[0]! + bins.y2[1]!).toBe(2);
+  }
+  expect(bin([2.5, 2.5])).toEqual(bin([2.5, 2.5], 2));
+  expect(bin([1e16])).toEqual(bin([1e16], 1));
+  for (const none of [[], [NaN, null]])
+    expect(plain(bin(none))).toEqual({ x1: [0], x2: [1], y1: [0], y2: [0] });
+});
+
+test('bin with no bins given reads the same quartiles in any order of the rows', () => {
+  const sorted = Float64Array.from({ length: 20_001 }, (_, i) => Math.tan(((i + 0.5) / 20_001 - 0.5) * 3));
+  const shuffled = sorted.map((_, i) => sorted[(i * 7919) % sorted.length]!);
+  const halves = Float64Array.from({ length: 20_000 }, (_, i) => (i % 2) * 100);
+  const { q1, q3 } = fiveNumbers([sorted]);
+  const width = (2 * (q3[0]! - q1[0]!)) / Math.cbrt(sorted.length);
+  const binned = bin(sorted);
+  const [a, b] = edgesOf(binned) as [number, number];
+  expect(b - a).toBeGreaterThanOrEqual(width);
+  for (const values of [shuffled, sorted.toReversed(), Array.from(shuffled).flatMap(v => [v, null])])
+    expect(bin(values)).toEqual(binned);
+  expect(bin(halves)).toEqual(bin(halves.toSorted()));
 });
 
 test('bin ignores NaN and infinite values, and copes with a constant or a huge extent', () => {
@@ -8207,6 +8313,70 @@ test('a donut centre with a caption draws its value over it in a larger font, an
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['2', 'total']);
   chart.update({ marks: [ring(() => 'All')] });
   expect(labelsOf(el).map(d => d.textContent)).toEqual(['All']);
+});
+
+test('a donut centre with a caption alone is the one with the total of the values drawn over it, in the PNG too', async () => {
+  const draw = (values: number[], center: Centre, locale?: string) => {
+    const el = host();
+    const chart = plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      locale,
+      marks: [arcs({ values, colors: [RED, BLUE], inner: 0.6, center })],
+    });
+    return { chart, texts: labelsOf(el).map(d => d.outerHTML) };
+  };
+  for (const [values, value, locale] of [
+    [[1200, 34.567, -5, NaN], '1,234.57'],
+    [[1200, 34.567], '1.234,57', 'de-DE'],
+    [[0.1, 0.2], '0.3'],
+    [[0, 0], '0'],
+  ] as [number[], string, string?][]) {
+    const want = draw(values, { value, caption: 'users' }, locale);
+    expect(want.texts).toHaveLength(2);
+    const own = draw(values, { caption: 'users' }, locale);
+    expect(own.texts).toEqual(want.texts);
+    expect(draw(values, () => ({ caption: 'users' }), locale).texts).toEqual(want.texts);
+    const [a, b] = await Promise.all(
+      [own, want].map(async k => (await decode(await toBlob(k.chart, { scale: 1 }))).all),
+    );
+    expect(sameImage(a!, b!)).toBe(true);
+  }
+  expect(() => arcs({ values: [1], colors: [RED], center: {} as never })).toThrow(
+    'arcs: center takes a value, a caption or both',
+  );
+  expect(draw([1], { value: '', caption: 'users' }).texts).toEqual([]);
+});
+
+test('a donut centre that is a class instance keeps what its getters give, and its total where they give no value', () => {
+  class Visits {
+    constructor(readonly value?: string) {}
+    get caption() {
+      return 'visits';
+    }
+    get color() {
+      return RED;
+    }
+    get font() {
+      return { size: 20 };
+    }
+  }
+  const draw = (center: Centre) => {
+    const el = host();
+    plot(el, {
+      ...pie,
+      width: 300,
+      height: 300,
+      marks: [arcs({ values: [1200, 34], colors: [RED, BLUE], inner: 0.6, center })],
+    });
+    return labelsOf(el).map(d => d.outerHTML);
+  };
+  const own = { caption: 'visits', color: RED, font: { size: 20 } };
+  const given = draw({ value: '42', ...own });
+  expect(given).toHaveLength(2);
+  expect(draw(() => new Visits('42'))).toEqual(given);
+  expect(draw(new Visits())).toEqual(draw({ value: '1,234', ...own }));
 });
 
 test('a donut centre whose value is too wide for a narrow chart leaves out its caption too', () => {

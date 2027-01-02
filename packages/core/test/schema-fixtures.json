@@ -433,6 +433,29 @@
       "chart": "pie",
       "props": {
         "data": [
+          { "ink": "#c03", "page": "/", "visits": 3 },
+          { "ink": null, "page": "/docs", "visits": 5 }
+        ],
+        "color": "ink",
+        "inner": 0.6,
+        "center": { "caption": "visits" }
+      }
+    },
+    {
+      "chart": "funnel",
+      "props": {
+        "data": { "ink": ["#c03", "#36c"], "stage": ["visit", "buy"], "n": [100, 10] },
+        "color": "ink"
+      }
+    },
+    {
+      "chart": "radialBar",
+      "props": { "data": [{ "ink": "#c03", "team": "A", "n": 5 }], "color": "ink" }
+    },
+    {
+      "chart": "pie",
+      "props": {
+        "data": [
           ["a", 1],
           ["b", 2]
         ],
@@ -1738,6 +1761,14 @@
       "props": { "data": [1, 2, 3], "text": { "show": false } }
     },
     {
+      "chart": "area",
+      "props": { "data": [1, 2, 3], "stack": true, "text": { "show": "name", "at": "inside" } }
+    },
+    {
+      "chart": "area",
+      "props": { "data": [1, 2, 3], "stack": true, "text": { "show": ["name"], "at": "inside" } }
+    },
+    {
       "chart": "histogram",
       "props": { "data": [1, 2, 2, 3], "navigator": true }
     },
@@ -1810,6 +1841,35 @@
       }
     },
     {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": ["v", "w"],
+        "horizontal": true,
+        "notes": [{ "y": "2026-11-01", "series": "w", "text": "Most", "ring": true }]
+      }
+    },
+    {
+      "chart": "bar",
+      "props": {
+        "data": [
+          { "day": "2026-11-01", "v": 3, "w": 9 },
+          { "day": "2026-11-02", "v": 5, "w": 7 }
+        ],
+        "x": "day",
+        "y": ["v", "w"],
+        "notes": [{ "x": "2026-11-01", "series": "w", "text": "Most", "leader": true }]
+      }
+    },
+    {
+      "chart": "line",
+      "props": { "data": [1, 2, 4], "notes": [{ "x": 2, "text": "Last" }] }
+    },
+    {
       "chart": "scatter",
       "props": {
         "data": [
@@ -1860,6 +1920,11 @@
     }
   ],
   "invalid": {
+    "a yAxis.domain of dates": {
+      "chart": "line",
+      "props": { "data": [1, 2], "yAxis": { "domain": ["2026-11-01", "2026-11-02"] } }
+    },
+    "colors of a number": { "chart": "line", "props": { "data": [1, 2], "colors": 1 } },
     "a zone's text with verticalAlign center": {
       "chart": "line",
       "props": {
@@ -1901,6 +1966,18 @@
     },
     "line text in words of its own": { "chart": "line", "props": { "data": [1, 2], "text": "Germany" } },
     "area text with a share": { "chart": "area", "props": { "data": [1, 2], "text": ["name", "share"] } },
+    "line text inside": {
+      "chart": "line",
+      "props": { "data": [1, 2], "text": { "at": "inside" } }
+    },
+    "area text of values inside": {
+      "chart": "area",
+      "props": { "data": [1, 2], "stack": true, "text": { "show": "value", "at": "inside" } }
+    },
+    "area text inside with a format": {
+      "chart": "area",
+      "props": { "data": [1, 2], "stack": true, "text": { "at": "inside", "format": { "style": "percent" } } }
+    },
     "line text at a place it does not have": {
       "chart": "line",
       "props": { "data": [1, 2], "text": { "at": "end" } }
@@ -2289,6 +2366,10 @@
         "data": [],
         "color": "ink"
       }
+    },
+    "a colour per slice of a list of numbers": {
+      "chart": "pie",
+      "props": { "data": [1, 2], "color": "value" }
     },
     "a colour per bar that is not a field name": {
       "chart": "bar",
@@ -2765,6 +2846,33 @@
   },
   "limits": {
     "valid": [
+      { "chart": "area", "props": { "data": [1, 2], "text": { "show": "name" } } },
+      { "chart": "area", "props": { "data": [1, 2], "stack": false, "text": "name" } },
+      {
+        "chart": "line",
+        "props": {
+          "data": [
+            { "day": "2026-11-01", "v": 1 },
+            { "day": "2026-11-02", "v": 3 },
+            { "day": "2026-11-03", "v": 2 }
+          ],
+          "xAxis": { "domain": ["2026-11-01", "2026-11-02T12:00"] }
+        }
+      },
+      { "chart": "line", "props": { "data": [1, 2], "colors": "#e8590c" } },
+      { "chart": "pie", "props": { "data": [1, 2], "colors": "var(--brand, #e8590c)" } },
+      {
+        "chart": "sankey",
+        "props": { "data": [{ "source": "a", "target": "b", "value": 1 }], "colors": "red" }
+      },
+      {
+        "chart": "candlestick",
+        "props": {
+          "data": [{ "t": 1, "open": 1, "high": 3, "low": 0, "close": 2 }],
+          "x": "t",
+          "colors": "red"
+        }
+      },
       {
         "chart": "bar",
         "props": {
@@ -2899,6 +3007,19 @@
       }
     ],
     "invalid": {
+      "an xAxis.domain of one date": {
+        "chart": "line",
+        "props": { "data": [{ "day": "2026-11-01", "v": 1 }], "xAxis": { "domain": ["2026-11-01"] } }
+      },
+      "a histogram's xAxis.domain of dates": {
+        "chart": "histogram",
+        "props": { "data": [1, 2], "xAxis": { "domain": ["2026-11-01", "2026-11-02"] } }
+      },
+      "colors of an empty text": { "chart": "line", "props": { "data": [1, 2], "colors": "" } },
+      "colors of an empty text on a chart of one colour": {
+        "chart": "histogram",
+        "props": { "data": [1, 2], "colors": " " }
+      },
       "line text with an empty list": { "chart": "line", "props": { "data": [1, 2], "text": [] } },
       "area text with a part named twice": {
         "chart": "area",
@@ -3167,6 +3288,10 @@
           "center": { "value": "3", "caption": "all", "font": { "weight": 1001 } }
         }
       },
+      "a centre with neither a value nor a caption": {
+        "chart": "pie",
+        "props": { "data": [1, 2], "inner": 0.6, "center": { "color": "#c03" } }
+      },
       "a centre font size of 0": {
         "chart": "pie",
         "props": {
@@ -3180,6 +3305,14 @@
           "center": { "value": "3", "caption": "all", "font": { "size": 0 } }
         }
       },
+      "area text inside with no stack": {
+        "chart": "area",
+        "props": { "data": [1, 2], "text": { "at": "inside" } }
+      },
+      "area text inside with stack false": {
+        "chart": "area",
+        "props": { "data": [1, 2], "stack": false, "text": { "show": false, "at": "inside" } }
+      },
       "a note with no text": { "chart": "line", "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1 }] } },
       "a note with a text of spaces": {
         "chart": "line",
@@ -3189,9 +3322,46 @@
         "chart": "line",
         "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "y2": 1, "text": "a" }] }
       },
-      "a note with neither y nor y2": {
-        "chart": "line",
+      "a histogram's note with no y": {
+        "chart": "histogram",
         "props": { "data": [1, 2], "notes": [{ "x": 0, "text": "a" }] }
+      },
+      "a note with neither x nor y": {
+        "chart": "bar",
+        "props": { "data": [1, 2], "notes": [{ "series": "value", "text": "a" }] }
+      },
+      "a note on a series with a y2 beside it": {
+        "chart": "line",
+        "props": {
+          "data": [{ "day": "2026-11-01", "v": 3, "w": 9 }],
+          "y": "v",
+          "y2": "w",
+          "notes": [{ "x": "2026-11-01", "series": "v", "y2": 3, "text": "a" }]
+        }
+      },
+      "a scatter chart's note on a series": {
+        "chart": "scatter",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "series": "value", "text": "a" }] }
+      },
+      "standing bars' note on a series by y": {
+        "chart": "bar",
+        "props": { "data": [1, 2], "notes": [{ "y": 0, "series": "value", "text": "a" }] }
+      },
+      "lying bars' note on a series by x": {
+        "chart": "bar",
+        "props": { "data": [1, 2], "horizontal": true, "notes": [{ "x": 0, "series": "value", "text": "a" }] }
+      },
+      "lying bars' note on a series with an x beside it": {
+        "chart": "bar",
+        "props": {
+          "data": [1, 2],
+          "horizontal": true,
+          "notes": [{ "x": 1, "y": 0, "series": "value", "text": "a" }]
+        }
+      },
+      "a note on a series with a y beside it": {
+        "chart": "area",
+        "props": { "data": [1, 2], "notes": [{ "x": 0, "y": 1, "series": "value", "text": "a" }] }
       },
       "a note with a y2 that is a string": {
         "chart": "line",

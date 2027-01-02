@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { oil } from './data/oil';
 import { example } from './define';
 import { omit } from './tree';
@@ -13,15 +12,12 @@ export default example({
   data: { file: 'oil.json', rows: oil },
   palette: true,
   props: {
-    xAxis: { label: '' },
     yAxis: {
       label: 'Dollars a barrel',
       domain: [-50, 150],
       format: { style: 'currency', currency: 'USD', maximumFractionDigits: 0 },
       valueFormat: { style: 'currency', currency: 'USD' },
     },
-    up: siteColors[0]!,
-    down: siteColors[2]!,
   },
   switches: [
     {

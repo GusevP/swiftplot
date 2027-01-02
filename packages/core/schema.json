@@ -262,7 +262,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -270,7 +270,7 @@
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -462,7 +462,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -501,6 +501,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -559,7 +586,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -861,8 +888,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -917,7 +948,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -1003,7 +1034,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -1330,7 +1361,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -1822,8 +1853,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -1912,27 +1961,52 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "crosshair": {
           "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
@@ -2067,7 +2141,7 @@
           ]
         },
         "text": {
-          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
+          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. `{ show: 'name', at: 'inside' }`, only on an area chart with `stack`, writes each name inside its layer instead, and the legend and the x axis stay as without `text`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
           "anyOf": [
             {
               "enum": ["name", "value"]
@@ -2383,6 +2457,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -2408,7 +2486,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -2657,10 +2735,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             },
             "errorBars": {
               "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
@@ -2808,6 +2882,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -2833,7 +2911,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -3083,10 +3161,6 @@
               },
               "additionalProperties": false
             },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
-            },
             "errorBars": {
               "description": "An upright bar from low to high at each x, under the line and in its colour; takes one y, with series or without. The tooltip snaps to the rows and writes the ends after the value, a row with no value as a gap with its ends.",
               "type": "object",
@@ -3196,7 +3270,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -3204,7 +3278,7 @@
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -3396,7 +3470,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -3435,6 +3509,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -3493,7 +3594,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -3791,8 +3892,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -3847,7 +3952,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -3933,7 +4038,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -4233,7 +4338,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -4725,8 +4830,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -4815,27 +4938,52 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "crosshair": {
           "description": "A dashed line down the plot at the row the tooltip reads, and a dot on each line and area with a value there, with the tooltip or without it; `false` takes both away.",
@@ -4917,7 +5065,7 @@
           ]
         },
         "text": {
-          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
+          "description": "Writes each series' name and last value to the right of the plot, at the height of its line's end or of the middle of its layer's, moved apart where they would touch: `true` for both, `'name'`, `'value'`, a list of them, or `{ show, format }`. Names stand in for the legend and do its work, lit on hover and hidden by a click, unless `legend` is `true` or an object, which shows both; where they do not all fit, the legend stands instead. A series that ends before the others has a thin line to its end; under a zoom the value is the last in view. An x axis of numbers without a `domain` then ends at the last x of all series, hidden ones too, whatever its `fit`. `{ show: 'name', at: 'inside' }`, only on an area chart with `stack`, writes each name inside its layer instead, and the legend and the x axis stay as without `text`. Anything else throws. Needs `swiftplot/text` imported once in the app.",
           "anyOf": [
             {
               "enum": ["name", "value"]
@@ -5041,6 +5189,35 @@
                 }
               },
               "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "show": {
+                  "description": "What is written inside: the name alone.",
+                  "anyOf": [
+                    {
+                      "enum": [false, "name"]
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "const": "name"
+                        }
+                      ],
+                      "minItems": 1,
+                      "items": false
+                    }
+                  ]
+                },
+                "at": {
+                  "description": "Writes each name inside its layer, where that is thickest, at least 6 px from the left and right edge of the plot, and leaves out one with no room; the legend stays. Needs `stack`.",
+                  "const": "inside"
+                }
+              },
+              "required": ["at"],
+              "additionalProperties": false
             }
           ]
         },
@@ -5069,6 +5246,26 @@
           "description": "Draws each series as its running total in x order, a missing value adding zero, before stack lays them on each other; the tooltip gives the total and then the row's own value.",
           "type": "boolean"
         }
+      },
+      "if": {
+        "properties": {
+          "text": {
+            "type": "object",
+            "properties": {
+              "at": {}
+            },
+            "required": ["at"]
+          }
+        },
+        "required": ["text"]
+      },
+      "then": {
+        "properties": {
+          "stack": {
+            "const": true
+          }
+        },
+        "required": ["stack"]
       },
       "anyOf": [
         {
@@ -5185,6 +5382,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -5210,7 +5411,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -5455,10 +5656,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             }
           }
         },
@@ -5576,6 +5773,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -5601,7 +5802,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -5846,10 +6047,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             }
           }
         },
@@ -5930,7 +6127,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -5938,7 +6135,7 @@
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -6130,7 +6327,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -6169,6 +6366,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -6227,7 +6451,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -6529,8 +6753,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -6585,7 +6813,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -6671,7 +6899,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -7046,7 +7274,7 @@
           ]
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -7538,8 +7766,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -7610,6 +7856,49 @@
                     "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
                     "type": "string"
                   },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
                   "x": {
                     "description": "Where the point stands on the x axis: a number, a date or a category, whichever the axis shows; on lying bars and a histogram a number. One with no place on it, or outside the window, is not drawn.",
                     "anyOf": [
@@ -7635,27 +7924,52 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "y": {
+                    "description": "The category or the date of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once. It is for bars with `horizontal`, and `x` for upright ones: the chart and the schema refuse the other of the two, the types take both.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "y"],
+                "additionalProperties": false
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "loupe": {
           "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
@@ -7844,6 +8158,42 @@
           "type": "boolean"
         }
       },
+      "if": {
+        "properties": {
+          "horizontal": {
+            "const": true
+          }
+        },
+        "required": ["horizontal"]
+      },
+      "then": {
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "y": {}
+              },
+              "required": ["y"]
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {}
+              },
+              "required": ["x"]
+            }
+          }
+        }
+      },
       "anyOf": [
         {
           "type": "object",
@@ -7959,6 +8309,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -7984,7 +8338,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -8229,10 +8583,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             },
             "group": {
               "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
@@ -8407,6 +8757,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -8432,7 +8786,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -8678,10 +9032,6 @@
               },
               "additionalProperties": false
             },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
-            },
             "group": {
               "description": "Stands stacks side by side, one per group in each category: an object from series id to group name, or with `series` the name of the field that gives each series its group. A series in no group stacks alone. Needs `stack`; not with `errorBars` or `y2`, and with `color` each bar keeps its row's colour.",
               "anyOf": [
@@ -8834,7 +9184,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -8842,7 +9192,7 @@
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -9034,7 +9384,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -9073,6 +9423,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -9131,7 +9508,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -9437,8 +9814,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -9493,7 +9874,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -9579,7 +9960,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -9835,7 +10216,7 @@
           "type": "boolean"
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -10327,8 +10708,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -10427,24 +10826,6 @@
               }
             ]
           }
-        },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
         },
         "loupe": {
           "description": "A box beside the tooltip that draws the chart's own marks again, magnified round the point the tooltip reads, or its options. Needs `swiftplot/loupe` imported once in the app.",
@@ -10653,6 +11034,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the field whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -10678,7 +11063,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -10927,10 +11312,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the field whose distinct values each give a series.",
-              "type": "string"
             },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
@@ -11067,6 +11448,10 @@
                 }
               ]
             },
+            "series": {
+              "description": "For long data, the column whose distinct values each give a series.",
+              "type": "string"
+            },
             "y2Axis": {
               "description": "Settings for the right-hand axis of `y2`, which is drawn only with it.",
               "type": "object",
@@ -11092,7 +11477,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -11341,10 +11726,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "series": {
-              "description": "For long data, the column whose distinct values each give a series.",
-              "type": "string"
             },
             "y": {
               "description": "The one y field, of numbers, or of text for a band per category in order of first appearance, the first at the top, by name or, on rows, an accessor, or as `{ field, label }`; the next number field when left out. A text y takes only `label`, `reverse` and `tickPadding` from `yAxis`.",
@@ -11491,8 +11872,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -11547,7 +11932,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -11633,7 +12018,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -11850,7 +12235,7 @@
           "type": "number"
         },
         "center": {
-          "description": "Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function of the total of the positive values that returns either. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
+          "description": "Text in the middle of the donut, a value over a caption in the theme's muted colour, or a function of the total of the positive values that returns either; a caption alone stands under that total. A share it would cover is dropped; with `inner` 0 it is drawn over the slices, though one with a caption needs a hole tall enough for both lines.",
           "anyOf": [
             {
               "type": "string"
@@ -11859,6 +12244,7 @@
               "type": "object",
               "properties": {
                 "value": {
+                  "description": "The total of the positive values when left out, with two decimals at most, in the chart's `locale`.",
                   "type": "string"
                 },
                 "caption": {
@@ -11910,6 +12296,63 @@
               },
               "required": ["value"],
               "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "description": "The total of the positive values when left out, with two decimals at most, in the chart's `locale`.",
+                  "type": "string"
+                },
+                "caption": {
+                  "type": "string"
+                },
+                "color": {
+                  "description": "The value's colour; the theme's text colour when left out.",
+                  "type": "string"
+                },
+                "font": {
+                  "description": "A CSS font-family for the value, or that with a weight, size and style for both lines, which they are measured in too. A size is the value's, the caption's two thirds of it; without one the value is half as large again as the chart's font when captioned. What is left out is `--swiftplot-pie-center-font-{weight,size,style}` with `fonts()`, then the chart's.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "weight": {
+                          "description": "A weight from 1 to 1000, `'normal'` (400) or `'bold'` (700).",
+                          "anyOf": [
+                            {
+                              "enum": ["normal", "bold"]
+                            },
+                            {
+                              "type": "number",
+                              "minimum": 1,
+                              "maximum": 1000
+                            }
+                          ]
+                        },
+                        "size": {
+                          "description": "A size in CSS px.",
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "style": {
+                          "description": "Upright or italic.",
+                          "enum": ["normal", "italic"]
+                        },
+                        "family": {
+                          "type": "string"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["caption"],
+              "additionalProperties": false
             }
           ]
         },
@@ -11933,8 +12376,12 @@
                 "type": "object"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out.",
+              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -11953,8 +12400,12 @@
                 "type": "array"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The column that names each part; the first text column when left out.",
+              "description": "The column that names each part; the first text column that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12029,8 +12480,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -12085,7 +12540,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -12171,7 +12626,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -12373,7 +12828,7 @@
           "type": "boolean"
         },
         "fill": {
-          "description": "One blend over the whole funnel in place of a colour per stage.",
+          "description": "One blend over the whole funnel in place of a colour per stage, `color` too, which then colours the legend and the tooltip alone.",
           "type": "object",
           "properties": {
             "from": {
@@ -12415,8 +12870,12 @@
                 "type": "object"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out.",
+              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12435,8 +12894,12 @@
                 "type": "array"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The column that names each part; the first text column when left out.",
+              "description": "The column that names each part; the first text column that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12511,8 +12974,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -12567,7 +13034,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -12653,7 +13120,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -12874,8 +13341,12 @@
                 "type": "object"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field when left out.",
+              "description": "The field that names each part, by name or as an accessor `(row, index) => value`; the first text field that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12894,8 +13365,12 @@
                 "type": "array"
               }
             },
+            "color": {
+              "description": "Each part's own colour: the name of a field of CSS colours, or `(row, index) => string`; a part without one takes its colour from `colors`. The legend and the tooltip follow it.",
+              "type": "string"
+            },
             "label": {
-              "description": "The column that names each part; the first text column when left out.",
+              "description": "The column that names each part; the first text column that `color` does not name when left out.",
               "type": "string"
             },
             "value": {
@@ -12970,8 +13445,12 @@
           ]
         },
         "colors": {
-          "description": "Series colours: a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
+          "description": "Series colours: one colour as text for every series, a list in order, or an object by series id, a slice's, a stage's or a radial bar's by its name, where a series left out keeps its slot. A series' id is its field's name, also where `{ field, label }` gives it a label; with `series`, its value there; an accessor's is its label, else `y` and its place among y and y2, as `y1`, or the next free number when a field holds that name, as `y3` (a radar's is numbered instead, as `y2 (2)`); any other id already taken is numbered, as `v (2)`. By default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -13026,7 +13505,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -13112,7 +13591,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -13662,7 +14141,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -13935,7 +14414,7 @@
           ]
         },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -13990,10 +14469,18 @@
         },
         "colors": {
           "description": "Not used: the cells take their colours from `color`.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "xAxis": {
           "description": "The x axis, which names every column. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
@@ -14160,7 +14647,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -14458,7 +14945,7 @@
           ]
         },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -14569,7 +15056,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -14655,7 +15142,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -14929,53 +15416,6 @@
                   "description": "On numbers and dates, which series the automatic extent covers: those shown or all of them; text and upright bars ignore it.",
                   "enum": ["shown", "all", "window"]
                 },
-                "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
-                  "anyOf": [
-                    {
-                      "enum": ["data", "nice"]
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "enum": ["data", "nice"]
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    },
-                    {
-                      "type": "array",
-                      "prefixItems": [
-                        {
-                          "enum": ["data", "nice"]
-                        },
-                        {
-                          "type": "number"
-                        }
-                      ],
-                      "minItems": 2,
-                      "items": false
-                    }
-                  ]
-                },
                 "step": {
                   "description": "On numbers, ticks at the multiples of this, thinned to every k-th when their labels do not fit, or with `integer` or `maxTicks` as those of an axis without `step`; dates, text and upright bars ignore it.",
                   "type": "number"
@@ -15001,7 +15441,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -15009,7 +15449,7 @@
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -15195,6 +15635,53 @@
                     }
                   },
                   "additionalProperties": false
+                },
+                "domain": {
+                  "description": "'nice' widens the extent to whole steps, 'data' keeps it exact; `[0, 'nice']` fixes one end and fits the other.",
+                  "anyOf": [
+                    {
+                      "enum": ["data", "nice"]
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "enum": ["data", "nice"]
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "enum": ["data", "nice"]
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    }
+                  ]
                 }
               },
               "additionalProperties": false
@@ -15202,7 +15689,7 @@
           ]
         },
         "bins": {
-          "description": "How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order; Sturges' rule when left out.",
+          "description": "How many equal bins span the values, at most 1,000,000, or the bin edges in ascending order, written in full in the tooltip, live region and table where no `locale` is given. Left out, at most 50 bins with round edges, such as multiples of 5 or 0.2, as wide as the spread and the number of values ask for, and at least 1 wide on whole numbers.",
           "anyOf": [
             {
               "type": "number"
@@ -15227,11 +15714,19 @@
           ]
         },
         "colors": {
-          "description": "The bars' colour, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The bars' colour, as text or as the first of a list.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         }
       },
       "anyOf": [
@@ -15286,7 +15781,7 @@
       "type": "object",
       "properties": {
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -15404,7 +15899,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -15490,7 +15985,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -15801,11 +16296,19 @@
           ]
         },
         "colors": {
-          "description": "The boxes' colour, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The boxes' colour, as text or as the first of a list.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         },
         "xAxis": {
           "description": "The x axis, which names every box. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side.",
@@ -15871,7 +16374,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -16248,7 +16751,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -16256,7 +16759,7 @@
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -16448,7 +16951,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -16487,6 +16990,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -16545,7 +17075,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -16847,7 +17377,7 @@
           "type": "boolean"
         },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "type": "object",
@@ -16965,7 +17495,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -17051,7 +17581,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -17313,19 +17843,27 @@
           ]
         },
         "up": {
-          "description": "The colour of a candle whose close is not below its open; the first of `colors` when left out.",
+          "description": "The colour of a candle whose close is not below its open. Left out, the first of `colors`, else `--swiftplot-color-up` where set, else `#0891b2`, on the dark theme too.",
           "type": "string"
         },
         "down": {
-          "description": "The colour of a candle whose close is below its open; the first of `colors` when left out.",
+          "description": "The colour of a candle whose close is below its open. Left out, the second of `colors`, else `--swiftplot-color-down` where set, else `#d9480f`, on the dark theme too.",
           "type": "string"
         },
         "colors": {
-          "description": "The candles' colour where `up` or `down` is left out, as the first of a list.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
+          "description": "The colour of the candles that rise, as text, or a list of it and the colour of those that fall, where `up` or `down` is left out. Candles take no colour of the palette.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
         }
       },
       "anyOf": [
@@ -17444,7 +17982,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "On numbers, no tick step under 1, for an axis of counts; dates, text and upright bars ignore it.",
+                  "description": "On numbers, whole ticks as on `yAxis`; dates, text and upright bars ignore it.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -17452,7 +17990,7 @@
                   "type": "number"
                 },
                 "ticks": {
-                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
+                  "description": "Ticks at exactly these numbers, or dates as a rule's `x` takes them: each inside the domain is drawn and none thinned, a number with every digit it has, where the tooltip cuts it at 15, unless `format` is given; not with `step`, `integer`, `maxTicks` or `unit`, and text and upright bars throw on it.",
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -17644,7 +18182,7 @@
                   "enum": ["shown", "all", "window"]
                 },
                 "domain": {
-                  "description": "On numbers 'nice' (the default) widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; dates fit the data unless given `[from, to]` in ms; text and upright bars ignore it, but reject one open end.",
+                  "description": "On numbers 'nice' widens to whole steps, 'data' keeps it exact and `[0, 'nice']` fixes one end; left out it is 'nice', but a line, an area and a combo with no bars end at the last value shown; dates fit the data unless given `[from, to]`, each a `Date`, ms or ISO text such as `'2026-10-01'`, read in the chart's zone as `ticks` are. Text that is no date throws, as do dates as text on an x of numbers and any dates on text or bars; a `Date` on an x of numbers is passed over, its end fitted to the data. Text and upright bars ignore the rest, but reject one open end.",
                   "anyOf": [
                     {
                       "enum": ["data", "nice"]
@@ -17683,6 +18221,33 @@
                         },
                         {
                           "type": "number"
+                        }
+                      ],
+                      "minItems": 2,
+                      "items": false
+                    },
+                    {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
                         }
                       ],
                       "minItems": 2,
@@ -17741,7 +18306,7 @@
                   "type": "number"
                 },
                 "integer": {
-                  "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+                  "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
                   "type": "boolean"
                 },
                 "maxTicks": {
@@ -18071,7 +18636,7 @@
               "type": "number"
             },
             "integer": {
-              "description": "No tick step under 1, for an axis of counts; horizontal bars' categories ignore it, and a log scale throws on `true`.",
+              "description": "`true`: no tick step under 1. Left out, whole values have whole ticks where two or more are in view, unless `step` or `ticks` is given; `false` takes that off. Horizontal bars' categories ignore it, and a log scale throws on `true`.",
               "type": "boolean"
             },
             "maxTicks": {
@@ -18322,7 +18887,7 @@
           "additionalProperties": false
         },
         "rules": {
-          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`.",
+          "description": "Lines across the plot over the data, each `{ x }`, `{ y }` or `{ y2 }` with an optional `text`, `dash`, `width` and `color`. A value axis with no `domain` widens for one off the data, up to twice its span; one further off is written at the edge.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -18814,8 +19379,26 @@
             ]
           }
         },
+        "brush": {
+          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "axes": {
+                  "description": "The axes a drag marks out a range on.",
+                  "enum": ["x", "y", "xy"]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
         "notes": {
-          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
+          "description": "Text on the plot, each `{ x, y, text }`, or with `y2` in place of `y` on a chart with a second y axis, or with `series` on a line, area, bar or combo chart, at the value drawn there: centred on its point, or beside it with a `ring` round the point, a `leader` to the text or both, `at` the side tried first. It is white or dark by the fill under it unless `color` is given, and never widens an axis. One that has no room is left out, or shown from its ring. A wrong note throws. Needs `swiftplot/notes` imported once in the app.",
           "type": "array",
           "items": {
             "anyOf": [
@@ -18904,31 +19487,60 @@
                 },
                 "required": ["text", "x", "y"],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "description": "The text; a line ends at `\\n`, and at a word where it would be wider than 180 px or 40% of the plot.",
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "ring": {
+                    "description": "Draws a ring round the point, with the text beside it. Where the text has no room the ring stays, and shows it when it is pointed at, tapped or reached with the keys.",
+                    "type": "boolean"
+                  },
+                  "leader": {
+                    "description": "Draws a line from the point, or from its ring, to the text, which then stands further off. Where the text has no room the point has a ring instead, as with `ring`.",
+                    "type": "boolean"
+                  },
+                  "at": {
+                    "description": "Where the text stands from the point. Left out, free text is centred on it. With `ring` or `leader` it is the side tried first, before the top, the right, the left and the bottom.",
+                    "enum": ["top", "right", "bottom", "left"]
+                  },
+                  "color": {
+                    "description": "A CSS colour for the text, the ring and the line. Left out, the ring and the line are in the theme's text colour, as is the text where no fill is under it, and on a fill the text is white or dark by it. For the text, a colour whose contrast with what is under it is below 3:1 gives way to white or dark.",
+                    "type": "string"
+                  },
+                  "series": {
+                    "description": "The id of the series whose drawn value the point stands at, as the legend and `hidden` use it: in a stack the end of its layer, or for free text on stacked areas its middle. Can be left out on a chart of one series.",
+                    "type": "string"
+                  },
+                  "x": {
+                    "description": "The x of the row, as the data has it; a row missing, without a value or one of several there is not drawn, and the console says so once.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                },
+                "required": ["text", "x"],
+                "additionalProperties": false
               }
             ]
           }
         },
-        "brush": {
-          "description": "A drag marks out a range, on x unless `{ axes }` says otherwise; with `zoom`, its release shows the range. A finger holds still for half a second before it drags, as a quicker one scrolls the page.",
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "object",
-              "properties": {
-                "axes": {
-                  "description": "The axes a drag marks out a range on.",
-                  "enum": ["x", "y", "xy"]
-                }
-              },
-              "additionalProperties": false
-            }
-          ]
-        },
         "colors": {
-          "description": "Series colours in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too.",
+          "description": "Series colours: one colour as text for every series, a list in the order `lines`, `bars`, `y2Lines`, `y2Bars`, or an object by series id; by default `--swiftplot-color-1` to `-8` where set, else `palette`, or `paletteDark` on the dark theme. `dash`, `dashes` and `dashFrom` apply to the lines, `dashes` in that order too.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -18983,7 +19595,7 @@
           "type": "boolean"
         },
         "legend": {
-          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes; `true` or an object shows both.",
+          "description": "The legend, which hides and shows series, or its options; shown with two or more series. Left out on a line or an area chart, it gives way to the names that `text` writes at the right end, and on a funnel, radial bars and a pie with `text: 'outside'` to those of the parts, where all have room; `true` or an object shows both.",
           "anyOf": [
             {
               "type": "boolean"
@@ -19069,7 +19681,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -19998,8 +20610,12 @@
           ]
         },
         "colors": {
-          "description": "The nodes' colours in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot.",
+          "description": "The nodes' colours: one colour as text for every node, a list in the order the links first name them, repeated when there are fewer, or an object by node name, where a node left out keeps its slot.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -20140,7 +20756,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -20481,8 +21097,12 @@
           ]
         },
         "colors": {
-          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
+          "description": "One colour as text for every branch, a list with a colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -20623,7 +21243,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"
@@ -20909,8 +21529,12 @@
           ]
         },
         "colors": {
-          "description": "A colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
+          "description": "One colour as text for every branch, a list with a colour for each root, or for each child of a single root, repeated when there are fewer, or an object by the name of that branch, where a branch left out keeps its slot.",
           "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
             {
               "type": "array",
               "items": {
@@ -21051,7 +21675,7 @@
           "type": "string"
         },
         "locale": {
-          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, other numbers as in 'en-US', and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
+          "description": "The locale numbers and dates are written in, a language tag such as 'de-DE' or a list of them: ticks, tooltip values, bin edges, shares and the ends of a colour strip, each to the precision it has without one, except the edges listed in `bins`, which are rounded, and dates on ticks, in tooltips and as categories. A `format` you pass is left as it is. Left out, ticks are written as `String` writes them, as are an x of numbers and the edges listed in `bins`, to 15 digits, or in full from 1e15 and where those are too few for the edges, other numbers as in 'en-US', other bin edges without its commas, and dates with English month names on ticks and in the tooltip title, live region and loupe of a line, area or combo chart, as 'Nov 6, 2026', and as YYYY-MM-DD elsewhere.",
           "anyOf": [
             {
               "type": "string"

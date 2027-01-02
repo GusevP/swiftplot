@@ -38,6 +38,11 @@ const LIMITS: Record<string, Schema> = {
   },
   'Rule.width': { type: 'number', exclusiveMinimum: 0 },
   'NoteOptions.text': { type: 'string', pattern: '\\S' },
+  'Base.colors': { type: 'string', pattern: '\\S' },
+  'HeatmapProps.colors': { type: 'string', pattern: '\\S' },
+  'HistogramProps.colors': { type: 'string', pattern: '\\S' },
+  'BoxPlotBase.colors': { type: 'string', pattern: '\\S' },
+  'CandlestickBase.colors': { type: 'string', pattern: '\\S' },
   'ZoneOptions.angle': { type: 'number', minimum: -90, maximum: 90 },
   'ZoneOptions.gap': { type: 'number', exclusiveMinimum: 0 },
   'ZoneOptions.width': { type: 'number', exclusiveMinimum: 0 },
@@ -51,6 +56,28 @@ const LIMITS: Record<string, Schema> = {
   'NavigatorOptions.height': { type: 'number', exclusiveMinimum: 0 },
   'FontFace.weight': { type: 'number', minimum: 1, maximum: 1000 },
   'FontFace.size': { type: 'number', exclusiveMinimum: 0 },
+};
+
+const notesWith = (k: 'x' | 'y'): Schema => ({
+  properties: { notes: { type: 'array', items: { type: 'object', properties: { [k]: {} }, required: [k] } } },
+});
+/** What one prop of a kind asks of another, which its type does not say. */
+const BETWEEN: Record<string, Schema> = {
+  // A union over `horizontal` in the type would make a union of easy charts too costly to call.
+  bar: {
+    if: { properties: { horizontal: { const: true } }, required: ['horizontal'] },
+    // oxlint-disable-next-line unicorn/no-thenable -- a keyword of JSON Schema
+    then: notesWith('y'),
+    else: notesWith('x'),
+  },
+  area: {
+    if: {
+      properties: { text: { type: 'object', properties: { at: {} }, required: ['at'] } },
+      required: ['text'],
+    },
+    // oxlint-disable-next-line unicorn/no-thenable -- a keyword of JSON Schema
+    then: { properties: { stack: { const: true } }, required: ['stack'] },
+  },
 };
 
 const src = fileURLToPath(new URL('../../packages/core/src/', import.meta.url));
@@ -274,6 +301,7 @@ export function generate(files: Readonly<Record<string, string>>, list: string):
       ...(Object.keys(defs).length && { $defs: defs }),
       type: 'object',
       properties: common,
+      ...BETWEEN[kind],
       ...(own.some(b => Object.keys(b).length)
         ? { anyOf: own.map(properties => ({ type: 'object', properties })), unevaluatedProperties: false }
         : { additionalProperties: false }),

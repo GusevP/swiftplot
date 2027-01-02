@@ -39,14 +39,7 @@ export function Chart() {
   return (
     <div style={{ ...variables, padding: 12, background: 'var(--chart-surface)' }}>
       <button onClick={() => setDark(!dark)}>{dark ? 'Light' : 'Dark'}</button>
-      <BarChart
-        data={teams}
-        x="team"
-        y="points"
-        height={320}
-        colors={colors}
-        theme={dark ? themes.night : themes.day}
-      />
+      <BarChart data={teams} height={320} colors={colors} theme={dark ? themes.night : themes.day} />
     </div>
   );
 }

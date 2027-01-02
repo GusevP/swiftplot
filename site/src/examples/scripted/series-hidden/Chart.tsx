@@ -25,7 +25,7 @@ export function Chart() {
           </label>
         ))}
       </p>
-      <LineChart data={days} x="date" height={320} hidden={hidden} onHiddenChange={setHidden} />
+      <LineChart data={days} height={320} hidden={hidden} onHiddenChange={setHidden} />
     </>
   );
 }

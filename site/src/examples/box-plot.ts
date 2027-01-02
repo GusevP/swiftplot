@@ -10,7 +10,7 @@ export default example({
   tags: ['compare', 'gradient'],
   chart: 'boxPlotChart',
   data: { file: 'commute.json', rows: commute },
-  props: { xAxis: { label: '' }, yAxis: { label: '' }, colors: [siteColors[1]!] },
+  props: { colors: [siteColors[1]!] },
   switches: [
     {
       prop: 'fill',

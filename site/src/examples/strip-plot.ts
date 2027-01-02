@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { deliveries } from './data/deliveries';
 import { example } from './define';
 
@@ -9,14 +8,12 @@ export default example({
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'deliveries.json', rows: deliveries },
+  palette: true,
   props: {
-    x: 'minutes',
     y: 'courier',
     shape: 'tick',
     alpha: 0.6,
     xAxis: { label: 'Minutes' },
-    yAxis: { label: '' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

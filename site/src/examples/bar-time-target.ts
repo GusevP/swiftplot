@@ -10,10 +10,9 @@ export default example({
   tags: ['time', 'zoom'],
   chart: 'barChart',
   data: { file: 'orders.json', rows: orders },
+  palette: true,
   props: {
-    xAxis: { label: '' },
     yAxis: { label: 'Orders' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

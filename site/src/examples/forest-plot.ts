@@ -1,4 +1,3 @@
-import { siteColors } from '../codegen/index';
 import { studies } from './data/studies';
 import { example } from './define';
 import { omit } from './tree';
@@ -10,12 +9,11 @@ export default example({
   tags: ['compare'],
   chart: 'scatterChart',
   data: { file: 'studies.json', rows: studies },
+  palette: true,
   props: {
-    x: 'ratio',
     y: 'study',
     errorBars: { low: 'low', high: 'high' },
     xAxis: { label: 'Hazard ratio' },
-    colors: [siteColors[0]!],
   },
   switches: [
     {

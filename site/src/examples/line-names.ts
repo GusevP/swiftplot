@@ -11,8 +11,6 @@ export default example({
   data: { file: 'co2.json', rows: co2 },
   palette: true,
   props: {
-    x: 'year',
-    xAxis: { format: { useGrouping: false } },
     yAxis: { label: 'Tonnes per person', domain: [0, 'nice'], format: { maximumFractionDigits: 1 } },
   },
   switches: [endsSwitch, { prop: 'zoom', label: 'Zoom', kind: 'boolean', value: false }],
@@ -22,7 +20,7 @@ export default example({
     'Point at a name to light its line, and click it to hide the line: the name stays in its place, dimmed, and a second click brings the line back.',
     'All the names fit, or the chart shows its legend instead, as it does here on a phone. No name is left out or shortened.',
     'The value is written in the format of the y axis; text: { format } gives it one of its own. Zoomed in, it is the last value in view.',
-    'With names or values at the ends, an axis of numbers ends at the last year of the data, 2025. Without them it runs on to the next round number.',
+    "The axis ends at the last year of the data, 2025, with the names or without them. xAxis: { domain: 'nice' } runs it on to the next round number.",
     'The figures count fossil fuels and industry, not land use. Source: Global Carbon Budget, through Our World in Data (ourworldindata.org/co2-emissions).',
   ],
 });

@@ -60,7 +60,6 @@ export function Chart() {
     <LineChart
       data={minutes}
       x="minute"
-      y={['api', 'web']}
       xAxis={{ format: clock, step: 240 }}
       yAxis={{ label: 'Response, ms' }}
       height={320}

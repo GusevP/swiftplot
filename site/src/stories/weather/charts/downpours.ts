@@ -32,7 +32,6 @@ export default example({
   chart: 'lineChart',
   data: { file: 'downpours.json', rows },
   props: {
-    x: 'mm',
     y: [
       { field: 'early', label: '1961-1990' },
       { field: 'earlyTail', label: '1961-1990, under 10 days' },

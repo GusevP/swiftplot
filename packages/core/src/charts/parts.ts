@@ -3,6 +3,7 @@ import { firstShares, funnel } from '../marks/funnel.js';
 import { widthOf } from '../marks/common.js';
 import { radialBars } from '../marks/radialBars.js';
 import { blended } from '../paint.js';
+import { partNames } from '../features/partNames.js';
 import type { Grouped } from '../features/tooltip.js';
 import { percent } from '../text.js';
 import type { Col, Mark, Options } from '../types.js';
@@ -19,13 +20,20 @@ import {
 } from './build.js';
 import type { Build } from './controller.js';
 import { colorsFor, namesOf, numbersIn } from './defaults.js';
-import { reader, type Field } from './fields.js';
+import { reader, rowColors, type Field } from './fields.js';
 import type { Source } from './source.js';
 import type { Base, FunnelProps, PieProps, RadialBarProps } from './types.js';
 
-type PartFields<R> = { label?: Field<R>; value?: Field<R> };
+type PartFields<R> = { label?: Field<R>; value?: Field<R>; color?: Field<R> };
 type PartInput = Base & PartFields<never> & { data?: unknown };
-type Picked = { label: string; name: string; values: Col; labels?: string[] };
+type Picked = {
+  label: string;
+  name: string;
+  values: Col;
+  labels?: string[];
+  /** Each part's own colour, where it has one. */
+  tints?: (string | undefined)[];
+};
 type Part = { key: string; label: string; values: Col; labels?: string[]; colors: string[] };
 
 function pick<R>(
@@ -34,7 +42,8 @@ function pick<R>(
   name: string,
   locale: PartInput['locale'],
 ): Picked | undefined {
-  const { kinds, check, sole, read, numeric } = reader(s, name);
+  const reading = reader(s, name);
+  const { kinds, check, sole, read, numeric } = reading;
   if (!s.length) return undefined;
   const given: PartFields<R> =
     s.shape === 'numbers' ? { value: 'value' } : s.shape === 'pairs' ? { label: 'x', value: 'y' } : p;
@@ -42,9 +51,11 @@ function pick<R>(
     [
       ['label', given.label],
       ['value', given.value],
+      ['color', given.color],
     ],
     ['value'],
   );
+  const tint = given.color === undefined ? undefined : rowColors(reading, given.color);
   const label = given.label ?? pool.find(f => kinds.get(f) === 'text');
   const value = sole('value', given.value, pool);
   const { values } = numeric(value, 'value');
@@ -55,6 +66,7 @@ function pick<R>(
     name: typeof label === 'string' ? label : 'name',
     values,
     ...(named && { labels: Array.from(named.values, v => (Number.isFinite(v) ? nameOf!(v) : '')) }),
+    ...(tint && { tints: Array.from(values, (_, i) => tint(i)) }),
   };
 }
 
@@ -72,16 +84,22 @@ function parts<P>(
   const name = `${kind}Chart`;
   return (p, { source: s, theme, palette, memo }) => {
     if (s.length) reject(p, name);
-    const picked = memo('fields', [s, p.label, p.value, String(p.locale)], () => pick(s, p, name, p.locale));
+    const picked = memo('fields', [s, p.label, p.value, p.color, String(p.locale)], () =>
+      pick(s, p, name, p.locale),
+    );
+    const colors = colorsFor(theme, p.colors, picked?.labels ?? picked?.values.length ?? 0, palette).map(
+      (c, i) => picked?.tints?.[i] ?? c,
+    );
     const features = featuresOf({ ...p, ...AXISLESS }, picked?.labels?.length ?? 0);
+    const yields = p.legend === undefined;
     const shown = picked && {
       ...picked,
       number: numbersIn(p.locale),
       percent: percent(p.locale),
       share: share?.(picked.values),
     };
-    const ref = memo<{ current?: typeof shown }>('tooltip', [], () => ({}));
-    const adopt = () => void (ref.current = shown);
+    const ref = memo<{ current?: typeof shown; yields?: boolean }>('tooltip', [], () => ({}));
+    const adopt = () => void Object.assign(ref, { current: shown, yields });
     const text: Grouped = {
       mode: 'nearest',
       text: (label, _x, _y, row) => {
@@ -110,7 +128,7 @@ function parts<P>(
                   label: picked.label,
                   values: picked.values,
                   labels: picked.labels,
-                  colors: colorsFor(theme, p.colors, picked.labels ?? picked.values.length, palette),
+                  colors,
                 }),
                 p,
               ),
@@ -118,13 +136,21 @@ function parts<P>(
           : [],
       },
       features,
+      // A legend given or left out is laid out again and makes no new chart.
+      texts: yields,
       text,
       rowOf: (_, row) => row,
       unfocused: unfocused(name),
       adopt,
       use: () => {
         adopt();
-        return install(features, text);
+        return install(
+          { ...features, yields: true, several: false },
+          text,
+          undefined,
+          undefined,
+          features.legend ? partNames(() => !!ref.yields) : undefined,
+        );
       },
     };
   };
