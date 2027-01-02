@@ -137,6 +137,7 @@ import {
   ruleTop,
   scattered,
   schemed,
+  sheeted,
   shows,
   spans,
   tallShare,
@@ -4754,6 +4755,8 @@ test('candlestickChart is 0.6 of the smallest gap wide, and a candle alone 0.6 o
   expect(candlesOf(text)).toMatchObject({ x: [0], width: 0.6 });
 });
 
+const [RISES, FALLS] = ['#0891b2', '#d9480f'];
+
 test('candlestickChart draws up and down in their colours, else in the first and second of colors', () => {
   const el = host();
   const c = candlestickChart(el, { ...BOX, data: candles(), up: RED, down: BLUE, legend: false });
@@ -4762,80 +4765,163 @@ test('candlestickChart draws up and down in their colours, else in the first and
   expect([shows(el, '#00ff00'), shows(el, RED), shows(el, BLUE)]).toEqual([true, true, false]);
   const { options } = only(candlestickChart.spec({ data: candles() }));
   expect(options).not.toHaveProperty('up');
-  expect(options).toMatchObject({ color: palette[0], down: palette[1] });
+  expect(options).toMatchObject({ color: RISES, down: FALLS });
 });
 
-test('candlestickChart gives falling candles the second colour, whatever of up, down and colors is given', () => {
+test('candlestickChart takes up and down, then colors, then its own pair, and no slot of the palette', () => {
   const inks = (p: object) => {
-    const { color, up, down } = only(candlestickChart.spec({ data: candles(), theme: 'light', ...p }))
-      .options as { color: string; up?: string; down: string };
+    const { color, up, down } = only(candlestickChart.spec({ data: candles(), ...p })).options as {
+      color: string;
+      up?: string;
+      down: string;
+    };
     return [up ?? color, down];
   };
-  const [first, second] = palette;
-  for (const [p, want] of [
-    [{}, [first, second]],
-    [{ theme: 'dark' }, [paletteDark[0], paletteDark[1]]],
-    [{ up: RED }, [RED, second]],
-    [{ down: RED }, [first, RED]],
-    [{ colors: RED }, [RED, second]],
-    [{ colors: [RED] }, [RED, second]],
-    [{ colors: [] }, [first, second]],
-    [{ colors: [undefined, RED] }, [first, RED]],
-    [{ colors: [RED, BLUE, PURE] }, [RED, BLUE]],
-    [{ colors: [RED, BLUE], up: PURE }, [PURE, BLUE]],
-    [{ colors: [RED, BLUE], down: PURE }, [RED, PURE]],
-  ] as const)
-    expect(inks(p), JSON.stringify(p)).toEqual(want);
+  for (const theme of ['light', 'dark'])
+    for (const [p, want] of [
+      [{}, [RISES, FALLS]],
+      [{ up: RED }, [RED, FALLS]],
+      [{ down: RED }, [RISES, RED]],
+      [{ colors: RED }, [RED, FALLS]],
+      [{ colors: [RED] }, [RED, FALLS]],
+      [{ colors: [] }, [RISES, FALLS]],
+      [{ colors: [undefined, RED] }, [RISES, RED]],
+      [{ colors: [RED, BLUE, PURE] }, [RED, BLUE]],
+      [{ colors: [RED, BLUE], up: PURE }, [PURE, BLUE]],
+      [{ colors: [RED, BLUE], down: PURE }, [RED, PURE]],
+    ] as const)
+      expect(inks({ ...p, theme }), `${theme} ${JSON.stringify(p)}`).toEqual(want);
 });
 
-test('the second colour of candlestickChart follows --swiftplot-color-2, the theme and update(), and is that of the hit', () => {
-  const el = under('--swiftplot-color-1: #00ff00; --swiftplot-color-2: #ff0000');
+/** The colours of a rising and a falling candle as the hit gives them, each checked on the canvas and the swatch. */
+const candleInks = (el: HTMLElement, props: object = {}) => {
   const onHover = vi.fn();
-  const yAxis = { domain: [0, 100] as [number, number] };
-  const c = candlestickChart(el, { ...BOX, data: candles(), yAxis, onHover });
-  const shown = () => [PURE, RED, BLUE].map(color => shows(el, color));
-  expect(shown()).toEqual([true, true, false]);
-  c.update({ colors: BLUE });
-  expect(shown()).toEqual([false, true, true]);
-  c.update({ colors: [BLUE, PURE] });
-  expect(shown()).toEqual([true, false, true]);
-  c.update({ colors: undefined });
-  expect(shown()).toEqual([true, true, false]);
-  for (const [x, color] of [
-    [13, PURE],
-    [87, RED],
-  ] as const) {
-    hover(el, x, 50);
-    expect(lastHit(onHover)?.color).toBe(color);
-    expect(tipColors(el)).toEqual([`rgb(${rgb(color).join(', ')})`]);
-  }
-  const themed = host();
-  const t = candlestickChart(themed, { ...BOX, data: candles(), theme: 'light' });
-  const falls = () => [palette[1]!, paletteDark[1]!].map(color => shows(themed, color));
-  expect(falls()).toEqual([true, false]);
-  t.update({ theme: 'dark' });
-  expect(falls()).toEqual([false, true]);
+  const chart = candlestickChart(el, {
+    ...BOX,
+    data: candles(),
+    yAxis: { domain: [0, 100] },
+    onHover,
+    ...props,
+  });
+  const read = () =>
+    [13, 87].map(x => {
+      hover(el, x, 50);
+      const color = lastHit(onHover)!.color!;
+      expect(tipColors(el)).toEqual([`rgb(${rgb(color).join(', ')})`]);
+      expect(shows(el, color)).toBe(true);
+      return color;
+    });
+  return { chart, read };
+};
+
+test('--swiftplot-color-up and -down each set their candles, under colors, up and down, and the slots 1 and 2 set none', () => {
+  const up = '--swiftplot-color-up: #00ff00';
+  const down = '--swiftplot-color-down: #ff0000';
+  for (const theme of ['light', 'dark', { ...dark }] as const)
+    for (const [css, props, want] of [
+      ['--swiftplot-color-1: #00ff00; --swiftplot-color-2: #ff0000', {}, [RISES, FALLS]],
+      [up, {}, [PURE, FALLS]],
+      [down, {}, [RISES, RED]],
+      ['--swiftplot-color-up: ; --swiftplot-color-down: ', {}, [RISES, FALLS]],
+      [`${up}; ${down}`, {}, [PURE, RED]],
+      [`${up}; ${down}`, { colors: BLUE }, [BLUE, RED]],
+      [`${up}; ${down}`, { colors: [RED, BLUE] }, [RED, BLUE]],
+      [`${up}; ${down}`, { up: BLUE }, [BLUE, RED]],
+      [`${up}; ${down}`, { down: BLUE }, [PURE, BLUE]],
+    ] as const)
+      expect(candleInks(under(css), { ...props, theme }).read(), `${css} ${JSON.stringify(props)}`).toEqual(
+        want,
+      );
 });
 
-test('candlestickChart draws falling candles in the second colour on WebGL too', () => {
+test('--swiftplot-color-up and -down stay through update() of colors and theme, and .spec() reads neither', () => {
+  const { chart, read } = candleInks(under('--swiftplot-color-up: #00ff00; --swiftplot-color-down: #ff0000'));
+  chart.update({ colors: [BLUE, PURE] });
+  expect(read()).toEqual([BLUE, PURE]);
+  chart.update({ colors: undefined });
+  expect(read()).toEqual([PURE, RED]);
+  chart.update({ theme: 'dark' });
+  expect(read()).toEqual([PURE, RED]);
+  sheeted(':root { --swiftplot-color-up: #00ff00; --swiftplot-color-down: #ff0000 }');
+  expect(only(candlestickChart.spec({ data: candles() })).options).toMatchObject({
+    color: RISES,
+    down: FALLS,
+  });
+});
+
+test('a change of --swiftplot-color-up or -down is followed on the root, and by refresh() elsewhere', async () => {
+  sheeted(':root.dark { --swiftplot-color-down: #ff0000 }');
+  const el = under('');
+  const { chart, read } = candleInks(el, { theme: 'light' });
+  expect(read()).toEqual([RISES, FALLS]);
+  const off = marker('dark');
+  await twoFrames();
+  expect(read()).toEqual([RISES, RED]);
+  off();
+  await twoFrames();
+  expect(read()).toEqual([RISES, FALLS]);
+  document.documentElement.style.setProperty('--swiftplot-color-up', PURE);
+  onTestFinished(() => void document.documentElement.style.removeProperty('--swiftplot-color-up'));
+  await twoFrames();
+  expect(read()).toEqual([PURE, FALLS]);
+  el.parentElement!.style.setProperty('--swiftplot-color-down', BLUE);
+  chart.refresh();
+  expect(read()).toEqual([PURE, BLUE]);
+});
+
+test('--swiftplot-color-up and -down take light-dark(), another variable and oklch()', () => {
+  const draw = (css: string, props: object = {}) => {
+    const el = under(css);
+    candlestickChart(el, { ...BOX, data: candles(), ...props });
+    return el;
+  };
+  const dual =
+    '--swiftplot-color-up: light-dark(#ff0000, #0000ff); --brand: #00ff00; --swiftplot-color-down: var(--brand)';
+  for (const [scheme, color] of [
+    ['light', RED],
+    ['dark', BLUE],
+  ] as const) {
+    const el = draw(`color-scheme: ${scheme}; ${dual}`);
+    expect([shows(el, color), shows(el, PURE)], scheme).toEqual([true, true]);
+  }
+  const ok = 'oklch(0.6 0.2 30)';
+  expect(drawn(draw(`--swiftplot-color-down: ${ok}`))).toBe(drawn(draw('', { down: ok })));
+});
+
+test('the strip of a navigator draws the candles in --swiftplot-color-up and -down', () => {
+  const el = under('--swiftplot-color-up: #00ff00; --swiftplot-color-down: #ff0000');
+  candlestickChart(el, { ...ROOMY, animate: false, data: candles(), navigator: true });
+  const strip = [...el.querySelectorAll('canvas')].find(k => k.style.bottom === '0px' && !k.style.top)!;
+  const { data } = strip.getContext('2d')!.getImageData(0, 0, strip.width, strip.height);
+  const seen = new Set<string>();
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3]) seen.add(data.slice(i, i + 3).join());
+  expect(['0,255,0', '255,0,0'].map(c => seen.has(c))).toEqual([true, true]);
+});
+
+test('candlestickChart draws rising and falling candles in their colours on WebGL too', () => {
   const data = Array.from({ length: 10_000 }, (_, n) => {
     const [open, close] = n % 2 ? [80, 20] : [20, 80];
     return { n, open, close, low: 10, high: 90 };
   });
-  const el = host();
-  candlestickChart(el, {
-    ...BOX,
-    data,
-    x: 'n',
-    colors: [RED, BLUE],
-    yAxis: { domain: [0, 100] },
-    view: { x: [-0.5, 2.5] },
-  });
-  expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2')).toBe(true);
-  expect([16, 50].map(x => pixel(el, x, 50, 1))).toEqual([
-    [...rgb(RED), 255],
-    [...rgb(BLUE), 255],
-  ]);
+  for (const [css, props] of [
+    ['', { colors: [RED, BLUE] }],
+    ['--swiftplot-color-up: #ff0000; --swiftplot-color-down: #0000ff', {}],
+  ] as const) {
+    const el = under(css);
+    candlestickChart(el, {
+      ...BOX,
+      data,
+      x: 'n',
+      yAxis: { domain: [0, 100] },
+      view: { x: [-0.5, 2.5] },
+      ...props,
+    });
+    expect(!!el.querySelectorAll('canvas')[1]?.getContext('webgl2')).toBe(true);
+    expect([16, 50].map(x => pixel(el, x, 50, 1))).toEqual([
+      [...rgb(RED), 255],
+      [...rgb(BLUE), 255],
+    ]);
+  }
 });
 
 test('candlestickChart passes the axis settings on, reads local time with utc false, and zooms', async () => {

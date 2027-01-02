@@ -5,6 +5,7 @@ import {
   areaChart,
   barChart,
   boxPlotChart,
+  candlestickChart,
   comboChart,
   fallback,
   funnelChart,
@@ -1003,6 +1004,22 @@ test('<swift-plot> takes the CSS variables set on an ancestor, through its shado
   const plain = element();
   plain.spec = line();
   expect((captures.get(inner(plain).firstElementChild!)!() as Internals).theme()).toBe(light);
+});
+
+test('<swift-plot> draws candles in --swiftplot-color-up and -down of an ancestor', () => {
+  define({ candlestick: candlestickChart });
+  const outer = document.body.appendChild(document.createElement('div'));
+  outer.style.cssText = '--swiftplot-color-up: #00ff00; --swiftplot-color-down: #ff0000';
+  onTestFinished(() => outer.remove());
+  const el = element(false);
+  outer.append(el);
+  const day = { high: 9, low: 1 };
+  const data = [
+    { ...day, date: '2026-11-03', open: 2, close: 8 },
+    { ...day, date: '2026-11-04', open: 8, close: 2 },
+  ];
+  el.spec = { chart: 'candlestick', props: { data, animate: false } };
+  expect(['#00ff00', '#ff0000'].map(c => paints(inner(el), c))).toEqual([true, true]);
 });
 
 test("<swift-plot>'s refresh() reads an ancestor's variables again, and does nothing before a spec or once removed", () => {

@@ -1097,11 +1097,11 @@ type CandlestickBase = Axes &
   Noted<NoteAt<XValue, number>> &
   Uncoloured &
   Loupe & {
-    /** The colour of a candle whose close is not below its open; the first of `colors`, else the first colour of the palette, when left out. */
+    /** The colour of a candle whose close is not below its open. Left out, the first of `colors`, else `--swiftplot-color-up` where set, else `#0891b2`, on the dark theme too. */
     up?: string;
-    /** The colour of a candle whose close is below its open; the second of `colors`, else the second colour of the palette, when left out. */
+    /** The colour of a candle whose close is below its open. Left out, the second of `colors`, else `--swiftplot-color-down` where set, else `#d9480f`, on the dark theme too. */
     down?: string;
-    /** The colour of the candles that rise, as text, or a list of it and the colour of those that fall, where `up` or `down` is left out. */
+    /** The colour of the candles that rise, as text, or a list of it and the colour of those that fall, where `up` or `down` is left out. Candles take no colour of the palette. */
     colors?: string | readonly string[];
     /** The x axis: dates, a category per candle for text, or a scale of numbers. `false` hides it: no ticks, tick text, title or grid lines, and the same domain as when it is shown; the plot grows into the room its tick text and title took, short of one line's height at the bottom, unless `margin` sets that side. */
     xAxis?: false | XAxisProps;

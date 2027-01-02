@@ -11,7 +11,7 @@ import { light, type Theme } from '../theme.js';
 import type { Chart, Feature, Hover, Internals, Layout, Mark, Options, Span } from '../types.js';
 import type { RowsOf } from '../features/geometry.js';
 import type { Grouped } from '../features/tooltip.js';
-import { themeOf } from './defaults.js';
+import { themeOf, type Own, type Palette } from './defaults.js';
 import { reachIn } from '../shared.js';
 import { needs, registry } from './registry.js';
 import type { dates } from './build.js';
@@ -27,7 +27,7 @@ export type Context = {
   source: Source<never>;
   theme: Theme;
   /** The series colours when the props give none; the built-in palette of the theme when left out. */
-  palette?: readonly string[];
+  palette?: Palette;
   /** make() runs again only when deps differ, element by element, from the last call under this name. */
   memo: <T>(name: string, deps: readonly unknown[], make: () => T) => T;
   /** How many times the system's zone has moved under a chart showing local time: what `zoneKey` gives it. */
@@ -224,6 +224,7 @@ export function create<P extends ControllerProps>(
   initial: P,
   build: Build<P>,
   name = 'chart',
+  own?: readonly Own[],
 ): EasyChart<P> {
   let props = without(initial, name);
   let read: Read | undefined;
@@ -469,8 +470,8 @@ export function create<P extends ControllerProps>(
   };
 
   let theme: Theme;
-  let palette: readonly string[];
-  const onTheme = (t: Theme, p: readonly string[]) => {
+  let palette: Palette;
+  const onTheme = (t: Theme, p: Palette) => {
     if (destroyed) return;
     const fresh = t !== theme;
     if (fresh || p !== palette) {
@@ -484,7 +485,7 @@ export function create<P extends ControllerProps>(
     // An equal copy is how the core is asked to read its CSS variables again; it repaints only if one changed.
     if (live) guarded(() => chart.update({ theme: { ...((sent.theme as Theme | undefined) ?? light) } }));
   };
-  let themed = themeOf(el, props.theme, onTheme);
+  let themed = themeOf(el, props.theme, onTheme, own);
   ({ theme, palette } = themed);
   let built: Built;
   let sent: Record<string, unknown>;
@@ -558,7 +559,8 @@ export function create<P extends ControllerProps>(
     let pa = palette;
     let uses: Feature[] | undefined;
     let want: Record<string, unknown>;
-    if (r && next.theme !== props.theme) ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme));
+    if (r && next.theme !== props.theme)
+      ({ theme: th, palette: pa } = t = themeOf(el, next.theme, onTheme, own));
     try {
       if (r) {
         b = build(next, context({ source: r.source, theme: th, palette: pa }));

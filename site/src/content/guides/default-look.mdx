@@ -31,8 +31,9 @@ A chart made with its data alone is already styled, so a prop is needed only to 
   while every part's name fits on the chart; `legend: true` keeps it.
 - **A histogram** with no `bins` picks them by the spread of the values, at most 50, with edges at round values such as 0,
   20 and 40. `bins` takes another number of equal parts, or a list of edges.
-- **Candles** that close below their open have the second colour and the others the first. `down` with the first colour
-  makes them all alike.
+- **Candles** that close below their open are orange-red, `#d9480f`, and the others cyan, `#0891b2`, on both themes and
+  whatever the series colours are; a line drawn over them in amber or pink is hard to tell from the orange. `up` and
+  `down` set each, and `down` in the colour of `up` makes them all alike.
 - **A heatmap** runs from near the surface through the first series colour to a deep step of it, and leaves a 1 px gap
   between cells of 8 px or more.
 
@@ -57,6 +58,7 @@ Each part is a prop of the charts that have it, or a CSS variable read at the ch
 | Grid lines                         | `grid`: `true`, `false`, `'x'`, `'y'`, `'both'`                       | the value axis' lines                      |
 | Axes                               | `xAxis: false`, `yAxis: false`                                        | shown                                      |
 | Series colours                     | `colors`, `--swiftplot-color-1` to `-8`                               | `palette`, `paletteDark` on the dark theme |
+| Candles                            | `up`, `down`, `--swiftplot-color-up`, `--swiftplot-color-down`        | `#0891b2` and `#d9480f`                    |
 | Text, grid and the box             | `theme`, `--swiftplot-text`, `-muted`, `-grid`, `-surface`, `-border` | `'auto'`, light or dark                    |
 | Fonts                              | `font`, `--swiftplot-font-*` and a variable per kind of text          | 12 px at 400 in the page's family          |
 | The others while one is pointed at | `dim`                                                                 | 0.3                                        |

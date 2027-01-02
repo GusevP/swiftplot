@@ -113,6 +113,11 @@ const marked = (doc: Document): Theme | undefined => {
   return undefined;
 };
 
+/** The colours a chart may have beside the series': those of candles. */
+export type Own = 'up' | 'down';
+/** The series colours in order, and those of `Own` that a variable sets. */
+export type Palette = readonly string[] & { readonly [K in Own]?: string };
+
 const SLOTS = ['text', 'muted', 'grid', 'surface', 'border'] as const;
 
 /** A copy of base with the slots the variables set, base itself when they change none of them; last when equal to it. */
@@ -126,20 +131,22 @@ function overridden<T extends object>(base: T, set: [keyof T, string][], last: T
 /**
  * 'auto' reads the element's computed color-scheme, then a marker on the page's root, then the system
  * setting. One computed style of the element also gives the variables `--swiftplot-text`, `-muted`, `-grid`,
- * `-surface`, `-border` and `--swiftplot-color-1..8`, which replace those slots of the theme and the palette;
+ * `-surface`, `-border` and `--swiftplot-color-1..8`, which replace those slots of the theme and the palette,
+ * and `--swiftplot-color-up` and `-down`, which the palette has beside its slots where `own` names them;
  * a Theme object is used as given. onChange fires, at most once a frame, when the root's or the body's attributes
  * change, whatever the prop, when the system setting flips, and at once on refresh().
  */
 export function themeOf(
   el: Element,
   prop: ThemeProp,
-  onChange: (theme: Theme, palette: readonly string[]) => void,
-): { theme: Theme; palette: readonly string[]; refresh(): void; dispose(): void } {
+  onChange: (theme: Theme, palette: Palette) => void,
+  own: readonly Own[] = [],
+): { theme: Theme; palette: Palette; refresh(): void; dispose(): void } {
   const win = windowOf(el);
   const doc = el.ownerDocument;
   let mq: MediaQueryList | undefined;
   let theme: Theme | undefined;
-  let colors: readonly string[] | undefined;
+  let colors: Palette | undefined;
   const listen = () => {
     resolve();
     onChange(theme!, colors!);
@@ -156,10 +163,12 @@ export function themeOf(
             theme,
           )
         : base;
-    const list = base === dark ? paletteDark : palette;
+    const list: Palette = base === dark ? paletteDark : palette;
     colors = overridden(
       list,
-      list.map((_, i): [number, string] => [i, read(`color-${i + 1}`)]).filter(([, v]) => v),
+      [...list.keys(), ...own]
+        .map((k): [keyof Palette, string] => [k, read(`color-${+k + 1 || k}`)])
+        .filter(([, v]) => v),
       colors,
     );
   };

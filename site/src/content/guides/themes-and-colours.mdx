@@ -31,6 +31,7 @@ the chart's element, so a rule on any element around the charts sets them for ev
 | `--swiftplot-grid`                                  | the theme's `grid`: the grid lines                                                                                       |
 | `--swiftplot-surface`, `--swiftplot-border`         | the theme's `surface` and `border`: the tooltip's box, among others; `surface` is also `toBlob`'s background             |
 | `--swiftplot-color-1` to `-8`                       | the series colours in order, each slot on its own; a slot left unset keeps `palette`, or `paletteDark` on the dark theme |
+| `--swiftplot-color-up`, `--swiftplot-color-down`    | the candles that rise and those that fall, which take no series colour; `#0891b2` and `#d9480f` when unset               |
 | `--swiftplot-font-size`                             | the size of the chart's text, `12px` when unset                                                                          |
 | `--swiftplot-font-weight`, `--swiftplot-font-style` | the weight and the style of the chart's text, on the charts from data, `mount()`, `<Plot>` and with `fonts()` (below)    |
 | `--swiftplot-{role}-font-{weight,size,style}`       | one kind of text's own font, on the same charts (below)                                                                  |
@@ -43,7 +44,8 @@ A prop wins over a variable, and a variable over the built-in default:
 
 - `theme` as an object is used as given, and the five theme variables are not read. `'auto'`, `'light'` and `'dark'`
   pick the light or dark theme, and the variables replace the colours they set.
-- `colors`, given, is used as given. Left out, the colour slots are read whatever `theme` is.
+- `colors`, given, is used as given. Left out, the colour slots are read whatever `theme` is, and so are the two colours
+  of candles.
 - A heatmap's colour scale is its `color`, which the variables do not change. Left out, its ramp is made from the
   first colour slot and the surface, so `--swiftplot-color-1` and `--swiftplot-surface` change it.
 
@@ -234,8 +236,9 @@ shape, a pie's slice or a funnel's stage by its name, a sankey's node by its nam
 by the name of its top branch. An object keeps each colour on
 its series whatever order the data comes in, and a series it leaves out keeps its slot: `--swiftplot-color-N` where
 that is set, else `palette`, or `paletteDark` on the dark theme. An id that nothing has does nothing. A histogram, a
-box plot and candlesticks take a colour or a list only. Candles that rise have the first colour and candles that fall the
-second: of the list, or of the palette where the list has one colour or `colors` is left out. `up` and `down` set each.
+box plot and candlesticks take a colour or a list only. Candles that rise have the first colour of the list and candles that
+fall the second. One left out is `--swiftplot-color-up` or `--swiftplot-color-down` where set, else `#0891b2` or
+`#d9480f`, not a colour of the palette. `up` and `down` set each.
 
 ```js
 scatterChart(el, { data: plants, series: 'kind', colors: { palm: '#16a34a' } }); // fern and ivy keep slots 1 and 2

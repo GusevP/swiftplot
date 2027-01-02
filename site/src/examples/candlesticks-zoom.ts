@@ -23,7 +23,7 @@ export default example({
     },
   ],
   notes: [
-    'A candle whose close is below its open has the second colour of the palette, and the others the first; up and down set each.',
+    'A candle whose close is below its open is orange-red, and the others cyan; up and down set each.',
     "With zoom, hold Ctrl or Cmd and scroll over the plot, or pinch; drag to pan. yAxis takes fit: 'window', so the y axis follows the candles in view.",
     'zoom takes min, the narrowest span it zooms in to, here three days, and max, the widest it zooms back out to, here two weeks, both in milliseconds. Zoom inside two weeks, then zoom out until it stops; Reset still shows the whole month.',
     'The prices are made up for this page.',

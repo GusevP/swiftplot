@@ -40,7 +40,7 @@ import {
   type EasyChart,
 } from './controller.js';
 import type { Built } from '../marks/common.js';
-import { formatter, numberOptions } from './defaults.js';
+import { formatter, numberOptions, type Own } from './defaults.js';
 import type { ChartAxes } from './noted.js';
 import { needs, registry } from './registry.js';
 import { source, wallTime, type Data, type Source, type Zone } from './source.js';
@@ -872,6 +872,7 @@ export function easyChart<K extends keyof Kinds<never>>(
   kind: K,
   drawn: Build<Shown<Supplied<K>>>,
   counts?: typeof counting,
+  own?: readonly Own[],
 ) {
   const name = `${kind}Chart`;
   const build = withFont(
@@ -880,7 +881,7 @@ export function easyChart<K extends keyof Kinds<never>>(
   );
   return Object.assign(
     <D extends Input | undefined = undefined>(el: HTMLElement, props: Kinds<D>[K]): ChartOf<K, D> =>
-      create(el, props as never, build as Build<never>, name) as unknown as ChartOf<K, D>,
+      create(el, props as never, build as Build<never>, name, own) as unknown as ChartOf<K, D>,
     {
       spec: <D extends Input | undefined = undefined>(props: Kinds<D>[K]) =>
         specOf(name, build as Build<never>, props as never),
